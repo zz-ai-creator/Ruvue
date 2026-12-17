@@ -65,3 +65,21 @@ cargo test --locked -p ruvue-cli --no-default-features --test ruvis web_keyboard
 [上下文场景](../crates/ruvue-backend-ruvis/tests/fixtures/context/context.json) 检查注册与清理、最近祖先覆盖及带键复用。[分组场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/groups.json) 检查顺序入口、焦点与选中状态、禁用项、混合态和进度数值。两组均在 QuickJS 和 V8 下覆盖 1× 和 2×。
 
 [文本行](../crates/ruvue-backend-ruvis/tests/fixtures/parity/InlineWidths.ruvue) 两档缩放共八个逻辑框与 Chrome 一致，每档五帧参考稳定。末端右缘为 138.796875 CSS px。绘制边界依旧对齐设备像素。
+
+### 菜单和展开收起验收
+
+使用支持独立锚定弹层、保留输入方式的转焦、无障碍关系、多层阴影、虚拟时钟和可反转高度过渡的 Ruvis。运行上述键盘路由测试。主题验收可使用 `ruvue test <entry> --backend ruvis --scenario <file> --engine quickjs --theme light --scale 1 --json`，并覆盖 V8、深色和 2× 的组合。
+
+| 入口 | 场景 | 验证内容 |
+|---|---|---|
+| [菜单](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Menu.ruvue) | [menu.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/menu.json) | 触发状态、挂载关系、独立宽度、零间距、键鼠焦点、禁用命令、可勾选项、退出和恢复 |
+| [数组模型](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue) | [arrays.json](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/arrays.json) | 父子写入、具名模型、缺省值、默认值、有序事件快照 |
+| [展开收起](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue) | [disclosure.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/disclosure.json) | 固有高度、中间尺寸、反转、焦点、动态内容与延迟启动 |
+
+对照 React 时分别保留菜单表面与阴影采样、按钮文字边界、状态变化和事件顺序。单选和多选手风琴均检查启用和禁用标题。交互通过不能消除图像差异。
+
+展开场景使用 `cubic-bezier(0.8,0,0.2,1)` 收起起点 y = 32、高度 120px 的面板。在 50 和 150 ms 时，后续控件的逻辑 y 坐标约为 146.28 和 37.72。无变换的绘制边界在设备缩放前取整为 146 和 38 逻辑像素。场景以零容差检查这两条绘制边界。
+
+### 窗口边界的焦点
+
+用键盘打开菜单，在首项按 Shift+Tab。弹层关闭，从触发器开始逆序遍历。触发器前有按钮时，焦点回到该按钮。触发器是首个顺序停靠点时，原生窗口回绕到最后一个停靠点，Chrome 则将焦点移出文档。浏览器对照中单独记录该场景，保留原始断言。实际窗口焦点仍需在各目标平台配合辅助技术验证。

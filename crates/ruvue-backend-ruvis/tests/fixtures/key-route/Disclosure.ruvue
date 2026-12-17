@@ -1,0 +1,36 @@
+<script setup>
+import { setTimeout } from 'ruvue/timers'
+const overrideHeight = ref("")
+function expand() { overrideHeight.value = "auto" }
+function later() { setTimeout(expand, 50) }
+const curved = ref(false)
+function collapse() {
+  curved.value = true
+  overrideHeight.value = "0px"
+}
+const open = ref(false)
+const tall = ref(false)
+function toggle() { open.value = !open.value }
+function grow() { tall.value = true }
+</script>
+<template>
+  <Window class="column" width="240px" height="280px">
+    <div class="button" aria-label="Toggle" @click="toggle"><Text>Toggle</Text></div>
+    <div class="panel" :class="{ open: open, curved: curved }" :style="{ height: overrideHeight }">
+      <div class="body" aria-label="Content" @click="grow" :class="{ tall: tall }"><Text>Content</Text></div>
+    </div>
+    <div class="button" aria-label="Grow" @click="grow"><Text>Grow</Text></div>
+    <div class="button" aria-label="Later" @click="later"><Text>Later</Text></div>
+    <div class="button" aria-label="Collapse" @click="collapse"><Text>Collapse</Text></div>
+  </Window>
+</template>
+<style scoped>
+.column { flex-direction: column; }
+.button { height: 32px; }
+.panel { flex-direction: column; overflow: hidden; min-height: 0px; height: 0px; transition: height 200ms linear; }
+.panel:hover { background: #fff; }
+.open { height: auto; }
+.curved { transition: height 200ms cubic-bezier(0.8, 0, 0.2, 1); }
+.body { height: 80px; flex-shrink: 0; }
+.tall { height: 120px; }
+</style>

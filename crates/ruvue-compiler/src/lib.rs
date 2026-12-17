@@ -56,6 +56,10 @@ impl From<&str> for ValueType {
             "length" | "logical-length" => Self::Length,
             "duration" => Self::Duration,
             "color" => Self::Color,
+            _ if s.ends_with("[]") => Self::List(Box::new(s[..s.len() - 2].trim().into())),
+            _ if s.starts_with("Array<") && s.ends_with('>') => {
+                Self::List(Box::new(s[6..s.len() - 1].trim().into()))
+            }
             _ if s.starts_with('[') && s.ends_with(']') => {
                 Self::List(Box::new(s[1..s.len() - 1].into()))
             }

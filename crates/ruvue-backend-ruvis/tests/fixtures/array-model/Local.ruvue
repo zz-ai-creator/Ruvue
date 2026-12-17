@@ -1,0 +1,12 @@
+<script setup lang="ts">
+const selected = defineModel<string[]>({ default: ["default"] })
+const optional = defineModel<string[]>("optional")
+const state = computed<string>(() => "Local " + selected.value.join() + (optional.value === undefined ? " absent" : " present"))
+function clear() {
+  selected.value = []
+  optional.value = []
+}
+</script>
+<template>
+  <div @click="clear" aria-label="Clear"><Text>{{ state }}</Text></div>
+</template>

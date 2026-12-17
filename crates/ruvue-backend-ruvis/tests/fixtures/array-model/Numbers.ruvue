@@ -1,0 +1,11 @@
+<script setup lang="ts">
+const values = defineModel<Array<number>>("values")
+const flags = defineModel<boolean[]>("flags")
+function append() {
+  values.value = [...values.value, 1.25]
+  flags.value = [...flags.value, true]
+}
+</script>
+<template>
+  <div @click="append"><Text>Append</Text></div>
+</template>

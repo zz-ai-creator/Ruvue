@@ -43,8 +43,42 @@ fn scalar(ty: &str, at: usize) -> Result<ValueType> {
         )),
     }
 }
+fn field_type(ty: &str, at: usize) -> Result<ValueType> {
+    let ty = ty.trim();
+    if let Some(item) = ty
+        .strip_suffix("[]")
+        .or_else(|| ty.strip_prefix("Array<").and_then(|s| s.strip_suffix('>')))
+    {
+        return Ok(ValueType::List(Box::new(scalar(item, at)?)));
+    }
+    scalar(ty, at)
+}
+pub(super) fn array_type(array: &ArrayExpression<'_>) -> Option<ValueType> {
+    let mut item = ValueType::Inferred;
+    for value in &array.elements {
+        let ty = match value {
+            ArrayExpressionElement::StringLiteral(_) => ValueType::String,
+            ArrayExpressionElement::BooleanLiteral(_) => ValueType::Bool,
+            ArrayExpressionElement::NumericLiteral(_) => ValueType::Float,
+            ArrayExpressionElement::UnaryExpression(v)
+                if matches!(v.argument, Expression::NumericLiteral(_))
+                    && matches!(v.operator.as_str(), "-" | "+") =>
+            {
+                ValueType::Float
+            }
+            _ => return None,
+        };
+        if item != ValueType::Inferred && item != ty {
+            return None;
+        }
+        item = ty;
+    }
+    Some(ValueType::List(Box::new(item)))
+}
 fn default_type(expr: &Expression<'_>, src: &str, at: usize) -> Result<ValueType> {
     match expr {
+        Expression::ArrayExpression(arr) => array_type(arr)
+            .ok_or_else(|| Error::new(at, "Expected a homogeneous scalar array default")),
         Expression::StringLiteral(_) => Ok(ValueType::String),
         Expression::BooleanLiteral(_) => Ok(ValueType::Bool),
         _ => {
@@ -60,7 +94,9 @@ fn default_type(expr: &Expression<'_>, src: &str, at: usize) -> Result<ValueType
     }
 }
 fn assignable(expected: &ValueType, actual: &ValueType) -> bool {
-    actual == expected || (*expected == ValueType::Float && *actual == ValueType::Int)
+    actual == expected
+        || matches!((expected, actual), (ValueType::List(_), ValueType::List(t)) if **t==ValueType::Inferred)
+        || (*expected == ValueType::Float && *actual == ValueType::Int)
 }
 impl Setup {
     pub(super) fn input_call(
@@ -109,7 +145,7 @@ impl Setup {
                 let annotation = p.type_annotation.as_ref().ok_or_else(invalid)?;
                 add(
                     key.name.as_str(),
-                    scalar(annotation.type_annotation.span().source_text(body), at)?,
+                    field_type(annotation.type_annotation.span().source_text(body), at)?,
                     !p.optional,
                 )?;
             }
@@ -145,7 +181,7 @@ impl Setup {
         let annotation = call
             .type_arguments
             .as_ref()
-            .map(|a| a.span.source_text(body).trim_matches(['<', '>']).trim());
+            .map(|a| a.span.source_text(body)[1..a.span.size() as usize - 1].trim());
         match mode {
             "withDefaults" => {
                 let [Argument::CallExpression(inner), args @ ..] = call.arguments.as_slice() else {
@@ -191,7 +227,7 @@ impl Setup {
                 if !valid(external) || self.models.insert(external.into(), key.into()).is_some() {
                     return Err(Error::new(at, "Expected a unique model name"));
                 }
-                let mut ty = annotation.map(|t| scalar(t, at)).transpose()?;
+                let mut ty = annotation.map(|t| field_type(t, at)).transpose()?;
                 let mut required = false;
                 let mut init = "undefined";
                 if !args.is_empty() {
@@ -236,36 +272,45 @@ impl Setup {
                     return Err(Error::new(at, "Duplicate defineEmits"));
                 }
                 let bad = || Error::new(at, "Expected defineEmits<{ changed: [value: string] }>()");
-                if let Some(alias) = annotation {
+                if let Some(types) = &call.type_arguments {
                     if !call.arguments.is_empty() {
                         return Err(bad());
                     }
-                    let body = alias
-                        .strip_prefix('{')
-                        .and_then(|s| s.strip_suffix('}'))
-                        .ok_or_else(bad)?;
-                    let mut rest = body.trim();
-                    while !rest.is_empty() {
-                        let (name, params) = rest.split_once(':').ok_or_else(bad)?;
-                        let (args, tail) = params
-                            .trim()
-                            .strip_prefix('[')
-                            .and_then(|s| s.split_once(']'))
-                            .ok_or_else(bad)?;
-                        let args = args
-                            .split(',')
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .map(|s| scalar(s.split_once(':').map_or(s, |(_, v)| v), at))
+                    let [TSType::TSTypeLiteral(obj)] = types.params.as_slice() else {
+                        return Err(bad());
+                    };
+                    for entry in &obj.members {
+                        let TSSignature::TSPropertySignature(prop) = entry else {
+                            return Err(bad());
+                        };
+                        let name = match &prop.key {
+                            PropertyKey::StaticIdentifier(id) => id.name.as_str(),
+                            PropertyKey::StringLiteral(s) => s.value.as_str().ok_or_else(bad)?,
+                            _ => return Err(bad()),
+                        };
+                        let annotation = prop.type_annotation.as_ref().ok_or_else(bad)?;
+                        let TSType::TSTupleType(tuple) = &annotation.type_annotation else {
+                            return Err(bad());
+                        };
+                        let args = tuple
+                            .element_types
+                            .iter()
+                            .map(|arg| {
+                                let value = match arg {
+                                    TSTupleElement::TSNamedTupleMember(item) if !item.optional => {
+                                        &item.element_type
+                                    }
+                                    _ => arg,
+                                };
+                                field_type(value.span().source_text(body), at)
+                            })
                             .collect::<Result<Vec<_>>>()?;
-                        let name = name.trim().trim_matches(['"', char::from(39)]);
-                        if !valid(name) || self.interface.events.insert(name.into(), args).is_some()
+                        if prop.optional
+                            || !valid(name)
+                            || self.interface.events.insert(name.into(), args).is_some()
                         {
                             return Err(bad());
                         }
-                        rest = tail.trim_start_matches(|c: char| {
-                            c.is_whitespace() || c == ',' || c == ';'
-                        });
                     }
                 } else {
                     let [Argument::ArrayExpression(names)] = call.arguments.as_slice() else {

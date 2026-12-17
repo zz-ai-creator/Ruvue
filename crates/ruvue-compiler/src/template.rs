@@ -367,7 +367,13 @@ impl Pass<'_> {
                     // 'false' and 'mixed' true before the native role can validate them.
                     if matches!(
                         a.name.as_str(),
-                        "aria-checked" | "aria-selected" | "aria-orientation"
+                        "aria-checked"
+                            | "aria-selected"
+                            | "aria-orientation"
+                            | "aria-expanded"
+                            | "aria-disabled"
+                            | "aria-controls"
+                            | "aria-haspopup"
                     ) && a.value.trim().starts_with(['\'', '"'])
                         && let Expression::StringLiteral(s) =
                             parse(&Allocator::default(), &a.value, a.byte)?
@@ -382,15 +388,15 @@ impl Pass<'_> {
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
-                        "aria-orientation" => Some(ValueType::String),
+                        "aria-orientation" | "aria-controls" => Some(ValueType::String),
                         "tabindex" => Some(ValueType::Int),
                         "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
                             Some(ValueType::Float)
                         }
                         // A boolean coercion would silently convert "mixed" to true.
                         "aria-checked" if checkbox => Some(ValueType::String),
-                        "disabled" | "aria-expanded" | "aria-selected" | "aria-checked"
-                        | "aria-invalid" | "readonly" => Some(ValueType::Bool),
+                        "disabled" | "aria-disabled" | "aria-expanded" | "aria-selected"
+                        | "aria-checked" | "aria-invalid" | "readonly" => Some(ValueType::Bool),
                         _ if !ident(a.value.trim())
                             && !a
                                 .value

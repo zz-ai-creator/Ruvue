@@ -1,4 +1,4 @@
-use super::{ink, number};
+use super::ink;
 use cssparser::{ParseError, Parser, Token};
 use serde::Serialize;
 
@@ -10,6 +10,8 @@ pub(super) struct Effects {
     pub transform: Option<String>,
     pub opacity_ms: u32,
     pub transform_ms: u32,
+    pub height_ms: u32,
+    easing: [Option<[f32; 4]>; 3],
 }
 impl Effects {
     pub fn emit(&self) -> String {
@@ -18,41 +20,68 @@ impl Effects {
             .as_ref()
             .map_or("None".into(), |g| format!("Some({g})"));
         let transform = self.transform.as_deref().unwrap_or("ui::Affine::default()");
+        let curves = self
+            .easing
+            .map(|c| match c {
+                None => "ui::Easing::Linear".to_owned(),
+                Some([x, y, u, v]) => format!("ui::Easing::CubicBezier({x:?},{y:?},{u:?},{v:?})"),
+            })
+            .join(",");
         format!(
-            "Effects{{opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{}}}",
+            "Effects{{easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{},height_ms:{}}}",
             self.opacity.unwrap_or(1.),
             self.z,
             self.opacity_ms,
-            self.transform_ms
+            self.transform_ms,
+            self.height_ms
         )
     }
     pub fn transition(&mut self, v: &str, panel: bool) -> Option<u32> {
         self.opacity_ms = 0;
         self.transform_ms = 0;
+        self.height_ms = 0;
+        self.easing = [None; 3];
         let mut color = 0;
-        if v != "none" {
-            for item in v.split(',') {
-                let mut parts = item.split_whitespace();
-                let key = parts.next()?;
-                let t = parts.next()?;
-                let ms = if let Some(t) = t.strip_suffix("ms") {
-                    number(t)?
-                } else {
-                    number(t.strip_suffix('s')?)? * 1000.
+        if v == "none" {
+            return Some(0);
+        }
+        let mut parser = Parser::new(v);
+        parser
+            .parse_comma_separated(|item| {
+                let invalid = ParseError::<()>::unexpected_token;
+                let key = item.expect_ident_cloned()?;
+                let ms = match item.next()? {
+                    Token::Dimension { value, unit, .. } if unit.eq_ignore_ascii_case("ms") => {
+                        *value
+                    }
+                    Token::Dimension { value, unit, .. } if unit.eq_ignore_ascii_case("s") => {
+                        *value * 1000.
+                    }
+                    _ => return Err(invalid()),
                 };
-                if parts.next().is_some() || ms > u32::MAX as f32 {
-                    return None;
+                if !(0.0..u32::MAX as f32).contains(&ms) {
+                    return Err(invalid());
                 }
-                let dest = match key {
-                    "opacity" => &mut self.opacity_ms,
-                    "transform" => &mut self.transform_ms,
-                    "background-color" if panel => &mut color,
-                    "color" if !panel => &mut color,
-                    _ => return None,
+                let curve = if item.is_exhausted() {
+                    None
+                } else {
+                    timing(item)?
+                };
+                let (dest, track) = match key.as_ref() {
+                    "height" if panel => (&mut self.height_ms, Some(2)),
+                    "opacity" => (&mut self.opacity_ms, Some(0)),
+                    "transform" => (&mut self.transform_ms, Some(1)),
+                    "background-color" if panel && curve.is_none() => (&mut color, None),
+                    "color" if !panel && curve.is_none() => (&mut color, None),
+                    _ => return Err(invalid()),
                 };
                 *dest = ms.round() as u32;
-            }
-        }
+                if let Some(i) = track {
+                    self.easing[i] = curve;
+                }
+                Ok(())
+            })
+            .ok()?;
         Some(color)
     }
 }
@@ -76,6 +105,30 @@ pub fn gradient(v: &str) -> Option<String> {
         .next()
         .is_none()
         .then(|| format!("ui::LinearGradient{{start:{start:?},end:{end:?},from:{from},to:{to}}}"))
+}
+fn timing(p: &mut Parser<'_>) -> Result<Option<[f32; 4]>, ParseError<()>> {
+    let invalid = ParseError::<()>::unexpected_token;
+    if let Ok(name) = p.try_parse(|p| p.expect_ident_cloned()) {
+        return Ok(match name.as_ref() {
+            "linear" => None,
+            "ease" => Some([0.25, 0.1, 0.25, 1.]),
+            "ease-in" => Some([0.42, 0., 1., 1.]),
+            "ease-out" => Some([0., 0., 0.58, 1.]),
+            "ease-in-out" => Some([0.42, 0., 0.58, 1.]),
+            _ => return Err(invalid()),
+        });
+    }
+    p.expect_function_matching("cubic-bezier")?;
+    p.parse_nested_block(|p| {
+        let points: [f32; 4] = p
+            .parse_comma_separated(|p| scalar(p, ""))?
+            .try_into()
+            .map_err(|_| invalid())?;
+        if !(0.0..=1.0).contains(&points[0]) || !(0.0..=1.0).contains(&points[2]) {
+            return Err(invalid());
+        }
+        Ok(Some(points))
+    })
 }
 fn scalar(p: &mut Parser<'_>, unit: &str) -> Result<f32, ParseError<()>> {
     match p.next()? {
@@ -134,4 +187,40 @@ pub fn transform(v: &str) -> Option<String> {
     (order > 0).then(|| {
         format!("ui::Affine{{translate:{translate:?},degrees:{degrees:?},scale:{scale:?}}}")
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn height_transition_tracks_are_independent_and_reset() {
+        let mut effects = Effects::default();
+        assert_eq!(
+            effects.transition("height 0.2s linear, opacity 60ms, transform 150ms", true),
+            Some(0)
+        );
+        assert_eq!(effects.height_ms, 200);
+        assert_eq!(effects.opacity_ms, 60);
+        assert_eq!(effects.transform_ms, 150);
+        assert_eq!(effects.transition("height 200ms cubic-bezier(.8, 0, .2, 1), transform 0.2s ease-out, opacity 100ms linear",true),Some(0));
+        assert_eq!(
+            effects.easing,
+            [None, Some([0., 0., 0.58, 1.]), Some([0.8, 0., 0.2, 1.])]
+        );
+        assert_eq!(effects.transition("none", true), Some(0));
+        assert_eq!(effects, Effects::default());
+        for invalid in [
+            "height -1ms",
+            "height 10ms linear 1s",
+            "height NaNms",
+            "height 20ms unknown",
+            "height 50ms cubic-bezier(-1,0,.3,1)",
+            "height 50ms cubic-bezier(.2,0,1.2,1)",
+            "height 50ms cubic-bezier(0,1,0)",
+        ] {
+            assert!(effects.transition(invalid, true).is_none(), "{invalid}");
+        }
+        assert!(effects.transition("height 20ms", false).is_none());
+    }
 }

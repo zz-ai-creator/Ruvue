@@ -20,7 +20,7 @@ pub(crate) struct Style {
     border: Option<String>,
     sides: [Option<String>; 4],
     pub(crate) visible_overflow: [bool; 2],
-    shadow: Option<String>,
+    pub(crate) shadows: Vec<String>,
     pub(crate) scroll: [bool; 2],
     families: Vec<String>,
     pub language: Option<String>,
@@ -83,6 +83,72 @@ fn track(s: &str, allow_fr: bool) -> Option<String> {
     length(s, true)
 }
 mod grid;
+fn outer_shadows(s: &str, dark: bool) -> Option<Vec<String>> {
+    if s == "none" {
+        return Some(Vec::new());
+    }
+    let mut input = cssparser::Parser::new(s);
+    input
+        .parse_comma_separated(|layer| {
+            let error = cssparser::ParseError::<()>::unexpected_token;
+            let mut lengths = Vec::new();
+            let mut color = None;
+            while !layer.is_exhausted() {
+                layer.skip_whitespace();
+                let start = layer.position();
+                if layer
+                    .try_parse(|p| p.expect_function_matching("light-dark"))
+                    .is_ok()
+                {
+                    let pair = layer.parse_nested_block(|pair| {
+                        pair.parse_comma_separated(|v| {
+                            let start = v.position();
+                            cssparser_color::Color::parse(v).map_err(|_| error())?;
+                            ink(v.slice_from(start).trim()).ok_or_else(error)
+                        })
+                    })?;
+                    if pair.len() != 2
+                        || color.is_some()
+                        || (!lengths.is_empty() && !layer.is_exhausted())
+                    {
+                        return Err(error());
+                    }
+                    color = Some(pair[usize::from(dark)].clone());
+                } else if layer.try_parse(cssparser_color::Color::parse).is_ok() {
+                    if color.is_some() || (!lengths.is_empty() && !layer.is_exhausted()) {
+                        return Err(error());
+                    }
+                    color = Some(ink(layer.slice_from(start).trim()).ok_or_else(error)?);
+                } else {
+                    layer.next()?;
+                    let raw = layer.slice_from(start);
+                    let n = if let Some(v) = raw.strip_prefix('-') {
+                        -px(v).ok_or_else(error)?
+                    } else {
+                        px(raw).ok_or_else(error)?
+                    };
+                    if lengths.len() == 4 || (lengths.len() == 2 && n < 0.) {
+                        return Err(error());
+                    }
+                    lengths.push(n);
+                }
+            }
+            if lengths.len() < 2 {
+                return Err(error());
+            }
+            lengths.resize(4, 0.);
+            Ok(format!(
+                "ui::Shadow{{x:{:?},y:{:?},blur:{:?},spread:{:?},color:{}}}",
+                lengths[0],
+                lengths[1],
+                lengths[2],
+                lengths[3],
+                color.ok_or_else(error)?
+            ))
+        })
+        .ok()
+}
+
 fn ink(s: &str) -> Option<String> {
     if let Some(c) = rgba(s) {
         return Some(format!("ui::Ink::Rgba({c})"));
@@ -383,9 +449,10 @@ impl Style {
                 style.hide_outline = true;
                 continue;
             }
-            if let Some(pair) = v
-                .strip_prefix("light-dark(")
-                .and_then(|s| s.strip_suffix(')'))
+            if d.name != "box-shadow"
+                && let Some(pair) = v
+                    .strip_prefix("light-dark(")
+                    .and_then(|s| s.strip_suffix(')'))
             {
                 let (light, dark) = pair
                     .split_once(',')
@@ -413,7 +480,7 @@ impl Style {
                     Some(ink(v).ok_or((d.byte, "Expected a placeholder color".to_owned()))?);
                 continue;
             }
-            style.set(d, v, node).ok_or_else(|| {
+            style.set(d, v, node, use_dark).ok_or_else(|| {
                 (
                     d.byte,
                     format!(
@@ -502,7 +569,7 @@ impl Style {
         Ok(style)
     }
 
-    fn set(&mut self, d: &Declaration, v: &str, node: &UiNode) -> Option<()> {
+    fn set(&mut self, d: &Declaration, v: &str, node: &UiNode, dark: bool) -> Option<()> {
         let key = d.name.as_str();
         let panel = node.tag != "Text";
         let field = key.replace('-', "_");
@@ -706,31 +773,7 @@ impl Style {
                 return Some(());
             }
             "box-shadow" if panel => {
-                if v == "none" {
-                    self.shadow = None;
-                    return Some(());
-                }
-                let values = v.split_whitespace().collect::<Vec<_>>();
-                let (x, y, b, s, c) = match values.as_slice() {
-                    [x, y, b, c] => (*x, *y, *b, "0", *c),
-                    [x, y, b, s, c] => (*x, *y, *b, *s, *c),
-                    _ => return None,
-                };
-                let offset = |v: &str| {
-                    if let Some(n) = v.strip_prefix('-') {
-                        px(n).map(|n| -n)
-                    } else {
-                        px(v)
-                    }
-                };
-                self.shadow = Some(format!(
-                    "ui::Shadow{{x:{:?},y:{:?},blur:{:?},spread:{:?},color:{}}}",
-                    offset(x)?,
-                    offset(y)?,
-                    px(b)?,
-                    offset(s)?,
-                    ink(c)?
-                ));
+                self.shadows = outer_shadows(v, dark)?;
                 return Some(());
             }
             "font-family" => {
@@ -1039,7 +1082,7 @@ impl Style {
             || self.inset_outline.is_some()
             || self.border.is_some()
             || self.has_side_colors()
-            || self.shadow.is_some()
+            || !self.shadows.is_empty()
         {
             return format!(
                 "ui::Visual::Panel(ui::Ink::Rgba({}), {radius:?})",
@@ -1084,7 +1127,7 @@ impl Style {
             || self.inset_outline.is_some()
             || self.border.is_some()
             || self.has_side_colors()
-            || self.shadow.is_some()
+            || !self.shadows.is_empty()
             || self.radii.iter().any(|x| *x != self.radii[0])
             || !self.families.is_empty()
             || self.line.is_some()
@@ -1148,11 +1191,14 @@ impl Style {
             } else {
                 "None".into()
             };
+            let (single, layers) = match self.shadows.as_slice() {
+                [only] => (format!("Some({only})"), String::new()),
+                layers => ("None".to_string(), layers.join(",")),
+            };
             format!(
-                "Extras::Panel(ui::Decoration{{radii:{:?},border:{},shadow:{}}},{:?},{:?},{colors})",
+                "Extras::Panel(ui::Decoration{{radii:{:?},border:{},shadow:{single}}},{:?},{:?},{colors},&[{layers}])",
                 self.radii,
                 opt(&border),
-                opt(&self.shadow),
                 self.scroll,
                 self.visible_overflow
             )

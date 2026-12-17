@@ -43,6 +43,7 @@ impl Preview {
             now: 0,
             due: BTreeMap::new(),
         };
+        p.scene.set_clock_time(Some(p.input.origin));
         p.flush()?;
         if let Some(theme) = opts["theme"].as_str().filter(|s| *s != "system") {
             p.scene.set_appearance(if theme == "dark" {
@@ -62,8 +63,8 @@ impl Preview {
             if matches!(p.scene.semantics(h), Some((_, Role::Switch(true)))) != (theme == "dark") {
                 p.activate(h)?;
                 // Settle the theme transition without firing application timers.
-                p.scene
-                    .tick(std::time::Instant::now() + std::time::Duration::from_secs(1));
+                p.input.origin += std::time::Duration::from_secs(1);
+                p.tick_scene(0);
                 p.flush()?;
             }
         }
@@ -107,6 +108,13 @@ impl Preview {
         }
         self.flush()
     }
+    // Share one synthetic timeline between script tasks and native motion.
+    fn tick_scene(&mut self, time: u64) {
+        self.now = time;
+        let now = self.input.origin + std::time::Duration::from_millis(time);
+        self.scene.set_clock_time(Some(now));
+        self.scene.tick(now);
+    }
     fn advance(&mut self, ms: u64) -> Check<()> {
         let end = self.now + ms;
         #[cfg(feature = "script")]
@@ -120,7 +128,7 @@ impl Preview {
                 if ticks > 10000 {
                     return Err("Too many timer events in one step".into());
                 }
-                self.now = time;
+                self.tick_scene(time);
                 let (period, repeat) = self.bridge.timers[&i];
                 if repeat {
                     self.due.insert(i, time + period);
@@ -131,9 +139,7 @@ impl Preview {
                 self.flush()?;
             }
         }
-        self.now = end;
-        self.scene
-            .tick(std::time::Instant::now() + std::time::Duration::from_millis(ms));
+        self.tick_scene(end);
         self.flush()
     }
     fn text(&self, h: Handle) -> Option<&str> {
@@ -156,11 +162,12 @@ impl Preview {
                 },
                 None=>(self.text(h),None,None,None,None)
             };
+            let expanded = self.scene.expanded(h).or(expanded);
             let checked=if matches!(v.control,Some((_,Role::CheckboxMixed))){json!("mixed")}else{json!(checked)};
             let range=key.and_then(|(_,m)|m.semantics.range);
             let layout=self.scene.layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
             json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
-                "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.label_for.is_some(){"label"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,
+                "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.label_for.is_some(){"label"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":self.scene.control_state(h).is_ok_and(|s|s.disabled),
                 "invalid":v.invalid,"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}})
         }).collect()

@@ -304,10 +304,9 @@ impl Setup {
                                 "Declare each UI binding with a separate const",
                             ));
                         }
-                        let annotation = call
-                            .type_arguments
-                            .as_ref()
-                            .map(|t| t.span.source_text(body).trim_matches(['<', '>']).trim());
+                        let annotation = call.type_arguments.as_ref().map(|t| {
+                            t.span.source_text(body)[1..t.span.size() as usize - 1].trim()
+                        });
                         if mode == "event" {
                             let args = annotation
                                 .unwrap_or("")
@@ -330,6 +329,9 @@ impl Setup {
                                 .arguments
                                 .first()
                             {
+                                Some(Argument::ArrayExpression(arr)) if !frozen => {
+                                    macros::array_type(arr).unwrap_or(ValueType::Inferred)
+                                }
                                 Some(Argument::NumericLiteral(x))
                                     if x.span.source_text(body).contains(['.', 'e', 'E']) =>
                                 {
@@ -377,7 +379,11 @@ impl Setup {
                         if mode == "computed" {
                             script.derived.insert(key.into());
                         }
-                        if let Some(t) = &call.type_arguments
+                        if !frozen
+                            && matches!(script.interface.properties[key].ty, ValueType::List(_))
+                        {
+                            keep(&mut contract);
+                        } else if let Some(t) = &call.type_arguments
                             && !(mode != "computed"
                                 && matches!(
                                     call.arguments[0],
@@ -387,7 +393,7 @@ impl Setup {
                                         | Argument::UnaryExpression(_)
                                 ))
                         {
-                            let ty = t.span.source_text(body).trim_matches(['<', '>']).trim();
+                            let ty = t.span.source_text(body)[1..t.span.size() as usize - 1].trim();
                             let zero = match primitive(ty) {
                                 Some("bool") => "false",
                                 Some("string") => "''",

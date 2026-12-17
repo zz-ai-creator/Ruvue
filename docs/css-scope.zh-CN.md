@@ -49,7 +49,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - 使用 `.field::placeholder { color: var(--hint); }` 单独设置输入提示的颜色。伪元素前可带状态，如 `.field:disabled::placeholder`。目前只支持 color。
 - 单行 input 使用 CSS 字体、字重、颜色、行高、方向、边框和布局内边距。未指定内边距时为零。参见[同源 CSS 对照](css-parity.zh-CN.md)。
 
-- 透明色使用 `transparent` 或 `#RRGGBBAA`。面板支持 `border: 1px solid #abc`、`border-color`、从左上角顺时针排列的一至四个圆角值、各角独立长属性和单层外阴影 `box-shadow: x y blur [spread] color`。长度使用 px，`none` 清除阴影。
+- 透明色使用 `transparent` 或 `#RRGGBBAA`。面板支持 `border: 1px solid #abc`、`border-color`、从左上角顺时针排列的一至四个圆角值、各角独立长属性和多层外阴影，例如 `box-shadow: 0 8px 16px #00000024, 0 0 2px rgba(0, 0, 0, 0.12)`。第一层位于最前。每层提供颜色和横纵偏移，可选非负模糊半径和有符号扩展距离，长度单位为 px。`none` 清除全部阴影。子节点绘制弹层阴影时，在 dialog 上设置 `overflow: visible` 允许阴影延伸。
 - 文本继承逗号分隔的 `font-family`、正像素 `line-height`、`text-align`（left、center、right）和 `white-space`（normal、nowrap）。单行 Text 可设置 `text-overflow: ellipsis`。折行与省略互斥。
 - 每个类可跟一个 `:hover`、`:active`、`:focus`、`:focus-within`、`:focus-visible` 或 `:disabled`。悬停、激活和焦点包含状态沿祖先链传播。通过 `disabled` 或 `:disabled="locked"` 禁用。每个类和伪类各增加一级优先级，同级按源码顺序覆盖，绑定样式最后应用。
 - `color-scheme: light dark` 跟随桌面外观，子树可以用 `light` 或 `dark` 覆盖。背景色、前景色与边框颜色可用 `light-dark(#fff, #123)` 选择两个字面颜色。整值 `var(--name, fallback)` 支持继承与局部覆盖，引用变量环时报错。
@@ -69,7 +69,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.ruvue --backend ruvis --sc
 - `calc()` 支持同类量加减、标量乘除和括号。宽高、上下限和偏移支持 `vw`、`vh`。百分比与其他长度混算要求可推导父内容尺寸，基于声明值和固定内边距计算，无法跟踪后续 Flex 分配或动态绑定的尺寸变化。
 - 支持最多 32 个不同的整数像素断点，如 `@media (min-width: 600px)` 和 `max-width`，包含边界，不嵌套。
 - 支持分组 `opacity`、兄弟间整数 `z-index`、水平或垂直双色 `linear-gradient()`。变换按 `translateX(8px) rotate(5deg) scale(0.9)` 顺序书写，各项可省略。平移也可用 translate 或 translateY。以中心为原点，命中采用逆变换。
-- `transition` 支持面板背景色、Text 文字色（均为不透明 RGB）、透明度和变换。暂不支持关键帧、外链样式表或浏览器文档流。
+- `transition` 支持面板背景色、Text 文字色（均为不透明 RGB）、透明度、变换，以及显式高度与 `auto` 之间的过渡。高度、透明度和变换支持 CSS 缓动关键字以及三次贝塞尔曲线。过渡期间保持内容挂载并裁剪溢出。暂不支持关键帧、外链样式表或浏览器文档流。
 
 ## 验收
 

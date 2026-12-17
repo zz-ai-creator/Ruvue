@@ -10,13 +10,20 @@ struct Model {
     switches: usize,
 }
 enum Extras {
-    Panel(ui::Decoration, [bool; 2], [bool; 2], Option<[ui::Ink; 4]>),
+    Panel(
+        ui::Decoration,
+        [bool; 2],
+        [bool; 2],
+        Option<[ui::Ink; 4]>,
+        &'static [ui::Shadow],
+    ),
     Text(ui::TextStyle),
 }
 #[derive(Clone, Debug, PartialEq)]
 enum Inline {
     Measure(&'static str, f32, bool),
     Hidden,
+    AutoHeight,
     Paint(&'static str, u32, bool),
 }
 impl Inline {
@@ -53,6 +60,9 @@ impl Inline {
         if v.is_empty() {
             return Ok(None);
         }
+        if key == "height" && v == "auto" {
+            return Ok(Some(Self::AutoHeight));
+        }
         let ratio = matches!(key, "flex-grow" | "flex-shrink");
         let percent = v.ends_with('%');
         let raw = if ratio {
@@ -78,6 +88,10 @@ impl Inline {
     }
     fn apply(&self, s: &mut Style, visual: &mut Visual) {
         let (k, n, p) = match *self {
+            Self::AutoHeight => {
+                s.size.height = auto();
+                return;
+            }
             Self::Hidden => {
                 s.display = Display::None;
                 return;
@@ -145,6 +159,8 @@ struct Effects {
     transform: ui::Affine,
     opacity_ms: u32,
     transform_ms: u32,
+    height_ms: u32,
+    easing: [ui::Easing; 3],
 }
 fn solid(v: &Visual) -> Option<u32> {
     match v {
@@ -162,6 +178,9 @@ struct KeyBinding {
 type KeyCall = (&'static str, String, Option<String>);
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    expanded: Option<bool>,
+    controls: Option<String>,
+    focusable_disabled: bool,
     mixed: bool,
     index: Option<i8>,
     vertical: bool,
@@ -197,6 +216,11 @@ impl Navigation {
     }
 }
 struct Template {
+    expanded: Option<(bool, &'static str)>,
+    controls: Option<(bool, &'static str)>,
+    aria_disabled: Option<(bool, &'static str)>,
+    has_popup: bool,
+    popup_gap: Option<u32>,
     tab_index: Option<(bool, &'static str)>,
     orientation: Option<(bool, &'static str)>,
     value_min: Option<(bool, &'static str)>,
@@ -277,6 +301,8 @@ struct Desired {
     label: Option<String>,
 }
 struct Mounted {
+    // Keep the declared target separate from Ruvis's sampled height.
+    height: Dimension,
     rtl: bool,
     hidden: bool,
     handle: Handle,
@@ -467,8 +493,24 @@ impl Live {
                     } else {
                         None
                     };
+                    let focusable_disabled = !disabled && boolean(t.aria_disabled)?;
+                    let disabled = disabled || focusable_disabled;
+                    let controls = t
+                        .controls
+                        .map(resolve)
+                        .transpose()?
+                        .filter(|s| !s.is_empty());
+                    if controls
+                        .as_ref()
+                        .is_some_and(|s| s.chars().any(char::is_whitespace))
+                    {
+                        return Err("Expected a single ID for aria-controls".into());
+                    }
                     result.push(Desired {
                         semantics: Semantics {
+                            expanded: t.expanded.map(|v| boolean(Some(v))).transpose()?,
+                            controls,
+                            focusable_disabled,
                             mixed,
                             index,
                             vertical,
@@ -560,10 +602,11 @@ impl Live {
         self.watched.iter().any(|k| {
             let m = &self.mounted[k];
             let t = &self.specs[k.0];
+            let flags = states.get(k).copied().unwrap_or_default();
             let flags = if m.disabled {
-                8
+                8 | (flags & (4 | 16 | 32))
             } else {
-                states.get(k).copied().unwrap_or_default()
+                flags
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
             let parent = m.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
@@ -588,6 +631,7 @@ impl Live {
         if dialogs.next().is_some() {
             return Err("Only one dialog or popover can be active".into());
         }
+        let opening = requested.is_some() && requested != self.overlay.map(|o| o.0);
         if requested != self.overlay.map(|o| o.0) {
             if self.overlay.take().is_some() {
                 scene.dismiss();
@@ -664,6 +708,7 @@ impl Live {
         self.viewport = scene.logical_size();
         self.appearance = scene.appearance();
         let mut changes = vec![];
+        let mut heights = vec![];
         let mut extras = vec![];
         for mut d in desired {
             let t = &self.specs[d.key.0];
@@ -671,10 +716,11 @@ impl Live {
                 self.watched.push(d.key.clone());
             }
             let prev = old.remove(&d.key);
+            let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
-                8
+                8 | (flags & (4 | 16 | 32))
             } else {
-                states.get(&d.key).copied().unwrap_or_default()
+                flags
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
             let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
@@ -729,6 +775,8 @@ impl Live {
             if let (Some(text), Visual::Text(value, ..)) = (&d.text, &mut visual) {
                 value.clone_from(text);
             }
+            let height = layout.size.height;
+            let fx = (t.effects)(variant);
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
             let hidden = layout.display == ui::taffy::Display::None;
             let instance = prev.as_ref().map(|m| m.instance).unwrap_or_else(|| {
@@ -742,6 +790,25 @@ impl Live {
                         .as_ref()
                         .is_none_or(|p| p.variant != variant || p.inline != d.inline);
                 if restyle && t.popup.is_none() {
+                    if let Some(p) = &prev {
+                        let animate = fx.height_ms > 0 && !hidden && !p.hidden && !resized;
+                        if !animate || height != p.height {
+                            if let Some(id) = self.motion.remove(&(h, 2)) {
+                                scene.stop(id);
+                            }
+                            if animate && let Some(from) = scene.sampled_height(h) {
+                                heights.push((h, from, fx.height_ms, fx.easing[2]));
+                            }
+                        } else if self.motion.contains_key(&(h, 2)) {
+                            // A hover or paint change must not jump to the endpoint.
+                            layout.size.height = scene
+                                .properties(h)
+                                .map_err(|e| format!("Height sample: {e:?}"))?
+                                .1
+                                .size
+                                .height;
+                        }
+                    }
                     changes.push(Change::Layout(h, Box::new(layout)))
                 }
                 if restyle || prev.as_ref().is_some_and(|p| p.text != d.text) {
@@ -799,7 +866,27 @@ impl Live {
                         .map(|k| &self.mounted[k])
                         .find(|m| m.parent == d.parent)
                         .ok_or("Popover requires a preceding trigger")?;
-                    scene.anchored_popup(anchor.handle, h as f32, visual)
+                    if w == 0 && t.popup_gap.is_none() {
+                        scene.anchored_popup(anchor.handle, h as f32, visual)
+                    } else {
+                        let width = if w == 0 {
+                            scene
+                                .layout_bounds(anchor.handle)
+                                .map_err(|e| format!("Anchor: {e:?}"))?
+                                .ok_or("Popover trigger is not visible")?[2]
+                        } else {
+                            w as f32
+                        };
+                        scene.anchored_overlay(
+                            anchor.handle,
+                            width,
+                            h as f32,
+                            t.popup_gap.unwrap_or(4) as f32,
+                            visual,
+                            false,
+                            false,
+                        )
+                    }
                 } else {
                     scene.popup(self.overlay.unwrap().1, w as f32, h as f32, visual)
                 }
@@ -813,7 +900,6 @@ impl Live {
                     )
                     .unwrap()
             };
-            let fx = (t.effects)(variant);
             let old = prev
                 .as_ref()
                 .filter(|m| m.handle == h)
@@ -850,7 +936,12 @@ impl Live {
                 }
                 if old.is_some() && ms > 0 {
                     let id = scene
-                        .transition(h, target, std::time::Duration::from_millis(ms.into()))
+                        .transition_eased(
+                            h,
+                            target,
+                            std::time::Duration::from_millis(ms.into()),
+                            fx.easing[index],
+                        )
                         .map_err(|e| format!("Transition: {e:?}"))?;
                     self.motion.insert((h, index), id);
                 } else if index == 0 {
@@ -859,7 +950,12 @@ impl Live {
                     scene.set_transform(h, fx.transform).unwrap();
                 }
             }
-            if !t.keys.is_empty() || matches!(t.role, Some("radio" | "tab")) {
+            if !t.keys.is_empty()
+                || matches!(
+                    t.role,
+                    Some("radio" | "tab" | "menuitem" | "menuitemcheckbox" | "menuitemradio")
+                )
+            {
                 let nav = self.navigation.clone();
                 let handlers = t.keys;
                 let versions = d.versions.clone();
@@ -872,7 +968,7 @@ impl Live {
                 scene
                     .on_key(h, move |_, event| {
                         if disabled {
-                            return false;
+                            return nav.borrow_mut().route(h, event);
                         }
                         for (i, b) in handlers.iter().enumerate() {
                             if b.pressed == event.pressed && b.key == event.key {
@@ -951,6 +1047,12 @@ impl Live {
                         match t.role {
                             Some("combobox") => Role::Select(d.state),
                             Some("option") => Role::Option(d.state),
+                            Some("menu") => Role::Menu,
+                            Some("menuitem") => Role::MenuItem,
+                            Some("menuitemcheckbox") => Role::MenuItemCheckbox(d.state),
+                            Some("menuitemradio") => Role::MenuItemRadio(d.state),
+                            Some("group") => Role::Group,
+                            Some("separator") => Role::Separator,
                             Some("tab") => Role::Tab(d.state),
                             Some("tablist") => Role::TabList,
                             Some("radiogroup") => Role::RadioGroup,
@@ -968,6 +1070,21 @@ impl Live {
                 scene
                     .set_focus_ring(h, t.outlines[variant])
                     .map_err(|e| format!("Focus outline: {e:?}"))?;
+            }
+            if t.aria_disabled.is_some() {
+                scene
+                    .set_focusable_disabled(h, d.semantics.focusable_disabled)
+                    .map_err(|e| format!("Focusable disabled: {e:?}"))?;
+            }
+            if t.expanded.is_some() {
+                scene
+                    .set_expanded(h, d.semantics.expanded)
+                    .map_err(|e| format!("Expanded: {e:?}"))?;
+            }
+            if t.has_popup {
+                scene
+                    .set_has_popup(h, true)
+                    .map_err(|e| format!("Has popup: {e:?}"))?;
             }
             // @apply_inset_outline
             if t.invalid.is_some() {
@@ -997,6 +1114,7 @@ impl Live {
                     classes: d.classes,
                     generation: d.generation,
                     versions: d.versions,
+                    height,
                     rtl,
                     hidden,
                     semantics: d.semantics,
@@ -1016,8 +1134,9 @@ impl Live {
             let err = |e| format!("Native style error: {e:?}");
             scene.set_disabled(h, disabled).map_err(err)?;
             match extra {
-                Extras::Panel(dec, scroll, _visible, _colors) => {
+                Extras::Panel(dec, scroll, _visible, _colors, _layers) => {
                     scene.set_decoration(h, dec).map_err(err)?;
+                    // @apply_box_shadows
                     // @apply_border_colors
                     // @apply_overflow_visible
                     scene
@@ -1027,12 +1146,37 @@ impl Live {
                 Extras::Text(text) => scene.set_text_style(h, text).map_err(err)?,
             }
         }
-        self.configure_navigation(scene)?;
+        // Resolve relationships after mounting. A closed popup has no live target.
+        for key in &self.order {
+            if self.specs[key.0].controls.is_some() {
+                let owner = &self.mounted[key];
+                let target = owner
+                    .semantics
+                    .controls
+                    .as_ref()
+                    .and_then(|id| ids.get(id))
+                    .map(|k| self.mounted[k].handle);
+                if scene.controls(owner.handle) != target {
+                    scene
+                        .set_controls(owner.handle, target)
+                        .map_err(|e| format!("Controls: {e:?}"))?;
+                }
+            }
+        }
+        // Measure intrinsic targets after all children and text styles are in place.
+        for (h, from, ms, easing) in heights {
+            let duration = std::time::Duration::from_millis(ms.into());
+            let id = scene
+                .transition_height(h, from, duration, easing)
+                .map_err(|e| format!("Height transition: {e:?}"))?;
+            self.motion.insert((h, 2), id);
+        }
+        self.configure_navigation(scene, opening)?;
         // @bind_labels
         Ok(())
     }
 
-    fn configure_navigation(&self, scene: &mut Scene) -> Result<(), String> {
+    fn configure_navigation(&self, scene: &mut Scene, mut opening: bool) -> Result<(), String> {
         let mut nav = self.navigation.borrow_mut();
         nav.routes.clear();
         let mut groups: BTreeMap<&Key, Vec<&Mounted>> = BTreeMap::new();
@@ -1050,10 +1194,12 @@ impl Live {
             let group = match role {
                 Some("tab") => "tablist",
                 Some("radio") => "radiogroup",
+                Some("menuitem" | "menuitemcheckbox" | "menuitemradio") => "menu",
                 _ => continue,
             };
             let mut parent = item.parent.as_ref();
-            let mut eligible = !item.disabled && !item.hidden;
+            let mut eligible =
+                (!item.disabled || item.semantics.focusable_disabled) && !item.hidden;
             while let Some(pk) = parent {
                 let p = &self.mounted[pk];
                 eligible &= !p.disabled && !p.hidden;
@@ -1071,7 +1217,22 @@ impl Live {
         for (k, items) in groups {
             let group = &self.mounted[k];
             let radio = self.specs[k.0].role == Some("radiogroup");
-            let vertical = group.semantics.vertical;
+            let menu = self.specs[k.0].role == Some("menu");
+            let vertical = menu || group.semantics.vertical;
+            if menu && opening {
+                let mut parent = group.parent.as_ref();
+                while let Some(p) = parent {
+                    if self.specs[p.0].popup.is_some() {
+                        let first = items[0].handle;
+                        scene
+                            .focus_preserving_modality(first)
+                            .map_err(|e| format!("Initial menu focus: {e:?}"))?;
+                        opening = false;
+                        break;
+                    }
+                    parent = self.mounted[p].parent.as_ref();
+                }
+            }
             let current = items
                 .iter()
                 .position(|m| Some(m.handle) == scene.focused())
@@ -1122,6 +1283,9 @@ impl Live {
         let Some(key) = self.listeners.get(&h) else {
             return false;
         };
+        if self.mounted[key].disabled {
+            return false;
+        }
         let spec = &self.specs[key.0];
         if let Some((bit, _)) = spec.switch {
             model.switches ^= 1 << bit;

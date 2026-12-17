@@ -59,15 +59,9 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
     const live = new Map();
     let serial = 0;
     const getKey = (site, key) => site + ":" + key;
-    const checked = (type, value) => {
-        if (type === "int" ? (value | 0) !== value :
-            type === "float" ? !Number.isFinite(value) :
-            typeof value !== (type === "bool" ? "boolean" : type))
-            throw TypeError("Expected " + type + " component value");
-        return value;
-    };
+    const checked = __checkValue;
     // Only the native transport requires a concrete scalar for an absent field.
-    const empty = type => type === "string" ? "" : type === "bool" ? false : 0;
+    const empty = type => type.endsWith("[]") ? [] : type === "string" ? "" : type === "bool" ? false : 0;
     function mount(site, key, row, parent, context) {
         const instance = { site, version: ++serial, row, cells: Object.create(null), cleanup: [], active: true };
         const cell = path => {
@@ -100,18 +94,19 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                 const event = site.models[field];
                 const path = site.fields[field];
                 const source = arg ? cell(arg.path) : path && !path.startsWith(".") ? root(path) : null;
+                const fallback = empty(type);
                 let absent = !arg && value === undefined && !!event;
                 if (!arg) {
                     if (!absent) checked(type, value);
-                    if (source) source.value = absent ? empty(type) : value;
+                    if (source) source.value = absent ? fallback : value;
                 }
                 return instance.cells[field] = {
                     get value() {
                         if (!source) return value;
                         const current = source.value;
-                        if (absent && current === empty(type)) return undefined;
+                        if (absent && current === fallback) return undefined;
                         absent = false;
-                        return current;
+                        return type.endsWith("[]") ? checked(type, current) : current;
                     },
                     set value(next) {
                         if (!instance.active) return;
@@ -168,11 +163,18 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
         const { site, row } = inst;
         for (const [field, path] of Object.entries(site.fields)) {
             if (derivedOnly && !site.derived.includes(field)) continue;
-            const value = inst.cells[field].value ?? empty(site.types[field]);
+            const current = inst.cells[field].value;
+            // Optional arrays have no native scalar slot to initialize. Keep
+            // an absent model undefined until the instance assigns it.
+            if (current === undefined && site.types[field].endsWith("[]")) continue;
+            const value = current ?? empty(site.types[field]);
             if (path.startsWith(".")) row[path.slice(1)] = value;
             else root(path).value = value;
         }
     }
+    const scriptRows = sites.flatMap(site => Object.entries(site.fields)
+        .filter(([field,path]) => site.list && path.startsWith(".") && site.types[field].endsWith("[]"))
+        .map(([,path]) => [site.list, path.slice(1)]));
     const tracked = sites.some(site => site.reference);
     const refresh = __derivations.slice();
     const sync = () => {
@@ -238,6 +240,10 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                 else if (inst.site.ownsRefs) project(inst, true);
             }
             for (const derive of refresh) derive();
+        }
+        // Array-valued fields are for script descendants, never native row properties.
+        for (const [list, field] of scriptRows) {
+            for (const row of rows[list]) delete row[field];
         }
         for (const [target, values] of Object.entries(rows)) root(target).value = values;
     };

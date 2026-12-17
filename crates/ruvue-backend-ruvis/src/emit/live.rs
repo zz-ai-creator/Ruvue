@@ -24,6 +24,10 @@ struct Link {
     element_id: Option<(bool, String)>,
     label_for: Option<(bool, String)>,
     expanded: Option<(bool, String)>,
+    controls: Option<(bool, String)>,
+    aria_disabled: Option<(bool, String)>,
+    has_popup: bool,
+    popup_gap: Option<u32>,
     selected: Option<(bool, String)>,
     checked: Option<(bool, String)>,
     value_text: Option<(bool, String)>,
@@ -292,25 +296,41 @@ impl Pass<'_> {
                 return Err(invalid());
             }
             let anchored = match n.attributes.iter().find(|a| a.name == "popover") {
-                Some(a)
-                    if a.role == Role::Literal && a.value == "auto" && get("width")? == "100%" =>
-                {
-                    true
-                }
+                Some(a) if a.role == Role::Literal && a.value == "auto" => true,
                 Some(a) => {
                     return Err(error(
                         a.byte,
-                        "Use popover=\"auto\" with width=\"100%\"".into(),
+                        "Use popover=\"auto\" with a pixel width or width=\"100%\"".into(),
                     ));
                 }
                 None => false,
             };
-            let width = if anchored { 0 } else { px("width")? };
+            let width = if anchored && get("width")? == "100%" {
+                0
+            } else {
+                px("width")?
+            };
+            if let Some(gap) = n.attributes.iter().find(|a| a.name == "gap") {
+                if !anchored || gap.role != Role::Literal {
+                    return Err(error(
+                        gap.byte,
+                        "A literal gap requires an anchored popover".into(),
+                    ));
+                }
+                link.popup_gap = Some(
+                    gap.value
+                        .strip_suffix("px")
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .ok_or_else(|| {
+                            error(gap.byte, "Expected a nonnegative popover gap in px".into())
+                        })?,
+                );
+            }
             link.popup = Some((id.into(), width, px("height")?, anchored));
             n.attributes.retain(|a| {
                 !matches!(
                     a.spelling.as_str(),
-                    "v-model" | "width" | "height" | "popover"
+                    "v-model" | "width" | "height" | "popover" | "gap"
                 )
             });
             n.tag = "div".into();
@@ -341,7 +361,8 @@ impl Pass<'_> {
             match a.role {
                 Role::Condition | Role::Repeat => {}
                 Role::Literal | Role::Binding
-                    if a.name == "id" || label_element && a.name == "for" =>
+                    if matches!(a.name.as_str(), "id" | "aria-controls")
+                        || label_element && a.name == "for" =>
                 {
                     let dynamic = a.role == Role::Binding;
                     let value = if dynamic {
@@ -349,10 +370,10 @@ impl Pass<'_> {
                     } else {
                         a.value
                     };
-                    let target = if a.name == "id" {
-                        &mut link.element_id
-                    } else {
-                        &mut link.label_for
+                    let target = match a.name.as_str() {
+                        "id" => &mut link.element_id,
+                        "aria-controls" => &mut link.controls,
+                        _ => &mut link.label_for,
                     };
                     if value.is_empty()
                         || value.chars().any(char::is_whitespace)
@@ -444,14 +465,27 @@ impl Pass<'_> {
                                 | "tablist"
                                 | "radiogroup"
                                 | "progressbar"
+                                | "menu"
+                                | "menuitem"
+                                | "menuitemcheckbox"
+                                | "menuitemradio"
+                                | "group"
+                                | "separator"
                         ) =>
                 {
                     link.role = Some(a.value)
+                }
+                Role::Literal | Role::Binding if a.name == "aria-haspopup" => {
+                    if a.role != Role::Literal || a.value != "menu" {
+                        return Err(error(a.byte, "Expected aria-haspopup=\"menu\"".into()));
+                    }
+                    link.has_popup = true;
                 }
                 Role::Literal | Role::Binding
                     if matches!(
                         a.name.as_str(),
                         "aria-expanded"
+                            | "aria-disabled"
                             | "aria-selected"
                             | "aria-checked"
                             | "aria-valuetext"
@@ -508,6 +542,7 @@ impl Pass<'_> {
                     };
                     let target = match a.name.as_str() {
                         "aria-expanded" => &mut link.expanded,
+                        "aria-disabled" => &mut link.aria_disabled,
                         "aria-selected" => &mut link.selected,
                         "aria-checked" => &mut link.checked,
                         "aria-invalid" => &mut link.invalid,
@@ -622,7 +657,14 @@ impl Pass<'_> {
         }
         let role = link.role.as_deref();
         let passive = matches!(role, Some("tablist" | "radiogroup" | "progressbar"));
-        if passive {
+        if matches!(role, Some("menu" | "group" | "separator")) {
+            if link.click.is_some() {
+                return Err(error(
+                    n.byte,
+                    "Menu, group and separator are noninteractive roles".into(),
+                ));
+            }
+        } else if passive {
             if link.click.is_some() || (link.label.is_none() && link.label_field.is_none()) {
                 return Err(error(
                     n.byte,
@@ -637,12 +679,14 @@ impl Pass<'_> {
                 "Interactive roles require @click and aria-label".into(),
             ));
         }
-        if matches!(link.role.as_deref(), Some("checkbox" | "radio" | "switch"))
-            != link.checked.is_some()
+        if matches!(
+            link.role.as_deref(),
+            Some("checkbox" | "radio" | "switch" | "menuitemcheckbox" | "menuitemradio")
+        ) != link.checked.is_some()
         {
             return Err(error(
                 n.byte,
-                "Checkbox, radio and switch roles require aria-checked, which is only valid on these roles"
+                "aria-checked is required and only valid on checkbox, radio, switch, menuitemcheckbox and menuitemradio"
                     .into(),
             ));
         }
@@ -700,13 +744,38 @@ impl Pass<'_> {
                 "aria-invalid requires input or combobox".into(),
             ));
         }
-        if link.expanded.is_some() && role != Some("combobox")
-            || link.value_text.is_some() && !matches!(role, Some("combobox" | "progressbar"))
+        if (link.expanded.is_some() || link.has_popup)
+            && !(link.click.is_some()
+                && matches!(
+                    role,
+                    None | Some(
+                        "button" | "combobox" | "menuitem" | "menuitemcheckbox" | "menuitemradio"
+                    )
+                ))
+        {
+            return Err(error(
+                n.byte,
+                "aria-expanded and aria-haspopup require a button, combobox or menu item".into(),
+            ));
+        }
+        if link.aria_disabled.is_some() && link.click.is_none() {
+            return Err(error(
+                n.byte,
+                "aria-disabled requires a clickable control".into(),
+            ));
+        }
+        if link.controls.is_some() && link.click.is_none() && !field {
+            return Err(error(
+                n.byte,
+                "aria-controls requires an interactive control".into(),
+            ));
+        }
+        if link.value_text.is_some() && !matches!(role, Some("combobox" | "progressbar"))
             || link.selected.is_some() && !matches!(role, Some("option" | "tab"))
         {
             return Err(error(
                 n.byte,
-                "aria-expanded requires combobox, aria-valuetext requires combobox or progressbar, and aria-selected requires option or tab"
+                "aria-valuetext requires combobox or progressbar, and aria-selected requires option or tab"
                     .into(),
             ));
         }
@@ -846,6 +915,8 @@ fn compile_module(
             ("id", &link.element_id, ValueType::String),
             ("for", &link.label_for, ValueType::String),
             ("aria-expanded", &link.expanded, ValueType::Bool),
+            ("aria-controls", &link.controls, ValueType::String),
+            ("aria-disabled", &link.aria_disabled, ValueType::Bool),
             ("aria-selected", &link.selected, ValueType::Bool),
             ("aria-checked", &link.checked, ValueType::Bool),
             ("aria-valuetext", &link.value_text, ValueType::String),
@@ -1025,6 +1096,12 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         }"#);
     }
     let styles = || ui.nodes.iter().flat_map(|node| &node.live_styles);
+    if styles().any(|style| style.shadows.len() > 1) {
+        out = out.replace(
+            "// @apply_box_shadows",
+            "scene.set_box_shadows(h, _layers).map_err(err)?;",
+        );
+    }
     if styles().any(|style| style.has_side_colors()) {
         out = out.replace(
             "// @apply_border_colors",
@@ -1061,9 +1138,16 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             link.role,
             link.expanded
                 .as_ref()
+                .filter(|_| link.role.as_deref() == Some("combobox"))
                 .or(link.selected.as_ref())
                 .or(link.checked.as_ref()),
             link.value_text
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},",
+            link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap
         )
         .unwrap();
         writeln!(
@@ -1210,11 +1294,27 @@ fn script_module(
         .collect();
     let mut kinds = vec![];
     let mut ids = vec![];
-    for (index, (key, p)) in props.iter().enumerate() {
+    // Scalar-array models stay in the script engine. Only keyed row lists
+    // require the native JSON row protocol.
+    let mut slots = vec![];
+    let mut vectors = BTreeMap::new();
+    for (key, p) in props {
         if !name(key) {
             return Err(format!("Invalid binding name {key}"));
         }
-        ids.push(format!("{key:?}:{index}"));
+        if let ValueType::List(item) = &p.ty {
+            if !lists.contains(key.as_str()) {
+                let ty = components::binding_type(&p.ty)
+                    .ok_or_else(|| format!("Expected a scalar array for {key}"))?;
+                vectors.insert(key, ty);
+                continue;
+            }
+            if **item != ValueType::Inferred {
+                return Err(format!("A keyed list requires object rows for {key}"));
+            }
+        }
+        ids.push(format!("{key:?}:{}", slots.len()));
+        slots.push(key.as_str());
         let kind = match p.ty {
             ValueType::Int => "Int",
             ValueType::Float => "Float",
@@ -1248,7 +1348,7 @@ fn script_module(
             writeln!(exports, "globalThis.__rvEvent_{event} = {event};").unwrap();
         }
     }
-    let mut slots: Vec<_> = props.keys().map(String::as_str).collect();
+    let vectors = serde_json::to_string(&vectors).unwrap();
     let trace_init = if trace && !graph.sites.is_empty() {
         if props.contains_key("__rvTrace") {
             return Err("Reserved test field __rvTrace".into());
@@ -1282,7 +1382,7 @@ fn script_module(
         exports.push_str("\n;__derivations.push(()=>{__plan.value=__clock.snapshot()});");
     }
     let source = format!(
-        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\nconst __rootContext=__context(null),{{provide,inject}}=__rootContext;\n{trace_init}\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[]));",
+        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\nconst __rootContext=__context(null),{{provide,inject}}=__rootContext;\n{trace_init}\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[],{vectors}));",
         format_args!(
             "{}\n{}",
             ruvue_compiler::SETUP_RUNTIME,

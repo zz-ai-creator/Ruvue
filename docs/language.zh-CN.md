@@ -91,6 +91,37 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 [Slint · 冻结参考](language-slint.zh-CN.md)
 
+### 锚定菜单
+
+弹层紧跟触发器。使用 `popover="auto"`、正像素宽高以及可选的非负像素间距（默认 4px）。宽度可独立于触发器。下方空间不足时向上翻转，位置受视口约束。未指定间距的 `width="100%"` 列表继续保留触发器焦点。
+
+```html
+<div role="button" aria-label="Actions" aria-haspopup="menu"
+     :aria-expanded="opened" aria-controls="commands" @click="show">
+  <Text>Actions</Text>
+</div>
+<dialog popover="auto" v-model="opened" width="138px" height="32px" gap="0px">
+  <div role="menu" id="commands" aria-label="Commands">
+    <div role="menuitem" aria-label="Copy" @click="copy"><Text>Copy</Text></div>
+  </div>
+</dialog>
+```
+
+将 `opened` 绑定到可写布尔值。用 `show` 打开，需要关闭时由命令处理器写入 false。首个可用项自动聚焦，上下键循环，Home 和 End 跳到首尾。Escape 关闭并恢复触发器焦点。点击其他可聚焦控件时关闭菜单并转焦到该控件。鼠标打开时保留指针焦点样式。Tab 关闭后继续遍历。菜单支持 `group` 和 `separator`。用布尔 `aria-checked` 绑定 `menuitemcheckbox` 和 `menuitemradio`，由点击处理器控制选中和关闭。
+
+`aria-disabled="true"` 保留焦点但禁止激活。原生 `disabled` 从导航中移除该项。按钮可独立绑定 `aria-expanded`。`aria-controls` 接受单个 ID，目标卸载时清除原生关系。CLI 可检查 `expanded`、`hasPopup` 和 `controls`。见[菜单场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/menu.json)。
+
+### 多选与展开收起
+
+父组件用 `ref<string[]>([])`，子组件用 `defineModel<string[]>({ default: [] })`。用新数组替换选中值，例如 `selected.value = [...selected.value, key]`。字符串、数值和布尔值数组可通过具名模型和类型化事件传递。数组由脚本维护，通过 `computed` 派生标量视图属性。见[数组模型](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue)。
+
+保持面板及子树挂载，切换展开类。高度过渡支持内容固有尺寸。高度、透明度和变换允许 `linear`（这里的默认值）、`ease`、`ease-in`、`ease-out`、`ease-in-out` 或 `cubic-bezier(x1,y1,x2,y2)`，两个 x 坐标必须在 [0, 1] 内。中途反向时从当前高度开始，结束后恢复目标尺寸模式。视口变更或 `display: none` 会结束过渡。使用 `advanceMs` 验证中间帧。见[展开示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue)。
+
+```css
+.panel { height: 0px; min-height: 0px; overflow: hidden; transition: height 180ms linear; }
+.open { height: auto; }
+```
+
 ## 键盘与可访问状态
 
 使用 `@keydown.arrow-down.prevent="next"` 或 `@keyup.home="reset"` 绑定无参处理器。支持方向键及 up、down、left、right 别名，home、end、page-up、page-down、enter、space、tab、escape、esc、backspace、delete。按键从焦点目标向祖先路由。匹配的 .prevent 在 UI 线程消费事件，阻止平台默认动作和继续冒泡，脚本按顺序异步执行。输入法预编辑期间按键交给编辑器。

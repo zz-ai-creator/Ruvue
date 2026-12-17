@@ -8,12 +8,20 @@ type Map<T> = BTreeMap<String, T>;
 type Slots = Map<Vec<UiNode>>;
 const SITE_MARKER: &str = "#component-site";
 
-fn scalar(ty: &ValueType) -> Option<&'static str> {
+pub(super) fn binding_type(ty: &ValueType) -> Option<&'static str> {
     match ty {
         ValueType::String => Some("string"),
         ValueType::Bool => Some("bool"),
         ValueType::Int => Some("int"),
         ValueType::Float => Some("float"),
+        ValueType::List(item) => match **item {
+            ValueType::Bool => Some("bool[]"),
+            ValueType::String => Some("string[]"),
+            ValueType::Int => Some("int[]"),
+            ValueType::Float => Some("float[]"),
+            ValueType::Inferred => Some("[]"),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -753,6 +761,7 @@ impl Graph {
                             .or_else(|| self.properties.get(&source));
                         if let Some(origin) = origin {
                             if origin.ty != p.ty
+                                && !matches!((&origin.ty,&p.ty), (ValueType::List(item),ValueType::List(_)) if **item==ValueType::Inferred)
                                 && !(p.ty == ValueType::Float
                                     && origin.ty == ValueType::Int
                                     && matches!(p.access, Access::Input | Access::Model))
@@ -863,8 +872,11 @@ impl Graph {
             if p.required && !props.contains_key(key) {
                 return Err(parent.err(at, format!("Missing required property {key}")));
             }
-            let ty = scalar(&p.ty).ok_or_else(|| {
-                scope.err(child.setup_byte, format!("Expected scalar type for {key}"))
+            let ty = binding_type(&p.ty).ok_or_else(|| {
+                scope.err(
+                    child.setup_byte,
+                    format!("Expected a scalar or scalar array for {key}"),
+                )
             })?;
             types.insert(key.clone(), ty);
             if p.access == Access::Input {
@@ -927,8 +939,12 @@ impl Graph {
             let sig = params
                 .iter()
                 .map(|ty| {
-                    scalar(ty)
-                        .ok_or_else(|| scope.err(child.setup_byte, "Expected scalar event payload"))
+                    binding_type(ty).ok_or_else(|| {
+                        scope.err(
+                            child.setup_byte,
+                            "Expected a scalar or scalar array event payload",
+                        )
+                    })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             emitters.push(format!("{key:?}:__rv.event({key:?},{sig:?})"));

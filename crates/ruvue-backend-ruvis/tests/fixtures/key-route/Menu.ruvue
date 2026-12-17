@@ -1,0 +1,42 @@
+<script setup>
+const open = ref(false)
+const flag = ref(false)
+const picked = ref(false)
+const calls = ref(0)
+function show() { open.value = true }
+function close() { open.value = false }
+function forbidden() { calls.value++ }
+function toggle() { flag.value = !flag.value }
+function choose() { picked.value = true }
+</script>
+<template>
+  <Window width="320px" height="240px">
+    <div class="row">
+      <div class="trigger" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" aria-controls="commands" @click="show"><Text>Actions</Text></div>
+      <dialog class="host" popover="auto" width="138px" gap="0px" height="130px" v-model="open">
+        <div role="menu" id="commands" aria-label="Commands" class="menu">
+          <div class="item" role="menuitem" aria-label="Copy" @click="close"><Text>Copy</Text></div>
+          <div class="item muted" role="menuitem" aria-label="Paste" aria-disabled="true" @click="forbidden"><Text>Paste</Text></div>
+          <div class="line" role="separator"/>
+          <div class="group" role="group" aria-label="Options">
+            <div class="item" role="menuitemcheckbox" aria-label="Wrap" :aria-checked="flag" @click="toggle"><Text>Wrap</Text></div>
+            <div class="item" role="menuitemradio" aria-label="Sort" :aria-checked="picked" @click="choose"><Text>Sort</Text></div>
+          </div>
+        </div>
+      </dialog>
+      <div class="trigger" aria-label="After" @click="close"><Text>After</Text></div>
+    </div>
+    <Text>{{ calls }}</Text>
+  </Window>
+</template>
+<style scoped>
+.row { flex-direction: row; gap: 16px; padding: 16px; align-items: flex-start; }
+.trigger { width: 96px; height: 32px; }
+.host { overflow: visible; }
+.menu { flex-direction: column; --shade: light-dark(#00000024, #00000047); box-shadow: 0 0 2px light-dark(#0000001f, #0000003d), 0 8px 16px var(--shade); }
+.group { flex-direction: column; }
+.item { height: 32px; width: 138px; }
+.muted:disabled { background: #efefef; }
+.muted:focus-visible { background: #ccddee; }
+.line { height: 2px; }
+</style>

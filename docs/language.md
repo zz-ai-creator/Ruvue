@@ -91,6 +91,37 @@ Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name f
 
 [Slint · frozen reference](language-slint.md)
 
+### Anchored menus
+
+Place the dialog immediately after the trigger. Set `popover="auto"`, a positive pixel width and height, and an optional nonnegative pixel gap (default 4px). The overlay can be wider than the trigger. It flips above when space is short and stays within the viewport. The existing `width="100%"` list without an explicit gap retains trigger focus.
+
+```html
+<div role="button" aria-label="Actions" aria-haspopup="menu"
+     :aria-expanded="opened" aria-controls="commands" @click="show">
+  <Text>Actions</Text>
+</div>
+<dialog popover="auto" v-model="opened" width="138px" height="32px" gap="0px">
+  <div role="menu" id="commands" aria-label="Commands">
+    <div role="menuitem" aria-label="Copy" @click="copy"><Text>Copy</Text></div>
+  </div>
+</dialog>
+```
+
+Bind `opened` to a writable boolean. Set it to true in `show` and false when a command should close the menu. The first available item receives focus. Up and Down wrap. Home and End move to the first and last items. Escape restores trigger focus. Clicking another focusable control closes the menu and focuses that control. Opening with a pointer preserves pointer focus styling. Tab closes the menu and continues traversal. A menu can contain `group` and `separator`. Use boolean `aria-checked` for `menuitemcheckbox` and `menuitemradio`. Their click handlers own selection and dismissal.
+
+Use `aria-disabled="true"` for a command that should remain focusable without activating. Native `disabled` excludes the control from navigation. Bind `aria-expanded` on buttons independently of selection. `aria-controls` accepts one ID. The native relationship follows the mounted target and clears on removal. Inspect `expanded`, `hasPopup` and `controls` with the CLI. See the [menu scenario](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/menu.json).
+
+### Multi-selection and disclosure
+
+For a list of selected keys, pair a parent `ref<string[]>([])` with a child `defineModel<string[]>({ default: [] })`. Assign a new array, for example `selected.value = [...selected.value, key]`. Scalar arrays of strings, numbers or booleans can travel through named models and typed events. Keep them in script and derive scalar view properties with `computed`. See the [array model](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue).
+
+Keep the panel and its children mounted and toggle the open class. A height transition can target intrinsic content. Height, opacity and transform accept `linear` (the default here), `ease`, `ease-in`, `ease-out`, `ease-in-out` or `cubic-bezier(x1,y1,x2,y2)`. Both x coordinates must be in [0, 1]. Changing direction starts from the sampled height and completion restores the target sizing mode. A resize or `display: none` ends the transition. Use `advanceMs` for deterministic intermediate assertions. See the [disclosure fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue).
+
+```css
+.panel { height: 0px; min-height: 0px; overflow: hidden; transition: height 180ms linear; }
+.open { height: auto; }
+```
+
 ## Keyboard and accessible state
 
 Bind zero-argument handlers with `@keydown.arrow-down.prevent="next"` or `@keyup.home="reset"`. Filters include the four arrow keys with up, down, left and right aliases, home, end, page-up, page-down, enter, space, tab, escape, esc, backspace and delete. Events route from focus to ancestors. A matching .prevent consumes the native event on the UI thread, stopping default handling and further routing. Script handlers execute asynchronously in order. The editor retains keys during IME composition.

@@ -485,6 +485,18 @@ fn style_profile_expands_shorthands_and_validates_states() {
     ] {
         assert!(code.contains(value), "{value}");
     }
+    project.write(
+        "App.ruvue",
+        &view("box-shadow: rgba(0, 0, 0, 0.14) 0 8px 16px, 0 0 2px -1px #0000001f"),
+    );
+    let layered = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
+    assert!(layered.contains("set_box_shadows"));
+    assert!(layered.contains("ui::Shadow{x:0.0,y:8.0,blur:16.0,spread:0.0,color:ui::Ink::Rgba(36)},ui::Shadow{x:0.0,y:0.0,blur:2.0,spread:-1.0,color:ui::Ink::Rgba(31)}"));
+    project.write("App.ruvue",&view("--shade: light-dark(#00000024, #00000047); box-shadow: 0 0 2px light-dark(#0000001f, #0000003d), 0 8px 16px var(--shade)"));
+    let themed = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
+    for alpha in [31, 61, 36, 71] {
+        assert!(themed.contains(&format!("ui::Ink::Rgba({alpha})")));
+    }
     for decl in [
         "padding: -2px",
         "inset: 1em",
@@ -513,6 +525,8 @@ fn style_profile_expands_shorthands_and_validates_states() {
         "grid-template-columns: repeat(257, 1fr)",
         "grid-template-columns: repeat(0, 1fr)",
         "box-shadow: 0 0 -1px #000",
+        "box-shadow: 0 1px #000,",
+        "box-shadow: 0 1px #000, inset 0 2px #fff",
         "border: 1px dashed #fff",
         "line-height: 0",
         "color-scheme: sepia",
@@ -1075,6 +1089,109 @@ function select() {{}}
     ] {
         assert!(
             compile(&format!(r#"<div aria-label="Demo" {attrs}/>"#)).is_err(),
+            "{attrs}"
+        );
+    }
+}
+
+#[test]
+fn anchored_popovers_and_disclosure_semantics_compile_without_conflating_state() {
+    let project = Project::new("disclosure-menu");
+    let path = project.0.join("App.ruvue");
+    let compile = |body: &str| {
+        project.write(
+            "App.ruvue",
+            &format!(
+                r#"
+<script setup>
+const opened = ref(false)
+const locked = ref(true)
+const target = ref("commands")
+function toggle() {{ opened.value = !opened.value }}
+</script>
+<template><Window>{body}</Window></template>"#
+            ),
+        );
+        ruvue_backend_ruvis::compile_program(&path)
+    };
+    let program = compile(r#"
+<div aria-label="Actions" @click="toggle" aria-haspopup="menu" :aria-expanded="opened" :aria-controls="target"/>
+<dialog popover="auto" v-model="opened" width="138px" height="110px" gap="0px">
+  <div role="menu" id="commands" aria-label="Commands">
+    <div role="group" aria-label="Edit">
+      <div role="menuitem" aria-label="Paste" @click="toggle" :aria-disabled="locked"/>
+      <div role="separator"/>
+      <div role="menuitemcheckbox" aria-label="Pin" @click="toggle" :aria-checked="locked" :aria-expanded="opened"/>
+      <div role="menuitemradio" aria-label="Small" @click="toggle" aria-checked="true"/>
+    </div>
+  </div>
+</dialog>
+<div role="button" aria-label="Details" @click="toggle" :aria-expanded="'false'" aria-controls="panel" aria-disabled="true"/>
+<div id="panel"/>
+"#).unwrap();
+    let data = serde_json::to_value(&program).unwrap();
+    let links = &data["links"];
+    assert_eq!(links[1]["expanded"], serde_json::json!([true, "opened"]));
+    assert_eq!(links[1]["controls"], serde_json::json!([true, "target"]));
+    assert_eq!(links[1]["has_popup"], true);
+    assert_eq!(
+        links[2]["popup"],
+        serde_json::json!(["opened", 138, 110, true])
+    );
+    assert_eq!(links[2]["popup_gap"], 0);
+    assert_eq!(
+        links[5]["aria_disabled"],
+        serde_json::json!([true, "locked"])
+    );
+    assert!(links[5]["disabled"].is_null());
+    assert_eq!(links[6]["role"], "separator");
+    assert_eq!(links[7]["expanded"], serde_json::json!([true, "opened"]));
+    assert_eq!(links[7]["checked"], serde_json::json!([true, "locked"]));
+    assert!(
+        program
+            .rust
+            .contains(r#"role:Some("menuitemcheckbox"),state:Some((true, "locked"))"#)
+    );
+    assert_eq!(links[9]["expanded"], serde_json::json!([false, "false"]));
+    let matched = compile(r#"<div aria-label="Open" @click="toggle"/><dialog popover="auto" v-model="opened" width="100%" height="40px"/>"#).unwrap();
+    let matched = serde_json::to_value(&matched).unwrap();
+    assert_eq!(
+        matched["links"][2]["popup"],
+        serde_json::json!(["opened", 0, 40, true])
+    );
+    assert!(matched["links"][2]["popup_gap"].is_null());
+    for attrs in [
+        r#"width="0px" popover="auto""#,
+        r#"width="50%" popover="auto""#,
+        r#"width="100%""#,
+        r#"width="40px" gap="1px""#,
+        r#"width="100%" popover="auto" gap="-1px""#,
+        r#"width="100%" popover="auto" gap="4em""#,
+    ] {
+        assert!(
+            compile(&format!(
+                r#"<dialog v-model="opened" height="40px" {attrs}/>"#
+            ))
+            .is_err(),
+            "{attrs}"
+        );
+    }
+    for attrs in [
+        r#"role="separator" @click="toggle""#,
+        r#"role="group" @click="toggle""#,
+        r#"role="menu" @click="toggle""#,
+        r#"role="menuitem""#,
+        r#"role="menuitemcheckbox" @click="toggle""#,
+        r#"role="menuitemradio" @click="toggle" aria-checked="mixed""#,
+        r#"role="button" @click="toggle" aria-controls="a b""#,
+        r#"role="button" @click="toggle" :aria-controls="locked""#,
+        r#"role="button" @click="toggle" aria-expanded="unknown""#,
+        r#"role="button" @click="toggle" aria-haspopup="dialog""#,
+        r#"role="button" @click="toggle" aria-disabled="yes""#,
+        r#"role="menuitem" @click="toggle" :aria-disabled="target""#,
+    ] {
+        assert!(
+            compile(&format!(r#"<div aria-label="Example" {attrs}/>"#)).is_err(),
             "{attrs}"
         );
     }

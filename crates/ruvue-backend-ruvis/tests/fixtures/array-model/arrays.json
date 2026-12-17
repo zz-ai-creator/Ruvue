@@ -1,0 +1,27 @@
+[
+  {"assertVisible":"Selected a"},
+  {"assertVisible":"Count 1"},
+  {"click":"Add"},
+  {"assertVisible":"Count 2"},
+  {"assertVisible":"Selected a/b"},
+  {"assertVisible":"Changed a/b"},
+  {"click":"Reset"},
+  {"assertVisible":"Count 0"},
+  {"click":"Add"},
+  {"assertVisible":"Selected b"},
+  {"click":"Append"},
+  {"assertVisible":"Numbers 1"},
+  {"assertVisible":"Local default absent"},
+  {"click":"Clear"},
+  {"assertVisible":"Local  present"},
+  {"assertEvents":[
+    {"name":"update:modelValue","args":[["a","b"]]},
+    {"name":"changed","args":[["a","b"]]},
+    {"name":"update:modelValue","args":[["b"]]},
+    {"name":"changed","args":[["b"]]},
+    {"name":"update:values","args":[[1.25]]},
+    {"name":"update:flags","args":[[true]]},
+    {"name":"update:modelValue","args":[[]]},
+    {"name":"update:optional","args":[[]]}
+  ]}
+]

@@ -1,0 +1,12 @@
+<script setup lang="ts">
+const model = defineModel<string[]>({ default: [] })
+const emit = defineEmits<{ changed: [values: string[]] }>()
+const size = computed<string>(() => "Count " + model.value.length)
+function add() {
+  model.value = [...model.value, "b"]
+  emit("changed", model.value)
+}
+</script>
+<template>
+  <div @click="add" aria-label="Add"><Text>{{ size }}</Text></div>
+</template>

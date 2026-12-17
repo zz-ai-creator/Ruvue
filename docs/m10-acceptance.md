@@ -65,3 +65,21 @@ cargo test --locked -p ruvue-cli --no-default-features --test ruvis web_keyboard
 The [context scenario](../crates/ruvue-backend-ruvis/tests/fixtures/context/context.json) checks registration and cleanup, provider shadowing and keyed reuse. The [group scenario](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/groups.json) checks sequential entry, focus versus selection, disabled items, mixed state and progress values. Both run on QuickJS and V8 at 1× and 2×.
 
 The [text row](../crates/ruvue-backend-ruvis/tests/fixtures/parity/InlineWidths.ruvue) matched Chrome on all eight logical boxes across the two scales. Five independent frames were stable per scale. The final right edge was 138.796875 CSS px. Painted bounds remain device-pixel aligned.
+
+### Menu and disclosure acceptance
+
+Use a Ruvis checkout with independent anchored overlays, modality-preserving focus, accessible relationships, box shadow layers, a virtual clock and reversible height transitions. Run the keyboard route test above. For theme coverage run the same scenarios with `ruvue test <entry> --backend ruvis --scenario <file> --engine quickjs --theme light --scale 1 --json`. Repeat for V8, dark and 2×.
+
+| Entry | Scenario | Required evidence |
+|---|---|---|
+| [Menu](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Menu.ruvue) | [menu.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/menu.json) | Trigger state, live ID relation, independent width, zero gap, keyboard and pointer focus, disabled commands, checkable items, exit and restoration |
+| [Array model](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue) | [arrays.json](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/arrays.json) | Child and parent writes, named models, absence, defaults, ordered event snapshots |
+| [Disclosure](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue) | [disclosure.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/disclosure.json) | Intrinsic target, intermediate sizes, reversal, focus, late content and delayed start |
+
+For the React comparison retain menu surface and shadow samples, button ink bounds, state transitions and emitted events separately. Evaluate single and multiple accordion headers in both enabled and disabled states. A successful interaction trace cannot clear an image difference.
+
+The disclosure fixture closes a 120px panel starting at y = 32 with `cubic-bezier(0.8,0,0.2,1)`. At 50 and 150 ms the following control has logical y coordinates of approximately 146.28 and 37.72. The untransformed painted edges snap to 146 and 38 logical pixels before device scaling. The scenario checks these painted edges with zero tolerance.
+
+### Focus at the window boundary
+
+Open a menu from the keyboard, then press Shift+Tab on the first item. The popup closes and reverse traversal resumes relative to its owner. With a preceding button, focus lands on that button. When the trigger is the first sequential stop, a native window wraps to its last stop. Chrome moves focus outside the document. Keep this case separate in browser comparisons and retain the original assertion. Verify actual window focus with assistive technology on each target platform.

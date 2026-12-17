@@ -1,5 +1,10 @@
 fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
     match role {
+        Role::Menu => ("Menu", None),
+        Role::MenuItem => ("MenuItem", None),
+        Role::MenuItemCheckbox(x) => ("MenuItemCheckbox", Some(*x)),
+        Role::MenuItemRadio(x) => ("MenuItemRadio", Some(*x)),
+        Role::Separator => ("Separator", None),
         Role::Tab(_)=>("Tab",None),
         Role::TabList=>("TabList",None),
         Role::RadioGroup=>("RadioGroup",None),
@@ -19,6 +24,11 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
 }
 
 impl Preview {
+    fn controlled_id(&self, h: Handle) -> Option<&str> {
+        self.scene.controls(h)?;
+        self.live.mounted.values().find(|m|m.handle==h)?.semantics.controls.as_deref()
+    }
+
     fn inspect_target(&self, label: &str) -> Check<Handle> {
         // A labelled container often contains text with the same spelling.
         // Prefer explicit labels over a match on displayed content.
@@ -96,6 +106,9 @@ impl Preview {
             "placeholder": editor.and_then(ui::Editor::placeholder),
             "value": self.scene.accessible_value(h)
         });
+        semantics["expanded"] = json!(self.scene.expanded(h));
+        semantics["hasPopup"] = json!(self.scene.has_popup(h));
+        semantics["controls"] = json!(self.controlled_id(h));
         if let Some((min,max,now))=self.live.mounted.values().find(|m|m.handle==h).and_then(|m|m.semantics.range) {
             semantics["valueMin"]=json!(min);
             semantics["valueMax"]=json!(max);

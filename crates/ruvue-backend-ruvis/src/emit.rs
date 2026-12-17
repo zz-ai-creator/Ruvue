@@ -364,8 +364,8 @@ impl StaticUi {
                             selected.extend(local.iter().enumerate().filter_map(
                                 |(i, (class, _))| (bits & (1 << i) != 0).then_some(*class),
                             ));
-                            for flags in
-                                (0..64).filter(|f| f & state_mask == *f && (f & 8 == 0 || *f == 8))
+                            for flags in (0..64)
+                                .filter(|f| f & state_mask == *f && (f & 8 == 0 || f & 3 == 0))
                             {
                                 let style = crate::style::Style::lower(
                                     node,

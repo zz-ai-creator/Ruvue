@@ -7,8 +7,32 @@ function __track(cell, value) {
     if (__reading) __reading.set(cell, value);
     return value;
 }
-function __scope(ids, arrays, supplied) {
+function __checkValue(type, value) {
+    if (type.endsWith("[]")) {
+        if (!Array.isArray(value)) throw TypeError("Expected " + type + " component value");
+        const item = type.slice(0, -2);
+        if (item) for (const v of value) __checkValue(item, v);
+    } else if (type === "int" ? (value | 0) !== value :
+        type === "float" ? !Number.isFinite(value) :
+        typeof value !== (type === "bool" ? "boolean" : type))
+        throw TypeError("Expected " + type + " component value");
+    return value;
+}
+function __scope(ids, arrays, supplied, vectors = {}) {
+    const locals = new Map();
+    const has = key => Object.prototype.hasOwnProperty.call(vectors, key) ? locals.has(key) : __slots.has(ids[key]);
     function slot(key) {
+        if (Object.prototype.hasOwnProperty.call(vectors, key)) {
+            if (!locals.has(key)) {
+                let current;
+                const cell = Object.freeze({
+                    get value() { return __track(cell, current); },
+                    set value(v) { current = __checkValue(vectors[key], v); }
+                });
+                locals.set(key, cell);
+            }
+            return locals.get(key);
+        }
         const index = ids[key];
         if (__slots.has(index)) return __slots.get(index);
         const raw = globalThis.__rvRef(index);
@@ -44,14 +68,14 @@ function __scope(ids, arrays, supplied) {
             };
         },
         input(key, initial) {
-            if (initial !== undefined && !supplied.includes(key) && !__slots.has(ids[key])) slot(key).value = initial;
+            if (initial !== undefined && !supplied.includes(key) && !has(key)) slot(key).value = initial;
             const cell = slot(key);
             return Object.freeze({ get value() { return cell.value; } });
         },
         ref(key, initial) {
-            const fresh = !__slots.has(ids[key]);
+            const fresh = !has(key);
             const cell = slot(key);
-            if (fresh && !supplied.includes(key)) cell.value = initial;
+            if (fresh && arguments.length > 1 && !supplied.includes(key)) cell.value = initial;
             return cell;
         },
         computed(key, fn) {
