@@ -1,6 +1,6 @@
 use super::*;
 mod live;
-pub use live::{Program, compile_live, compile_program};
+pub use live::{Program, compile_live, compile_program, compile_test_program};
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;
 
@@ -20,6 +20,8 @@ pub struct StaticNode {
     live_styles: Vec<crate::style::Style>,
     #[serde(skip)]
     lookup: BTreeMap<(usize, usize, usize), usize>,
+    #[serde(skip)]
+    inherited_ids: Vec<usize>,
     #[serde(skip)]
     state_mask: usize,
     class_fields: Vec<String>,
@@ -233,10 +235,11 @@ impl StaticUi {
                 for pair in body.split(',') {
                     let (key, flag) = pair.split_once(':').ok_or_else(bad)?;
                     let class = key.trim();
-                    if !rules
-                        .iter()
-                        .any(|r| crate::style::selector(&r.class).0 == class)
-                    {
+                    if !rules.iter().any(|r| {
+                        r.class
+                            .split_whitespace()
+                            .any(|s| crate::style::selector(s).0 == class)
+                    }) {
                         return Err((attr.byte, format!("Unknown CSS class {class}")));
                     }
                     if let Some(i) = self.switches.iter().position(|s| s == flag.trim()) {
@@ -300,18 +303,35 @@ impl StaticUi {
         let mut styles = vec![];
         let mut live_styles = Vec::new();
         let mut lookup = BTreeMap::new();
-        let state_mask =
-            rules
-                .iter()
-                .filter_map(|r| {
-                    let (name, flag) = crate::style::selector(&r.class);
-                    (node.attributes.iter().any(|a| {
-                        a.name == "class" && a.value.split_whitespace().any(|v| v == name)
-                    }) || bindings.iter().any(|(k, _)| *k == name)
-                        || local.iter().any(|(k, _)| *k == name))
-                    .then_some(flag)
-                })
-                .fold(0, |a, b| a | b);
+        // Filter once per node, before enumerating state combinations.
+        let classes = node
+            .attributes
+            .iter()
+            .filter(|a| a.role == Role::Literal && a.name == "class")
+            .flat_map(|a| a.value.split_whitespace())
+            .chain(bindings.iter().map(|(name, _)| *name))
+            .chain(local.iter().map(|(name, _)| *name))
+            .collect::<std::collections::BTreeSet<_>>();
+        let mut state_mask = 0;
+        let applicable: Vec<_> = rules
+            .iter()
+            .filter(|rule| {
+                let mut matched = false;
+                for part in rule.class.split_whitespace() {
+                    let (name, flag) = crate::style::selector(part);
+                    if classes.contains(name) {
+                        state_mask |= flag;
+                        matched = true;
+                    }
+                }
+                matched
+            })
+            .collect();
+        let inherited_ids = if let Some(i) = parent {
+            crate::style::inherited_ids(node, rules, &self.nodes[i].live_styles)
+        } else {
+            vec![0]
+        };
         let system = rules
             .iter()
             .any(|r| r.values.iter().any(|d| d.source.contains("light-dark(")));
@@ -333,7 +353,7 @@ impl StaticUi {
                         self.nodes[i]
                             .lookup
                             .range((group, 0, 0)..=(group, usize::MAX, usize::MAX))
-                            .map(|(_, id)| *id)
+                            .map(|(_, id)| inherited_ids[*id])
                             .collect::<std::collections::BTreeSet<_>>()
                     } else {
                         std::collections::BTreeSet::from([0])
@@ -344,13 +364,15 @@ impl StaticUi {
                             selected.extend(local.iter().enumerate().filter_map(
                                 |(i, (class, _))| (bits & (1 << i) != 0).then_some(*class),
                             ));
-                            for flags in (0..16).filter(|f| f & state_mask == *f) {
+                            for flags in
+                                (0..64).filter(|f| f & state_mask == *f && (f & 8 == 0 || *f == 8))
+                            {
                                 let style = crate::style::Style::lower(
                                     node,
-                                    rules,
+                                    &applicable,
                                     parent.map(|i| &self.nodes[i].live_styles[pid]),
                                     &selected,
-                                    flags | (theme << 4),
+                                    flags | (theme << 6),
                                     viewport,
                                 )?;
                                 let id = live_styles
@@ -360,7 +382,7 @@ impl StaticUi {
                                         live_styles.push(style);
                                         live_styles.len() - 1
                                     });
-                                lookup.insert((group, pid, flags | (bits << 4)), id);
+                                lookup.insert((group, pid, flags | (bits << 6)), id);
                                 if lookup.len() > 8192 {
                                     return Err((
                                         node.byte,
@@ -374,7 +396,7 @@ impl StaticUi {
             }
             styles.push(crate::style::Style::lower(
                 node,
-                rules,
+                &applicable,
                 parent.and_then(|i| self.nodes[i].styles.get(state)),
                 &active,
                 0,
@@ -382,6 +404,7 @@ impl StaticUi {
             )?);
         }
         self.nodes.push(StaticNode {
+            inherited_ids,
             styles,
             live_styles,
             lookup,

@@ -10,7 +10,7 @@ struct Model {
     switches: usize,
 }
 enum Extras {
-    Panel(ui::Decoration, bool),
+    Panel(ui::Decoration, [bool; 2]),
     Text(ui::TextStyle),
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -152,7 +152,23 @@ fn solid(v: &Visual) -> Option<u32> {
         _ => None,
     }
 }
+struct KeyBinding {
+    key: &'static str,
+    pressed: bool,
+    prevent: bool,
+    handler: &'static str,
+    generation: Option<&'static str>,
+}
+type KeyCall = (&'static str, String, Option<String>);
 struct Template {
+    role: Option<&'static str>,
+    state: Option<(bool, &'static str)>,
+    value_text: Option<(bool, &'static str)>,
+    readonly: Option<(bool, &'static str)>,
+    invalid: Option<(bool, &'static str)>,
+    placeholder: Option<(bool, &'static str)>,
+    placeholder_inks: &'static [ui::Ink],
+    keys: &'static [KeyBinding],
     effects: fn(usize) -> Effects,
     language: Option<&'static str>,
     generation: Option<&'static str>,
@@ -166,20 +182,38 @@ struct Template {
     parent: Option<usize>,
     label: Option<&'static str>,
     transition: &'static [u32],
+    editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
+    editor_inks: &'static [ui::Ink],
+    outlines: &'static [bool],
+    inset_outlines: &'static [Option<(f32, ui::Ink)>],
     local_colors: &'static [bool],
     model_owner: Option<(usize, &'static str)>,
     editor: Option<&'static str>,
-    popup: Option<(&'static str, u32, u32)>,
+    popup: Option<(&'static str, u32, u32, bool)>,
     list: Option<&'static str>,
     key: Option<&'static str>,
     condition: Option<&'static str>,
     text: Option<&'static str>,
     event: Option<&'static str>,
+    close: Option<&'static str>,
     switch: Option<(usize, &'static str)>,
     style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Key(usize, String);
+impl Template {
+    fn editor_ink(&self, variant: usize, inline: &[Inline]) -> ui::Ink {
+        inline
+            .iter()
+            .rev()
+            .find_map(|v| match v {
+                Inline::Paint("color", c, true) => Some(ui::Ink::Rgba(*c)),
+                Inline::Paint("color", c, false) => Some(ui::Ink::Rgb(*c)),
+                _ => None,
+            })
+            .unwrap_or(self.editor_inks[variant])
+    }
+}
 struct Desired {
     key: Key,
     parent: Option<Key>,
@@ -188,6 +222,12 @@ struct Desired {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
+    versions: Vec<Option<String>>,
+    state: bool,
+    value_text: Option<String>,
+    readonly: bool,
+    invalid: bool,
+    placeholder: Option<String>,
     label: Option<String>,
 }
 struct Mounted {
@@ -200,6 +240,12 @@ struct Mounted {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
+    versions: Vec<Option<String>>,
+    state: bool,
+    value_text: Option<String>,
+    readonly: bool,
+    invalid: bool,
+    placeholder: Option<String>,
     label: Option<String>,
 }
 fn style_group(viewport: [f32; 2], switches: usize, theme: usize) -> usize {
@@ -212,10 +258,11 @@ struct Live {
     viewport: [f32; 2],
     appearance: ui::Appearance,
     watched: Vec<Key>,
-    specs: Vec<Template>,
+    specs: &'static [Template],
     order: Vec<Key>,
     mounted: BTreeMap<Key, Mounted>,
     listeners: HashMap<Handle, Key>,
+    keys: std::rc::Rc<std::cell::RefCell<Vec<KeyCall>>>,
     serial: u64,
     motion: HashMap<(Handle, usize), ui::ClockId>,
     animations: HashMap<Handle, ui::ClockId>,
@@ -231,6 +278,7 @@ impl Live {
             order: vec![],
             mounted: BTreeMap::new(),
             listeners: HashMap::new(),
+            keys: Default::default(),
             serial: 0,
             animations: HashMap::new(),
             motion: HashMap::new(),
@@ -313,13 +361,32 @@ impl Live {
                     let mut classes = 0;
                     for (index, path) in t.class_fields.iter().enumerate() {
                         match read(path)?.as_str() {
-                            "true" => classes |= 1 << (index + 4),
+                            "true" => classes |= 1 << (index + 6),
                             "false" => {}
                             _ => return Err(format!("Expected boolean class field {path}")),
                         }
                     }
                     scopes[i].push((key.clone(), row));
+                    let resolve = |(dynamic, raw): (bool, &str)| {
+                        if dynamic {
+                            read(raw)
+                        } else {
+                            Ok(raw.to_owned())
+                        }
+                    };
+                    let boolean = |source: Option<(bool, &str)>| -> Result<bool, String> {
+                        match source.map(resolve).transpose()?.as_deref() {
+                            Some("true") => Ok(true),
+                            Some("false") | None => Ok(false),
+                            _ => Err("Expected boolean semantic state".into()),
+                        }
+                    };
                     result.push(Desired {
+                        state: boolean(t.state)?,
+                        readonly: boolean(t.readonly)?,
+                        invalid: boolean(t.invalid)?,
+                        placeholder: t.placeholder.map(resolve).transpose()?,
+                        value_text: t.value_text.map(resolve).transpose()?,
                         key,
                         parent: parent.clone(),
                         text,
@@ -327,6 +394,11 @@ impl Live {
                         disabled,
                         classes,
                         generation,
+                        versions: t
+                            .keys
+                            .iter()
+                            .map(|b| b.generation.map(read).transpose())
+                            .collect::<Result<_, _>>()?,
                         label,
                     });
                     Ok(())
@@ -346,23 +418,49 @@ impl Live {
         }
         Ok(result)
     }
+    fn style_states(scene: &Scene, mounted: &BTreeMap<Key, Mounted>) -> BTreeMap<Key, usize> {
+        let mut states = BTreeMap::new();
+        let focus = scene.focused();
+        let hover = scene.hovered_node();
+        let pressed = scene.pressed_node();
+        for (key, m) in mounted {
+            let h = Some(m.handle);
+            let mut flags = usize::from(h == hover) | (usize::from(h == pressed) << 1);
+            if h == focus {
+                let state = scene.control_state(m.handle).unwrap_or_default();
+                flags |= 16
+                    | 32
+                    | ((state.focus_visible as usize) << 2)
+                    | ((state.pressed as usize) << 1);
+            }
+            if flags == 0 {
+                continue;
+            }
+            *states.entry(key.clone()).or_default() |= flags;
+            flags &= 1 | 2 | 16;
+            let mut parent = m.parent.as_ref();
+            while let Some(k) = parent {
+                *states.entry(k.clone()).or_default() |= flags;
+                parent = mounted[k].parent.as_ref();
+            }
+        }
+        states
+    }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
             return true;
         }
+        if self.watched.is_empty() {
+            return false;
+        }
+        let states = Self::style_states(scene, &self.mounted);
         self.watched.iter().any(|k| {
             let m = &self.mounted[k];
             let t = &self.specs[k.0];
-            if !t.system && t.mask == 0 {
-                return false;
-            }
-            let state = scene.control_state(m.handle).unwrap_or_default();
             let flags = if m.disabled {
                 8
             } else {
-                state.hover as usize
-                    | ((state.pressed as usize) << 1)
-                    | ((state.focus_visible as usize) << 2)
+                states.get(k).copied().unwrap_or_default()
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
             let parent = m.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
@@ -385,7 +483,7 @@ impl Live {
             .filter(|id| model.fields.get(*id).is_some_and(|v| v == "true"));
         let requested = dialogs.next();
         if dialogs.next().is_some() {
-            return Err("Only one modal dialog can be active".into());
+            return Err("Only one dialog or popover can be active".into());
         }
         if requested != self.overlay.map(|o| o.0) {
             if self.overlay.take().is_some() {
@@ -423,6 +521,11 @@ impl Live {
                 }
             }
         }
+        let states = if self.watched.is_empty() {
+            BTreeMap::new()
+        } else {
+            Self::style_states(scene, &old)
+        };
         self.motion.retain(|(h, _), _| scene.properties(*h).is_ok());
         self.animations.retain(|h, _| scene.properties(*h).is_ok());
         self.listeners.clear();
@@ -435,21 +538,14 @@ impl Live {
         let mut extras = vec![];
         for mut d in desired {
             let t = &self.specs[d.key.0];
-            if t.mask & 7 != 0 {
+            if t.mask & !8 != 0 {
                 self.watched.push(d.key.clone());
             }
             let prev = old.remove(&d.key);
-            let state = prev
-                .as_ref()
-                .filter(|_| t.mask & 7 != 0)
-                .and_then(|p| scene.control_state(p.handle).ok())
-                .unwrap_or_default();
             let flags = if d.disabled {
                 8
             } else {
-                state.hover as usize
-                    | ((state.pressed as usize) << 1)
-                    | ((state.focus_visible as usize) << 2)
+                states.get(&d.key).copied().unwrap_or_default()
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
             let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
@@ -475,6 +571,12 @@ impl Live {
                 && keep.contains(&d.key)
                 && let Some(p) = &prev
                 && p.variant == variant
+                && p.state == d.state
+                && p.value_text == d.value_text
+                && p.readonly == d.readonly
+                && p.invalid == d.invalid
+                && p.placeholder == d.placeholder
+                && p.versions == d.versions
                 && p.generation == d.generation
                 && p.label == d.label
                 && p.text == d.text
@@ -556,11 +658,20 @@ impl Live {
                     }
                 }
                 h
-            } else if let Some((_, w, h)) = t.popup {
-                let owner = self.overlay.unwrap().1;
-                scene
-                    .popup(owner, w as f32, h as f32, visual)
-                    .map_err(|e| format!("Cannot open dialog: {e:?}"))?
+            } else if let Some((_, w, h, anchored)) = t.popup {
+                if anchored {
+                    let anchor = self
+                        .order
+                        .iter()
+                        .rev()
+                        .map(|k| &self.mounted[k])
+                        .find(|m| m.parent == d.parent)
+                        .ok_or("Popover requires a preceding trigger")?;
+                    scene.anchored_popup(anchor.handle, h as f32, visual)
+                } else {
+                    scene.popup(self.overlay.unwrap().1, w as f32, h as f32, visual)
+                }
+                .map_err(|e| format!("Cannot open dialog: {e:?}"))?
             } else {
                 scene
                     .append(
@@ -616,6 +727,35 @@ impl Live {
                     scene.set_transform(h, fx.transform).unwrap();
                 }
             }
+            if !t.keys.is_empty() {
+                let handlers = t.keys;
+                let versions = d.versions.clone();
+                let row = d.key.1.clone();
+                let queue = self.keys.clone();
+                let disabled = d.disabled;
+                // A bound Tab closes an expanded, single-select popup before
+                // the next Tab traverses focus. The JS close action is queued.
+                let expanded_select = t.role == Some("combobox") && d.state;
+                scene
+                    .on_key(h, move |_, event| {
+                        if disabled {
+                            return false;
+                        }
+                        for (i, b) in handlers.iter().enumerate() {
+                            if b.pressed == event.pressed && b.key == event.key {
+                                queue.borrow_mut().push((
+                                    b.handler,
+                                    row.clone(),
+                                    versions[i].clone(),
+                                ));
+                                return b.prevent
+                                    || (expanded_select && b.pressed && b.key == "Tab");
+                            }
+                        }
+                        false
+                    })
+                    .map_err(|e| format!("Keyboard listener: {e:?}"))?;
+            }
             extras.push((h, extra, d.disabled));
             if t.editor.is_some() {
                 let value = d.text.as_deref().unwrap();
@@ -626,6 +766,34 @@ impl Live {
                         .text_field(h, d.label.as_deref().unwrap(), value)
                         .unwrap();
                 }
+                if t.readonly.is_some() {
+                    scene
+                        .set_editor_read_only(h, d.readonly)
+                        .map_err(|e| format!("Editor read-only state: {e:?}"))?;
+                }
+                if t.placeholder.is_some() {
+                    scene
+                        .set_editor_placeholder(
+                            h,
+                            d.placeholder.clone(),
+                            t.placeholder_inks[variant],
+                        )
+                        .map_err(|e| format!("Editor placeholder: {e:?}"))?;
+                }
+                let (size, weight, text_style) = (t.editor_style)(variant);
+                scene
+                    .set_text_style(h, text_style)
+                    .map_err(|e| format!("Editor text style: {e:?}"))?;
+                scene
+                    .set_editor_font(h, size, weight)
+                    .map_err(|e| format!("Editor font: {e:?}"))?;
+                scene
+                    .set_editor_layout_padding(h, true)
+                    .map_err(|e| format!("Editor padding: {e:?}"))?;
+                let ink = t.editor_ink(variant, &d.inline);
+                scene
+                    .set_editor_color(h, ink)
+                    .map_err(|e| format!("Editor color: {e:?}"))?;
             } else if let Some((index, label)) = t.switch {
                 scene
                     .control(
@@ -641,9 +809,29 @@ impl Live {
                         d.label
                             .clone()
                             .unwrap_or_else(|| format!("{} {}", event, d.key.1)),
-                        Role::Button,
+                        match t.role {
+                            Some("combobox") => Role::Select(d.state),
+                            Some("option") => Role::Option(d.state),
+                            _ => Role::Button,
+                        },
                     )
                     .unwrap();
+            }
+            if t.editor.is_some() || t.switch.is_some() || t.event.is_some() {
+                scene
+                    .set_focus_ring(h, t.outlines[variant])
+                    .map_err(|e| format!("Focus outline: {e:?}"))?;
+            }
+            // @apply_inset_outline
+            if t.invalid.is_some() {
+                scene
+                    .set_invalid(h, d.invalid)
+                    .map_err(|e| format!("Invalid state: {e:?}"))?;
+            }
+            if t.value_text.is_some() {
+                scene
+                    .set_accessible_value(h, d.value_text.clone())
+                    .map_err(|e| format!("Accessible value: {e:?}"))?;
             }
             if t.switch.is_some() || t.event.is_some() {
                 self.listeners.insert(h, d.key.clone());
@@ -661,6 +849,12 @@ impl Live {
                     disabled: d.disabled,
                     classes: d.classes,
                     generation: d.generation,
+                    versions: d.versions,
+                    state: d.state,
+                    value_text: d.value_text,
+                    readonly: d.readonly,
+                    invalid: d.invalid,
+                    placeholder: d.placeholder,
                     label: d.label,
                 },
             );
@@ -674,7 +868,9 @@ impl Live {
             match extra {
                 Extras::Panel(dec, scroll) => {
                     scene.set_decoration(h, dec).map_err(err)?;
-                    scene.set_scroll_y(h, scroll).map_err(err)?
+                    scene
+                        .set_scroll_axes(h, scroll[0], scroll[1], false)
+                        .map_err(err)?
                 }
                 Extras::Text(text) => scene.set_text_style(h, text).map_err(err)?,
             }

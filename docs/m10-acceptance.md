@@ -1,0 +1,39 @@
+# M10-6 · Joint acceptance record
+
+English · [简体中文](m10-acceptance.zh-CN.md) · [Delivery plan](m10.md)
+
+This round prioritizes keyboard, focus, pointer activation, editing and shared CSS behavior. The reference is Fluent UI React v9.75.0 on Chrome 159.0.8154.59. Measurements cover Windows software rendering and browser comparisons. Independent Ruvis tests, Ruvue cross-engine tests and library pilots have separate gates.
+
+## Coverage and findings
+
+Area | Comparison and result
+---|---
+Keyboard | 21 library scenarios passed across Button, Input and Select. Select also passed 12 key sequences and six Tab paths. Arrows change the closed value or move the open highlight. On commit, the model updates before change. Tab or Shift+Tab commits and closes while retaining focus. A subsequent press resumes traversal.
+Activation | Six pointer paths matched. Movement of 4px or 16px inside and leaving then returning activate once. Releasing outside cancels. Enter activates on press and Space on release. Moving focus cancels a pending Space.
+Editing | A committed edit sends one model event. Undo, redo and preedit are covered. Editor styling uses CSS typography, color, direction and padding. Eight locale comparisons passed including the four previously failing RTL fields.
+Anchored list | A component opens a modeless list without moving the adjacent action. Outside pointer activation closes it, commits the pending value and activates the outside action exactly once. Toggling the trigger or choosing an option restores trigger focus. The 18-step [scenario](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/overlay.json) runs under QuickJS and V8 at both scales.
+Input states | The [field replay](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/fields.json) verifies both Tab directions, read-only selection and clipboard behavior, editing after unlock, placeholder text and color, and invalid input or combobox semantics.
+Visual hit testing | Check plain elements separately from controls. CSS tracks the topmost rendered node and its ancestors. Activation remains routed to the eligible control.
+Field and menu comparisons | Replayed eight editor sequences, six popup paths, 12 Select key paths and six Tab paths. The 32 field ink comparisons covered three sizes and invalid states across both scales and themes. Maximum start and vertical ink-edge errors were one logical pixel.
+CSS | [Shared measurements](css-parity.md) cover 16 layout cases, eight interactive states and four editor ink comparisons. The painted 9px gap matches exactly. Sampled colors match for explicit focus and press styles.
+Accessibility | Semantics, accessible values and focus order are asserted. Platform screen readers and real candidate windows require separate checks.
+
+## Reproduction and limits
+
+Follow the [CSS environment setup](css-parity.md) and run `pwsh -File tools/verify.ps1 -WebParity`. See the [key-route fixtures](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/). Paired images, differences and measurements are in target/css-parity. The component library maintains its own reference sequences, versions and failures. Suites overlap and their counts are not additive.
+
+Default focus rings are platform styles. Provide an explicit visible focus treatment for consistent appearance. Pixel equivalence does not extend to system menus, font rasterization, corner antialiasing or untested variants. The three Windows pilot gates passed at 1× and 2×. This covers the pinned Web fixtures, supported interactions and declared tolerances. Real IME candidate placement, assistive technology sessions, additional platforms and the default backend decision require separate validation before adoption.
+
+## Pilot evidence
+
+- The 360 × 200 pilot covers Button, Input and Select across light and dark themes at 1× and 2×. Eleven states per theme and scale compare solid fill and upper and lower edge samples. All control box edges matched. Keyboard focus uses a 2px inset outline without moving the label. Input and Select underlines follow hover, press and focus.
+- Entering the input by Tab selects its existing text. The selected background matches #3367d1 on white and #083ca6 on #292929 in both scale runs. Preserve the selection when the background changes.
+- The invalid Input prefix previously started 10px too far left. The prefix start now matches at both scales and in both themes. Independently measured prefix, value and suffix ink edges remain within one logical pixel.
+- The initial high-contrast comparison failed on a 2× disabled Select edge. Identical browser content produced 169 and 170 on the green channel across frames. The initial evidence remains separate. Continuous stable captures passed all 30 high-contrast cases with exact colors. The pilot and contrast suites recorded 68 browser states, each with five identical frames.
+- The menu opens outside normal layout. Commit, dismissal, repeated trigger activation and outside clicks preserve the reference event order. OS menu chrome is outside the comparison. Compare behavior, focus, accessible state and adjacent layout.
+
+## Raster differences
+
+At 1×, both keyboard focus and pointer press produced a single partially covered pixel just outside the lower left corner of Select. In the 360 × 200 fixture the browser painted (15, 142) as #e2edf7 over white and #2d3742 over #292929. Native retained the background. Intersecting the per-channel coverage intervals after 8-bit rounding gives approximately 12% of the focus color in both themes. Straight edges and the two-pixel focus stroke matched. There was no corresponding fringe at 2×. Keep this evidence with the raw difference counts. An unexplained exterior pixel, different solid color or displaced control still fails acceptance.
+
+The grid and scrolling fixture requires Ruvis `7c8fade` or later. Inset outlines require Scene::set_inset_outline. The full visual suite also needs selection compositing. Both are absent from that revision.

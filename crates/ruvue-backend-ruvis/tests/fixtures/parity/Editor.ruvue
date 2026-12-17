@@ -1,0 +1,20 @@
+<script setup lang="ts">
+const content = ref("MMMM")
+const dark = ref(true)
+function toggle() { dark.value = !dark.value }
+</script>
+<template>
+  <Window width="240px" height="120px" class="page">
+    <input aria-label="Content" v-model="content" class="field" :class="{ dark }" />
+    <div aria-label="Change colors" @click="toggle" class="toggle"><Text>Change colors</Text></div>
+  </Window>
+</template>
+<style scoped>
+.page { display: flex; flex-direction: column; padding: 12px; background: #e0e0e0; }
+.field { height: 40px; padding: 0 8px; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; line-height: 20px; background: #fff; color: #101010; border: 1px solid #666666; }
+.dark { background: #121212; color: #fff; }
+.toggle { display: flex; align-items: center; justify-content: center; font-family: "Segoe UI", sans-serif; font-size: 14px; line-height: 20px; color: #222; height: 40px; background: #f7f7f7; border: 1px solid #999; outline: none; }
+.toggle:hover { background: #eee; }
+.toggle:active { background: #bbb; border-color: #333; }
+.toggle:focus-visible { outline: 2px solid #1256ad; outline-offset: -2px; }
+</style>

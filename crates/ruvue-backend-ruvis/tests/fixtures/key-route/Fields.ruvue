@@ -1,0 +1,26 @@
+<script setup lang="ts">
+const name = ref("")
+const code = ref("ABC")
+const locked = ref(true)
+const hint = ref("Enter a name")
+function toggle() {
+  locked.value = !locked.value
+  hint.value = locked.value ? "Enter a name" : "Type here"
+}
+</script>
+<template>
+  <Window width="360px" height="220px" class="page">
+    <input class="field" aria-label="Name" v-model="name" :readonly="locked"
+      :placeholder="hint" :aria-invalid="locked" />
+    <input class="field" aria-label="Code" v-model="code" readonly
+      placeholder="Enter a code" aria-invalid="false" />
+    <div class="field" role="combobox" aria-label="Mode" @click="toggle" :aria-invalid="locked">
+      <Text>Toggle</Text>
+    </div>
+  </Window>
+</template>
+<style scoped>
+.page { flex-direction: column; }
+.field { height: 40px; width: 260px; }
+.field::placeholder { color: #456789; }
+</style>

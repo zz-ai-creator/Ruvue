@@ -8,14 +8,14 @@ Ruvue 的 Ruvis 后端已实现下列 P0 至 P2 子集。
 
 领域 | 已接受子集 | 边界
 ---|---|---
-Selectors / 选择器 | `.class`, `class="a b"`, `:class="{ dark: dark }"` | 后匹配的声明按样式表顺序覆盖，不支持组合选择器。
+Selectors / 选择器 | `.class`, `class="a b"`, `:class="{ dark: dark }"` | 支持 `.field:focus-within .bar` 等后代选择器。每个空格要求前一项匹配严格祖先。
 Variables / 变量 | `--name`, `var(--name)` | 向下继承，支持嵌套引用与回退。
 Sizing / 尺寸 | `width`, `height`, `min/max-width`, `min/max-height` | 仅非根节点。逻辑像素、0、百分比、auto。窗口尺寸用属性设置。
 Spacing / 间距 | `padding`, `margin`, `gap`, `row-gap`, `column-gap` | 非负像素、0 或百分比。内外边距有四边长属性。gap 支持单值或双值。
 Placement / 定位 | `position: relative/absolute`, `top/right/bottom/left`, `aspect-ratio` | 物理方向偏移。
 Flex | `display: flex`, `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis` | 默认横排。
 Alignment / 对齐 | `align-items`, `align-self`, `align-content`, `justify-content` | 支持 start、end、center、stretch、flex-start、flex-end。内容对齐另支持 space-between、space-around、space-evenly。
-Grid | `grid-template-columns/rows`, `grid-auto-flow`, `grid-row/column` | 显式轨道支持 px、%、auto、fr、简单 minmax()。正数网格线、跨度、行或列流。
+Grid | `grid-template-{columns,rows,areas}`, `grid-auto-{columns,rows,flow}`, `grid-area`, `grid-row`, `grid-column` | 显式及隐式轨道支持 px、%、auto、fr 和简单 minmax()。行列支持 dense、命名线、正负序号、跨度和 start/end 长属性。
 Paint / 绘制 | `background`, `background-color`, `border-radius` | 支持十六进制、命名色、rgb() 和 rgba()。统一或独立像素圆角，不代表裁剪子节点。
 Text / 文本 | `color`, `font-size`, `font-weight` | 继承 RGB、像素字号和 1–1000 整数字重。
 Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的过渡列表，时长用 ms 或 s。
@@ -25,8 +25,11 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 [样式示例](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) 需要 Ruvis 的 `native-style` 第 1 版。CSS 在启动前完成编译。运行时根据父节点样式、动态类开关、控件状态和系统外观选择预编译结果。
 
 - `gap` 双值按行、列排列。`inset`、`margin`、`padding` 按 CSS 顺序支持一至四值。负像素和负百分比仅适用于外边距与偏移。后写的长属性覆盖已展开的简写。
-- `flex` 支持 `none`、`initial`、`auto` 和一至三个分量。网格支持 `justify-items`、`justify-self` 和 `repeat(n, track)`，每次重复一条轨道，每轴展开上限 256 条。
-- `display: none` 隐藏非根子树并保留实例状态。`v-if` 移除实例。`overflow: hidden` 启用裁剪，`overflow-y: auto` 启用垂直滚动。Ruvis 默认按祖先边界裁剪子节点。
+- `flex` 支持 `none`、`initial`、`auto` 和一至三个分量。网格支持带命名线的 `repeat(n, tracks)`，每轴最多展开 256 条。区域由等宽的引号行组成，用空格分隔单元格，点表示空位。每个区域必须是矩形。
+- `display: none` 隐藏非根子树并保留实例状态。`v-if` 移除实例。容器支持 `display: block`。项目和自身对齐支持 `baseline`。Taffy 根据盒子几何合成叶节点基线，文字基线可能与浏览器行盒存在差异。
+- `box-sizing` 默认使用 Taffy 的 `border-box`，可显式切换到 `content-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，颜色共用。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
+- `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，祖先裁剪仍受 Ruvis 限制。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
+- [Tracks.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.ruvue) 的原生几何测试覆盖跨列区域、命名线、隐式轨道、非对称边框与双轴预留。
 
 ### 动态类与内联样式
 
@@ -37,9 +40,14 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 
 ## P1 · 绘制、文本与交互
 
+- `outline: auto` 保留原生键盘焦点环。提供可见的 `:focus-visible` 替代样式后可用 `outline: none`。已获键盘焦点的控件在同目标按压时保留焦点样式。
+- 内描边使用 `outline: 2px solid var(--focusStroke); outline-offset: -2px`，负偏移量的绝对值必须与宽度相等。描边向内绘制，不改变盒子尺寸或标签位置。
+- 使用 `.field::placeholder { color: var(--hint); }` 单独设置输入提示的颜色。伪元素前可带状态，如 `.field:disabled::placeholder`。目前只支持 color。
+- 单行 input 使用 CSS 字体、字重、颜色、行高、方向、边框和布局内边距。未指定内边距时为零。参见[同源 CSS 对照](css-parity.zh-CN.md)。
+
 - 透明色使用 `transparent` 或 `#RRGGBBAA`。面板支持 `border: 1px solid #abc`、`border-color`、从左上角顺时针排列的一至四个圆角值、各角独立长属性和单层外阴影 `box-shadow: x y blur [spread] color`。长度使用 px，`none` 清除阴影。
 - 文本继承逗号分隔的 `font-family`、正像素 `line-height`、`text-align`（left、center、right）和 `white-space`（normal、nowrap）。单行 Text 可设置 `text-overflow: ellipsis`。折行与省略互斥。
-- 控件类名后可跟一个 `:hover`、`:active`、`:focus-visible` 或 `:disabled`。通过 `disabled` 或 `:disabled="locked"` 禁用。状态规则优先于普通类，同级按源码顺序。绑定样式最后应用。
+- 每个类可跟一个 `:hover`、`:active`、`:focus`、`:focus-within`、`:focus-visible` 或 `:disabled`。悬停、激活和焦点包含状态沿祖先链传播。通过 `disabled` 或 `:disabled="locked"` 禁用。每个类和伪类各增加一级优先级，同级按源码顺序覆盖，绑定样式最后应用。
 - `color-scheme: light dark` 跟随桌面外观，子树可以用 `light` 或 `dark` 覆盖。背景色、前景色与边框颜色可用 `light-dark(#fff, #123)` 选择两个字面颜色。整值 `var(--name, fallback)` 支持继承与局部覆盖，引用变量环时报错。
 
 支持 `light dark` 与 `dark light`，两者在当前有明确明暗偏好的桌面上均跟随系统。`normal` 使用宿主默认外观。`system` 仅作为旧写法保留。

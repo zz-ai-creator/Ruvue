@@ -8,6 +8,8 @@ Application requirements determine scope, priorities and acceptance criteria. Sp
 
 [M8 compiler boundary](m8.md) · [M9 Ruvis integration](m9.md) · [M10 component architecture and adoption](m10.md)
 
+[Interaction and automation protocol](automation.md)
+
 ## Long-term language design
 
 1. Start with Vue 3 syntax and observable behavior for templates, component contracts, reactivity and lifecycle. Reuse an existing form whenever it expresses the requirement. Check defaults, ownership, timing, errors and cleanup before describing compatibility.
@@ -17,6 +19,12 @@ Application requirements determine scope, priorities and acceptance criteria. Sp
 5. Favor predictable code for authors and coding tools. Give each feature one recommended spelling, a runnable example, CLI capability information and an actionable diagnostic. Justify new syntax with a use case that existing forms cannot cover.
 
 See the [Vue 3 and CSS audit](syntax-audit.md) for proposed changes and the [language guide](language.md) for current behavior.
+
+### Web alignment
+
+For supported CSS Lite semantics, target standard CSS under equivalent conditions. Explicitly match box sizing, layout, fonts, direction and theme in one shared fixture. Compare computed values, geometry, pixels and interaction. Record browser defaults, platform fonts and system menus separately. Native container defaults remain documented language choices.
+
+Investigate common causes even within tolerance. Fix property handling, cascade, inheritance and bindings in Ruvue. Fix layout, pixel snapping, drawing and native input in Ruvis. Keep component structure, tokens and component-specific behavior in the library. Avoid per-control offsets or refreshed baselines that conceal differences. Add cases to the [shared CSS regression](css-parity.md) or the responsible layer's tests.
 
 ## Engine and framework ownership
 

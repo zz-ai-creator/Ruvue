@@ -4,6 +4,8 @@ English · [Chinese (Simplified)](cli.zh-CN.md)
 
 Use `ruvue ir FILE --json` to inspect typed components, bindings, styles and source indices. The command-line backend overrides `backend` in `ruvue.json`. The standard build defaults to Slint. Build with `cargo build --locked -p ruvue-cli --no-default-features` for a Ruvis-only CLI.
 
+[Interaction and automation protocol](automation.md)
+
 ## Ruvis
 
 Check dynamic names, hiding, unmounting, list references and styles with the bindings scenario.
@@ -30,7 +32,7 @@ ruvue test --scenario smoke.json --json
 
 The starter records `"backend": "ruvis"`. Script-free views run natively. Scripts run on a worker using QuickJS by default or V8 via `--engine v8` or `runtime.engine`. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Restart preview after edits.
 
-`tree`, `render` and `test` run headlessly. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Scenarios support `click`, `hover`, `press`, `release`, `key`, `advanceMs`, `assertVisible`, `assertHidden`, `assertDisabled`, `assertStyle` and `screenshot`. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
+`tree`, `render` and `test` run headlessly. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Discover every action and its argument example in scenario.examples from capabilities. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
 
 ```sh
 ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --backend ruvis --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json

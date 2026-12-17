@@ -1,0 +1,20 @@
+[
+  {"assertBounds":{"label":"Outside","y":32}},
+  {"click":"Pick"},
+  {"assertFocused":"Pick"},
+  {"assertBounds":{"label":"Two","width":160}},
+  {"assertBounds":{"label":"Outside","y":32}},
+  {"key":"ArrowDown"},
+  {"assertSemantics":{"label":"Pick","expanded":true,"value":"One"}},
+  {"clickAt":[290,48]},
+  {"assertFocused":"Outside"},
+  {"assertVisible":"1"},
+  {"assertSemantics":{"label":"Pick","expanded":false,"value":"Two"}},
+  {"click":"Pick"},
+  {"click":"Pick"},
+  {"assertSemantics":{"label":"Pick","expanded":false}},
+  {"assertFocused":"Pick"},
+  {"click":"Pick"},
+  {"click":"Two"},
+  {"assertFocused":"Pick"}
+]

@@ -38,7 +38,6 @@ struct Scope<'a> {
     id: usize,
     repeated: bool,
     slots: Slots,
-    outlets: BTreeSet<String>,
     references: BTreeSet<String>,
 }
 impl Scope<'_> {
@@ -85,6 +84,88 @@ impl Scope<'_> {
             })
             .collect::<ResultAt<Vec<_>>>()?;
         a.value = format!("{{{}}}", pairs.join(","));
+        Ok(())
+    }
+    fn fold_slots(&self, n: &mut UiNode, outlets: &BTreeSet<String>) -> ResultAt<()> {
+        let presence = |expr: &str, at| -> ResultAt<Option<bool>> {
+            let expr = expr.trim();
+            let (key, invert) = if let Some(rest) = expr.strip_prefix("!!") {
+                (rest.trim_start(), false)
+            } else if let Some(rest) = expr.strip_prefix('!') {
+                (rest.trim_start(), true)
+            } else {
+                (expr, false)
+            };
+            let Some(key) = key.strip_prefix("$slots.") else {
+                return Ok(None);
+            };
+            if !outlets.contains(key) {
+                return Err(self.err(at, format!("Unknown slot {key}")));
+            }
+            Ok(Some(self.slots.contains_key(key) != invert))
+        };
+        if let Some(i) = n
+            .attributes
+            .iter()
+            .position(|a| a.role == Role::Class && a.value.contains("$slots."))
+        {
+            let a = &n.attributes[i];
+            let bad = || self.err(a.byte, "Expected a class binding object");
+            let pairs = a
+                .value
+                .trim()
+                .strip_prefix('{')
+                .and_then(|s| s.strip_suffix('}'))
+                .ok_or_else(bad)?;
+            let mut fixed = Vec::new();
+            let mut dynamic = Vec::new();
+            for pair in pairs.split(',') {
+                let (class, expr) = pair.split_once(':').ok_or_else(bad)?;
+                match presence(expr, a.byte)? {
+                    Some(true) => fixed.push(class.trim()),
+                    Some(false) => {}
+                    None => dynamic.push(pair),
+                }
+            }
+            let fixed = fixed.join(" ");
+            let byte = a.byte;
+            if dynamic.is_empty() {
+                n.attributes.remove(i);
+            } else {
+                n.attributes[i].value = format!("{{{}}}", dynamic.join(","));
+            }
+            if !fixed.is_empty() {
+                if let Some(attr) = n
+                    .attributes
+                    .iter_mut()
+                    .find(|a| a.role == Role::Literal && a.name == "class")
+                {
+                    attr.value.push(' ');
+                    attr.value.push_str(&fixed);
+                } else {
+                    n.attributes.push(ruvue_compiler::Attribute {
+                        spelling: "class".into(),
+                        name: "class".into(),
+                        value: fixed,
+                        role: Role::Literal,
+                        byte,
+                    });
+                }
+            }
+        }
+        for mut child in std::mem::take(&mut n.children) {
+            if let Flow::If(expr) = &child.flow
+                && let Some(present) = presence(expr, child.byte)?
+            {
+                if !present {
+                    continue;
+                }
+                child.flow = Flow::Always;
+                child.attributes.retain(|a| a.role != Role::Condition);
+            }
+            self.fold_slots(&mut child, outlets)?;
+            n.children.push(child);
+        }
         Ok(())
     }
     fn validate_refs(&self) -> ResultAt<()> {
@@ -167,7 +248,6 @@ impl Graph {
             id: 0,
             repeated: false,
             slots: Map::new(),
-            outlets: BTreeSet::new(),
             references: BTreeSet::new(),
         };
         g.stack
@@ -351,6 +431,18 @@ impl Graph {
                     }
                     Role::Event if a.spelling.is_empty() => {}
                     Role::Event => {
+                        if (a.name.starts_with("keydown.") || a.name.starts_with("keyup."))
+                            && !scope
+                                .setup
+                                .functions
+                                .get(&a.value)
+                                .is_some_and(Vec::is_empty)
+                        {
+                            return Err(scope.err(
+                                a.byte,
+                                format!("Expected a zero-argument keyboard handler: {}", a.value),
+                            ));
+                        }
                         if !scope.setup.functions.contains_key(&a.value)
                             && !scope.setup.interface.events.contains_key(&a.value)
                         {
@@ -371,9 +463,6 @@ impl Graph {
         for mut child in std::mem::take(&mut n.children) {
             if child.tag == "slot" && scope.id != 0 {
                 let key = child.attribute("name").unwrap_or("default");
-                if !scope.outlets.insert(key.into()) {
-                    return Err(scope.err(child.byte, format!("Duplicate slot outlet {key}")));
-                }
                 if let Some(content) = scope.slots.remove(key) {
                     children.extend(content)
                 } else {
@@ -437,7 +526,6 @@ impl Graph {
             id,
             repeated: ctx.list.is_some(),
             slots: Map::new(),
-            outlets: BTreeSet::new(),
             references: BTreeSet::new(),
         };
         let mut props = Map::new();
@@ -490,7 +578,10 @@ impl Graph {
                             )));
                         }
                         events.insert(a.name, a.value);
-                    } else if a.name == "click" {
+                    } else if a.name == "click"
+                        || a.name.starts_with("keydown.")
+                        || a.name.starts_with("keyup.")
+                    {
                         let mut a = a;
                         if parent.id > 0 {
                             let target = format!("{}{}", parent.prefix, a.value);
@@ -650,6 +741,24 @@ impl Graph {
                 .unwrap_or_else(|| "default".into());
             scope.slots.entry(slot).or_default().push(child_node);
         }
+        // Capture the caller's slots before projection consumes them. Fallback
+        // children do not make a slot present, even when they render content.
+        let mut outlets = BTreeSet::new();
+        for outlet in child
+            .root
+            .descendants()
+            .into_iter()
+            .filter(|n| n.tag == "slot")
+        {
+            let key = outlet.attribute("name").unwrap_or("default");
+            if !outlets.insert(key.to_owned()) {
+                return Err(scope.err(outlet.byte, format!("Duplicate slot outlet {key}")));
+            }
+        }
+        if let Some(slot) = scope.slots.keys().find(|k| !outlets.contains(*k)) {
+            return Err(parent.err(at, format!("Unknown slot {slot}")));
+        }
+        scope.fold_slots(&mut child.root, &outlets)?;
         let mut types = Map::new();
         let mut fields = Map::new();
         let mut before = String::new();
@@ -789,15 +898,17 @@ impl Graph {
             self.sites.push(format!("{{...{spec},setup(__rv,onUnmounted,__refs){{\n\"use strict\";\n{before}\n{}\n;return {{{}}};}}}}",child.setup.code,callbacks.join(",")));
         }
         for rule in &mut child.styles {
-            rule.class.insert_str(0, &prefix)
+            rule.class = rule
+                .class
+                .split_whitespace()
+                .map(|s| format!("{prefix}{s}"))
+                .collect::<Vec<_>>()
+                .join(" ");
         }
         self.styles.extend(child.styles);
         child.root.root = false;
         self.walk(&mut scope, &imports, &mut child.root, ctx)?;
         scope.validate_refs()?;
-        if let Some(slot) = scope.slots.keys().next() {
-            return Err(parent.err(at, format!("Unknown slot {slot}")));
-        }
         child.root.flow = std::mem::replace(&mut n.flow, Flow::Always);
         child.root.attributes.extend(attrs);
         *n = child.root;

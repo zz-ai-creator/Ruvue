@@ -4,6 +4,8 @@
 
 用 `ruvue ir FILE --json` 查看类型化组件、绑定、样式与来源。命令行后端优先于 `ruvue.json` 的 `backend`。标准构建默认使用 Slint。执行 `cargo build --locked -p ruvue-cli --no-default-features` 可构建仅含 Ruvis 的 CLI。
 
+[交互与自动化测试协议](automation.zh-CN.md)
+
 ## Ruvis
 
 用场景测试核对动态名称、隐藏、卸载、列表引用与样式。
@@ -30,7 +32,7 @@ ruvue test --scenario smoke.json --json
 
 新项目将 `"backend": "ruvis"` 写入清单。无脚本界面直接运行原生代码。脚本由工作线程上的 QuickJS 执行，可用 `--engine v8` 或 `runtime.engine` 选择 V8。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。修改源码后需重新启动预览。
 
-`tree`、`render` 和 `test` 无需打开窗口。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。用 `{"clickAt":[150,200]}` 按窗口逻辑坐标点击。场景支持 `click`、`hover`、`press`、`release`、`key`、`advanceMs`、`assertVisible`、`assertHidden`、`assertDisabled`、`assertStyle` 和 `screenshot`。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
+`tree`、`render` 和 `test` 无需打开窗口。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。用 `{"clickAt":[150,200]}` 按窗口逻辑坐标点击。所有场景动作及参数示例见 capabilities 的 scenario.examples。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
 
 ```sh
 ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --backend ruvis --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json

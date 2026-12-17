@@ -23,6 +23,10 @@ fn observe(view: &mut WindowState, scene: &mut Scene) {
     if !view.bridge.mounted || view.failure.is_some() {
         return;
     }
+    if let Err(e) = view.bridge.keyboard(&view.live) {
+        view.fail(e);
+        return;
+    }
     match view.bridge.edits(&view.live, scene) {
         Ok(dirty) if dirty => view.sync(scene),
         Err(e) => view.fail(e),

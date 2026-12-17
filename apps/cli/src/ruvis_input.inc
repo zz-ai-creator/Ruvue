@@ -1,0 +1,450 @@
+// Per-run state. The automation host never reads or writes the desktop clipboard.
+struct ScenarioInput {
+    keys: std::collections::BTreeSet<String>,
+    clipboard: String,
+    origin: std::time::Instant,
+}
+impl Default for ScenarioInput {
+    fn default() -> Self {
+        Self {
+            keys: Default::default(),
+            clipboard: String::new(),
+            origin: std::time::Instant::now(),
+        }
+    }
+}
+impl Preview {
+    fn input_step(&mut self, op: &str, arg: &Json) -> Check<bool> {
+        let text = || arg.as_str().ok_or_else(|| format!("{op} expects a string"));
+        match op {
+            "key" | "keyDown" | "keyUp" => self.input_key(op, text()?)?,
+            "focus" => {
+                let label = text()?;
+                let h = self
+                    .scene
+                    .display_list()
+                    .iter()
+                    .map(|d| d.node)
+                    .find(|&h| {
+                        self.scene
+                            .semantics(h)
+                            .is_some_and(|(name, _)| name == label)
+                    })
+                    .ok_or_else(|| format!("No visible control labelled {label}"))?;
+                self.scene.dispatch(Input::Focus(h));
+                if self.scene.focused() != Some(h) {
+                    return Err(format!("Cannot focus {label}"));
+                }
+            }
+            "blur" if arg == true => {
+                self.input.keys.clear();
+                self.scene.dispatch(Input::Blur);
+            }
+            "blur" => return Err("Expected true for blur".into()),
+            "type" => {
+                let value = text()?;
+                if value.is_empty() {
+                    return Err("Expected nonempty text".into());
+                }
+                self.editor_command(Edit::Commit(value.to_owned()))?;
+            }
+            "select" => {
+                let range = arg
+                    .as_array()
+                    .filter(|a| a.len() == 2)
+                    .ok_or("Expected [start,end]")?;
+                let text = self.current_editor()?.text();
+                let offset = |i: usize| {
+                    let index = range[i]
+                        .as_u64()
+                        .filter(|n| *n <= 10000)
+                        .ok_or("Expected selection index in 0..10000")?;
+                    text.char_indices()
+                        .map(|(offset, _)| offset)
+                        .chain(std::iter::once(text.len()))
+                        .nth(index as usize)
+                        .ok_or("Selection outside the editor")
+                };
+                let (start, end) = (offset(0)?, offset(1)?);
+                // Collapse the current text to its logical start, then let the
+                // native editor enforce grapheme boundaries in either direction.
+                self.editor_command(Edit::All)?;
+                self.editor_command(Edit::Left(false))?;
+                for (target, extend) in [(start, false), (end, true)] {
+                    let mut at = self.current_editor()?.position();
+                    while at != target {
+                        self.editor_command(if at < target {
+                            Edit::Right(extend)
+                        } else {
+                            Edit::Left(extend)
+                        })?;
+                        let next = self.current_editor()?.position();
+                        if at == next || !(at.min(target)..=at.max(target)).contains(&next) {
+                            return Err("Selection splits a grapheme cluster".into());
+                        }
+                        at = next;
+                    }
+                }
+            }
+            "clipboard" => self.input.clipboard = text()?.to_owned(),
+            "assertClipboard" => {
+                if self.input.clipboard != text()? {
+                    return Err("Clipboard text mismatch".into());
+                }
+                return Ok(true);
+            }
+            "ime" => {
+                let command = arg
+                    .as_object()
+                    .filter(|o| o.len() == 1)
+                    .ok_or("Expected one IME command")?;
+                let edit = if let Some(s) = command.get("preedit").and_then(Json::as_str) {
+                    if s.is_empty()
+                        || s.chars()
+                            .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
+                    {
+                        return Err("Invalid preedit text".into());
+                    }
+                    Edit::Preedit(s.into(), None)
+                } else if let Some(s) = command
+                    .get("commit")
+                    .and_then(Json::as_str)
+                    .filter(|s| !s.is_empty())
+                {
+                    Edit::Commit(s.into())
+                } else if arg["cancel"] == true {
+                    Edit::Cancel
+                } else {
+                    return Err("Expected IME preedit, commit or cancel".into());
+                };
+                self.editor_command(edit)?;
+            }
+            "assertComposition" => {
+                let editor = self.current_editor()?;
+                let display = editor.composing().then(|| editor.display());
+                if json!(display) != *arg {
+                    return Err(format!("Composition mismatch, got {display:?}"));
+                }
+                return Ok(true);
+            }
+            "wheel" => {
+                let fields = arg
+                    .as_object()
+                    .filter(|o| {
+                        o.keys()
+                            .all(|s| matches!(s.as_str(), "at" | "deltaX" | "deltaY"))
+                    })
+                    .ok_or("Expected at and wheel deltas")?;
+                let (x, y) = self.input_point(&arg["at"])?;
+                let dy = arg["deltaY"].as_f64().ok_or("Expected numeric deltaY")?;
+                let dx = if let Some(n) = fields.get("deltaX") {
+                    n.as_f64().ok_or("Expected numeric deltaX")?
+                } else {
+                    0.
+                };
+                self.scene.wheel_xy(x, y, dx, dy);
+            }
+            "pointerMove" | "pointerDown" | "pointerUp" | "clickAt" | "doubleClick" => {
+                let (x, y) = self.input_point(arg)?;
+                match op {
+                    "pointerMove" => self.move_pointer(x, y),
+                    "pointerDown" => self.press_pointer(x, y),
+                    "pointerUp" => self.release_pointer(x, y, false)?,
+                    _ => {
+                        for _ in 0..if op == "doubleClick" { 2 } else { 1 } {
+                            self.press_pointer(x, y);
+                            self.flush()?;
+                            self.release_pointer(x, y, true)?;
+                        }
+                    }
+                }
+            }
+            "drag" => {
+                let path = arg
+                    .as_array()
+                    .filter(|p| (2..=4096).contains(&p.len()))
+                    .ok_or("Expected a drag path of 2..4096 points")?
+                    .iter()
+                    .map(|p| self.input_point(p))
+                    .collect::<Check<Vec<_>>>()?;
+                let (x, y) = path[0];
+                self.press_pointer(x, y);
+                self.flush()?;
+                for &(x, y) in &path[1..] {
+                    self.move_pointer(x, y);
+                    self.flush()?;
+                }
+                let (x, y) = path[path.len() - 1];
+                self.release_pointer(x, y, false)?;
+            }
+            _ => return Ok(false),
+        }
+        self.flush()?;
+        Ok(true)
+    }
+    fn input_point(&self, arg: &Json) -> Check<(i32, i32)> {
+        let point = arg
+            .as_array()
+            .filter(|a| a.len() == 2)
+            .ok_or("Expected [x,y]")?;
+        let coordinate = |i: usize| {
+            point[i]
+                .as_f64()
+                .map(|v| (v * f64::from(self.scale)).round())
+                .filter(|v| (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(v))
+                .map(|v| v as i32)
+                .ok_or("Invalid logical coordinate")
+        };
+        Ok((coordinate(0)?, coordinate(1)?))
+    }
+    fn move_pointer(&mut self, x: i32, y: i32) {
+        self.scene.pointer_move(x, y);
+        if self.scene.captured().is_some() && self.current_editor().is_ok() {
+            self.scene.place_caret_at(x, y, true);
+        }
+    }
+    fn press_pointer(&mut self, x: i32, y: i32) {
+        self.scene.dispatch_at(
+            Input::Down(x, y),
+            self.input.origin + std::time::Duration::from_millis(self.now),
+        );
+    }
+    fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {
+        let time = self.input.origin + std::time::Duration::from_millis(self.now);
+        if let Some(h) = self.scene.dispatch_at(Input::Up(x, y), time) {
+            self.activate(h)?;
+        } else if require_action {
+            return Err("No action at coordinates".into());
+        }
+        Ok(())
+    }
+    fn current_editor(&self) -> Check<&ui::Editor> {
+        self.scene
+            .focused()
+            .and_then(|h| self.scene.editor(h))
+            .ok_or_else(|| "Expected a focused editor".into())
+    }
+    fn editor_command(&mut self, command: Edit) -> Check<()> {
+        self.scene
+            .edit(command)
+            .then_some(())
+            .ok_or_else(|| "Expected a focused editor".into())
+    }
+
+    // Mirror desktop routing: the focused control can consume either phase.
+    // Built-in shortcuts, editing and activation run only on unconsumed presses.
+    fn route_key(&mut self, event: &ui::KeyInput) -> Check<bool> {
+        if self.scene.route_key(event) {
+            return Ok(true);
+        }
+        if let Some(activate) = self.scene.button_key(event) {
+            if activate && let Some(h) = self.scene.dispatch(Input::Activate) {
+                self.activate(h)?;
+            }
+            return Ok(true);
+        }
+        Ok(false)
+    }
+    fn input_key(&mut self, op: &str, chord: &str) -> Check<()> {
+        let (prefix, key) = if chord == "+" {
+            ("", chord)
+        } else {
+            chord.rsplit_once('+').unwrap_or(("", chord))
+        };
+        if key.is_empty() || chord.starts_with('+') && chord != "+" {
+            return Err("Empty key or modifier".into());
+        }
+        let pressed = op != "keyUp";
+        if !pressed && !self.input.keys.remove(chord) {
+            return Err(format!("Key not held: {chord}"));
+        }
+        if pressed
+            && self
+                .input
+                .keys
+                .iter()
+                .any(|held| held == chord || held.rsplit('+').next() == Some(key))
+        {
+            return Err(format!("Key already held: {key}"));
+        }
+        let is_modifier = |s: &str| matches!(s, "Shift" | "Control" | "Meta" | "Alt");
+        let mut modifiers = std::collections::BTreeSet::new();
+        if !prefix.is_empty() {
+            for token in prefix.split('+') {
+                if !is_modifier(token) || !modifiers.insert(token) {
+                    return Err(format!("Unsupported or repeated modifier: {token}"));
+                }
+            }
+        }
+        if is_modifier(key) && (op == "key" || !prefix.is_empty()) {
+            return Err("Use keyDown or keyUp for individual modifiers".into());
+        }
+        let held = |name: &str| {
+            modifiers.contains(name)
+                || (pressed && key == name)
+                || self
+                    .input
+                    .keys
+                    .iter()
+                    .any(|k| k.split('+').any(|m| m == name))
+        };
+        let mut event = ui::KeyInput {
+            key: if held("Shift") && key.chars().count() == 1 {
+                key.to_ascii_uppercase()
+            } else {
+                key.into()
+            },
+            pressed,
+            repeat: false,
+            shift: held("Shift"),
+            ctrl: held("Control"),
+            meta: held("Meta"),
+            alt: held("Alt"),
+        };
+        let consumed = self.route_key(&event)?;
+        if !pressed {
+            return Ok(());
+        }
+        if !consumed && !is_modifier(key) {
+            if event.alt || event.ctrl && event.meta {
+                return Err(format!("Unbound key combination: {chord}"));
+            }
+            if event.ctrl || event.meta {
+                self.shortcut(key, event.shift)?;
+            } else {
+                self.press_key(key, event.shift)?;
+            }
+        }
+        if op == "keyDown" {
+            self.input.keys.insert(chord.to_owned());
+        } else {
+            event.pressed = false;
+            self.route_key(&event)?;
+        }
+        Ok(())
+    }
+    fn shortcut(&mut self, key: &str, shift: bool) -> Check<()> {
+        let name = key.to_ascii_lowercase();
+        let target = self.scene.focused().unwrap_or(self.scene.root());
+        if self
+            .scene
+            .gesture(target, ui::Gesture::Shortcut(name.clone(), shift))
+        {
+            return Ok(());
+        }
+        if !matches!(name.as_str(), "a" | "c" | "v" | "x" | "y" | "z") || (shift && name != "z") {
+            return Err(format!("Unsupported shortcut: {key}"));
+        }
+        let editor = self.current_editor()?;
+        if editor.composing() {
+            return Ok(());
+        }
+        let edit = match name.as_str() {
+            "x" | "v" if editor.is_read_only() => return Ok(()),
+            "a" => Edit::All,
+            "z" if !shift => Edit::Undo,
+            "z" | "y" => Edit::Redo,
+            "c" | "x" => {
+                if editor.selected().is_empty() {
+                    return Ok(());
+                }
+                self.input.clipboard = editor.selected().to_owned();
+                if name == "c" {
+                    return Ok(());
+                }
+                Edit::Delete
+            }
+            "v" => Edit::Commit(self.input.clipboard.clone()),
+            _ => return Err(format!("Unsupported shortcut: {key}")),
+        };
+        self.editor_command(edit)
+    }
+    fn press_key(&mut self, key: &str, shift: bool) -> Check<()> {
+        use ui::ScrollKey;
+        if key.chars().count() != 1
+            && !matches!(
+                key,
+                "ArrowUp"
+                    | "ArrowDown"
+                    | "ArrowLeft"
+                    | "ArrowRight"
+                    | "Home"
+                    | "End"
+                    | "PageUp"
+                    | "PageDown"
+                    | "Enter"
+                    | "Tab"
+                    | "Space"
+                    | "Escape"
+                    | "Backspace"
+                    | "Delete"
+            )
+        {
+            return Err(format!("Unsupported key: {key}"));
+        }
+        if let Some(h) = self
+            .scene
+            .focused()
+            .filter(|h| self.scene.scroll_range(*h).is_some())
+        {
+            let scroll = match key {
+                "ArrowUp" => Some(ScrollKey::Line(-1)),
+                "ArrowDown" => Some(ScrollKey::Line(1)),
+                "PageUp" => Some(ScrollKey::Page(-1)),
+                "PageDown" => Some(ScrollKey::Page(1)),
+                "Home" => Some(ScrollKey::Start),
+                "End" => Some(ScrollKey::End),
+                _ => None,
+            };
+            if let Some(cmd) = scroll {
+                self.scene.scroll_key(h, cmd);
+                return Ok(());
+            }
+        }
+        let editing = self.current_editor().ok();
+        if editing.is_some_and(ui::Editor::composing) {
+            if key == "Escape" {
+                self.editor_command(Edit::Cancel)?;
+            }
+            return Ok(());
+        }
+        let event = match key {
+            "Tab" => Input::Tab(shift),
+            "Escape" => Input::Cancel,
+            _ if editing.is_some() => {
+                let multi = editing.is_some_and(ui::Editor::is_multiline);
+                return self.editor_command(match key {
+                    "ArrowLeft" => Edit::Left(shift),
+                    "ArrowRight" => Edit::Right(shift),
+                    "ArrowUp" if multi => Edit::Up(shift),
+                    "ArrowDown" if multi => Edit::Down(shift),
+                    "Enter" if multi => Edit::Commit("\n".into()),
+                    "ArrowUp" | "ArrowDown" | "Enter" => return Ok(()),
+                    "Home" => Edit::Home(shift),
+                    "End" => Edit::End(shift),
+                    "Backspace" => Edit::Backspace,
+                    "Delete" => Edit::Delete,
+                    "Space" => Edit::Commit(" ".into()),
+                    s if s.chars().count() == 1 => Edit::Commit(if shift {
+                        s.to_ascii_uppercase()
+                    } else {
+                        s.to_owned()
+                    }),
+                    _ => return Err(format!("Unsupported editor key {key}")),
+                });
+            }
+            "Enter" | "Space" => Input::Activate,
+            "ArrowUp" | "ArrowDown" if self.scene.active_popup().is_some() => {
+                Input::Tab(key == "ArrowUp")
+            }
+            // Unbound arrows do not alter closed controls on the desktop.
+            "Home" | "End" | "PageUp" | "PageDown" | "Backspace" | "Delete" | "ArrowLeft"
+            | "ArrowRight" | "ArrowDown" | "ArrowUp" => return Ok(()),
+            _ => return Err(format!("Unsupported key {key}")),
+        };
+        if let Some(h) = self.scene.dispatch(event) {
+            self.activate(h)?;
+        }
+        Ok(())
+    }
+}

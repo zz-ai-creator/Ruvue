@@ -156,6 +156,13 @@ fn expand(
             break;
         };
         match token {
+            Token::SquareBracketBlock => {
+                p.parse_nested_block(|q| {
+                    while q.next().is_ok() {}
+                    Ok(())
+                })?;
+                out.push_str(p.slice_from(start));
+            }
             Token::Comment(_) => out.push(' '),
             Token::Dimension { value, unit, .. }
                 if unit.eq_ignore_ascii_case("rem") && rem.is_some() =>

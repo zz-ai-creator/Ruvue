@@ -1,0 +1,209 @@
+fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
+    match role {
+        Role::TextInput => ("TextInput", None),
+        Role::Button => ("Button", None),
+        Role::ScrollArea => ("ScrollArea", None),
+        Role::Group => ("Group", None),
+        Role::Label => ("Label", None),
+        Role::Switch(x) => ("Switch", Some(*x)),
+        Role::Checkbox(x) => ("Checkbox", Some(*x)),
+        Role::Radio(x) => ("Radio", Some(*x)),
+        Role::Select(_) => ("Select", None),
+        Role::Option(_) => ("Option", None),
+    }
+}
+
+impl Preview {
+    fn inspect_target(&self, label: &str) -> Check<Handle> {
+        // A labelled container often contains text with the same spelling.
+        // Prefer explicit labels over a match on displayed content.
+        let mut candidates = self.live.mounted.values().filter_map(|m| {
+            let h = m.handle;
+            let labelled = m.label.as_deref() == Some(label)
+                || self
+                    .scene
+                    .semantics(h)
+                    .is_some_and(|(name, _)| name == label);
+            (labelled && self.scene.bounds(h).ok().flatten().is_some()).then_some(h)
+        });
+        let target = candidates
+            .next()
+            .or_else(|| self.find(label))
+            .ok_or_else(|| format!("No visible element labelled {label}"))?;
+        if candidates.next().is_some() {
+            return Err(format!("Ambiguous visible label {label}"));
+        }
+        Ok(target)
+    }
+
+    fn inspect_element(&self, label: &str) -> Check<Json> {
+        let h = self.inspect_target(label)?;
+        let [x, y, right, bottom] = self
+            .scene
+            .bounds(h)
+            .ok()
+            .flatten()
+            .ok_or("Expected rendered bounds")?
+            .edges();
+        let logical = |n: i32| n as f64 / self.scale as f64;
+        let width = logical(right - x);
+        let height = logical(bottom - y);
+        let (visual, _) = self.scene.properties(h).map_err(|e| format!("{e:?}"))?;
+        let color = |ink: &ui::Ink| match ink {
+            ui::Ink::Accent => format!("#{:06x}", self.scene.accent()),
+            ui::Ink::Rgb(rgb) => format!("#{rgb:06x}"),
+            ui::Ink::Rgba(rgba) => format!("#{rgba:08x}"),
+        };
+        let mut style = json!({"width": width, "height": height});
+        match visual {
+            Visual::Panel(fill, radius) => {
+                style["background"] = json!(color(fill));
+                style["borderRadius"] = json!(radius);
+            }
+            Visual::Text(_, size, weight, ink) => {
+                style["color"] = json!(color(ink));
+                style["fontSize"] = json!(size);
+                style["fontWeight"] = json!(weight);
+            }
+            _ => {}
+        }
+        let control = self.scene.control_state(h).map_err(|e| format!("{e:?}"))?;
+        let editor = self.scene.editor(h);
+        if editor.is_some()
+            && let Some((k, m)) = self.live.mounted.iter().find(|(_, m)| m.handle == h)
+        {
+            let (size, weight, text) = (self.live.specs[k.0].editor_style)(m.variant);
+            style["fontSize"] = json!(size);
+            style["fontWeight"] = json!(weight);
+            style["lineHeight"] = json!(text.line_height);
+            style["placeholderColor"] =
+                json!(color(&self.live.specs[k.0].placeholder_inks[m.variant]));
+            style["color"] = json!(color(
+                &self.live.specs[k.0].editor_ink(m.variant, &m.inline)
+            ));
+        }
+        let mut semantics = json!({
+            "name": null, "role": null, "disabled": control.disabled,
+            "focused": self.scene.focused() == Some(h), "focusVisible": control.focus_visible,
+            "hover": control.hover, "pressed": control.pressed,
+            "invalid": self.scene.is_invalid(h),
+            "readOnly": editor.is_some_and(ui::Editor::is_read_only),
+            "placeholder": editor.and_then(ui::Editor::placeholder),
+            "value": self.scene.accessible_value(h)
+        });
+        if let Some((name, role)) = self.scene.semantics(h) {
+            let (kind, checked) = preview_role(role);
+            semantics["name"] = json!(name);
+            semantics["role"] = json!(kind);
+            if let Some(state) = checked {
+                semantics["checked"] = json!(state);
+            }
+            match role {
+                Role::Select(expanded) => semantics["expanded"] = json!(expanded),
+                Role::Option(selected) => semantics["selected"] = json!(selected),
+                _ => {}
+            }
+        }
+        let selection = editor.map(|e| {
+            json!({
+                "text": e.selected(), "caret": e.text()[..e.position()].chars().count(),
+                "composing": e.composing(), "display": e.display()
+            })
+        });
+        Ok(json!({
+            "action": "inspect", "ok": true, "label": label, "text": self.text(h),
+            "bounds": {"x": logical(x), "y": logical(y), "width": width, "height": height},
+            "style": style, "semantics": semantics, "selection": selection
+        }))
+    }
+
+    fn inspect_step(&self, op: &str, arg: &Json) -> Check<Option<Json>> {
+        let pass = || Ok(Some(json!({"action": op, "ok": true})));
+        if op == "assertFocused" && arg.is_null() {
+            if self.scene.focused().is_some() {
+                return Err("Expected no focused element".into());
+            }
+            return pass();
+        }
+        let section = match op {
+            "inspect" | "assertFocused" | "assertValue" | "assertSemantics" => "semantics",
+            "assertBounds" => "bounds",
+            "assertStyle" => "style",
+            "assertSelection" => "selection",
+            _ => return Ok(None),
+        };
+        let label = match op {
+            "inspect" | "assertFocused" => arg.as_str(),
+            _ => arg["label"].as_str(),
+        }
+        .filter(|s| !s.is_empty())
+        .ok_or("Expected a nonempty target label")?;
+        let info = self.inspect_element(label)?;
+        let actual = &info[section];
+        match op {
+            "inspect" => return Ok(Some(info)),
+            "assertFocused" => {
+                if actual["focused"] != true {
+                    return Err(format!("{label} does not have focus"));
+                }
+                return pass();
+            }
+            "assertValue" if !arg["value"].is_string() || !actual["value"].is_string() => {
+                return Err("Expected a control with a string value".into());
+            }
+            "assertSelection" if actual.is_null() => {
+                return Err(format!("{label} is not an editor"));
+            }
+            _ => {}
+        }
+        let tolerance = match (op, arg.get("tolerance")) {
+            ("assertBounds", Some(n)) => n
+                .as_f64()
+                .filter(|n| *n >= 0.0)
+                .ok_or("Expected a nonnegative logical pixel tolerance")?,
+            _ => 0.51 / self.scale as f64,
+        };
+        let mut tested = false;
+        for (field, expected) in arg.as_object().ok_or("Expected an assertion object")? {
+            if field == "label" || (op == "assertBounds" && field == "tolerance") {
+                continue;
+            }
+            if op == "assertValue" && field != "value" {
+                return Err(format!("Unexpected assertValue field {field}"));
+            }
+            let current = actual
+                .get(field)
+                .ok_or_else(|| format!("Unavailable {section} field {field} on {label}"))?;
+            let matched = match (current, expected) {
+                (Json::Number(a), Json::Number(b)) => {
+                    let error = (a.as_f64().unwrap() - b.as_f64().unwrap()).abs();
+                    let limit =
+                        if section == "bounds" || matches!(field.as_str(), "width" | "height") {
+                            tolerance
+                        } else if matches!(field.as_str(), "fontSize" | "borderRadius") {
+                            0.0001
+                        } else {
+                            0.0
+                        };
+                    error <= limit
+                }
+                (Json::String(a), Json::String(b))
+                    if matches!(field.as_str(), "background" | "color") =>
+                {
+                    a.eq_ignore_ascii_case(b)
+                }
+                _ => current == expected,
+            };
+            if !matched {
+                return Err(format!(
+                    "{label} {field} mismatch: expected {expected}, got {current}"
+                ));
+            }
+            tested = true;
+        }
+        if !tested {
+            return Err(format!("{op} requires at least one field to check"));
+        }
+        pass()
+    }
+}

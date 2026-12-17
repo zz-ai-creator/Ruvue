@@ -1,0 +1,20 @@
+<script setup lang="ts">
+const props=defineProps<{ label:string }>()
+const n=ref(0)
+const active=computed<boolean>(()=>n.value>0)
+const status=computed<string>(()=>props.label+" "+n.value)
+function next(){ n.value++ }
+function prev(){ n.value-- }
+function reset(){ n.value=0 }
+function last(){ n.value=9 }
+</script>
+<template>
+  <div role="combobox" :aria-expanded="active" :aria-valuetext="status" :aria-label="label" @click="next" @keydown.arrow-down.prevent="next"
+    @keydown.tab="reset" @keydown.up.prevent="prev" @keydown.escape.prevent="reset" @keydown.end.prevent="last"
+    @keyup.home.prevent="reset" class="choice">
+    <Text>{{ status }}</Text>
+  </div>
+</template>
+<style scoped>
+.choice { height:40px; }
+</style>

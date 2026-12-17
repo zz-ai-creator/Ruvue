@@ -1,0 +1,15 @@
+<script setup>
+import Picker from './Picker.ruvue'
+const count = ref(0)
+function add() { count.value++ }
+</script>
+<template>
+  <Window width="360px" height="180px" class="root">
+    <Picker/>
+    <div class="other" aria-label="Outside" @click="add"><Text>{{ count }}</Text></div>
+  </Window>
+</template>
+<style scoped>
+.root { flex-direction: column; }
+.other { height: 32px; }
+</style>

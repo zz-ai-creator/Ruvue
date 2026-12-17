@@ -10,8 +10,9 @@ type Parsed<T> = std::result::Result<T, ParseError<Error>>;
 struct Sheet {
     base: usize,
     allow_media: bool,
+    frozen: bool,
 }
-struct Properties(usize);
+struct Properties(usize, bool);
 
 fn fail(error: ParseError<Error>, at: usize) -> Error {
     match error.kind {
@@ -25,6 +26,7 @@ pub fn parse(css: &str, base: usize, frozen: bool) -> Result<Vec<StyleRule>> {
     let mut sheet = Sheet {
         base,
         allow_media: !frozen,
+        frozen,
     };
     for rule in StyleSheetParser::new(&mut parser, &mut sheet) {
         rules.extend(rule.map_err(|(err, text, _)| {
@@ -38,15 +40,37 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
     type QualifiedRule = Vec<StyleRule>;
     type Error = Error;
     fn parse_prelude(&mut self, p: &mut Parser<'i>) -> Parsed<String> {
-        p.expect_delim('.')?;
-        let mut class = p.expect_ident_cloned()?.to_string();
-        if p.try_parse(|p| p.expect_colon()).is_ok() {
-            let state = p.expect_ident()?;
-            if !matches!(&**state, "hover" | "active" | "focus-visible" | "disabled") {
+        let mut class = String::new();
+        loop {
+            p.expect_delim('.')?;
+            let ident = p.expect_ident_cloned()?;
+            if ident.contains([' ', ':']) {
                 return Err(ParseError::unexpected_token());
             }
-            class.push(':');
-            class.push_str(state);
+            class.push_str(&ident);
+            if let Ok(state) = p.try_parse(|p| {
+                p.expect_colon()?;
+                p.expect_ident_cloned()
+            }) {
+                if !(matches!(&*state, "hover" | "active" | "focus-visible" | "disabled")
+                    || self.allow_media && matches!(&*state, "focus-within" | "focus"))
+                {
+                    return Err(ParseError::unexpected_token());
+                }
+                class.push(':');
+                class.push_str(&state);
+            }
+            if self.allow_media && p.try_parse(|p| p.expect_colon()).is_ok() {
+                p.expect_colon()?;
+                p.expect_ident_matching("placeholder")?;
+                class.push_str("::placeholder");
+                break;
+            }
+            if !self.allow_media || p.is_exhausted() {
+                break;
+            }
+            p.expect_whitespace()?;
+            class.push(' ');
         }
         Ok(class)
     }
@@ -58,7 +82,7 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
     ) -> Parsed<Vec<StyleRule>> {
         let mut values = vec![];
         let byte = self.base + start.position().byte_index();
-        let mut declarations = Properties(self.base);
+        let mut declarations = Properties(self.base, self.frozen);
         for decl in RuleBodyParser::new(p, &mut declarations) {
             values.extend(decl.map_err(|(err, _, _)| ParseError::custom(fail(err, byte)))?);
         }
@@ -106,6 +130,7 @@ impl<'i> AtRuleParser<'i> for Sheet {
         let mut nested = Sheet {
             base: self.base,
             allow_media: false,
+            frozen: self.frozen,
         };
         for item in StyleSheetParser::new(p, &mut nested) {
             let mut rules = item.map_err(|(e, _, _)| {
@@ -166,10 +191,10 @@ impl<'i> DeclarationParser<'i> for Properties {
             }
             parts.push(p.slice_from(pos).trim());
         }
-        declaration(&name, &parts, at).map_err(ParseError::custom)
+        declaration(&name, &parts, at, self.1).map_err(ParseError::custom)
     }
 }
-fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>> {
+fn declaration(key: &str, parts: &[&str], at: usize, frozen: bool) -> Result<Vec<Declaration>> {
     let joined = parts.join(" ");
     let val = joined.as_str();
     let invalid = || Error::new(at, format!("Unsupported CSS declaration {key}: {val}"));
@@ -178,7 +203,13 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
     }
     let mut values = vec![];
     let mut push = |name: &str, value: &str| values.push(Declaration::new(name, value, at));
-    if matches!(key, "grid-row" | "grid-column") {
+    if matches!(key, "grid-row" | "grid-column")
+        && (frozen
+            || parts
+                .iter()
+                .all(|x| matches!(*x, "/" | "span") || x.parse::<u16>().is_ok())
+                && parts[0] != "span")
+    {
         let mut input = Parser::new(val);
         let positive = |p: &mut Parser<'_>| {
             u16::try_from(p.expect_integer().ok()?)

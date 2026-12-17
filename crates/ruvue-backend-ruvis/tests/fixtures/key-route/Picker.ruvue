@@ -1,0 +1,24 @@
+<script setup>
+const opened = ref(false)
+const selected = ref("One")
+const pending = ref("One")
+function toggle() { opened.value = !opened.value }
+function next() { pending.value = "Two" }
+function commit() { selected.value = pending.value; opened.value = false }
+function choose() { pending.value = "Two"; commit() }
+</script>
+<template>
+  <div class="anchor">
+    <div role="combobox" aria-label="Pick" :aria-expanded="opened" :aria-valuetext="selected"
+         @click="toggle" @keydown.down.prevent="next" @keydown.escape.prevent="commit" class="target">
+      <Text>{{ selected }}</Text>
+    </div>
+    <dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">
+      <div role="option" aria-label="Two" @click="choose" class="target"><Text>Two</Text></div>
+    </dialog>
+  </div>
+</template>
+<style scoped>
+.anchor { flex-direction: column; width: 160px; }
+.target { height: 32px; background: #eeeeee; }
+</style>

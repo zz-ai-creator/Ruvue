@@ -22,10 +22,18 @@ const COMMANDS: &[&str] = &[
     "render",
     "test",
 ];
-const TAGS: &[&str] = &["Window", "switch", "div", "Text", "input", "dialog"];
+const TAGS: &[&str] = &["Window", "switch", "div", "Text", "input", "dialog", "svg"];
 
 fn capabilities() -> Value {
-    json!({"backend":"ruvis","contract":1,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform"]},"actions":["click","clickAt","hover","press","release","assertVisible","assertHidden","assertDisabled","assertStyle","key","advanceMs","screenshot"],"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","onUnmounted","useTemplateRef"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label"],"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
+    let protocol: Value =
+        serde_json::from_str(include_str!("ruvis_protocol.json")).expect("valid protocol");
+    let actions = protocol["examples"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .collect::<Vec<_>>();
+
+    json!({"backend":"ruvis","contract":1,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectors":["class","descendant"],"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-valuetext","aria-invalid"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
@@ -58,10 +66,13 @@ pub fn execute(o: &Options) -> Result<Value> {
             let fields = match tag {
                 "Window" => "title width height",
                 "Text" => "text",
-                "input" => "v-model aria-label accessible-label",
+                "svg" => "class :class viewBox",
+                "input" => "v-model aria-label accessible-label readonly placeholder aria-invalid",
                 "switch" => "v-model",
-                "dialog" => "v-model width height",
-                "div" => "class :class :style v-show @click aria-label accessible-label",
+                "dialog" => "v-model width height popover @close",
+                "div" => {
+                    "class :class :style v-show @click @keydown @keyup aria-label accessible-label role aria-expanded aria-selected aria-valuetext aria-invalid"
+                }
                 _ => return Err(format!("Unknown Ruvis tag {tag}").into()),
             };
             return Ok(
@@ -70,7 +81,12 @@ pub fn execute(o: &Options) -> Result<Value> {
         }
         _ => {}
     }
-    let program = match compile_program(&o.entry) {
+    let compile = if cmd == "test" {
+        ruvue_backend_ruvis::compile_test_program
+    } else {
+        compile_program
+    };
+    let program = match compile(&o.entry) {
         Ok(p) => p,
         Err(e) if o.json => {
             return Ok(
@@ -180,6 +196,10 @@ fn source(p: &Program, offline: bool) -> String {
         let tags: Vec<_> = p.ui.nodes().iter().map(|n| n.primitive.as_str()).collect();
         writeln!(out, "const TAGS:&[&str]=&{tags:?};").unwrap();
         out.push_str(include_str!("ruvis_preview.inc"));
+        out.push_str(include_str!("ruvis_events.inc"));
+        out.push_str(include_str!("ruvis_inspect.inc"));
+        out.push_str(include_str!("ruvis_visual.inc"));
+        out.push_str(include_str!("ruvis_input.inc"));
     } else {
         if p.script.is_some() {
             out.push_str(include_str!(
@@ -270,6 +290,9 @@ ruvis={{path={},features=["{api}"]}}
 "#,
         toml_path(&ruvis)?
     );
+    if offline {
+        manifest.push_str("tiny-skia=\"0.12\"\n");
+    }
     if offline || engine != "native" {
         manifest.push_str("serde_json=\"1\"\n")
     }

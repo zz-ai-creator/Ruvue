@@ -1,0 +1,236 @@
+//! Grid syntax is tokenized at compile time. Generated applications only construct Taffy values.
+use super::{BTreeMap, Measure, track};
+use cssparser::{ParseError, Parser, Token};
+
+fn valid(name: &str) -> bool {
+    !matches!(
+        name,
+        "span" | "auto" | "inherit" | "initial" | "unset" | "revert" | "default"
+    ) && !name.is_empty()
+}
+fn list(
+    p: &mut Parser,
+    implicit: bool,
+    repeat: bool,
+    sizes: &mut Vec<String>,
+    names: &mut Vec<Vec<String>>,
+) -> Option<()> {
+    while !p.is_exhausted() {
+        p.skip_whitespace();
+        let start = p.position();
+        match p.next().ok()? {
+            Token::SquareBracketBlock if !implicit => {
+                let boundary = names.last_mut()?;
+                p.parse_nested_block(|q| {
+                    while !q.is_exhausted() {
+                        let n = q.expect_ident_cloned()?;
+                        if !valid(&n) {
+                            return Err(ParseError::<()>::unexpected_token());
+                        }
+                        boundary.push(format!("{n:?}.into()"));
+                    }
+                    Ok(())
+                })
+                .ok()?;
+                continue;
+            }
+            Token::Function(n) if *n == "repeat" && !implicit && !repeat => {
+                p.parse_nested_block(|q| {
+                    let count = q.expect_integer()?;
+                    q.expect_comma()?;
+                    if !(1..=256).contains(&count) {
+                        return Err(ParseError::<()>::unexpected_token());
+                    }
+                    let pos = q.state();
+                    for _ in 0..count {
+                        q.reset(&pos);
+                        let before = sizes.len();
+                        if list(q, false, true, sizes, names).is_none() || before == sizes.len() {
+                            return Err(ParseError::unexpected_token());
+                        }
+                    }
+                    Ok(())
+                })
+                .ok()?;
+                continue;
+            }
+            Token::Function(n) if *n == "minmax" => {
+                p.parse_nested_block(|q| {
+                    while q.next().is_ok() {}
+                    Ok::<_, ParseError<()>>(())
+                })
+                .ok()?;
+                let (lo, hi) = p
+                    .slice_from(start)
+                    .strip_prefix("minmax(")?
+                    .strip_suffix(')')?
+                    .split_once(',')?;
+                sizes.push(format!(
+                    "minmax({},{})",
+                    track(lo.trim(), false)?,
+                    track(hi.trim(), true)?
+                ));
+            }
+            Token::Dimension { .. }
+            | Token::Percentage { .. }
+            | Token::Number { .. }
+            | Token::Ident(_) => sizes.push(track(p.slice_from(start), true)?),
+            _ => return None,
+        }
+        if sizes.len() > 256 {
+            return None;
+        }
+        names.push(vec![]);
+    }
+    Some(())
+}
+pub(super) fn tracks(v: &str, implicit: bool) -> Option<(String, String)> {
+    if !implicit && v == "none" {
+        return Some(("vec![]".into(), "vec![]".into()));
+    }
+    let mut sizes = vec![];
+    let mut names = vec![vec![]];
+    list(&mut Parser::new(v), implicit, false, &mut sizes, &mut names)?;
+    if sizes.is_empty() {
+        return None;
+    }
+    let boundaries = if names.iter().all(Vec::is_empty) {
+        String::new()
+    } else {
+        names
+            .iter()
+            .map(|n| format!("vec![{}]", n.join(",")))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    Some((
+        format!("vec![{}]", sizes.join(",")),
+        format!("vec![{boundaries}]"),
+    ))
+}
+pub(super) fn areas(v: &str) -> Option<String> {
+    if v == "none" {
+        return Some("None".into());
+    }
+    let mut p = Parser::new(v);
+    let mut bounds = BTreeMap::new();
+    let (mut rows, mut cols) = (0, 0);
+    while !p.is_exhausted() {
+        let row = p.expect_string().ok()?;
+        rows += 1;
+        let mut width = 0;
+        for name in row.split_ascii_whitespace() {
+            width += 1;
+            if name.chars().all(|c| c == '.') {
+                continue;
+            }
+            if !valid(name)
+                || !name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+            {
+                return None;
+            }
+            let (t, l, b, r, count) = bounds
+                .entry(name.to_string())
+                .or_insert((rows, width, rows, width, 0));
+            *t = (*t).min(rows);
+            *l = (*l).min(width);
+            *b = rows;
+            *r = (*r).max(width);
+            *count += 1;
+        }
+        if !(1..=256).contains(&width) || rows > 256 || (rows > 1 && width != cols) {
+            return None;
+        }
+        cols = width;
+    }
+    let mut areas = vec![];
+    for (name, (t, l, b, r, count)) in bounds {
+        if (b - t + 1) * (r - l + 1) != count {
+            return None;
+        }
+        areas.push(format!("ui::taffy::GridTemplateArea{{name:{name:?}.into(),row_start:{t},row_end:{},column_start:{l},column_end:{}}}",b+1,r+1));
+    }
+    (rows>0).then(||format!("Some(ui::taffy::GridTemplateAreas{{areas:vec![{}],row_count:{rows},column_count:{cols}}})",areas.join(",")))
+}
+fn placement(raw: &str) -> Option<(String, bool)> {
+    let mut p = Parser::new(raw);
+    let (mut span, mut name, mut num) = (false, None, None);
+    while !p.is_exhausted() {
+        match p.next().ok()? {
+            Token::Ident(s) if *s == "auto" && raw.trim() == "auto" => {
+                return Some(("GridPlacement::Auto".into(), false));
+            }
+            Token::Ident(s) if *s == "span" && !span => span = true,
+            Token::Ident(s) if valid(s) && name.is_none() => name = Some(s.to_string()),
+            Token::Number {
+                int_value: Some(n), ..
+            } if num.is_none() && *n != 0 && (-32767..=32767).contains(n) => num = Some(*n),
+            _ => return None,
+        }
+    }
+    if span && num.is_some_and(|n| n < 0) {
+        return None;
+    }
+    let bare = !span && num.is_none();
+    let value = match (span, name) {
+        (false, None) => format!("line({})", num?),
+        (true, None) => format!("span({})", num?),
+        (false, Some(n)) => format!(
+            "GridPlacement::NamedLine({n:?}.into(),{})",
+            num.unwrap_or(0)
+        ),
+        (true, Some(n)) => format!(
+            "GridPlacement::NamedSpan({n:?}.into(),{})",
+            num.unwrap_or(0)
+        ),
+    };
+    Some((value, bare))
+}
+pub(super) fn place(
+    layout: &mut BTreeMap<String, String>,
+    key: &str,
+    v: &str,
+    m: &Measure,
+) -> Option<()> {
+    let axis = key.replace('-', "_");
+    if let Measure::GridPlacement { start, span } = *m {
+        if u32::from(start) + u32::from(span) > 32768 {
+            return None;
+        }
+        layout.insert(format!("{axis}.start"), format!("line({start})"));
+        layout.insert(format!("{axis}.end"), format!("span({span})"));
+        return Some(());
+    }
+    if let Some((axis, end @ ("start" | "end"))) = axis.rsplit_once('_') {
+        layout.insert(format!("{axis}.{end}"), placement(v)?.0);
+        return Some(());
+    }
+    let mut parts = v.split('/').map(placement).collect::<Option<Vec<_>>>()?;
+    let area = key == "grid-area";
+    let count = if area { 4 } else { 2 };
+    if parts.len() > count {
+        return None;
+    }
+    while parts.len() < count {
+        let i = if area && parts.len() == 3 { 1 } else { 0 };
+        parts.push(if parts[i].1 {
+            parts[i].clone()
+        } else {
+            ("GridPlacement::Auto".into(), false)
+        });
+    }
+    for (i, (value, _)) in parts.into_iter().enumerate() {
+        let field = if !area {
+            &axis
+        } else if i % 2 == 0 {
+            "grid_row"
+        } else {
+            "grid_column"
+        };
+        let end = if i < count / 2 { "start" } else { "end" };
+        layout.insert(format!("{field}.{end}"), value);
+    }
+    Some(())
+}

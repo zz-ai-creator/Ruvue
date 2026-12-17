@@ -158,6 +158,19 @@ impl Bridge {
         )?;
         Ok(())
     }
+    fn keyboard(&mut self, live: &Live) -> ScriptResult<()> {
+        for (event, key, version) in live.keys.borrow_mut().drain(..) {
+            let args = if let Some(generation) = version {
+                vec![Value::String(key), Value::String(generation)]
+            } else {
+                vec![]
+            };
+            self.session
+                .worker
+                .push(handler(event), args, Policy::Ordered)?;
+        }
+        Ok(())
+    }
     fn input(&mut self, live: &Live, h: Handle) -> ScriptResult<bool> {
         let mut call = None;
         if !live.dispatch(&mut self.model, h, |_, event, key| {
@@ -205,6 +218,7 @@ impl Bridge {
     fn edits(&mut self, live: &Live, scene: &Scene) -> ScriptResult<bool> {
         let mut slots = self.slots.borrow_mut();
         let mut updates = Vec::new();
+        let mut closed = None;
         let mut notify = |key: &Key, node: &Mounted, value: Value| {
             if let Some((site, local)) = live.specs[key.0].model_owner
                 && let Some(version) = &node.generation
@@ -224,7 +238,15 @@ impl Bridge {
             let i = SLOTS.iter().position(|&s| s == field).unwrap();
             for (key, node) in &live.mounted {
                 if live.specs[key.0].popup.is_some_and(|p| p.0 == field) {
-                    notify(key, node, Value::Bool(false))
+                    notify(key, node, Value::Bool(false));
+                    if let Some(event) = live.specs[key.0].close {
+                        let args = node
+                            .generation
+                            .as_ref()
+                            .map(|v| vec![Value::String(key.1.clone()), Value::String(v.clone())])
+                            .unwrap_or_default();
+                        closed = Some((event, args));
+                    }
                 }
             }
             slots.values[i] = Value::Bool(false);
@@ -257,6 +279,11 @@ impl Bridge {
             self.session
                 .worker
                 .push("__rvNativeModel", args, Policy::Ordered)?;
+        }
+        if let Some((event, args)) = closed {
+            self.session
+                .worker
+                .push(handler(event), args, Policy::Ordered)?;
         }
         self.session
             .worker

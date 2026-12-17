@@ -8,14 +8,14 @@ Ruvue implements the following P0 through P2 subsets for Ruvis.
 
 Area | Accepted subset | Boundary
 ---|---|---
-Selectors | `.class`, `class="a b"`, `:class="{ dark: dark }"` | Later matching declarations win in stylesheet order. No combinators.
+Selectors | `.class`, `class="a b"`, `:class="{ dark: dark }"` | Class descendants such as `.field:focus-within .bar` are supported. Each space requires a strict ancestor.
 Variables | `--name`, `var(--name)` | Inherited with nested references and fallbacks.
 Sizing | `width`, `height`, `min/max-width`, `min/max-height` | Non-root nodes. Logical px, 0, %, auto. Window size uses attributes.
 Spacing | `padding`, `margin`, `gap`, `row-gap`, `column-gap` | Nonnegative px, 0 or %. Physical side longhands for padding and margin. One or two gap values.
 Placement | `position: relative/absolute`, `top/right/bottom/left`, `aspect-ratio` | Physical offsets.
 Flex | `display: flex`, `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis` | Row by default.
 Alignment | `align-items`, `align-self`, `align-content`, `justify-content` | start, end, center, stretch, flex-start, flex-end. Content also accepts space-between, space-around, space-evenly.
-Grid | `grid-template-columns/rows`, `grid-auto-flow`, `grid-row/column` | Explicit px, %, auto, fr, simple minmax(), positive lines and spans. Row or column flow.
+Grid | `grid-template-{columns,rows,areas}`, `grid-auto-{columns,rows,flow}`, `grid-area`, `grid-row`, `grid-column` | Explicit and implicit tracks accept px, %, auto, fr and simple minmax(). Both axes support dense flow, named lines, signed indices, spans and start/end longhands.
 Paint | `background`, `background-color`, `border-radius` | Hex, named colors, rgb() and rgba(). Uniform or per-corner radii in px, no implied child clipping.
 Text | `color`, `font-size`, `font-weight` | Inherited RGB, pixel size and integer weight 1–1000.
 Motion | `transition: background-color 160ms` | Comma-separated transitions with durations in ms or s.
@@ -25,8 +25,11 @@ Motion | `transition: background-color 160ms` | Comma-separated transitions with
 The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) uses Ruvis `native-style` revision 1. CSS is compiled before startup. The runtime selects precompiled variants by parent style, class switches, control state and appearance.
 
 - `gap` accepts row then column. `inset`, `margin` and `padding` accept one to four values in CSS order. Negative px and percentages apply only to margins and offsets. Later longhands override expanded shorthands.
-- `flex` accepts `none`, `initial`, `auto` or one to three components. Grid supports `justify-items`, `justify-self` and `repeat(n, track)` with one track per repeat and up to 256 expanded tracks per axis.
-- `display: none` retains mounted state while hiding non-root subtrees. `v-if` removes instances. `overflow: hidden` clips and `overflow-y: auto` enables vertical scrolling. Ruvis clips children to ancestor boxes by default.
+- `flex` accepts `none`, `initial`, `auto` or one to three components. Grid accepts named lines in `repeat(n, tracks)` with up to 256 tracks per axis. Quote each equal-width area row, separate cells with whitespace and use dots for gaps. Every named area must form a rectangle.
+- `display: none` retains mounted state while hiding non-root subtrees. `v-if` removes instances. Containers also support `display: block`. Item and self alignment accept `baseline`. Taffy synthesizes leaf baselines from box geometry. Text metrics can differ from browser line boxes.
+- `box-sizing` defaults to Taffy’s `border-box` and accepts `content-box`. Use one to four pixel values for `border-width` or set individual side widths. All sides share a color. Supported containment values are `none`, `layout`, `paint` and `content` (layout plus paint). Size containment is unavailable.
+- `overflow` accepts one value or an x/y pair with `overflow-x` and `overflow-y` overrides. Visible, hidden and clip disable scrolling. Ruvis ancestor clipping still applies. Auto and scroll enable each axis independently and both use Taffy Scroll reservation. `scrollbar-width` only reserves space. Auto and none reserve zero, thin reserves 8px and CSS Lite also accepts nonnegative pixel lengths. This does not draw indicators.
+- The native [Tracks.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.ruvue) test checks a spanning area, named lines, implicit tracks, asymmetric borders and two-axis gutter geometry.
 
 ### Dynamic classes and inline style
 
@@ -37,9 +40,14 @@ The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) uses Ruvis `n
 
 ## P1 · Paint, text and interaction
 
+- `outline: auto` retains the native keyboard focus ring. Supply a visible `:focus-visible` alternative when using `outline: none`. Pressing the same keyboard-focused target preserves focus styling.
+- Use `outline: 2px solid var(--focusStroke); outline-offset: -2px` for an inset focus stroke. Match the negative offset to the width. This draws inward without resizing the box or moving the label.
+- Use `.field::placeholder { color: var(--hint); }` to style an input hint independently. A state such as `.field:disabled::placeholder` may precede the pseudo-element. Only color is supported.
+- Single-line input uses CSS font family, size, weight, color, line height, direction, border and resolved layout padding. Unspecified padding is zero. See [CSS comparison](css-parity.md).
+
 - Use `transparent` or `#RRGGBBAA` for alpha. Panels accept `border: 1px solid #abc`, `border-color`, one to four clockwise radii starting at top left, individual corner longhands and one outer `box-shadow: x y blur [spread] color` in px. Use `none` to clear the shadow.
 - Text inherits a comma-separated `font-family` list, positive px `line-height`, `text-align` (left, center, right) and `white-space` (normal, nowrap). Apply `text-overflow: ellipsis` to a single-line Text node. Wrapping and ellipsis cannot be combined.
-- Use one of `:hover`, `:active`, `:focus-visible` or `:disabled` after a class on a control. Disable with `disabled` or `:disabled="locked"`. State rules outrank plain classes. Source order breaks ties. Inline bindings apply last.
+- Use one of `:hover`, `:active`, `:focus`, `:focus-within`, `:focus-visible` or `:disabled` per class. Hover, active and focus-within include ancestor paths. Disable with `disabled` or `:disabled="locked"`. Each class or pseudo-class contributes one unit of specificity. Source order breaks ties. Inline bindings apply last.
 - `color-scheme: light dark` follows the desktop. Override with `light` or `dark` on a subtree. Use `light-dark(#fff, #123)` for two literal colors on background, foreground or border color. Whole-value `var(--name, fallback)` resolves inherited tokens and local overrides. Cycles fail when referenced.
 
 Both `light dark` and `dark light` honor an explicit desktop preference. `normal` uses the host appearance. The older `system` spelling still parses.

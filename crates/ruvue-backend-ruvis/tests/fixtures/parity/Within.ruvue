@@ -1,0 +1,37 @@
+<script setup>
+const value = ref("Test")
+</script>
+<template>
+  <Window width="240px" height="120px" class="page">
+    <div class="group">
+      <div class="inner"><input aria-label="Name" class="editor" v-model="value" /></div>
+      <div class="bar" />
+    </div>
+    <div class="bar plain" />
+    <div class="swatch light"><div class="layer pale" /><div class="layer pale paired" /></div>
+    <div class="swatch dark"><div class="layer dim" /><div class="layer dim paired" /></div>
+    <div class="swatch contrast"><div class="layer bright" /><div class="layer bright paired" /></div>
+  </Window>
+</template>
+<style scoped>
+.page { display: flex; flex-direction: column; padding: 12px; background: #fff; }
+.group { display: flex; flex-direction: column; }
+.inner { display: flex; height: 36px; }
+.editor { width: 100%; height: 36px; border: 1px solid #666; }
+.group .bar { background: #505050; }
+.group:hover .bar { background: #222222; }
+.group:focus-within .bar { background: #008855; }
+.group:active .bar { background: #2255cc; }
+.bar { height: 4px; background: #cccccc; }
+.plain:hover { background: #eeaa00; }
+.plain:active { background: #aa44aa; }
+.swatch { height: 16px; display: flex; }
+.light { background: #fff; }
+.dark { background: #292929; }
+.contrast { background: #000; }
+.layer { width: 50%; height: 16px; opacity: 0.7; }
+.pale { background: #e0e0e0; }
+.dim { background: #424242; }
+.bright { background: #3ff23f; }
+.paired { border: 1px solid #000; }
+</style>

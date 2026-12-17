@@ -77,6 +77,7 @@ fn shared_cache_and_scenarios() {
         ("Contracts", 8),
         ("Bindings", 35),
         ("Responsive", 12),
+        ("Automation", 52),
         ("Instances", 22),
         ("Layout", 9),
     ] {
@@ -193,5 +194,182 @@ fn nested_refs_are_scoped_to_the_owner() {
             true,
         );
         assert_eq!(data["steps"].as_array().unwrap().len(), 9);
+    }
+}
+
+#[test]
+fn scenario_discovery_matches_the_example() {
+    let info = cli(&root(), &["capabilities", "--backend", "ruvis"], true);
+    let protocol = &info["scenario"];
+    let examples = protocol["examples"].as_object().unwrap();
+    assert_eq!(protocol["version"], 1);
+    assert_eq!(examples.len(), info["actions"].as_array().unwrap().len());
+    let scenario: Value = serde_json::from_str(include_str!(
+        "../../../crates/ruvue-backend-ruvis/examples/automation.json"
+    ))
+    .unwrap();
+    for step in scenario["steps"].as_array().unwrap() {
+        let action = step.as_object().unwrap().keys().next().unwrap();
+        assert!(examples.contains_key(action), "{action}");
+    }
+}
+
+#[test]
+#[ignore = "Requires Ruvis and both script engines"]
+fn automation_reports_events_and_first_failure() {
+    use serde_json::json;
+    let dir = root().join("crates/ruvue-backend-ruvis/examples");
+    let path = root().join(format!("target/automation-{}.json", std::process::id()));
+    let run = |engine: &str, scenario: &str, ok| {
+        cli(
+            &dir,
+            &[
+                "test",
+                "Automation.ruvue",
+                "--backend",
+                "ruvis",
+                "--engine",
+                engine,
+                "--scenario",
+                scenario,
+            ],
+            ok,
+        )
+    };
+    let mut observed = None;
+    for engine in ["quickjs", "v8"] {
+        let data = run(engine, "automation.json", true);
+        assert_eq!(data["version"], 1);
+        assert_eq!(data["events"][0]["name"], "pressed");
+        assert_eq!(data["steps"][2]["semantics"]["role"], "TextInput");
+        if let Some(prev) = observed.replace(data["events"].clone()) {
+            assert_eq!(prev, data["events"]);
+        }
+    }
+    let replay = |app: &str, steps: Value, ok: bool| {
+        fs::write(&path, steps.to_string()).unwrap();
+        cli(
+            &dir,
+            &[
+                "test",
+                app,
+                "--backend",
+                "ruvis",
+                "--scenario",
+                path.to_str().unwrap(),
+            ],
+            ok,
+        )
+    };
+    replay(
+        "Recorder.ruvue",
+        json!([
+            {"focus":"Session details"},{"key":"Enter"},{"assertVisible":"Close"},
+            {"key":"Escape"},{"assertHidden":"Close"},{"assertFocused":"Session details"}
+        ]),
+        true,
+    );
+    replay(
+        "Contracts.ruvue",
+        json!([
+            {"click":"Step"},
+            {"assertEvents":[{"name":"update:count","args":[1]}, {"name":"update:modelValue","args":["Changed"]}]}
+        ]),
+        true,
+    );
+    replay(
+        "Contracts.ruvue",
+        json!([
+            {"click":"Step"},{"assertEvents":["update:modelValue","update:count"]}
+        ]),
+        false,
+    );
+    for bad in [
+        json!({"keyUp":"Control"}),
+        json!({"assertEvents":["pressed"]}),
+        json!({"assertSemantics":{"label":"Save","disabled":true}}),
+        json!({"assertBounds":{"label":"Save","width":0}}),
+        json!({"assertStyle":{"label":"Save","invalid":null}}),
+        json!({"ime":{"commit":"x","cancel":true}}),
+        json!({"foo":1,"bar":2}),
+    ] {
+        fs::write(
+            &path,
+            json!([{"focus":"User name"},bad,{"click":"Save"}]).to_string(),
+        )
+        .unwrap();
+        let data = run("quickjs", path.to_str().unwrap(), false);
+        assert_eq!(data["diagnostics"][0]["step"], 2);
+        assert_eq!(data["steps"].as_array().unwrap().len(), 2);
+        assert_eq!(data["events"], json!([]));
+    }
+    fs::write(&path, r#"{"version":2,"steps":[{"click":"Save"}]}"#).unwrap();
+    run("quickjs", path.to_str().unwrap(), false);
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+#[ignore = "Requires current Ruvis and both script engines"]
+fn web_keyboard_and_pointer_routes() {
+    let backend = root().join("crates/ruvue-backend-ruvis");
+    let dir = backend.join("tests/fixtures/key-route");
+    for engine in ["quickjs", "v8"] {
+        for (app, file) in [
+            ("App.ruvue", "keys.json"),
+            ("Fields.ruvue", "fields.json"),
+            ("Overlay.ruvue", "overlay.json"),
+            ("../../../examples/Automation.ruvue", "button.json"),
+        ] {
+            for scale in ["1", "2"] {
+                let data = cli(
+                    &dir,
+                    &[
+                        "test",
+                        app,
+                        "--backend",
+                        "ruvis",
+                        "--engine",
+                        engine,
+                        "--scale",
+                        scale,
+                        "--scenario",
+                        file,
+                    ],
+                    true,
+                );
+                assert!(
+                    data["steps"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|s| s["ok"] == true)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "Builds and runs a generated Ruvis application"]
+fn taffy_layout_geometry() {
+    let source = "crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.ruvue";
+    let tree = cli(&root(), &["tree", source, "--backend", "ruvis"], true);
+    let nodes = tree["elements"].as_array().unwrap();
+    for (index, expected) in [
+        (2, [0, 0, 180, 30]),
+        (3, [60, 30, 120, 50]),
+        (4, [180, 80, 60, 40]),
+        (5, [0, 120, 119, 56]),
+        (6, [11, 127, 100, 40]),
+        (7, [0, 176, 100, 60]),
+        (8, [0, 176, 90, 50]),
+    ] {
+        for (key, value) in ["x", "y", "width", "height"].into_iter().zip(expected) {
+            assert_eq!(
+                nodes[index]["bounds"][key].as_f64(),
+                Some(f64::from(value)),
+                "element {index} {key}"
+            );
+        }
     }
 }

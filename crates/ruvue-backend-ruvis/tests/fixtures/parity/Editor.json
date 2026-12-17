@@ -1,0 +1,11 @@
+[
+  {"assertStyle":{"label":"Content","color":"#ffffff","background":"#121212","fontSize":14,"fontWeight":600,"lineHeight":20}},
+  {"focus":"Content"},
+  {"key":"End"},
+  {"type":"!"},
+  {"click":"Change colors"},
+  {"assertStyle":{"label":"Content","color":"#101010","background":"#ffffff"}},
+  {"focus":"Content"},
+  {"key":"Control+z"},
+  {"assertValue":{"label":"Content","value":"MMMM"}}
+]

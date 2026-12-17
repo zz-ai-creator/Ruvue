@@ -1,0 +1,16 @@
+[
+  {"key":"Tab"},{"assertFocused":"First"},
+  {"key":"ArrowDown"},{"assertVisible":"First 1"},
+  {"assertSemantics":{"label":"First","role":"Select","expanded":true,"value":"First 1"}},
+  {"key":"Tab"},{"assertFocused":"First"},
+  {"assertSemantics":{"label":"First","role":"Select","expanded":false,"value":"First 0"}},
+  {"key":"Tab"},{"assertFocused":"Second"},
+  {"key":"End"},{"assertVisible":"Second 9"},
+  {"key":"ArrowUp"},{"assertVisible":"Second 8"},
+  {"keyDown":"Home"},{"assertVisible":"Second 8"},
+  {"keyUp":"Home"},{"assertVisible":"Second 0"},
+  {"key":"ArrowDown"},{"assertVisible":"Second 1"},
+  {"key":"Escape"},{"assertVisible":"Second 0"},
+  {"assertSemantics":{"label":"Second","role":"Select","expanded":false,"value":"Second 0"}},
+  {"assertVisible":"First 0"}
+]

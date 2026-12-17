@@ -313,6 +313,30 @@ fn css_grid_keeps_css_line_numbers_and_resolves_scoped_styles() {
     }
 }
 #[test]
+fn grid_lines_and_scroll_axes_follow_the_cascade() {
+    let project = Project::new("named-lines");
+    project.write("App.ruvue",r#"<template><Window class="grid"><div class="item" /></Window></template>
+<style scoped>
+.grid { display: grid; grid-template-columns: repeat(2, [slot] minmax(20px, 1fr) [end]); grid-auto-flow: dense row; }
+.item { grid-column: slot 2 / span end; grid-row-start: -2; overflow: auto scroll; overflow-y: clip; scrollbar-width: thin; align-self: baseline; }
+</style>"#);
+    let code = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue"))
+        .unwrap()
+        .rust();
+    for fragment in [
+        "GridAutoFlow::RowDense",
+        "GridPlacement::NamedLine(\"slot\".into(),2)",
+        "GridPlacement::NamedSpan(\"end\".into(),0)",
+        "line(-2)",
+        "overflow.y = ui::taffy::Overflow::Clip",
+        "scrollbar_width = 8.0",
+        "AlignSelf::BASELINE",
+        "[true, false]",
+    ] {
+        assert!(code.contains(fragment), "missing {fragment}");
+    }
+}
+#[test]
 fn style_diagnostics_are_local_and_fail_closed() {
     let project = Project::new("css-errors");
     for decl in [
@@ -464,6 +488,15 @@ fn style_profile_expands_shorthands_and_validates_states() {
     for decl in [
         "padding: -2px",
         "inset: 1em",
+        "grid-template-areas: \"a a\" \"a b\"",
+        "grid-template-areas: \"a a\" \"b\"",
+        "grid-auto-columns: [line] 20px",
+        "grid-column: span -2",
+        "grid-row-start: 0",
+        "grid-template-columns: [auto] 1fr",
+        "overflow: auto hidden scroll",
+        "contain: size",
+        "border-width: 1px -1px",
         "grid-template-columns: repeat(257, 1fr)",
         "grid-template-columns: repeat(0, 1fr)",
         "box-shadow: 0 0 -1px #000",
@@ -705,4 +738,225 @@ const count=ref(1)
             .message
             .contains("Unknown component template ref")
     );
+}
+
+#[test]
+fn keyboard_and_semantic_bindings_validate_their_contracts() {
+    let p = Project::new("keyboard");
+    let path = p.0.join("App.ruvue");
+    let source = |attrs: &str| {
+        format!(
+            r#"<script setup>
+function run() {{}}
+function needsArg(n: number) {{}}
+const n = ref(1)
+</script>
+<template><Window><div aria-label="Choose" @click="run" {attrs}/></Window></template>"#
+        )
+    };
+    p.write(
+        "App.ruvue",
+        &source(r#"role="option" aria-selected="true" v-on:keydown.down.prevent="run""#),
+    );
+    ruvue_backend_ruvis::compile_program(&path).unwrap();
+    for bad in [
+        r#"@keydown.fiction="run""#,
+        r#"@keydown.down="run" @keydown.arrow-down.prevent="run""#,
+        r#"@keyup.enter="needsArg""#,
+        r#"role="option" aria-expanded="false""#,
+        r#"role="combobox" :aria-expanded="n""#,
+        r#"role="combobox" aria-expanded="yes""#,
+        r#"role="combobox" :aria-valuetext="n""#,
+    ] {
+        p.write("App.ruvue", &source(bad));
+        assert!(
+            ruvue_backend_ruvis::compile_program(&path).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn slot_presence_is_resolved_per_instance_before_projection() {
+    let project = Project::new("slot-presence");
+    let path = project.0.join("App.ruvue");
+    let field = r#"<template>
+        <div class="row" :class="{ leading: !!$slots.before }">
+            <slot name="before"><Text>Fallback</Text></slot>
+            <Text v-if="$slots.before">Separator</Text>
+            <div v-if="!$slots.default"><Text>Empty</Text></div>
+            <div :class="{ body: $slots.default }"><slot/></div>
+        </div>
+    </template><style scoped>
+        .row { font-size: 12px; }
+        .leading { font-size: 16px; }
+        .body { font-size: 20px; }
+    </style>"#;
+    project.write("Field.ruvue", field);
+    project.write(
+        "App.ruvue",
+        r#"<script setup>
+        import Field from './Field.ruvue'
+    </script><template><Window>
+        <Field/>
+        <Field><template #before><Text>$</Text></template><Text>42</Text></Field>
+    </Window></template>"#,
+    );
+    let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let ui = serde_json::to_value(app.ui).unwrap();
+    let nodes = ui["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 11);
+    assert_eq!(nodes[1]["styles"][0]["size"], 12.0);
+    assert_eq!(nodes[6]["styles"][0]["size"], 16.0);
+    assert_eq!(nodes[9]["styles"][0]["size"], 20.0);
+    // Slot presence can share an object with live component bindings.
+    let mixed = format!(
+        "<script setup>const active = ref(false)</script>{}",
+        field
+            .replace(
+                "leading: !!$slots.before",
+                "leading: !!$slots.before, live: active"
+            )
+            .replace("</style>", ".live { font-size: 22px; }</style>")
+    );
+    project.write("Field.ruvue", &mixed);
+    let mixed_ui =
+        serde_json::to_value(ruvue_backend_ruvis::compile_program(&path).unwrap().ui).unwrap();
+    for i in [1, 6] {
+        assert_eq!(
+            mixed_ui["nodes"][i]["class_fields"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+    project.write(
+        "Field.ruvue",
+        &field.replace("$slots.before", "$slots.typo"),
+    );
+    let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
+    assert!(error.message.contains("Unknown slot typo"), "{error}");
+}
+
+#[test]
+fn paint_variants_share_inherited_style_keys() {
+    let project = Project::new("inherited");
+    project.write("App.ruvue", r#"<script setup>
+const enabled = ref(true)
+</script>
+<template>
+  <Window>
+    <div :class="{ a: enabled, b: enabled, c: enabled, d: enabled, e: enabled, f: enabled }">
+      <div :class="{ a: enabled, b: enabled, c: enabled, d: enabled, e: enabled, f: enabled, g: enabled, h: enabled }"/>
+    </div>
+  </Window>
+</template>
+<style scoped>
+.a { background: #aaa; }
+.b { border: 1px solid #ccc; }
+.c { border-radius: 3px; }
+.d { opacity: 0.5; }
+.e { padding: 1px; }
+.f { margin: 1px; }
+.g { height: 5px; }
+.h { width: 6px; }
+</style>"#);
+    ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue")).unwrap();
+}
+
+#[test]
+fn native_form_metadata_is_typed_and_scoped_to_fields() {
+    let example =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/key-route/Fields.ruvue");
+    let program = ruvue_backend_ruvis::compile_program(&example).unwrap();
+    let links = &serde_json::to_value(&program).unwrap()["links"];
+    assert_eq!(links[1]["placeholder"], serde_json::json!([true, "hint"]));
+    assert_eq!(links[2]["readonly"], serde_json::json!([false, "true"]));
+    assert_eq!(links[3]["invalid"], serde_json::json!([true, "locked"]));
+    let project = Project::new("field-metadata");
+    let path = project.0.join("App.ruvue");
+    let source = fs::read_to_string(example).unwrap();
+    for (from, to, expected) in [
+        (
+            ":readonly=\"locked\"",
+            ":readonly=\"hint\"",
+            "Invalid binding for readonly",
+        ),
+        (
+            ":placeholder=\"hint\"",
+            ":placeholder=\"locked\"",
+            "Invalid binding for placeholder",
+        ),
+        (
+            ":aria-invalid=\"locked\"",
+            ":aria-invalid=\"hint\"",
+            "Invalid binding for aria-invalid",
+        ),
+        (" readonly", " readonly=\"false\"", "Use bare readonly"),
+        (
+            "aria-invalid=\"false\"",
+            "aria-invalid=\"maybe\"",
+            "Expected true or false",
+        ),
+        (
+            "role=\"combobox\"",
+            "role=\"button\"",
+            "aria-invalid requires input or combobox",
+        ),
+        (
+            " readonly",
+            " readonly v-bind:readonly=\"locked\"",
+            "Duplicate readonly",
+        ),
+    ] {
+        project.write("App.ruvue", &source.replace(from, to));
+        let error = ruvue_backend_ruvis::compile_program(&path)
+            .err()
+            .expect(expected);
+        assert!(error.message.contains(expected), "{error}");
+    }
+}
+
+#[test]
+fn inline_vectors_validate_the_path_before_emission() {
+    let project = Project::new("vectors");
+    let path = project.0.join("App.ruvue");
+    let src = include_str!("fixtures/key-route/Vector.ruvue");
+    project.write("App.ruvue", src);
+    assert!(
+        ruvue_backend_ruvis::compile_program(&path)
+            .unwrap()
+            .rust
+            .contains("ui::Image::svg")
+    );
+    for bad in [
+        src.replace("0 0 20 20", "0 0 -1 20"),
+        src.replace("M5", "nope"),
+        src.replace("currentColor", "url(image)"),
+        src.replace("<path", "<path onload=\"action()\""),
+        src.replace("</svg>", "<script/></svg>"),
+    ] {
+        project.write("App.ruvue", &bad);
+        assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    }
+}
+
+#[test]
+fn inset_outline_requires_matching_offset_and_preserves_layout() {
+    let project = Project::new("outline");
+    let path = project.0.join("App.ruvue");
+    let src = r#"<template><Window><div class="target"/></Window></template>
+<style scoped>
+.target { --ink: light-dark(#000, #fff); width: 80px; }
+.target:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+</style>"#;
+    project.write("App.ruvue", src);
+    let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
+    assert!(code.contains("Some((2.0,ui::Ink::Rgb(16777215)))"));
+    assert!(code.contains("Some((2.0,ui::Ink::Rgb(0)))"));
+    for bad in [src.replace("-2px", "-1px"), src.replace("solid", "double")] {
+        project.write("App.ruvue", &bad);
+        assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    }
 }

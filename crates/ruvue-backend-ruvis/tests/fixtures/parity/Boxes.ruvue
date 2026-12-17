@@ -1,0 +1,54 @@
+<template>
+  <Window width="640px" height="280px" class="page">
+    <div class="field" aria-label="Field">
+      <div class="icon" aria-label="Icon" />
+      <div class="body" aria-label="Body" />
+      <div class="icon" aria-label="End" />
+    </div>
+    <div class="row" aria-label="Row">
+      <div class="part" aria-label="First" />
+      <div class="part" aria-label="Second" />
+    </div>
+    <div class="grid" aria-label="Grid">
+      <div class="track" aria-label="Fixed" />
+      <div class="track" aria-label="Flexible" />
+    </div>
+    <div class="meter" aria-label="Meter" />
+  </Window>
+</template>
+<style scoped>
+.page {
+  --accent: light-dark(#124567, #badaf0);
+  --space: 0.5rem;
+  font-size: 16px;
+  color-scheme: light dark;
+  direction: ltr;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  gap: 12px;
+  background: light-dark(white, #141414);
+}
+.field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #808080;
+  border-radius: 4px;
+  gap: var(--space);
+  background: light-dark(#eee, #222);
+}
+.icon { width: 16px; height: 16px; background: var(--accent); }
+.body { flex: 1; height: 20px; background: #4697a1; }
+.row { display: flex; flex-direction: row; height: 32px; gap: 9px; background: #888; }
+.part { flex: 1; background: var(--accent); }
+.grid { display: grid; grid-template-columns: 80px 1fr; column-gap: 12px; height: 32px; background: #888; }
+.track { background: var(--accent); }
+.meter { height: 24px; width: calc(100% - 2rem); background: var(--accent); }
+@media (max-width: 400px) {
+  .field { height: 32px; padding: 0 6px; }
+  .grid { grid-template-columns: 64px 1fr; }
+}
+</style>

@@ -6,6 +6,7 @@ use ruvue_compiler::Flow;
 
 #[derive(Default, Serialize)]
 struct Link {
+    vector: Option<String>,
     model_owner: Option<(usize, String)>,
     generation: Option<String>,
     label_field: Option<String>,
@@ -17,9 +18,62 @@ struct Link {
     condition: Option<String>,
     text: Option<String>,
     click: Option<String>,
+    close: Option<String>,
+    keys: Vec<KeyBinding>,
+    role: Option<String>,
+    expanded: Option<(bool, String)>,
+    selected: Option<(bool, String)>,
+    value_text: Option<(bool, String)>,
+    readonly: Option<(bool, String)>,
+    placeholder: Option<(bool, String)>,
+    invalid: Option<(bool, String)>,
     label: Option<String>,
     editor: Option<String>,
-    popup: Option<(String, u32, u32)>,
+    popup: Option<(String, u32, u32, bool)>,
+}
+
+#[derive(Debug, Serialize)]
+struct KeyBinding {
+    key: String,
+    pressed: bool,
+    prevent: bool,
+    handler: String,
+    generation: Option<String>,
+}
+impl KeyBinding {
+    fn parse(event: &str, handler: String) -> Option<Self> {
+        let (phase, rest) = event.split_once('.')?;
+        let pressed = match phase {
+            "keydown" => true,
+            "keyup" => false,
+            _ => return None,
+        };
+        let prevent = rest.ends_with(".prevent");
+        let key = match rest.strip_suffix(".prevent").unwrap_or(rest) {
+            "arrow-down" | "down" => "ArrowDown",
+            "arrow-up" | "up" => "ArrowUp",
+            "arrow-left" | "left" => "ArrowLeft",
+            "arrow-right" | "right" => "ArrowRight",
+            "escape" | "esc" => "Escape",
+            "home" => "Home",
+            "end" => "End",
+            "enter" => "Enter",
+            "space" => "Space",
+            "page-down" => "PageDown",
+            "page-up" => "PageUp",
+            "tab" => "Tab",
+            "backspace" => "Backspace",
+            "delete" => "Delete",
+            _ => return None,
+        };
+        Some(Self {
+            key: key.into(),
+            pressed,
+            prevent,
+            handler,
+            generation: None,
+        })
+    }
 }
 
 fn name(s: &str) -> bool {
@@ -87,6 +141,48 @@ struct Pass<'a> {
     links: Vec<Link>,
 }
 
+// Only serialize validated geometry. Never forward arbitrary XML to the host.
+fn vector(n: &UiNode) -> Result<String, &'static str> {
+    let bounds = n
+        .attribute("viewBox")
+        .and_then(|v| v.parse::<svgtypes::ViewBox>().ok())
+        .filter(|b| {
+            [b.x, b.y, b.w, b.h]
+                .iter()
+                .all(|x| x.is_finite() && x.abs() <= 1e6)
+                && b.w >= 0.001
+                && b.h >= 0.001
+        })
+        .ok_or("Expected a finite SVG viewBox with positive dimensions")?;
+    let [path] = n.children.as_slice() else {
+        return Err("Expected a single SVG path");
+    };
+    if path.tag != "path"
+        || !path.children.is_empty()
+        || !matches!(path.flow, Flow::Always)
+        || path
+            .attributes
+            .iter()
+            .any(|a| a.role != Role::Literal || !matches!(a.spelling.as_str(), "d" | "fill"))
+        || path.attribute("fill") != Some("currentColor")
+    {
+        return Err("Expected a static path with fill=\"currentColor\"");
+    }
+    let d = path.attribute("d").ok_or("Missing SVG path data")?;
+    if d.len() > 65536
+        || d.contains(['<', '>', '&', '"'])
+        || !d.is_ascii()
+        || d.trim().is_empty()
+        || svgtypes::PathParser::from(d).any(|s| s.is_err())
+    {
+        return Err("Invalid SVG path data");
+    }
+    Ok(format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{} {} {} {}"><path fill="currentColor" d="{d}"/></svg>"#,
+        bounds.x, bounds.y, bounds.w, bounds.h
+    ))
+}
+
 impl Pass<'_> {
     fn visit(
         &mut self,
@@ -97,6 +193,12 @@ impl Pass<'_> {
     ) -> Result<(), Diagnostic> {
         let error = |at, msg: String| Diagnostic::new(self.path, self.src, at, msg);
         link.byte = n.byte;
+        if n.tag == "svg" {
+            link.vector = Some(vector(n).map_err(|msg| error(n.byte, msg.into()))?);
+            n.tag = "div".into();
+            n.attributes.retain(|a| a.spelling != "viewBox");
+            n.children.clear();
+        }
         let mut item = outer;
         match &n.flow {
             Flow::Always => {}
@@ -177,9 +279,28 @@ impl Pass<'_> {
             if !name(id) || item.is_some() || link.condition.is_some() {
                 return Err(invalid());
             }
-            link.popup = Some((id.into(), px("width")?, px("height")?));
-            n.attributes
-                .retain(|a| !matches!(a.spelling.as_str(), "v-model" | "width" | "height"));
+            let anchored = match n.attributes.iter().find(|a| a.name == "popover") {
+                Some(a)
+                    if a.role == Role::Literal && a.value == "auto" && get("width")? == "100%" =>
+                {
+                    true
+                }
+                Some(a) => {
+                    return Err(error(
+                        a.byte,
+                        "Use popover=\"auto\" with width=\"100%\"".into(),
+                    ));
+                }
+                None => false,
+            };
+            let width = if anchored { 0 } else { px("width")? };
+            link.popup = Some((id.into(), width, px("height")?, anchored));
+            n.attributes.retain(|a| {
+                !matches!(
+                    a.spelling.as_str(),
+                    "v-model" | "width" | "height" | "popover"
+                )
+            });
             n.tag = "div".into();
         }
         if field {
@@ -273,6 +394,50 @@ impl Pass<'_> {
                         link.inline.push((key.into(), binding(value, a.byte)?));
                     }
                 }
+                Role::Literal
+                    if a.name == "role"
+                        && matches!(a.value.as_str(), "combobox" | "option" | "button") =>
+                {
+                    link.role = Some(a.value)
+                }
+                Role::Literal | Role::Binding
+                    if matches!(
+                        a.name.as_str(),
+                        "aria-expanded" | "aria-selected" | "aria-valuetext" | "aria-invalid"
+                    ) || field && matches!(a.name.as_str(), "readonly" | "placeholder") =>
+                {
+                    let dynamic = a.role == Role::Binding;
+                    let value = if dynamic {
+                        binding(&a.value, a.byte)?
+                    } else {
+                        match a.name.as_str() {
+                            "aria-valuetext" | "placeholder" => a.value,
+                            "readonly" if matches!(a.value.as_str(), "" | "readonly") => {
+                                "true".into()
+                            }
+                            "readonly" => {
+                                return Err(error(
+                                    a.byte,
+                                    "Use bare readonly or :readonly for a boolean expression"
+                                        .into(),
+                                ));
+                            }
+                            _ if matches!(a.value.as_str(), "true" | "false") => a.value,
+                            _ => return Err(error(a.byte, "Expected true or false".into())),
+                        }
+                    };
+                    let target = match a.name.as_str() {
+                        "aria-expanded" => &mut link.expanded,
+                        "aria-selected" => &mut link.selected,
+                        "aria-invalid" => &mut link.invalid,
+                        "placeholder" => &mut link.placeholder,
+                        "readonly" => &mut link.readonly,
+                        _ => &mut link.value_text,
+                    };
+                    if target.replace((dynamic, value)).is_some() {
+                        return Err(error(a.byte, format!("Duplicate {}", a.name)));
+                    }
+                }
                 Role::Binding if a.name == "v-show" => link
                     .inline
                     .push(("v-show".into(), binding(&a.value, a.byte)?)),
@@ -303,6 +468,29 @@ impl Pass<'_> {
                             .to_owned(),
                     );
                 }
+                Role::Event if a.name.starts_with("keydown.") || a.name.starts_with("keyup.") => {
+                    let b = KeyBinding::parse(&a.name, a.value)
+                        .filter(|b| name(&b.handler))
+                        .ok_or_else(|| {
+                            error(a.byte, format!("Unsupported keyboard listener @{}", a.name))
+                        })?;
+                    if link
+                        .keys
+                        .iter()
+                        .any(|other| other.key == b.key && other.pressed == b.pressed)
+                    {
+                        return Err(error(
+                            a.byte,
+                            format!("Duplicate keyboard listener for {}", b.key),
+                        ));
+                    }
+                    link.keys.push(b);
+                }
+                Role::Event if a.name == "close" && link.popup.is_some() && name(&a.value) => {
+                    if link.close.replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate close listener".into()));
+                    }
+                }
                 Role::Event if a.name == "click" && name(&a.value) && !n.root && !field => {
                     if link.click.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate click listener".into()));
@@ -323,6 +511,30 @@ impl Pass<'_> {
                 }
                 _ => attrs.push(a),
             }
+        }
+        if link.role.is_some()
+            && (link.click.is_none() || (link.label.is_none() && link.label_field.is_none()))
+        {
+            return Err(error(
+                n.byte,
+                "Interactive roles require @click and aria-label".into(),
+            ));
+        }
+        if link.invalid.is_some() && !field && link.role.as_deref() != Some("combobox") {
+            return Err(error(
+                n.byte,
+                "aria-invalid requires input or combobox".into(),
+            ));
+        }
+        if (link.expanded.is_some() || link.value_text.is_some())
+            && link.role.as_deref() != Some("combobox")
+            || link.selected.is_some() && link.role.as_deref() != Some("option")
+        {
+            return Err(error(
+                n.byte,
+                "aria-expanded and aria-valuetext require combobox, aria-selected requires option"
+                    .into(),
+            ));
         }
         if field && (link.editor.is_none() || (link.label.is_none() && link.label_field.is_none()))
         {
@@ -365,7 +577,7 @@ impl Pass<'_> {
 
 /// Generate a Rust module consumed by a native data host.
 pub fn compile_live(path: &Path, switches: &[&str]) -> Result<String, Diagnostic> {
-    Ok(compile_module(path, Some(switches))?.rust)
+    Ok(compile_module(path, Some(switches), false)?.rust)
 }
 
 #[derive(Serialize)]
@@ -381,10 +593,19 @@ pub struct Program {
 }
 
 pub fn compile_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None)
+    compile_module(path, None, false)
 }
 
-fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Diagnostic> {
+/// Add a bounded component emission trace for scenario execution only.
+pub fn compile_test_program(path: &Path) -> Result<Program, Diagnostic> {
+    compile_module(path, None, true)
+}
+
+fn compile_module(
+    path: &Path,
+    explicit: Option<&[&str]>,
+    trace: bool,
+) -> Result<Program, Diagnostic> {
     let (src, mut c) = read(path)?;
     let graph = components::Graph::expand(path, &src, &mut c)?;
     let detected: Vec<String> = c
@@ -403,13 +624,33 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
         src: &src,
         links: vec![],
     };
-    c.root.children.sort_by_key(|n| n.tag == "dialog");
+    c.root
+        .children
+        .sort_by_key(|n| n.tag == "dialog" && !n.attributes.iter().any(|a| a.name == "popover"));
     pass.visit(&mut c.root, None, &BTreeMap::new(), Link::default())?;
     for link in &mut pass.links {
+        for b in &mut link.keys {
+            if !c.setup.functions.get(&b.handler).is_some_and(Vec::is_empty) {
+                return Err(Diagnostic::new(
+                    path,
+                    &src,
+                    link.byte,
+                    format!("Expected a zero-argument keyboard handler: {}", b.handler),
+                ));
+            }
+            if let Some((site, _)) = graph.handlers.get(&b.handler) {
+                b.generation = graph.generations.get(site).cloned();
+            }
+        }
         if let Some((site, _)) = &link.model_owner {
             link.generation = graph.generations.get(site).cloned();
         }
-        if let Some((site, _)) = link.click.as_ref().and_then(|e| graph.handlers.get(e)) {
+        if let Some((site, _)) = link
+            .click
+            .as_ref()
+            .or(link.close.as_ref())
+            .and_then(|e| graph.handlers.get(e))
+        {
             link.generation = graph.generations.get(site).cloned();
         }
     }
@@ -427,6 +668,31 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
         }
     }
     for link in &pass.links {
+        for (attr, binding, ty) in [
+            ("aria-expanded", &link.expanded, ValueType::Bool),
+            ("aria-selected", &link.selected, ValueType::Bool),
+            ("aria-valuetext", &link.value_text, ValueType::String),
+            ("aria-invalid", &link.invalid, ValueType::Bool),
+            ("placeholder", &link.placeholder, ValueType::String),
+            ("readonly", &link.readonly, ValueType::Bool),
+        ] {
+            if let Some((true, source)) = binding
+                && !source.starts_with('.')
+                && !c
+                    .setup
+                    .interface
+                    .properties
+                    .get(source)
+                    .is_some_and(|p| p.ty == ty)
+            {
+                return Err(Diagnostic::new(
+                    path,
+                    &src,
+                    link.byte,
+                    format!("Invalid binding for {attr}"),
+                ));
+            }
+        }
         for (key, field) in &link.inline {
             if !field.starts_with('.')
                 && !c
@@ -500,7 +766,7 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
     let mut source = None;
     let count = pass.links.len();
     if !c.setup.code.trim().is_empty() {
-        let (script, js) = script_module(&c, &pass.links, switches, &graph)
+        let (script, js) = script_module(&c, &pass.links, switches, &graph, trace)
             .map_err(|message| Diagnostic::new(path, &src, c.setup_byte, message))?;
         source = Some(js);
         out.push_str(&script);
@@ -510,10 +776,12 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
     if explicit.is_none()
         && source.is_none()
         && let Some(link) = pass.links.iter().find(|l| {
-            !l.inline.is_empty()
+            !l.keys.is_empty()
+                || !l.inline.is_empty()
                 || l.list.is_some()
                 || l.text.is_some()
                 || l.condition.is_some()
+                || l.close.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
         })
     {
@@ -543,7 +811,29 @@ pub(super) fn standalone(ui: &StaticUi) -> String {
 }
 fn generate(ui: &StaticUi, links: &[Link]) -> String {
     let root = &ui.nodes[0];
-    let mut out = include_str!("runtime.inc").to_owned();
+    let inset = ui
+        .nodes
+        .iter()
+        .flat_map(|node| &node.live_styles)
+        .any(|style| style.inset_outline.is_some());
+    let mut out = include_str!("runtime.inc").replace(
+        "// @apply_inset_outline",
+        if inset {
+            r#"
+            if t.inset_outlines[variant].is_some()
+                || prev
+                    .as_ref()
+                    .is_some_and(|m| t.inset_outlines[m.variant].is_some())
+            {
+                scene
+                    .set_inset_outline(h, t.inset_outlines[variant])
+                    .map_err(|e| format!("Inset outline: {e:?}"))?;
+            }
+"#
+        } else {
+            ""
+        },
+    );
     let title = root.resource("title").map_or("Ruvue", |i| &ui.resources[i]);
     writeln!(
         out,
@@ -555,23 +845,37 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
     .unwrap();
     writeln!(out, "const SWITCH_COUNT:usize={};", ui.switches.len()).unwrap();
     writeln!(out, "const BREAKPOINTS:&[u32]=&{:?};", ui.breakpoints).unwrap();
-    out.push_str("fn templates()->Vec<Template>{vec![\n");
+    out.push_str("fn templates()->&'static [Template]{static DATA:&[Template]=&[\n");
     for (node, link) in ui.nodes.iter().zip(links) {
         let switch = ui
             .controls
             .iter()
             .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
-        writeln!(out,"Template{{parent:{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",node.parent,link.list,link.key,link.condition,link.text,link.click).unwrap();
         writeln!(
             out,
-            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},",
-            link.model_owner, link.editor, link.label, link.popup
+            "Template{{keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
+            link.keys,
+            link.role,
+            link.expanded.as_ref().or(link.selected.as_ref()),
+            link.value_text
         )
         .unwrap();
         writeln!(
             out,
-            "inline:&{:?},disabled:{:?},",
-            link.inline, link.disabled
+            "parent:{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",
+            node.parent, link.list, link.key, link.condition, link.text, link.click
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},",
+            link.model_owner, link.editor, link.label, link.popup, link.close
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "inline:&{:?},disabled:{:?},readonly:{:?},placeholder:{:?},invalid:{:?},",
+            link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
@@ -582,6 +886,50 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         )
         .unwrap();
         writeln!(out, "language:{:?},", node.styles[0].language).unwrap();
+        if link.editor.is_some() {
+            out.push_str("editor_style:|id|match id{");
+            for (id, s) in node.live_styles.iter().enumerate() {
+                writeln!(out, "{id}=>{},", s.editor_style()).unwrap();
+            }
+            out.push_str("_=>unreachable!()},");
+        } else {
+            out.push_str("editor_style:|_|unreachable!(),");
+        }
+        let editor_inks = if link.editor.is_some() {
+            node.live_styles
+                .iter()
+                .map(|s| s.text_ink())
+                .collect::<Vec<_>>()
+                .join(",")
+        } else {
+            String::new()
+        };
+        writeln!(out, "editor_inks:&[{editor_inks}],").unwrap();
+        let placeholder_inks = if link.editor.is_some() {
+            node.live_styles
+                .iter()
+                .map(|s| s.placeholder_ink())
+                .collect::<Vec<_>>()
+                .join(",")
+        } else {
+            String::new()
+        };
+        writeln!(out, "placeholder_inks:&[{placeholder_inks}],").unwrap();
+        let outlines = node
+            .live_styles
+            .iter()
+            .map(|s| !s.hide_outline)
+            .collect::<Vec<_>>();
+        writeln!(out, "outlines:&{outlines:?},").unwrap();
+        out.push_str("inset_outlines:&[");
+        for style in &node.live_styles {
+            if let Some((width, color)) = &style.inset_outline {
+                write!(out, "Some(({width:?},{color})),").unwrap();
+            } else {
+                out.push_str("None,");
+            }
+        }
+        out.push_str("],");
         let local_colors = node
             .live_styles
             .iter()
@@ -600,19 +948,38 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             .collect::<Vec<_>>();
         let system = node.lookup.keys().any(|(g, _, _)| g % 2 == 1);
         let mask = node.state_mask;
-        writeln!(out,"transition:&{times:?},mask:{mask},system:{system},select:|group,parent,flags|match (group,parent,flags){{").unwrap();
-        for (key, id) in &node.lookup {
-            writeln!(out, "{key:?}=>{id},").unwrap();
+        let ids = &node.inherited_ids;
+        // Keep large tables in read-only storage. A match with thousands of
+        // layout temporaries can exhaust the default stack in debug builds.
+        writeln!(out,"transition:&{times:?},mask:{mask},system:{system},select:|group,parent,flags|{{const P:&[usize]=&{ids:?};let k=(group,P[parent],flags);").unwrap();
+        if node.lookup.len() <= 32 {
+            out.push_str("match k{");
+            for (key, id) in &node.lookup {
+                writeln!(out, "{key:?}=>{id},").unwrap();
+            }
+            out.push_str("_=>unreachable!()}");
+        } else {
+            out.push_str("static ROWS:&[((usize,usize,usize),usize)]=&[");
+            for (key, id) in &node.lookup {
+                writeln!(out, "({key:?},{id}),").unwrap();
+            }
+            out.push_str("];ROWS[ROWS.binary_search_by_key(&k,|r|r.0).unwrap()].1");
         }
-        out.push_str("_=>unreachable!()},style:|variant,_vp|match variant{");
-        for (id, style) in node.live_styles.iter().enumerate() {
-            let (layout, visual) = node.styled(style);
+        out.push_str("},style:|variant,vp|{static STYLES:&[fn([f32;2])->(Style,Visual,Extras)]=&[");
+        for style in &node.live_styles {
+            let (layout, mut visual) = node.styled(style);
+            if let Some(svg) = &link.vector {
+                let data = svg.replace("currentColor", &style.svg_color());
+                visual = format!(
+                    "{{static IMAGE:std::sync::OnceLock<ui::Image>=std::sync::OnceLock::new(); Visual::Picture(IMAGE.get_or_init(||ui::Image::svg({data:?}.as_bytes()).expect(\"validated vector\")).clone())}}"
+                );
+            }
             let extra = style.extra(node.primitive == "Text");
-            writeln!(out, "{id}=>({layout},{visual},{extra}),").unwrap();
+            writeln!(out, "|_vp|({layout},{visual},{extra}),").unwrap();
         }
-        out.push_str("_=>unreachable!(),}},\n");
+        out.push_str("];STYLES[variant](vp)}},\n");
     }
-    out.push_str("]}\n");
+    out.push_str("]; DATA}\n");
     out
 }
 
@@ -621,6 +988,7 @@ fn script_module(
     links: &[Link],
     switches: &[&str],
     graph: &components::Graph,
+    trace: bool,
 ) -> Result<(String, String), String> {
     let props = &c.setup.interface.properties;
     let lists: BTreeSet<_> = links
@@ -655,8 +1023,12 @@ fn script_module(
                 return Err(format!("Unknown script field {field}"));
             }
         }
-        if let Some(event) = &l.click
-            && !event.contains('.')
+        for event in l
+            .click
+            .iter()
+            .chain(l.close.iter())
+            .chain(l.keys.iter().map(|k| &k.handler))
+            .filter(|e| !e.contains('.'))
         {
             if !c.setup.functions.contains_key(event) {
                 return Err(format!("Missing handler {event}"));
@@ -664,13 +1036,24 @@ fn script_module(
             writeln!(exports, "globalThis.__rvEvent_{event} = {event};").unwrap();
         }
     }
-    let slots: Vec<_> = props.keys().collect();
+    let mut slots: Vec<_> = props.keys().map(String::as_str).collect();
+    let trace_init = if trace && !graph.sites.is_empty() {
+        if props.contains_key("__rvTrace") {
+            return Err("Reserved test field __rvTrace".into());
+        }
+        ids.push(format!("\"__rvTrace\":{}", slots.len()));
+        slots.push("__rvTrace");
+        kinds.push("Kind::String".into());
+        include_str!("trace.js")
+    } else {
+        ""
+    };
     let flags = switches
         .iter()
         .map(|s| {
             slots
                 .iter()
-                .position(|k| k.as_str() == *s && props[*s].ty == ValueType::Bool)
+                .position(|k| *k == *s && props[*s].ty == ValueType::Bool)
                 .ok_or_else(|| format!("Expected boolean switch {s}"))
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -687,7 +1070,7 @@ fn script_module(
         exports.push_str("\n;__derivations.push(()=>{__plan.value=__clock.snapshot()});");
     }
     let source = format!(
-        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[]));",
+        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\n{trace_init}\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[]));",
         format_args!(
             "{}\n{}",
             ruvue_compiler::SETUP_RUNTIME,
@@ -700,7 +1083,13 @@ fn script_module(
     let mut events = String::new();
     for e in links
         .iter()
-        .filter_map(|l| l.click.as_deref())
+        .flat_map(|l| {
+            l.click
+                .as_deref()
+                .into_iter()
+                .chain(l.close.as_deref())
+                .chain(l.keys.iter().map(|k| k.handler.as_str()))
+        })
         .filter(|e| !e.contains('.'))
         .collect::<BTreeSet<_>>()
     {

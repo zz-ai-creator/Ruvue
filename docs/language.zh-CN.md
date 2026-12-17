@@ -69,11 +69,18 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 - 模型默认可省略，未绑定时使用组件本地状态。需要父级绑定时声明 `{ required: true }`。子级写入先更新共享值，再通知 `@update:modelValue` 或具名的 `@update:count`。原生编辑在提交后通知。父级直接赋值不会触发子级更新事件。
 - `number` 映射为浮点。允许把 `ref(0)` 绑定到 `defineModel<number>()`。写回整数时只接受有符号 32 位整数，非法值在写入前抛出 TypeError。需要小数时使用 `ref<number>(0)`。
 - `<template #icon>` 与 `<template v-slot:icon>` 支持多个子节点。暂不支持插槽参数。旧的 `slot="icon"` 仍可读取。
+- 在导入的组件中，可在包裹元素上使用 `v-if="$slots.before"`，也可使用 `:class="{ leading: !!$slots.before, empty: !$slots.default }"`。每个调用点在投影前判断插槽是否传入。显式传入空模板算存在，只有回退内容算缺省。名称须与已声明的插槽出口一致。暂不支持调用插槽函数、动态名称和复合插槽表达式。
 - [可运行示例](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [子组件](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
 
 ## 原生界面
 
 窗口使用 `Window`，文本使用 `Text`。布局使用 `div` 和 CSS Flex 或 Grid。`<input>` 需要可写字符串模型和可访问名称。`<switch v-model="active">` 绑定布尔值。`<dialog v-model="open" width="320px" height="180px">` 绑定可写布尔值。脚本设置 `open.value` 控制显示，同一时间只能打开一个模态弹层。
+
+非模态列表使用 `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">`，紧跟同一容器内可聚焦的触发控件。弹层跟随触发器宽度，不参与文档流。绑定初值为 false 的可写布尔值。原生关闭时先回写 false，再调用可选的无参关闭处理函数。脚本主动关闭不触发该回调。同一时间仅支持一个弹层。
+
+单行输入框的 `placeholder`、`readonly` 和 `aria-invalid` 支持字面量和绑定。占位符与实际值、剪贴板内容分离。只读状态仍可聚焦、选择和复制。Tab 和 Shift+Tab 进入单行输入框时选中已有文字，鼠标点击定位光标。组合框同样可声明 `aria-invalid`。
+
+装饰性矢量图可使用[单条填充路径 SVG](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue)。指定数值型 `viewBox`、静态 `path d`、`fill="currentColor"` 及 CSS 宽高。路径继承 CSS 颜色，外层控件应提供可访问名称。该子集不支持脚本、外部资源或任意 SVG 标记。
 
 当前宿主为每组开关状态生成样式组合，单个窗口最多绑定四个不同的原生开关模型。普通组件私有布尔状态不占用这些位置。
 
@@ -82,3 +89,9 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 [Components](../crates/ruvue-backend-ruvis/examples/Components.ruvue) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.ruvue) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.ruvue) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.ruvue)
 
 [Slint · 冻结参考](language-slint.zh-CN.md)
+
+## 键盘与可访问状态
+
+使用 `@keydown.arrow-down.prevent="next"` 或 `@keyup.home="reset"` 绑定无参处理器。支持方向键及 up、down、left、right 别名，home、end、page-up、page-down、enter、space、tab、escape、esc、backspace、delete。按键从焦点目标向祖先路由。匹配的 .prevent 在 UI 线程消费事件，阻止平台默认动作和继续冒泡，脚本按顺序异步执行。输入法预编辑期间按键交给编辑器。
+
+可点击并带 aria-label 的 div 支持 button、combobox 和 option 角色。combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。

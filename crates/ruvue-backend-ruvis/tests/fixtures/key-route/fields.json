@@ -1,0 +1,19 @@
+[
+  {"assertSemantics":{"label":"Name","readOnly":true,"placeholder":"Enter a name","invalid":true,"value":""}},
+  {"assertStyle":{"label":"Name","placeholderColor":"#456789"}},
+  {"assertSemantics":{"label":"Mode","role":"Select","invalid":true}},
+  {"focus":"Name"},{"type":"blocked"},{"assertValue":{"label":"Name","value":""}},
+  {"assertSemantics":{"label":"Code","readOnly":true,"placeholder":"Enter a code","invalid":false}},
+  {"key":"Tab"},{"assertSelection":{"label":"Code","text":"ABC"}},
+  {"key":"Tab"},{"key":"Shift+Tab"},{"assertSelection":{"label":"Code","text":"ABC"}},
+  {"clipboard":"keep"},
+  {"key":"Control+x"},{"assertClipboard":"keep"},{"key":"Control+v"},
+  {"assertValue":{"label":"Code","value":"ABC"}},
+  {"key":"Control+c"},{"assertClipboard":"ABC"},
+  {"click":"Mode"},
+  {"assertSemantics":{"label":"Mode","invalid":false}},
+  {"assertSemantics":{"label":"Name","readOnly":false,"placeholder":"Type here","invalid":false}},
+  {"focus":"Name"},{"type":"Ada"},{"assertValue":{"label":"Name","value":"Ada"}},
+  {"click":"Mode"},{"focus":"Name"},{"key":"Backspace"},
+  {"assertSemantics":{"label":"Name","readOnly":true,"invalid":true,"value":"Ada"}}
+]

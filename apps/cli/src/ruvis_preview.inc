@@ -8,6 +8,9 @@ struct Bridge {
 }
 
 struct Preview {
+    events: Vec<Json>,
+    sequence: u64,
+    input: ScenarioInput,
     scene: Scene,
     live: Live,
     bridge: Bridge,
@@ -30,6 +33,9 @@ impl Preview {
             model: Model::default(),
         };
         let mut p = Self {
+            events: vec![],
+            sequence: 0,
+            input: ScenarioInput::default(),
             scene,
             scale,
             bridge,
@@ -67,6 +73,9 @@ impl Preview {
         #[cfg(feature = "script")]
         {
             self.bridge
+                .keyboard(&self.live)
+                .map_err(|e| e.to_string())?;
+            self.bridge
                 .edits(&self.live, &self.scene)
                 .map_err(|e| e.to_string())?;
             self.bridge.settle().map_err(|e| e.to_string())?;
@@ -75,6 +84,7 @@ impl Preview {
                 self.due.entry(i).or_insert(self.now + ms);
             }
         }
+        self.collect_events()?;
         self.live.sync(&mut self.scene, &self.bridge.model)?;
         self.scene
             .render()
@@ -84,9 +94,14 @@ impl Preview {
     fn activate(&mut self, h: Handle) -> Check<()> {
         {
             #[cfg(feature = "script")]
-            self.bridge
-                .input(&self.live, h)
-                .map_err(|e| e.to_string())?;
+            {
+                self.bridge
+                    .keyboard(&self.live)
+                    .map_err(|e| e.to_string())?;
+                self.bridge
+                    .input(&self.live, h)
+                    .map_err(|e| e.to_string())?;
+            }
             #[cfg(not(feature = "script"))]
             self.live.dispatch(&mut self.bridge.model, h, |_, _, _| {});
         }
@@ -136,18 +151,14 @@ impl Preview {
             let logical=|n:i32|n as f32/self.scale;
             let (label,role,checked,expanded,selected)=match &v.control{
                 Some((label,role))=>{
-                    let (name,state)=match role {
-                        Role::TextInput=>("TextInput",None),Role::Button=>("Button",None),
-                        Role::ScrollArea=>("ScrollArea",None),Role::Group=>("Group",None),Role::Label=>("Label",None),
-                        Role::Switch(x)=>("Switch",Some(*x)),Role::Checkbox(x)=>("Checkbox",Some(*x)),
-                        Role::Radio(x)=>("Radio",Some(*x)),Role::Select(_)=>("Select",None),Role::Option(_)=>("Option",None),
-                    };
+                    let (name,state)=preview_role(role);
                     (Some(label.as_str()),Some(name),state,if let Role::Select(x)=role{Some(*x)}else{None},if let Role::Option(x)=role{Some(*x)}else{None})
                 },
                 None=>(self.text(h),None,None,None,None)
             };
             json!({"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
                 "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,
+                "invalid":v.invalid,"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}})
         }).collect()
     }
@@ -170,73 +181,19 @@ impl Preview {
             .filter(|o| o.len() == 1)
             .and_then(|o| o.iter().next())
             .ok_or("Each step needs exactly one action")?;
-        if op == "clickAt" {
-            let point = arg
-                .as_array()
-                .filter(|p| p.len() == 2)
-                .ok_or("Expected [x, y]")?;
-            let coord = |i: usize| {
-                point[i]
-                    .as_f64()
-                    .map(|n| (n * self.scale as f64).round() as i32)
-                    .ok_or("Expected logical coordinate")
-            };
-            let (x, y) = (coord(0)?, coord(1)?);
-            self.scene.dispatch(Input::Down(x, y));
-            let action = self
-                .scene
-                .dispatch(Input::Up(x, y))
-                .ok_or("No action at coordinates")?;
-            self.activate(action)?;
-            self.flush()?;
-        } else if op == "assertStyle" {
-            let label = arg["label"]
-                .as_str()
-                .ok_or("Expected a style target label")?;
-            let h = self
-                .live
-                .mounted
-                .iter()
-                .find_map(|(_, m)| (m.label.as_deref() == Some(label)).then_some(m.handle))
-                .ok_or("Style target not mounted")?;
-            let bounds = self
-                .scene
-                .bounds(h)
-                .ok()
-                .flatten()
-                .ok_or("Style target hidden")?;
-            if arg.as_object().is_none_or(|o| o.len() != 2) {
-                return Err("Specify label and one style assertion".into());
-            }
-            if let Some(width) = arg["width"].as_f64() {
-                let [l, _, r, _] = bounds.edges();
-                if ((r - l) as f64 - width * self.scale as f64).abs() > 0.51 {
-                    return Err(format!("{label} width mismatch: expected {width}"));
-                }
-            } else if let Some(rgb) = arg["background"].as_str() {
-                let (Visual::Panel(ui::Ink::Rgb(c), _), _) =
-                    self.scene.properties(h).map_err(|e| format!("{e:?}"))?
-                else {
-                    return Err("Expected RGB panel".into());
-                };
-                if !rgb.eq_ignore_ascii_case(&format!("#{c:06x}")) {
-                    return Err(format!("{label} background #{c:06x}, expected {rgb}"));
-                }
-            } else {
-                if let Some(rgb) = arg["color"].as_str() {
-                    let (Visual::Text(_, _, _, ui::Ink::Rgb(c)), _) =
-                        self.scene.properties(h).map_err(|e| format!("{e:?}"))?
-                    else {
-                        return Err("Expected RGB text".into());
-                    };
-                    if !rgb.eq_ignore_ascii_case(&format!("#{c:06x}")) {
-                        return Err(format!("{label} color #{c:06x}, expected {rgb}"));
-                    }
-                } else {
-                    return Err("Expected width, color or background".into());
-                }
-            }
-        } else if op == "advanceMs" {
+        if let Some(result) = self.inspect_step(op, arg)? {
+            return Ok(result);
+        }
+        if op == "assertImage" {
+            return self.assert_image(arg);
+        }
+        if let Some(result) = self.event_step(op, arg)? {
+            return Ok(result);
+        }
+        if self.input_step(op, arg)? {
+            return Ok(json!({"action":op,"ok":true}));
+        }
+        if op == "advanceMs" {
             self.advance(
                 arg.as_u64()
                     .filter(|n| *n <= 3600000)
@@ -323,43 +280,6 @@ impl Preview {
                         .ok_or("Element is outside the active scope")?;
                     self.activate(action)?;
                 }
-                "key" => {
-                    let editing = self
-                        .scene
-                        .focused()
-                        .and_then(|h| self.scene.editor(h))
-                        .is_some();
-                    let h = match s {
-                        "Tab" => self.scene.dispatch(Input::Tab(false)),
-                        "Escape" => {
-                            self.scene.dismiss();
-                            None
-                        }
-                        "Enter" | "Space" if !editing => self.scene.dispatch(Input::Activate),
-                        _ if editing => {
-                            let edit = match s {
-                                "ArrowLeft" => Edit::Left(false),
-                                "ArrowRight" => Edit::Right(false),
-                                "Backspace" => Edit::Backspace,
-                                "Space" => Edit::Commit(" ".into()),
-                                v if v.chars().count() == 1 => Edit::Commit(v.into()),
-                                _ => return Err(format!("Unsupported editor key {s}")),
-                            };
-                            self.scene.edit(edit);
-                            #[cfg(feature = "script")]
-                            self.bridge
-                                .edits(&self.live, &self.scene)
-                                .map_err(|e| e.to_string())?;
-                            None
-                        }
-                        _ => return Err(format!("Unsupported key {s}")),
-                    };
-                    if let Some(h) = h {
-                        self.activate(h)?
-                    } else {
-                        self.flush()?
-                    }
-                }
                 _ => return Err(format!("Unknown action {op}")),
             }
         }
@@ -386,18 +306,37 @@ fn execute() -> Check<Json> {
         Some("test") => {
             let src = std::fs::read(opts["scenario"].as_str().ok_or("Expected scenario")?)
                 .map_err(|e| e.to_string())?;
-            let steps: Vec<Json> = serde_json::from_slice(&src).map_err(|e| e.to_string())?;
+            let scenario: Json = serde_json::from_slice(&src).map_err(|e| e.to_string())?;
+            let steps = match &scenario {
+                Json::Array(a) => a,
+                Json::Object(o) if o.len() == 2 && scenario["version"] == 1 => {
+                    scenario["steps"].as_array().ok_or("Expected steps array")?
+                }
+                _ => return Err("Expected a scenario array or {version:1,steps:[...]}".into()),
+            };
             if steps.is_empty() {
-                return Err("Expected a nonempty scenario array".into());
+                return Err("Expected nonempty steps".into());
             }
             let mut results = vec![];
             for (i, step) in steps.iter().enumerate() {
-                results.push(
-                    app.step(step)
-                        .map_err(|e| format!("Step {} {step}: {e}", i + 1))?,
-                );
+                match app.step(step) {
+                    Ok(result) => results.push(result),
+                    Err(error) => {
+                        let action = step.as_object().and_then(|o| o.keys().next());
+                        let mut failed = json!({"action":action,"ok":false,"step":i+1});
+                        if let Some(report) = error.strip_prefix("Image mismatch: ") {
+                            failed["comparison"] =
+                                serde_json::from_str(report).map_err(|e| e.to_string())?;
+                        }
+                        results.push(failed);
+                        return Ok(
+                            json!({"ok":false,"version":1,"steps":results,"events":app.events,
+                         "diagnostics":[{"code":"RV9401","severity":"error","step":i+1,"action":action,"message":format!("Step {} {step}: {error}",i+1)}]}),
+                        );
+                    }
+                }
             }
-            Ok(json!({"steps":results}))
+            Ok(json!({"version":1,"steps":results,"events":app.events}))
         }
         _ => Err("Unknown preview operation".into()),
     }

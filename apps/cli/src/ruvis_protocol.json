@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "coordinates": "logical-px",
+  "clipboard": "scenario",
+  "ime": [
+    "preedit",
+    "commit",
+    "cancel"
+  ],
+  "modifiers": [
+    "Control",
+    "Meta",
+    "Shift",
+    "Alt"
+  ],
+  "selection": "unicode-scalar",
+  "events": "component-emissions",
+  "examples": {
+    "click": "Save",
+    "hover": "Save",
+    "press": "Save",
+    "release": "Save",
+    "focus": "Save",
+    "assertFocused": "Save",
+    "inspect": "Save",
+    "assertHidden": "Save",
+    "assertVisible": "Save",
+    "assertDisabled": "Save",
+    "key": "ArrowDown",
+    "keyDown": "ArrowDown",
+    "keyUp": "ArrowDown",
+    "type": "Ada",
+    "clipboard": "Ada",
+    "assertClipboard": "Ada",
+    "blur": true,
+    "clearEvents": true,
+    "pointerMove": [
+      20,
+      30
+    ],
+    "pointerDown": [
+      20,
+      30
+    ],
+    "pointerUp": [
+      20,
+      30
+    ],
+    "clickAt": [
+      20,
+      30
+    ],
+    "doubleClick": [
+      20,
+      30
+    ],
+    "drag": [
+      [
+        20,
+        30
+      ],
+      [
+        45,
+        60
+      ]
+    ],
+    "wheel": {
+      "at": [
+        20,
+        30
+      ],
+      "deltaY": 60
+    },
+    "select": [
+      0,
+      3
+    ],
+    "ime": {
+      "preedit": "ni"
+    },
+    "assertComposition": "ni",
+    "assertBounds": {
+      "label": "Save",
+      "height": 40,
+      "tolerance": 1
+    },
+    "assertStyle": {
+      "label": "Save",
+      "background": "#124567"
+    },
+    "assertSemantics": {
+      "label": "Save",
+      "role": "Button",
+      "disabled": false
+    },
+    "assertValue": {
+      "label": "User name",
+      "value": "Ada"
+    },
+    "assertSelection": {
+      "label": "User name",
+      "text": "Ada"
+    },
+    "assertEvents": [
+      {
+        "name": "pressed",
+        "args": [
+          "Save",
+          1
+        ]
+      }
+    ],
+    "assertEventCount": {
+      "name": "pressed",
+      "count": 1
+    },
+    "advanceMs": 150,
+    "screenshot": "frame.png",
+    "assertImage": {
+      "baseline": "baseline.png",
+      "diff": "diff.png",
+      "tolerance": 0,
+      "maxDiffPixels": 0
+    }
+  }
+}

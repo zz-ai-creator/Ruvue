@@ -93,6 +93,19 @@ struct Pass<'s> {
     serial: usize,
 }
 impl Pass<'_> {
+    // A slot exists per call site. Preserve simple presence tests for
+    // component expansion instead of emitting a worker-side JS expression.
+    fn condition(&mut self, src: &str, at: usize) -> Result<String> {
+        let src = src.trim();
+        let test = src
+            .strip_prefix("!!")
+            .or_else(|| src.strip_prefix('!'))
+            .unwrap_or(src);
+        if test.trim_start().strip_prefix("$slots.").is_some_and(ident) {
+            return Ok(src.into());
+        }
+        self.expression(src, at, Some(ValueType::Bool))
+    }
     fn expression(&mut self, src: &str, at: usize, kind: Option<ValueType>) -> Result<String> {
         let src = src.trim();
         if ident(src) && !matches!(src, "true" | "false" | "null" | "undefined") {
@@ -310,22 +323,18 @@ impl Pass<'_> {
                     )?;
                     let mut fields = Vec::new();
                     for (key, src) in entries {
-                        let field = self.expression(
-                            &src,
-                            a.byte,
-                            Some(if class {
-                                ValueType::Bool
-                            } else {
-                                ValueType::String
-                            }),
-                        )?;
+                        let field = if class {
+                            self.condition(&src, a.byte)?
+                        } else {
+                            self.expression(&src, a.byte, Some(ValueType::String))?
+                        };
                         fields.push(format!("{key}:{field}"));
                     }
                     a.value = format!("{{{}}}", fields.join(","));
                 }
                 Role::Event => a.value = self.expression(&a.value, a.byte, None)?,
                 Role::Condition => {
-                    a.value = self.expression(&a.value, a.byte, Some(ValueType::Bool))?;
+                    a.value = self.condition(&a.value, a.byte)?;
                     n.flow = Flow::If(a.value.clone());
                 }
                 Role::Literal if a.name == "v-show" => {
@@ -341,8 +350,11 @@ impl Pass<'_> {
                             && matches!(a.value.as_str(), "true" | "false")) =>
                 {
                     let ty = match a.name.as_str() {
-                        "text" | "accessible-label" => Some(ValueType::String),
-                        "disabled" => Some(ValueType::Bool),
+                        "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
+                            Some(ValueType::String)
+                        }
+                        "disabled" | "aria-expanded" | "aria-selected" | "aria-invalid"
+                        | "readonly" => Some(ValueType::Bool),
                         _ if !ident(a.value.trim())
                             && !a
                                 .value

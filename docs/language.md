@@ -69,11 +69,18 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 - Models are optional by default and use local state when unbound. Specify `{ required: true }` to require a binding. A child write updates the shared value before notifying `@update:modelValue` or a named listener such as `@update:count`. Native edits notify on commit. Parent assignments do not emit child updates.
 - `number` maps to float. A `defineModel<number>()` can bind to `ref(0)`. Writes to that integer accept only signed 32-bit integers and throw TypeError before mutation on failure. Use `ref<number>(0)` for fractional values.
 - `<template #icon>` and `<template v-slot:icon>` accept multiple children. Slot parameters remain unsupported. Legacy `slot="icon"` still parses.
+- In an imported component, use `v-if="$slots.before"` on a wrapper or `:class="{ leading: !!$slots.before, empty: !$slots.default }"`. Each call site resolves these tests before projection. A supplied template counts even when empty. Fallback content alone leaves the slot absent. Use a declared outlet name. Slot functions, dynamic names and compound slot expressions are unsupported.
 - [Runnable example](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [Child](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
 
 ## Native views
 
 Use `Window` and `Text` for windows and text. Use `div` with CSS flex or grid for layout. An `input` needs a writable string model and accessible label. Bind a boolean to `<switch v-model="active">`. Bind a writable boolean to `<dialog v-model="open" width="320px" height="180px">`. Set `open.value` in script. Only one modal dialog may be open at a time.
+
+For a modeless list, place `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">` immediately after a focusable trigger in the same container. The overlay follows the trigger width without affecting layout. Use a writable boolean initially set to false. Native dismissal writes false before calling the optional zero-argument close handler. A script write does not emit close. Only one overlay can be active.
+
+Single-line inputs accept `placeholder`, `readonly` and `aria-invalid` as literals or bindings. A hint is separate from the value and clipboard. Read-only fields allow focus, selection and copying. Tab and Shift+Tab select the existing text on entry. A pointer click positions the caret. A combobox can also expose `aria-invalid`.
+
+Use [a single filled SVG path](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue) for a decorative vector. Set a numeric `viewBox`, static `path d`, `fill="currentColor"`, and explicit CSS width and height. The path inherits CSS color. Give the enclosing control an accessible name. Scripts, external resources and arbitrary SVG markup are outside this subset.
 
 The host currently generates style combinations for up to four distinct native switch models per window. Private component booleans do not use those slots.
 
@@ -82,3 +89,9 @@ Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name f
 [Components](../crates/ruvue-backend-ruvis/examples/Components.ruvue) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.ruvue) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.ruvue) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.ruvue)
 
 [Slint · frozen reference](language-slint.md)
+
+## Keyboard and accessible state
+
+Bind zero-argument handlers with `@keydown.arrow-down.prevent="next"` or `@keyup.home="reset"`. Filters include the four arrow keys with up, down, left and right aliases, home, end, page-up, page-down, enter, space, tab, escape, esc, backspace and delete. Events route from focus to ancestors. A matching .prevent consumes the native event on the UI thread, stopping default handling and further routing. Script handlers execute asynchronously in order. The editor retains keys during IME composition.
+
+Clickable divs with aria-label accept button, combobox and option roles. A combobox accepts boolean aria-expanded and string aria-valuetext. Options accept boolean aria-selected. Colon bindings update these properties. When an expanded single selector explicitly handles Tab, the first Tab or Shift+Tab runs the close handler and preserves focus. After collapse, traversal resumes. The component commits the highlighted value and updates state. See the [key fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue). CSS color applies to editor text and caret without discarding history when the color changes.

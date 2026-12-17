@@ -42,7 +42,7 @@ def audit(*args):
 
 
 def replay():
-    for app, count in {**CASES, "Components": 17, "Contracts": 8, "Bindings": 35, "Responsive": 12, "Instances": 22}.items():
+    for app, count in {**CASES, "Components": 17, "Contracts": 8, "Bindings": 35, "Responsive": 12, "Automation": 52, "Instances": 22}.items():
         for engine in ("quickjs", "v8"):
             scenario = EXAMPLES / (app.lower() + ".json")
             result = cli("test", app, "--engine", engine, "--scenario", scenario)

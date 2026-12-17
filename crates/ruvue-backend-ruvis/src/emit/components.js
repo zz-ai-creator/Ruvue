@@ -31,6 +31,7 @@ function __references() {
         }
     };
 }
+let __rvRecordEmission;
 function __components(rootRefs,root, callbacks, sites, lists) {
     const live = new Map();
     let serial = 0;
@@ -55,6 +56,7 @@ function __components(rootRefs,root, callbacks, sites, lists) {
             return arg ? (arg.path ? cell(arg.path).value : arg.literal) : initial;
         };
         instance.notify = (field, next) => {
+            if (site.models[field]) __rvRecordEmission?.(site.models[field], [next], site.id, key);
             const upstream = site.args[field]?.parentModel;
             if (upstream) parent.notify(upstream, next);
             const handler = site.events[site.models[field]];
@@ -115,6 +117,7 @@ function __components(rootRefs,root, callbacks, sites, lists) {
                     if (!instance.active) return;
                     if (args.length !== types.length) throw TypeError("Invalid event arity: " + field);
                     args.forEach((value, i) => checked(types[i], value));
+                    __rvRecordEmission?.(field, args, site.id, key);
                     const handler = site.events[field];
                     if (handler) (parent ? parent.handlers : callbacks)[handler](...args);
                 };

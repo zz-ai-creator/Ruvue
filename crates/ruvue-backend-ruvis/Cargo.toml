@@ -11,6 +11,7 @@ default = []
 json = []
 
 [dependencies]
+svgtypes = "0.16"
 cssparser = { version = "0.38", default-features = false }
 cssparser-color = { version = "0.6", default-features = false }
 ruvue-compiler.workspace = true
