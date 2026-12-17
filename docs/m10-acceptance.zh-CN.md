@@ -59,7 +59,7 @@ Ruvis `a72852e` 支持标签转焦、独立轴溢出和四边颜色，能够构�
 使用具备 `set_tab_stop`、`layout_bounds`、`CheckboxMixed`、`RadioGroup`、`TabList`、`Tab` 和 `ProgressBar` 的 Ruvis 版本。在仓库根目录运行以下命令。
 
 ```sh
-cargo test --locked -p ruvue-cli --no-default-features --test ruvis web_keyboard_and_pointer_routes -- --ignored
+cargo test --locked -p ruvue-cli --test ruvis web_keyboard_and_pointer_routes -- --ignored
 ```
 
 [上下文场景](../crates/ruvue-backend-ruvis/tests/fixtures/context/context.json) 检查注册与清理、最近祖先覆盖及带键复用。[分组场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/groups.json) 检查顺序入口、焦点与选中状态、禁用项、混合态和进度数值。两组均在 QuickJS 和 V8 下覆盖 1× 和 2×。

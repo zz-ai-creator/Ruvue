@@ -7,7 +7,7 @@
 使用[基础样例](../tools/performance/App.ruvue)，组件库入口由 `COMPONENT_ENTRY` 指定。安装 Python 3.10 以上版本与 psutil，按[验收说明](m10-acceptance.zh-CN.md)配置 Ruvis 源码。先用 `tree --release` 预编译两套应用。保持构建、电源策略、缩放和后台负载一致，逐个运行。
 
 ```sh
-cargo build --locked -p ruvue-cli --no-default-features
+cargo build --locked -p ruvue-cli
 for engine in quickjs v8; do
   python tools/performance/measure.py --cli target/debug/ruvue --engine "$engine" --out "target/base-$engine.json"
   python tools/performance/measure.py --cli target/debug/ruvue --engine "$engine" --entry "$COMPONENT_ENTRY" --out "target/library-$engine.json"

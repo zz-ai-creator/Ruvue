@@ -3,13 +3,12 @@ resolver = "3"
 members = [
     "crates/ruvue-parser",
     "crates/ruvue-compiler",
-    "crates/ruvue-backend-slint",
     "crates/ruvue-backend-ruvis",
     "crates/ruvue-runtime",
     "crates/ruvue-quickjs",
     "apps/cli",
 ]
-default-members = ["crates/ruvue-parser", "crates/ruvue-compiler", "crates/ruvue-backend-slint", "apps/cli"]
+default-members = ["crates/ruvue-parser", "crates/ruvue-compiler", "crates/ruvue-backend-ruvis", "apps/cli"]
 
 [workspace.package]
 edition = "2024"
@@ -20,7 +19,6 @@ publish = false
 
 [workspace.dependencies]
 ruvue-backend-ruvis = { path = "crates/ruvue-backend-ruvis" }
-ruvue-backend-slint = { path = "crates/ruvue-backend-slint" }
 ruvue-parser = { path = "crates/ruvue-parser" }
 ruvue-compiler = { path = "crates/ruvue-compiler" }
 ruvue-runtime = { path = "crates/ruvue-runtime" }

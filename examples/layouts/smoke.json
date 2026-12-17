@@ -1,0 +1,11 @@
+[
+  {"assertVisible":"Native layout"},
+  {"click":"Count +1"},
+  {"click":"Add"},
+  {"assertVisible":"Count 1     /     People 3 of 4"},
+  {"click":"Reverse"},
+  {"click":"Ada   ·   #0"},
+  {"assertHidden":"Ada   ·   #0"},
+  {"click":"Details"},
+  {"assertHidden":"Select a person to remove them."}
+]

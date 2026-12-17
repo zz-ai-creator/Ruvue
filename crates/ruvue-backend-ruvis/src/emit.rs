@@ -96,16 +96,16 @@ pub fn compile_with_switches(path: &Path, switches: &[&str]) -> Result<StaticUi,
             "Static emission requires a script-free template".into(),
         ));
     }
-    lower(path, &src, &component, switches)
+    lower(&component, switches, |at, m| {
+        Diagnostic::new(path, &src, at, m)
+    })
 }
 
 fn lower(
-    path: &Path,
-    src: &str,
     component: &Component,
     switches: &[&str],
+    error: impl Fn(usize, String) -> Diagnostic,
 ) -> Result<StaticUi, Diagnostic> {
-    let error = |at, message| Diagnostic::new(path, src, at, message);
     validate_switches(switches).map_err(|message| error(0, message))?;
     let catalog = profile();
     validate::check(component, &catalog, &BTreeMap::new(), true).map_err(|(at, m)| error(at, m))?;

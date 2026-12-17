@@ -1,0 +1,17 @@
+[
+  {
+    "assertVisible": "Default settings"
+  },
+  {
+    "click": "Autosave"
+  },
+  {
+    "assertVisible": "Unsaved changes"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Default settings"
+  }
+]

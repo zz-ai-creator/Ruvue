@@ -1,7 +1,5 @@
 //! Backend-independent component frontend. Offsets are UTF-8 bytes in the source file.
 pub const SETUP_RUNTIME: &str = include_str!("setup.js");
-mod props;
-pub use props::props;
 mod flow;
 pub use flow::Flow;
 mod css;
@@ -553,13 +551,6 @@ pub trait Backend {
     fn lower(self, component: Component) -> std::result::Result<Self::Output, Self::Failure>;
 }
 pub fn compile(src: &str, dir: &Path) -> Result<Component> {
-    compile_source(src, dir, false)
-}
-/// Entry point reserved for the frozen Slint backend.
-pub fn compile_frozen(src: &str, dir: &Path) -> Result<Component> {
-    compile_source(src, dir, true)
-}
-fn compile_source(src: &str, dir: &Path, frozen: bool) -> Result<Component> {
     let file = ruvue_parser::parse(src).map_err(|e| Error::new(e.offset, e.message))?;
     let offset = |s: &str| s.as_ptr() as usize - src.as_ptr() as usize;
     let (setup, declarations, setup_byte) = if let Some(script) = file.script {
@@ -578,7 +569,7 @@ fn compile_source(src: &str, dir: &Path, frozen: bool) -> Result<Component> {
             ));
         }
         let at = offset(script.body);
-        let (setup, decl) = Setup::parse(script.body, at, dir, frozen)?;
+        let (setup, decl) = Setup::parse(script.body, at, dir)?;
         (setup, decl, at)
     } else {
         Default::default()
@@ -593,12 +584,12 @@ fn compile_source(src: &str, dir: &Path, frozen: bool) -> Result<Component> {
         if s.attributes != "scoped" {
             return Err(Error::new(offset(s.body), "Use <style scoped>"));
         }
-        css::parse(s.body, offset(s.body), frozen)?
+        css::parse(s.body, offset(s.body))?
     } else {
         vec![]
     };
     let base = offset(file.template.body);
-    let expanded = normalize::expand(file.template.body, frozen);
+    let expanded = normalize::expand(file.template.body);
     let xml = expanded.xml.as_str();
     let normalized = normalize::normalize(xml);
     let doc = roxmltree::Document::parse(&normalized).map_err(|e| {

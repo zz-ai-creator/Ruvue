@@ -124,7 +124,7 @@ fn errors_belong_to_the_declaring_file() {
             "unknown=",
         ),
         (
-            "<script setup>\nimport X from './X.slint'</script><template><Box/></template>",
+            "<script setup>\nimport X from './X.xml'</script><template><Box/></template>",
             "Unsupported import",
             "import X",
         ),

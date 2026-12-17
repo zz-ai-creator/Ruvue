@@ -114,7 +114,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 [Components](../crates/ruvue-backend-ruvis/examples/Components.ruvue) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.ruvue) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.ruvue) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.ruvue)
 
-[Slint · 冻结参考](language-slint.zh-CN.md)
+
 
 ### 锚定菜单
 

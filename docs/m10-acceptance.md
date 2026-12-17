@@ -59,7 +59,7 @@ Ruvis `a72852e` provides label forwarding, per-axis overflow and per-edge colors
 Use a Ruvis checkout with `set_tab_stop`, `layout_bounds`, `CheckboxMixed`, `RadioGroup`, `TabList`, `Tab` and `ProgressBar`. Run the following from the repository root.
 
 ```sh
-cargo test --locked -p ruvue-cli --no-default-features --test ruvis web_keyboard_and_pointer_routes -- --ignored
+cargo test --locked -p ruvue-cli --test ruvis web_keyboard_and_pointer_routes -- --ignored
 ```
 
 The [context scenario](../crates/ruvue-backend-ruvis/tests/fixtures/context/context.json) checks registration and cleanup, provider shadowing and keyed reuse. The [group scenario](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/groups.json) checks sequential entry, focus versus selection, disabled items, mixed state and progress values. Both run on QuickJS and V8 at 1× and 2×.

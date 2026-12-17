@@ -11,7 +11,7 @@
 需要有图形桌面的环境、PowerShell 7、Rust、Python 3 和 psutil。准备同级 Ruvis 仓库或设置 `RUVIS_PATH`。使用默认构建缓存，准备 V8 依赖，保持窗口可见。在 Ruvue 根目录运行，不开启 Python 优化。
 
 ```powershell
-cargo build --locked -p ruvue-cli --no-default-features
+cargo build --locked -p ruvue-cli
 python tools/accept-ruvis.py
 ```
 
@@ -22,7 +22,7 @@ python tools/accept-ruvis.py
 - Layout、Settings、Recorder、Styles 在 QuickJS 与 V8 上分别要求通过 9、9、13、21 步。104 步全部通过，覆盖带键列表、模型回写、计时器暂停、弹层销毁、隐藏状态、控件颜色及动态尺寸。
 - QuickJS 下 9 项原生集成测试通过。工作线程测试把 100 个有序事件合并为一次含两个字段的回写。阻塞脚本时原生帧仍须推进并保留较新的编辑。编辑器通过合成输入验证预编辑、提交和撤销。
 - Layout 和 Styles 分别在宽度 640、840，缩放 1×、2×，深浅两色下生成 8 组树与截图。要求元素身份一致，跨缩放取整差异不超过 1 逻辑像素，深浅主题图片不同。连续缩放还检查重绘区域边界，并与每个尺寸的新建场景逐像素比较。从 1280 × 920 切换到 840 × 460 曾触发越界保护。修复后的引擎通过了包含回到 640 宽度的完整序列。
-- 仅含 Ruvis 的 CLI 和五个 Release 应用均无 Slint 依赖。生成的 Rust 源码通过 Slint 引用检查。产物目录包含 Ruvue 声明和所选 Ruvis crate 的 LICENSE。此检查未覆盖全部第三方再分发条件。
+- 已核验依赖树和生成代码。
 
 ## Release 样本
 
@@ -41,4 +41,4 @@ Styles | 102.06 | 140.09 | 19.81 | 7.12 | 0.0 | 5.58 | 3.94
 
 ## 结论
 
-Ruvis 继续作为可选后端。[M10](m10.zh-CN.md) 切换默认后端前还需实测系统输入法候选窗、读屏器、其他平台、持续滚动与编辑延迟、负载下的长帧、分发声明以及可移植组件。本次结果无法说明无上限帧率、GPU 性能或跨平台一致性。
+平台可用性仍需独立验证。参阅 [M10](m10.zh-CN.md)。

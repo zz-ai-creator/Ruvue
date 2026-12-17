@@ -1,8 +1,8 @@
-<script setup>
+<script setup lang="ts">
 const count = ref(0)
 const enabled = ref(false)
 const history = []
-const doubled = computed(() => count.value * 2)
+const doubled = computed<number>(() => count.value * 2)
 const summary = computed<string>(() => {
   const value = enabled.value ? doubled.value : count.value
   return `Value: ${value}`
@@ -13,11 +13,24 @@ function increment() {
 }
 </script>
 <template>
-  <Window title="Counter" width="280px" height="180px">
-    <VerticalLayout padding="16px" spacing="8px">
+  <Window title="Counter" width="520px" height="240px" class="app">
+    <div class="page">
+      <Text class="title">Counter</Text>
       <Text>{{ summary }}</Text>
-      <CheckBox v-model="enabled">Double</CheckBox>
-      <Button @click="increment">Increment</Button>
-    </VerticalLayout>
+      <div class="row">
+        <switch class="action" :class="{ on: enabled }" v-model="enabled" aria-label="Double"><Text>Double</Text></switch>
+        <div class="action" @click="increment" aria-label="Increment"><Text>Increment</Text></div>
+      </div>
+    </div>
   </Window>
 </template>
+<style scoped>
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { gap: 12px; align-items: center; }
+.action { background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
+</style>

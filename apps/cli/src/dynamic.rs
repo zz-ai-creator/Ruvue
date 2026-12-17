@@ -1,6 +1,4 @@
 use super::*;
-#[cfg(feature = "slint")]
-pub use ruvue_backend_slint::bridge;
 use std::io::Write;
 
 pub fn root() -> PathBuf {

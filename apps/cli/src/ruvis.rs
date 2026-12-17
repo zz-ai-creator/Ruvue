@@ -46,9 +46,6 @@ pub fn execute(o: &Options) -> Result<Value> {
     if !COMMANDS.contains(&cmd) {
         return Err(USAGE.into());
     }
-    if !o.libraries.is_empty() || !o.policies.is_empty() {
-        return Err("Ruvis does not support Slint libraries or custom event policies".into());
-    }
     match cmd {
         "capabilities" => return Ok(capabilities()),
         "list" => {

@@ -1,14 +1,14 @@
-<script setup>
-const username = model('')
-const email = model('')
+<script setup lang="ts">
+const username = defineModel<string>('username')
+const email = defineModel<string>('email')
 </script>
 <template>
-  <HorizontalLayout class="row">
-    <LineEdit class="name" v-model="username" />
-    <LineEdit v-model="email" />
-  </HorizontalLayout>
+  <div class="profile">
+    <input aria-label="Name" class="field" v-model="username"/>
+    <input aria-label="Email" class="field" v-model="email"/>
+  </div>
 </template>
 <style scoped>
-.row { gap: 12px; height: 36px; }
-.name { width: 148px; }
+.profile { gap: 8px; }
+.field { flex: 1; height: 36px; background: #edf1f8; border-radius: 6px; }
 </style>

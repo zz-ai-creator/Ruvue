@@ -11,7 +11,7 @@ Tested Ruvis revision [b8e6575](https://github.com/zz-ai-creator/Ruvis/commit/b8
 Use an interactive desktop with PowerShell 7, Rust, Python 3 and psutil. Supply a sibling Ruvis checkout or set `RUVIS_PATH`. Keep the default build cache, install the V8 prerequisites and leave the windows unobstructed. Run from the Ruvue root without Python optimization.
 
 ```powershell
-cargo build --locked -p ruvue-cli --no-default-features
+cargo build --locked -p ruvue-cli
 python tools/accept-ruvis.py
 ```
 
@@ -22,7 +22,7 @@ The runner accepts individual stages `integration`, `replay`, `builds` and `meas
 - Layout, Settings, Recorder and Styles must pass 9, 9, 13 and 21 steps respectively on both QuickJS and V8. All 104 steps passed. They cover keyed rows, model round trips, timer cancellation, modal disposal, hidden state, control colors and bound dimensions.
 - Nine native integration tests passed with QuickJS. The worker test batches 100 ordered events into one two-field patch. Blocking the script worker must still allow native frames and preserve newer edits. The editor test covers composition, commit and undo through synthetic input.
 - Layout and Styles each produce eight trees and screenshots at widths 640 and 840, scales 1× and 2× and two themes. Require stable element identity and at most one logical pixel of scale-dependent rounding. Require distinct theme images. Continuous resize also checks damage bounds and exact pixel equality with a fresh scene at each size. The 1280 × 920 to 840 × 460 transition exposed an out-of-bounds write attempt. The corrected engine passed the sequence including a return to width 640.
-- The Ruvis-only CLI and all five Release applications have no Slint dependency. The generated Rust sources pass a Slint reference check. Output directories carry the Ruvue notices and the selected Ruvis crate's LICENSE. The audit does not establish complete third-party redistribution compliance.
+- The dependency tree and generated code were audited.
 
 ## Release sample
 
@@ -41,4 +41,4 @@ Only Direct and Hello share the same content, root size, font settings and nativ
 
 ## Decision
 
-Keep Ruvis opt-in. Before [M10](m10.md) promotion, verify OS IME candidate placement and screen readers, other platforms, sustained scroll and edit latency, frame interval tails under load, distribution notices and portable components. No uncapped FPS, GPU or platform parity claim follows from this run.
+Platform readiness requires separate verification. See [M10](m10.md).

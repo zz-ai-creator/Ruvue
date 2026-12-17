@@ -1,58 +1,52 @@
 <script setup>
+import { setInterval, clearInterval } from 'ruvue/timers'
 import './logic.js'
-const running = model(false)
-const ticks = model(0)
-const changes = model(0)
-const toggle = event()
-const ready = event()
-const tick = event()
+let clock
+const info = ref(false)
+function openDetails() { info.value = true }
+function closeDetails() { info.value = false }
+const running = ref(false)
+const ticks = ref(0)
+const elapsed = computed<string>(() => ticks.value + (ticks.value === 1 ? ' second' : ' seconds'))
+const status = computed<string>(() => running.value ? "Running" : "Paused")
+const action = computed<string>(() => running.value ? "Pause" : "Start")
+function toggle() { toggleTimer() }
+function reset() { resetTimer() }
 </script>
 <template>
-  <Window class="app" v-tr-title="Recorder">
-    <Timer :running="running" interval="1s" @triggered="tick"/>
-    <PopupWindow ref="info" x="40px" y="84px" width="300px" height="132px">
-      <VerticalLayout class="details">
-        <Text v-tr-text="Session details" class="heading"/>
-        <Text v-tr-text="Elapsed time excludes pauses."/>
-        <Button @click="info.close()" v-tr-text="Close"/>
-      </VerticalLayout>
-    </PopupWindow>
-    <VerticalLayout class="page">
-      <HorizontalLayout>
-        <Text v-tr-text="Recorder | Session timer" class="heading"/>
-        <Button @click="info.show()" v-tr-text="Details"/>
-      </HorizontalLayout>
-      <Rectangle class="badge" :class="{ active: running }">
-        <Text color="#ffffff" horizontal-alignment="center" vertical-alignment="center" :text="running ? 'Running' : 'Paused'"/>
-      </Rectangle>
-      <Text class="time" v-tr-text="Recorder | {n} second | {n} seconds | ticks"/>
-      <HorizontalLayout class="actions">
-        <Button @click="toggle" v-tr-text="Start or pause"/>
-        <Button @click="ready" v-tr-text="Reset"/>
-      </HorizontalLayout>
-      <Flickable height="64px" content-height="120px">
-        <ContextMenuArea>
-          <VerticalLayout height="120px">
-            <Text>Session activity</Text>
-            <Text v-tr-text="Recorder | {n} state change | {n} state changes | changes"/>
-            <Text>Right-click for session options.</Text>
-          </VerticalLayout>
-          <Menu>
-            <MenuItem title="Reset timer" @activated="ready"/>
-            <Menu title="Options"><MenuItem title="Export" enabled="false"/></Menu>
-          </Menu>
-        </ContextMenuArea>
-      </Flickable>
-    </VerticalLayout>
+  <Window title="Ruvue Recorder" width="540px" height="364px" class="app">
+    <div class="card">
+      <div class="header">
+        <Text class="title">Session timer</Text>
+        <div class="secondary" @click="openDetails" accessible-label="Details"><Text>Details</Text></div>
+      </div>
+      <Text class="time">{{ elapsed }}</Text>
+      <Text class="status">{{ status }}</Text>
+      <div class="row">
+        <div class="primary" @click="toggle" accessible-label="Start or pause"><Text>{{ action }}</Text></div>
+        <div class="secondary" @click="reset" accessible-label="Reset"><Text>Reset</Text></div>
+      </div>
+    </div>
+    <dialog v-model="info" width="312px" height="158px" class="overlay">
+      <div class="details">
+        <Text class="heading">Session details</Text>
+        <Text>Elapsed time excludes pauses.</Text>
+        <div class="primary" @click="closeDetails" accessible-label="Close"><Text>Close</Text></div>
+      </div>
+    </dialog>
   </Window>
 </template>
 <style scoped>
-.app { width: 440px; height: 420px; color-scheme: light; }
-.page { padding: 24px; gap: 12px; }
-.heading { font-size: 20px; font-weight: 600; }
-.time { font-size: 36px; text-align: center; }
-.details { padding: 12px; gap: 6px; }
-.actions { gap: 10px; }
-.badge { background: linear-gradient(90deg, #103457 0%, #217b81 100%); height: 48px; border-radius: 12px; box-shadow: 0px 3px 6px #10203044; transform-origin: 100px 24px; transform: rotate(0deg) scale(1); opacity: 0.6; transition: opacity 180ms ease-in-out, transform-scale 200ms ease; }
-.active { opacity: 1; transform: rotate(1deg) scale(1.02); }
+.app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }
+.card { display: flex; flex-direction: column; gap: 14px; padding: 28px; background: #fff; border-radius: 18px; }
+.header { display: flex; align-items: center; justify-content: space-between; }
+.title { font-size: 25px; font-weight: 700; }
+.time { font-size: 40px; font-weight: 700; color: #5142bc; }
+.status { color: #635a8a; }
+.row { display: flex; gap: 10px; }
+.primary { padding: 10px 22px; background: #5142bc; color: #fff; border-radius: 8px; }
+.secondary { padding: 10px 18px; color: #443296; background: #ece9ff; border-radius: 8px; }
+.overlay { background: #242942; border-radius: 12px; color: #fff; }
+.details { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; }
+.heading { font-size: 19px; font-weight: 700; }
 </style>

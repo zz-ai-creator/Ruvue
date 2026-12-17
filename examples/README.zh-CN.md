@@ -1,9 +1,23 @@
-# 示例的许可与分发
+# 原生示例
 
-> 按 [M7 执行模型](../docs/m7.zh-CN.md) 静态编译 UI。用户脚本统一由工作线程上的 QuickJS 或 V8 执行。脚本默认使用 QuickJS，可通过 `--engine v8` 或 `runtime.engine` 切换。没有可执行脚本时生成纯原生应用。 参见[计数器](counter/Counter.ruvue)。
+[English](README.md)
 
-[English](README.md) · 简体中文
+在仓库根目录执行。每个示例目录都提供交互测试。设置 `RUVIS_PATH` 或使用相邻的 Ruvis 仓库。通过 `--engine v8` 切换到 V8。
 
-[Hello World](hello-world/App.ruvue) 的技术署名演示了 `#Ruvue` 标签。也可以把署名放在关于页、启动画面、设置、技术致谢、官网或公开下载页，无需常驻水印。使用两个受许可项目时一起展示 `#Ruvue #Rufluent`。仅用于个人学习、内部开发或测试且不对外分发时免展示。分发示例或宿主的受许可部分时保留[完整协议](../LICENSE)、版权及[既有声明](../licenses/MIT-legacy.txt)。
+```sh
+cargo run --locked -p ruvue-cli -- run examples/settings/Settings.ruvue
+cargo run --locked -p ruvue-cli -- test examples/recorder/Recorder.ruvue --scenario examples/recorder/smoke.json --json
+```
 
-这些示例不代替发行前的第三方合规检查。使用 Slint 时另行履行其许可和署名要求。详见[分发说明](../docs/licensing.zh-CN.md)。
+- [bindings/Bindings](bindings/Bindings.ruvue)
+- [counter/Counter](counter/Counter.ruvue)
+- [events/Events](events/Events.ruvue)
+- [hello-world/App](hello-world/App.ruvue)
+- [layouts/LayoutDemo](layouts/LayoutDemo.ruvue)
+- [people/People](people/People.ruvue)
+- [recorder/Recorder](recorder/Recorder.ruvue)
+- [recorder-js/Recorder](recorder-js/Recorder.ruvue)
+- [registry/RegistryDemo](registry/RegistryDemo.ruvue)
+- [settings/Settings](settings/Settings.ruvue)
+
+registry 示例直接导入本地面板。Recorder 使用确认组件，Recorder JS 导入独立脚本。分发示例前请阅读[分发指南](../docs/licensing.zh-CN.md)与[许可](../LICENSE)。

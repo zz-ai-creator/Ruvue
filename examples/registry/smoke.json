@@ -1,0 +1,11 @@
+[
+  {
+    "click": "Autosave"
+  },
+  {
+    "assertSemantics": {
+      "label": "Autosave",
+      "checked": true
+    }
+  }
+]

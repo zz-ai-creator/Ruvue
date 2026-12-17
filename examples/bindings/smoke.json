@@ -1,0 +1,17 @@
+[
+  {
+    "click": "Raise level"
+  },
+  {
+    "click": "Add copy"
+  },
+  {
+    "assertVisible": "Ruvue \u00b7 50% \u00b7 3 copies"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Ruvue \u00b7 40% \u00b7 2 copies"
+  }
+]

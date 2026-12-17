@@ -1,9 +1,23 @@
-# Example distribution
+# Native examples
 
-> The [M7 execution model](../docs/m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host. See the [counter](counter/Counter.ruvue).
+[简体中文](README.zh-CN.md)
 
-English · [简体中文](README.zh-CN.md)
+Run from the workspace root. Each example has a smoke scenario in its directory. Set `RUVIS_PATH` or use a sibling Ruvis checkout. Select V8 with `--engine v8`.
 
-[Hello World](hello-world/App.ruvue) demonstrates a `#Ruvue` credit. You may place it in About, a splash screen, settings, technical credits, the official website or a public download page. No permanent watermark is required. Display `#Ruvue #Rufluent` when both projects apply. Personal study, internal development and testing without external distribution are exempt from display. Keep the [full license](../LICENSE), copyright and [prior notices](../licenses/MIT-legacy.txt) with covered portions of examples and hosts.
+```sh
+cargo run --locked -p ruvue-cli -- run examples/settings/Settings.ruvue
+cargo run --locked -p ruvue-cli -- test examples/recorder/Recorder.ruvue --scenario examples/recorder/smoke.json --json
+```
 
-Review third-party obligations before distributing an example. Follow Slint's separate licensing and attribution terms. See the [distribution guide](../docs/licensing.md).
+- [bindings/Bindings](bindings/Bindings.ruvue)
+- [counter/Counter](counter/Counter.ruvue)
+- [events/Events](events/Events.ruvue)
+- [hello-world/App](hello-world/App.ruvue)
+- [layouts/LayoutDemo](layouts/LayoutDemo.ruvue)
+- [people/People](people/People.ruvue)
+- [recorder/Recorder](recorder/Recorder.ruvue)
+- [recorder-js/Recorder](recorder-js/Recorder.ruvue)
+- [registry/RegistryDemo](registry/RegistryDemo.ruvue)
+- [settings/Settings](settings/Settings.ruvue)
+
+The registry example imports a local panel. Recorder uses a component for confirmation. Recorder JS imports a relative script. See the [distribution guide](../docs/licensing.md) and [license](../LICENSE) before shipping examples.

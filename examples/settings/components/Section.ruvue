@@ -1,16 +1,10 @@
 <script setup lang="ts">
-defineProps<{ heading: string }>()
+const props = defineProps<{ heading: string }>()
 </script>
 <template>
-  <Rectangle class="card">
-    <VerticalLayout class="body">
-      <Text class="title">{{ heading }}</Text>
-      <slot />
-    </VerticalLayout>
-  </Rectangle>
+  <div class="section"><Text class="heading">{{ props.heading }}</Text><slot/></div>
 </template>
 <style scoped>
-.card { background: var(--palette-control-background); border-radius: 12px; }
-.body { padding: 16px 20px; gap: 10px; }
-.title { font-size: 13px; font-weight: 600; color: var(--palette-accent-background); height: 20px; }
+.section { flex-direction: column; gap: 8px; }
+.heading { color: #4741a2; font-weight: 600; }
 </style>

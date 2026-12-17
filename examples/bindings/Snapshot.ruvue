@@ -1,10 +1,5 @@
 <script setup lang="ts">
-defineProps<{ title: string }>()
-const result = output('No snapshot yet')
-function capture() {
-  result.value = 'Last snapshot · ' + title.value
-}
+const props = defineProps<{ title: string; level: number; copies: number }>()
+const summary = computed<string>(() => props.title + ' · ' + props.level + '% · ' + props.copies + ' copies')
 </script>
-<template>
-  <Button @click="capture">Capture name</Button>
-</template>
+<template><Text>{{ summary }}</Text></template>

@@ -1,0 +1,4 @@
+<template><div class="panel"><slot/></div></template>
+<style scoped>
+.panel { flex-direction: column; padding: 16px; gap: 12px; background: #f6f8fc; border-radius: 10px; }
+</style>

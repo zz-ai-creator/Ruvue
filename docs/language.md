@@ -114,7 +114,7 @@ Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name f
 
 [Components](../crates/ruvue-backend-ruvis/examples/Components.ruvue) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.ruvue) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.ruvue) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.ruvue)
 
-[Slint · frozen reference](language-slint.md)
+
 
 ### Anchored menus
 

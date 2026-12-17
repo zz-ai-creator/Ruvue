@@ -61,38 +61,7 @@ fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
 }
 
 impl Setup {
-    fn inputs(&mut self, text: &str, at: usize) -> Result<()> {
-        for (key, ty) in props(text, at)?.0 {
-            let optional = key.ends_with('?');
-            let key = key.trim_end_matches('?').trim();
-            if self
-                .interface
-                .properties
-                .insert(
-                    key.into(),
-                    Property {
-                        ty: ty.into(),
-                        access: Access::Input,
-                        required: !optional,
-                    },
-                )
-                .is_some()
-            {
-                return Err(Error::new(
-                    at,
-                    format!("Duplicate property {key} in script setup"),
-                ));
-            }
-        }
-        Ok(())
-    }
-
-    pub(crate) fn parse(
-        body: &str,
-        base: usize,
-        dir: &Path,
-        frozen: bool,
-    ) -> Result<(Self, String)> {
+    pub(crate) fn parse(body: &str, base: usize, dir: &Path) -> Result<(Self, String)> {
         let storage = Allocator::default();
         let parsed = oxc_parser::Parser::new(&storage, body, SourceType::ts()).parse();
         if let Some(e) = parsed.diagnostics.first() {
@@ -201,9 +170,7 @@ impl Setup {
                     blank(&mut js, span);
                 }
                 Statement::ExpressionStatement(e) if text.starts_with("defineProps") => {
-                    if frozen {
-                        script.inputs(text, at)?;
-                    } else if let Expression::CallExpression(call) = &e.expression
+                    if let Expression::CallExpression(call) = &e.expression
                         && matches!(&call.callee,Expression::Identifier(i) if i.name=="defineProps")
                     {
                         script.input_call(call, body, at)?;
@@ -238,7 +205,7 @@ impl Setup {
                             continue;
                         };
                         let mode = name.name.as_str();
-                        if !frozen && mode == "useId" {
+                        if mode == "useId" {
                             if !call.arguments.is_empty()
                                 || call.type_arguments.is_some()
                                 || decl.kind != VariableDeclarationKind::Const
@@ -258,7 +225,7 @@ impl Setup {
                                 .push((call.span, format!("__rv.ref({key:?},useId()).value")));
                             continue;
                         }
-                        if !frozen && mode == "useTemplateRef" {
+                        if mode == "useTemplateRef" {
                             let [Argument::StringLiteral(arg)] = call.arguments.as_slice() else {
                                 return Err(Error::new(
                                     at,
@@ -299,22 +266,13 @@ impl Setup {
                             }
                             continue;
                         }
-                        if !frozen && matches!(mode, "input" | "output" | "model" | "event") {
+                        if matches!(mode, "input" | "output" | "model" | "event") {
                             return Err(Error::new(
                                 at,
                                 "Use defineProps, defineModel, defineEmits and defineExpose for component contracts. Use ref for local state.",
                             ));
                         }
-                        if !matches!(
-                            mode,
-                            "defineProps"
-                                | "event"
-                                | "input"
-                                | "output"
-                                | "model"
-                                | "ref"
-                                | "computed"
-                        ) {
+                        if !matches!(mode, "defineProps" | "ref" | "computed") {
                             continue;
                         }
                         if decl.declarations.len() != 1
@@ -328,21 +286,8 @@ impl Setup {
                         let annotation = call.type_arguments.as_ref().map(|t| {
                             t.span.source_text(body)[1..t.span.size() as usize - 1].trim()
                         });
-                        if mode == "event" {
-                            let args = annotation
-                                .unwrap_or("")
-                                .trim_matches(['[', ']'])
-                                .split(',')
-                                .map(str::trim)
-                                .filter(|s| !s.is_empty())
-                                .map(ValueType::from)
-                                .collect();
-                            script.interface.events.insert(key.into(), args);
-                        } else if mode != "defineProps" {
+                        if mode != "defineProps" {
                             let access = match mode {
-                                "input" => Access::Input,
-                                "output" => Access::Output,
-                                "model" => Access::Model,
                                 "computed" => Access::Computed,
                                 _ => Access::Private,
                             };
@@ -350,7 +295,7 @@ impl Setup {
                                 .arguments
                                 .first()
                             {
-                                Some(Argument::ArrayExpression(arr)) if !frozen => {
+                                Some(Argument::ArrayExpression(arr)) => {
                                     macros::array_type(arr).unwrap_or(ValueType::Inferred)
                                 }
                                 Some(Argument::NumericLiteral(x))
@@ -372,24 +317,10 @@ impl Setup {
                                 },
                             );
                         }
-                        if mode == "defineProps" || mode == "event" {
-                            if mode == "defineProps" {
-                                if frozen {
-                                    script.inputs(text, at)?;
-                                } else {
-                                    if decl.kind != VariableDeclarationKind::Const
-                                        || decl.declarations.len() != 1
-                                    {
-                                        return Err(Error::new(
-                                            at,
-                                            "Use one const declaration for defineProps",
-                                        ));
-                                    }
-                                    script.input_call(call, body, at)?;
-                                }
-                                script.props_name = Some(key.into());
-                                script.props_object = true;
-                            }
+                        if mode == "defineProps" {
+                            script.input_call(call, body, at)?;
+                            script.props_name = Some(key.into());
+                            script.props_object = true;
                             keep(&mut contract);
                             blank(&mut js, span);
                             continue;
@@ -400,9 +331,7 @@ impl Setup {
                         if mode == "computed" {
                             script.derived.insert(key.into());
                         }
-                        if !frozen
-                            && matches!(script.interface.properties[key].ty, ValueType::List(_))
-                        {
+                        if matches!(script.interface.properties[key].ty, ValueType::List(_)) {
                             keep(&mut contract);
                         } else if let Some(t) = &call.type_arguments
                             && !(mode != "computed"

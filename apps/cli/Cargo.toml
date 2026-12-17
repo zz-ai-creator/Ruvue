@@ -10,27 +10,10 @@ publish.workspace = true
 name = "ruvue"
 path = "src/main.rs"
 
-[features]
-default = ["slint"]
-slint = ["dep:ruvue-backend-slint"]
-
 [dependencies]
 ruvue-backend-ruvis.workspace = true
 ruvue-parser.workspace = true
-ruvue-backend-slint = { workspace = true, optional = true }
 serde_json.workspace = true
 
 [lints]
 workspace = true
-
-[[test]]
-name = "cli"
-required-features = ["slint"]
-
-[[test]]
-name = "diagnostics"
-required-features = ["slint"]
-
-[[test]]
-name = "native_examples"
-required-features = ["slint"]

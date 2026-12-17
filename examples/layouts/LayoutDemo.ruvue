@@ -1,36 +1,133 @@
+<script setup>
+import Person from './Person.ruvue'
+
+const dark = ref(false)
+const compact = ref(false)
+const details = ref(true)
+const count = ref(0)
+const people = ref([
+    { id: "0", name: "Ada   ·   #0" },
+    { id: "1", name: "Lin   ·   #1" }
+])
+const summary = computed<string>(() => "Count " + count.value + "     /     People " + people.value.length + " of 4")
+const names = ["Ada", "Lin", "Kai", "Mira", "Noah", "Yuki"]
+let serial = 2
+
+function increment() { count.value++ }
+function toggle() { details.value = !details.value }
+function add() {
+    if (people.value.length >= 4) return
+    const id = String(serial)
+    const name = names[serial++ % names.length] + "   ·   #" + id
+    people.value = [...people.value, { id, name }]
+}
+function reverse() { people.value = [...people.value].reverse() }
+function remove(key) { people.value = people.value.filter(person => person.id !== key) }
+</script>
 <template>
-  <Window title="Ruvue · Layout preview" class="app" default-font-family="Segoe UI">
-    <VerticalLayout class="page">
-      <Text class="label">RUVUE   /   CSS LITE</Text>
-      <Text class="title">Workspace settings</Text>
-      <div class="grid">
-        <Text class="left">Project name</Text>
-        <Text class="right">Branch</Text>
-        <LineEdit class="name" text="Ruvue Studio" />
-        <LineEdit class="branch" text="main" />
-        <Text class="hint">Narrow the window to wrap the options below.</Text>
+  <Window title="Ruvue Layout" width="740px" height="460px" class="theme" :class="{ dark: dark, compact: compact }">
+    <div class="grid">
+      <div class="sidebar">
+        <Text class="brand">Ruvue</Text>
+        <switch v-model="dark" class="switch" :class="{ enabled: dark }"><Text>Dark mode</Text></switch>
+        <switch v-model="compact" class="switch" :class="{ enabled: compact }"><Text>Compact</Text></switch>
       </div>
-      <div class="options">
-        <CheckBox checked="true">Format on save</CheckBox>
-        <CheckBox checked="true">Line numbers</CheckBox>
-        <CheckBox>Word wrap</CheckBox>
-        <CheckBox>Show spaces</CheckBox>
+      <div class="main">
+        <Text class="title">Native layout</Text>
+        <Text :text="summary"/>
+        <div class="accent"/>
+        <div class="toolbar">
+          <div class="action" @click="increment"><Text>Count +1</Text></div>
+          <div class="action" @click="add"><Text>Add</Text></div>
+          <div class="action" @click="reverse"><Text>Reverse</Text></div>
+          <div class="action" @click="toggle"><Text>Details</Text></div>
+        </div>
+        <Text v-if="details" class="hint">Select a person to remove them.</Text>
+        <Person v-for="person in people" :key="person.id" :label="person.name" @click="remove"/>
       </div>
-      <Rectangle class="space" />
-    </VerticalLayout>
+    </div>
   </Window>
 </template>
+
 <style scoped>
-.app { color-scheme: system; background: var(--palette-background); min-width: 448px; preferred-width: 600px; min-height: 410px; }
-.page { padding: 28px 32px; gap: 12px; }
-.label { color: var(--palette-accent-background); font-size: 13px; font-weight: 700; height: 20px; }
-.title { color: var(--palette-foreground); font-size: 28px; font-weight: 700; height: 42px; }
-.grid { display: grid; gap: 9px 18px; padding: 18px; background: var(--palette-control-background); border-radius: 12px; height: 142px; }
-.left { grid-row: 1; grid-column: 1; }
-.right { grid-row: 1; grid-column: 2; }
-.name { grid-row: 2; grid-column: 1; min-width: 90px; horizontal-stretch: 2; }
-.branch { grid-row: 2; grid-column: 2; min-width: 90px; horizontal-stretch: 1; }
-.hint { grid-row: 3; grid-column: 1 / span 2; font-size: 13px; }
-.options { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 12px 24px; padding-top: 8px; height: 84px; }
-.space { vertical-stretch: 1; }
+.theme {
+    --accent: #5346bd;
+    --paper: #ffffff;
+    --canvas: #eef0f7;
+    --ink: #252746;
+    --tile: #edf0fc;
+    --rail: #42379c;
+    --button: #594eba;
+    --space: 24px;
+    --gap: 12px;
+    --headline: 26px;
+    --bar: 60%;
+    background: var(--canvas);
+    font-size: 16px;
+    color: var(--ink);
+}
+.dark {
+    --accent: #9aebcb;
+    --paper: #242942;
+    --canvas: #101427;
+    --ink: #e5e8ff;
+    --tile: #353e60;
+    --rail: #313852;
+    --button: #414966;
+}
+.compact {
+    --space: 14px;
+    --gap: 6px;
+    --headline: 21px;
+    --bar: 38%;
+}
+.switch {
+    padding: 10px;
+    width: 100%;
+    background: var(--button);
+    border-radius: 7px;
+    color: #ffffff;
+    font-size: 15px;
+}
+.enabled {
+    background: #baf4df;
+    color: #16392f;
+    font-weight: 700;
+}
+.grid {
+    display: grid;
+    grid-template-columns: 160px minmax(0px, 1fr);
+    grid-template-rows: 1fr;
+    gap: 16px;
+    padding: 20px;
+    height: 100%;
+}
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 18px;
+    border-radius: 12px;
+    background: var(--rail);
+    color: #ffffff;
+}
+.brand { font-size: 22px; font-weight: 700; }
+.main {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    padding: var(--space);
+    gap: var(--gap);
+    background: var(--paper);
+    border-radius: 12px;
+}
+.title { font-size: var(--headline); font-weight: 700; color: var(--accent); }
+.accent { width: var(--bar); height: 6px; background: var(--accent); border-radius: 3px; }
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+.action { background: var(--rail); color: #fff; padding: 8px 10px; border-radius: 7px; font-size: 14px; }
+.hint { font-size: 14px; color: var(--accent); }
 </style>

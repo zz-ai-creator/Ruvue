@@ -240,6 +240,9 @@ pub(super) struct Graph {
     stack: Vec<PathBuf>,
     pub sources: BTreeSet<PathBuf>,
     styles: Vec<StyleRule>,
+    // Keep declaration offsets disjoint until the cascade has been lowered.
+    pub style_sources: BTreeMap<usize, (PathBuf, String)>,
+    next_offset: usize,
     properties: Map<Property>,
     pub(super) handlers: Map<(usize, String)>,
     composed: Map<Vec<(usize, String)>>,
@@ -252,7 +255,10 @@ pub(super) struct Graph {
 }
 impl Graph {
     pub fn expand(path: &Path, src: &str, c: &mut Component) -> ResultAt<Self> {
-        let mut g = Self::default();
+        let mut g = Self {
+            next_offset: src.len() + 1,
+            ..Self::default()
+        };
         let mut root = Scope {
             path,
             src,
@@ -426,6 +432,15 @@ impl Graph {
             _ => {}
         }
         let imported = imports.get(&n.tag);
+        if imported.is_none()
+            && n.tag.starts_with(char::is_uppercase)
+            && !matches!(n.tag.as_str(), "Window" | "Text" | "Timer")
+        {
+            return Err(scope.err(
+                n.byte,
+                format!("Unavailable Ruvis primitive or component {}", n.tag),
+            ));
+        }
         if let Some(Content::Interpolation(v)) = &mut n.content {
             *v = scope.resolve(v, n.byte)?
         }
@@ -1071,6 +1086,16 @@ impl Graph {
                 .collect();
             let spec = json!({"ownsRefs":!child.setup.template_refs.is_empty(),"derived":child.setup.derived,"reference":tracked,"expose":child.setup.exposed,"models":models,"generation":generation,"id":id,"parent":parent.id,"parentList":parent.repeated,"args":props,"types":types,"fields":fields,"events":events,"list":list,"key":key});
             self.pending.insert(id, (spec, format!("setup(__rv,onUnmounted,__refs,__ctx){{\n\"use strict\";\nconst {{provide,inject}}=__ctx;\n{before}\n{}\n;return {{{}}};}}",child.setup.code,callbacks.join(","))));
+        }
+        if !child.styles.is_empty() {
+            self.style_sources
+                .insert(self.next_offset, (path.into(), src.clone()));
+            for rule in &mut child.styles {
+                for declaration in &mut rule.values {
+                    declaration.byte += self.next_offset;
+                }
+            }
+            self.next_offset += src.len() + 1;
         }
         for rule in &mut child.styles {
             rule.class = rule

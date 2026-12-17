@@ -27,17 +27,13 @@
 | 内容 | 分发检查 |
 |---|---|
 | 自有应用、数据和设计 | 自行选择许可。编译输入不会转移所有权。 |
-| 生成的 Slint 和其他输出 | 单独识别复制的受许可代码。即使完全没有复制 Ruvue 代码，对外分发受覆盖 GUI 时仍须展示标签。 |
+| 生成的输出 | 单独识别复制的受许可代码。即使完全没有复制 Ruvue 代码，对外分发受覆盖 GUI 时仍须展示标签。 |
 | 复制的示例、Rust 宿主、JS 引导代码和链接的运行时 | 保留适用的版权及完整许可。二进制附带便于查阅的法律声明。 |
 | CLI、编译器和开发套件 | 分发前核查 API 暴露及授权范围，闭源也要核查。 |
-| Slint 生成的 Rust、控件、字体、随附库和引擎二进制 | 按实际交付内容逐项核查上游条款。RAL 不授予这些第三方权利。 |
+| 生成的 Rust、控件、字体、随附库和引擎二进制 | 按实际交付内容逐项核查上游条款。RAL 不授予这些第三方权利。 |
 
 `ruvue new`、桌面构建和预览会在生成目录附带 `LICENSE-Ruvue.txt`、`MIT-legacy-Ruvue.txt` 和 `ATTRIBUTION-Ruvue.txt`。复制产物时应随附适用的声明。CLI 不指定应用自身的许可，不在界面强制植入标签，也不自动生成完整的第三方声明清单。单独使用 `emit` 只输出源代码。分发者应另行准备法律声明和可见署名。
 
-## Slint 和其他依赖
-
-锁定的 Slint 1.19.1 相关包列出 GPL-3.0-only、[Slint Royalty-free 2.0](https://github.com/slint-ui/slint/blob/v1.19.1/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md) 和 [Slint Software 3.0](https://github.com/slint-ui/slint/blob/v1.19.1/LICENSES/LicenseRef-Slint-Software-3.0.md) 等选项。应核查实际版本、用途及签署的协议。免版税选项另有署名方式，不覆盖嵌入式系统。RAL 标签不能替代这些义务。
-
-上述两项 Slint 非 GPL 条款均对暴露 Slint 部分或全部 API 的应用分发设有限制。Ruvue 的编译器内部类型不公开，但注册表和 CLI 提供控件元数据、签名查询和 Slint 代码生成，生成宿主还会编译 Slint。分发具有这些接口的框架、SDK、编译器或宿主二进制前，应向权利人确认具体范围。若选择 GPL 路径，还需单独评估兼容性。
+## 第三方依赖
 
 按目标平台及功能组合核查直接和传递依赖、嵌入资源与预编译二进制。为实际交付的 QuickJS、rquickjs、V8、Rust 绑定及其他组件附带适用的许可和声明。封装库的许可不能代表全部底层原生依赖。

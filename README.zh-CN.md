@@ -8,11 +8,11 @@
 
 [Ruvue 语言与组件](docs/language.zh-CN.md) · [CLI](docs/cli.zh-CN.md) · [CSS Lite](docs/css-lite.zh-CN.md) · [Design](docs/design.zh-CN.md)
 
-新项目面向 Ruvis。构建原生窗口需要 Rust 工具链和 Ruvis 开发版源码。通过 RUVIS_PATH 指定源码目录。标准 CLI 仍默认选择已冻结的 Slint 后端。
+Ruvis 是唯一 UI 后端。安装 Rust，在相邻目录检出 [Ruvis](https://github.com/zz-ai-creator/Ruvis)，或通过 `RUVIS_PATH` 指定其源码目录。带脚本的应用默认使用 QuickJS。
 
 ```sh
-cargo run --locked -p ruvue-cli --no-default-features --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.ruvue --backend ruvis
-cargo run --locked -p ruvue-cli --no-default-features --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.ruvue --backend ruvis
+cargo run --locked -p ruvue-cli --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.ruvue
+cargo run --locked -p ruvue-cli --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.ruvue
 ```
 
 ## 解析器 API
@@ -34,4 +34,4 @@ assert!(file.script.is_none());
 
 本版可授权的 Ruvue 源码按自定义 [Ru Attribution License 1.0](LICENSE) 提供。可免费使用、修改、再分发、收费销售和闭源商用，无需支付版税或公开应用源码。保留版权及许可声明。对外分发使用本版构建界面的 GUI 软件时，请在关于页、启动画面、设置、技术致谢、官网或公开下载页之一清晰展示 `#Ruvue`。两项许可均适用时展示 `#Ruvue #Rufluent`。无需常驻水印。未对外分发的学习、内部开发和测试免展示。
 
-既有 MIT 授权继续有效。Slint 和其他依赖有独立条款。参阅[许可与分发边界](docs/licensing.zh-CN.md)和[示例](examples/README.zh-CN.md)。
+既有 MIT 授权继续有效。第三方依赖有独立条款。参阅[许可与分发边界](docs/licensing.zh-CN.md)和[示例](examples/README.zh-CN.md)。

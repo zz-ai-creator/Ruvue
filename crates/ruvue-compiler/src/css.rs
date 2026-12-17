@@ -10,9 +10,8 @@ type Parsed<T> = std::result::Result<T, ParseError<Error>>;
 struct Sheet {
     base: usize,
     allow_media: bool,
-    frozen: bool,
 }
-struct Properties(usize, bool);
+struct Properties(usize);
 
 fn fail(error: ParseError<Error>, at: usize) -> Error {
     match error.kind {
@@ -20,13 +19,12 @@ fn fail(error: ParseError<Error>, at: usize) -> Error {
         _ => Error::new(at, "Invalid CSS rule or declaration"),
     }
 }
-pub fn parse(css: &str, base: usize, frozen: bool) -> Result<Vec<StyleRule>> {
+pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
     let mut parser = Parser::new(css);
     let mut rules = vec![];
     let mut sheet = Sheet {
         base,
-        allow_media: !frozen,
-        frozen,
+        allow_media: true,
     };
     for rule in StyleSheetParser::new(&mut parser, &mut sheet) {
         rules.extend(rule.map_err(|(err, text, _)| {
@@ -82,7 +80,7 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
     ) -> Parsed<Vec<StyleRule>> {
         let mut values = vec![];
         let byte = self.base + start.position().byte_index();
-        let mut declarations = Properties(self.base, self.frozen);
+        let mut declarations = Properties(self.base);
         for decl in RuleBodyParser::new(p, &mut declarations) {
             values.extend(decl.map_err(|(err, _, _)| ParseError::custom(fail(err, byte)))?);
         }
@@ -130,7 +128,6 @@ impl<'i> AtRuleParser<'i> for Sheet {
         let mut nested = Sheet {
             base: self.base,
             allow_media: false,
-            frozen: self.frozen,
         };
         for item in StyleSheetParser::new(p, &mut nested) {
             let mut rules = item.map_err(|(e, _, _)| {
@@ -191,10 +188,10 @@ impl<'i> DeclarationParser<'i> for Properties {
             }
             parts.push(p.slice_from(pos).trim());
         }
-        declaration(&name, &parts, at, self.1).map_err(ParseError::custom)
+        declaration(&name, &parts, at).map_err(ParseError::custom)
     }
 }
-fn declaration(key: &str, parts: &[&str], at: usize, frozen: bool) -> Result<Vec<Declaration>> {
+fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>> {
     let joined = parts.join(" ");
     let val = joined.as_str();
     let invalid = || Error::new(at, format!("Unsupported CSS declaration {key}: {val}"));
@@ -204,11 +201,10 @@ fn declaration(key: &str, parts: &[&str], at: usize, frozen: bool) -> Result<Vec
     let mut values = vec![];
     let mut push = |name: &str, value: &str| values.push(Declaration::new(name, value, at));
     if matches!(key, "grid-row" | "grid-column")
-        && (frozen
-            || parts
-                .iter()
-                .all(|x| matches!(*x, "/" | "span") || x.parse::<u16>().is_ok())
-                && parts[0] != "span")
+        && (parts
+            .iter()
+            .all(|x| matches!(*x, "/" | "span") || x.parse::<u16>().is_ok())
+            && parts[0] != "span")
     {
         let mut input = Parser::new(val);
         let positive = |p: &mut Parser<'_>| {
@@ -265,7 +261,7 @@ mod tests {
     fn delimiters_inside_tokens_do_not_split_rules_or_declarations() {
         let css =
             r#"/* α */ .card { font-family: "a; } /* b */"; /* ; */ color: rgb(1 2 3 / 50%); }"#;
-        let rules = parse(css, 11, false).unwrap();
+        let rules = parse(css, 11).unwrap();
         assert_eq!(rules.len(), 1);
         let values = &rules[0].values;
         assert_eq!(values.len(), 2);
@@ -277,10 +273,9 @@ mod tests {
     #[test]
     fn media_is_limited_to_single_width_queries() {
         let css = "@media (max-width: 480px) { .card { width: 40vw } }";
-        assert_eq!(parse(css, 0, false).unwrap()[0].media, Some((false, 480)));
-        assert!(parse(css, 0, true).is_err());
-        assert!(parse(&css.replace("480px", "30em"), 0, false).is_err());
-        assert!(parse(&format!("@media (min-width: 1px) {{ {css} }}"), 0, false).is_err());
-        assert!(parse(".card > .inner { color: red }", 0, false).is_err());
+        assert_eq!(parse(css, 0).unwrap()[0].media, Some((false, 480)));
+        assert!(parse(&css.replace("480px", "30em"), 0).is_err());
+        assert!(parse(&format!("@media (min-width: 1px) {{ {css} }}"), 0).is_err());
+        assert!(parse(".card > .inner { color: red }", 0).is_err());
     }
 }

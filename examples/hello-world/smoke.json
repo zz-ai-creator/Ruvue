@@ -1,0 +1,23 @@
+[
+  {
+    "focus": "Project name"
+  },
+  {
+    "select": [
+      0,
+      5
+    ]
+  },
+  {
+    "type": "World"
+  },
+  {
+    "assertVisible": "Hello, World!"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Hello, Ruvue!"
+  }
+]

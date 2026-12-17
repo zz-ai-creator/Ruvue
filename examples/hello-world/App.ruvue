@@ -1,28 +1,26 @@
+<script setup lang="ts">
+const name = ref('Ruvue')
+const greeting = computed<string>(() => 'Hello, ' + name.value + '!')
+function reset() { name.value = 'Ruvue' }
+</script>
 <template>
-  <Window title="Ruvue · Hello World" class="window" default-font-family="Segoe UI">
-    <VerticalLayout class="page">
-      <Text class="eyebrow">#Ruvue   /   Slint</Text>
+  <Window title="Hello, Ruvue!" width="520px" height="350px" class="app">
+    <div class="page">
       <Text class="title">Hello, Ruvue!</Text>
-      <Text class="note">Edit the project name or try the controls below.</Text>
-      <VerticalLayout class="fields">
-        <Text class="label">Project name</Text>
-        <LineEdit text="Hello Ruvue" placeholder-text="Enter a project name" />
-      </VerticalLayout>
-      <HorizontalLayout class="actions">
-        <CheckBox checked="true">Enable preview</CheckBox>
-        <Switch>Autosave</Switch>
-      </HorizontalLayout>
-    </VerticalLayout>
+      <Text>Project name</Text>
+      <input class="field" aria-label="Project name" v-model="name"/>
+      <Text>{{ greeting }}</Text>
+      <div class="action" aria-label="Reset" @click="reset"><Text>Reset</Text></div>
+    </div>
   </Window>
 </template>
-
 <style scoped>
-.window { width: 460px; height: 320px; }
-.page { padding: 32px; gap: 10px; }
-.eyebrow { font-weight: 700; font-size: 13px; color: #3276cf; height: 20px; }
-.title { font-weight: 700; font-size: 32px; height: 48px; }
-.note { font-size: 14px; height: 24px; }
-.fields { padding-top: 12px; gap: 6px; height: 84px; }
-.label { font-weight: 600; height: 24px; }
-.actions { gap: 28px; height: 40px; }
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { gap: 12px; align-items: center; }
+.action { background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
 </style>

@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import Section from './components/Section.ruvue'
 import OptionRow from './components/OptionRow.ruvue'
 import Profile from './components/Profile.ruvue'
@@ -7,9 +7,8 @@ const email = ref('lin@example.com')
 const autosave = ref(true)
 const formatCode = ref(false)
 const notify = ref(true)
-const dirty = computed(() => username.value !== 'Alex' || email.value !== 'lin@example.com' || !autosave.value || formatCode.value || !notify.value)
-const status = computed(() => dirty.value ? 'Unsaved changes' : 'Default settings')
-const channels = ref(['Success', 'Failure', 'Canceled'])
+const dirty = computed<boolean>(() => username.value !== 'Alex' || email.value !== 'lin@example.com' || !autosave.value || formatCode.value || !notify.value)
+const status = computed<string>(() => dirty.value ? 'Unsaved changes' : 'Default settings')
 const last = ref('')
 function remember(name: string) {
   last.value = 'Last change · ' + name
@@ -24,9 +23,8 @@ function reset() {
 }
 </script>
 <template>
-  <Window title="Ruvue · Workspace settings" default-font-family="Segoe UI" class="window">
-    <VerticalLayout class="page">
-      <Text class="label">RUVUE    /    STUDIO</Text>
+  <Window title="Workspace settings" width="520px" height="640px" class="app">
+    <div class="page">
       <Text class="title">Workspace settings</Text>
       <Section heading="Profile">
         <Profile v-model:username="username" v-model:email="email" />
@@ -37,33 +35,20 @@ function reset() {
       </Section>
       <Section heading="Notifications">
         <OptionRow caption="Build alerts" note="Show a notification when a build ends" @changed="remember" v-model:enabled="notify" />
-        <HorizontalLayout class="channels">
-          <Text v-if="notify" class="hint">Notify on</Text>
-          <HorizontalLayout v-if="notify" class="items">
-            <Text v-for="channel in channels" class="hint">{{ channel }}</Text>
-          </HorizontalLayout>
-          <Text v-if="!notify" class="hint">Build alerts paused</Text>
-        </HorizontalLayout>
       </Section>
-      <HorizontalLayout class="actions">
-        <Text class="status" :class="dirty ? 'changed' : 'normal'">{{ status }}</Text>
-        <Text :style="{ color: dirty ? 'var(--palette-accent-background)' : 'var(--palette-foreground)' }">{{ last }}</Text>
-        <Button class="reset" :enabled="dirty" @click="reset">Reset</Button>
-      </HorizontalLayout>
-    </VerticalLayout>
+      <Text>{{ status }}</Text>
+      <Text>{{ last }}</Text>
+      <div class="action" aria-label="Reset" @click="reset"><Text>Reset</Text></div>
+    </div>
   </Window>
 </template>
 <style scoped>
-.window { width: 620px; height: 640px; background: var(--palette-background); }
-.page { padding: 28px 36px; gap: 14px; }
-.label { font-size: 12px; font-weight: 700; color: var(--palette-accent-background); height: 16px; }
-.title { font-size: 28px; font-weight: 700; height: 40px; }
-.actions { height: 36px; gap: 16px; }
-.channels { height: 22px; gap: 20px; }
-.items { gap: 14px; }
-.hint { font-size: 13px; }
-.reset { width: 102px; }
-.status { width: 155px; font-size: 14px; }
-.changed { font-weight: 700; color: var(--palette-accent-background); }
-.normal { font-weight: 400; color: var(--palette-foreground); }
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { gap: 12px; align-items: center; }
+.action { background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
 </style>

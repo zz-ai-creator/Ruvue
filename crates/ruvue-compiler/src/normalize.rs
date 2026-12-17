@@ -69,10 +69,10 @@ impl Expanded {
         self.inserts.push((self.xml.len(), added));
     }
 }
-pub fn expand(src: &str, frozen: bool) -> Expanded {
+pub fn expand(src: &str) -> Expanded {
     let mut result = Expanded::default();
     let mut start = 0;
-    if !frozen {
+    {
         let bytes = src.as_bytes();
         let mut tag = false;
         let mut quote = None;

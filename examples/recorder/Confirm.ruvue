@@ -1,12 +1,6 @@
-<script setup>
-const accepted = output(false)
-function accept() { accepted.value = true }
-function cancel() { accepted.value = false }
+<script setup lang="ts">
+const emit = defineEmits<{ accepted: [] }>()
+function close() { emit('accepted') }
 </script>
-<template>
-    <Dialog title="Reset timer">
-        <Text v-tr-text="Clear elapsed time?"/>
-        <StandardButton kind="ok" @clicked="accept"/>
-        <StandardButton kind="cancel" @clicked="cancel"/>
-    </Dialog>
-</template>
+<template><div class="close" aria-label="Close" @click="close"><Text>Close</Text></div></template>
+<style scoped>.close { padding: 9px 20px; background: #5142bc; color: #fff; border-radius: 8px; }</style>

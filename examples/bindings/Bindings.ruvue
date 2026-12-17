@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import Snapshot from './Snapshot.ruvue'
 const title = ref('Ruvue')
 const level = ref(40.0)
@@ -8,50 +8,32 @@ function reset() {
   level.value = 40.0
   copies.value = 2
 }
+function raise() { level.value = Math.min(100, level.value + 10) }
+function add() { copies.value++ }
 </script>
-
 <template>
-  <Window title="Ruvue · Property bindings" default-font-family="Segoe UI" class="window">
-    <VerticalLayout class="page">
-      <Text class="label">RUVUE    /    BINDINGS</Text>
+  <Window title="Preview settings" width="520px" height="370px" class="app">
+    <div class="page">
       <Text class="title">Preview settings</Text>
-      <Text vertical-alignment="center">Name · Edit either field</Text>
-      <HorizontalLayout class="row">
-        <Rectangle class="field">
-          <HorizontalLayout class="inset">
-            <TextInput vertical-alignment="center" single-line="true" v-model:text="title" />
-          </HorizontalLayout>
-        </Rectangle>
-        <LineEdit v-model="title" />
-      </HorizontalLayout>
-      <HorizontalLayout class="row">
-        <Text vertical-alignment="center" class="caption">Level</Text>
-        <Slider minimum="0" maximum="100" step="1" v-model:value="level" />
-        <Text vertical-alignment="center" class="value">{{ level }}</Text>
-      </HorizontalLayout>
-      <HorizontalLayout class="row">
-        <Text vertical-alignment="center" class="caption">Copies</Text>
-        <SpinBox minimum="1" maximum="9" v-model:value="copies" />
-        <Text vertical-alignment="center" class="value">{{ copies }}</Text>
-      </HorizontalLayout>
-      <HorizontalLayout class="row">
-        <Snapshot ref="snapshot" :title="title" />
-        <Button @click="reset">Reset</Button>
-      </HorizontalLayout>
-      <Text class="summary">{{ snapshot.result }}</Text>
-    </VerticalLayout>
+      <Text>Edit either name field</Text>
+      <input class="field" aria-label="Name" v-model="title"/>
+      <input class="field" aria-label="Mirror" v-model="title"/>
+      <Snapshot :title="title" :level="level" :copies="copies"/>
+      <div class="row">
+        <div class="action" aria-label="Raise level" @click="raise"><Text>Raise level</Text></div>
+        <div class="action" aria-label="Add copy" @click="add"><Text>Add copy</Text></div>
+        <div class="action" aria-label="Reset" @click="reset"><Text>Reset</Text></div>
+      </div>
+    </div>
   </Window>
 </template>
-
 <style scoped>
-.window { width: 510px; height: 448px; background: var(--palette-background); }
-.page { padding: 26px 32px; gap: 12px; }
-.label { color: var(--palette-accent-background); font-size: 12px; font-weight: 700; height: 18px; }
-.title { font-size: 27px; font-weight: 700; height: 40px; }
-.row { height: 38px; gap: 16px; }
-.field { width: 210px; background: var(--palette-control-background); border-color: var(--palette-border); border-width: 1px; border-radius: 5px; }
-.inset { padding: 0 10px; }
-.caption { width: 54px; }
-.value { width: 64px; text-align: end; }
-.summary { color: var(--palette-accent-background); font-size: 15px; }
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { gap: 12px; align-items: center; }
+.action { background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
 </style>

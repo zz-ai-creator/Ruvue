@@ -1040,7 +1040,12 @@ fn compile_module(
         }
     }
 
-    let ui = lower(path, &src, &c, switches)?;
+    let ui = lower(&c, switches, |at, message| {
+        if let Some((&base, (file, source))) = graph.style_sources.range(..=at).next_back() {
+            return Diagnostic::new(file, source, at - base, message);
+        }
+        Diagnostic::new(path, &src, at, message)
+    })?;
     let mut out = generate(&ui, &pass.links);
     let mut sources = vec![path.to_owned()];
     sources.extend(graph.sources.iter().cloned());

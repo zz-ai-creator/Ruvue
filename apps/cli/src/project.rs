@@ -6,13 +6,10 @@ pub struct Options {
     pub engine: String,
     pub backend: String,
     pub ruvis_path: Option<PathBuf>,
-    pub policies: std::collections::BTreeMap<String, String>,
     pub entry: PathBuf,
     pub tag: Option<String>,
     pub release: bool,
     pub json: bool,
-    pub libraries: Vec<String>,
-
     pub manifest: Option<PathBuf>,
     pub preview: Value,
 }
@@ -24,12 +21,7 @@ impl Options {
             json: env::args().any(|a| a == "--json"),
             command: command.clone(),
             engine: "quickjs".into(),
-            backend: if cfg!(feature = "slint") {
-                "slint"
-            } else {
-                "ruvis"
-            }
-            .into(),
+            backend: "ruvis".into(),
             preview: json!({"command":command}),
             ..Self::default()
         };
@@ -50,8 +42,8 @@ impl Options {
                         Some(dir.join(v.as_str().ok_or("Expected ruvisPath string")?));
                 }
                 if let Some(rt) = config.get("runtime") {
-                    if let Some(map) = rt.get("events") {
-                        opts.policies = serde_json::from_value(map.clone())?;
+                    if rt.get("events").is_some() {
+                        return Err("Unsupported manifest option runtime.events".into());
                     }
                     opts.engine = rt["engine"]
                         .as_str()
@@ -63,14 +55,8 @@ impl Options {
                         .as_str()
                         .ok_or("ruvue.json requires a string entry")?,
                 );
-                if let Some(value) = config.get("libraries") {
-                    for (name, path) in value.as_object().ok_or("Expected a libraries object")? {
-                        opts.libraries.push(format!(
-                            "{name}={}",
-                            dir.join(path.as_str().ok_or("Invalid library path")?)
-                                .display()
-                        ));
-                    }
+                if config.get("libraries").is_some() {
+                    return Err("Import components directly from script setup".into());
                 }
             } else {
                 opts.entry = ["App.ruvue", "App.vue"]
@@ -88,8 +74,6 @@ impl Options {
                 "--backend" => opts.backend = value()?,
                 "--engine" => opts.engine = value()?,
                 "--ruvis-path" => opts.ruvis_path = Some(value()?.into()),
-                "--lib" => opts.libraries.push(value()?),
-
                 "--target" => target = Some(value()?),
                 "--release" if matches!(command.as_str(), "build" | "run" | "tree") => {
                     opts.release = true
@@ -139,27 +123,11 @@ impl Options {
         if command == "new" && !explicit {
             return Err("Pass a new project directory".into());
         }
-        if !matches!(opts.backend.as_str(), "slint" | "ruvis") {
-            return Err(format!(
-                "Unavailable UI backend {}. Choose slint or ruvis",
-                opts.backend
-            )
-            .into());
+        if opts.backend != "ruvis" {
+            return Err(format!("Unavailable UI backend {}. Use ruvis", opts.backend).into());
         }
-        if command == "tree" && opts.release && opts.backend != "ruvis" {
-            return Err("Release tree builds require --backend ruvis".into());
-        }
-        if let Some(target) = target {
-            let expected = if opts.backend == "ruvis" {
-                "rust"
-            } else {
-                "slint"
-            };
-            if target != expected {
-                return Err(
-                    format!("Backend {} requires --target {expected}", opts.backend).into(),
-                );
-            }
+        if target.is_some_and(|name| name != "rust") {
+            return Err("Ruvis requires --target rust".into());
         }
         if !matches!(opts.engine.as_str(), "native" | "quickjs" | "v8") {
             return Err(format!(
@@ -168,73 +136,16 @@ impl Options {
             )
             .into());
         }
-        if opts.backend != "ruvis" && opts.ruvis_path.is_some() && opts.manifest.is_none() {
-            return Err("--ruvis-path requires --backend ruvis".into());
-        }
-        if opts.backend != "ruvis" && opts.preview["smoke"] == true {
-            return Err("--smoke requires Ruvis".into());
-        }
         Ok(opts)
     }
 }
-#[cfg(feature = "slint")]
-pub fn create(dir: &Path) -> Result<Value> {
-    if dir.exists() {
-        return Err("Choose a new project directory. Existing files are never overwritten".into());
-    }
-    fs::create_dir_all(dir)?;
-    builder::notices(dir)?;
-    fs::write(dir.join("ruvue.json"), "{\n  \"entry\": \"App.ruvue\"\n}\n")?;
-    fs::write(dir.join(".gitignore"), "/target/\n/preview.png\n")?;
-    fs::write(
-        dir.join("Counter.ruvue"),
-        r#"<script setup lang="ts">
-const count = ref(0)
-function increment() { count.value++ }
-</script>
-<template>
-  <VerticalLayout class="panel">
-    <Text horizontal-alignment="center">{{ count }}</Text>
-    <Button @click="increment">Increment</Button>
-  </VerticalLayout>
-</template>
-<style scoped>
-.panel { padding: 24px; gap: 12px; }
-</style>
-"#,
-    )?;
-    fs::write(
-        dir.join("App.ruvue"),
-        r#"<script setup>
-import Counter from './Counter.ruvue'
-</script>
-<template>
-  <Window title="Counter" width="360px" height="200px">
-    <Counter/>
-  </Window>
-</template>
-"#,
-    )?;
-    fs::write(
-        dir.join("smoke.json"),
-        r#"[{"assertVisible":"0"},{"click":"Increment"},{"assertVisible":"1"}]
-"#,
-    )?;
-    Ok(
-        json!({"project":dir,"entry":"App.ruvue","next":["ruvue context","ruvue check","ruvue test --scenario smoke.json"]}),
-    )
-}
-
 pub fn create_ruvis(dir: &Path) -> Result<Value> {
     if dir.exists() {
         return Err("Choose a new project directory".into());
     }
     fs::create_dir_all(dir)?;
     builder::notices(dir)?;
-    fs::write(
-        dir.join("ruvue.json"),
-        "{\"entry\":\"App.ruvue\",\"backend\":\"ruvis\"}\n",
-    )?;
+    fs::write(dir.join("ruvue.json"), "{\"entry\":\"App.ruvue\"}\n")?;
     fs::write(dir.join(".gitignore"), "/target/\n/preview.png\n")?;
     fs::write(
         dir.join("App.ruvue"),

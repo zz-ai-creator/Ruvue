@@ -7,7 +7,7 @@
 Use the [reference workload](../tools/performance/App.ruvue) or supply an equivalent component library entry. Install Python 3.10+ and psutil. Build the CLI with the Ruvis source available as documented in the [acceptance guide](m10-acceptance.md). Prebuild both entries with `tree --release` before a quiet measurement run. Run one host at a time. Keep builds, power policy, display scale and background load fixed.
 
 ```sh
-cargo build --locked -p ruvue-cli --no-default-features
+cargo build --locked -p ruvue-cli
 for engine in quickjs v8; do
   python tools/performance/measure.py --cli target/debug/ruvue --engine "$engine" --out "target/base-$engine.json"
   python tools/performance/measure.py --cli target/debug/ruvue --engine "$engine" --entry "$COMPONENT_ENTRY" --out "target/library-$engine.json"

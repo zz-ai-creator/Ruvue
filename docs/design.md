@@ -4,7 +4,7 @@ English · [Chinese (Simplified)](design.zh-CN.md)
 
 Ruvue defines native UI semantics for components, layout, properties, interaction and lifecycle. Vue-style templates and CSS Lite describe statically compiled UI. JavaScript executes user logic.
 
-Application requirements determine scope, priorities and acceptance criteria. Specify observable behavior first, prefer standard CSS and Vue semantics, then choose a Ruvis implementation. Document missing engine capabilities and diagnose unsupported inputs while preserving the intended semantics. The Slint backend is frozen for build maintenance and regression coverage only. Its features, limitations, performance and compatibility have no role in future design or acceptance decisions.
+Application requirements determine scope, priorities and acceptance criteria. Specify observable behavior first, prefer standard CSS and Vue semantics, then choose a Ruvis implementation. Document missing engine capabilities and diagnose unsupported inputs while preserving the intended semantics.
 
 [M8 compiler boundary](m8.md) · [M9 Ruvis integration](m9.md) · [M10 component architecture and adoption](m10.md)
 
@@ -36,7 +36,7 @@ The Ruvis adapter resolves component contracts, emits native views and maps stat
 
 ## Specify observable behavior
 
-Define types, access, timing, layout results and failure cases before choosing syntax. Use familiar Vue or CSS forms where they fit. Isolate platform extensions and imported native components. Reject unsupported constructs at the source location. The [Slint capability matrix](specification/slint-capabilities.md) remains a regression baseline. Future language capabilities can extend beyond a single toolkit.
+Define types, access, timing, layout results and failure cases before choosing syntax. Use familiar Vue or CSS forms where they fit. Isolate platform extensions and imported native components. Reject unsupported constructs at the source location.
 
 Keep the compiler and runtime cores in pure Rust. Select the UI backend, script engine and renderer independently. Ruvis will evaluate software rendering first. Add GPU support when measurements justify it. Rufluent remains a separate optional library.
 
@@ -44,7 +44,7 @@ Keep the compiler and runtime cores in pure Rust. Select the UI backend, script 
 
 Script uses .value to separate references from reads and writes. Value positions in templates unwrap top-level references. A compiler optimization must preserve identity, permissions, evaluation count, ordering and effects. Preserve reference semantics when passing a handle across a boundary unless value semantics are provably equivalent.
 
-Portable UI expressions follow Ruvue rules. Slint extensions follow their target contracts. Script code follows the selected engine's supported JS semantics. Precision, range, string conversion and side effects can differ. Reject code outside the native contract in a native-only build.
+Portable UI expressions follow Ruvue rules. Script code follows the selected engine's supported JS semantics. Precision, range, string conversion and side effects can differ. Reject code outside the native contract in a native-only build.
 
 ## Build and runtime roles
 
@@ -106,5 +106,5 @@ For a synchronous module call, validate the arguments, invoke the Rust function,
 
 1. Classify every matrix entry as supported, pending, delegated or explicitly deferred. Separate native feasibility from verified compiler behavior.
 2. For each included capability, record a positive case, generated result, negative case and expected diagnostic. Compare types, permissions, update order, layout, models and events against application requirements and the corresponding Ruvis scene.
-3. Run the [regression suite](workspace.md) and the [interaction checklist](reactivity.md#interaction-checklist). Confirm the native build has no JS engine dependency. Independent engine availability is not a prerequisite.
+3. Run the [regression suite](workspace.md) and the [interaction checklist](automation.md). Confirm the native build has no JS engine dependency. Independent engine availability is not a prerequisite.
 4. Resolve or document all outstanding items. Publish versions, coverage, limitations and evidence before freezing. Continue bug fixes, tools, diagnostics and optimization afterward. Review new semantics for compatibility and scope before adding them.

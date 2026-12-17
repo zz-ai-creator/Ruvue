@@ -27,17 +27,13 @@ Choose one clear, easily found location in About, a splash screen, settings, tec
 | Artifact | Distribution check |
 |---|---|
 | Your application, data and designs | Choose your own terms. Compiling inputs does not transfer ownership. |
-| Emitted Slint and other generated output | Review copied portions separately. The GUI tag condition remains even for output without copied Ruvue code. |
+| Generated output | Review copied portions separately. The GUI tag condition remains even for output without copied Ruvue code. |
 | Copied examples, Rust hosts, JavaScript bootstrap and linked runtimes | Preserve applicable copyright and full licenses with covered portions. Supply accessible legal notices with binaries. |
 | CLI, compiler and library SDKs | Review API exposure and distribution rights before shipping, even if application source is private. |
-| Slint-generated Rust, widgets, fonts, bundled libraries and native engine binaries | Determine the applicable upstream terms for each shipped component. RAL grants no rights in them. |
+| Generated Rust, widgets, fonts, bundled libraries and native engine binaries | Determine the applicable upstream terms for each shipped component. RAL grants no rights in them. |
 
 `ruvue new`, desktop builds and previews write `LICENSE-Ruvue.txt`, `MIT-legacy-Ruvue.txt` and `ATTRIBUTION-Ruvue.txt` beside their generated files. Include applicable notices when copying artifacts. The CLI does not set the application's own license, insert a badge into user interfaces, or assemble a complete third-party notice bundle. Standalone `emit` produces source only. Packagers must supply notices and select a visible attribution location independently.
 
-## Slint and dependencies
-
-The pinned Slint 1.19.1 packages declare alternatives including GPL-3.0-only, [Slint Royalty-free 2.0](https://github.com/slint-ui/slint/blob/v1.19.1/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md) and [Slint Software 3.0](https://github.com/slint-ui/slint/blob/v1.19.1/LICENSES/LicenseRef-Slint-Software-3.0.md). Check the actual version, use case and agreement. The royalty-free option has its own attribution methods and excludes embedded systems. RAL tags cannot replace those requirements.
-
-Both named Slint alternatives restrict distribution of applications exposing even part of Slint's APIs. Ruvue keeps compiler types private but exposes component metadata, signatures and Slint generation through its registry and CLI. The generated application also compiles Slint code. Obtain clarification from the rights holder before distributing framework, SDK, compiler or host binaries with these interfaces. Review GPL compatibility separately if considering the GPL route. No blanket compatibility is asserted.
+## Third-party dependencies
 
 Inventory direct and transitive Cargo dependencies for each target and feature set, plus embedded resources and prebuilt binaries. Include applicable licenses and notices for QuickJS, rquickjs, V8, Rust bindings and other shipped components. A wrapper's license alone does not establish the rights to its native dependencies.

@@ -1,4 +1,4 @@
-//! Engine-only scalar synchronization experiment. No Slint or rendering.
+//! Engine-only scalar synchronization experiment. Rendering is excluded.
 use ruvue_runtime::{Scalar, ScriptEngine, Value};
 use std::time::Instant;
 

@@ -5,7 +5,7 @@ edition.workspace = true
 repository.workspace = true
 publish = ["crates-io"]
 description = "Borrowed single-file component block parser for Ruvue native UI tooling"
-keywords = ["ui", "slint", "sfc", "parser"]
+keywords = ["ui", "ruvue", "sfc", "parser"]
 categories = ["parser-implementations", "gui"]
 license-file = "LICENSE"
 
