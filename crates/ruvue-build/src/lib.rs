@@ -1,60 +1,96 @@
-//! Compile a Cargo package's Ruvue entry from its Rust build script.
-use std::{env, fs, path::PathBuf, process::Command};
+//! Compile component sources inside Cargo without spawning another build.
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
-/// Run the compiler without recursively building the application.
-/// Include OUT_DIR/ruvue.rs and call ruvue_ui::run from the Rust host.
-pub fn compile() -> Result<(), Box<dyn std::error::Error>> {
-    let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("Missing package root")?);
-    let dest = PathBuf::from(env::var_os("OUT_DIR").ok_or("Missing Cargo output directory")?);
-    println!("cargo:rerun-if-env-changed=RUVUE_CLI");
-    let cli = PathBuf::from(env::var_os("RUVUE_CLI").unwrap_or_else(|| "ruvue".into()));
-    if cli.is_file() {
-        println!("cargo:rerun-if-changed={}", cli.display());
+pub mod project;
+mod registry;
+pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+#[doc(hidden)]
+pub fn desktop(script: bool, probe: Option<(&str, &str)>) -> String {
+    let mut out = String::from(include_str!("ruvis_hardware.inc"));
+    if script && let Some((code, _)) = probe {
+        out.push_str(code);
     }
-    let proc = Command::new(cli)
-        .current_dir(root)
-        .args(["emit", "--json", "--manifest-path", "Cargo.toml"])
-        .output()?;
-    if !proc.status.success() {
-        return Err(format!(
-            "Ruvue compilation failed: {}{}",
-            String::from_utf8_lossy(&proc.stdout),
-            String::from_utf8_lossy(&proc.stderr)
-        )
-        .into());
+    out.push_str(ruvue_backend_ruvis::desktop_host(script));
+    out.push_str(probe.map_or(include_str!("ruvis_main.inc"), |(_, main)| main));
+    out
+}
+
+fn path_text(path: &Path) -> Result<&str> {
+    path.to_str()
+        .filter(|s| !s.contains(['\r', '\n']))
+        .ok_or_else(|| "Expected a single-line UTF-8 Cargo path".into())
+}
+fn watch(path: &Path) -> Result<()> {
+    println!("cargo::rerun-if-changed={}", path_text(path)?);
+    Ok(())
+}
+fn output(name: &str, bytes: &[u8]) -> Result<PathBuf> {
+    let path = PathBuf::from(env::var("OUT_DIR")?).join(name);
+    if fs::read(&path).as_deref().ok() != Some(bytes) {
+        fs::write(&path, bytes)?;
     }
-    let data: serde_json::Value = serde_json::from_slice(&proc.stdout)?;
-    for path in data["inputs"].as_array().ok_or("Missing input list")? {
-        let path = path.as_str().ok_or("Invalid source path")?;
-        if path.contains(['\r', '\n']) {
-            return Err("Invalid Cargo input path".into());
+    Ok(path)
+}
+
+/// Forward the package and its direct component dependencies to Cargo dependents.
+/// Component libraries must declare a unique package.links value.
+pub fn export() -> Result<()> {
+    registry::export()
+}
+
+/// Compile the current application. Invoke from build.rs.
+pub fn compile() -> Result<()> {
+    let project = registry::application()?;
+    let pkg = project.package();
+    let cfg = &pkg.config;
+    let entry = project::view(
+        &pkg.root,
+        &pkg.root.join(
+            cfg.entry
+                .as_ref()
+                .ok_or("Missing package.metadata.ruvue.entry")?,
+        ),
+    )?;
+    let program = ruvue_backend_ruvis::compile_resolved(&entry, false, project.resolver())
+        .map_err(|e| e.to_string())?;
+    for file in program.sources.iter().chain(project.inputs().iter()) {
+        watch(file)?;
+    }
+    let script = program.script.is_some();
+    let engine = cfg.runtime.engine.as_deref().unwrap_or("quickjs");
+    if script && engine == "native" {
+        return Err("Scripts require quickjs or v8".into());
+    }
+    let gles = cfg.renderer.backend.as_deref() == Some("gles");
+    for (feature, expected) in [("gles", gles), ("v8", script && engine == "v8")] {
+        println!("cargo::rustc-check-cfg=cfg(feature, values(\"{feature}\"))");
+        let enabled = env::var_os(format!("CARGO_FEATURE_{}", feature.to_uppercase())).is_some();
+        if enabled != expected {
+            return Err(format!("Cargo feature {feature} must be {expected}. Forward it to ruvue/{feature} and match the application metadata.").into());
         }
-        println!("cargo:rerun-if-changed={path}");
     }
-    if data["assets"]
-        .as_array()
-        .is_some_and(|items| items.iter().any(|a| a["mode"] == "copy"))
-    {
-        return Err(
-            "Use embed or external for Cargo hosts. CLI builds stage copied assets.".into(),
-        );
+    let assets = project.assets()?;
+    if assets.iter().any(|a| a.mode == "copy") {
+        return Err("Use embedded or external assets in a Cargo application. Copy mode requires CLI staging.".into());
     }
-    let engine = data["engine"].as_str().ok_or("Unknown engine")?;
-    for (name, required) in [("script", engine != "native"), ("v8", engine == "v8")] {
-        if env::var_os(format!("CARGO_FEATURE_{}", name.to_uppercase())).is_some() != required {
-            return Err(format!("Cargo feature {name} must be {required} for {engine}").into());
-        }
-    }
-    let rust = data["rust"].as_str().ok_or("Expected emitted Rust")?;
-    let body = rust
-        .strip_prefix("#![allow(dead_code, unused_imports)]\n")
-        .ok_or("Unsupported Ruvue compiler output")?;
-    let module = format!(
-        "#[allow(dead_code, unused_imports)]\npub mod ruvue_ui {{\n{body}\npub fn run() {{ main() }}\n}}\n"
+    let mut body = program.rust;
+    let host = desktop(script, None).replace(
+        "feature = \"script\"",
+        if script { "all()" } else { "any()" },
     );
-    let path = dest.join("ruvue.rs");
-    if fs::read_to_string(&path).ok().as_ref() != Some(&module) {
-        fs::write(path, module)?;
-    }
+    body.push_str(&host);
+    project.decorate(&mut body, &assets, true)?;
+    let imports = registry::imports(pkg);
+    let module = format!(
+        "{{\n{imports}\n#[allow(dead_code, unused_imports, clippy::all)]\nmod ruvue_ui {{\nuse ::ruvue::*;\n{body}\npub(super) fn run() {{ main() }}\n}}\nruvue_ui::run()\n}}\n"
+    );
+    output("ruvue.rs", module.as_bytes())?;
     Ok(())
 }

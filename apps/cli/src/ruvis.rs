@@ -248,24 +248,13 @@ fn source(p: &Program, offline: bool, probe: bool) -> String {
         out.push_str(include_str!("ruvis_visual.inc"));
         out.push_str(include_str!("ruvis_input.inc"));
     } else {
-        out.push_str(include_str!("ruvis_hardware.inc"));
-        if p.script.is_some() {
-            if probe {
-                out.push_str(include_str!("ruvis_probe.inc"));
-            }
-            out.push_str(include_str!(
-                "../../../crates/ruvue-backend-ruvis/src/emit/desktop.inc"
-            ));
-        } else {
-            out.push_str(include_str!(
-                "../../../crates/ruvue-backend-ruvis/src/emit/native.inc"
-            ));
-        }
-        out.push_str(if probe {
-            include_str!("ruvis_probe_main.inc")
-        } else {
-            include_str!("ruvis_main.inc")
-        });
+        out.push_str(&ruvue_build::desktop(
+            p.script.is_some(),
+            probe.then_some((
+                include_str!("ruvis_probe.inc"),
+                include_str!("ruvis_probe_main.inc"),
+            )),
+        ));
     }
     out
 }

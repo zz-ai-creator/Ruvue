@@ -3,6 +3,13 @@ name = "sample-kit"
 version = "0.1.0"
 edition = "2024"
 publish = false
+links = "ruvue_sample_kit"
+
+[build-dependencies]
+ruvue-build = { path = "../../../crates/ruvue-build" }
+
+[dependencies]
+base = { package = "sample-base", path = "../base" }
 
 [package.metadata.ruvue]
 entry = "src/App.ruvue"

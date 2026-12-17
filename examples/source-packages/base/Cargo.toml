@@ -1,0 +1,12 @@
+[package]
+name = "sample-base"
+version = "0.1.0"
+edition = "2024"
+publish = false
+links = "ruvue_sample_base"
+
+[package.metadata.ruvue]
+exports = "src/index.ts"
+
+[build-dependencies]
+ruvue-build = { path = "../../../crates/ruvue-build" }

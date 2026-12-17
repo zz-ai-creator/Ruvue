@@ -6,6 +6,8 @@ The [virtual workspace](../Cargo.toml) centralizes package metadata, local depen
 
 | Package | Ownership |
 |---|---|
+| [ruvue](../crates/ruvue/src/lib.rs) | Desktop application entry and runtime dependencies |
+| [ruvue-build](../crates/ruvue-build/src/lib.rs) | Cargo build scripts, component package resolution and code generation |
 | [ruvue-parser](../crates/ruvue-parser/src/lib.rs) | Borrowed component blocks and byte offsets |
 | [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | Toolkit-independent template, CSS, component contracts and UI IR |
 | [ruvue-backend-ruvis](../crates/ruvue-backend-ruvis/src/lib.rs) | Capability versions, import graphs, contract checks and static Rust emission |

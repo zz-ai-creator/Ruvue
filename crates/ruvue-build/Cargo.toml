@@ -8,6 +8,11 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+sha2 = "0.10"
+ruvue-compiler.workspace = true
+ruvue-backend-ruvis.workspace = true
 
 [lints]
 workspace = true

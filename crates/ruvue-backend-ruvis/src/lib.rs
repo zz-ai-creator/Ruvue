@@ -260,3 +260,12 @@ impl Backend for Target<'_, '_> {
         Ok(Module { imports, component })
     }
 }
+
+/// Rust desktop host for a generated program.
+pub fn desktop_host(script: bool) -> &'static str {
+    if script {
+        include_str!("emit/desktop.inc")
+    } else {
+        include_str!("emit/native.inc")
+    }
+}

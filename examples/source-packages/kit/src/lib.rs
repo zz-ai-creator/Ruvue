@@ -1,1 +1,1 @@
-//! Public UI components are listed in src/index.ts.
+include!(concat!(env!("OUT_DIR"), "/ruvue_imports.rs"));

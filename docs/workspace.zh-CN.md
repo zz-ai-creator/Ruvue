@@ -6,6 +6,8 @@
 
 | 包 | 职责 |
 |---|---|
+| [ruvue](../crates/ruvue/src/lib.rs) | 应用运行入口和传递依赖 |
+| [ruvue-build](../crates/ruvue-build/src/lib.rs) | Cargo 构建脚本、包解析与代码生成 |
 | [ruvue-parser](../crates/ruvue-parser/src/lib.rs) | 借用源码分块、定位字节偏移 |
 | [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | 工具包无关的模板、样式、组件接口与 UI IR |
 | [ruvue-backend-ruvis](../crates/ruvue-backend-ruvis/src/lib.rs) | 能力版本、导入图、组件契约检查与静态 Rust 生成 |

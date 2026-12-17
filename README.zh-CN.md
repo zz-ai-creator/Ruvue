@@ -2,13 +2,19 @@
 
 [English](README.md) · 简体中文
 
-[M8 编译器与后端](docs/m8.zh-CN.md) · [M9 接入 Ruvis](docs/m9.zh-CN.md) · [M10 组件架构与后端采用](docs/m10.zh-CN.md) · [M11 Cargo 源码包](docs/m11.zh-CN.md)
+[M8 编译器与后端](docs/m8.zh-CN.md) · [M9 接入 Ruvis](docs/m9.zh-CN.md) · [M10 组件架构与后端采用](docs/m10.zh-CN.md) · [M11 Cargo 源码包](docs/m11.zh-CN.md) · [M12 Cargo 原生编译](docs/m12.zh-CN.md)
 
 [工程目录与构建](docs/workspace.zh-CN.md) · [异步运行时](docs/m6.zh-CN.md)
 
 [Ruvue 语言与组件](docs/language.zh-CN.md) · [CLI](docs/cli.zh-CN.md) · [CSS Lite](docs/css-lite.zh-CN.md) · [Design](docs/design.zh-CN.md)
 
-Ruvis 是唯一 UI 后端。安装 Rust，在相邻目录检出 [Ruvis](https://github.com/zz-ai-creator/Ruvis)，或通过 `RUVIS_PATH` 指定其源码目录。带脚本的应用默认使用 QuickJS。
+使用 Cargo 直接运行[三层组件示例](docs/m12.zh-CN.md)。Cargo 自动解析 Ruvis 和默认脚本引擎 QuickJS。
+
+```sh
+cargo run --locked --manifest-path examples/source-packages/Cargo.toml -p sample-reader
+```
+
+可选 CLI 提供单文件预览。其独立宿主构建仍需相邻的 Ruvis 源码或 `RUVIS_PATH`。
 
 ```sh
 cargo run --locked -p ruvue-cli --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.ruvue

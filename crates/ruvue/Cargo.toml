@@ -1,0 +1,23 @@
+[package]
+name = "ruvue"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["quickjs"]
+quickjs = ["dep:ruvue-quickjs"]
+v8 = ["dep:ruvue-v8"]
+gles = ["ruvis/gles"]
+
+[dependencies]
+ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "ac3dac827e54de6ed4869cce748978ea5aca9354", features = ["desktop"] }
+ruvue-runtime.workspace = true
+ruvue-quickjs = { path = "../ruvue-quickjs", optional = true }
+ruvue-v8 = { path = "../ruvue-v8", optional = true }
+serde_json.workspace = true
+
+[lints]
+workspace = true

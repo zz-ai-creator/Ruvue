@@ -11,6 +11,7 @@ name = "ruvue"
 path = "src/main.rs"
 
 [dependencies]
+ruvue-build = { path = "../../crates/ruvue-build" }
 ruvue-backend-ruvis.workspace = true
 ruvue-parser.workspace = true
 serde_json.workspace = true

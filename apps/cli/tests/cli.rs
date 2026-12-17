@@ -92,6 +92,17 @@ fn new_application_uses_default_commands() {
     assert!(license.starts_with("MIT License"));
     assert!(dir.join("smoke.json").is_file());
     assert!(cli(&dir, &["emit"], true)["javascript"].is_string());
+    assert!(
+        fs::read_to_string(dir.join("build.rs"))
+            .unwrap()
+            .contains("ruvue_build::compile()")
+    );
+    assert!(
+        fs::read_to_string(dir.join("src/main.rs"))
+            .unwrap()
+            .contains("ruvue::run!()")
+    );
+    assert!(!dir.join("src/lib.rs").exists());
     cli(&root, &["new", "sample"], false);
     fs::remove_dir_all(root).unwrap();
 }
@@ -406,52 +417,18 @@ fn builtin_tags_are_case_sensitive() {
 }
 
 #[test]
-fn sync_tracks_renamed_ui_packages_and_protects_custom_sources() {
-    let root = fixture("sync");
-    package(
-        &root,
-        "kit",
-        "exports='src/index.ts'",
-        "<template><div/></template>",
-    );
-    fs::write(
-        root.join("kit/src/index.ts"),
-        "export { default as Card } from './App.ruvue'",
-    )
-    .unwrap();
-    cli(&root, &["new", "client"], true);
-    let dir = root.join("client");
-    let file = dir.join("src/lib.rs");
-    let stub = fs::read_to_string(&file).unwrap();
-    let manifest = dir.join("Cargo.toml");
-    let original = fs::read_to_string(&manifest).unwrap();
-    fs::write(
-        &manifest,
-        format!("{original}\n[dependencies]\nui-kit={{package='kit',path='../kit'}}\n"),
-    )
-    .unwrap();
-    assert_eq!(cli(&dir, &["sync"], true)["changed"], true);
-    assert!(
-        fs::read_to_string(&file)
-            .unwrap()
-            .contains("use r#ui_kit as _;")
-    );
-    assert_eq!(cli(&dir, &["sync"], true)["changed"], false);
-    let check = Command::new("cargo")
-        .args(["check", "--offline"])
-        .current_dir(&dir)
-        .output()
-        .unwrap();
-    assert!(
-        check.status.success()
-            && !String::from_utf8_lossy(&check.stderr).contains("unused dependency"),
-        "{check:?}"
-    );
-    fs::write(&manifest, original).unwrap();
-    cli(&dir, &["sync"], true);
-    assert_eq!(fs::read_to_string(&file).unwrap(), stub);
-    fs::write(&file, "pub fn keep() {}").unwrap();
-    cli(&dir, &["sync"], false);
-    assert_eq!(fs::read_to_string(&file).unwrap(), "pub fn keep() {}");
+fn portable_starter_uses_one_git_source_for_host_and_target() {
+    let root = fixture("portable");
+    let url = "https://example.org/ui.git";
+    cli(&root, &["new", "reader", "--git", url], true);
+    let manifest: toml::Value =
+        toml::from_str(&fs::read_to_string(root.join("reader/Cargo.toml")).unwrap()).unwrap();
+    for (table, name) in [
+        ("dependencies", "ruvue"),
+        ("build-dependencies", "ruvue-build"),
+    ] {
+        assert_eq!(manifest[table][name]["git"].as_str(), Some(url));
+        assert!(manifest[table][name].get("path").is_none());
+    }
     fs::remove_dir_all(root).unwrap();
 }

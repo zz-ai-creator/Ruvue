@@ -2,13 +2,19 @@
 
 English · [Chinese (Simplified)](README.zh-CN.md)
 
-[M8 compiler boundary](docs/m8.md) · [M9 Ruvis integration](docs/m9.md) · [M10 component architecture and adoption](docs/m10.md) · [M11 Cargo source packages](docs/m11.md)
+[M8 compiler boundary](docs/m8.md) · [M9 Ruvis integration](docs/m9.md) · [M10 component architecture and adoption](docs/m10.md) · [M11 Cargo source packages](docs/m11.md) · [M12 Cargo native builds](docs/m12.md)
 
 [Workspace layout and builds](docs/workspace.md) · [Asynchronous runtime](docs/m6.md)
 
 [Ruvue language and components](docs/language.md) · [CLI](docs/cli.md) · [CSS Lite](docs/css-lite.md) · [Design](docs/design.md)
 
-Ruvis is the only UI backend. Install Rust and check out [Ruvis](https://github.com/zz-ai-creator/Ruvis) alongside Ruvue or point `RUVIS_PATH` to its source directory. Scripted views use QuickJS by default.
+Run the [three-package application](docs/m12.md) with Cargo. Cargo resolves Ruvis and the default QuickJS engine.
+
+```sh
+cargo run --locked --manifest-path examples/source-packages/Cargo.toml -p sample-reader
+```
+
+The optional CLI supports standalone files. Its preview host still needs a sibling Ruvis checkout or `RUVIS_PATH`.
 
 ```sh
 cargo run --locked -p ruvue-cli --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.ruvue

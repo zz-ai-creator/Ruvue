@@ -2,6 +2,8 @@
 
 [English](cli.md) · 简体中文
 
+使用 `ruvue new desk --git URL` 从同一个 Git 仓库获取运行时和构建库，避免写入本地路径。提交 Cargo.lock 锁定版本。
+
 使用 [Cargo 源码包](m11.zh-CN.md) 配置项目。使用 `ruvue ir FILE --json` 查看编译结果。
 
 [交互与自动化测试协议](automation.zh-CN.md)

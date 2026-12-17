@@ -1,3 +1,6 @@
+<script setup>
+import { Caption } from "base"
+</script>
 <template>
-  <text>Shared greeting</text>
+  <div><Caption /></div>
 </template>

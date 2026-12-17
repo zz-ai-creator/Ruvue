@@ -4,6 +4,7 @@ use super::*;
 pub struct Options {
     pub command: String,
     pub package: Option<String>,
+    pub git: Option<String>,
     pub workspace: bool,
     pub project: Option<packages::Project>,
     pub engine: String,
@@ -37,6 +38,16 @@ impl Options {
                 "--manifest-path" => opts.manifest = Some(value()?.into()),
                 "--package" | "-p" => opts.package = Some(value()?),
                 "--workspace" => opts.workspace = true,
+                "--git" if command == "new" && opts.git.is_none() => {
+                    let url = value()?;
+                    if url.trim().is_empty()
+                        || url.starts_with('-')
+                        || url.chars().any(char::is_control)
+                    {
+                        return Err("Expected a Cargo Git URL".into());
+                    }
+                    opts.git = Some(url);
+                }
                 "--backend" => opts.backend = value()?,
                 "--engine" => opts.engine = value()?,
                 "--renderer" => {
@@ -131,9 +142,7 @@ impl Options {
         Ok(())
     }
 }
-pub const STUB: &str = "//! Component sources are exported through Cargo metadata.\n";
-
-pub fn create_ruvis(dir: &Path, init: bool) -> Result<Value> {
+pub fn create_ruvis(dir: &Path, init: bool, git: Option<&str>) -> Result<Value> {
     if !init && dir.exists() {
         return Err("Choose a new project directory".into());
     }
@@ -177,12 +186,52 @@ pub fn create_ruvis(dir: &Path, init: bool) -> Result<Value> {
     if entry.is_none() && !dir.join("smoke.json").exists() {
         text.push_str("scenario = \"smoke.json\"\n")
     }
+    let native = !existing
+        && !dir.join("build.rs").exists()
+        && !dir.join("src/main.rs").exists()
+        && !dir.join("src/lib.rs").exists();
+    if native {
+        let root = dynamic::root();
+        for (kind, name) in [
+            ("dependencies", "ruvue"),
+            ("build-dependencies", "ruvue-build"),
+        ] {
+            let (key, source) = if let Some(url) = git {
+                ("git", url.to_owned())
+            } else {
+                let path = root.join("crates").join(name);
+                (
+                    "path",
+                    path.to_str()
+                        .ok_or("Expected UTF-8 toolchain path")?
+                        .replace('\\', "/"),
+                )
+            };
+            let value = toml::Value::String(source);
+            text.push_str(&format!("\n[{kind}]\n{name} = {{ {key} = {value} }}\n"));
+        }
+    }
     let data: toml::Value = toml::from_str(&text)?;
     for d in ["src", "assets"] {
         fs::create_dir_all(dir.join(d))?
     }
-    if data.get("lib").is_none() && !dir.join("src/lib.rs").exists() {
-        fs::write(dir.join("src/lib.rs"), STUB)?;
+    if native {
+        fs::write(
+            dir.join("build.rs"),
+            "fn main() -> Result<(), Box<dyn std::error::Error>> {\n    ruvue_build::compile()\n}\n",
+        )?;
+        fs::write(
+            dir.join("src/main.rs"),
+            "fn main() {\n    ruvue::run!();\n}\n",
+        )?;
+    } else if data.get("lib").is_none()
+        && !dir.join("src/lib.rs").exists()
+        && !dir.join("src/main.rs").exists()
+    {
+        fs::write(
+            dir.join("src/lib.rs"),
+            "//! Component sources are exported through Cargo metadata.\n",
+        )?;
     }
     if !dir.join("LICENSE-Ruvue.txt").exists() {
         builder::notices(dir)?;
