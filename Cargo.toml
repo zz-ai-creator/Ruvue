@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/ruvue-parser",
+    "crates/ruvue-compiler",
+    "crates/ruvue-runtime",
+    "crates/ruvue-quickjs",
+    "apps/cli",
+]
+default-members = ["crates/ruvue-parser", "crates/ruvue-compiler", "apps/cli"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0-alpha.1"
+license = "MIT"
+repository = "https://github.com/zz-ai-creator/Ruvue"
+publish = false
+
+[workspace.dependencies]
+ruvue-parser = { path = "crates/ruvue-parser" }
+ruvue-compiler = { path = "crates/ruvue-compiler" }
+ruvue-runtime = { path = "crates/ruvue-runtime" }
+serde_json = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

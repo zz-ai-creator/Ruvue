@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import Inner from './Panel.ruvue'
+const users = model([
+  { name: 'Ada', online: true },
+  { name: 'Lin', online: false }
+])
+const active = ref(true)
+const size = ref(180)
+function update() {
+  users.value = [{ name: 'Kai', online: true }]
+  active.value = !active.value
+}
+function clear() { users.value = [] }
+</script>
+<template>
+  <Window title="People" class="window">
+    <VerticalLayout class="page">
+      <Inner>
+        <Text class="title" :class="{ accent: active }" :horizontal-alignment="active ? 'left' : 'center'">People</Text>
+        <Rectangle :style="{ width: size + 'px', opacity: active ? 1 : 0.5, clip: true }" height="4px" :background="active ? '#137b76' : '#8c939a'"/>
+        <LineEdit v-if="active" accessible-label="Search" placeholder-text="Search"/>
+        <HorizontalLayout v-for="user in users">
+          <Text>{{ user.name }}</Text>
+          <Text v-if="user.online">Online</Text>
+        </HorizontalLayout>
+      </Inner>
+      <HorizontalLayout>
+        <Button @click="update">Update</Button>
+        <Button @click="clear">Clear</Button>
+      </HorizontalLayout>
+    </VerticalLayout>
+  </Window>
+</template>
+<style scoped>
+.window { width: 420px; height: 320px; }
+.page { padding: 20px; gap: 12px; }
+.title { color: var(--palette-foreground); font-size: 22px; }
+.accent { color: #137b76; }
+</style>

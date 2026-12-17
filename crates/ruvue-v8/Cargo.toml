@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "ruvue-v8"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+ruvue-runtime = { path = "../ruvue-runtime" }
+v8 = "=158.1.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.dev]
+debug = 0
+
+[dev-dependencies]
+ruvue-quickjs = { path = "../ruvue-quickjs" }

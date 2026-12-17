@@ -1,0 +1,14 @@
+<script setup>
+const username = model('')
+const email = model('')
+</script>
+<template>
+  <HorizontalLayout class="row">
+    <LineEdit class="name" v-model="username" />
+    <LineEdit v-model="email" />
+  </HorizontalLayout>
+</template>
+<style scoped>
+.row { gap: 12px; height: 36px; }
+.name { width: 148px; }
+</style>

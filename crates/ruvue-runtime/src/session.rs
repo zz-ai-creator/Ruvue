@@ -1,0 +1,226 @@
+use crate::{Error, Result, ScriptEngine, Value};
+use std::{cell::RefCell, rc::Rc};
+
+#[derive(Debug, Clone, Copy)]
+pub enum Kind {
+    Int,
+    Float,
+    Bool,
+    String,
+}
+impl Kind {
+    pub(crate) fn validate(self, value: &Value) -> Result<()> {
+        match (self, value) {
+            (Self::Int, Value::Number(x)) if *x == (*x as i32) as f64 => Ok(()),
+            (Self::Float, Value::Number(x)) if (*x as f32).is_finite() => Ok(()),
+            (Self::Bool, Value::Bool(_)) | (Self::String, Value::String(_)) => Ok(()),
+            _ => Err(Error::Type(format!(
+                "Expected {}",
+                match self {
+                    Self::Int => "exact int32",
+                    Self::Float => "finite float",
+                    Self::String => "string",
+                    Self::Bool => "boolean",
+                }
+            ))),
+        }
+    }
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
+pub enum Mode {
+    #[default]
+    Idle,
+    Incremental,
+    Batch,
+}
+#[derive(Debug, Default, PartialEq)]
+pub struct Patch {
+    pub mode: Mode,
+    pub entries: Vec<(usize, Value)>,
+    pub packets: usize,
+}
+
+fn index(value: &Value) -> Result<usize> {
+    if let Value::Number(n) = value
+        && *n == (*n as u32) as f64
+    {
+        Ok(*n as usize)
+    } else {
+        Err(Error::Type("Invalid model index".into()))
+    }
+}
+impl Patch {
+    fn receive(&mut self, types: &[Kind], args: &[Value]) -> Result<Value> {
+        let Some((header, body)) = args.split_first() else {
+            return Err(Error::Type("Empty packet".into()));
+        };
+        let invalid = || Error::Type("Malformed model packet".into());
+        if body.is_empty() || body.len() > 128 {
+            return Err(invalid());
+        }
+        let mut push = |i: usize, v: &Value| -> Result<()> {
+            types.get(i).ok_or_else(invalid)?.validate(v)?;
+            self.entries.push((i, v.clone()));
+            Ok(())
+        };
+        if *header == Value::Number(-1.0) {
+            let (pairs, tail) = body.as_chunks::<2>();
+            if !tail.is_empty() {
+                return Err(invalid());
+            }
+            self.mode = Mode::Incremental;
+            for pair in pairs {
+                push(index(&pair[0])?, &pair[1])?
+            }
+        } else {
+            self.mode = Mode::Batch;
+            let start = index(header)?;
+            if start > types.len() || body.len() > types.len() - start {
+                return Err(invalid());
+            }
+            for (j, v) in body.iter().enumerate() {
+                if !matches!(v, Value::Undefined) {
+                    push(start + j, v)?
+                }
+            }
+        }
+        self.packets += 1;
+        Ok(Value::Undefined)
+    }
+}
+
+/// The host owns state between turns. A failed turn closes the session before
+/// any staged write becomes visible, including failures in later packets.
+pub struct Session {
+    engine: Option<Box<dyn ScriptEngine>>,
+    pending: Rc<RefCell<Patch>>,
+    types: &'static [Kind],
+    read: Rc<dyn Fn(usize) -> Result<Value>>,
+    frame: Option<String>,
+    hot: Option<String>,
+    page: Vec<Value>,
+}
+impl Session {
+    pub fn mount(
+        mut engine: Box<dyn ScriptEngine>,
+        source: &str,
+        types: &'static [Kind],
+        read: impl Fn(usize) -> Result<Value> + 'static,
+    ) -> Result<(Self, Patch)> {
+        let pending = Rc::new(RefCell::new(Patch::default()));
+        let out = pending.clone();
+        let read = Rc::new(read);
+        let lazy = read.clone();
+        engine.register(
+            "__rvLoad",
+            Box::new(move |args| {
+                let [key] = args else {
+                    return Err(Error::Type("Expected model index".into()));
+                };
+                let i = index(key)?;
+                let ty = types.get(i).ok_or(Error::Closed)?;
+                let v = lazy(i)?;
+                ty.validate(&v)?;
+                Ok(v)
+            }),
+        )?;
+        engine.register(
+            "__rvSend",
+            Box::new(move |args| {
+                out.try_borrow_mut()
+                    .map_err(|_| Error::Busy)?
+                    .receive(types, args)
+            }),
+        )?;
+        engine.eval(include_str!("reactive.js"))?;
+        engine.call("__rvInit", &[Value::Number(types.len() as f64)])?;
+        engine.eval(source)?;
+        let mut session = Self {
+            engine: Some(engine),
+            pending,
+            types,
+            read,
+            frame: None,
+            hot: None,
+            page: Vec::new(),
+        };
+        session.engine.as_mut().unwrap().jobs()?;
+        let initial = session.finish("")?;
+        Ok((session, initial))
+    }
+    fn finish(&mut self, name: &str) -> Result<Patch> {
+        let engine = self.engine.as_mut().ok_or(Error::Closed)?;
+        let reads = index(&engine.call("__rvFlush", &[])?)?;
+        // Only predict the next invocation of the same handler. Explicit reads
+        // (not writes or repeated getters) decide whether to keep priming.
+        if !name.is_empty() && reads >= 16 && reads * 2 >= self.types.len() {
+            if self.hot.as_deref() != Some(name) {
+                self.hot = Some(name.to_owned());
+            }
+        } else {
+            self.hot = None;
+        }
+        Ok(self.pending.take())
+    }
+    pub fn dispatch(&mut self, name: &str, args: &[Value]) -> Result<Patch> {
+        self.enqueue(name, args)?;
+        self.flush_frame()
+    }
+
+    /// Run the handler and its jobs now. Defer model publication to flush_frame.
+    pub fn enqueue(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        let result = self.turn(name, args);
+        if result.is_err() {
+            self.close()
+        }
+        result
+    }
+
+    pub fn flush_frame(&mut self) -> Result<Patch> {
+        if self.engine.is_none() {
+            return Err(Error::Closed);
+        }
+        let Some(name) = self.frame.take() else {
+            return Ok(Patch::default());
+        };
+        let result = self.finish(&name);
+        if result.is_err() {
+            self.close()
+        }
+        result
+    }
+
+    fn turn(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        let engine = self.engine.as_mut().ok_or(Error::Closed)?;
+        if self.frame.is_some() {
+            engine.call("__rvNext", &[])?;
+        } else {
+            self.frame = Some(name.to_owned());
+        }
+        if self.hot.take().as_deref() == Some(name) {
+            for (page, types) in self.types.chunks(128).enumerate() {
+                self.page.clear();
+                self.page.push(Value::Number(page as f64));
+                for (j, ty) in types.iter().enumerate() {
+                    // Never speculatively copy variable-size data.
+                    if matches!(ty, Kind::String) {
+                        self.page.push(Value::Undefined);
+                    } else {
+                        let v = (self.read)(page * 128 + j)?;
+                        ty.validate(&v)?;
+                        self.page.push(v);
+                    }
+                }
+                engine.call("__rvPrime", &self.page)?;
+            }
+        }
+        engine.call(name, args)?;
+        engine.jobs()
+    }
+    pub fn close(&mut self) {
+        self.frame = None;
+        self.engine = None;
+        self.pending.take();
+    }
+}

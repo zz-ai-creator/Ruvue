@@ -1,0 +1,15 @@
+[
+  {"assertVisible":"Paused"},
+  {"click":"Start or pause"},
+  {"advanceMs":1100},
+  {"assertVisible":"Running"},
+  {"assertVisible":"1 second"},
+  {"click":"Start or pause"},
+  {"assertVisible":"Paused"},
+  {"click":"Reset"},
+  {"assertVisible":"0 seconds"},
+  {"click":"Details"},
+  {"assertVisible":"Close"},
+  {"click":"Close"},
+  {"assertHidden":"Close"}
+]

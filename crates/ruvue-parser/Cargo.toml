@@ -1,0 +1,13 @@
+[package]
+name = "ruvue-parser"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish = ["crates-io"]
+description = "Borrowed single-file component block parser for Ruvue native UI tooling"
+keywords = ["ui", "slint", "sfc", "parser"]
+categories = ["parser-implementations", "gui"]
+license.workspace = true
+
+[lints]
+workspace = true

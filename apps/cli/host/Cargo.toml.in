@@ -1,0 +1,20 @@
+[workspace]
+
+[package]
+name = "ruvue-app"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[[bin]]
+name = "ruvue-app"
+path = "main.rs"
+
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[profile.dev]
+debug = 0

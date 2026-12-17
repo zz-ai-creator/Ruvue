@@ -1,0 +1,25 @@
+// Generated desktop programs have one root per event loop.
+thread_local!{static ROOT:RefCell<std::rc::Weak<Mount>>=RefCell::default();}
+fn wake(){
+    let _=slint::invoke_from_event_loop(||ROOT.with(|root|{
+        let Some(m)=root.borrow().upgrade() else{return};
+        if m.fault.borrow().is_some(){return}
+        m.deadline.stop();
+        let weak=Rc::downgrade(&m);
+        m.fallback.start(slint::TimerMode::SingleShot,Duration::from_millis(32),move||{
+            if let Some(m)=weak.upgrade() && let Err(e)=m.commit(){m.fail(e)}
+        });
+        if let Some(app)=m.app.upgrade(){app.window().request_redraw()}
+    }));
+}
+fn schedule(app:&App,mount:&Rc<Mount>){
+    use slint::winit_030::{EventResult,WinitWindowAccessor,winit::event::WindowEvent};
+    ROOT.with(|r|{r.replace(Rc::downgrade(mount));});
+    let weak=Rc::downgrade(mount);
+    app.window().on_winit_window_event(move|_,event|{
+        if matches!(event,WindowEvent::RedrawRequested) && let Some(m)=weak.upgrade()
+            && m.fallback.running() && let Err(e)=m.commit(){m.fail(e)}
+        EventResult::Propagate
+    });
+    if let Err(e)=mount.dispatch(){mount.fail(e)}
+}

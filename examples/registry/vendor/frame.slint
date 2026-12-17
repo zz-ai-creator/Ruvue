@@ -1,0 +1,16 @@
+// Standalone Slint library.
+export enum Density { compact, relaxed }
+component FrameBase inherits Rectangle {
+    in property <Density> density: relaxed;
+    in property <length> inset: density == Density.compact ? 12px : 20px;
+    out property <length> usable-width: self.width - 2 * inset;
+    private property <int> internal-counter;
+    callback resized(length);
+}
+export component StackFrame inherits FrameBase {
+    VerticalLayout {
+        padding: root.inset;
+        spacing: root.density == Density.compact ? 8px : 16px;
+        @children
+    }
+}

@@ -1,0 +1,11 @@
+<template>
+  <Window width="400px" height="180px" title="Component registry">
+    <Kit.Panel density="relaxed" inset="16px">
+      <VerticalLayout>
+        <Text>Project name</Text>
+        <LineEdit text="Hello Ruvue" />
+        <Switch>Autosave</Switch>
+      </VerticalLayout>
+    </Kit.Panel>
+  </Window>
+</template>

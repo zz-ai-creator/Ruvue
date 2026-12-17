@@ -1,0 +1,6 @@
+target/
+.private/
+__pycache__/
+*.pyc
+.env
+.env.*

@@ -1,0 +1,42 @@
+import { Button, Palette } from "std-widgets.slint";
+export component Reference inherits Window {
+    in property <bool> shown: true;
+    min-width: 220px;
+    min-height: 320px;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    VerticalLayout {
+        Rectangle {
+            height: 80px;
+            background: #123456;
+            GridLayout {
+                padding: 6px;
+                Text { text: "Span"; row: 0; col: 0; rowspan: 2; min-width: 60px; }
+                Text { text: "A"; row: 0; col: 1; }
+                Text { text: "B"; row: 1; col: 1; }
+            }
+        }
+        FlexboxLayout {
+            height: 120px;
+            flex-direction: row-reverse;
+            flex-wrap: wrap-reverse;
+            Button { text: "First"; width: 100px; }
+            Button { text: "Second"; width: 100px; }
+            Button { text: "Third"; width: 100px; }
+        }
+        Text { text: "中文换行测试中文换行测试中文换行测试中文换行测试"; wrap: char-wrap; height: 44px; }
+        Text { text: "中文省略测试中文省略测试中文省略测试中文省略测试"; overflow: elide; height: 24px; }
+        Rectangle {
+            height: 12px;
+            background: #ffffff;
+            Rectangle {
+                width: 16px;
+                height: 12px;
+                x: 0px;
+                visible: root.shown;
+                clip: root.shown;
+                opacity: root.shown ? 0.5 : 1;
+                Rectangle { width: 32px; height: 12px; x: 0px; background: #ff0000; }
+            }
+        }
+    }
+}

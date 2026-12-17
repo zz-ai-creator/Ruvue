@@ -1,0 +1,198 @@
+use ruvue_runtime::{Error, Scalar, ScriptEngine, Value};
+pub fn contract(mut e: Box<dyn ScriptEngine>) {
+    for v in [
+        Value::Undefined,
+        Value::Null,
+        true.encode(),
+        42.encode(),
+        "Hello 🌐".to_string().encode(),
+    ] {
+        e.set("item", v.clone()).unwrap();
+        assert_eq!(e.get("item").unwrap(), v);
+    }
+    e.register(
+        "first",
+        Box::new(|a| a.first().cloned().ok_or(Error::Closed)),
+    )
+    .unwrap();
+    e.eval("function echo(x) { return first(x,42) }").unwrap();
+    assert_eq!(e.call("echo", &[3.encode()]).unwrap(), 3.encode());
+    assert!(e.call("missing", &[]).is_err());
+    assert!(e.eval("first()").is_err());
+    assert!(e.eval("({})").is_err());
+    assert!(
+        e.eval("throw Error('broken')")
+            .unwrap_err()
+            .to_string()
+            .contains("broken")
+    );
+    assert_eq!(e.eval("1+2").unwrap(), 3.encode());
+}
+use ruvue_runtime::{Kind, Mode, Session};
+use std::{cell::Cell, rc::Rc};
+
+pub fn reactive(e: Box<dyn ScriptEngine>) {
+    let src = r#"
+      const fields=Array.from({length:256},(_,i)=>__rvRef(i));
+      const x=fields[0];
+      let turns=0;
+      x.value=8;
+      function update(arg){
+        const a=x.value;
+        x.value=x.value+arg;
+        turns++;
+        Promise.resolve().then(()=>{x.value+=turns});
+      }
+      function revert(){let old=x.value;x.value++;x.value=old}
+      function many(n){for(let i=0;i<n;i++)fields[i].value=i+1}
+      function fail(){many(256);fields[255].value=0.5}
+    "#;
+    let incoming = Rc::new(Cell::new(5));
+    let calls = Rc::new(Cell::new(0));
+    let (mut session, init) = Session::mount(e, src, &[Kind::Int; 256], {
+        let incoming = incoming.clone();
+        let calls = calls.clone();
+        move |id| {
+            assert_eq!(id, 0);
+            calls.set(calls.get() + 1);
+            Ok(incoming.get().encode())
+        }
+    })
+    .unwrap();
+    assert_eq!(init.entries, [(0, 8.encode())]);
+    assert_eq!(calls.get(), 0);
+    for (value, expected) in [(5, 8), (4, 8)] {
+        incoming.set(value);
+        let patch = session.dispatch("update", &[2.encode()]).unwrap();
+        assert_eq!(patch.mode, Mode::Incremental);
+        assert_eq!(patch.entries, [(0, expected.encode())]);
+    }
+    assert_eq!(calls.get(), 2);
+    assert_eq!(session.dispatch("revert", &[]).unwrap().mode, Mode::Idle);
+    for (n, mode, packets) in [
+        (0, Mode::Idle, 0),
+        (1, Mode::Incremental, 1),
+        (64, Mode::Incremental, 1),
+        (65, Mode::Incremental, 2),
+        (127, Mode::Incremental, 2),
+        (128, Mode::Batch, 2),
+        (129, Mode::Batch, 2),
+        (256, Mode::Batch, 2),
+        (3, Mode::Incremental, 1),
+    ] {
+        let patch = session.dispatch("many", &[n.encode()]).unwrap();
+        assert_eq!(patch.mode, mode);
+        assert_eq!(patch.packets, packets);
+        assert_eq!(
+            patch.entries,
+            (0..n)
+                .map(|i| (i as usize, (i + 1).encode()))
+                .collect::<Vec<_>>()
+        );
+    }
+    assert_eq!(calls.get(), 3);
+    let err = session.dispatch("fail", &[]).unwrap_err();
+    assert!(err.to_string().contains("int32"), "{err:?}");
+    assert_eq!(session.dispatch("update", &[]), Err(Error::Closed));
+}
+pub fn scalars(e: Box<dyn ScriptEngine>) {
+    let source = r#"const values=Array.from({length:4},(_,i)=>__rvRef(i));
+    function set(){values[1].value=true;values[2].value=1.25;values[3].value="hello 🌐"}
+    function bad(){values[0].value=undefined}"#;
+    let (mut s, _) = Session::mount(
+        e,
+        source,
+        &[Kind::Int, Kind::Bool, Kind::Float, Kind::String],
+        |_| panic!("blind writes should never read"),
+    )
+    .unwrap();
+    let patch = s.dispatch("set", &[]).unwrap();
+    assert_eq!(patch.mode, Mode::Batch);
+    assert_eq!(
+        patch.entries,
+        [
+            (1, true.encode()),
+            (2, 1.25f32.encode()),
+            (3, "hello 🌐".to_string().encode())
+        ]
+    );
+    assert!(s.dispatch("bad", &[]).is_err());
+    s.close();
+}
+
+pub fn predictive_reads(e: Box<dyn ScriptEngine>) {
+    let source = r#"
+      const a=Array.from({length: 257},(_,i)=>__rvRef(i));
+      function sum(n) {
+        let result=0;
+        for(let i=0;i<n;i++) result+=a[i].value;
+        a[0].value=result+1;
+      }
+      function cold(){sum(1)}
+    "#;
+    let calls = Rc::new(Cell::new(0));
+    let version = Rc::new(Cell::new(1));
+    const KINDS: [Kind; 257] = {
+        let mut types = [Kind::Int; 257];
+        types[256] = Kind::String;
+        types
+    };
+    let (mut s, _) = Session::mount(e, source, &KINDS, {
+        let calls = calls.clone();
+        let version = version.clone();
+        move |i| {
+            assert!(i < 256);
+            calls.set(calls.get() + 1);
+            Ok(version.get().encode())
+        }
+    })
+    .unwrap();
+    for (event, n, expected_reads) in [
+        ("sum", 200, 200),
+        ("sum", 256, 256),
+        ("cold", 1, 1),
+        ("sum", 256, 256),
+        ("sum", 1, 256),
+        ("sum", 1, 1),
+    ] {
+        let current = version.get();
+        let patch = s.dispatch(event, &[n.encode()]).unwrap();
+        assert_eq!(patch.entries, [(0, (current * n + 1).encode())]);
+        assert_eq!(calls.replace(0), expected_reads);
+        version.set(current + 1);
+    }
+}
+
+pub fn frame(e: Box<dyn ScriptEngine>) {
+    let input = Rc::new(Cell::new(2));
+    let host = input.clone();
+    let (mut s, _) = Session::mount(
+        e,
+        r#"
+ const a=__rvRef(0),b=__rvRef(1);
+ function add(){a.value+=b.value}
+ function later(){Promise.resolve().then(()=>a.value++)}
+ function reset(){a.value=0}
+ function fail(){throw Error("abort")}
+ "#,
+        &[Kind::Int, Kind::Int],
+        move |i| Ok(if i == 0 { 0 } else { host.get() }.encode()),
+    )
+    .unwrap();
+    s.enqueue("add", &[]).unwrap();
+    input.set(3);
+    s.enqueue("later", &[]).unwrap();
+    s.enqueue("add", &[]).unwrap();
+    let p = s.flush_frame().unwrap();
+    assert_eq!(p.entries, [(0, 6.encode())]);
+    assert_eq!(p.packets, 1);
+    assert_eq!(s.flush_frame().unwrap().mode, Mode::Idle);
+    for _ in 0..128 {
+        s.enqueue("add", &[]).unwrap()
+    }
+    s.enqueue("reset", &[]).unwrap();
+    assert_eq!(s.flush_frame().unwrap().mode, Mode::Idle);
+    s.enqueue("add", &[]).unwrap();
+    assert!(s.enqueue("fail", &[]).is_err());
+    assert!(matches!(s.flush_frame(), Err(Error::Closed)));
+}

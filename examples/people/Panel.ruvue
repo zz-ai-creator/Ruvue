@@ -1,0 +1,4 @@
+<script setup>
+import Inner from './Frame.ruvue'
+</script>
+<template><Inner><slot/></Inner></template>

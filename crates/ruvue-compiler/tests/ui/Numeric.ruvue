@@ -1,0 +1,16 @@
+<script setup>
+const doubled = computed(() => (count.value + 1) * 2)
+const ok = computed(() => count.value > 0 && doubled.value >= 33554436)
+const min = ref<int>(-2147483648)
+const max = ref<int>(2147483647)
+const count = ref(16777217)
+const weight = ref(600)
+const ratio = ref(0.5)
+const half = computed(() => count.value / 2)
+function increment() { count.value++ }
+</script>
+<template><Window title="Ruvue numeric check" width="360px" height="280px"><VerticalLayout>
+<Text :font-weight="weight">{{ count }}</Text><Text>{{ doubled }}</Text><Text>{{ ok }}</Text><Text>{{ half }}</Text>
+<Slider :value="ratio"/><Button @click="increment">+1</Button>
+<Text>{{ min }}</Text><Text>{{ max }}</Text>
+</VerticalLayout></Window></template>

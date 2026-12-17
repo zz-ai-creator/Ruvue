@@ -1,0 +1,30 @@
+<script setup lang="ts">
+const title = ref('Ruvue')
+const copies = ref(2)
+const confirmed = event<string>()
+const submitted = event<[string, int]>()
+function submit() {
+  submitted(title.value, copies.value)
+}
+</script>
+<template>
+  <HorizontalLayout class="row">
+    <VerticalLayout class="field">
+      <Text>Name</Text>
+      <LineEdit v-model="title" @accepted="confirmed" />
+    </VerticalLayout>
+    <VerticalLayout class="field amount">
+      <Text>Copies</Text>
+      <SpinBox minimum="1" maximum="99" v-model="copies" />
+    </VerticalLayout>
+    <VerticalLayout class="button">
+      <Button primary="true" @click="submit">Submit</Button>
+    </VerticalLayout>
+  </HorizontalLayout>
+</template>
+<style scoped>
+.row { gap: 12px; height: 66px; }
+.field { gap: 6px; }
+.amount { width: 128px; }
+.button { width: 90px; padding-top: 28px; }
+</style>

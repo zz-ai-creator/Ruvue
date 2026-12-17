@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import Draft from './Draft.ruvue'
+const name = ref('No submission yet')
+const amount = ref(0)
+const total = ref(0)
+const preview = ref('Press Enter in the name field or click Submit')
+function show(text: string) {
+  preview.value = 'Confirmed · ' + text
+}
+function save(label: string, quantity: int) {
+  name.value = label
+  amount.value = quantity
+  total.value++
+}
+</script>
+<template>
+  <Window title="Ruvue · Event forwarding" default-font-family="Segoe UI" class="app">
+    <VerticalLayout class="page">
+      <Text class="accent">RUVUE    /    EVENTS</Text>
+      <Text class="title">Print preset</Text>
+      <Draft @confirmed="show" @submitted="save" />
+      <Text overflow="elide" class="note">{{ preview }}</Text>
+      <Rectangle class="panel">
+        <VerticalLayout class="summary">
+          <Text class="accent">Latest submission</Text>
+          <HorizontalLayout>
+            <Text vertical-alignment="center" overflow="elide" class="name">{{ name }}</Text>
+            <Text vertical-alignment="center">Copies</Text>
+            <Text vertical-alignment="center" class="value">{{ amount }}</Text>
+            <Text vertical-alignment="center">Submissions</Text>
+            <Text vertical-alignment="center" class="value">{{ total }}</Text>
+          </HorizontalLayout>
+        </VerticalLayout>
+      </Rectangle>
+    </VerticalLayout>
+  </Window>
+</template>
+<style scoped>
+.app { width: 570px; height: 346px; background: var(--palette-background); }
+.page { padding: 26px 32px; gap: 10px; }
+.accent { font-size: 13px; font-weight: 700; color: var(--palette-accent-background); height: 20px; }
+.title { font-size: 28px; font-weight: 700; height: 42px; }
+.note { font-size: 13px; height: 28px; }
+.panel { background: var(--palette-control-background); border-radius: 12px; height: 90px; }
+.summary { padding: 14px 18px; gap: 6px; }
+.name { horizontal-stretch: 1; font-size: 17px; font-weight: 600; }
+.value { width: 46px; text-align: center; font-weight: 600; }
+</style>

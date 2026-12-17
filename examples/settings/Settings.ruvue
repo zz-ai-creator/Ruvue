@@ -1,0 +1,69 @@
+<script setup>
+import Section from './components/Section.ruvue'
+import OptionRow from './components/OptionRow.ruvue'
+import Profile from './components/Profile.ruvue'
+const username = ref('Alex')
+const email = ref('lin@example.com')
+const autosave = ref(true)
+const formatCode = ref(false)
+const notify = ref(true)
+const dirty = computed(() => username.value !== 'Alex' || email.value !== 'lin@example.com' || !autosave.value || formatCode.value || !notify.value)
+const status = computed(() => dirty.value ? 'Unsaved changes' : 'Default settings')
+const channels = ref(['Success', 'Failure', 'Canceled'])
+const last = ref('')
+function remember(name: string) {
+  last.value = 'Last change · ' + name
+}
+function reset() {
+  last.value = ''
+  username.value = 'Alex'
+  email.value = 'lin@example.com'
+  autosave.value = true
+  formatCode.value = false
+  notify.value = true
+}
+</script>
+<template>
+  <Window title="Ruvue · Workspace settings" default-font-family="Segoe UI" class="window">
+    <VerticalLayout class="page">
+      <Text class="label">RUVUE    /    STUDIO</Text>
+      <Text class="title">Workspace settings</Text>
+      <Section heading="Profile">
+        <Profile v-model:username="username" v-model:email="email" />
+      </Section>
+      <Section heading="Editor">
+        <OptionRow caption="Autosave" note="Save when switching windows" @changed="remember" v-model:enabled="autosave" />
+        <OptionRow caption="Format on save" note="Use the project's formatting rules" @changed="remember" v-model:enabled="formatCode" />
+      </Section>
+      <Section heading="Notifications">
+        <OptionRow caption="Build alerts" note="Show a notification when a build ends" @changed="remember" v-model:enabled="notify" />
+        <HorizontalLayout class="channels">
+          <Text v-if="notify" class="hint">Notify on</Text>
+          <HorizontalLayout v-if="notify" class="items">
+            <Text v-for="channel in channels" class="hint">{{ channel }}</Text>
+          </HorizontalLayout>
+          <Text v-if="!notify" class="hint">Build alerts paused</Text>
+        </HorizontalLayout>
+      </Section>
+      <HorizontalLayout class="actions">
+        <Text class="status" :class="dirty ? 'changed' : 'normal'">{{ status }}</Text>
+        <Text :style="{ color: dirty ? 'var(--palette-accent-background)' : 'var(--palette-foreground)' }">{{ last }}</Text>
+        <Button class="reset" :enabled="dirty" @click="reset">Reset</Button>
+      </HorizontalLayout>
+    </VerticalLayout>
+  </Window>
+</template>
+<style scoped>
+.window { width: 620px; height: 640px; background: var(--palette-background); }
+.page { padding: 28px 36px; gap: 14px; }
+.label { font-size: 12px; font-weight: 700; color: var(--palette-accent-background); height: 16px; }
+.title { font-size: 28px; font-weight: 700; height: 40px; }
+.actions { height: 36px; gap: 16px; }
+.channels { height: 22px; gap: 20px; }
+.items { gap: 14px; }
+.hint { font-size: 13px; }
+.reset { width: 102px; }
+.status { width: 155px; font-size: 14px; }
+.changed { font-weight: 700; color: var(--palette-accent-background); }
+.normal { font-weight: 400; color: var(--palette-foreground); }
+</style>

@@ -1,0 +1,12 @@
+<script setup>
+const accepted = output(false)
+function accept() { accepted.value = true }
+function cancel() { accepted.value = false }
+</script>
+<template>
+    <Dialog title="Reset timer">
+        <Text v-tr-text="Clear elapsed time?"/>
+        <StandardButton kind="ok" @clicked="accept"/>
+        <StandardButton kind="cancel" @clicked="cancel"/>
+    </Dialog>
+</template>

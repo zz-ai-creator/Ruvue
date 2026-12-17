@@ -1,0 +1,10 @@
+<script setup lang="ts">
+defineProps<{ title: string }>()
+const result = output('No snapshot yet')
+function capture() {
+  result.value = 'Last snapshot · ' + title.value
+}
+</script>
+<template>
+  <Button @click="capture">Capture name</Button>
+</template>

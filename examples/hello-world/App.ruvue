@@ -1,0 +1,28 @@
+<template>
+  <Window title="Ruvue · Hello World" class="window" default-font-family="Segoe UI">
+    <VerticalLayout class="page">
+      <Text class="eyebrow">RUVUE   /   SLINT</Text>
+      <Text class="title">Hello, Ruvue!</Text>
+      <Text class="note">Edit the project name or try the controls below.</Text>
+      <VerticalLayout class="fields">
+        <Text class="label">Project name</Text>
+        <LineEdit text="Hello Ruvue" placeholder-text="Enter a project name" />
+      </VerticalLayout>
+      <HorizontalLayout class="actions">
+        <CheckBox checked="true">Enable preview</CheckBox>
+        <Switch>Autosave</Switch>
+      </HorizontalLayout>
+    </VerticalLayout>
+  </Window>
+</template>
+
+<style scoped>
+.window { width: 460px; height: 320px; }
+.page { padding: 32px; gap: 10px; }
+.eyebrow { font-weight: 700; font-size: 13px; color: #3276cf; height: 20px; }
+.title { font-weight: 700; font-size: 32px; height: 48px; }
+.note { font-size: 14px; height: 24px; }
+.fields { padding-top: 12px; gap: 6px; height: 84px; }
+.label { font-weight: 600; height: 24px; }
+.actions { gap: 28px; height: 40px; }
+</style>

@@ -1,0 +1,18 @@
+<script setup>
+import Description from './Description.ruvue'
+defineProps({ caption: String, note: String })
+const enabled = model(false)
+const changed = event<string>()
+function report() {
+  changed(caption.value)
+}
+</script>
+<template>
+  <HorizontalLayout class="row">
+    <Description :title="caption" :detail="note" />
+    <Switch v-model="enabled" @toggled="report" />
+  </HorizontalLayout>
+</template>
+<style scoped>
+.row { height: 50px; gap: 14px; }
+</style>

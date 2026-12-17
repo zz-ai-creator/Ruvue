@@ -1,0 +1,36 @@
+<script setup>
+const shown = model(true)
+const count = output(0)
+function increment() { count.value++ }
+</script>
+<template>
+  <Window class="screen">
+    <VerticalLayout>
+      <div class="grid">
+        <Text class="span">Span</Text>
+        <Text class="first">A</Text>
+        <Text class="second">B</Text>
+      </div>
+      <div class="flow">
+        <Button width="100px" @click="increment">First</Button>
+        <Button width="100px">Second</Button>
+        <Button width="100px">Third</Button>
+      </div>
+      <Text wrap="char-wrap" height="44px">中文换行测试中文换行测试中文换行测试中文换行测试</Text>
+      <Text overflow="elide" height="24px">中文省略测试中文省略测试中文省略测试中文省略测试</Text>
+      <Rectangle height="12px" background="#ffffff">
+        <Rectangle width="16px" height="12px" x="0px" :style="{ visible: shown, clip: shown, opacity: shown ? 0.5 : 1 }">
+          <Rectangle width="32px" height="12px" x="0px" background="#ff0000"/>
+        </Rectangle>
+      </Rectangle>
+    </VerticalLayout>
+  </Window>
+</template>
+<style scoped>
+.screen { min-width: 220px; min-height: 320px; color-scheme: dark; }
+.grid { display: grid; height: 80px; background: #123456; padding: 6px; }
+.span { grid-row: 1 / span 2; grid-column: 1; min-width: 60px; }
+.first { grid-row: 1; grid-column: 2; }
+.second { grid-row: 2; grid-column: 2; }
+.flow { display: flex; flex-wrap: wrap-reverse; flex-direction: row-reverse; height: 120px; }
+</style>

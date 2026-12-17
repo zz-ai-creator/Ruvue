@@ -1,0 +1,16 @@
+<script setup lang="ts">
+defineProps<{ heading: string }>()
+</script>
+<template>
+  <Rectangle class="card">
+    <VerticalLayout class="body">
+      <Text class="title">{{ heading }}</Text>
+      <slot />
+    </VerticalLayout>
+  </Rectangle>
+</template>
+<style scoped>
+.card { background: var(--palette-control-background); border-radius: 12px; }
+.body { padding: 16px 20px; gap: 10px; }
+.title { font-size: 13px; font-weight: 600; color: var(--palette-accent-background); height: 20px; }
+</style>

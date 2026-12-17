@@ -1,0 +1,23 @@
+// Minimal parser fixtures, not UI implementations.
+export enum Appearance { primary, secondary }
+export enum Weight { regular, semibold }
+export enum Align { start, end }
+export component SampleText {
+    in property <string> text;
+    in property <string> lang;
+    in property <bool> multiline;
+    in property <int> size;
+    in property <Weight> weight;
+    in property <color> color;
+    in property <Align> align;
+    out property <length> line-height: 20px;
+}
+export component SampleBadge inherits Rectangle {
+    in property <string> text;
+    in property <string> tone;
+    in property <string> appearance;
+}
+export component SampleAction inherits Rectangle {
+    in property <string> label;
+    in property <Appearance> appearance;
+}

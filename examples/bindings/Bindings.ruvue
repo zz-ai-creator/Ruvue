@@ -1,0 +1,57 @@
+<script setup>
+import Snapshot from './Snapshot.ruvue'
+const title = ref('Ruvue')
+const level = ref(40.0)
+const copies = ref(2)
+function reset() {
+  title.value = 'Ruvue'
+  level.value = 40.0
+  copies.value = 2
+}
+</script>
+
+<template>
+  <Window title="Ruvue · Property bindings" default-font-family="Segoe UI" class="window">
+    <VerticalLayout class="page">
+      <Text class="label">RUVUE    /    BINDINGS</Text>
+      <Text class="title">Preview settings</Text>
+      <Text vertical-alignment="center">Name · Edit either field</Text>
+      <HorizontalLayout class="row">
+        <Rectangle class="field">
+          <HorizontalLayout class="inset">
+            <TextInput vertical-alignment="center" single-line="true" v-model:text="title" />
+          </HorizontalLayout>
+        </Rectangle>
+        <LineEdit v-model="title" />
+      </HorizontalLayout>
+      <HorizontalLayout class="row">
+        <Text vertical-alignment="center" class="caption">Level</Text>
+        <Slider minimum="0" maximum="100" step="1" v-model:value="level" />
+        <Text vertical-alignment="center" class="value">{{ level }}</Text>
+      </HorizontalLayout>
+      <HorizontalLayout class="row">
+        <Text vertical-alignment="center" class="caption">Copies</Text>
+        <SpinBox minimum="1" maximum="9" v-model:value="copies" />
+        <Text vertical-alignment="center" class="value">{{ copies }}</Text>
+      </HorizontalLayout>
+      <HorizontalLayout class="row">
+        <Snapshot ref="snapshot" :title="title" />
+        <Button @click="reset">Reset</Button>
+      </HorizontalLayout>
+      <Text class="summary">{{ snapshot.result }}</Text>
+    </VerticalLayout>
+  </Window>
+</template>
+
+<style scoped>
+.window { width: 510px; height: 448px; background: var(--palette-background); }
+.page { padding: 26px 32px; gap: 12px; }
+.label { color: var(--palette-accent-background); font-size: 12px; font-weight: 700; height: 18px; }
+.title { font-size: 27px; font-weight: 700; height: 40px; }
+.row { height: 38px; gap: 16px; }
+.field { width: 210px; background: var(--palette-control-background); border-color: var(--palette-border); border-width: 1px; border-radius: 5px; }
+.inset { padding: 0 10px; }
+.caption { width: 54px; }
+.value { width: 64px; text-align: end; }
+.summary { color: var(--palette-accent-background); font-size: 15px; }
+</style>

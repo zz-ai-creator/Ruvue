@@ -1,0 +1,13 @@
+<script setup lang="ts">
+const props = defineProps<{ title: string; detail: string }>()
+</script>
+<template>
+  <VerticalLayout>
+    <Text class="title">{{ props.title }}</Text>
+    <Text class="detail">{{ props.detail }}</Text>
+  </VerticalLayout>
+</template>
+<style scoped>
+.title { font-size: 16px; font-weight: 600; }
+.detail { font-size: 13px; }
+</style>
