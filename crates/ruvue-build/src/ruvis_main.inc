@@ -9,8 +9,8 @@ fn main() {
     };
     let size = (dim("--width", SIZE.0), dim("--height", SIZE.1));
     #[cfg(feature = "script")]
-    run_desktop(size, move |_, _, wake, _| {
-        if smoke {
+    run_desktop(size, move |_, _, wake, view| {
+        if smoke && !view.live.images.pending() {
             wake.close();
         }
     });

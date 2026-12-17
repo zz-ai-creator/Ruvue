@@ -135,6 +135,17 @@ impl Preview {
         data
     }
     fn flush(&mut self) -> Check<()> {
+        for _ in 0..64 {
+            self.flush_state()?;
+            if !self.live.images.pending(){return self.paint_frame();}
+            let events=self.live.images.pump(&mut self.scene,true)?;
+            if events.is_empty(){return self.paint_frame();}
+            #[cfg(feature="script")]
+            self.bridge.image_events(events).map_err(|e|e.to_string())?;
+        }
+        Err("Image events did not settle".into())
+    }
+    fn flush_state(&mut self) -> Check<()> {
         let start = self.trace.as_ref().map(|_| std::time::Instant::now());
         #[cfg(feature = "script")]
         let dirty = {
@@ -166,7 +177,7 @@ impl Preview {
             if let Some(t) = &mut self.trace { t.syncs += 1; }
         }
         if let (Some(t), Some(start)) = (&mut self.trace, start) { t.sync += start.elapsed(); }
-        self.paint_frame()
+        Ok(())
     }
     fn paint_frame(&mut self) -> Check<()> {
         let start = self.trace.as_ref().map(|_| std::time::Instant::now());

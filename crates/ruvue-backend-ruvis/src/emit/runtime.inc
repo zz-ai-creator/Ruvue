@@ -232,7 +232,9 @@ impl Navigation {
         true
     }
 }
+type ImageEvent = (&'static str, String, Option<String>);
 struct Template {
+    image: Option<ImageSpec>,
     expanded: Option<(bool, &'static str)>,
     controls: Option<(bool, &'static str)>,
     aria_disabled: Option<(bool, &'static str)>,
@@ -376,6 +378,7 @@ impl Interaction {
     }
 }
 struct Live {
+    images: Images,
     interaction: Option<Interaction>,
     profile: Option<SyncProfile>,
     editors: Vec<Key>,
@@ -477,6 +480,7 @@ impl Live {
 
     fn new() -> Self {
         Self {
+            images: Default::default(),
             interaction: None,
             profile: None,
             editors: vec![],
@@ -552,7 +556,7 @@ impl Live {
                         .map(read)
                         .transpose()?
                         .or_else(|| t.label.map(str::to_owned));
-                    if label.as_ref().is_some_and(|s| s.trim().is_empty()) {
+                    if t.image.is_none() && label.as_ref().is_some_and(|s| s.trim().is_empty()) {
                         return Err("Expected a nonempty accessible label".into());
                     }
                     let mut inline = Vec::new();
@@ -772,6 +776,7 @@ impl Live {
         if focus != scene.focused() && self.needs_refresh(scene, model) {
             self.sync_view(scene, model)?;
         }
+        // @image_sync
         Ok(())
     }
 

@@ -186,6 +186,14 @@ impl Bridge {
         }
         Ok(())
     }
+    fn image_events(&mut self, events: Vec<ImageEvent>) -> ScriptResult<()> {
+        for (name,key,version) in events {
+            let args=if let Some(version)=version{vec![Value::String(key),Value::String(version)]}
+                else if key.is_empty(){vec![]}else{vec![Value::String(key)]};
+            self.session.worker.push(handler(name),args,Policy::Ordered)?;
+        }
+        Ok(())
+    }
     fn input(&mut self, live: &Live, h: Handle) -> ScriptResult<bool> {
         let mut call = None;
         if !live.dispatch(&mut self.model, h, |_, event, key| {

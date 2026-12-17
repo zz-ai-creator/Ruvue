@@ -226,6 +226,29 @@ impl Project {
         };
         view(&pkg.root, &file)
     }
+    pub fn image_resolver(&self) -> ruvue_backend_ruvis::ImageResolver {
+        let project = self.clone();
+        Arc::new(move |file| {
+            let path = file.canonicalize().map_err(|e| e.to_string())?;
+            let id = project
+                .reachable()
+                .into_iter()
+                .filter(|id| path.starts_with(&project.packages[*id].root))
+                .max_by_key(|id| project.packages[*id].root.components().count())
+                .ok_or("Image outside package")?;
+            let p = &project.packages[id];
+            Ok(ruvue_backend_ruvis::ImageScope {
+                root: p.root.clone(),
+                assets: p.root.join(&p.config.assets.root),
+                namespace: if id == project.id {
+                    String::new()
+                } else {
+                    format!("{}@{}/", p.name, p.version)
+                },
+                mode: p.config.assets.mode.clone(),
+            })
+        })
+    }
     pub fn resolver(&self) -> ruvue_backend_ruvis::ImportResolver {
         let project = self.clone();
         Arc::new(move |p, s| project.resolve(p, s).map_err(|e| e.to_string()))

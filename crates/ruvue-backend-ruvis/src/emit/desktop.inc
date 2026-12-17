@@ -43,6 +43,10 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     if view.live.needs_refresh(scene, &view.bridge.model) {
         view.sync(scene);
     }
+    match view.live.images.pump(scene,false) {
+        Ok(events)=>if let Err(e)=view.bridge.image_events(events){view.fail(e);},
+        Err(e)=>view.fail(e),
+    }
     let schedule = view.bridge.timers.clone();
     view.clocks.retain(|i, clock| {
         if schedule.contains_key(i) {
@@ -149,6 +153,10 @@ fn run_desktop_with(
         clocks: BTreeMap::new(),
         failure: None,
     }));
+    let endpoint=wake.clone();
+    state.borrow_mut().live.images.wake(move || {
+        if let Some(w)=endpoint.get(){w.update(Vec::new);}
+    });
     arm(&mut scene, state.clone());
     let input = state.clone();
     let presented = state.clone();
@@ -175,7 +183,7 @@ fn run_desktop_with(
     let presented_frame = move |s: &Scene, stats: &ui::Stats, w: &desktop::Wake| {
         #[cfg(feature = "gles")]
         require_hardware(stats);
-        wake.get_or_init(|| w.clone());
+        if wake.get().is_none() && wake.set(w.clone()).is_ok() && presented.borrow().live.images.pending(){w.update(Vec::new);}
         let view = presented.borrow();
         if view.failure.is_some() {
             w.close();

@@ -277,6 +277,9 @@ pub struct UiNode {
     pub root: bool,
     #[serde(skip)]
     pub raw_text: Option<String>,
+    /// Declaring component for resources retained through slot expansion.
+    #[serde(skip)]
+    pub origin: Option<std::path::PathBuf>,
 }
 impl UiNode {
     pub fn attributes(&self) -> std::slice::Iter<'_, Attribute> {
@@ -390,6 +393,7 @@ impl UiNode {
             root: depth == 0,
             content,
             raw_text,
+            origin: None,
         })
     }
 }

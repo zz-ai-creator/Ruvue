@@ -21,6 +21,9 @@ pub(crate) struct Style {
     pub(crate) inset_outline: Option<(f32, String)>,
     outline_offset: Option<f32>,
     radii: [f32; 4],
+    image_radius: Option<f32>,
+    object_fit: Option<String>,
+    object_position: Option<[f32; 2]>,
     border: Option<String>,
     sides: [Option<String>; 4],
     pub(crate) visible_overflow: [bool; 2],
@@ -661,7 +664,56 @@ impl Style {
                 self.alpha = rgba(v);
                 return Some(());
             }
+            "object-fit" if node.tag == "img" => {
+                self.object_fit = Some(
+                    match v {
+                        "fill" => "Stretch",
+                        "contain" => "Contain",
+                        "cover" => "Cover",
+                        "none" => "Natural",
+                        "scale-down" => "ScaleDown",
+                        _ => return None,
+                    }
+                    .into(),
+                );
+                return Some(());
+            }
+            "object-position" if node.tag == "img" => {
+                let part = |v: &str, horizontal: bool| match v {
+                    "center" => Some(0.5),
+                    "left" if horizontal => Some(0.),
+                    "right" if horizontal => Some(1.),
+                    "top" if !horizontal => Some(0.),
+                    "bottom" if !horizontal => Some(1.),
+                    "0" => Some(0.),
+                    _ => v
+                        .strip_suffix('%')?
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|n| n.is_finite())
+                        .map(|n| n / 100.),
+                };
+                let mut parts = v.split_whitespace();
+                let first = parts.next()?;
+                let second = parts.next().unwrap_or("center");
+                if parts.next().is_some() {
+                    return None;
+                }
+                let (x, y) =
+                    if matches!(first, "top" | "bottom") || matches!(second, "left" | "right") {
+                        (second, first)
+                    } else {
+                        (first, second)
+                    };
+                self.object_position = Some([part(x, true)?, part(y, false)?]);
+                return Some(());
+            }
+            "border-radius" if node.tag == "img" && v.ends_with('%') => {
+                self.image_radius = Some(number(v.strip_suffix('%')?)? / 100.);
+                return Some(());
+            }
             "border-radius" if panel => {
+                self.image_radius = None;
                 let values = v.split_whitespace().map(px).collect::<Option<Vec<_>>>()?;
                 self.radii = match values.as_slice() {
                     [a] => [*a; 4],
@@ -1092,6 +1144,22 @@ impl Style {
         }
         code.push_str("s }");
         code
+    }
+    pub fn image_style(&self) -> String {
+        let fit = self.object_fit.as_deref().unwrap_or("Stretch");
+        let position = self.object_position.unwrap_or([0.5, 0.5]);
+        let radius = self.image_radius.unwrap_or(self.radii[0]);
+        let color = if let Some(c) = self.background {
+            format!("Some(ui::Ink::Rgb({c}))")
+        } else if let Some(c) = self.alpha {
+            format!("Some(ui::Ink::Rgba({c}))")
+        } else {
+            "None".into()
+        };
+        format!(
+            "(ui::ImageFit::{fit},{position:?},{radius:?},{},{color})",
+            self.image_radius.is_some()
+        )
     }
     pub fn panel(&self) -> String {
         let radius = if self.radii.iter().all(|r| *r == self.radii[0]) {

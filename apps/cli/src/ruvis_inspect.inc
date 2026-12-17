@@ -20,6 +20,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::Radio(x) => ("Radio", Some(*x)),
         Role::Select(_) => ("Select", None),
         Role::Option(_) => ("Option", None),
+        Role::Image => ("Image", None),
     }
 }
 

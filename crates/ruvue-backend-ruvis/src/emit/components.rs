@@ -44,6 +44,7 @@ struct Scope<'a> {
     setup: &'a Setup,
     prefix: String,
     bindings: Map<String>,
+    resource_args: Map<(PathBuf, Option<String>)>,
     id: usize,
     repeated: bool,
     slots: Slots,
@@ -283,6 +284,7 @@ impl Graph {
             setup: &c.setup,
             prefix: String::new(),
             bindings: Map::new(),
+            resource_args: Map::new(),
             id: 0,
             repeated: false,
             slots: Map::new(),
@@ -527,6 +529,17 @@ impl Graph {
                     }
                     Role::Class | Role::Style => scope.style(a)?,
                     Role::Binding | Role::Model => {
+                        if n.tag == "img"
+                            && a.name == "src"
+                            && let Some((origin, literal)) = scope.resource_args.get(&a.value)
+                        {
+                            n.origin = Some(origin.clone());
+                            if let Some(value) = literal {
+                                a.role = Role::Literal;
+                                a.value = value.clone();
+                                continue;
+                            }
+                        }
                         if !(a.name == "disabled" && matches!(a.value.as_str(), "true" | "false")) {
                             a.value = scope.resolve(&a.value, a.byte)?;
                         }
@@ -607,6 +620,7 @@ impl Graph {
                             conditional: item.conditional,
                             root: false,
                             raw_text: None,
+                            origin: None,
                             content: None,
                             children: vec![item],
                         });
@@ -706,6 +720,7 @@ impl Graph {
             setup: &child.setup,
             prefix: prefix.clone(),
             bindings: Map::new(),
+            resource_args: Map::new(),
             id,
             repeated: ctx.list.is_some(),
             slots: Map::new(),
@@ -811,6 +826,17 @@ impl Graph {
                 {
                     let mut a = a;
                     if a.role == Role::Binding {
+                        if n.tag == "img"
+                            && a.name == "src"
+                            && let Some((origin, literal)) = scope.resource_args.get(&a.value)
+                        {
+                            n.origin = Some(origin.clone());
+                            if let Some(value) = literal {
+                                a.role = Role::Literal;
+                                a.value = value.clone();
+                                continue;
+                            }
+                        }
                         if !(a.name == "disabled" && matches!(a.value.as_str(), "true" | "false")) {
                             a.value = parent.resolve(&a.value, a.byte)?;
                         }
@@ -825,6 +851,19 @@ impl Graph {
                     attrs.push(a)
                 }
                 Role::Binding | Role::Literal | Role::Model => {
+                    let forwarded = (a.role == Role::Binding)
+                        .then(|| parent.resource_args.get(&a.value))
+                        .flatten()
+                        .cloned();
+                    scope.resource_args.insert(
+                        a.name.clone(),
+                        forwarded.unwrap_or_else(|| {
+                            (
+                                parent.path.to_owned(),
+                                (a.role == Role::Literal).then(|| a.value.clone()),
+                            )
+                        }),
+                    );
                     let supplied_model =
                         a.role != Role::Model && child.setup.models.contains_key(&a.name);
                     let key = if a.role == Role::Model || supplied_model {

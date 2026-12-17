@@ -2845,7 +2845,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "ruvis"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=ac3dac827e54de6ed4869cce748978ea5aca9354#ac3dac827e54de6ed4869cce748978ea5aca9354"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=6e679a0c1f0d0edda03cfa7e1f58ad6d85d5fa4c#6e679a0c1f0d0edda03cfa7e1f58ad6d85d5fa4c"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -2866,7 +2866,7 @@ dependencies = [
 [[package]]
 name = "ruvis-dwrite"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=ac3dac827e54de6ed4869cce748978ea5aca9354#ac3dac827e54de6ed4869cce748978ea5aca9354"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=6e679a0c1f0d0edda03cfa7e1f58ad6d85d5fa4c#6e679a0c1f0d0edda03cfa7e1f58ad6d85d5fa4c"
 dependencies = [
  "windows",
 ]
@@ -2874,7 +2874,7 @@ dependencies = [
 [[package]]
 name = "ruvis-gles"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=ac3dac827e54de6ed4869cce748978ea5aca9354#ac3dac827e54de6ed4869cce748978ea5aca9354"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=6e679a0c1f0d0edda03cfa7e1f58ad6d85d5fa4c#6e679a0c1f0d0edda03cfa7e1f58ad6d85d5fa4c"
 dependencies = [
  "glow",
  "libloading",

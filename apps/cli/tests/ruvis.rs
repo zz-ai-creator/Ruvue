@@ -470,3 +470,33 @@ function open(){ count.value++ }
     cli(&dir, &["test", "--scenario", "test.json"], true);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+#[ignore = "Requires Ruvis image-layout v1 and both script engines"]
+fn image_geometry_events_and_recovery() {
+    let dir = root().join("examples/images");
+    for engine in ["quickjs", "v8"] {
+        for scale in ["1", "2"] {
+            let options = ["--engine", engine, "--scale", scale];
+            let mut tree = vec!["tree", "App.ruvue"];
+            tree.extend(options);
+            let output = cli(&dir, &tree, true);
+            let nodes = output["elements"].as_array().unwrap();
+            for (label, width) in [("Mark", 80.), ("Preview", 40.)] {
+                let image = nodes.iter().find(|n| n["label"] == label).unwrap();
+                assert_eq!(image["role"], "Image");
+                assert_eq!(image["layoutBounds"]["width"], width);
+                assert_eq!(image["layoutBounds"]["height"], width / 2.);
+            }
+            let mut scenario = vec!["test", "App.ruvue", "--scenario", "smoke.json"];
+            scenario.extend(options);
+            assert_eq!(
+                cli(&dir, &scenario, true)["steps"]
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                5
+            );
+        }
+    }
+}

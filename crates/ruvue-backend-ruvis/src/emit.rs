@@ -1,7 +1,8 @@
 use super::*;
 mod live;
 pub use live::{
-    ImportResolver, Program, compile_live, compile_program, compile_resolved, compile_test_program,
+    ImageResolver, ImageScope, ImportResolver, Program, compile_live, compile_program,
+    compile_project, compile_resolved, compile_test_program,
 };
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;
@@ -47,9 +48,10 @@ fn profile() -> Capabilities {
         ("window", &["width", "height"][..], Some("title")),
         ("div", &[][..], None),
         ("text", &[][..], Some("text")),
+        ("img", &["width", "height"][..], None),
     ] {
         let mut contract = Contract {
-            slot: name != "text",
+            slot: !matches!(name, "text" | "img"),
             ..Default::default()
         };
         for (key, ty) in lengths
@@ -559,6 +561,14 @@ impl StaticNode {
         } else {
             String::new()
         };
+        let mut base = base;
+        if n.primitive == "img" {
+            for key in ["width", "height"] {
+                if let Some(StaticProperty::Pixels(v)) = n.properties.get(key) {
+                    write!(base, "s.size.{key}=ui::taffy::prelude::length({v:?});").unwrap();
+                }
+            }
+        }
         let layout = style.layout(&base);
         let visual = if n.primitive == "text" {
             style.text(n.resource("text").unwrap())

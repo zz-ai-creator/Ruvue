@@ -1323,3 +1323,44 @@ fn only_scalar_prop_expressions_reuse_keyed_projections() {
         );
     }
 }
+
+#[test]
+fn image_sources_are_package_scoped_and_checked_before_generation() {
+    let project = Project::new("image-scope");
+    let path = project.0.join("App.ruvue");
+    let compile = |attrs: &str| {
+        project.write("App.ruvue", &format!(r#"<template><window width="100px" height="100px"><img {attrs}/></window></template>"#));
+        ruvue_backend_ruvis::compile_program(&path)
+    };
+    project.write(
+        "mark.svg",
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20"/>"#,
+    );
+    let program = compile(r#"src="./mark.svg" alt="Mark" width="20px""#).unwrap();
+    assert!(
+        program
+            .sources
+            .contains(&project.0.join("mark.svg").canonicalize().unwrap())
+    );
+    for attrs in [
+        r#"alt="Missing""#,
+        r#"src="./absent.png""#,
+        r#"src="@assets/../mark.svg""#,
+        r#"src="FILE://mark.svg""#,
+        r#"src="mark.svg""#,
+    ] {
+        assert!(compile(attrs).is_err(), "{attrs}");
+    }
+    assert!(compile(r#"src="custom://mark""#).is_ok());
+}
+
+#[test]
+fn image_styles_validate_fit_and_position() {
+    let project = Project::new("image-style");
+    for fit in ["fill", "contain", "cover", "none", "scale-down", "crop"] {
+        project.write("App.ruvue", &format!(r#"<template><window width="100px" height="100px"><img src="demo://mark" class="photo"/></window></template>
+<style scoped>.photo {{ object-fit: {fit}; object-position: bottom right; border-radius: 50%; }}</style>"#));
+        let result = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue"));
+        assert_eq!(result.is_ok(), fit != "crop", "{fit}: {:?}", result.err());
+    }
+}

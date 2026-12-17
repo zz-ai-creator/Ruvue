@@ -13,7 +13,7 @@ v8 = ["dep:ruvue-v8"]
 gles = ["ruvis/gles"]
 
 [dependencies]
-ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "ac3dac827e54de6ed4869cce748978ea5aca9354", features = ["desktop"] }
+ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "6e679a0c1f0d0edda03cfa7e1f58ad6d85d5fa4c", features = ["desktop"] }
 ruvue-runtime.workspace = true
 ruvue-quickjs = { path = "../ruvue-quickjs", optional = true }
 ruvue-v8 = { path = "../ruvue-v8", optional = true }

@@ -23,7 +23,7 @@ const COMMANDS: &[&str] = &[
     "test",
 ];
 pub(super) const TAGS: &[&str] = &[
-    "window", "switch", "div", "text", "input", "label", "dialog", "svg",
+    "window", "switch", "div", "text", "input", "label", "dialog", "svg", "img",
 ];
 
 fn capabilities() -> Value {
@@ -71,6 +71,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 "window" => "title width height",
                 "text" => "text id",
                 "label" => "for id aria-label accessible-label",
+                "img" => "src :src alt :alt width height @load @error class :class",
                 "svg" => "class :class viewBox",
                 "input" => {
                     "v-model aria-label accessible-label required readonly placeholder aria-invalid id aria-labelledby aria-describedby aria-required tabindex"
@@ -94,7 +95,12 @@ pub fn execute(o: &Options) -> Result<Value> {
         compile_program
     };
     let compiled = if let Some(project) = &o.project {
-        ruvue_backend_ruvis::compile_resolved(&o.entry, cmd == "test", project.resolver())
+        ruvue_backend_ruvis::compile_project(
+            &o.entry,
+            cmd == "test",
+            project.resolver(),
+            project.image_resolver(),
+        )
     } else {
         compile(&o.entry)
     };
@@ -239,6 +245,7 @@ pub fn execute(o: &Options) -> Result<Value> {
 fn source(p: &Program, offline: bool, probe: bool) -> String {
     let mut out = String::from("#![allow(dead_code, unused_imports)]\n");
     out.push_str(&p.rust);
+    out.push_str("fn external_image(_: &str) -> Result<std::borrow::Cow<'static,[u8]>,String>{Err(String::from(\"No external image loader\"))}\n");
     if offline {
         let tags: Vec<_> = p.ui.nodes().iter().map(|n| n.primitive.as_str()).collect();
         writeln!(out, "const TAGS:&[&str]=&{tags:?};").unwrap();

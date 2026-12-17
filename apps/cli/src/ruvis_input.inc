@@ -28,7 +28,7 @@ impl Preview {
                     .find(|&h| {
                         self.scene
                             .semantics(h)
-                            .is_some_and(|(name, role)| name == label && !matches!(role, Role::Label))
+                            .is_some_and(|(name, role)| name == label && !matches!(role, Role::Label | Role::Image))
                     })
                     .ok_or_else(|| format!("No visible control labelled {label}"))?;
                 self.scene.dispatch(Input::Focus(h));

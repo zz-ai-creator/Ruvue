@@ -58,8 +58,13 @@ pub fn compile() -> Result<()> {
                 .ok_or("Missing package.metadata.ruvue.entry")?,
         ),
     )?;
-    let program = ruvue_backend_ruvis::compile_resolved(&entry, false, project.resolver())
-        .map_err(|e| e.to_string())?;
+    let program = ruvue_backend_ruvis::compile_project(
+        &entry,
+        false,
+        project.resolver(),
+        project.image_resolver(),
+    )
+    .map_err(|e| e.to_string())?;
     for file in program.sources.iter().chain(project.inputs().iter()) {
         watch(file)?;
     }

@@ -2,11 +2,17 @@
 use super::*;
 #[path = "components.rs"]
 mod components;
+#[path = "images.rs"]
+mod images;
+pub use images::{ImageResolver, ImageScope};
 use ruvue_compiler::Flow;
 
 #[derive(Default, Serialize)]
 struct Link {
     vector: Option<String>,
+    image: Option<images::Source>,
+    load: Option<String>,
+    error: Option<String>,
     model_owner: Option<(usize, String)>,
     generation: Option<String>,
     label_field: Option<String>,
@@ -111,6 +117,15 @@ fn read_with(
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
     let mut c = ruvue_compiler::compile(&src, path.parent().unwrap_or(Path::new(".")))
         .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+    fn mark(node: &mut UiNode, path: &Path) {
+        if node.tag == "img" {
+            node.origin = Some(path.to_owned());
+        }
+        for child in &mut node.children {
+            mark(child, path);
+        }
+    }
+    mark(&mut c.root, path);
     for node in c.root.descendants() {
         if matches!(node.tag.as_str(), "Window" | "Text")
             && !c
@@ -208,6 +223,8 @@ struct Pass<'a> {
     src: &'a str,
 
     links: Vec<Link>,
+    images: Option<ImageResolver>,
+    inputs: BTreeSet<PathBuf>,
 }
 
 // Only serialize validated geometry. Never forward arbitrary XML to the host.
@@ -413,10 +430,62 @@ impl Pass<'_> {
                 "Conflicting accessible names on the same native element".into(),
             ));
         }
+        let image = n.tag == "img";
+        if image {
+            if !n.children.is_empty() || n.content.is_some() {
+                return Err(error(n.byte, "img must be empty".into()));
+            }
+            for attr in ["src", "alt"] {
+                let count = n.attributes.iter().filter(|a| a.name == attr).count();
+                if count > 1 || (attr == "src" && count == 0) {
+                    return Err(error(n.byte, format!("Expected a single img {attr}")));
+                }
+            }
+        }
         let mut attrs = vec![];
         for a in std::mem::take(&mut n.attributes) {
             match a.role {
                 Role::Condition | Role::Repeat => {}
+                Role::Literal | Role::Binding if image && a.name == "src" => {
+                    let dynamic = a.role == Role::Binding;
+                    if dynamic {
+                        link.text = Some(binding(&a.value, a.byte)?);
+                    }
+                    let file = n.origin.as_deref().unwrap_or(self.path);
+                    link.image = Some(
+                        images::source(
+                            file,
+                            self.path,
+                            (!dynamic).then_some(a.value.as_str()),
+                            self.images.as_ref(),
+                            &mut self.inputs,
+                        )
+                        .map_err(|msg| {
+                            Diagnostic::new(
+                                file,
+                                &fs::read_to_string(file).unwrap_or_default(),
+                                a.byte,
+                                msg,
+                            )
+                        })?,
+                    );
+                }
+                Role::Binding if image && a.name == "alt" => {
+                    link.label_field = Some(binding(&a.value, a.byte)?)
+                }
+                Role::Literal if image && a.name == "alt" => link.label = Some(a.value),
+                Role::Event
+                    if image && name(&a.value) && matches!(a.name.as_str(), "load" | "error") =>
+                {
+                    let slot = if a.name == "load" {
+                        &mut link.load
+                    } else {
+                        &mut link.error
+                    };
+                    if slot.replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate image listener".into()));
+                    }
+                }
                 Role::Literal | Role::Binding
                     if matches!(
                         a.name.as_str(),
@@ -892,7 +961,7 @@ impl Pass<'_> {
 
 /// Generate a Rust module consumed by a native data host.
 pub fn compile_live(path: &Path, switches: &[&str]) -> Result<String, Diagnostic> {
-    Ok(compile_module(path, Some(switches), false, None)?.rust)
+    Ok(compile_module(path, Some(switches), false, None, None)?.rust)
 }
 
 #[derive(Serialize)]
@@ -908,12 +977,12 @@ pub struct Program {
 }
 
 pub fn compile_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None, false, None)
+    compile_module(path, None, false, None, None)
 }
 
 /// Add a bounded component emission trace for scenario execution only.
 pub fn compile_test_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None, true, None)
+    compile_module(path, None, true, None, None)
 }
 
 pub fn compile_resolved(
@@ -921,13 +990,22 @@ pub fn compile_resolved(
     trace: bool,
     resolver: ImportResolver,
 ) -> Result<Program, Diagnostic> {
-    compile_module(path, None, trace, Some(resolver))
+    compile_module(path, None, trace, Some(resolver), None)
+}
+pub fn compile_project(
+    path: &Path,
+    trace: bool,
+    resolver: ImportResolver,
+    images: ImageResolver,
+) -> Result<Program, Diagnostic> {
+    compile_module(path, None, trace, Some(resolver), Some(images))
 }
 fn compile_module(
     path: &Path,
     explicit: Option<&[&str]>,
     trace: bool,
     resolver: Option<ImportResolver>,
+    images: Option<ImageResolver>,
 ) -> Result<Program, Diagnostic> {
     let (src, mut c) = read_with(path, resolver.as_ref())?;
     let graph = components::Graph::expand(path, &src, &mut c, resolver)?;
@@ -946,6 +1024,8 @@ fn compile_module(
         path,
         src: &src,
         links: vec![],
+        images,
+        inputs: Default::default(),
     };
     c.root
         .children
@@ -972,6 +1052,8 @@ fn compile_module(
             .click
             .as_ref()
             .or(link.close.as_ref())
+            .or(link.load.as_ref())
+            .or(link.error.as_ref())
             .and_then(|e| graph.handlers.get(e))
         {
             link.generation = graph.generations.get(site).cloned();
@@ -1106,6 +1188,7 @@ fn compile_module(
     let mut out = generate(&ui, &pass.links);
     let mut sources = vec![path.to_owned()];
     sources.extend(graph.sources.iter().cloned());
+    sources.extend(pass.inputs);
     sources.extend(c.setup.files.iter().cloned());
     let mut source = None;
     let count = pass.links.len();
@@ -1126,6 +1209,8 @@ fn compile_module(
                 || l.text.is_some()
                 || l.condition.is_some()
                 || l.close.is_some()
+                || l.load.is_some()
+                || l.error.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
         })
     {
@@ -1183,6 +1268,15 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         for (label,target) in associations {
             scene.set_label_target(self.mounted[&label].handle,target.map(|k|self.mounted[&k].handle)).map_err(|e| format!("Label target: {e:?}"))?;
         }"#);
+    }
+    if links.iter().any(|l| l.image.is_some()) {
+        out.push_str(include_str!("images.inc"));
+        out = out.replace(
+            "// @image_sync",
+            "self.images.sync(scene, &self.mounted, self.specs)?;",
+        );
+    } else {
+        out.push_str(include_str!("no_images.inc"));
     }
     let styles = || ui.nodes.iter().flat_map(|node| &node.live_styles);
     if styles().any(|style| style.shadows.len() > 1) {
@@ -1251,8 +1345,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "parent:{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",
-            node.parent, link.list, link.key, link.condition, link.text, link.click
+            "image:{},parent:{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",
+            images::spec(link,node),node.parent, link.list, link.key, link.condition, link.text, link.click
         )
         .unwrap();
         writeln!(
@@ -1455,6 +1549,8 @@ fn script_module(
             .click
             .iter()
             .chain(l.close.iter())
+            .chain(l.load.iter())
+            .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
             .filter(|e| !e.contains('.'))
         {
@@ -1516,6 +1612,8 @@ fn script_module(
                 .as_deref()
                 .into_iter()
                 .chain(l.close.as_deref())
+                .chain(l.load.as_deref())
+                .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))
         })
         .filter(|e| !e.contains('.'))

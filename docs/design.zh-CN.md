@@ -161,3 +161,5 @@ const total = computed(() => estimateGB(hours.value, rate.value))
 ## 新增语法的验收
 
 每项新能力需提供可执行正例、错误示例与源码诊断，并验证对应的 Ruvis 或脚本执行路径。
+
+[M13 图片与资源加载](m13.zh-CN.md)

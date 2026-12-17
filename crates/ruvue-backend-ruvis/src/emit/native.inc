@@ -3,10 +3,14 @@ fn native_desktop(size: (u32, u32), smoke: bool) {
     #[cfg(feature = "gles")]
     scene.prefer_angle(true);
     let mut live = Live::new();
+    let wake=std::sync::Arc::new(std::sync::OnceLock::<ruvis::desktop::Wake>::new());
+    let endpoint=wake.clone();
+    live.images.wake(move || if let Some(w)=endpoint.get(){w.update(Vec::new);});
     let model = Model::default();
     live.sync(&mut scene, &model).unwrap();
     let host = std::rc::Rc::new(std::cell::RefCell::new((live, model)));
     let frame = host.clone();
+    let presented = host.clone();
     ruvis::desktop::run_with_frame(
         TITLE,
         scene,
@@ -21,12 +25,15 @@ fn native_desktop(size: (u32, u32), smoke: bool) {
             if live.needs_refresh(s, model) {
                 live.sync(s, model).unwrap();
             }
+            live.images.pump(s,false).unwrap();
         },
-        move |_, _stats, wake| {
+        move |_, _stats, w| {
+            let pending = presented.borrow().0.images.pending();
+            if wake.get().is_none() && wake.set(w.clone()).is_ok() && pending {w.update(Vec::new);}
             #[cfg(feature = "gles")]
             require_hardware(_stats);
-            if smoke {
-                wake.close();
+            if smoke && !pending {
+                w.close();
             }
         },
     )

@@ -108,3 +108,5 @@ For a synchronous module call, validate the arguments, invoke the Rust function,
 2. For each included capability, record a positive case, generated result, negative case and expected diagnostic. Compare types, permissions, update order, layout, models and events against application requirements and the corresponding Ruvis scene.
 3. Run the [regression suite](workspace.md) and the [interaction checklist](automation.md). Confirm the native build has no JS engine dependency. Independent engine availability is not a prerequisite.
 4. Resolve or document all outstanding items. Publish versions, coverage, limitations and evidence before freezing. Continue bug fixes, tools, diagnostics and optimization afterward. Review new semantics for compatibility and scope before adding them.
+
+[M13 Images](m13.md)

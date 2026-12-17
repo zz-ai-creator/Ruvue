@@ -2,8 +2,9 @@
 mod emit;
 mod style;
 pub use emit::{
-    ImportResolver, Program, StaticNode, StaticProperty, StaticUi, compile_live, compile_program,
-    compile_resolved, compile_static, compile_test_program, compile_with_switches,
+    ImageResolver, ImageScope, ImportResolver, Program, StaticNode, StaticProperty, StaticUi,
+    compile_live, compile_program, compile_project, compile_resolved, compile_static,
+    compile_test_program, compile_with_switches,
 };
 mod validate;
 use ruvue_compiler::{Access, Backend, Component, Contract, ValueType};
