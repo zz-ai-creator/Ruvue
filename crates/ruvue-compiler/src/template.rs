@@ -34,7 +34,7 @@ impl<'a> Visit<'a> for Rewrite<'_> {
                 && let Some(obj) = &self.setup.props_name
             {
                 format!("{obj}.{key}")
-            } else if self.src[end..].starts_with(".value") {
+            } else if self.setup.ids.contains(key) || self.src[end..].starts_with(".value") {
                 return;
             } else {
                 format!("{key}.value")
@@ -373,6 +373,10 @@ impl Pass<'_> {
                             | "aria-expanded"
                             | "aria-disabled"
                             | "aria-controls"
+                            | "aria-required"
+                            | "aria-invalid"
+                            | "aria-labelledby"
+                            | "aria-describedby"
                             | "aria-haspopup"
                     ) && a.value.trim().starts_with(['\'', '"'])
                         && let Expression::StringLiteral(s) =
@@ -388,7 +392,8 @@ impl Pass<'_> {
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
-                        "aria-orientation" | "aria-controls" => Some(ValueType::String),
+                        "id" | "for" | "aria-orientation" | "aria-controls" | "aria-labelledby"
+                        | "aria-describedby" => Some(ValueType::String),
                         "tabindex" => Some(ValueType::Int),
                         "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
                             Some(ValueType::Float)
@@ -396,7 +401,10 @@ impl Pass<'_> {
                         // A boolean coercion would silently convert "mixed" to true.
                         "aria-checked" if checkbox => Some(ValueType::String),
                         "disabled" | "aria-disabled" | "aria-expanded" | "aria-selected"
-                        | "aria-checked" | "aria-invalid" | "readonly" => Some(ValueType::Bool),
+                        | "aria-checked" | "aria-invalid" | "readonly" | "aria-required" => {
+                            Some(ValueType::Bool)
+                        }
+                        "required" if n.tag == "input" => Some(ValueType::Bool),
                         _ if !ident(a.value.trim())
                             && !a
                                 .value

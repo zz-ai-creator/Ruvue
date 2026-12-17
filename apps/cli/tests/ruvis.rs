@@ -200,6 +200,13 @@ fn nested_refs_are_scoped_to_the_owner() {
 #[test]
 fn scenario_discovery_matches_the_example() {
     let info = cli(&root(), &["capabilities", "--backend", "ruvis"], true);
+    assert!(
+        info["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "useId")
+    );
     let protocol = &info["scenario"];
     let examples = protocol["examples"].as_object().unwrap();
     assert_eq!(protocol["version"], 1);
@@ -317,10 +324,13 @@ fn web_keyboard_and_pointer_routes() {
         for (app, file) in [
             ("App.ruvue", "keys.json"),
             ("Fields.ruvue", "fields.json"),
+            ("FieldRefs.ruvue", "field-refs.json"),
             ("Checked.ruvue", "checked.json"),
             ("Groups.ruvue", "groups.json"),
             ("../array-model/App.ruvue", "../array-model/arrays.json"),
+            ("../controlled/App.ruvue", "../controlled/states.json"),
             ("Menu.ruvue", "menu.json"),
+            ("Submenu.ruvue", "submenu.json"),
             ("Disclosure.ruvue", "disclosure.json"),
             ("../context/App.ruvue", "../context/context.json"),
             ("Overlay.ruvue", "overlay.json"),

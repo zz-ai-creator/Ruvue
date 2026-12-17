@@ -39,6 +39,10 @@ struct Link {
     readonly: Option<(bool, String)>,
     placeholder: Option<(bool, String)>,
     invalid: Option<(bool, String)>,
+    required: Option<(bool, String)>,
+    aria_required: Option<(bool, String)>,
+    labelled_by: Option<(bool, String)>,
+    described_by: Option<(bool, String)>,
     label: Option<String>,
     editor: Option<String>,
     popup: Option<(String, u32, u32, bool)>,
@@ -113,7 +117,11 @@ pub(super) fn read(path: &Path) -> Result<(String, Component), Diagnostic> {
                 .public_api();
             contracts.insert(tag.to_string(), api);
         }
-        contracts.get(tag)?.props.get(name).map(|p| p.ty.clone())
+        let api = contracts.get(tag)?;
+        api.props
+            .get(name)
+            .or_else(|| api.models.get(name))
+            .map(|p| p.ty.clone())
     })
     .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
     fn normalize(n: &mut UiNode) -> Result<(), usize> {
@@ -361,8 +369,10 @@ impl Pass<'_> {
             match a.role {
                 Role::Condition | Role::Repeat => {}
                 Role::Literal | Role::Binding
-                    if matches!(a.name.as_str(), "id" | "aria-controls")
-                        || label_element && a.name == "for" =>
+                    if matches!(
+                        a.name.as_str(),
+                        "id" | "aria-controls" | "aria-labelledby" | "aria-describedby"
+                    ) || label_element && a.name == "for" =>
                 {
                     let dynamic = a.role == Role::Binding;
                     let value = if dynamic {
@@ -373,10 +383,14 @@ impl Pass<'_> {
                     let target = match a.name.as_str() {
                         "id" => &mut link.element_id,
                         "aria-controls" => &mut link.controls,
+                        "aria-labelledby" => &mut link.labelled_by,
+                        "aria-describedby" => &mut link.described_by,
                         _ => &mut link.label_for,
                     };
-                    if value.is_empty()
-                        || value.chars().any(char::is_whitespace)
+                    let multiple =
+                        matches!(a.name.as_str(), "aria-labelledby" | "aria-describedby");
+                    if value.trim().is_empty()
+                        || !multiple && value.chars().any(char::is_whitespace)
                         || target.replace((dynamic, value)).is_some()
                     {
                         return Err(error(
@@ -490,12 +504,14 @@ impl Pass<'_> {
                             | "aria-checked"
                             | "aria-valuetext"
                             | "aria-invalid"
+                            | "aria-required"
                             | "tabindex"
                             | "aria-orientation"
                             | "aria-valuemin"
                             | "aria-valuemax"
                             | "aria-valuenow"
-                    ) || field && matches!(a.name.as_str(), "readonly" | "placeholder") =>
+                    ) || field
+                        && matches!(a.name.as_str(), "readonly" | "placeholder" | "required") =>
                 {
                     let dynamic = a.role == Role::Binding;
                     let value = if dynamic {
@@ -526,6 +542,16 @@ impl Pass<'_> {
                                 }
                                 a.value
                             }
+                            "required" if matches!(a.value.as_str(), "" | "required") => {
+                                "true".into()
+                            }
+                            "required" => {
+                                return Err(error(
+                                    a.byte,
+                                    "Use bare required or :required for a boolean expression"
+                                        .into(),
+                                ));
+                            }
                             "readonly" if matches!(a.value.as_str(), "" | "readonly") => {
                                 "true".into()
                             }
@@ -546,6 +572,8 @@ impl Pass<'_> {
                         "aria-selected" => &mut link.selected,
                         "aria-checked" => &mut link.checked,
                         "aria-invalid" => &mut link.invalid,
+                        "aria-required" => &mut link.aria_required,
+                        "required" => &mut link.required,
                         "tabindex" => &mut link.tab_index,
                         "aria-orientation" => &mut link.orientation,
                         "aria-valuemin" => &mut link.value_min,
@@ -633,29 +661,33 @@ impl Pass<'_> {
                 _ => attrs.push(a),
             }
         }
-        if label_element {
-            if link.label_for.is_none() || link.click.is_some() || link.role.is_some() {
-                return Err(error(
-                    n.byte,
-                    "A label requires for and delegates activation to its target".into(),
-                ));
-            }
-            if link.label.is_none() && link.label_field.is_none() {
-                let text = n
-                    .descendants()
-                    .into_iter()
-                    .filter_map(|child| match &child.content {
-                        Some(Content::Literal(s)) => Some(s.trim()),
-                        _ => None,
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                if !text.trim().is_empty() {
-                    link.label = Some(text)
-                }
-            }
+        if label_element
+            && (link.label_for.is_none() || link.click.is_some() || link.role.is_some())
+        {
+            return Err(error(
+                n.byte,
+                "A label requires for and delegates activation to its target".into(),
+            ));
         }
+        let unnamed =
+            link.label.is_none() && link.label_field.is_none() && link.labelled_by.is_none();
         let role = link.role.as_deref();
+        if (link.aria_required.is_some() || link.invalid.is_some())
+            && !field
+            && !matches!(role, Some("combobox" | "checkbox" | "radio" | "radiogroup"))
+        {
+            return Err(error(
+                n.byte,
+                format!(
+                    "{} requires input, combobox, checkbox, radio or radiogroup",
+                    if link.invalid.is_some() {
+                        "aria-invalid"
+                    } else {
+                        "aria-required"
+                    }
+                ),
+            ));
+        }
         let passive = matches!(role, Some("tablist" | "radiogroup" | "progressbar"));
         if matches!(role, Some("menu" | "group" | "separator")) {
             if link.click.is_some() {
@@ -665,15 +697,13 @@ impl Pass<'_> {
                 ));
             }
         } else if passive {
-            if link.click.is_some() || (link.label.is_none() && link.label_field.is_none()) {
+            if link.click.is_some() || unnamed {
                 return Err(error(
                     n.byte,
                     "Group and progress roles require aria-label and do not accept @click".into(),
                 ));
             }
-        } else if role.is_some()
-            && (link.click.is_none() || (link.label.is_none() && link.label_field.is_none()))
-        {
+        } else if role.is_some() && (link.click.is_none() || unnamed) {
             return Err(error(
                 n.byte,
                 "Interactive roles require @click and aria-label".into(),
@@ -738,12 +768,6 @@ impl Pass<'_> {
         if role == Some("tab") && link.selected.is_none() {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
         }
-        if link.invalid.is_some() && !field && link.role.as_deref() != Some("combobox") {
-            return Err(error(
-                n.byte,
-                "aria-invalid requires input or combobox".into(),
-            ));
-        }
         if (link.expanded.is_some() || link.has_popup)
             && !(link.click.is_some()
                 && matches!(
@@ -779,11 +803,10 @@ impl Pass<'_> {
                     .into(),
             ));
         }
-        if field && (link.editor.is_none() || (link.label.is_none() && link.label_field.is_none()))
-        {
+        if field && (link.editor.is_none() || unnamed && link.element_id.is_none()) {
             return Err(error(
                 n.byte,
-                "input requires v-model and accessible-label".into(),
+                "input requires v-model and accessible-label, aria-labelledby or an associated label".into(),
             ));
         }
         if link.list.is_some() && link.key.is_none() {
@@ -921,6 +944,10 @@ fn compile_module(
             ("aria-checked", &link.checked, ValueType::Bool),
             ("aria-valuetext", &link.value_text, ValueType::String),
             ("aria-invalid", &link.invalid, ValueType::Bool),
+            ("required", &link.required, ValueType::Bool),
+            ("aria-required", &link.aria_required, ValueType::Bool),
+            ("aria-labelledby", &link.labelled_by, ValueType::String),
+            ("aria-describedby", &link.described_by, ValueType::String),
             ("tabindex", &link.tab_index, ValueType::Int),
             ("aria-orientation", &link.orientation, ValueType::String),
             ("aria-valuemin", &link.value_min, ValueType::Float),
@@ -1175,6 +1202,12 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         )
         .unwrap();
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
+        writeln!(
+            out,
+            "required:{:?},aria_required:{:?},labelled_by:{:?},described_by:{:?},literal_text:{:?},",
+            link.required, link.aria_required, link.labelled_by, link.described_by, node.resource("text")
+        )
+        .unwrap();
         writeln!(
             out,
             "element_id:{:?},label_for:{:?},generation:{:?},label_field:{:?},",

@@ -39,6 +39,16 @@ impl Preview {
                     .scene
                     .semantics(h)
                     .is_some_and(|(name, _)| name == label);
+            // A label and its own control share one name. Prefer the linked
+            // control, while keeping unrelated names ambiguous.
+            if labelled && let Some(id) = &m.semantics.label_for
+                && self.live.mounted.values().any(|target| {
+                    target.semantics.element_id.as_ref() == Some(id)
+                        && self.scene.semantics(target.handle).is_some_and(|(name, _)| name == label)
+                        && self.scene.bounds(target.handle).ok().flatten().is_some()
+                }) {
+                return None;
+            }
             (labelled && self.scene.bounds(h).ok().flatten().is_some()).then_some(h)
         });
         let target = candidates
@@ -106,6 +116,14 @@ impl Preview {
             "placeholder": editor.and_then(ui::Editor::placeholder),
             "value": self.scene.accessible_value(h)
         });
+        semantics["required"] = json!(self.scene.required(h));
+        semantics["description"] = json!(self.scene.accessible_description(h));
+        if let Some(s) = self.live.mounted.values().find(|m| m.handle == h).map(|m| &m.semantics) {
+            semantics["elementId"] = json!(s.element_id);
+            semantics["labelFor"] = json!(s.label_for);
+            semantics["labelledBy"] = json!(s.labelled_by);
+            semantics["describedBy"] = json!(s.described_by);
+        }
         semantics["expanded"] = json!(self.scene.expanded(h));
         semantics["hasPopup"] = json!(self.scene.has_popup(h));
         semantics["controls"] = json!(self.controlled_id(h));

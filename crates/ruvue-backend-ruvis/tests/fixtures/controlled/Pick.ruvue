@@ -1,0 +1,11 @@
+<script setup lang="ts">
+const keys = defineModel<string[]>("checkedItems", { default: ["D"] })
+const id = useId()
+const text = computed<string>(() => "Selection " + keys.value.join())
+function add() { keys.value = [...keys.value, "X"] }
+</script>
+<template>
+  <div :id="id" aria-label="Add" @click="add" @keydown.down.prevent="add">
+    <Text :id="id + '-text'">{{ text }}</Text>
+  </div>
+</template>

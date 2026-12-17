@@ -13,6 +13,7 @@ pub struct ComponentImport {
 }
 #[derive(Default, Clone)]
 pub struct Setup {
+    pub(crate) ids: BTreeSet<String>,
     pub template_refs: BTreeMap<String, String>,
     pub timers: BTreeSet<String>,
     pub component_imports: Vec<ComponentImport>,
@@ -237,6 +238,26 @@ impl Setup {
                             continue;
                         };
                         let mode = name.name.as_str();
+                        if !frozen && mode == "useId" {
+                            if !call.arguments.is_empty()
+                                || call.type_arguments.is_some()
+                                || decl.kind != VariableDeclarationKind::Const
+                                || !script.ids.insert(key.into())
+                            {
+                                return Err(Error::new(at, "Expected const id = useId()"));
+                            }
+                            script.interface.properties.insert(
+                                key.into(),
+                                Property {
+                                    ty: ValueType::String,
+                                    access: Access::Computed,
+                                    required: false,
+                                },
+                            );
+                            replacements
+                                .push((call.span, format!("__rv.ref({key:?},useId()).value")));
+                            continue;
+                        }
                         if !frozen && mode == "useTemplateRef" {
                             let [Argument::StringLiteral(arg)] = call.arguments.as_slice() else {
                                 return Err(Error::new(

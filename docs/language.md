@@ -67,11 +67,32 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 - Use local aliases for `defineProps` and `withDefaults`. Absent optional props yield `undefined` in script except booleans, which default to false. Explicit scalar defaults take precedence. Native scalar transport uses an empty string, zero or false for absent values. Compute a display value in script when absence matters.
 - Use bare `disabled`, `:disabled="false"` or a field binding. The static string `disabled="false"` produces a diagnostic. Component Boolean props follow the same rule.
-- Models are optional by default and use local state when unbound. Specify `{ required: true }` to require a binding. A child write updates the shared value before notifying `@update:modelValue` or a named listener such as `@update:count`. Native edits notify on commit. Parent assignments do not emit child updates.
+- Models are optional by default and use local state when unbound. Specify `{ required: true }` to require a supplied value. With `v-model`, a child write updates the shared value before notifying `@update:modelValue` or a named listener such as `@update:count`. Native edits notify on commit. Parent assignments do not emit child updates.
 - `number` maps to float. A `defineModel<number>()` can bind to `ref(0)`. Writes to that integer accept only signed 32-bit integers and throw TypeError before mutation on failure. Use `ref<number>(0)` for fractional values.
 - `<template #icon>` and `<template v-slot:icon>` accept multiple children. Slot parameters remain unsupported. Legacy `slot="icon"` still parses.
 - In an imported component, use `v-if="$slots.before"` on a wrapper or `:class="{ leading: !!$slots.before, empty: !$slots.default }"`. Each call site resolves these tests before projection. A supplied template counts even when empty. Fallback content alone leaves the slot absent. Use a declared outlet name. Slot functions, dynamic names and compound slot expressions are unsupported.
 - [Runnable example](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [Child](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
+
+### Controlled and local state
+
+Use one of these forms for a child declaring `const keys = defineModel<string[]>("checkedItems", { default: [] })`.
+
+| Binding | Effect of assigning a new array to `keys.value` |
+|---|---|
+| `<Pick/>` | The instance owns its selection. |
+| `<Pick :checkedItems="initial"/>` | The child starts with the supplied array and keeps local replacements until the parent supplies a different array. |
+| `<Pick :checkedItems="selection" @update:checkedItems="decide"/>` | The child proposes a selection. The parent handler can assign it, transform it or leave the current selection unchanged. A read-only computed source is valid here. |
+| `<Pick v-model:checkedItems="selection"/>` | The child writes through to a writable parent field. |
+
+Use `:modelValue` and `@update:modelValue` for the default model. Supply each model once. Replace arrays instead of mutating their shared contents in place. See the [controlled model example](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue).
+
+### Root attributes and listeners
+
+Declared props and model names take precedence. Other supported native attributes pass to the single rendered root, including `id`, `for`, `role`, `tabindex`, accessibility attributes, `disabled`, `required`, `readonly`, `placeholder`, `lang` and `dir`. An outer scalar attribute overrides a matching root attribute. Classes accumulate. Use distinct keys across dynamic style bindings. Native validation still applies to the resulting element. Arbitrary attributes and an `$attrs` object are unsupported.
+
+Declared events consume their listeners once. Otherwise a native click or filtered key listener runs after the root's matching listener, from inner to outer. Matching key listeners retain `.prevent` if either uses it. This affects native default handling and ancestor routing. Both handlers on the same root still run.
+
+Use `const id = useId()` in setup to allocate a string once per mounted instance. Use the string directly in script and templates, for example `:id="id + '-hint'"`. Each call allocates a fresh ID within the script worker. Keyed reordering preserves IDs. A remount allocates new ones. Keep explicit IDs distinct from generated IDs.
 
 ## Native views
 
@@ -79,7 +100,11 @@ Use `Window` and `Text` for windows and text. Use `div` with CSS flex or grid fo
 
 For a modeless list, place `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">` immediately after a focusable trigger in the same container. The overlay follows the trigger width without affecting layout. Use a writable boolean initially set to false. Native dismissal writes false before calling the optional zero-argument close handler. A script write does not emit close. Only one overlay can be active.
 
-Single-line inputs accept `placeholder`, `readonly` and `aria-invalid` as literals or bindings. A hint is separate from the value and clipboard. Read-only fields allow focus, selection and copying. Tab and Shift+Tab select the existing text on entry. A pointer click positions the caret. A combobox can also expose `aria-invalid`.
+Single-line inputs accept `placeholder`, `readonly` and `aria-invalid` as literals or bindings. A hint is separate from the value and clipboard. Read-only fields allow focus, selection and copying. Tab and Shift+Tab select the existing text on entry. A pointer click positions the caret.
+
+Use `required` or `:required="mandatory"` on an input. The roles `combobox`, `checkbox`, `radio`, `radiogroup` and native inputs support boolean `aria-required` and `aria-invalid`. A true native or ARIA requirement marks the field as required. Application code decides when a field is invalid.
+
+Give each mounted target a unique `id`. A `<label for="email">` delegates pointer activation to its control. When computing the editor name, `aria-labelledby` takes priority over `aria-label` and then associated labels. Use `aria-describedby="warning hint"` to expose separate help text. Both reference attributes accept space-separated IDs in reading order. Text updates and conditional mounting refresh the resolved name and description. See the [field example](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue).
 
 Use [a single filled SVG path](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue) for a decorative vector. Set a numeric `viewBox`, static `path d`, `fill="currentColor"`, and explicit CSS width and height. The path inherits CSS color. Give the enclosing control an accessible name. Scripts, external resources and arbitrary SVG markup are outside this subset.
 

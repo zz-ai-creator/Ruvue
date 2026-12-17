@@ -169,10 +169,19 @@ impl Bridge {
                 .worker
                 .push(handler(event), args, Policy::Ordered)?;
         }
-        for (h, select) in live.navigation.borrow_mut().pending.drain(..) {
-            scene.dispatch(ui::Input::Focus(h));
-            if select && scene.focused() == Some(h) {
-                self.input(live, h)?;
+        for action in live.navigation.borrow_mut().pending.drain(..) {
+            match action {
+                Route::Focus(h, select) => {
+                    scene.dispatch(ui::Input::Focus(h));
+                    if select && scene.focused() == Some(h) {
+                        self.input(live, h)?;
+                    }
+                }
+                Route::Dismiss(h) => {
+                    if scene.active_popup() == Some(h) {
+                        scene.dismiss();
+                    }
+                }
             }
         }
         Ok(())
@@ -224,7 +233,7 @@ impl Bridge {
     fn edits(&mut self, live: &Live, scene: &Scene) -> ScriptResult<bool> {
         let mut slots = self.slots.borrow_mut();
         let mut updates = Vec::new();
-        let mut closed = None;
+        let mut closed = Vec::new();
         let mut notify = |key: &Key, node: &Mounted, value: Value| {
             if let Some((site, local)) = live.specs[key.0].model_owner
                 && let Some(version) = &node.generation
@@ -238,22 +247,25 @@ impl Bridge {
                 ]);
             }
         };
-        if let Some((field, _)) = live.overlay
-            && scene.active_popup().is_none()
-        {
+        // Native dismissal can remove just the leaf (Escape) or a whole
+        // chain (Tab, blur, outside press). Publish each close inside-out.
+        for key in live.order.iter().rev() {
+            let Some((field, ..)) = live.specs[key.0].popup else {
+                continue;
+            };
+            let node = &live.mounted[key];
+            if scene.properties(node.handle).is_ok() {
+                continue;
+            }
             let i = SLOTS.iter().position(|&s| s == field).unwrap();
-            for (key, node) in &live.mounted {
-                if live.specs[key.0].popup.is_some_and(|p| p.0 == field) {
-                    notify(key, node, Value::Bool(false));
-                    if let Some(event) = live.specs[key.0].close {
-                        let args = node
-                            .generation
-                            .as_ref()
-                            .map(|v| vec![Value::String(key.1.clone()), Value::String(v.clone())])
-                            .unwrap_or_default();
-                        closed = Some((event, args));
-                    }
-                }
+            notify(key, node, Value::Bool(false));
+            if let Some(event) = live.specs[key.0].close {
+                let args = node
+                    .generation
+                    .as_ref()
+                    .map(|v| vec![Value::String(key.1.clone()), Value::String(v.clone())])
+                    .unwrap_or_default();
+                closed.push((event, args));
             }
             slots.values[i] = Value::Bool(false);
             slots.dirty.insert(i);
@@ -286,7 +298,7 @@ impl Bridge {
                 .worker
                 .push("__rvNativeModel", args, Policy::Ordered)?;
         }
-        if let Some((event, args)) = closed {
+        for (event, args) in closed {
             self.session
                 .worker
                 .push(handler(event), args, Policy::Ordered)?;

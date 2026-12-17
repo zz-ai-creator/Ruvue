@@ -1,0 +1,5 @@
+<script setup lang="ts">
+const text = defineModel<string>({ required: true })
+</script>
+<template><input class="field" v-model="text" aria-label="Field"/></template>
+<style scoped>.field { height: 32px; }</style>

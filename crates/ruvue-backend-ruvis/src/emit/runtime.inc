@@ -178,6 +178,12 @@ struct KeyBinding {
 type KeyCall = (&'static str, String, Option<String>);
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    element_id: Option<String>,
+    label_for: Option<String>,
+    required: bool,
+    labelled_by: Option<String>,
+    described_by: Option<String>,
+    description: Option<String>,
     expanded: Option<bool>,
     controls: Option<String>,
     focusable_disabled: bool,
@@ -186,10 +192,17 @@ struct Semantics {
     vertical: bool,
     range: Option<(f64, f64, Option<f64>)>,
 }
+#[derive(Clone, Copy)]
+enum Route {
+    Focus(Handle, bool),
+    Dismiss(Handle),
+}
 #[derive(Default)]
 struct Navigation {
     routes: HashMap<Handle, ([Option<Handle>; 6], bool)>,
-    pending: Vec<(Handle, bool)>,
+    // Physical arrow index, action for the trigger and owning submenu.
+    horizontal: HashMap<(Handle, usize), Route>,
+    pending: Vec<Route>,
 }
 impl Navigation {
     fn route(&mut self, h: Handle, e: &ui::KeyInput) -> bool {
@@ -208,9 +221,13 @@ impl Navigation {
             "End" => 5,
             _ => return false,
         };
+        if let Some(action) = self.horizontal.get(&(h, i)) {
+            self.pending.push(*action);
+            return true;
+        }
         let Some(next) = targets[i] else { return false };
         if next != h {
-            self.pending.push((next, *radio))
+            self.pending.push(Route::Focus(next, *radio))
         }
         true
     }
@@ -233,6 +250,11 @@ struct Template {
     value_text: Option<(bool, &'static str)>,
     readonly: Option<(bool, &'static str)>,
     invalid: Option<(bool, &'static str)>,
+    required: Option<(bool, &'static str)>,
+    aria_required: Option<(bool, &'static str)>,
+    labelled_by: Option<(bool, &'static str)>,
+    described_by: Option<(bool, &'static str)>,
+    literal_text: Option<usize>,
     placeholder: Option<(bool, &'static str)>,
     placeholder_inks: &'static [ui::Ink],
     keys: &'static [KeyBinding],
@@ -282,8 +304,7 @@ impl Template {
     }
 }
 struct Desired {
-    element_id: Option<String>,
-    label_for: Option<String>,
+
     key: Key,
     parent: Option<Key>,
     text: Option<String>,
@@ -342,9 +363,89 @@ struct Live {
     serial: u64,
     motion: HashMap<(Handle, usize), ui::ClockId>,
     animations: HashMap<Handle, ui::ClockId>,
-    overlay: Option<(&'static str, Handle)>,
 }
 impl Live {
+    // Resolve ordered ID references from this frame, including targets declared
+    // after the owner. Read text descendants, never editor values or recursive
+    // references. Recompute before diffing so target-only updates reach owners.
+    fn resolve_references(
+        &self,
+        desired: &mut [Desired],
+        ids: &BTreeMap<String, Key>,
+    ) -> Result<(), String> {
+        if !desired.iter().any(|d| {
+            d.semantics.labelled_by.is_some() || d.semantics.described_by.is_some()
+                || d.semantics.label_for.is_some()
+                || self.specs[d.key.0].editor.is_some() && d.label.is_none()
+        }) {
+            return Ok(());
+        }
+        let mut names = BTreeMap::new();
+        let mut labels: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut children: BTreeMap<&Key, Vec<&Desired>> = BTreeMap::new();
+        for d in desired.iter() {
+            if let Some(p) = &d.parent {
+                children.entry(p).or_default().push(d);
+            }
+        }
+        for target in desired.iter().filter(|d| {
+            d.semantics.element_id.is_some() || d.semantics.label_for.is_some()
+        }) {
+            let mut parts = Vec::new();
+            let mut stack = vec![target];
+            while let Some(d) = stack.pop() {
+                let t = &self.specs[d.key.0];
+                if let Some(label) = d.label.as_deref() {
+                    parts.push(label);
+                } else if t.editor.is_none() {
+                    if let Some(text) = d.text.as_deref().or_else(|| t.literal_text.map(|i| STRINGS[i])) {
+                        parts.push(text);
+                    }
+                    if let Some(nodes) = children.get(&d.key) {
+                        stack.extend(nodes.iter().rev().copied());
+                    }
+                }
+            }
+            let text = parts.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+            if !text.is_empty() && let Some(id) = &target.semantics.label_for {
+                labels.entry(id.clone()).or_default().push(text.clone());
+            }
+            names.insert(target.key.clone(), text);
+        }
+        let resolve = |source: &mut Option<String>| {
+            let raw = source.take()?;
+            let mut live = Vec::new();
+            let mut text = Vec::new();
+            for id in raw.split_whitespace() {
+                if let Some(k) = ids.get(id) && !live.contains(&id) {
+                    live.push(id);
+                    if !names[k].is_empty() {
+                        text.push(names[k].as_str());
+                    }
+                }
+            }
+            *source = (!live.is_empty()).then(|| live.join(" "));
+            (!text.is_empty()).then(|| text.join(" "))
+        };
+        for d in desired {
+            let t = &self.specs[d.key.0];
+            d.label = resolve(&mut d.semantics.labelled_by)
+                .or_else(|| d.label.take())
+                .or_else(|| {
+                    if t.label_for.is_some() {
+                        names.get(&d.key).filter(|s| !s.is_empty()).cloned()
+                    } else {
+                        labels.get(d.semantics.element_id.as_ref()?).map(|parts| parts.join(" "))
+                    }
+                });
+            if (t.editor.is_some() || t.labelled_by.is_some()) && d.label.is_none() {
+                return Err("Expected a mounted accessible name or an aria-label fallback".into());
+            }
+            d.semantics.description = resolve(&mut d.semantics.described_by);
+        }
+        Ok(())
+    }
+
     fn new() -> Self {
         Self {
             specs: templates(),
@@ -359,7 +460,6 @@ impl Live {
             serial: 0,
             animations: HashMap::new(),
             motion: HashMap::new(),
-            overlay: None,
         }
     }
 
@@ -369,7 +469,7 @@ impl Live {
         let mut scopes: Vec<Vec<(Key, Option<&'m Row>)>> = vec![vec![]; self.specs.len()];
         for (i, t) in self.specs.iter().enumerate() {
             if let Some((id, ..)) = t.popup
-                && self.overlay.map(|x| x.0) != Some(id)
+                && !model.fields.get(id).is_some_and(|v| v == "true")
             {
                 continue;
             }
@@ -508,6 +608,13 @@ impl Live {
                     }
                     result.push(Desired {
                         semantics: Semantics {
+                            // Optional component IDs project to an empty string when absent.
+                            element_id: t.element_id.map(resolve).transpose()?.filter(|id| !id.is_empty()),
+                            label_for: t.label_for.map(resolve).transpose()?,
+                            required: boolean(t.required)? || boolean(t.aria_required)?,
+                            labelled_by: t.labelled_by.map(resolve).transpose()?,
+                            described_by: t.described_by.map(resolve).transpose()?,
+                            description: None,
                             expanded: t.expanded.map(|v| boolean(Some(v))).transpose()?,
                             controls,
                             focusable_disabled,
@@ -516,13 +623,6 @@ impl Live {
                             vertical,
                             range,
                         },
-                        // Optional component IDs project to an empty string when absent.
-                        element_id: t
-                            .element_id
-                            .map(resolve)
-                            .transpose()?
-                            .filter(|id| !id.is_empty()),
-                        label_for: t.label_for.map(resolve).transpose()?,
                         state: !mixed && boolean(t.state)?,
                         readonly: boolean(t.readonly)?,
                         invalid: boolean(t.invalid)?,
@@ -618,30 +718,47 @@ impl Live {
                 )
         })
     }
+    fn popup_ancestor(&self, index: usize) -> Option<usize> {
+        let mut parent = self.specs[index].parent;
+        while let Some(i) = parent {
+            if self.specs[i].popup.is_some() {
+                return Some(i);
+            }
+            parent = self.specs[i].parent;
+        }
+        None
+    }
+
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+        let focus = scene.focused();
+        self.sync_view(scene, model)?;
+        // Mounting or dismissing an overlay can transfer focus after style selection.
+        // Resolve the affected selectors once before presenting the same frame.
+        if focus != scene.focused() && self.needs_refresh(scene, model) {
+            self.sync_view(scene, model)?;
+        }
+        Ok(())
+    }
+
+    fn sync_view(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
-        let mut dialogs = self
-            .specs
-            .iter()
-            .filter_map(|t| t.popup.map(|p| p.0))
-            .filter(|id| model.fields.get(*id).is_some_and(|v| v == "true"));
-        let requested = dialogs.next();
-        if dialogs.next().is_some() {
-            return Err("Only one dialog or popover can be active".into());
-        }
-        let opening = requested.is_some() && requested != self.overlay.map(|o| o.0);
-        if requested != self.overlay.map(|o| o.0) {
-            if self.overlay.take().is_some() {
-                scene.dismiss();
+        let mut desired = self.plan(model)?;
+        // Only one active chain is legal. Dormant descendants are skipped by
+        // plan when their enclosing popup has no mounted scope.
+        let mut top = None;
+        for d in &desired {
+            if let Some((_, _, _, anchored)) = self.specs[d.key.0].popup {
+                if self.popup_ancestor(d.key.0) != top || (top.is_some() && !anchored) {
+                    return Err("Active popovers must form one nested chain".into());
+                }
+                top = Some(d.key.0);
             }
-            self.overlay = requested.map(|id| (id, scene.focused().unwrap_or(scene.root())));
         }
-        let desired = self.plan(model)?;
         let mut ids = BTreeMap::new();
         for d in &desired {
-            if let Some(id) = &d.element_id
+            if let Some(id) = &d.semantics.element_id
                 && (id.is_empty()
                     || id.chars().any(char::is_whitespace)
                     || ids.insert(id.clone(), d.key.clone()).is_some())
@@ -649,9 +766,10 @@ impl Live {
                 return Err(format!("Invalid or duplicate id {id}"));
             }
         }
+        self.resolve_references(&mut desired, &ids)?;
         let mut associations = Vec::new();
         for d in &desired {
-            if let Some(id) = &d.label_for {
+            if let Some(id) = &d.semantics.label_for {
                 if id.is_empty() || id.chars().any(char::is_whitespace) {
                     return Err("Expected a nonempty label target".into());
                 }
@@ -686,6 +804,17 @@ impl Live {
                 *start = usize::MAX
             }
         }
+        // Each overlay lives under the scene root, even when logically nested.
+        // Remove inner overlays first so restoration targets are still live.
+        for k in self.order.iter().rev() {
+            if self.specs[k.0].popup.is_some() && !keep.contains(k) {
+                let h = self.mounted[k].handle;
+                if scene.properties(h).is_ok() {
+                    scene.remove(h).map_err(|e| format!("Close popup: {e:?}"))?;
+                }
+            }
+        }
+        let opening = top.filter(|i| !keep.iter().any(|k| k.0 == *i));
         let mut old = std::mem::take(&mut self.mounted);
         for (k, m) in &old {
             if !keep.contains(k) && m.parent.as_ref().is_some_and(|p| keep.contains(p)) {
@@ -866,7 +995,8 @@ impl Live {
                         .map(|k| &self.mounted[k])
                         .find(|m| m.parent == d.parent)
                         .ok_or("Popover requires a preceding trigger")?;
-                    if w == 0 && t.popup_gap.is_none() {
+                    let side = self.popup_ancestor(d.key.0).is_some();
+                    if w == 0 && t.popup_gap.is_none() && !side {
                         scene.anchored_popup(anchor.handle, h as f32, visual)
                     } else {
                         let width = if w == 0 {
@@ -884,11 +1014,11 @@ impl Live {
                             t.popup_gap.unwrap_or(4) as f32,
                             visual,
                             false,
-                            false,
+                            side,
                         )
                     }
                 } else {
-                    scene.popup(self.overlay.unwrap().1, w as f32, h as f32, visual)
+                    scene.popup(scene.focused().unwrap_or(scene.root()), w as f32, h as f32, visual)
                 }
                 .map_err(|e| format!("Cannot open dialog: {e:?}"))?
             } else {
@@ -990,12 +1120,12 @@ impl Live {
             extras.push((h, extra, d.disabled));
             if t.editor.is_some() {
                 let value = d.text.as_deref().unwrap();
-                if scene.editor(h).is_none_or(|e| e.text() != value)
-                    || prev.as_ref().is_some_and(|p| p.label != d.label)
-                {
-                    scene
-                        .text_field(h, d.label.as_deref().unwrap(), value)
-                        .unwrap();
+                let name = d.label.as_deref().ok_or("Missing editor name")?;
+                if scene.editor(h).is_none_or(|e| e.text() != value) {
+                    scene.text_field(h, name, value).map_err(|e| format!("Editor: {e:?}"))?;
+                } else if prev.as_ref().is_some_and(|p| p.label != d.label) {
+                    // A name change must not reset selection, history or IME composition.
+                    scene.control(h, name, Role::TextInput).map_err(|e| format!("Editor name: {e:?}"))?;
                 }
                 if t.readonly.is_some() {
                     scene
@@ -1033,7 +1163,7 @@ impl Live {
                         Role::Switch(model.switches & (1 << index) != 0),
                     )
                     .unwrap();
-            } else if let Some((_, id)) = t.label_for {
+            } else if let Some(id) = &d.semantics.label_for {
                 scene
                     .control(h, d.label.as_deref().unwrap_or(id), Role::Label)
                     .map_err(|e| format!("Label: {e:?}"))?;
@@ -1087,6 +1217,14 @@ impl Live {
                     .map_err(|e| format!("Has popup: {e:?}"))?;
             }
             // @apply_inset_outline
+            if t.required.is_some() || t.aria_required.is_some() {
+                scene.set_required(h, d.semantics.required)
+                    .map_err(|e| format!("Required state: {e:?}"))?;
+            }
+            if t.described_by.is_some() {
+                scene.set_accessible_description(h, d.semantics.description.clone())
+                    .map_err(|e| format!("Accessible description: {e:?}"))?;
+            }
             if t.invalid.is_some() {
                 scene
                     .set_invalid(h, d.invalid)
@@ -1176,9 +1314,10 @@ impl Live {
         Ok(())
     }
 
-    fn configure_navigation(&self, scene: &mut Scene, mut opening: bool) -> Result<(), String> {
+    fn configure_navigation(&self, scene: &mut Scene, mut opening: Option<usize>) -> Result<(), String> {
         let mut nav = self.navigation.borrow_mut();
         nav.routes.clear();
+        nav.horizontal.clear();
         let mut groups: BTreeMap<&Key, Vec<&Mounted>> = BTreeMap::new();
         let stop = |scene: &mut Scene, h, yes| {
             scene
@@ -1219,19 +1358,13 @@ impl Live {
             let radio = self.specs[k.0].role == Some("radiogroup");
             let menu = self.specs[k.0].role == Some("menu");
             let vertical = menu || group.semantics.vertical;
-            if menu && opening {
-                let mut parent = group.parent.as_ref();
-                while let Some(p) = parent {
-                    if self.specs[p.0].popup.is_some() {
-                        let first = items[0].handle;
-                        scene
-                            .focus_preserving_modality(first)
-                            .map_err(|e| format!("Initial menu focus: {e:?}"))?;
-                        opening = false;
-                        break;
-                    }
-                    parent = self.mounted[p].parent.as_ref();
-                }
+            let popup = self.popup_ancestor(k.0);
+            let nested = menu && popup.is_some_and(|i| self.popup_ancestor(i).is_some());
+            if menu && opening.is_some() && opening == popup {
+                scene
+                    .focus_preserving_modality(items[0].handle)
+                    .map_err(|e| format!("Initial menu focus: {e:?}"))?;
+                opening = None;
             }
             let current = items
                 .iter()
@@ -1253,6 +1386,15 @@ impl Live {
                 } else {
                     (prev, next)
                 };
+                if menu {
+                    let back = usize::from(group.rtl);
+                    if !item.disabled && scene.has_popup(item.handle) {
+                        nav.horizontal.insert((item.handle, 1 - back), Route::Focus(item.handle, true));
+                    }
+                    if nested && let Some(h) = scene.active_popup() {
+                        nav.horizontal.insert((item.handle, back), Route::Dismiss(h));
+                    }
+                }
                 let x = radio || !vertical;
                 let y = radio || vertical;
                 nav.routes.insert(

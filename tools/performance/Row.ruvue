@@ -1,0 +1,13 @@
+<script setup lang="ts">
+const props = defineProps<{ label: string }>()
+const emit = defineEmits<{ pressed: [label: string] }>()
+function activate() { emit('pressed', props.label) }
+</script>
+<template>
+  <div class="button" :aria-label="props.label" @click="activate">
+    <Text>{{ props.label }}</Text>
+  </div>
+</template>
+<style scoped>
+.button { flex: 1; height: 32px; align-items: center; }
+</style>

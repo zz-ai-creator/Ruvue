@@ -1,0 +1,38 @@
+<script setup>
+const open = ref(false)
+const sub = ref(false)
+const log = ref('')
+function show() { open.value = true }
+function more() { sub.value = true }
+function closeRoot() { log.value += 'R' }
+function closeSub() { log.value += 'S' }
+function done() { sub.value = false; open.value = false }
+</script>
+<template>
+  <Window width="400px" height="240px">
+    <div class="row">
+      <div class="item" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" @click="show"><Text>Actions</Text></div>
+      <dialog popover="auto" width="120px" height="64px" gap="0px" v-model="open" @close="closeRoot">
+        <div role="menu" aria-label="Commands" class="menu">
+          <div class="item" role="menuitem" aria-label="Copy" @click="done"><Text>Copy</Text></div>
+          <div class="item" role="menuitem" aria-label="More" aria-haspopup="menu" :aria-expanded="sub" aria-controls="options" @click="more"><Text>More</Text></div>
+          <dialog popover="auto" width="100px" height="64px" gap="2px" v-model="sub" @close="closeSub">
+            <div class="menu" role="menu" id="options" aria-label="Options">
+              <div class="item" role="menuitem" aria-label="Save" @click="done"><Text>Save</Text></div>
+              <div class="item" role="menuitem" aria-label="Print" @click="done"><Text>Print</Text></div>
+            </div>
+          </dialog>
+        </div>
+      </dialog>
+      <div class="item" aria-label="After" @click="done"><Text>After</Text></div>
+    </div>
+    <Text>{{ log }}</Text>
+  </Window>
+</template>
+<style scoped>
+.row { flex-direction: row; align-items: flex-start; padding: 16px; gap: 16px; }
+.menu { flex-direction: column; }
+.item { width: 120px; height: 32px; background: #eeeeee; }
+.item:focus-visible { background: #224466; }
+.menu .item { width: 100%; }
+</style>

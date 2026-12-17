@@ -1,0 +1,42 @@
+<script setup lang="ts">
+const value = ref("A")
+const note = ref("")
+const mandatory = ref(true)
+const title = ref("Address")
+const hint = ref("Use a valid email")
+const described = ref("hint warning hint")
+function change() {
+  mandatory.value = !mandatory.value
+  title.value = mandatory.value ? "Address" : "Contact"
+  hint.value = mandatory.value ? "Use a valid email" : "Optional"
+}
+function clear() {
+  described.value = ""
+}
+</script>
+<template>
+  <Window width="360px" height="400px" class="page">
+    <input class="field" id="email" aria-labelledby="title kind" v-model="value"
+      :required="mandatory" :aria-describedby="described" />
+    <div id="title"><Text>{{ title }}</Text></div>
+    <Text id="kind">Email</Text>
+    <Text v-if="mandatory" id="warning">Required</Text>
+    <div id="hint"><Text>{{ hint }}</Text></div>
+    <div class="field" role="combobox" aria-label="Mode" @click="change" :aria-required="mandatory">
+      <Text>Toggle</Text>
+    </div>
+    <div class="field" role="checkbox" aria-checked="false" aria-label="Accept"
+      :aria-invalid="mandatory" aria-required="true" @click="change"/>
+    <div role="radiogroup" aria-label="Group" :aria-invalid="mandatory">
+      <div class="field" role="radio" aria-label="Option" aria-checked="true"
+        :aria-invalid="mandatory" @click="change"/>
+    </div>
+    <label for="note"><Text>Notes</Text></label>
+    <input class="field" id="note" v-model="note" required />
+    <div class="field" aria-label="Clear" @click="clear"><Text>Clear</Text></div>
+  </Window>
+</template>
+<style scoped>
+.page { flex-direction: column; }
+.field { height: 40px; width: 260px; }
+</style>

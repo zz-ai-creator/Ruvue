@@ -1,0 +1,21 @@
+[
+  {"assertSemantics":{"label":"Address Email","name":"Address Email","elementId":"email","labelledBy":"title kind","describedBy":"hint warning","required":true,"description":"Use a valid email Required"}},
+  {"assertSemantics":{"label":"Mode","required":true}},
+  {"assertSemantics":{"label":"Accept","required":true,"invalid":true}},
+  {"assertSemantics":{"label":"Group","invalid":true}},
+  {"assertSemantics":{"label":"Option","invalid":true}},
+  {"click":"Mode"},
+  {"assertSemantics":{"label":"Contact Email","name":"Contact Email","describedBy":"hint","required":false,"description":"Optional","value":"A"}},
+  {"assertSemantics":{"label":"Mode","required":false}},
+  {"assertSemantics":{"label":"Accept","required":true,"invalid":false}},
+  {"assertSemantics":{"label":"Group","invalid":false}},
+  {"assertSemantics":{"label":"Option","invalid":false}},
+  {"click":"Mode"},
+  {"assertSemantics":{"label":"Address Email","describedBy":"hint warning","description":"Use a valid email Required"}},
+  {"assertSemantics":{"label":"Notes","name":"Notes","elementId":"note","required":true}},
+  {"focus":"Notes"},
+  {"type":"Follow up"},
+  {"assertValue":{"label":"Notes","value":"Follow up"}},
+  {"click":"Clear"},
+  {"assertSemantics":{"label":"Address Email","describedBy":null,"description":null}}
+]

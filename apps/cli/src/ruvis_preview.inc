@@ -8,6 +8,7 @@ struct Bridge {
 }
 
 struct Preview {
+    damage_pixels: u64,
     events: Vec<Json>,
     sequence: u64,
     input: ScenarioInput,
@@ -33,6 +34,7 @@ impl Preview {
             model: Model::default(),
         };
         let mut p = Self {
+            damage_pixels: 0,
             events: vec![],
             sequence: 0,
             input: ScenarioInput::default(),
@@ -87,9 +89,13 @@ impl Preview {
         }
         self.collect_events()?;
         self.live.sync(&mut self.scene, &self.bridge.model)?;
-        self.scene
+        let stats = self.scene
             .render()
             .map_err(|e| format!("Render failed: {e:?}"))?;
+        self.damage_pixels += stats.regions.iter().map(|r| {
+            let [x,y,right,bottom] = r.edges();
+            (right-x) as u64 * (bottom-y) as u64
+        }).sum::<u64>();
         Ok(())
     }
     fn activate(&mut self, h: Handle) -> Check<()> {
@@ -168,6 +174,11 @@ impl Preview {
             let layout=self.scene.layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
             json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
                 "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.label_for.is_some(){"label"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":self.scene.control_state(h).is_ok_and(|s|s.disabled),
+                "required":self.scene.required(h),"description":self.scene.accessible_description(h),
+                "elementId":key.and_then(|(_,m)|m.semantics.element_id.as_deref()),
+                "labelFor":key.and_then(|(_,m)|m.semantics.label_for.as_deref()),
+                "labelledBy":key.and_then(|(_,m)|m.semantics.labelled_by.as_deref()),
+                "describedBy":key.and_then(|(_,m)|m.semantics.described_by.as_deref()),
                 "invalid":v.invalid,"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}})
         }).collect()
@@ -184,6 +195,29 @@ impl Preview {
             .rev()
             .find(|d| matches(d.node))
             .map(|d| d.node)
+    }
+    fn click_action(&mut self, s: &str) -> Check<Handle> {
+        let mut h = self
+            .find(s)
+            .ok_or_else(|| format!("No visible element labelled {s}"))?;
+        if self.scene.semantics(h).is_none() {
+            let [l, t, r, b] = self
+                .scene
+                .bounds(h)
+                .ok()
+                .flatten()
+                .ok_or("Missing bounds")?
+                .edges();
+            h = self
+                .scene
+                .hit_test((l + r) / 2, (t + b) / 2)
+                .ok_or("Element is not actionable")?;
+        }
+        let action = self
+            .scene
+            .dispatch(Input::Click(h))
+            .ok_or("Element is outside the active scope")?;
+        Ok(action)
     }
     fn step(&mut self, step: &Json) -> Check<Json> {
         let (op, arg) = step
@@ -268,26 +302,7 @@ impl Preview {
                     self.flush()?;
                 }
                 "click" => {
-                    let mut h = self
-                        .find(s)
-                        .ok_or_else(|| format!("No visible element labelled {s}"))?;
-                    if self.scene.semantics(h).is_none() {
-                        let [l, t, r, b] = self
-                            .scene
-                            .bounds(h)
-                            .ok()
-                            .flatten()
-                            .ok_or("Missing bounds")?
-                            .edges();
-                        h = self
-                            .scene
-                            .hit_test((l + r) / 2, (t + b) / 2)
-                            .ok_or("Element is not actionable")?;
-                    }
-                    let action = self
-                        .scene
-                        .dispatch(Input::Click(h))
-                        .ok_or("Element is outside the active scope")?;
+                    let action = self.click_action(s)?;
                     self.activate(action)?;
                 }
                 _ => return Err(format!("Unknown action {op}")),
@@ -299,7 +314,60 @@ impl Preview {
 fn execute() -> Check<Json> {
     let opts: Json = serde_json::from_str(&std::env::args().nth(1).ok_or("Expected options")?)
         .map_err(|e| e.to_string())?;
+    let start = std::time::Instant::now();
     let mut app = Preview::new(&opts)?;
+    if opts["command"] == "measure" {
+        use std::io::Write;
+        let report = |data: Json| -> Check<()> {
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "{data}").and_then(|_| out.flush()).map_err(|e| e.to_string())
+        };
+        report(json!({"readyMs":start.elapsed().as_secs_f64()*1000.,"debug":cfg!(debug_assertions)}))?;
+        for line in std::io::stdin().lines() {
+            let steps: Vec<Json> = serde_json::from_str(&line.map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+            let mut samples = Vec::with_capacity(steps.len());
+            for step in steps {
+                app.damage_pixels = 0;
+                let before = std::time::Instant::now();
+                let mut scroll_ms = None::<f64>;
+                if let Some(label) = step["clickAndScroll"].as_str() {
+                    #[cfg(not(feature = "script"))]
+                    return Err("Expected a script worker".into());
+                    #[cfg(feature = "script")]
+                    {
+                        let action = app.click_action(label)?;
+                        app.bridge.input(&app.live, action).map_err(|e| e.to_string())?;
+                        // Render native wheel input before waiting for the worker to settle.
+                        let [x,y] = app.scene.logical_size();
+                        let delta = step["deltaY"].as_f64().ok_or("Missing deltaY")?;
+                        if !app.scene.wheel_xy((x*app.scale/2.) as i32, (y*app.scale/2.) as i32, 0., delta) {
+                            return Err("Native scroll did not move".into());
+                        }
+                        let frame = app.scene.render().map_err(|e| format!("{e:?}"))?;
+                        if frame.damage.is_none() {
+                            return Err("Native scroll did not repaint".into());
+                        }
+                        scroll_ms = Some(before.elapsed().as_secs_f64()*1000.);
+                        app.flush()?;
+                    }
+                } else if step == "remount" {
+                    drop(app);
+                    app = Preview::new(&opts)?;
+                } else {
+                    app.step(&step)?;
+                }
+                let ms = before.elapsed().as_secs_f64()*1000.;
+                let mut sample = json!({"ms":ms,"pixels":app.damage_pixels});
+                if let Some(value) = scroll_ms {
+                    sample["nativeScrollMs"] = json!(value);
+                }
+                samples.push(sample);
+            }
+            report(json!(samples))?;
+        }
+        return Ok(json!({"done":true}));
+    }
     let (w, h) = (app.scene.logical_size()[0], app.scene.logical_size()[1]);
     match opts["command"].as_str() {
         Some("tree") => {

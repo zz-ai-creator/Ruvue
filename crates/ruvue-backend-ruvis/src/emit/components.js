@@ -75,9 +75,33 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
         instance.notify = (field, next) => {
             if (site.models[field]) __rvRecordEmission?.(site.models[field], [next], site.id, key);
             const upstream = site.args[field]?.parentModel;
-            if (upstream) parent.notify(upstream, next);
+            if (upstream) {
+                if (parent.site.args[upstream]?.supplied) parent.cells[upstream].value = next;
+                else parent.notify(upstream, next);
+            }
             const handler = site.events[site.models[field]];
             if (handler) (parent ? parent.handlers : callbacks)[handler](next);
+        };
+        // A model prop plus an update listener delegates acceptance to the parent.
+        // A seed alone is local until the upstream value changes.
+        const suppliedModel = (field, initial, type, event) => {
+            const controlled = !!site.events[event];
+            let last = read(field, initial);
+            let local = last;
+            return {
+                get value() {
+                    const next = read(field, initial);
+                    if (!Object.is(next, last)) local = last = next;
+                    return local === undefined ? local : checked(type, local);
+                },
+                set value(next) {
+                    if (!instance.active) return;
+                    checked(type, next);
+                    if (Object.is(this.value, next)) return;
+                    if (!controlled) local = next;
+                    instance.notify(field, next);
+                }
+            };
         };
         const api = {
             input(field, initial) {
@@ -92,6 +116,9 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                 const arg = site.args[field];
                 const type = site.types[field];
                 const event = site.models[field];
+                if (arg?.supplied) {
+                    return instance.cells[field] = suppliedModel(field, value, type, event);
+                }
                 const path = site.fields[field];
                 const source = arg ? cell(arg.path) : path && !path.startsWith(".") ? root(path) : null;
                 const fallback = empty(type);
@@ -249,15 +276,26 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
     };
     globalThis.__rvNativeModel = (site, key, version, field, value) => {
         const inst = live.get(getKey(site, key));
-        if (inst?.active && String(inst.version) === version) inst.notify(field, value);
+        if (!inst?.active || String(inst.version) !== version) return;
+        if (inst.site.args[field]?.supplied) inst.cells[field].value = value;
+        else inst.notify(field, value);
     };
     __derivations.push(sync);
-    return (site, name, key = "", version) => {
+    return (site, name, key = "", version, listeners) => {
         const instance = live.get(getKey(site, key));
         if (!instance?.active || String(instance.version) !== version) return;
         if (name.startsWith(":")) {
             const flag = instance.cells[name.slice(1)];
             flag.value = !flag.value;
         } else instance.handlers[name]();
+        // A live child and its lexical ancestors share the same mount lifetime.
+        // Non-repeated owners of a repeated child have the empty row key.
+        if (listeners) for (const [owner, handler] of listeners) {
+            if (!owner) callbacks[handler](...(key ? [key] : []));
+            else {
+                const target = live.get(getKey(owner, key)) ?? live.get(getKey(owner, ""));
+                if (target?.active) target.handlers[handler]();
+            }
+        }
     };
 }

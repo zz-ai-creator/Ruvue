@@ -83,3 +83,17 @@ cargo test --locked -p ruvue-cli --no-default-features --test ruvis web_keyboard
 ### 窗口边界的焦点
 
 用键盘打开菜单，在首项按 Shift+Tab。弹层关闭，从触发器开始逆序遍历。触发器前有按钮时，焦点回到该按钮。触发器是首个顺序停靠点时，原生窗口回绕到最后一个停靠点，Chrome 则将焦点移出文档。浏览器对照中单独记录该场景，保留原始断言。实际窗口焦点仍需在各目标平台配合辅助技术验证。
+
+### 组件组合与字段关系
+
+以 `crates/ruvue-backend-ruvis/tests/fixtures` 为起点，使用上面的 `ruvue test` 命令分别验证 QuickJS 与 V8、浅色与深色、1× 与 2×。入口和场景位于同一目录。
+
+| 入口 | 场景 | 核验内容 |
+|---|---|---|
+| [受控模型](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue) | `states.json` | 接受和拒绝更新、本地状态、表单编辑、属性与事件顺序 |
+| [嵌套菜单](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Submenu.ruvue) | `submenu.json` | 锚点、逐层返回、整链退出、焦点与关闭顺序 |
+| [字段](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue) | `field-refs.json` | 名称、描述顺序、卸载、必填与无效状态 |
+
+子菜单的触发项声明 `aria-haspopup="menu"`，同层紧跟 `dialog popover="auto"`。左右键按文本方向解释，侧向布局优先向右并在视口边缘翻转。脚本主动关闭父级时应一并清空嵌套模型。通过原生 Tab 和外点关闭时，关闭事件从内向外发送。另行核对组件库自定义图标的着色范围、父级拒绝更新后的勾选状态和事件参数。语义树不能替代真实读屏器验证。
+
+焦点和绘制在同一帧验收。打开子菜单后不移动鼠标，不推进时钟，立即断言子项获得焦点样式、父项恢复普通样式。对照菜单时，在明暗主题与两档缩放下分别两次打开子菜单，采集父项与首个子项的外侧、边缘和填充色。双引擎合计 96 个采样点精确一致。整图仍有差异，采样结果不能代替整图断言。

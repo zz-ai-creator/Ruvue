@@ -15,7 +15,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const USAGE: &str =
     "ruvue new DIR | context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
 ruvue ir|check|emit|build|run|preview|tree|render|test [FILE] [--json]
-Use --backend slint|ruvis, --ruvis-path CRATE, --engine native|quickjs|v8, --lib [NS=]PATH. Build/run accept --release.
+Use --backend slint|ruvis, --ruvis-path CRATE, --engine native|quickjs|v8, --lib [NS=]PATH. Build/run and Ruvis tree accept --release.
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke.
 Tree/render/test accept --width N --height N --scale N --theme light|dark|system.
 render [--output preview.png] | test --scenario FILE.json

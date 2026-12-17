@@ -1,6 +1,10 @@
 // A component instance holds lexical JS state. Model slots are shared only
 // for explicit two-way bindings between instances.
 const __slots = new Map();
+let __nextId = 0;
+function useId() {
+    return "rv-" + (++__nextId);
+}
 const __derivations = [];
 let __reading;
 function __track(cell, value) {

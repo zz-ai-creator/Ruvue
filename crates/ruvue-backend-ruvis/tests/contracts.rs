@@ -932,7 +932,7 @@ fn native_form_metadata_is_typed_and_scoped_to_fields() {
         (
             "role=\"combobox\"",
             "role=\"button\"",
-            "aria-invalid requires input or combobox",
+            "aria-invalid requires input, combobox, checkbox, radio or radiogroup",
         ),
         (
             " readonly",
@@ -1194,5 +1194,89 @@ function toggle() {{ opened.value = !opened.value }}
             compile(&format!(r#"<div aria-label="Example" {attrs}/>"#)).is_err(),
             "{attrs}"
         );
+    }
+}
+
+#[test]
+fn field_id_references_and_required_state_are_typed() {
+    let project = Project::new("field-refs");
+    let path = project.0.join("App.ruvue");
+    let compile = |attrs: &str| {
+        project.write(
+            "App.ruvue",
+            &format!(
+                r#"<script setup>
+const value = ref("")
+const hints = ref("hint error")
+const mandatory = ref(true)
+</script>
+<template><Window><input v-model="value" {attrs}/><Text id="name">Name</Text></Window></template>"#
+            ),
+        );
+        ruvue_backend_ruvis::compile_program(&path)
+    };
+    let app = compile(
+        r#"aria-labelledby="name" :aria-describedby="hints" required :aria-required="mandatory" :aria-invalid="'false'""#,
+    )
+    .unwrap();
+    let data = serde_json::to_value(&app).unwrap();
+    let field = &data["links"][1];
+    assert_eq!(field["labelled_by"], serde_json::json!([false, "name"]));
+    assert_eq!(field["described_by"], serde_json::json!([true, "hints"]));
+    assert_eq!(field["required"], serde_json::json!([false, "true"]));
+    assert_eq!(field["invalid"], serde_json::json!([false, "false"]));
+    assert_eq!(
+        field["aria_required"],
+        serde_json::json!([true, "mandatory"])
+    );
+    for attrs in [
+        r#"required="false""#,
+        r#"aria-required="sometimes""#,
+        r#"aria-labelledby=" ""#,
+        r#"aria-describedby=" ""#,
+        r#"aria-describedby="hint" :aria-describedby="hints""#,
+    ] {
+        assert!(
+            compile(&format!(r#"aria-label="Name" {attrs}"#)).is_err(),
+            "{attrs}"
+        );
+    }
+}
+
+#[test]
+fn supplied_models_accept_read_only_values_without_aliasing_them() {
+    let t = Project::new("controlled");
+    t.write(
+        "Edit.ruvue",
+        r#"<script setup lang="ts">
+const text = defineModel<string>({ required: true })
+const id = useId()
+</script><template><input :id="id" v-model="text" aria-label="Text"/></template>"#,
+    );
+    let app = r#"<script setup lang="ts">
+import Edit from './Edit.ruvue'
+const name = ref("test")
+const id = useId()
+const value = computed<string>(() => name.value)
+function update(next: string) { name.value = next }
+</script><template><Window><Edit :id="id" :modelValue="value" @update:modelValue="update"/></Window></template>"#;
+    let entry = t.0.join("App.ruvue");
+    t.write("App.ruvue", app);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    for (from, to, why) in [
+        ("useId()", "useId(1)", "Expected const id"),
+        (":modelValue=", "v-model=", "writable field"),
+        (
+            ":modelValue=",
+            "v-model=\"name\" :modelValue=",
+            "already defined",
+        ),
+        ("next: string", "next: boolean", "argument type"),
+    ] {
+        t.write("App.ruvue", &app.replace(from, to));
+        let err = ruvue_backend_ruvis::compile_program(&entry)
+            .err()
+            .expect(why);
+        assert!(err.message.contains(why), "{err}");
     }
 }

@@ -1,0 +1,31 @@
+[
+  {"assertVisible":"Owner A/B"},
+  {"click":"Controlled"},
+  {"assertVisible":"Declined A,X after"},
+  {"assertVisible":"Owner A/B"},
+  {"assertFocused":"Controlled"},
+  {"key":"ArrowDown"},
+  {"assertVisible":"Declined A,X after"},
+  {"click":"Accepted"},
+  {"assertVisible":"Selection B,X"},
+  {"assertVisible":"Owner A/B,X"},
+  {"click":"Seeded"},
+  {"assertVisible":"Selection A,X"},
+  {"assertVisible":"Selection A"},
+  {"assertVisible":"Owner A/B,X"},
+  {"click":"Local"},
+  {"assertVisible":"Selection D,X"},
+  {"click":"Reset"},
+  {"assertVisible":"Selection C"},
+  {"assertVisible":"Owner C/B,X"},
+  {"assertEvents":[
+    {"name":"update:checkedItems","args":[["A","X"]]},
+    {"name":"update:checkedItems","args":[["A","X"]]},
+    {"name":"update:checkedItems","args":[["B","X"]]},
+    {"name":"update:checkedItems","args":[["A","X"]]},
+    {"name":"update:checkedItems","args":[["D","X"]]}
+  ]},
+  {"focus":"Edit"},
+  {"type":"a"},
+  {"assertValue":{"label":"Edit","value":"A"}}
+]

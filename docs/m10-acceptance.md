@@ -83,3 +83,17 @@ The disclosure fixture closes a 120px panel starting at y = 32 with `cubic-bezie
 ### Focus at the window boundary
 
 Open a menu from the keyboard, then press Shift+Tab on the first item. The popup closes and reverse traversal resumes relative to its owner. With a preceding button, focus lands on that button. When the trigger is the first sequential stop, a native window wraps to its last stop. Chrome moves focus outside the document. Keep this case separate in browser comparisons and retain the original assertion. Verify actual window focus with assistive technology on each target platform.
+
+### Composition and field relationships
+
+Run the earlier `ruvue test` command from `crates/ruvue-backend-ruvis/tests/fixtures` for QuickJS and V8, light and dark, at 1× and 2×. Resolve each scenario relative to its entry directory.
+
+| Entry | Scenario | Evidence |
+|---|---|---|
+| [Controlled models](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue) | `states.json` | Accepted and rejected proposals, local state, edits, attributes and event order |
+| [Submenus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Submenu.ruvue) | `submenu.json` | Anchor placement, single-level return, chain exit, focus and close order |
+| [Fields](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue) | `field-refs.json` | Names, description order, unmounts, required and invalid states |
+
+Place a `dialog popover="auto"` immediately after its `aria-haspopup="menu"` item. Arrow keys follow text direction. Side placement prefers the right and flips at viewport edges. Clear nested models when closing the parent from script. Native Tab and outside dismissal send close events from inner to outer. Check custom icon ink bounds, checked states after declined proposals and event payloads independently in the component library. Verify screen readers separately from semantic snapshots.
+
+Verify focus and paint in the same frame. After opening a submenu, assert that the child gains its focus style and the parent returns to its normal style without moving the pointer or advancing time. In the component comparison, open the submenu twice per theme and scale. Sample the outside, edge and fill of the parent and first child. All 96 samples across both engines matched exactly. Whole images still differ. Keep full-image checks independent.

@@ -242,6 +242,7 @@ pub(super) struct Graph {
     styles: Vec<StyleRule>,
     properties: Map<Property>,
     pub(super) handlers: Map<(usize, String)>,
+    composed: Map<Vec<(usize, String)>>,
     pub generations: BTreeMap<usize, String>,
     pub sites: Vec<String>,
     pending: BTreeMap<usize, (Value, String)>,
@@ -323,9 +324,13 @@ impl Graph {
                 json!(g.lists)
             );
             for (id, (site, key)) in &g.handlers {
+                let listeners = g
+                    .composed
+                    .get(id)
+                    .map_or(String::new(), |v| format!(",{}", json!(v)));
                 writeln!(
                     js,
-                    "const {id}=(key,version)=>__dispatchComponent({site},{key:?},key,version);"
+                    "const {id}=(key,version)=>__dispatchComponent({site},{key:?},key,version{listeners});"
                 )
                 .unwrap();
                 c.setup.functions.insert(id.clone(), vec![]);
@@ -574,6 +579,46 @@ impl Graph {
         }
         Ok(())
     }
+    // Compose native listeners only at component boundaries. Declared emits
+    // have already been consumed and must not fire a second time here.
+    fn inherit(&mut self, root: &mut UiNode, attr: ruvue_compiler::Attribute) {
+        if attr.role == Role::Event {
+            let key = KeyBinding::parse(&attr.name, String::new());
+            if let Some(inner) = root.attributes.iter_mut().find(|a| {
+                a.role == Role::Event
+                    && !a.spelling.is_empty()
+                    && (a.name == attr.name
+                        || key.as_ref().is_some_and(|k| {
+                            KeyBinding::parse(&a.name, String::new())
+                                .is_some_and(|b| b.key == k.key && b.pressed == k.pressed)
+                        }))
+            }) && let Some(primary) = self.handlers.get(&inner.value).cloned()
+            {
+                if key.is_some_and(|k| k.prevent) {
+                    inner.name = attr.name;
+                }
+                let extra = self
+                    .handlers
+                    .get(&attr.value)
+                    .cloned()
+                    .unwrap_or((0, attr.value));
+                let mut chain = self.composed.get(&inner.value).cloned().unwrap_or_default();
+                chain.push(extra);
+                let name = format!("__rvJoined{}", self.composed.len());
+                self.composed.insert(name.clone(), chain);
+                self.handlers.insert(name.clone(), primary);
+                inner.value = name;
+                return;
+            }
+        } else if matches!(attr.role, Role::Literal | Role::Binding)
+            && !matches!(attr.name.as_str(), "class" | "key" | "v-show")
+        {
+            root.attributes.retain(|a| {
+                !matches!(a.role, Role::Literal | Role::Binding) || a.name != attr.name
+            });
+        }
+        root.attributes.push(attr);
+    }
     fn call(
         &mut self,
         parent: &mut Scope,
@@ -662,11 +707,21 @@ impl Graph {
                                 a.name
                             )));
                         }
-                        events.insert(a.name, a.value);
+                        if events.insert(a.name.clone(), a.value).is_some() {
+                            return Err(err(format!("Duplicate listener {}", a.name)));
+                        }
                     } else if a.name == "click"
                         || a.name.starts_with("keydown.")
                         || a.name.starts_with("keyup.")
                     {
+                        if !parent
+                            .setup
+                            .functions
+                            .get(&a.value)
+                            .is_some_and(|args| a.name == "click" || args.is_empty())
+                        {
+                            return Err(err(format!("Invalid native listener: {}", a.value)));
+                        }
                         let mut a = a;
                         if parent.id > 0 {
                             let target = format!("{}{}", parent.prefix, a.value);
@@ -678,22 +733,35 @@ impl Graph {
                         return Err(err(format!("Unknown event {}", a.name)));
                     }
                 }
-                Role::Binding
-                    if matches!(a.name.as_str(), "v-show" | "accessible-label")
-                        && !contract.properties.contains_key(&a.name) =>
-                {
-                    let mut a = a;
-                    a.value = parent.resolve(&a.value, a.byte)?;
-                    attrs.push(a);
-                }
-                Role::Literal
-                    if matches!(
+                Role::Literal | Role::Binding
+                    if (matches!(
                         a.name.as_str(),
-                        "class" | "accessible-label" | "lang" | "dir"
-                    ) && !contract.properties.contains_key(&a.name) =>
+                        "class"
+                            | "accessible-label"
+                            | "lang"
+                            | "dir"
+                            | "v-show"
+                            | "id"
+                            | "for"
+                            | "tabindex"
+                            | "role"
+                            | "required"
+                            | "disabled"
+                            | "readonly"
+                            | "placeholder"
+                    ) || a.name.starts_with("aria-"))
+                        && contract
+                            .properties
+                            .get(&a.name)
+                            .is_none_or(|p| p.access != Access::Input)
+                        && !child.setup.models.contains_key(&a.name) =>
                 {
                     let mut a = a;
-                    if a.name == "class" {
+                    if a.role == Role::Binding {
+                        if !(a.name == "disabled" && matches!(a.value.as_str(), "true" | "false")) {
+                            a.value = parent.resolve(&a.value, a.byte)?;
+                        }
+                    } else if a.name == "class" {
                         a.value = a
                             .value
                             .split_whitespace()
@@ -704,7 +772,9 @@ impl Graph {
                     attrs.push(a)
                 }
                 Role::Binding | Role::Literal | Role::Model => {
-                    let key = if a.role == Role::Model {
+                    let supplied_model =
+                        a.role != Role::Model && child.setup.models.contains_key(&a.name);
+                    let key = if a.role == Role::Model || supplied_model {
                         let model = if a.name.is_empty() {
                             "modelValue"
                         } else {
@@ -724,7 +794,7 @@ impl Graph {
                         .get(&key)
                         .ok_or_else(|| err(format!("Unknown property {key} on {}", n.tag)))?;
                     if p.access
-                        != if a.role == Role::Model {
+                        != if a.role == Role::Model || supplied_model {
                             Access::Model
                         } else {
                             Access::Input
@@ -732,7 +802,7 @@ impl Graph {
                     {
                         return Err(err(format!("Invalid access to {key} ({:?})", p.access)));
                     }
-                    let arg = if p.ty == ValueType::Bool && a.role == Role::Literal {
+                    let mut arg = if p.ty == ValueType::Bool && a.role == Role::Literal {
                         if !a.value.is_empty() && a.value != a.name {
                             return Err(err(format!("Use :{} for a boolean expression", a.name)));
                         }
@@ -768,17 +838,29 @@ impl Graph {
                             {
                                 return Err(err(format!("Type mismatch for {key}")));
                             }
-                            if p.access == Access::Model
+                            if a.role == Role::Model
                                 && !matches!(origin.access, Access::Private | Access::Model)
                             {
                                 return Err(err(format!("Model {key} needs a writable field")));
                             }
-                        } else if !path.starts_with('.') || p.access == Access::Model {
+                        } else if !path.starts_with('.') || a.role == Role::Model {
                             return Err(err(format!("Unknown or read-only binding {source}")));
                         }
-                        scope.bindings.insert(key.clone(), source);
-                        json!({"path":path,"integer":origin.is_some_and(|p|p.ty==ValueType::Int),"parentModel":parent.setup.models.values().find(|k|*k==&a.value)})
+                        if !supplied_model {
+                            scope.bindings.insert(key.clone(), source);
+                        }
+                        let mut arg = json!({"path":path});
+                        if a.role == Role::Model {
+                            arg["integer"] = json!(origin.is_some_and(|p| p.ty == ValueType::Int));
+                            arg["parentModel"] =
+                                json!(parent.setup.models.values().find(|k| *k == &a.value));
+                        }
+                        arg
                     };
+                    if supplied_model {
+                        // Separate projection prevents native editors from mutating the parent's prop.
+                        arg["supplied"] = json!(true);
+                    }
                     if props.insert(key.clone(), arg).is_some() {
                         return Err(err(format!("Duplicate property {key}")));
                     }
@@ -1003,7 +1085,9 @@ impl Graph {
         self.walk(&mut scope, &imports, &mut child.root, ctx)?;
         scope.validate_refs()?;
         child.root.flow = std::mem::replace(&mut n.flow, Flow::Always);
-        child.root.attributes.extend(attrs);
+        for a in attrs {
+            self.inherit(&mut child.root, a);
+        }
         if engine {
             // Preserve the site through slot projection. This internal marker is
             // consumed by place() before any native attributes are lowered.

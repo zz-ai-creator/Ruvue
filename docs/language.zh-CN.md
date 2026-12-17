@@ -67,11 +67,32 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 - `defineProps` 与 `withDefaults` 可使用自选的局部变量名。缺省的可选属性在脚本中为 `undefined`，布尔属性默认为 `false`，显式标量默认值优先。原生标量通道对缺省值使用空字符串、零或假。需要区分缺省和空值时，在脚本里计算显示值。
 - 布尔属性使用裸 `disabled`、`:disabled="false"` 或字段绑定。静态字符串 `disabled="false"` 会报错。组件布尔属性遵循同一规则。
-- 模型默认可省略，未绑定时使用组件本地状态。需要父级绑定时声明 `{ required: true }`。子级写入先更新共享值，再通知 `@update:modelValue` 或具名的 `@update:count`。原生编辑在提交后通知。父级直接赋值不会触发子级更新事件。
+- 模型默认可省略，未绑定时使用组件本地状态。要求父级提供值时声明 `{ required: true }`。使用 `v-model` 时，子级写入先更新共享值，再通知 `@update:modelValue` 或具名的 `@update:count`。原生编辑在提交后通知。父级直接赋值不会触发子级更新事件。
 - `number` 映射为浮点。允许把 `ref(0)` 绑定到 `defineModel<number>()`。写回整数时只接受有符号 32 位整数，非法值在写入前抛出 TypeError。需要小数时使用 `ref<number>(0)`。
 - `<template #icon>` 与 `<template v-slot:icon>` 支持多个子节点。暂不支持插槽参数。旧的 `slot="icon"` 仍可读取。
 - 在导入的组件中，可在包裹元素上使用 `v-if="$slots.before"`，也可使用 `:class="{ leading: !!$slots.before, empty: !$slots.default }"`。每个调用点在投影前判断插槽是否传入。显式传入空模板算存在，只有回退内容算缺省。名称须与已声明的插槽出口一致。暂不支持调用插槽函数、动态名称和复合插槽表达式。
 - [可运行示例](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [子组件](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
+
+### 受控状态和本地状态
+
+子组件声明 `const keys = defineModel<string[]>("checkedItems", { default: [] })` 后，可以选择下列一种绑定方式。
+
+| 绑定方式 | 给 `keys.value` 赋新数组时的行为 |
+|---|---|
+| `<Pick/>` | 组件实例自行维护选中项。 |
+| `<Pick :checkedItems="initial"/>` | 子级以传入数组为初值，本地替换一直有效，直到父级提供另一个数组。 |
+| `<Pick :checkedItems="selection" @update:checkedItems="decide"/>` | 子级提出新选中项，父级处理函数决定接受、转换或维持原值。此处也可使用只读计算属性。 |
+| `<Pick v-model:checkedItems="selection"/>` | 子级直接写入父级的可写字段。 |
+
+默认模型使用 `:modelValue` 和 `@update:modelValue`。每个模型只提供一次值。更新时替换整个数组，避免原地修改共享数组。参见[受控模型示例](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue)。
+
+### 根节点属性与事件监听器
+
+优先匹配已声明的属性和模型。其余受支持的原生属性透传到唯一的渲染根节点，包括 `id`、`for`、`role`、`tabindex`、无障碍属性、`disabled`、`required`、`readonly`、`placeholder`、`lang` 和 `dir`。外部标量属性覆盖根节点同名属性。类名合并。多层动态样式绑定应使用不同的键。最终元素仍须符合原生校验规则。暂不支持任意属性和 `$attrs` 对象。
+
+已声明的组件事件只消费一次监听器。其余原生点击和带按键过滤的监听器在根节点上由内向外依次执行。同一按键的任一监听器声明 `.prevent` 即保留该修饰符。它影响原生默认行为及向祖先路由，同一根节点的两个处理函数仍会执行。
+
+在 setup 中使用 `const id = useId()`，每次挂载时生成一个字符串。脚本和模板中直接使用，例如 `:id="id + '-hint'"`。同一脚本工作线程内每次调用都会分配新 ID。带键实例重排时保留 ID，重新挂载会分配新 ID。手写 ID 应避免与生成值重复。
 
 ## 原生界面
 
@@ -79,7 +100,11 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 非模态列表使用 `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">`，紧跟同一容器内可聚焦的触发控件。弹层跟随触发器宽度，不参与文档流。绑定初值为 false 的可写布尔值。原生关闭时先回写 false，再调用可选的无参关闭处理函数。脚本主动关闭不触发该回调。同一时间仅支持一个弹层。
 
-单行输入框的 `placeholder`、`readonly` 和 `aria-invalid` 支持字面量和绑定。占位符与实际值、剪贴板内容分离。只读状态仍可聚焦、选择和复制。Tab 和 Shift+Tab 进入单行输入框时选中已有文字，鼠标点击定位光标。组合框同样可声明 `aria-invalid`。
+单行输入框的 `placeholder`、`readonly` 和 `aria-invalid` 支持字面量和绑定。占位符与实际值、剪贴板内容分离。只读状态仍可聚焦、选择和复制。Tab 和 Shift+Tab 进入单行输入框时选中已有文字，鼠标点击定位光标。
+
+输入框可使用 `required` 或 `:required="mandatory"`。原生输入框以及 `combobox`、`checkbox`、`radio`、`radiogroup` 角色支持布尔属性 `aria-required` 和 `aria-invalid`。原生或 ARIA 必填属性任一为真时，字段标记为必填。应用负责判定字段何时无效。
+
+为每个已挂载的目标分配唯一的 `id`。`<label for="email">` 将指针激活操作交给关联控件。输入框依次使用 `aria-labelledby`、`aria-label` 和关联标签获取名称。用 `aria-describedby="warning hint"` 单独提供帮助文本。两种引用属性均按阅读顺序用空格分隔多个 ID。文本更新或条件挂载变化时，名称和描述会重新计算。参见[字段示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue)。
 
 装饰性矢量图可使用[单条填充路径 SVG](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue)。指定数值型 `viewBox`、静态 `path d`、`fill="currentColor"` 及 CSS 宽高。路径继承 CSS 颜色，外层控件应提供可访问名称。该子集不支持脚本、外部资源或任意 SVG 标记。
 

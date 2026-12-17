@@ -91,7 +91,9 @@ impl Options {
                 "--lib" => opts.libraries.push(value()?),
 
                 "--target" => target = Some(value()?),
-                "--release" if matches!(command.as_str(), "build" | "run") => opts.release = true,
+                "--release" if matches!(command.as_str(), "build" | "run" | "tree") => {
+                    opts.release = true
+                }
                 "--smoke" if matches!(command.as_str(), "preview" | "run") => {
                     opts.preview["smoke"] = true.into()
                 }
@@ -143,6 +145,9 @@ impl Options {
                 opts.backend
             )
             .into());
+        }
+        if command == "tree" && opts.release && opts.backend != "ruvis" {
+            return Err("Release tree builds require --backend ruvis".into());
         }
         if let Some(target) = target {
             let expected = if opts.backend == "ruvis" {
