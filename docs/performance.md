@@ -1,5 +1,7 @@
 # M10-8 performance baseline
 
+[Desktop window and GPU acceptance report](m10-8c.md)
+
 [简体中文](performance.zh-CN.md) · [Adoption criteria](m10.md)
 
 ## Scope

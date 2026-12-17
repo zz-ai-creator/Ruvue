@@ -97,3 +97,44 @@ fn new_application_uses_default_commands() {
     cli(&root, &["new", "sample"], false);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn desktop_renderer_selection_is_explicit() {
+    let dir = fixture("renderer");
+    let capabilities = cli(&dir, &["capabilities"], true);
+    let names = capabilities["desktopRenderers"].as_array().unwrap();
+    assert_eq!(names[0], "software");
+    assert_eq!(names.iter().any(|s| s == "gles"), cfg!(windows));
+    for command in ["preview", "render", "tree", "test", "check", "emit"] {
+        let result = cli(&dir, &[command, "--renderer", "gles"], false);
+        assert_eq!(
+            result["diagnostics"][0]["message"],
+            "--renderer requires build or run"
+        );
+    }
+    fs::write(dir.join("App.ruvue"), "<template><Window/></template>").unwrap();
+    for command in ["build", "run"] {
+        let result = cli(&dir, &[command, "--renderer", "auto"], false);
+        assert_eq!(
+            result["diagnostics"][0]["message"],
+            "Expected renderer software or gles"
+        );
+        for name in ["software", "gles"] {
+            let result = cli(
+                &dir,
+                &[command, "--renderer", name, "--ruvis-path", "absent"],
+                false,
+            );
+            let reason = result["diagnostics"][0]["message"].as_str().unwrap();
+            if name == "gles" && !cfg!(windows) {
+                assert!(reason.contains("requires Windows ANGLE"));
+            } else {
+                assert!(
+                    reason.contains("Ruvis development crate missing"),
+                    "{reason}"
+                );
+            }
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

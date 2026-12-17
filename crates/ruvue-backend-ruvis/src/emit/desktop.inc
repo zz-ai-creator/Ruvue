@@ -120,9 +120,20 @@ fn arm(scene: &mut Scene, state: Rc<RefCell<WindowState>>) {
 
 fn run_desktop(
     size: (u32, u32),
+    present: impl FnMut(&Scene, &ui::Stats, &desktop::Wake, &WindowState),
+) {
+    run_desktop_with(size, None, |_, _| {}, present);
+}
+
+fn run_desktop_with(
+    size: (u32, u32),
+    scale: Option<f32>,
+    mut before: impl FnMut(&mut Scene, &mut WindowState) + 'static,
     mut present: impl FnMut(&Scene, &ui::Stats, &desktop::Wake, &WindowState),
 ) {
     let mut scene = Scene::new(size.0, size.1, 1.).unwrap();
+    #[cfg(feature = "gles")]
+    scene.prefer_angle(true);
     let wake = Arc::new(OnceLock::<desktop::Wake>::new());
     let endpoint = wake.clone();
     let bridge = Bridge::start(SCRIPT, move || {
@@ -142,35 +153,47 @@ fn run_desktop(
     let input = state.clone();
     let presented = state.clone();
     let frame = state.clone();
-    desktop::run_with_frame(
-        TITLE,
-        scene,
-        move |s, h| {
-            let mut view = input.borrow_mut();
-            if view.failure.is_some() {
-                return;
-            }
-            observe(&mut view, s);
-            let WindowState { bridge, live, .. } = &mut *view;
-            match bridge.input(live, h) {
-                Ok(true) => view.sync(s),
-                Ok(false) => {}
-                Err(e) => view.fail(e),
-            }
-            drop(view);
-            arm(s, input.clone());
-        },
-        move |s| prepare(&frame, s),
-        move |s, stats, w| {
-            wake.get_or_init(|| w.clone());
-            let view = presented.borrow();
-            if view.failure.is_some() {
-                w.close();
-            } else if view.bridge.mounted {
-                present(s, stats, w, &view);
-            }
-        },
-    )
+    let activate = move |s: &mut Scene, h: Handle| {
+        let mut view = input.borrow_mut();
+        if view.failure.is_some() {
+            return;
+        }
+        observe(&mut view, s);
+        let WindowState { bridge, live, .. } = &mut *view;
+        match bridge.input(live, h) {
+            Ok(true) => view.sync(s),
+            Ok(false) => {}
+            Err(e) => view.fail(e),
+        }
+        drop(view);
+        arm(s, input.clone());
+    };
+    let prepare_frame = move |s: &mut Scene| {
+        before(s, &mut frame.borrow_mut());
+        prepare(&frame, s);
+    };
+    let presented_frame = move |s: &Scene, stats: &ui::Stats, w: &desktop::Wake| {
+        #[cfg(feature = "gles")]
+        require_hardware(stats);
+        wake.get_or_init(|| w.clone());
+        let view = presented.borrow();
+        if view.failure.is_some() {
+            w.close();
+        } else if view.bridge.mounted {
+            present(s, stats, w, &view);
+        }
+    };
+    match scale {
+        Some(scale) => desktop::run_with_frame_at_scale(
+            TITLE,
+            scene,
+            scale,
+            activate,
+            prepare_frame,
+            presented_frame,
+        ),
+        None => desktop::run_with_frame(TITLE, scene, activate, prepare_frame, presented_frame),
+    }
     .unwrap();
     let view = state.borrow();
     view.bridge.session.worker.cancel();

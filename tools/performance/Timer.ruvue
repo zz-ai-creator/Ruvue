@@ -1,0 +1,25 @@
+<script setup>
+import { setTimeout } from 'ruvue/timers'
+const state = ref("Start")
+function finish() {
+  state.value = "Elapsed"
+}
+function activate() {
+  if (state.value === "Start") {
+    state.value = "Waiting"
+    setTimeout(finish, 500)
+  } else if (state.value === "Elapsed") {
+    state.value = "Reset"
+  }
+}
+</script>
+<template>
+  <Window width="360px" height="120px" title="Timer check">
+    <div class="action" :aria-label="state" @click="activate">
+      <Text>{{ state }}</Text>
+    </div>
+  </Window>
+</template>
+<style scoped>
+.action { flex: 1; align-items: center; justify-content: center; }
+</style>

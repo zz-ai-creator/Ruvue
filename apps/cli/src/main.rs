@@ -14,6 +14,7 @@ const USAGE: &str =
     "ruvue new DIR | context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
 ruvue ir|check|emit|build|run|preview|tree|render|test [FILE] [--json]
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run and Ruvis tree accept --release.
+Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE).
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke.
 Tree/render/test accept --width N --height N --scale N --theme light|dark|system.
 render [--output preview.png] | test --scenario FILE.json

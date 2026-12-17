@@ -1,5 +1,7 @@
 fn native_desktop(size: (u32, u32), smoke: bool) {
     let mut scene = Scene::new(size.0, size.1, 1.).unwrap();
+    #[cfg(feature = "gles")]
+    scene.prefer_angle(true);
     let mut live = Live::new();
     let model = Model::default();
     live.sync(&mut scene, &model).unwrap();
@@ -20,7 +22,9 @@ fn native_desktop(size: (u32, u32), smoke: bool) {
                 live.sync(s, model).unwrap();
             }
         },
-        move |_, _, wake| {
+        move |_, _stats, wake| {
+            #[cfg(feature = "gles")]
+            require_hardware(_stats);
             if smoke {
                 wake.close();
             }

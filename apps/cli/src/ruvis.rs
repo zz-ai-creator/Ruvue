@@ -35,7 +35,12 @@ fn capabilities() -> Value {
         .keys()
         .collect::<Vec<_>>();
 
-    json!({"backend":"ruvis","contract":1,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectors":["class","descendant"],"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
+    let renderers: &[&str] = if cfg!(windows) {
+        &["software", "gles"]
+    } else {
+        &["software"]
+    };
+    json!({"backend":"ruvis","contract":1,"desktopRenderers":renderers,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectors":["class","descendant"],"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
@@ -132,7 +137,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             result["program"] = json!(program);
         }
         "emit" => {
-            let code = source(&program, false);
+            let code = source(&program, false, false);
             if !o.json {
                 return Ok(code.into());
             }
@@ -140,9 +145,20 @@ pub fn execute(o: &Options) -> Result<Value> {
             result["javascript"] = json!(program.script);
         }
         _ => {
-            let (binary, cached) = build(o, engine, &source(&program, offline), offline)?;
+            let probe = !offline
+                && cmd == "build"
+                && program.script.is_some()
+                && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("1");
+            let (binary, cached) =
+                build(o, engine, &source(&program, offline, probe), offline, probe)?;
+            if probe {
+                result["desktopProbe"] = true.into();
+            }
             result["executable"] = json!(binary);
             result["cached"] = cached.into();
+            if !offline {
+                result["requestedRenderer"] = json!(o.renderer);
+            }
             if offline {
                 let output = Command::new(&binary).arg(o.preview.to_string()).output()?;
                 if !output.status.success() {
@@ -191,7 +207,7 @@ pub fn execute(o: &Options) -> Result<Value> {
     Ok(result)
 }
 
-fn source(p: &Program, offline: bool) -> String {
+fn source(p: &Program, offline: bool, probe: bool) -> String {
     let mut out = String::from("#![allow(dead_code, unused_imports)]\n");
     out.push_str(&p.rust);
     if offline {
@@ -203,7 +219,11 @@ fn source(p: &Program, offline: bool) -> String {
         out.push_str(include_str!("ruvis_visual.inc"));
         out.push_str(include_str!("ruvis_input.inc"));
     } else {
+        out.push_str(include_str!("ruvis_hardware.inc"));
         if p.script.is_some() {
+            if probe {
+                out.push_str(include_str!("ruvis_probe.inc"));
+            }
             out.push_str(include_str!(
                 "../../../crates/ruvue-backend-ruvis/src/emit/desktop.inc"
             ));
@@ -212,7 +232,11 @@ fn source(p: &Program, offline: bool) -> String {
                 "../../../crates/ruvue-backend-ruvis/src/emit/native.inc"
             ));
         }
-        out.push_str(include_str!("ruvis_main.inc"));
+        out.push_str(if probe {
+            include_str!("ruvis_probe_main.inc")
+        } else {
+            include_str!("ruvis_main.inc")
+        });
     }
     out
 }
@@ -240,7 +264,36 @@ fn toml_path(path: &Path) -> Result<String> {
     )?)
 }
 
-fn build(o: &Options, engine: &str, source: &str, offline: bool) -> Result<(PathBuf, bool)> {
+// Use only an explicitly supplied pair, never ambient PATH DLLs.
+fn stage_angle(dir: &Path, host: &Path) -> Result<()> {
+    if dir.as_os_str().is_empty() {
+        return Err("RUVUE_ANGLE_DIR must name a trusted ANGLE directory".into());
+    }
+    let mut pair = Vec::new();
+    for name in ["libEGL.dll", "libGLESv2.dll"] {
+        let source = dir.join(name);
+        let bytes = fs::read(&source)
+            .map_err(|e| format!("Cannot stage ANGLE from {}: {e}", source.display()))?;
+        if bytes.is_empty() {
+            return Err(format!("Empty ANGLE library {}", source.display()).into());
+        }
+        pair.push((host.join(name), bytes));
+    }
+    for (dest, bytes) in pair {
+        if fs::read(&dest).as_deref().ok() != Some(&bytes) {
+            fs::write(dest, bytes)?;
+        }
+    }
+    Ok(())
+}
+
+fn build(
+    o: &Options,
+    engine: &str,
+    source: &str,
+    offline: bool,
+    probe: bool,
+) -> Result<(PathBuf, bool)> {
     let base = env::var_os("RUVUE_CACHE_DIR")
         .map(PathBuf::from)
         .unwrap_or(env::current_dir()?.join("target/ruvue"))
@@ -249,7 +302,13 @@ fn build(o: &Options, engine: &str, source: &str, offline: bool) -> Result<(Path
         .map(PathBuf::from)
         .unwrap_or_else(|| base.clone());
     let stem = o.entry.file_stem().and_then(|s| s.to_str()).ok_or(USAGE)?;
-    let mode = if offline { "preview" } else { "app" };
+    let mode = if offline {
+        "preview"
+    } else if probe {
+        "probe"
+    } else {
+        "app"
+    };
     // Cargo shares final artifacts by bin name even for distinct manifests.
     // Separate applications, profiles and output roots while sharing dependencies.
     let mut id = DefaultHasher::new();
@@ -259,6 +318,7 @@ fn build(o: &Options, engine: &str, source: &str, offline: bool) -> Result<(Path
         &ruvis,
         engine,
         mode,
+        &o.renderer,
         o.release,
         env::current_dir()?.join(&dest),
     )
@@ -274,6 +334,9 @@ fn build(o: &Options, engine: &str, source: &str, offline: bool) -> Result<(Path
         .open(host.join("build.lock"))?;
     lock.lock()?;
     let mut features = vec![];
+    if o.renderer == "gles" {
+        features.push("gles");
+    }
     let api = if offline { "ui" } else { "desktop" };
     let mut manifest = format!(
         r#"[workspace]
@@ -312,6 +375,9 @@ ruvis={{path={},features=["{api}"]}}
         manifest,
         "[features]\nscript=[]\nv8=[]\ndefault={features:?}"
     )?;
+    if !offline {
+        writeln!(manifest, "gles=[\"ruvis/gles\"]")?;
+    }
     builder::notices(&host)?;
     let license = ruvis.join("LICENSE");
     let notice = fs::read_to_string(&license)
@@ -351,5 +417,32 @@ ruvis={{path={},features=["{api}"]}}
     if !binary.exists() || fs::read(&binary)? != fs::read(&artifact)? {
         fs::copy(artifact, &binary)?;
     }
+    if o.renderer == "gles"
+        && let Some(dir) = env::var_os("RUVUE_ANGLE_DIR")
+    {
+        stage_angle(Path::new(&dir), &host)?;
+    }
     Ok((binary, msg["fresh"] == true))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn angle_staging_requires_both_files_before_writing() {
+        let tmp = env::temp_dir().join(format!("ruvue-angle-{}", std::process::id()));
+        fs::create_dir(&tmp).unwrap();
+        let host = tmp.join("app");
+        fs::create_dir(&host).unwrap();
+        assert!(stage_angle(Path::new(""), &host).is_err());
+        fs::write(tmp.join("libEGL.dll"), b"egl").unwrap();
+        assert!(stage_angle(&tmp, &host).is_err());
+        assert!(!host.join("libEGL.dll").exists());
+        fs::write(tmp.join("libGLESv2.dll"), b"gles").unwrap();
+        stage_angle(&tmp, &host).unwrap();
+        assert_eq!(fs::read(host.join("libEGL.dll")).unwrap(), b"egl");
+        assert_eq!(fs::read(host.join("libGLESv2.dll")).unwrap(), b"gles");
+        fs::remove_dir_all(tmp).unwrap();
+    }
 }

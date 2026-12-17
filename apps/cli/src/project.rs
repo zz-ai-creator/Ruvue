@@ -4,6 +4,7 @@ use super::*;
 pub struct Options {
     pub command: String,
     pub engine: String,
+    pub renderer: String,
     pub backend: String,
     pub ruvis_path: Option<PathBuf>,
     pub entry: PathBuf,
@@ -21,6 +22,7 @@ impl Options {
             json: env::args().any(|a| a == "--json"),
             command: command.clone(),
             engine: "quickjs".into(),
+            renderer: "software".into(),
             backend: "ruvis".into(),
             preview: json!({"command":command}),
             ..Self::default()
@@ -73,6 +75,20 @@ impl Options {
             match arg.as_str() {
                 "--backend" => opts.backend = value()?,
                 "--engine" => opts.engine = value()?,
+                "--renderer" => {
+                    if !matches!(command.as_str(), "build" | "run") {
+                        return Err("--renderer requires build or run".into());
+                    }
+                    opts.renderer = match value()?.as_str() {
+                        "software" => "software",
+                        "gles" if cfg!(windows) => "gles",
+                        "gles" => {
+                            return Err("GLES desktop rendering requires Windows ANGLE".into());
+                        }
+                        _ => return Err("Expected renderer software or gles".into()),
+                    }
+                    .into();
+                }
                 "--ruvis-path" => opts.ruvis_path = Some(value()?.into()),
                 "--target" => target = Some(value()?),
                 "--release" if matches!(command.as_str(), "build" | "run" | "tree") => {

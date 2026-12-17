@@ -30,6 +30,8 @@ ruvue tree --json
 ruvue test --scenario smoke.json --json
 ```
 
+Desktop `build` and `run` default to `--renderer software`. On Windows, `ruvue run --renderer gles --release --smoke` requests hardware ANGLE D3D11. Set `RUVUE_ANGLE_DIR` to a trusted directory containing an architecture-matched `libEGL.dll` and `libGLESv2.dll` pair, or place both beside the executable returned by `build --json`. Keep all applicable ANGLE and third-party notices when redistributing. The build field `requestedRenderer` records intent. The GLES application checks each presented frame and exits with an error on software fallback. Use `--renderer software` to rebuild without ANGLE.
+
 Script-free views run natively. Scripts run on a worker using QuickJS by default or V8 via `--engine v8` or `runtime.engine`. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Restart preview after edits.
 
 `tree`, `render` and `test` run headlessly. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Discover every action and its argument example in scenario.examples from capabilities. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.

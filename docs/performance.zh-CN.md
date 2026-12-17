@@ -1,5 +1,7 @@
 # M10-8 性能基准
 
+[桌面窗口与 GPU 验收报告](m10-8c.zh-CN.md)
+
 [English](performance.md) · [后端采用条件](m10.zh-CN.md)
 
 ## 运行
