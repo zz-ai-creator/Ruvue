@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 ruvue-parser.workspace = true
-ruvue-compiler.workspace = true
+ruvue-backend-slint.workspace = true
 serde_json.workspace = true
 
 [lints]

@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_in, compile_with};
+use ruvue_backend_slint::{Registry, compile_in, compile_with};
 use std::path::Path;
 #[test]
 fn native_and_library_interfaces() {

@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_static, compile_with};
+use ruvue_backend_slint::{Registry, compile_static, compile_with};
 
 #[test]
 fn native_demo() {

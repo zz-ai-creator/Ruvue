@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_in};
+use ruvue_backend_slint::{Registry, compile_in};
 use std::{fs, path::Path};
 
 #[test]

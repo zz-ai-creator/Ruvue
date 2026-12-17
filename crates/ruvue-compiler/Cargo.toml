@@ -14,10 +14,7 @@ oxc_span = "=0.163.0"
 oxc_parser = "=0.163.0"
 ruvue-parser.workspace = true
 roxmltree = "=0.21.3"
-i-slint-compiler = "=1.19.1"
-spin_on = "0.1"
-serde_json.workspace = true
-unicode-width = "0.2"
+serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true

@@ -13,15 +13,7 @@ pub struct State {
     pub events: BTreeMap<String, Vec<String>>,
 }
 
-pub(crate) fn primitive(ty: &str) -> Option<&'static str> {
-    match ty.trim() {
-        "string" => Some("string"),
-        "boolean" => Some("bool"),
-        "number" | "float" => Some("float"),
-        "int" => Some("int"),
-        _ => None,
-    }
-}
+pub use ruvue_compiler::primitive;
 pub(crate) fn scalar(s: &str) -> Option<(&'static str, String)> {
     if let Some(items) = s.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
         let mut remaining = items.trim();
@@ -60,12 +52,6 @@ impl Module {
             .get(key)
             .or_else(|| self.inputs.get(key))
             .map(String::as_str)
-    }
-    pub fn writable(&self, key: &str) -> bool {
-        matches!(
-            self.state.modes.get(key).map(String::as_str),
-            Some("ref" | "model" | "output")
-        )
     }
     pub fn statement<'a>(
         &mut self,
@@ -192,39 +178,6 @@ impl Module {
         self.state.types.insert(key.into(), ty);
         Ok(tail)
     }
-}
-
-// XML excludes @ and unbound namespace prefixes. Keep source byte offsets intact.
-pub fn normalize(xml: &str) -> String {
-    let mut out = xml.as_bytes().to_vec();
-    let mut tag = false;
-    let mut quote = None;
-    let mut i = 0;
-    while i < out.len() {
-        let c = out[i];
-        if let Some(q) = quote {
-            if c == q {
-                quote = None
-            }
-        } else if !tag && out[i..].starts_with(b"<!--") {
-            i += xml[i..].find("-->").unwrap_or(xml.len() - i) + 2;
-        } else if c == b'<' {
-            tag = true
-        } else if c == b'>' {
-            tag = false
-        } else if tag && matches!(c, b'\'' | b'"') {
-            quote = Some(c)
-        } else if tag && i > 0 && out[i - 1].is_ascii_whitespace() {
-            if c == b'@' || out[i..].starts_with(b":class") {
-                out[i] = b'_'
-            }
-            if out[i..].starts_with(b"v-model:") {
-                out[i + 7] = b'-'
-            }
-        }
-        i += 1;
-    }
-    String::from_utf8(out).unwrap()
 }
 
 fn argument_name(index: usize) -> String {

@@ -8,7 +8,7 @@
 
 ## F1 · 范围与证据
 
-80 项验证通过，5 项延期，12 项保留在原生层，2 项交由宿主。表中序号对应 [53 组用例](../crates/ruvue-compiler/tests/static-v1.json)的文件顺序。部分用例同时覆盖多项映射。[回归测试](../crates/ruvue-compiler/tests/freeze.rs)核对生成片段和 Slint 语义检查结果，单次替换后验证错误信息及源码行列。共用反例验证的是组合场景。S010 另查弃用警告。
+80 项验证通过，5 项延期，12 项保留在原生层，2 项交由宿主。表中序号对应 [53 组用例](../crates/ruvue-backend-slint/tests/static-v1.json)的文件顺序。部分用例同时覆盖多项映射。[回归测试](../crates/ruvue-backend-slint/tests/freeze.rs)核对生成片段和 Slint 语义检查结果，单次替换后验证错误信息及源码行列。共用反例验证的是组合场景。S010 另查弃用警告。
 
 | 编号 | 能力 | 用例与预期片段或处置依据 |
 |---|---|---|
@@ -120,7 +120,7 @@
 
 ## F5 · 交互与平台限制
 
-[原生回归](workspace.zh-CN.md)通过测试后端验证[设置、绑定与事件](../crates/ruvue-compiler/tests/native-p1/acceptance.rs)，覆盖重置、文本、条件显示、双向更新和键盘提交次数。[模型对照](../crates/ruvue-compiler/tests/native-p1/probe.rs)覆盖插入、替换、重排、删除和行更新。
+[原生回归](workspace.zh-CN.md)通过测试后端验证[设置、绑定与事件](../crates/ruvue-backend-slint/tests/native-p1/acceptance.rs)，覆盖重置、文本、条件显示、双向更新和键盘提交次数。[模型对照](../crates/ruvue-backend-slint/tests/native-p1/probe.rs)覆盖插入、替换、重排、删除和行更新。
 
 系统实机验收延期。模拟后端无法验证真实输入法候选窗、读屏输出、系统模态、原生翻译目录切换、GPU、麦克风采集和其他操作系统行为。
 

@@ -384,3 +384,47 @@ const label = event<string>()
     }
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn ui_backend_and_ir() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let data = cli(
+        &root,
+        &[
+            "ir",
+            "settings/Settings.ruvue",
+            "--backend",
+            "slint",
+            "--engine",
+            "v8",
+        ],
+        true,
+    );
+    assert_eq!(data["backend"], "slint");
+    assert_eq!(data["engine"], "v8");
+    assert_eq!(data["irVersion"], 1);
+    let entry = &data["components"]["0"];
+    assert_eq!(entry["root"]["tag"], "Window");
+    assert_eq!(
+        entry["interface"]["properties"]["dirty"]["access"],
+        "Computed"
+    );
+    assert!(!entry["links"].as_array().unwrap().is_empty());
+    assert!(data["sources"].as_array().unwrap().len() > 1);
+    assert!(data.get("slint").is_none() && data.get("javascript").is_none());
+    let d = fixture("backend");
+    fs::write(
+        d.join("ruvue.json"),
+        r#"{"entry":"App.ruvue","backend":"rust"}"#,
+    )
+    .unwrap();
+    fs::write(d.join("App.ruvue"), "<template><Window/></template>").unwrap();
+    assert!(
+        cli(&d, &["ir"], false)
+            .to_string()
+            .contains("Unavailable UI backend")
+    );
+    let ui = cli(&d, &["ir", "--backend", "slint"], true);
+    assert_eq!(ui["engine"], "native");
+    fs::remove_dir_all(d).unwrap();
+}

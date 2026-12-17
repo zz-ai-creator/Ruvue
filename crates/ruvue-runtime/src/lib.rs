@@ -23,6 +23,8 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 pub type Result<T> = std::result::Result<T, Error>;
 pub type HostFunction = Box<dyn Fn(&[Value]) -> Result<Value>>;
+mod host;
+pub use host::{HostSession, UiHost};
 mod worker;
 pub use worker::{Interrupt, MAX_BYTES, MAX_EVENTS, Policy, Worker};
 pub trait ScriptEngine {

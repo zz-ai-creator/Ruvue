@@ -4,6 +4,7 @@ use super::*;
 pub struct Options {
     pub command: String,
     pub engine: String,
+    pub backend: String,
     pub policies: std::collections::BTreeMap<String, String>,
     pub entry: PathBuf,
     pub tag: Option<String>,
@@ -22,6 +23,7 @@ impl Options {
             json: env::args().any(|a| a == "--json"),
             command: command.clone(),
             engine: "quickjs".into(),
+            backend: "slint".into(),
             preview: json!({"command":command}),
             ..Self::default()
         };
@@ -34,6 +36,9 @@ impl Options {
             if let Some(path) = &opts.manifest {
                 let dir = path.parent().unwrap();
                 let config: Value = serde_json::from_slice(&fs::read(path)?)?;
+                if let Some(value) = config.get("backend") {
+                    opts.backend = value.as_str().ok_or("Expected a backend name")?.into();
+                }
                 if let Some(rt) = config.get("runtime") {
                     if let Some(map) = rt.get("events") {
                         opts.policies = serde_json::from_value(map.clone())?;
@@ -69,6 +74,7 @@ impl Options {
         while let Some(arg) = args.next() {
             let mut value = || args.next().ok_or(USAGE);
             match arg.as_str() {
+                "--backend" => opts.backend = value()?,
                 "--engine" => opts.engine = value()?,
                 "--lib" => opts.libraries.push(value()?),
 
@@ -114,6 +120,9 @@ impl Options {
         }
         if command == "new" && !explicit {
             return Err("Pass a new project directory".into());
+        }
+        if opts.backend != "slint" {
+            return Err(format!("Unavailable UI backend {}. Choose slint", opts.backend).into());
         }
         if !matches!(opts.engine.as_str(), "native" | "quickjs" | "v8") {
             return Err(format!(

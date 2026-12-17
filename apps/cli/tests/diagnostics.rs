@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_mapped};
+use ruvue_backend_slint::{Registry, compile_mapped};
 use std::{fs, path::Path, process::Command};
 
 fn check(file: &Path) -> std::process::Output {

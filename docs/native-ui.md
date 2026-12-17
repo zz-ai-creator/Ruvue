@@ -71,4 +71,4 @@ Use immutable scalar locals and braced conditions. Keep else on the same line as
 
 Pure bindings support Slint Math.abs, Math.min, Math.max, Math.round, Math.ceil and Math.floor. Min and max take two compatible numeric arguments. The rounding operations produce integers. Slint precision and rounding rules apply. Arbitrary calls, recursion, exceptions and asynchronous execution remain outside the static grammar.
 
-See [compiler tests](../crates/ruvue-compiler/tests/p2.rs), [native tests](../crates/ruvue-compiler/tests/native-p1/probe.rs) and [verification](workspace.md).
+See [compiler tests](../crates/ruvue-backend-slint/tests/p2.rs), [native tests](../crates/ruvue-backend-slint/tests/native-p1/probe.rs) and [verification](workspace.md).

@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_in, compile_with};
+use ruvue_backend_slint::{Registry, compile_in, compile_with};
 use std::path::Path;
 
 fn app(script: &str, body: &str) -> String {
@@ -102,8 +102,9 @@ fn script_payloads_reach_runtime() {
         "send('x',)",
     ] {
         let script = format!("const send = event<[string, int]>()\nfunction fire(){{ {call} }}");
-        let g = ruvue_compiler::compile_mapped(&app(&script, ""), &reg, Path::new("Event.ruvue"))
-            .unwrap();
+        let g =
+            ruvue_backend_slint::compile_mapped(&app(&script, ""), &reg, Path::new("Event.ruvue"))
+                .unwrap();
         let js = g.javascript.unwrap();
         assert!(js.contains("__rv.event("));
         assert!(js.contains(call));

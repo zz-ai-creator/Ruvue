@@ -71,4 +71,4 @@ function tick() {
 
 纯绑定支持 Slint Math.abs、Math.min、Math.max、Math.round、Math.ceil 和 Math.floor。min 和 max 接收两个类型兼容的数值。舍入运算产生整数，精度和舍入遵循 Slint。任意函数调用、递归、异常和异步执行不在静态语法范围内。
 
-参见[编译器用例](../crates/ruvue-compiler/tests/p2.rs)、[原生交互用例](../crates/ruvue-compiler/tests/native-p1/probe.rs)与[验收说明](workspace.zh-CN.md)。
+参见[编译器用例](../crates/ruvue-backend-slint/tests/p2.rs)、[原生交互用例](../crates/ruvue-backend-slint/tests/native-p1/probe.rs)与[验收说明](workspace.zh-CN.md)。

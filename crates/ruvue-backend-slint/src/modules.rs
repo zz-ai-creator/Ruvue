@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, fs, path::PathBuf};
 
 #[derive(Clone, Default)]
 pub struct Module {
+    pub contract: ruvue_compiler::Contract,
     pub script: crate::script::Script,
     pub name: String,
     pub origins: Offsets,
@@ -13,6 +14,7 @@ pub struct Module {
 #[derive(Default)]
 pub struct Graph {
     pub imports: BTreeSet<(String, PathBuf)>,
+    pub ir: BTreeMap<usize, ruvue_compiler::Component>,
     pub sources: Vec<diagnostics::Source>,
     pub current: usize,
     pub components: Vec<serde_json::Value>,
@@ -129,38 +131,12 @@ impl Graph {
                     return Err(bad());
                 }
                 props = true;
-                let line = rest.strip_prefix("const props = ").unwrap_or(rest);
-                let line = line
-                    .strip_prefix("defineProps")
-                    .ok_or_else(bad)?
-                    .trim_start();
-                let (open, close) = if line.starts_with('<') {
-                    ("<{", "}>()")
-                } else {
-                    ("({", "})")
-                };
-                let (fields, tail) = line
-                    .strip_prefix(open)
-                    .and_then(|s| s.split_once(close))
-                    .ok_or_else(bad)?;
-                for field in fields
-                    .split([',', ';', '\n'])
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                {
-                    let (key, ty) = field.split_once(':').ok_or_else(bad)?;
-                    let key = key.trim();
+                let (entries, tail) = ruvue_compiler::props(rest, at)?;
+                for (key, ty) in entries {
                     m.origins.insert(
                         key.into(),
                         base + (key.as_ptr() as usize - body.as_ptr() as usize),
                     );
-                    let ty = match ty.trim() {
-                        "String" | "string" => "string",
-                        "Boolean" | "boolean" => "bool",
-                        "Number" | "number" | "float" => "float",
-                        "int" => "int",
-                        _ => return Err(bad()),
-                    };
                     if !ident(key)
                         || pending.contains_key(key)
                         || m.state.events.contains_key(key)

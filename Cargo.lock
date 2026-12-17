@@ -992,10 +992,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "ruvue-backend-slint"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "i-slint-compiler",
+ "ruvue-compiler",
+ "serde_json",
+ "spin_on",
+ "unicode-width",
+]
+
+[[package]]
 name = "ruvue-cli"
 version = "0.1.0-alpha.2"
 dependencies = [
- "ruvue-compiler",
+ "ruvue-backend-slint",
  "ruvue-parser",
  "serde_json",
 ]
@@ -1004,7 +1015,6 @@ dependencies = [
 name = "ruvue-compiler"
 version = "0.1.0-alpha.2"
 dependencies = [
- "i-slint-compiler",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
@@ -1012,9 +1022,7 @@ dependencies = [
  "oxc_span",
  "roxmltree",
  "ruvue-parser",
- "serde_json",
- "spin_on",
- "unicode-width",
+ "serde",
 ]
 
 [[package]]

@@ -2,19 +2,29 @@
 
 English · [Chinese (Simplified)](design.zh-CN.md)
 
-Ruvue describes native applications with Vue-style components, JavaScript and CSS Lite. Slint defines the available UI semantics. Consult the [language guide](language.md) for syntax, [compiler guide](m1.md) for the build path and [static contract](static-v1.md) for status.
+Ruvue defines native UI semantics for components, layout, properties, interaction and lifecycle. Vue-style templates and CSS Lite describe statically compiled UI. JavaScript executes user logic. Slint is the first supported UI backend and the reference for existing behavior.
 
-## Map from Slint capabilities
+[M8 compiler boundary](m8.md) · [M9 Ruvis integration](m9.md) · [M10 adoption criteria](m10.md)
 
-Start with a concrete Slint feature and its observable behavior. Choose a familiar Vue or CSS form when it expresses that feature faithfully. Document restricted forms such as single-axis flex. When Slint offers a distinct capability, use a clearly named extension such as output or horizontal-stretch. An imported native component can cover a feature that lacks a shorthand.
+## Engine and framework ownership
 
-Reject unsupported constructs at their source location and suggest an available alternative. Never discard a property or silently approximate a behavior. Vue comparisons help identify surprises. Acceptance follows the documented Ruvue contract and the pinned Slint edition.
+Ruvue owns single-file components, Vue-style templates, CSS Lite, static UI compilation, modules, diagnostics, CLI, engine selection and reactive script synchronization. A UI backend translates that description for its target engine.
+
+Ruvis is a standalone Rust native UI engine. It owns windows, retained nodes, live properties, layout, fonts, drawing, events, IME, accessibility, animation and damage tracking. Software and GPU rendering choices belong to Ruvis. Focus, pressed feedback, editing and scrolling run on the UI thread without waiting for JS.
+
+M9 plans a `ruvue-backend-ruvis` adapter in Ruvue. It implements UiHost and maps state slots and events to Ruvis handles through the public Rust API. Dependencies point toward Ruvis. Rust applications can use it without Ruvue, Ruvex or Rufluent. Slint remains the working backend and M10 reference.
+
+## Specify observable behavior
+
+Define types, access, timing, layout results and failure cases before choosing syntax. Use familiar Vue or CSS forms where they fit. Isolate platform extensions and imported native components. Reject unsupported constructs at the source location. The [Slint capability matrix](specification/slint-capabilities.md) remains a regression baseline. Future language capabilities can extend beyond a single toolkit.
+
+Keep the compiler and runtime cores in pure Rust. Select the UI backend, script engine and renderer independently. Ruvis will evaluate software rendering first. Add GPU support when measurements justify it. Rufluent remains a separate optional library.
 
 ## References and optimization
 
 Script uses .value to separate references from reads and writes. Value positions in templates unwrap top-level references. A compiler optimization must preserve identity, permissions, evaluation count, ordering and effects. Preserve reference semantics when passing a handle across a boundary unless value semantics are provably equivalent.
 
-Native UI expressions follow Slint rules. Script code follows the selected engine's supported JS semantics. Precision, range, string conversion and side effects can differ. Reject code outside the native contract in a native-only build.
+Portable UI expressions follow Ruvue rules. Slint extensions follow their target contracts. Script code follows the selected engine's supported JS semantics. Precision, range, string conversion and side effects can differ. Reject code outside the native contract in a native-only build.
 
 ## Build and runtime roles
 
@@ -26,7 +36,7 @@ Native UI expressions follow Slint rules. Script code follows the selected engin
                       |
              validated UI representation
                |                     |
-        generated Slint       optional host bindings
+        UI backend            optional host bindings
                |                     |
            native UI          selected script engine
 ```
@@ -35,8 +45,8 @@ The Rust toolchain owns template semantics, CSS mapping, checked representations
 
 | Layer | Responsibility |
 | --- | --- |
-| Ruvue compiler | Resolve components, properties, event signatures and bindings. Generate native code and describe any required bridge. |
-| Slint | Evaluate native dependencies, lay out and render elements, handle input, animate and instantiate conditional and repeated elements. |
+| Ruvue compiler | Resolve components, properties, event signatures and bindings. Emit the typed UI representation and describe required links. |
+| Slint backend | Generate target code and host bindings. Evaluate native dependencies, lay out and render elements, handle input, animate and instantiate conditional and repeated elements. |
 | Ruvue host | Select and instantiate an engine, bind UI values and callbacks, coordinate the UI thread and dispose of instances. |
 | Engine adapter | Translate engine-specific values, errors and callback handles at the host boundary. Keep each optional dependency isolated. |
 | Application and libraries | Provide business modules, resource ownership and platform services through explicit interfaces. |

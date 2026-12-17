@@ -1,33 +1,19 @@
-//! Parse setup exactly once. Only declarations cross into the UI type checker.
 use super::*;
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType, Span};
-use std::collections::BTreeMap;
-
-#[derive(Clone, Default)]
-pub(crate) struct Script {
-    code: String,
-    pub init: Option<String>,
+#[derive(Default, Clone)]
+pub struct Setup {
+    pub interface: Contract,
+    pub imports: BTreeMap<String, String>,
+    pub code: String,
     pub functions: BTreeMap<String, Vec<String>>,
     pub files: Vec<std::path::PathBuf>,
-    derived: BTreeSet<String>,
-    props_object: bool,
+    pub derived: BTreeSet<String>,
+    pub props_object: bool,
     pub external: bool,
-    pub children: Vec<Instance>,
-    pub ports: BTreeMap<String, Vec<String>>,
-    pub fields: Props,
 }
-#[derive(Clone)]
-pub(crate) struct Instance {
-    child: Module,
-    prefix: String,
-    aliases: Props,
-    listeners: Props,
-    supplied: BTreeSet<String>,
-}
-
 #[derive(Default)]
 struct Types(Vec<Span>);
 impl<'a> Visit<'a> for Types {
@@ -51,13 +37,37 @@ fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
         .map(|x| {
             x.type_annotation.as_ref().map_or("_".into(), |t| {
                 let ty = t.type_annotation.span().source_text(src);
-                crate::reactive::primitive(ty).unwrap_or(ty).into()
+                primitive(ty).unwrap_or(ty).into()
             })
         })
         .collect()
 }
 
-impl Script {
+impl Setup {
+    fn inputs(&mut self, text: &str, at: usize) -> Result<()> {
+        for (key, ty) in props(text, at)?.0 {
+            if self
+                .interface
+                .properties
+                .insert(
+                    key.into(),
+                    Property {
+                        ty: ty.into(),
+                        access: Access::Input,
+                        required: true,
+                    },
+                )
+                .is_some()
+            {
+                return Err(Error::new(
+                    at,
+                    format!("Duplicate property {key} in script setup"),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub fn parse(body: &str, base: usize, dir: &Path) -> Result<(Self, String)> {
         let storage = Allocator::default();
         let parsed = oxc_parser::Parser::new(&storage, body, SourceType::ts()).parse();
@@ -107,6 +117,17 @@ impl Script {
                         script.code = std::fs::read_to_string(&path)
                             .map_err(|e| Error::new(at, format!("{}: {e}", path.display())))?;
                     } else {
+                        if let Some((alias, path)) =
+                            text.trim_start_matches("import ").split_once(" from ")
+                        {
+                            script.imports.insert(
+                                alias.trim().into(),
+                                path.trim()
+                                    .trim_end_matches(';')
+                                    .trim_matches([char::from(39), char::from(34)])
+                                    .into(),
+                            );
+                        }
                         keep(&mut contract)
                     }
                 }
@@ -118,6 +139,7 @@ impl Script {
                     }
                 }
                 Statement::ExpressionStatement(_) if text.starts_with("defineProps") => {
+                    script.inputs(text, at)?;
                     keep(&mut contract);
                     blank(&mut js, span);
                 }
@@ -164,8 +186,56 @@ impl Script {
                                 "Declare each UI binding with a separate const",
                             ));
                         }
+                        let annotation = call
+                            .type_arguments
+                            .as_ref()
+                            .map(|t| t.span.source_text(body).trim_matches(['<', '>']).trim());
+                        if mode == "event" {
+                            let args = annotation
+                                .unwrap_or("")
+                                .trim_matches(['[', ']'])
+                                .split(',')
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(ValueType::from)
+                                .collect();
+                            script.interface.events.insert(key.into(), args);
+                        } else if mode != "defineProps" {
+                            let access = match mode {
+                                "input" => Access::Input,
+                                "output" => Access::Output,
+                                "model" => Access::Model,
+                                "computed" => Access::Computed,
+                                _ => Access::Private,
+                            };
+                            let ty = annotation.map(ValueType::from).unwrap_or_else(|| match call
+                                .arguments
+                                .first()
+                            {
+                                Some(Argument::NumericLiteral(x))
+                                    if x.span.source_text(body).contains(['.', 'e', 'E']) =>
+                                {
+                                    ValueType::Float
+                                }
+                                Some(Argument::NumericLiteral(_)) => ValueType::Int,
+                                Some(Argument::BooleanLiteral(_)) => ValueType::Bool,
+                                Some(Argument::StringLiteral(_)) => ValueType::String,
+                                _ => ValueType::Inferred,
+                            });
+                            script.interface.properties.insert(
+                                key.into(),
+                                Property {
+                                    ty,
+                                    access,
+                                    required: false,
+                                },
+                            );
+                        }
                         if mode == "defineProps" || mode == "event" {
-                            script.props_object |= mode == "defineProps";
+                            if mode == "defineProps" {
+                                script.inputs(text, at)?;
+                                script.props_object = true;
+                            }
                             keep(&mut contract);
                             blank(&mut js, span);
                             continue;
@@ -187,7 +257,7 @@ impl Script {
                                 ))
                         {
                             let ty = t.span.source_text(body).trim_matches(['<', '>']).trim();
-                            let zero = match crate::reactive::primitive(ty) {
+                            let zero = match primitive(ty) {
                                 Some("bool") => "false",
                                 Some("string") => "''",
                                 Some(_) => "0",
@@ -240,267 +310,5 @@ impl Script {
             script.code.push_str(&code);
         }
         Ok((script, String::from_utf8(contract).unwrap()))
-    }
-
-    pub fn active(&self) -> bool {
-        !self.code.is_empty() || !self.children.is_empty()
-    }
-    pub fn connect(&mut self, key: &str, sig: &[String], at: usize) -> Result<bool> {
-        let Some(args) = self.functions.get(key) else {
-            return Ok(false);
-        };
-        if !args.is_empty()
-            && (args.len() != sig.len() || args.iter().zip(sig).any(|(a, b)| a != "_" && a != b))
-        {
-            return Err(Error::new(
-                at,
-                format!("Event argument type mismatch for {key}"),
-            ));
-        }
-        if !modules::ident(key) {
-            return Err(Error::new(at, "Use an alphanumeric handler name"));
-        }
-        let types = if args.is_empty() {
-            vec![]
-        } else {
-            sig.to_vec()
-        };
-        if let Some(old) = self.ports.insert(key.into(), types.clone())
-            && old != types
-        {
-            return Err(Error::new(at, "Conflicting callback types"));
-        }
-        Ok(true)
-    }
-}
-
-pub(crate) fn prepare(m: &mut Module) {
-    for k in &m.script.derived {
-        m.state.modes.insert(k.clone(), "computed".into());
-    }
-    for (key, ty) in &m.state.types {
-        let mode = &m.state.modes[key];
-        let visibility = match mode.as_str() {
-            "input" => "in",
-            "output" => "out",
-            "model" => "in-out",
-            _ => "private",
-        };
-        let name = format!("{visibility} property <{ty}> rv-{key}");
-        {
-            let value = m.state.declarations.remove(&name).unwrap_or_default();
-            let initial = if mode == "computed" {
-                match ty.as_str() {
-                    "string" => "\"\"".into(),
-                    "bool" => "false".into(),
-                    t if t.starts_with('[') => "[]".into(),
-                    _ => "0".into(),
-                }
-            } else {
-                value
-            };
-            m.state
-                .declarations
-                .insert(format!("in-out property <{ty}> rv-{key}"), initial);
-        }
-        m.script.fields.insert(key.clone(), ty.clone());
-    }
-    if m.script.external && m.name.is_empty() {
-        m.script.ports.extend(m.state.events.clone());
-    }
-}
-
-pub(crate) fn handler(key: &str, types: &[String], callback: &str) -> (String, String) {
-    let args = (0..types.len())
-        .map(|i| {
-            if i == 0 {
-                "rv-arg".into()
-            } else {
-                format!("rv-arg{i}")
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
-    let head = if args.is_empty() {
-        callback.into()
-    } else {
-        format!("{callback}({args})")
-    };
-    (head, format!("=> root.rv-event-{key}({args});"))
-}
-
-pub(crate) fn link(
-    m: &mut Module,
-    child: &Module,
-    el: &mut Element,
-    node: Node,
-    xml: &str,
-) -> Result<()> {
-    let prefix = format!("instance{}x", m.script.children.len());
-    let id = node.attribute("ref").unwrap_or(&prefix);
-    if node.attribute("ref").is_none() {
-        el.kind = format!("rv-child-{id} := {}", el.kind);
-    }
-    let mut aliases = Props::new();
-    let mut listeners = Props::new();
-    let mut supplied = BTreeSet::new();
-    for attr in node.attributes() {
-        if let Some(ev) = xml[attr.range_qname()].strip_prefix('@') {
-            listeners.insert(ev.into(), attr.value().trim().into());
-        }
-    }
-    let mut fields = child.script.fields.clone();
-    fields.extend(child.inputs.clone());
-    for (name, ty) in fields {
-        let key = format!("{prefix}{name}");
-        let field = format!("rv-{name}");
-        let target = el.props.get(&field);
-        if target.is_some() {
-            supplied.insert(name.clone());
-        }
-        if let Some(alias) = target.and_then(|v| v.strip_prefix("<=> root.rv-")) {
-            aliases.insert(name, alias.into());
-            continue;
-        }
-        if m.ty(&key).is_some() || m.script.fields.contains_key(&key) {
-            return Err(Error::new(el.at, "Reserved instance field"));
-        }
-        let binding = if target.is_some() || !child.script.fields.contains_key(&name) {
-            ""
-        } else {
-            "<=> "
-        };
-        m.state.declarations.insert(
-            format!("in-out property <{ty}> rv-{key}"),
-            format!("{binding}rv-child-{id}.{field}"),
-        );
-        m.script.fields.insert(key.clone(), ty);
-        aliases.insert(name, key);
-    }
-    for (key, types) in &child.script.ports {
-        let port = format!("{prefix}{key}");
-        let (head, body) = handler(&port, types, &format!("rv-event-{key}"));
-        el.props.insert(head, body);
-        m.script.ports.insert(port, types.clone());
-    }
-    m.script.files.extend(child.script.files.clone());
-    m.script.children.push(Instance {
-        child: child.clone(),
-        prefix,
-        aliases,
-        listeners,
-        supplied,
-    });
-    Ok(())
-}
-
-fn instance(
-    m: &Module,
-    ids: &BTreeMap<String, usize>,
-    prefix: &str,
-    events: &Props,
-    supplied: &BTreeSet<String>,
-) -> String {
-    let s = &m.script;
-    let mut js = String::new();
-    let mut links = vec![];
-    if !s.external {
-        for k in m.state.events.keys() {
-            if let Some(handler) = events.get(k) {
-                links.push(format!("{k}:{handler}"))
-            }
-            let types = serde_json::to_string(&m.state.events[k]).unwrap();
-            writeln!(js, "const {k}=__rv.event({types},__emit.{k});").unwrap();
-        }
-    }
-    let mut inputs = vec![];
-    for key in m.inputs.keys().filter(|k| !m.state.modes.contains_key(*k)) {
-        writeln!(js, "const {key}=__rv.input('{key}');").unwrap();
-        inputs.push(key.as_str());
-    }
-    if s.props_object {
-        writeln!(js, "const props=Object.freeze({{{}}});", inputs.join(",")).unwrap();
-    }
-    writeln!(js, "{}\n;", s.code).unwrap();
-    if s.external {
-        for key in m.state.events.keys() {
-            writeln!(
-                js,
-                "if(typeof {key} !== 'function') throw Error('Missing handler {key}');"
-            )
-            .unwrap();
-        }
-    }
-    for key in s
-        .ports
-        .keys()
-        .filter(|k| s.functions.contains_key(*k) || s.external && m.state.events.contains_key(*k))
-    {
-        writeln!(
-            js,
-            "globalThis.__rvEvent_{prefix}{key}=(...a)=>{{{key}(...a)}};"
-        )
-        .unwrap();
-    }
-    for c in &s.children {
-        let slots = c.aliases.iter().map(|(k, v)| (k.clone(), ids[v])).collect();
-        js.push_str(&instance(
-            &c.child,
-            &slots,
-            &format!("{prefix}{}", c.prefix),
-            &c.listeners,
-            &c.supplied,
-        ));
-    }
-    if let Some(init) = &s.init {
-        writeln!(js, "{init}();").unwrap();
-    }
-    let slots = serde_json::to_string(ids).unwrap();
-    let arrays = s
-        .fields
-        .iter()
-        .filter(|(_, ty)| ty.starts_with('['))
-        .map(|(k, _)| k)
-        .collect::<Vec<_>>();
-    let arrays = serde_json::to_string(&arrays).unwrap();
-    let supplied = serde_json::to_string(supplied).unwrap();
-    format!(
-        "((__rv,__emit)=>{{\n{js}\n}})(__scope({slots},{arrays},{supplied}),{{{}}});\n",
-        links.join(",")
-    )
-}
-
-pub(crate) fn bundle(m: &Module, root: &mut Element, g: &mut Generated) -> Result<String> {
-    let ids = g
-        .models
-        .keys()
-        .enumerate()
-        .map(|(i, k)| (k.clone(), i))
-        .collect();
-    let js = instance(m, &ids, "", &Props::new(), &BTreeSet::new());
-    if m.script.has_derived() {
-        let key = "refreshBindings";
-        if g.events.contains_key(key) {
-            return Err(Error::new(0, "Reserved refresh handler name"));
-        }
-        root.props
-            .insert(format!("callback rv-event-{key}()"), String::new());
-        g.events.insert(key.into(), vec![]);
-        for name in g.models.keys() {
-            let v = root
-                .props
-                .entry(format!("changed rv-{name}"))
-                .or_insert("=> ".into());
-            write!(v, " root.rv-event-{key}();").unwrap();
-        }
-    }
-    Ok(format!(
-        "(()=>{{'use strict';\n{}\n{js}}})();",
-        include_str!("setup.js")
-    ))
-}
-impl Script {
-    fn has_derived(&self) -> bool {
-        !self.derived.is_empty() || self.children.iter().any(|c| c.child.script.has_derived())
     }
 }

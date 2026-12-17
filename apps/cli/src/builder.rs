@@ -25,7 +25,7 @@ pub fn notices(dir: &Path) -> std::io::Result<()> {
 
 pub fn build(
     opts: &Options,
-    generated: &ruvue_compiler::Generated,
+    generated: &ruvue_backend_slint::Generated,
     js: Option<&str>,
 ) -> Result<(PathBuf, bool)> {
     let input = &opts.entry;

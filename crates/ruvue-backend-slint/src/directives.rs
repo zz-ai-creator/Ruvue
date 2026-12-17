@@ -8,51 +8,35 @@ impl Context<'_> {
         parent: Option<&registry::Entry>,
         parent_layout: &str,
     ) -> Result<Element> {
-        let at = self.base
-            + node
-                .attribute_node("v-if")
-                .or_else(|| node.attribute_node("v-for"))
-                .map_or(node.range().start, |a| a.range().start);
-        let condition = node.attribute("v-if");
-        let repeat = node.attribute("v-for");
-        if (condition.is_some() || repeat.is_some())
-            && (node.parent_element().is_none()
-                || node.has_tag_name("slot")
-                || condition.is_some() && repeat.is_some())
-        {
-            return Err(Error::new(
-                at,
-                "Use v-if or v-for on separate non-root elements outside slot declarations",
-            ));
-        }
+        let at = node
+            .attribute_node("v-if")
+            .or_else(|| node.attribute_node("v-for"))
+            .map_or(node.byte, |a| a.byte);
         let mut prefix = String::new();
         let mut names = vec![];
-        if let Some(expr) = condition {
+        if let ruvue_compiler::Flow::If(expr) = &node.flow {
             prefix = format!("if {} : ", self.condition(expr, at)?);
         }
-        if let Some(expr) = repeat {
+        if let ruvue_compiler::Flow::For {
+            item,
+            index,
+            source,
+        } = &node.flow
+        {
             let bad = || {
                 Error::new(
                     at,
                     "v-for expects item in items or (item, index) in items with a model",
                 )
             };
-            let (lhs, rhs) = expr.split_once(" in ").ok_or_else(bad)?;
-            let source = rhs.trim();
+            let item = item.as_str();
+            let index = index.as_deref();
             let item_ty = self
                 .module
                 .ty(source)
                 .and_then(|t| t.strip_prefix('['))
                 .and_then(|t| t.strip_suffix(']'))
                 .ok_or_else(bad)?;
-            let lhs = lhs.trim();
-            let (item, index) =
-                if let Some(tuple) = lhs.strip_prefix('(').and_then(|s| s.strip_suffix(')')) {
-                    let (x, i) = tuple.split_once(',').ok_or_else(bad)?;
-                    (x.trim(), Some(i.trim()))
-                } else {
-                    (lhs, None)
-                };
             for name in std::iter::once(item).chain(index) {
                 if !modules::ident(name)
                     || self.module.ty(name).is_some()
@@ -77,19 +61,16 @@ impl Context<'_> {
         let mut el = self.lower_element(node, depth, parent, parent_layout)?;
         if let Some(child) = self
             .locals
-            .get(node.tag_name().name())
+            .get(node.tag.as_str())
             .filter(|child| child.script.active())
         {
-            if node
-                .ancestors()
-                .any(|a| a.attribute("v-for").is_some() || a.attribute("v-if").is_some())
-            {
+            if node.conditional {
                 return Err(Error::new(
                     at,
                     "Scripted components need a stable instance outside v-if and v-for",
                 ));
             }
-            crate::script::link(&mut self.module, child, &mut el, node, self.xml)?;
+            crate::script::link(&mut self.module, child, &mut el, node)?;
         }
         for name in names {
             self.scope.remove(name);
@@ -130,19 +111,17 @@ impl Context<'_> {
         Ok(value)
     }
     // Resolve instance names before lowering, so siblings can refer forward.
-    pub(super) fn collect_refs(&mut self, doc: &Document) -> Result<()> {
-        for node in doc.descendants().filter(|n| n.is_element()) {
+    pub(super) fn collect_refs(&mut self, doc: Node) -> Result<()> {
+        for node in doc.descendants() {
             let Some(attr) = node.attribute_node("ref") else {
                 continue;
             };
-            let at = self.base + attr.range().start;
+            let at = attr.byte;
             let id = attr.value();
-            let tag = node.tag_name().name();
-            if &self.xml[attr.range_qname()] != "ref"
-                || node.parent_element().is_none()
-                || node
-                    .ancestors()
-                    .any(|n| n.has_attribute("v-if") || n.has_attribute("v-for"))
+            let tag = node.tag.as_str();
+            if attr.spelling != "ref"
+                || node.root
+                || node.conditional
                 || (!self.locals.contains_key(tag) && self.registry.get(tag).is_none())
             {
                 return Err(Error::new(
@@ -225,13 +204,10 @@ impl Context<'_> {
     ) -> Result<()> {
         // Inline bindings win regardless of XML attribute order.
         for name in [":class", ":style"] {
-            let Some(attr) = node
-                .attributes()
-                .find(|a| &self.xml[a.range_qname()] == name)
-            else {
+            let Some(attr) = node.attributes().find(|a| a.spelling == name) else {
                 continue;
             };
-            let at = self.base + attr.range().start;
+            let at = attr.byte;
             let bad = || {
                 Error::new(
                     at,

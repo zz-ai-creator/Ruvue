@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_with};
+use ruvue_backend_slint::{Registry, compile_with};
 
 fn app(script: &str, body: &str) -> String {
     format!(
@@ -127,7 +127,10 @@ fn no_implicit_binding_casts() {
             &format!("import Child from './Child.ruvue'\nconst x = ref({initial})"),
             r#"<Child v-model:value="x"/>"#,
         );
-        assert_eq!(ruvue_compiler::compile_in(&src, &reg, &dir).is_ok(), ok);
+        assert_eq!(
+            ruvue_backend_slint::compile_in(&src, &reg, &dir).is_ok(),
+            ok
+        );
     }
     std::fs::remove_file(path).unwrap();
     std::fs::remove_dir(dir).unwrap();

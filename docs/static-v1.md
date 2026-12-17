@@ -8,7 +8,7 @@ Frozen on 2026-12-17 for the workspace compiler with Slint 1.19.1, edition 1.19.
 
 ## F1 · Scope and evidence
 
-80 verified mappings, 5 deferred, 12 native-only and 2 host responsibilities. Numbers refer to the 53 [cases](../crates/ruvue-compiler/tests/static-v1.json) in file order. Some cases exercise several mappings together. The [test](../crates/ruvue-compiler/tests/freeze.rs) checks the emitted fragment, Slint validation, and the diagnostic and source location after a single replacement. A shared negative case tests the combined example. S010 also checks a deprecation warning.
+80 verified mappings, 5 deferred, 12 native-only and 2 host responsibilities. Numbers refer to the 53 [cases](../crates/ruvue-backend-slint/tests/static-v1.json) in file order. Some cases exercise several mappings together. The [test](../crates/ruvue-backend-slint/tests/freeze.rs) checks the emitted fragment, Slint validation, and the diagnostic and source location after a single replacement. A shared negative case tests the combined example. S010 also checks a deprecation warning.
 
 | ID | Area | Case and expected fragment or decision |
 |---|---|---|
@@ -120,7 +120,7 @@ Use `Window` for application windows. `div` maps to native layout. Button and to
 
 ## F5 · Interaction and platform limits
 
-The [native suite](workspace.md) exercises [Settings, Bindings and Events](../crates/ruvue-compiler/tests/native-p1/acceptance.rs) through a testing backend, including reset, text, visibility, two-way updates and keyboard submission counts. [Model comparisons](../crates/ruvue-compiler/tests/native-p1/probe.rs) cover insert, replace, reorder, remove and row updates. Native examples do not require a JS engine.
+The [native suite](workspace.md) exercises [Settings, Bindings and Events](../crates/ruvue-backend-slint/tests/native-p1/acceptance.rs) through a testing backend, including reset, text, visibility, two-way updates and keyboard submission counts. [Model comparisons](../crates/ruvue-backend-slint/tests/native-p1/probe.rs) cover insert, replace, reorder, remove and row updates. Native examples do not require a JS engine.
 
 Manual OS checks remain deferred. The simulated backend cannot establish real IME candidate behavior, screen reader output, system modality, native catalog switching, GPU behavior, microphone capture or portability to other systems.
 

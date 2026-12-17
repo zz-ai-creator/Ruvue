@@ -69,6 +69,7 @@ impl Source {
 }
 
 pub struct Generated {
+    pub ir: std::collections::BTreeMap<usize, ruvue_compiler::Component>,
     pub javascript: Option<String>,
     pub scripts: Vec<PathBuf>,
     pub models: std::collections::BTreeMap<String, String>,
@@ -80,6 +81,10 @@ pub struct Generated {
     pub(crate) lines: Vec<Option<Origin>>,
 }
 impl Generated {
+    pub fn ir_sources(&self) -> Vec<&Path> {
+        self.sources.iter().map(|s| s.path.as_path()).collect()
+    }
+
     pub(crate) fn mark(&mut self, file: usize, offset: usize) {
         self.lines.push(Some(Origin { file, offset }))
     }

@@ -1,0 +1,99 @@
+use ruvue_compiler::*;
+use std::path::Path;
+
+struct Count;
+impl Backend for Count {
+    type Output = usize;
+    type Failure = std::convert::Infallible;
+    fn lower(self, component: Component) -> std::result::Result<usize, Self::Failure> {
+        Ok(component
+            .root
+            .descendants()
+            .iter()
+            .filter(|n| !n.tag.is_empty())
+            .count())
+    }
+}
+
+#[test]
+fn portable_component() {
+    let src = r#"<script setup>
+defineProps({ label: String })
+const active=model(false)
+const done=event<[string, int]>()
+function toggle(){ active.value=!active.value }
+</script>
+<template><Column class="panel"><slot/><Toggle v-model="active" @click="toggle"/><Text v-if="active">{{ label }}</Text></Column></template>
+<style scoped>.panel{display:flex;gap:4px 8px;padding:1px 2px; color:var(--accent);}</style>"#;
+    let ir = compile(src, Path::new(".")).unwrap();
+    assert!(ir.interface.slot);
+    assert_eq!(
+        ir.interface.binding("active", true, 0).unwrap(),
+        &ValueType::Bool
+    );
+    assert!(ir.interface.binding("label", true, 0).is_err());
+    assert!(ir.interface.properties["label"].required);
+    assert_eq!(
+        ir.interface.event("done", 0).unwrap(),
+        [ValueType::String, ValueType::Int]
+    );
+    assert!(
+        ir.interface
+            .model_source("active", "string", "x", 0)
+            .is_err()
+    );
+    assert!(
+        ir.interface
+            .model_source("label", "string", "x", 0)
+            .is_err()
+    );
+    assert_eq!(ir.styles[0].values[1].value, Measure::Px(4.0));
+    assert_eq!(ir.styles[0].values[2].value, Measure::Px(8.0));
+    assert_eq!(
+        ir.styles[0].values.last().unwrap().value,
+        Measure::Token("accent".into())
+    );
+    assert_eq!(ir.links[0].ty, Some(ValueType::Bool));
+    assert_eq!(ir.links[1].arguments, Some(vec![]));
+    assert_eq!(ir.links[3].ty, Some(ValueType::String));
+    assert_eq!(ir.links[1].byte, src.find("@click").unwrap());
+    assert_eq!(Count.lower(ir), Ok(4));
+}
+#[test]
+fn directives_and_errors() {
+    let src = "<template><Box><Item v-for='(x, i) in items'/></Box></template>";
+    let ir = compile(src, Path::new(".")).unwrap();
+    assert!(
+        matches!(&ir.root.children[0].flow,Flow::For{item,index:Some(i),source} if item=="x" && i=="i" && source=="items")
+    );
+    for bad in [
+        src.replace("v-for", "v-if='ok' v-for"),
+        src.replace(" in ", " of "),
+        src.replace("x, i", "x, x"),
+    ] {
+        assert!(compile(&bad, Path::new(".")).is_err());
+    }
+}
+#[test]
+fn examples_without_backend() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for file in [
+        "counter/Counter",
+        "settings/Settings",
+        "events/Events",
+        "recorder/Recorder",
+        "recorder-js/Recorder",
+        "people/People",
+        "hello-world/App",
+        "bindings/Bindings",
+        "layouts/LayoutDemo",
+    ] {
+        let path = dir.join(format!("{file}.ruvue"));
+        let ui = compile(
+            &std::fs::read_to_string(&path).unwrap(),
+            path.parent().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(ui.root.tag, "Window");
+    }
+}

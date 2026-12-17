@@ -1,5 +1,5 @@
 //! Executable evidence for the frozen static subset.
-use ruvue_compiler::{Registry, compile_mapped};
+use ruvue_backend_slint::{Registry, compile_mapped};
 use std::{collections::BTreeSet, path::Path};
 #[test]
 fn contract_matrix() {

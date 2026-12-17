@@ -1,683 +1,469 @@
-//! M1 static Ruvue compiler. Parses a strict XML-compatible template into a
-//! validated tree before writing Slint. No script execution or runtime CSS.
-mod diagnostics;
-pub use diagnostics::Generated;
-type Offsets = std::collections::BTreeMap<String, usize>;
-mod directives;
-mod effects;
-mod expression;
-mod modules;
-mod native;
-mod reactive;
-mod rows;
-mod script;
-mod style;
-use modules::{Graph, Module};
-use roxmltree::{Document, Node};
-use std::{collections::BTreeSet, fmt::Write, path::Path};
-use style::Props;
+//! Backend-independent component frontend. Offsets are UTF-8 bytes in the source file.
+pub const SETUP_RUNTIME: &str = include_str!("setup.js");
+mod props;
+pub use props::props;
+mod flow;
+pub use flow::Flow;
+mod css;
+mod normalize;
+mod primitive;
+mod setup;
+pub use primitive::primitive;
+use serde::Serialize;
+pub use setup::Setup;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 #[derive(Debug)]
 pub struct Error {
     pub offset: usize,
     pub message: String,
-    child_report: Option<String>,
-    child_detail: Option<Box<serde_json::Value>>,
 }
-type Result<T> = std::result::Result<T, Error>;
 impl Error {
     fn new(offset: usize, message: impl Into<String>) -> Self {
         Self {
             offset,
             message: message.into(),
-            child_report: None,
-            child_detail: None,
         }
     }
-    pub fn diagnostic(&self, src: &str) -> String {
-        let prefix = &src[..src.floor_char_boundary(self.offset.min(src.len()))];
-        let line = prefix.bytes().filter(|b| *b == b'\n').count() + 1;
-        let col = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
-        format!("{line}:{col}  {}", self.message)
+}
+pub type Result<T> = std::result::Result<T, Error>;
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub enum ValueType {
+    Inferred,
+    Bool,
+    Int,
+    Float,
+    String,
+    Length,
+    Duration,
+    Color,
+    List(Box<ValueType>),
+    Named(String),
+}
+impl From<&str> for ValueType {
+    fn from(s: &str) -> Self {
+        match s {
+            "bool" | "boolean" => Self::Bool,
+            "int" => Self::Int,
+            "float" | "number" => Self::Float,
+            "string" => Self::String,
+            "length" | "logical-length" => Self::Length,
+            "duration" => Self::Duration,
+            "color" => Self::Color,
+            _ if s.starts_with('[') && s.ends_with(']') => {
+                Self::List(Box::new(s[1..s.len() - 1].into()))
+            }
+            _ => Self::Named(s.into()),
+        }
     }
 }
-
-fn literal(s: &str) -> String {
-    let mut out = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            c if c.is_control() => write!(out, "\\u{{{:x}}}", c as u32).unwrap(),
-            _ => out.push(c),
-        }
-    }
-    out.push('"');
-    out
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+pub enum Access {
+    Input,
+    Output,
+    Model,
+    Private,
+    Computed,
 }
-
-struct Element {
-    at: usize,
-    origins: Offsets,
-    kind: String,
-    props: Props,
-    children: Vec<Element>,
+#[derive(Debug, Clone, Serialize)]
+pub struct Property {
+    pub ty: ValueType,
+    pub access: Access,
+    pub required: bool,
 }
-impl Element {
-    fn structure(&self) -> serde_json::Value {
-        serde_json::json!({"element":self.kind,"byte":self.at,"children":self.children.iter().map(Element::structure).collect::<Vec<_>>()})
-    }
-    fn write(&self, out: &mut Generated, file: usize, depth: usize) {
-        out.mark(file, self.at);
-        let indent = "    ".repeat(depth);
-        if self.kind == "@children" {
-            writeln!(out.slint, "{indent}@children").unwrap();
-            return;
-        }
-        writeln!(out.slint, "{indent}{} {{", self.kind).unwrap();
-        for (k, v) in &self.props {
-            if k == "color-scheme" && v == "system" {
-                continue;
-            }
-            out.mark(file, self.origins.get(k).copied().unwrap_or(self.at));
-            if k.starts_with("animate ") {
-                writeln!(out.slint, "{indent}    {k} {{ {v} }}").unwrap();
-                continue;
-            }
-            if k.starts_with("callback ") {
-                writeln!(out.slint, "{indent}    {k};").unwrap();
-                continue;
-            }
-            if let Some(target) = v.strip_prefix("<=> ") {
-                writeln!(out.slint, "{indent}    {k} <=> {target};").unwrap();
-                continue;
-            }
-            if let Some(body) = v.strip_prefix("=> ") {
-                writeln!(out.slint, "{indent}    {k} => {{ {body} }}").unwrap();
-                continue;
-            }
-            if k == "color-scheme" {
-                if v != "system" {
-                    writeln!(
-                        out.slint,
-                        "{indent}    init => {{ Palette.color-scheme = ColorScheme.{v}; }}"
-                    )
-                    .unwrap();
-                }
-                continue;
-            }
-            writeln!(out.slint, "{indent}    {k}: {v};").unwrap();
-        }
-        for child in &self.children {
-            child.write(out, file, depth + 1)
-        }
-        out.mark(file, self.at);
-        writeln!(out.slint, "{indent}}}").unwrap();
-    }
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Contract {
+    pub slot: bool,
+    pub properties: BTreeMap<String, Property>,
+    pub events: BTreeMap<String, Vec<ValueType>>,
 }
-
-struct Context<'a> {
-    xml: &'a str,
-    scope: Props,
-    refs: Props,
-    registry: &'a Registry,
-    source_dir: &'a Path,
-    base: usize,
-    rules: Vec<style::Rule>,
-    imports: &'a mut BTreeSet<(String, std::path::PathBuf)>,
-    locals: std::collections::BTreeMap<String, Module>,
-    module: Module,
-}
-
-impl Context<'_> {
-    fn lower_element(
-        &mut self,
-        node: Node,
-        depth: usize,
-        parent: Option<&registry::Entry>,
-        parent_layout: &str,
-    ) -> Result<Element> {
-        let at = self.base + node.range().start;
-        let tag = node.tag_name().name();
-        let xml = self.xml;
-        if xml[node.range()].starts_with("<:") {
-            return Err(Error::new(at, "Dynamic tag names are unsupported"));
-        }
-        let fail = |s: &str| Error::new(at, format!("{tag} {s}"));
-        if depth > 128 {
-            return Err(fail("Nesting depth exceeds 128"));
-        }
-        if node.tag_name().namespace().is_some() || node.namespaces().len() > 0 {
-            return Err(fail("XML namespaces are unsupported"));
-        }
-        if tag == "slot" {
-            if self.module.name.is_empty()
-                || self.module.slot
-                || node.attributes().len() != 0
-                || node.has_children()
-                || node.parent_element().is_none()
-            {
-                return Err(fail("A component can declare a single empty default slot"));
-            }
-            self.module.slot = true;
-            return Ok(Element {
-                at,
-                origins: Offsets::new(),
-                kind: "@children".into(),
-                props: Props::new(),
-                children: vec![],
-            });
-        }
-        let local = self.locals.get(tag).cloned();
-        let reg = self.registry;
-        let direct = reg.get(tag);
-        let scoped = if direct.is_none() && tag != "div" {
-            parent.and_then(|p| reg.contextual(p, tag))
-        } else {
-            None
-        };
-        let component = direct.or(scoped.as_ref());
-        let kind = match tag {
-            "Window" if depth == 0 => "export component App inherits Window".to_owned(),
-            "Dialog" if depth == 0 => "export component App inherits Dialog".into(),
-            _ if depth == 0 => return Err(fail("The application root must be Window or Dialog")),
-            "Window" => return Err(fail("Only valid at the root")),
-            _ if local.is_some() => local.as_ref().unwrap().name.clone(),
-            "div" => "Rectangle".to_owned(),
-            _ => {
-                let comp = component.ok_or_else(|| fail("Unknown component. Check --lib"))?;
-                let spec = if comp.local == comp.name {
-                    comp.name.clone()
-                } else {
-                    format!("{} as {}", comp.name, comp.local)
-                };
-                if !comp.builtin() {
-                    self.imports.insert((spec, comp.path.clone()));
-                }
-                comp.local.clone()
-            }
-        };
-        let container = local
-            .as_ref()
-            .map_or(component.is_none() || depth == 0, |m| m.slot);
-        let mut origins = Offsets::new();
-        let class_at = node
-            .attribute_node("class")
-            .map_or(at, |a| self.base + a.range().start);
-        let mut props = style::apply(
-            &mut origins,
-            &self.rules,
-            node.attributes()
-                .find(|a| &xml[a.range_qname()] == "class")
-                .map_or("", |a| a.value()),
-            tag,
-            component,
-            class_at,
-        )?;
-        let style_entry = if tag == "div" {
-            reg.get("Rectangle")
-        } else {
-            component
-        };
-        self.dynamic_styles(node, tag, style_entry, &mut props, &mut origins)?;
-        if props.values().any(|v| v.contains("Palette."))
-            || props.get("color-scheme").is_some_and(|v| v != "system")
-        {
-            self.imports
-                .insert(("Palette".into(), "std-widgets.slint".into()));
-        }
-        let axis = style::layout(tag, parent_layout, &mut props, &origins, at)?;
-        let mut callbacks = BTreeSet::new();
-        for attr in node.attributes() {
-            let k = attr.name().replace('_', "-");
-            let v = attr.value();
-            let p = self.base + attr.range().start;
-            let raw = &xml[attr.range_qname()];
-            if matches!(raw, "ref" | "v-if" | "v-for" | ":class" | ":style") {
-                continue;
-            }
-            if let Some(event) = raw.strip_prefix('@') {
-                let mut returns = None;
-                let (callback, signature) = if event == "init" && node.parent_element().is_none() {
-                    ("init".to_string(), vec![])
-                } else if let Some(key) = event.strip_prefix("changed-")
-                    && node.parent_element().is_none()
-                    && self.module.ty(key).is_some()
-                {
-                    (format!("changed rv-{key}"), vec![])
-                } else if let Some(child) = &local {
-                    let types = child.state.events.get(event).ok_or_else(|| {
-                        Error::new(p, format!("Undeclared component event {event}"))
-                    })?;
-                    (format!("rv-event-{event}"), types.clone())
-                } else {
-                    let entry = component
-                        .ok_or_else(|| Error::new(p, "This element has no event interface"))?;
-                    let callback = match (tag, event) {
-                        ("Button" | "TouchArea", "click") => "clicked".to_owned(),
-                        _ => event.replace('_', "-"),
-                    };
-                    let (signature, result) = entry.callback(&callback, p)?;
-                    returns = result;
-                    (callback, signature)
-                };
-                if !callbacks.insert(callback.clone()) {
-                    return Err(Error::new(p, format!("Duplicate event {callback}")));
-                }
-                if callback == "init"
-                    && (self.module.script.functions.contains_key(v.trim())
-                        || self.module.script.external
-                            && self.module.state.events.contains_key(v.trim()))
-                {
-                    if !modules::ident(v.trim()) {
-                        return Err(Error::new(p, "Expected a setup function"));
-                    }
-                    self.module.script.init = Some(v.trim().into());
-                    continue;
-                }
-                let (key, body) = if self.module.script.connect(v.trim(), &signature, p)? {
-                    if local.is_some()
-                        && signature.len() != self.module.script.ports[v.trim()].len()
-                    {
-                        return Err(Error::new(p, "Component event argument type mismatch"));
-                    }
-                    if returns.is_some() {
-                        return Err(Error::new(
-                            p,
-                            "JS handlers cannot supply a synchronous return value",
-                        ));
-                    }
-                    script::handler(v.trim(), &self.module.script.ports[v.trim()], &callback)
-                } else if v.ends_with("()") && v.contains('.') && returns.is_none() {
-                    (callback, self.native_method(v, p)?)
-                } else {
-                    if returns.is_some() {
-                        return Err(Error::new(
-                            p,
-                            format!(
-                                "Event {event} requires a synchronous return value of type {}",
-                                returns.unwrap_or("void")
-                            ),
-                        ));
-                    }
-                    self.module.state.connect(
-                        &callback,
-                        &signature,
-                        v.trim(),
-                        local.is_none(),
-                        p,
-                    )?
-                };
-                origins.insert(key.clone(), p);
-                props.insert(key, body);
-                continue;
-            }
-            if let Some(key) = raw.strip_prefix("v-tr-") {
-                if component.and_then(|e| e.binding_type(key)) != Some("string")
-                    || props.contains_key(key)
-                {
-                    return Err(Error::new(
-                        p,
-                        "Translation requires a unique writable string property",
-                    ));
-                }
-                origins.insert(key.into(), p);
-                props.insert(key.into(), self.translation(v, p)?);
-                continue;
-            }
-            if raw == "v-model" || raw.starts_with("v-model:") {
-                let arg = raw.strip_prefix("v-model:");
-                let (target, ty) = if let Some(m) = &local {
-                    let name = arg.unwrap_or("modelValue");
-                    if !m.state.modes.get(name).is_some_and(|x| x == "model") {
-                        return Err(Error::new(p, "Component has no matching model"));
-                    }
-                    (format!("rv-{name}"), m.ty(name).unwrap())
-                } else {
-                    let default = match tag {
-                        "LineEdit" | "TextInput" => Some("text"),
-                        "Switch" | "CheckBox" => Some("checked"),
-                        "Slider" | "SpinBox" => Some("value"),
-                        _ => None,
-                    };
-                    let key = arg
-                        .or(default)
-                        .ok_or_else(|| {
-                            Error::new(
-                                p,
-                                format!(
-                                    "Use v-model:property on {tag} to select a two-way binding"
-                                ),
-                            )
-                        })?
-                        .replace('_', "-");
-                    let ty = component
-                        .and_then(|entry| entry.model_type(&key))
-                        .ok_or_else(|| {
-                            Error::new(
-                                p,
-                                format!("{tag}.{key} requires a public scalar in-out property"),
-                            )
-                        })?;
-                    (key, ty)
-                };
-                let v = v.trim();
-                if !self.module.writable(v) {
-                    return Err(Error::new(
-                        p,
-                        format!(
-                            "v-model requires a writable reference. {v} is read-only or undeclared"
-                        ),
-                    ));
-                }
-                if self.module.ty(v) != Some(ty) {
-                    return Err(Error::new(
-                        p,
-                        format!(
-                            "v-model type mismatch, {tag}.{target} requires {ty}, found {} for {v}",
-                            self.module.ty(v).unwrap_or("unknown")
-                        ),
-                    ));
-                }
-                origins.insert(target.clone(), p);
-                if props.insert(target, format!("<=> root.rv-{v}")).is_some() {
-                    return Err(Error::new(p, "Duplicate property"));
-                }
-                continue;
-            }
-            let bound = raw.starts_with(':');
-            if k == "class" && !bound {
-                continue;
-            }
-            if (!bound && xml[attr.range_qname()].contains(':'))
-                || k.starts_with("v-")
-                || v.contains("{{")
-            {
-                return Err(Error::new(p, "Unsupported dynamic attribute"));
-            }
-            if local
-                .as_ref()
-                .and_then(|m| m.state.modes.get(&k))
-                .is_some_and(|mode| mode == "output")
-            {
-                return Err(Error::new(p, format!("{tag}.{k} is a read-only output")));
-            }
-            if tag == "Timer" && k == "interval" && !bound && v.starts_with('-') {
-                return Err(Error::new(p, "A timer interval cannot be negative"));
-            }
-            let val = if bound {
-                let expected = local
-                    .as_ref()
-                    .and_then(|m| m.inputs.get(&k).map(String::as_str))
-                    .or_else(|| component.and_then(|c| c.binding_type(&k)));
-                if let Some(c) = component {
-                    self.native_binding(c, &k, v, p)?
-                } else {
-                    self.template_binding(v, expected, p)?
-                }
-            } else if let Some(m) = &local {
-                m.value(&k, v, p)?
-            } else {
-                match component {
-                    Some(c) => c.attr(&k, v, p, self.source_dir)?,
-                    None if depth == 0 && k == "title" => literal(v),
-                    _ => return Err(Error::new(p, format!("Unsupported property {k} on {tag}"))),
-                }
-            };
-            let k = if local.is_some() {
-                format!("rv-{k}")
-            } else {
-                k
-            };
-            origins.insert(k.clone(), p);
-            if props.insert(k.clone(), val).is_some() {
-                return Err(Error::new(p, format!("Duplicate property {k}")));
-            }
-        }
-        if let Some(m) = &local {
-            for key in m.inputs.keys() {
-                if !m.state.modes.contains_key(key) && !props.contains_key(&format!("rv-{key}")) {
-                    return Err(fail(&format!("Missing property {key}")));
-                }
-            }
-        }
-        style::constraints(&props, &origins, at)?;
-        let mut children = vec![];
-        let mut text = String::new();
-        let mut text_at = at;
-        for child in node.children() {
-            if child.is_comment() {
-                continue;
-            }
-            if child.is_element()
-                && (container
-                    || component.is_some_and(|c| {
-                        c.slot
-                            || (reg.get(child.tag_name().name()).is_none()
-                                && reg.contextual(c, child.tag_name().name()).is_some())
-                    }))
-            {
-                children.push(self.lower(child, depth + 1, component, axis)?);
-            } else if child.is_text() {
-                let s = child.text().unwrap_or("");
-                if (container || local.is_some()) && !s.trim().is_empty() {
-                    return Err(fail("Wrap text in a Text element"));
-                }
-                if text.trim().is_empty() && !s.trim().is_empty() {
-                    let raw = &xml[child.range()];
-                    text_at = self.base + child.range().start + raw.len() - raw.trim_start().len();
-                }
-                text.push_str(s);
-            } else {
-                return Err(fail("Invalid child node"));
-            }
-        }
-        if let Some(c) = component
-            && !text.trim().is_empty()
-        {
-            let key = c
-                .content_key()
-                .ok_or_else(|| fail("No writable text or label. Supply an explicit property"))?;
-            let value = if text.contains("{{") {
-                let expr = text
-                    .trim()
-                    .strip_prefix("{{")
-                    .and_then(|t| t.strip_suffix("}}"))
-                    .ok_or_else(|| fail("Only one complete interpolation is allowed"))?;
-                let (ty, value) = self.read_binding(expr, text_at)?;
-                match ty.as_str() {
-                    "int" | "float" => format!("(\"\" + {value})"),
-                    "bool" => format!("({value} ? \"true\" : \"false\")"),
-                    "string" => value,
-                    _ => return Err(fail("Interpolation requires a scalar type")),
-                }
-            } else {
-                literal(text.trim())
-            };
-            origins.insert(key.into(), text_at);
-            if props.insert(key.into(), value).is_some() {
-                return Err(fail("Text content conflicts with an explicit property"));
-            }
-        }
-
-        if tag == "div" && !axis.is_empty() {
-            let decorated = props.keys().any(|k| {
-                matches!(k.as_str(), "background" | "clip" | "visible" | "opacity")
-                    || k.starts_with("drop-shadow-")
-                    || k.starts_with("transform-")
-                    || k.starts_with("border-")
-            });
-            if !decorated {
-                return Ok(Element {
+impl Contract {
+    /// Check a local state reference before installing a two-way link.
+    pub fn model_source(&self, name: &str, expected: &str, target: &str, at: usize) -> Result<()> {
+        let prop = self
+            .properties
+            .get(name)
+            .filter(|p| matches!(p.access, Access::Private | Access::Model | Access::Output))
+            .ok_or_else(|| {
+                Error::new(
                     at,
-                    origins,
-                    kind: axis.into(),
-                    props,
-                    children,
-                });
-            }
-            let mut inner = Props::new();
-            props.retain(|k, v| {
-                if style::internal(k) {
-                    inner.insert(k.clone(), v.clone());
-                    false
-                } else {
-                    true
-                }
-            });
-            for (k, v) in [
-                ("x", "0px"),
-                ("y", "0px"),
-                ("width", "parent.width"),
-                ("height", "parent.height"),
-            ] {
-                inner.insert(k.into(), v.into());
-            }
-            children = vec![Element {
+                    format!(
+                        "v-model requires a writable reference. {name} is read-only or undeclared"
+                    ),
+                )
+            })?;
+        if prop.ty != ValueType::from(expected) && prop.ty != ValueType::Inferred {
+            return Err(Error::new(
                 at,
-                origins: origins.clone(),
-                kind: axis.into(),
-                props: inner,
-                children,
-            }];
+                format!(
+                    "v-model type mismatch, {target} requires {expected}, found {:?} for {name}",
+                    prop.ty
+                ),
+            ));
         }
-        Ok(Element {
-            at,
-            origins,
-            kind,
-            props,
+        Ok(())
+    }
+
+    pub fn binding(&self, name: &str, twoway: bool, at: usize) -> Result<&ValueType> {
+        let prop = self
+            .properties
+            .get(name)
+            .ok_or_else(|| Error::new(at, format!("Unknown property {name}")))?;
+        if prop.access != Access::Model && (twoway || prop.access != Access::Input) {
+            return Err(Error::new(
+                at,
+                format!("Property {name} does not support this binding"),
+            ));
+        }
+        Ok(&prop.ty)
+    }
+    pub fn event(&self, name: &str, at: usize) -> Result<&[ValueType]> {
+        self.events
+            .get(name)
+            .map(Vec::as_slice)
+            .ok_or_else(|| Error::new(at, format!("Undeclared component event {name}")))
+    }
+}
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub enum Measure {
+    Px(f64),
+    Percent(f64),
+    Number(f64),
+    Ms(f64),
+    Token(String),
+    Color(String),
+    Keyword(String),
+}
+impl Measure {
+    fn parse(v: &str) -> Self {
+        for (unit, make) in [
+            ("px", Self::Px as fn(f64) -> Self),
+            ("%", Self::Percent),
+            ("ms", Self::Ms),
+            ("", Self::Number),
+        ] {
+            if let Some(n) = v
+                .strip_suffix(unit)
+                .and_then(|v| v.parse::<f64>().ok())
+                .filter(|n| n.is_finite())
+            {
+                return make(n);
+            }
+        }
+        if let Some(t) = v.strip_prefix("var(--").and_then(|v| v.strip_suffix(')')) {
+            Self::Token(t.into())
+        } else if v.starts_with('#') {
+            Self::Color(v.into())
+        } else {
+            Self::Keyword(v.into())
+        }
+    }
+}
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub enum Domain {
+    Layout,
+    Grid,
+    Paint,
+    Motion,
+    Theme,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct Declaration {
+    pub name: String,
+    pub domain: Domain,
+    pub value: Measure,
+    pub byte: usize,
+    #[serde(skip)]
+    pub source: String,
+}
+impl Declaration {
+    fn new(name: &str, value: &str, byte: usize) -> Self {
+        let domain = match name {
+            "display" | "gap" | "row-gap" | "column-gap" | "order" | "width" | "height"
+            | "spacing" => Domain::Layout,
+            "animation" | "transition" | "transform" => Domain::Motion,
+            "color-scheme" => Domain::Theme,
+            _ if [
+                "flex", "padding", "min-", "max-", "align-", "justify-", "grid-",
+            ]
+            .iter()
+            .any(|s| name.starts_with(s)) =>
+            {
+                Domain::Layout
+            }
+            _ => Domain::Paint,
+        };
+        Self {
+            name: name.into(),
+            domain,
+            value: Measure::parse(value),
+            source: value.into(),
+            byte,
+        }
+    }
+    pub fn layout_grid(&self) -> bool {
+        self.domain == Domain::Grid
+    }
+}
+#[derive(Debug, Serialize)]
+pub struct StyleRule {
+    pub class: String,
+    pub values: Vec<Declaration>,
+}
+#[derive(Debug, Serialize, Clone, Copy, PartialEq)]
+pub enum Role {
+    Literal,
+    Binding,
+    Model,
+    Event,
+    Condition,
+    Repeat,
+    Class,
+    Style,
+    Reference,
+    Translation,
+}
+#[derive(Debug, Serialize)]
+pub struct Attribute {
+    pub name: String,
+    pub role: Role,
+    pub value: String,
+    pub byte: usize,
+    #[serde(skip)]
+    pub spelling: String,
+}
+impl Attribute {
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+#[derive(Debug, Serialize)]
+pub enum Content {
+    Literal(String),
+    Interpolation(String),
+}
+#[derive(Debug, Serialize)]
+pub struct UiNode {
+    pub flow: Flow,
+    pub tag: String,
+    pub byte: usize,
+    pub attributes: Vec<Attribute>,
+    pub children: Vec<UiNode>,
+    pub content: Option<Content>,
+    pub conditional: bool,
+    pub root: bool,
+    #[serde(skip)]
+    pub raw_text: Option<String>,
+}
+impl UiNode {
+    pub fn attributes(&self) -> std::slice::Iter<'_, Attribute> {
+        self.attributes.iter()
+    }
+    pub fn attribute_node(&self, name: &str) -> Option<&Attribute> {
+        self.attributes.iter().find(|a| a.spelling == name)
+    }
+    pub fn attribute(&self, name: &str) -> Option<&str> {
+        self.attribute_node(name).map(Attribute::value)
+    }
+    pub fn descendants(&self) -> Vec<&UiNode> {
+        fn visit<'a>(n: &'a UiNode, v: &mut Vec<&'a UiNode>) {
+            v.push(n);
+            for child in &n.children {
+                visit(child, v)
+            }
+        }
+        let mut v = vec![];
+        visit(self, &mut v);
+        v
+    }
+    fn lower(
+        n: roxmltree::Node,
+        xml: &str,
+        base: usize,
+        depth: usize,
+        parent_dynamic: bool,
+    ) -> Result<Self> {
+        let mut byte = base + n.range().start;
+        let tag = n.tag_name().name().to_owned();
+        if depth > 128 {
+            return Err(Error::new(byte, "Nesting depth exceeds 128"));
+        }
+        if xml[n.range()].starts_with("<:") {
+            return Err(Error::new(byte, "Dynamic tag names are unsupported"));
+        }
+        if n.tag_name().namespace().is_some() || n.namespaces().len() > 0 {
+            return Err(Error::new(
+                byte,
+                format!("{tag} XML namespaces are unsupported"),
+            ));
+        }
+        let mut attributes = vec![];
+        for a in n.attributes() {
+            let key = &xml[a.range_qname()];
+            let (role, name) = match key {
+                "v-if" => (Role::Condition, key),
+                "v-for" => (Role::Repeat, key),
+                "ref" => (Role::Reference, key),
+                ":style" => (Role::Style, "style"),
+                ":class" => (Role::Class, "class"),
+                "v-model" => (Role::Model, ""),
+                _ if key.starts_with("v-model:") => (Role::Model, &key[8..]),
+                _ if key.starts_with("v-tr-") => (Role::Translation, &key[5..]),
+                _ if key.starts_with('@') => (Role::Event, &key[1..]),
+                _ if key.starts_with(':') => (Role::Binding, &key[1..]),
+                _ => (Role::Literal, a.name()),
+            };
+            attributes.push(Attribute {
+                name: name.into(),
+                role,
+                value: a.value().into(),
+                byte: base + a.range().start,
+                spelling: key.into(),
+            });
+        }
+        let flow = Flow::parse(&attributes, &tag, depth == 0)?;
+        let conditional = parent_dynamic
+            || attributes
+                .iter()
+                .any(|a| matches!(a.role, Role::Condition | Role::Repeat));
+        let children = n
+            .children()
+            .filter(|e| !e.is_comment())
+            .map(|e| Self::lower(e, xml, base, depth + 1, conditional))
+            .collect::<Result<_>>()?;
+        let raw_text = n
+            .is_text()
+            .then(|| n.text().unwrap_or_default().to_string());
+        let content = raw_text.as_deref().map(|v| {
+            let raw = &xml[n.range()];
+            byte += raw.len() - raw.trim_start().len();
+            if let Some(expr) = v
+                .trim()
+                .strip_prefix("{{")
+                .and_then(|s| s.strip_suffix("}}"))
+            {
+                Content::Interpolation(expr.trim().into())
+            } else {
+                Content::Literal(v.into())
+            }
+        });
+        Ok(Self {
+            tag,
+            flow,
+            byte,
+            attributes,
             children,
+            conditional,
+            root: depth == 0,
+            content,
+            raw_text,
         })
     }
 }
-
-/// Compile using Slint built-ins and standard widgets only.
-pub fn compile_static(src: &str) -> Result<String> {
-    compile_with(src, &Registry::new()?)
+#[derive(Debug, Serialize)]
+pub struct Link {
+    pub byte: usize,
+    pub role: Role,
+    pub target: String,
+    pub source: String,
+    pub ty: Option<ValueType>,
+    pub arguments: Option<Vec<ValueType>>,
 }
-
-pub use registry::Registry;
-
-pub fn compile_with(src: &str, registry: &Registry) -> Result<String> {
-    compile_in(src, registry, Path::new("."))
+#[derive(Serialize)]
+pub struct Component {
+    pub links: Vec<Link>,
+    pub root: UiNode,
+    pub styles: Vec<StyleRule>,
+    pub setup_byte: usize,
+    #[serde(skip)]
+    pub setup: Setup,
+    #[serde(skip)]
+    pub declarations: String,
+    pub interface: Contract,
+    pub imports: BTreeMap<String, String>,
+    pub handlers: BTreeMap<String, Vec<ValueType>>,
 }
-
-/// Resolve static image sources relative to the template directory.
-pub fn compile_in(src: &str, registry: &Registry, source_dir: &Path) -> Result<String> {
-    Ok(compile_mapped(src, registry, &source_dir.join("App.ruvue"))?.slint)
-}
-
-pub fn compile_mapped(src: &str, registry: &Registry, path: &Path) -> Result<Generated> {
-    compile_for_target(src, registry, path, None)
-}
-
-/// Preview overrides affect only the generated window. Native builds keep the authored constraints.
-#[derive(Default)]
-pub struct Preview {
-    pub resize_width: bool,
-    pub resize_height: bool,
-    pub theme: Option<String>,
-}
-pub fn compile_for_target(
-    src: &str,
-    registry: &Registry,
-    path: &Path,
-    preview: Option<Preview>,
-) -> Result<Generated> {
-    let source_dir = path.parent().unwrap_or(Path::new("."));
-    let mut graph = Graph::default();
-    graph
-        .sources
-        .push(diagnostics::Source::new(path, src, None));
-    let (mut root, entry) = lower_file(src, registry, source_dir, &mut graph, String::new())?;
-    if let Some(opts) = preview {
-        for (axis, resize) in [("width", opts.resize_width), ("height", opts.resize_height)] {
-            if resize {
-                root.props.remove(axis);
+impl Component {
+    /// Bind statically known references. Platform members and scoped expressions
+    /// keep their source expression until a backend resolves its component catalog.
+    pub fn resolve_links(&mut self) {
+        self.links.clear();
+        for node in self.root.descendants() {
+            for attr in &node.attributes {
+                if !matches!(
+                    attr.role,
+                    Role::Binding
+                        | Role::Event
+                        | Role::Model
+                        | Role::Condition
+                        | Role::Repeat
+                        | Role::Class
+                        | Role::Style
+                ) {
+                    continue;
+                }
+                let name = match (&node.flow, attr.role) {
+                    (Flow::For { source, .. }, Role::Repeat) => source.as_str(),
+                    _ => attr.value.trim(),
+                };
+                let target = if attr.role == Role::Model && attr.name.is_empty() {
+                    "default"
+                } else {
+                    &attr.name
+                };
+                let event = attr.role == Role::Event;
+                self.links.push(Link {
+                    byte: attr.byte,
+                    role: attr.role,
+                    target: target.into(),
+                    source: name.into(),
+                    ty: if event {
+                        None
+                    } else {
+                        self.interface
+                            .properties
+                            .get(name.trim_start_matches('!'))
+                            .map(|p| p.ty.clone())
+                    },
+                    arguments: if event {
+                        self.handlers
+                            .get(name)
+                            .or_else(|| self.interface.events.get(name))
+                            .cloned()
+                    } else {
+                        None
+                    },
+                });
+            }
+            if let Some(Content::Interpolation(name)) = &node.content {
+                self.links.push(Link {
+                    byte: node.byte,
+                    role: Role::Binding,
+                    target: "content".into(),
+                    source: name.clone(),
+                    ty: self.interface.properties.get(name).map(|p| p.ty.clone()),
+                    arguments: None,
+                });
             }
         }
-        if let Some(theme) = opts.theme {
-            if !matches!(theme.as_str(), "light" | "dark" | "system") {
-                return Err(Error::new(0, "Unknown preview theme"));
-            }
-            if theme != "system" {
-                graph
-                    .imports
-                    .insert(("Palette".into(), "std-widgets.slint".into()));
-            }
-            root.props.insert("color-scheme".into(), theme);
-        }
     }
-    merge_init(&mut root);
-
-    let mut out = String::new();
-    let standard: Vec<_> = graph
-        .imports
-        .iter()
-        .filter(|(_, p)| p == Path::new("std-widgets.slint"))
-        .map(|(name, _)| name.as_str())
-        .collect();
-    if !standard.is_empty() {
-        writeln!(
-            out,
-            r#"import {{ {} }} from "std-widgets.slint";"#,
-            standard.join(", ")
-        )
-        .unwrap();
-    }
-    for (name, path) in graph.imports {
-        if path == Path::new("std-widgets.slint") {
-            continue;
-        }
-        let path = path
-            .to_str()
-            .ok_or_else(|| Error::new(0, "Component path must be UTF-8"))?;
-        let normal = path
-            .strip_prefix(r"\\?\")
-            .unwrap_or(path)
-            .replace('\\', "/");
-        writeln!(out, "import {{ {name} }} from {};", literal(&normal)).unwrap();
-    }
-    let structure = serde_json::json!({"root":root.structure(),"definitions":graph.definitions.iter().map(|(i,el)|serde_json::json!({"source":graph.sources[*i].path,"root":el.structure()})).collect::<Vec<_>>()});
-    let mut out = Generated {
-        javascript: None,
-        scripts: entry.script.files.clone(),
-        models: entry.script.fields.clone(),
-        events: entry.script.ports.clone(),
-        lines: vec![None; out.lines().count()],
-        slint: out,
-        sources: graph.sources,
-        components: graph.components,
-        structure,
-    };
-    if entry.script.active() {
-        out.javascript = Some(script::bundle(&entry, &mut root, &mut out)?);
-    }
-    for (file, def) in graph.definitions {
-        def.write(&mut out, file, 0)
-    }
-    root.write(&mut out, 0, 0);
-    debug_assert_eq!(out.lines.len(), out.slint.lines().count());
-    Ok(out)
 }
-pub mod registry;
-
-fn lower_file(
-    src: &str,
-    registry: &Registry,
-    source_dir: &Path,
-    graph: &mut Graph,
-    name: String,
-) -> Result<(Element, Module)> {
+pub trait Backend {
+    type Output;
+    type Failure;
+    fn lower(self, component: Component) -> std::result::Result<Self::Output, Self::Failure>;
+}
+pub fn compile(src: &str, dir: &Path) -> Result<Component> {
     let file = ruvue_parser::parse(src).map_err(|e| Error::new(e.offset, e.message))?;
     let offset = |s: &str| s.as_ptr() as usize - src.as_ptr() as usize;
-
-    let mut module = Module {
-        name,
-        ..Default::default()
-    };
-    let locals = if let Some(script) = file.script {
+    let (setup, declarations, setup_byte) = if let Some(script) = file.script {
         if !matches!(
             script.attributes,
             "setup"
@@ -692,18 +478,9 @@ fn lower_file(
                 "Expected a nonempty script setup block",
             ));
         }
-        let (logic, contract) =
-            script::Script::parse(script.body, offset(script.body), source_dir)?;
-        module.script = logic;
-        let locals = graph.setup(
-            &contract,
-            offset(script.body),
-            source_dir,
-            registry,
-            &mut module,
-        )?;
-        script::prepare(&mut module);
-        locals
+        let at = offset(script.body);
+        let (setup, decl) = Setup::parse(script.body, at, dir)?;
+        (setup, decl, at)
     } else {
         Default::default()
     };
@@ -713,18 +490,18 @@ fn lower_file(
             "Template attributes are unsupported",
         ));
     }
-    let rules = if let Some(s) = file.style {
+    let styles = if let Some(s) = file.style {
         if s.attributes != "scoped" {
             return Err(Error::new(offset(s.body), "Use <style scoped>"));
         }
-        style::parse(s.body, offset(s.body))?
+        css::parse(s.body, offset(s.body))?
     } else {
         vec![]
     };
     let xml = file.template.body;
     let base = offset(xml);
-    let normalized = reactive::normalize(xml);
-    let doc = Document::parse(&normalized).map_err(|e| {
+    let normalized = normalize::normalize(xml);
+    let doc = roxmltree::Document::parse(&normalized).map_err(|e| {
         let pos = e.pos();
         let start = xml
             .split_inclusive('\n')
@@ -744,83 +521,38 @@ fn lower_file(
             "XML processing instructions are unsupported",
         ));
     }
-    let mut cx = Context {
-        scope: Props::new(),
-        refs: Props::new(),
-        xml,
-        registry,
-        source_dir,
-        base,
-        rules,
-        imports: &mut graph.imports,
-        locals,
-        module,
-    };
-    cx.collect_refs(&doc)?;
-    let custom = !cx.module.name.is_empty();
-    let mut root = cx.lower(doc.root_element(), usize::from(custom), None, "")?;
-    if custom {
-        root.kind = format!("component {} inherits {}", cx.module.name, root.kind);
-        for (key, ty) in &cx.module.inputs {
-            if cx.module.state.modes.contains_key(key) {
-                continue;
-            }
-            root.props.insert(
-                format!("in property <{ty}> rv-{key}"),
-                match ty.as_str() {
-                    "string" => literal(""),
-                    "bool" => "false".into(),
-                    _ => "0".into(),
-                },
-            );
-        }
-    }
-    for (key, ty) in cx
-        .module
-        .state
-        .events
+
+    let root = UiNode::lower(doc.root_element(), xml, base, 0, false)?;
+    let mut interface = setup.interface.clone();
+    interface.slot = root.descendants().iter().any(|n| n.tag == "slot");
+    let handlers = setup
+        .functions
         .iter()
-        .chain(cx.module.script.ports.iter())
-    {
-        root.props.insert(
-            format!("callback rv-event-{key}({})", ty.join(", ")),
-            String::new(),
-        );
-    }
-    if custom {
-        merge_init(&mut root);
-    }
-    root.props.append(&mut cx.module.state.declarations);
-    for key in root.props.keys() {
-        let name = key
-            .strip_prefix("callback rv-event-")
-            .and_then(|s| s.split_once('(').map(|p| p.0))
-            .or_else(|| key.split_once("> rv-").map(|p| p.1));
-        if let Some(pos) = name.and_then(|s| cx.module.origins.get(s)) {
-            root.origins.insert(key.clone(), *pos);
-        }
-    }
-    Ok((root, cx.module))
+        .map(|(k, v)| (k.clone(), v.iter().map(|t| t.as_str().into()).collect()))
+        .collect();
+    let mut component = Component {
+        links: vec![],
+        root,
+        styles,
+        interface,
+        imports: setup.imports.clone(),
+        setup,
+        declarations,
+        setup_byte,
+        handlers,
+    };
+    component.resolve_links();
+    Ok(component)
 }
 
-pub fn capabilities() -> serde_json::Value {
-    serde_json::json!({
-        "compiler":env!("CARGO_PKG_VERSION"),"slint":"1.19.1","frozen":true,"staticContract":"1.0","frozenOn":"2026-12-17","coverage":{"total":99,"verified":80,"deferred":5,"native":12,"host":2},"runtime":"auto","scriptExecution":"worker","defaultScriptEngine":"quickjs","engines":["native","quickjs","v8"],"dynamic":{"entry":"inline setup or relative .js import","state":"model","handlers":"event","types":["bool","int","float","string"]},
-        "defaultExtension":".ruvue","extensions":[".ruvue",".vue"],
-        "roots":["Window","Dialog"],"template":["v-if","v-for","v-model","v-tr-*",":class",":style","ref","slot","@init","@changed-*"],
-        "script":["ref","computed","input","model","output","event","defineProps","const","if","else","return"],
-        "math":["abs","ceil","floor","round","min","max"],
-        "constraints":["Use .value in script and bare bindings in templates","Declare one statement per line or use semicolons","Use <style scoped> with single-class selectors","Use native Timer elements for scheduling","Model rows are read-only in templates"],
-        "unsupported":["Vue runtime","watch","named slots","DOM","runtime CSS"]
-    })
-}
-
-fn merge_init(root: &mut Element) {
-    if root.props.contains_key("init")
-        && let Some(scheme) = root.props.remove("color-scheme")
-        && scheme != "system"
+pub fn check_handler(key: &str, args: &[String], sig: &[String], at: usize) -> Result<()> {
+    if !args.is_empty()
+        && (args.len() != sig.len() || args.iter().zip(sig).any(|(a, b)| a != "_" && a != b))
     {
-        let init = root.props.get_mut("init").unwrap();
-        init.insert_str(3, &format!("Palette.color-scheme = ColorScheme.{scheme}; "));
+        return Err(Error::new(
+            at,
+            format!("Event argument type mismatch for {key}"),
+        ));
     }
+    Ok(())
 }

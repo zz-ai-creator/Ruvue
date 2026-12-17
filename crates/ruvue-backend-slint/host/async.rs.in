@@ -4,29 +4,29 @@ use ruvue_runtime::{Error, Kind, Policy, Result, Scalar, Value, Worker};
 use slint::ComponentHandle;
 use std::{cell::RefCell, pin::Pin, rc::Rc, time::Duration};
 
-struct State {
-    worker: Worker,
+use ruvue_runtime::{HostSession,UiHost};
+struct SlintHost {
     trackers: Vec<Pin<Box<PropertyTracker>>>,
 }
-impl State {
-    fn observe(&mut self, app: &App) -> Result<()> {
-        for (i, t) in self.trackers.iter().enumerate() {
-            if let Some(v) = t.as_ref().evaluate_if_dirty(|| read(app, i)) {
-                self.worker.edit(i, v?)?;
-            }
+impl UiHost for SlintHost {
+    type View=App;
+    fn snapshot(&self,app:&App)->Result<Vec<Value>>{
+        self.trackers.iter().enumerate().map(|(i,t)|t.as_ref().evaluate_as_dependency_root(||read(app,i))).collect()
+    }
+    fn changes(&self,app:&App,send:&mut dyn FnMut(usize,Value)->Result<()>)->Result<()> {
+        for (i,t) in self.trackers.iter().enumerate(){
+            if let Some(v)=t.as_ref().evaluate_if_dirty(||read(app,i)){send(i,v?)?;}
         }
         Ok(())
     }
-    fn publish(&mut self, app: &App, values: Vec<(usize, u64, Value)>) -> Result<()> {
-        for (i, _, v) in values {
-            write(app, i, v)?;
-            self.trackers[i]
-                .as_ref()
-                .evaluate_as_dependency_root(|| read(app, i))?;
-        }
+    fn apply(&self,app:&App,i:usize,v:Value)->Result<()>{
+        let tracker=self.trackers.get(i).ok_or(Error::Closed)?;
+        write(app,i,v)?;
+        tracker.as_ref().evaluate_as_dependency_root(||read(app,i))?;
         Ok(())
     }
 }
+type State=HostSession<SlintHost>;
 pub struct Mount {
     app: slint::Weak<App>,
     state: RefCell<State>,
@@ -151,16 +151,13 @@ pub fn attach(app: &App) -> Result<Rc<Mount>> {
     let trackers: Vec<Pin<Box<PropertyTracker>>> = (0..TYPES.len())
         .map(|_| Box::pin(PropertyTracker::default()))
         .collect();
-    let initial = trackers
-        .iter()
-        .enumerate()
-        .map(|(i, t)| t.as_ref().evaluate_as_dependency_root(|| read(app, i)))
-        .collect::<Result<_>>()?;
+    let host=SlintHost{trackers};
+    let initial=host.snapshot(app)?;
     let worker = Worker::spawn(factory, include_str!("Logic.js"), TYPES, initial, wake)?;
     let mount = Rc::new(Mount {
         overloaded: Default::default(),
         app: app.as_weak(),
-        state: RefCell::new(State { worker, trackers }),
+        state: RefCell::new(State { worker, host }),
         fault: RefCell::default(),
         submit: slint::Timer::default(),
         fallback: slint::Timer::default(),

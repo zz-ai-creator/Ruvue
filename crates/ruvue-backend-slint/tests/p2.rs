@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_mapped, compile_with};
+use ruvue_backend_slint::{Registry, compile_mapped, compile_with};
 use std::path::Path;
 const REC: &str = include_str!("../../../examples/recorder/Recorder.ruvue");
 fn check(src: &str, r: &Registry) -> String {

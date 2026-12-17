@@ -2,11 +2,13 @@
 
 English · [Chinese (Simplified)](README.zh-CN.md)
 
+[M8 compiler boundary](docs/m8.md) · [M9 Ruvis integration](docs/m9.md) · [M10 adoption criteria](docs/m10.md)
+
 [Workspace layout and builds](docs/workspace.md) · [Asynchronous runtime](docs/m6.md)
 
 [CLI workflow](docs/cli.md) · [Native UI contracts and Recorder example](docs/native-ui.md)
 
-Ruvue compiles Vue-style components and CSS Lite into native Slint applications.
+Ruvue compiles Vue-style components and CSS Lite into a typed UI representation. Slint is the first supported backend.
 
 ## Run a window
 

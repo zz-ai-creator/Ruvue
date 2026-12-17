@@ -1,7 +1,5 @@
 use super::*;
-#[path = "bridge.rs"]
-mod codegen;
-pub use codegen::bridge;
+pub use ruvue_backend_slint::bridge;
 use std::io::Write;
 
 pub fn root() -> PathBuf {

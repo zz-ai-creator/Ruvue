@@ -2,7 +2,7 @@ mod builder;
 mod dynamic;
 mod project;
 use project::Options;
-use ruvue_compiler::{Registry, capabilities};
+use ruvue_backend_slint::{Registry, capabilities};
 use serde_json::{Value, json};
 use std::{
     env, fs,
@@ -12,8 +12,8 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const USAGE: &str =
     "ruvue new DIR | context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
-ruvue check|emit|build|run|tree|render|test [FILE] [--json]
-Use --engine native|quickjs|v8, --lib [NS=]PATH. Build/run accept --release.
+ruvue ir|check|emit|build|run|tree|render|test [FILE] [--json]
+Use --backend slint, --engine native|quickjs|v8, --lib [NS=]PATH. Build/run accept --release.
 Preview accepts --width N --height N --scale N --theme light|dark|system.
 render [--output preview.png] | test --scenario FILE.json
 Default entry: ruvue.json, App.ruvue or App.vue.";
@@ -22,7 +22,7 @@ fn execute(o: &Options) -> Result<Value> {
     match cmd {
         "new" => return project::create(&o.entry),
         "capabilities" => return Ok(capabilities()),
-        "context" | "themes" | "list" | "inspect" | "emit" | "build" | "run" | "tree"
+        "ir" | "context" | "themes" | "list" | "inspect" | "emit" | "build" | "run" | "tree"
         | "render" | "test" | "check" => {}
         _ => return Err(USAGE.into()),
     }
@@ -48,9 +48,9 @@ fn execute(o: &Options) -> Result<Value> {
             });
         }
     }
-    let mut context = json!({"engine":o.engine,"entry":o.entry,"manifest":o.manifest,"libraries":o.libraries,
+    let mut context = json!({"backend":o.backend,"engine":o.engine,"entry":o.entry,"manifest":o.manifest,"libraries":o.libraries,
         "capabilities":capabilities(),"themes":reg.themes(),"registered":names,"components":[],
-        "commands":["ruvue inspect TAG --json","ruvue check --json","ruvue render","ruvue tree --json","ruvue test --scenario FILE","ruvue build --release"]});
+        "commands":["ruvue ir --json","ruvue inspect TAG --json","ruvue check --json","ruvue render","ruvue tree --json","ruvue test --scenario FILE","ruvue build --release"]});
     if o.entry.as_os_str().is_empty() {
         return match cmd {
             "context" => Ok(context),
@@ -61,12 +61,12 @@ fn execute(o: &Options) -> Result<Value> {
     }
     let src = fs::read_to_string(&o.entry).map_err(|e| format!("{}: {e}", o.entry.display()))?;
 
-    let preview = matches!(cmd, "tree" | "render" | "test").then(|| ruvue_compiler::Preview {
+    let preview = matches!(cmd, "tree" | "render" | "test").then(|| ruvue_backend_slint::Preview {
         resize_width: o.preview["width"].is_number(),
         resize_height: o.preview["height"].is_number(),
         theme: o.preview["theme"].as_str().map(String::from),
     });
-    let g = match ruvue_compiler::compile_for_target(&src, &reg, &o.entry, preview) {
+    let g = match ruvue_backend_slint::compile_for_target(&src, &reg, &o.entry, preview) {
         Ok(g) => g,
         Err(e) => {
             if cmd == "context" || cmd == "list" {
@@ -140,9 +140,14 @@ fn execute(o: &Options) -> Result<Value> {
             }
             return Ok(context);
         }
+        "ir" => {
+            return Ok(
+                json!({"irVersion":1,"backend":o.backend,"engine":engine,"entry":0,"sources":g.ir_sources(),"components":g.ir,"models":g.models,"events":g.events}),
+            );
+        }
         "emit" => {
             return Ok(if o.json {
-                json!({"slint":g.slint,"javascript":js,"engine":engine})
+                json!({"backend":o.backend,"slint":g.slint,"javascript":js,"engine":engine})
             } else {
                 g.slint.into()
             });
@@ -160,7 +165,7 @@ fn execute(o: &Options) -> Result<Value> {
     }
     if failed || cmd == "check" {
         return Ok(if o.json {
-            json!({"engine":engine,"ok":!failed,"diagnostics":diagnostics})
+            json!({"backend":o.backend,"engine":engine,"ok":!failed,"diagnostics":diagnostics})
         } else {
             Value::Null
         });
@@ -178,6 +183,7 @@ fn execute(o: &Options) -> Result<Value> {
         if cmd == "tree" {
             data["structure"] = g.structure;
         }
+        data["backend"] = o.backend.clone().into();
         data["engine"] = engine.into();
         data["cached"] = cached.into();
         return Ok(data);
@@ -186,7 +192,7 @@ fn execute(o: &Options) -> Result<Value> {
         return Err("Native application exited unsuccessfully".into());
     }
     Ok(if o.json {
-        json!({"engine":engine,"executable":binary,"cached":cached,"diagnostics":diagnostics})
+        json!({"backend":o.backend,"engine":engine,"executable":binary,"cached":cached,"diagnostics":diagnostics})
     } else {
         binary.display().to_string().into()
     })

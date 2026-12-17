@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_in, compile_with};
+use ruvue_backend_slint::{Registry, compile_in, compile_with};
 use std::path::Path;
 const APP: &str = include_str!("../../../examples/settings/Settings.ruvue");
 
@@ -77,7 +77,7 @@ fn script_payloads_reach_runtime() {
         let src = format!(
             "<script setup>const done = event<string>()\nfunction save(){{ {stmt} }}</script><template><Window/></template>"
         );
-        let g = ruvue_compiler::compile_mapped(&src, &reg, Path::new("Event.ruvue")).unwrap();
+        let g = ruvue_backend_slint::compile_mapped(&src, &reg, Path::new("Event.ruvue")).unwrap();
         let js = g.javascript.unwrap();
         assert!(js.contains("__rv.event("));
         assert!(js.contains(stmt));

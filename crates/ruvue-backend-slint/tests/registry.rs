@@ -1,4 +1,4 @@
-use ruvue_compiler::{Registry, compile_with};
+use ruvue_backend_slint::{Registry, compile_with};
 use std::path::Path;
 
 const KIT: &str = "../../examples/registry/vendor/index.slint";

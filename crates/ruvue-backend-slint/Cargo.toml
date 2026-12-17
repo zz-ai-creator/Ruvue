@@ -1,0 +1,17 @@
+[package]
+name = "ruvue-backend-slint"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+ruvue-compiler.workspace = true
+i-slint-compiler = "=1.19.1"
+spin_on = "0.1"
+serde_json.workspace = true
+unicode-width = "0.2"
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-use ruvue_compiler::Generated;
+use crate::Generated;
 fn encoded(expr: &str, ty: &str) -> String {
     if ty == "string" {
         format!("{expr}.to_string().encode()")

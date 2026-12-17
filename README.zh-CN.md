@@ -2,11 +2,13 @@
 
 [English](README.md) · 简体中文
 
+[M8 编译器与后端](docs/m8.zh-CN.md) · [M9 接入 Ruvis](docs/m9.zh-CN.md) · [M10 采用决策](docs/m10.zh-CN.md)
+
 [工程目录与构建](docs/workspace.zh-CN.md) · [异步运行时](docs/m6.zh-CN.md)
 
 [命令行工作流](docs/cli.zh-CN.md) · [原生 UI 契约与 Recorder 示例](docs/native-ui.zh-CN.md)
 
-Ruvue 以 Slint 的原生能力为边界，用 Vue 风格的模板与脚本、CSS Lite 描述原生界面。M1 默认使用 Slint 内建元素与标准控件。[响应式与事件](docs/m7.zh-CN.md) 支持状态、计算属性、双向绑定、条件与列表、组件事件和动态样式。参见 [CSS Lite 布局与主题](docs/css-lite.zh-CN.md)。
+Ruvue 定义原生 UI 语义，用 Vue 风格的模板与脚本、CSS Lite 描述原生界面。首个正式后端支持 Slint 内建元素与标准控件。[响应式与事件](docs/m7.zh-CN.md) 支持状态、计算属性、双向绑定、条件与列表、组件事件和动态样式。参见 [CSS Lite 布局与主题](docs/css-lite.zh-CN.md)。
 
 按 [M7 执行模型](docs/m7.zh-CN.md) 静态编译 UI。用户脚本统一由工作线程上的 QuickJS 或 V8 执行。脚本默认使用 QuickJS，可通过 `--engine v8` 或 `runtime.engine` 切换。没有可执行脚本时生成纯原生应用。
 
@@ -19,7 +21,7 @@ Ruvue 以 Slint 的原生能力为边界，用 Vue 风格的模板与脚本、CS
 - [组件注册与第三方 Slint 库](docs/component-registry.zh-CN.md) · [混合示例](examples/registry/RegistryDemo.ruvue)
 - [M1 静态编译器与运行说明](docs/m1.zh-CN.md) · [Hello World](examples/hello-world/App.ruvue)
 
-工作区由 `ruvue-parser` 提取源码块，`ruvue-compiler` 编译原生界面，`ruvue-cli` 提供命令行。
+工作区由 `ruvue-parser` 提取源码块，`ruvue-backend-slint` 编译原生界面，`ruvue-cli` 提供命令行。
 
 [事件示例](examples/events/Events.ruvue) · [属性绑定示例](examples/bindings/Bindings.ruvue)
 

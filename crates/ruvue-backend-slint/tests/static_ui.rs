@@ -1,5 +1,5 @@
-use ruvue_compiler::{Registry, compile_with};
-fn compile(src: &str, path: &Path) -> Result<String, ruvue_compiler::Error> {
+use ruvue_backend_slint::{Registry, compile_with};
+fn compile(src: &str, path: &Path) -> Result<String, ruvue_backend_slint::Error> {
     let mut registry = Registry::new()?;
     registry.add("", &path.join("base"))?;
     compile_with(src, &registry)

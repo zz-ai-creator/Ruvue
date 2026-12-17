@@ -37,4 +37,4 @@ Repeat `--lib [Prefix=]PATH` to register an entry file or directory. Prefer a st
 | Output, in-out | Read scalar outputs through a template ref. Two-way binding requires a writable in-out scalar of the same type. |
 | Callback | Use the exported name or a documented alias. The [event rules](reactivity.md#events) check argument types and order. |
 
-A default insertion point permits child elements. Some contextual tags require a specific parent. Successful registration alone does not guarantee that resources, host services and layout requirements are met. Run the [native tests](workspace.md) against the actual library. Registry access stays in [registry.rs](../crates/ruvue-compiler/src/registry.rs).
+A default insertion point permits child elements. Some contextual tags require a specific parent. Successful registration alone does not guarantee that resources, host services and layout requirements are met. Run the [native tests](workspace.md) against the actual library. Registry access stays in [registry.rs](../crates/ruvue-backend-slint/src/registry.rs).

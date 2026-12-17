@@ -7,12 +7,13 @@ The [virtual workspace](../Cargo.toml) centralizes package metadata, local depen
 | Package | Ownership |
 |---|---|
 | [ruvue-parser](../crates/ruvue-parser/src/lib.rs) | Borrowed component blocks and byte offsets |
-| [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | Native lowering, registry, diagnostics and source maps |
+| [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | Toolkit-independent template, CSS, component contracts and UI IR |
+| [ruvue-backend-slint](../crates/ruvue-backend-slint/src/lib.rs) | Native lowering, registry, diagnostics and source maps |
 | [ruvue-runtime](../crates/ruvue-runtime/src/lib.rs) | Script engine interface, values and session lifecycle |
 | [ruvue-quickjs](../crates/ruvue-quickjs/src/lib.rs) | QuickJS adapter and syntax checker |
 | [ruvue-cli](../apps/cli/src/main.rs) | The `ruvue` binary, project configuration, generated desktop and preview hosts |
 
-Default builds include the parser, compiler and CLI. The CLI reads host templates from its package and selects optional script dependencies at build time. Keep the checkout available to the CLI for scripted projects. Generated hosts, the [native probe](../crates/ruvue-compiler/tests/native-p1/Cargo.toml) have independent manifests and lockfiles.
+Default builds include the parser, compiler and CLI. The CLI reads host templates from its package and selects optional script dependencies at build time. Keep the checkout available to the CLI for scripted projects. Generated hosts, the [native probe](../crates/ruvue-backend-slint/tests/native-p1/Cargo.toml) have independent manifests and lockfiles.
 
 ## Verification
 

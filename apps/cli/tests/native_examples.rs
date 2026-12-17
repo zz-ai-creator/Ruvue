@@ -1,6 +1,5 @@
 //! End-to-end regression gate. Uses the same host and build cache as the CLI.
-#[path = "../src/bridge.rs"]
-mod codegen;
+use ruvue_backend_slint as codegen;
 use std::{fs, path::Path, process::Command};
 
 fn verify(input: &str, options: &[&str]) {
@@ -53,7 +52,7 @@ fn native_examples() {
     ] {
         verify(&format!("examples/{entry}.ruvue"), &[]);
     }
-    verify("crates/ruvue-compiler/tests/ui/Numeric.ruvue", &[]);
+    verify("crates/ruvue-backend-slint/tests/ui/Numeric.ruvue", &[]);
     verify(
         "examples/registry/RegistryDemo.ruvue",
         &["--lib", "Kit=examples/registry/vendor/index.slint"],
@@ -69,7 +68,7 @@ fn native_p1() {
         .unwrap();
     let out = root.join("target/ruvue/test-mounts");
     fs::create_dir_all(&out).unwrap();
-    let registry = ruvue_compiler::Registry::new().unwrap();
+    let registry = ruvue_backend_slint::Registry::new().unwrap();
     for entry in [
         "settings/Settings",
         "events/Events",
@@ -80,13 +79,16 @@ fn native_p1() {
         "Geometry",
     ] {
         let path = if entry == "Geometry" {
-            root.join("crates/ruvue-compiler/tests/native-p1/Geometry.ruvue")
+            root.join("crates/ruvue-backend-slint/tests/native-p1/Geometry.ruvue")
         } else {
             root.join(format!("examples/{entry}.ruvue"))
         };
-        let g =
-            ruvue_compiler::compile_mapped(&fs::read_to_string(&path).unwrap(), &registry, &path)
-                .unwrap();
+        let g = ruvue_backend_slint::compile_mapped(
+            &fs::read_to_string(&path).unwrap(),
+            &registry,
+            &path,
+        )
+        .unwrap();
         let name = path.file_stem().unwrap().to_str().unwrap();
         let host = codegen::bridge(&g, "quickjs", true, &Default::default())
             .replace(
@@ -114,7 +116,7 @@ fn native_p1() {
             "run",
             "--locked",
             "--manifest-path",
-            "crates/ruvue-compiler/tests/native-p1/Cargo.toml",
+            "crates/ruvue-backend-slint/tests/native-p1/Cargo.toml",
             "--target-dir",
             "target/ruvue/cargo",
         ])
