@@ -5,6 +5,22 @@ import tempfile
 import unittest
 
 
+class InlineWidths(unittest.TestCase):
+    def test_intrinsic_bounds_are_not_pixel_bounds(self):
+        compare = runpy.run_path(str(Path(__file__).with_name("css-parity.py")))["inline_deltas"]
+        web = [{"text": "a", "x": 0, "width": 3.25}, {"text": "b", "x": 3.25, "width": 4.5}]
+        nodes = [{"text": item["text"], "layoutBounds": dict(item)} for item in web]
+        self.assertEqual([r["rightDelta"] for r in compare(web, nodes)], [0, 0])
+        nodes[0]["layoutBounds"]["width"] = 4
+        nodes[1]["layoutBounds"].update(x=4, width=5)
+        rows = compare(web, nodes)
+        self.assertEqual([r["rightDelta"] for r in rows], [0.75, 1.25])
+        with self.assertRaises(ValueError):
+            compare(web, nodes[::-1])
+        with self.assertRaises(ValueError):
+            compare(web, nodes[:1])
+
+
 class Stability(unittest.TestCase):
     def test_unstable_pixels(self):
         tools = runpy.run_path(str(Path(__file__).with_name("css-parity.py")))

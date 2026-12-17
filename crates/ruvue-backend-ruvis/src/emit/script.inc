@@ -158,7 +158,7 @@ impl Bridge {
         )?;
         Ok(())
     }
-    fn keyboard(&mut self, live: &Live) -> ScriptResult<()> {
+    fn keyboard(&mut self, live: &Live, scene: &mut Scene) -> ScriptResult<()> {
         for (event, key, version) in live.keys.borrow_mut().drain(..) {
             let args = if let Some(generation) = version {
                 vec![Value::String(key), Value::String(generation)]
@@ -168,6 +168,12 @@ impl Bridge {
             self.session
                 .worker
                 .push(handler(event), args, Policy::Ordered)?;
+        }
+        for (h, select) in live.navigation.borrow_mut().pending.drain(..) {
+            scene.dispatch(ui::Input::Focus(h));
+            if select && scene.focused() == Some(h) {
+                self.input(live, h)?;
+            }
         }
         Ok(())
     }

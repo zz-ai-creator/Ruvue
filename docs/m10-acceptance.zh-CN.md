@@ -53,3 +53,15 @@ Chrome 159 默认 GaneshGL 路径的 14 组参考各有 5 帧稳定图像。启�
 行段接入后，[FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue) 的文字盒为 200×100，起点为 (0, 0)。1× 和 2× 各 5 帧均与 Chrome 整图一致，Rounded 与 Baseline 也保持零差异。Edges 的四种状态仍各有 1 / 2 个像素不同。
 
 Ruvis `a72852e` 支持标签转焦、独立轴溢出和四边颜色，能够构建 Checked 和 FloatText 示例。复现上述完整结果还需要后续的 Switch 键盘处理、Windows DirectWrite、圆角覆盖和浮动文字行段实现。
+
+### 分组控件和文字布局
+
+使用具备 `set_tab_stop`、`layout_bounds`、`CheckboxMixed`、`RadioGroup`、`TabList`、`Tab` 和 `ProgressBar` 的 Ruvis 版本。在仓库根目录运行以下命令。
+
+```sh
+cargo test --locked -p ruvue-cli --no-default-features --test ruvis web_keyboard_and_pointer_routes -- --ignored
+```
+
+[上下文场景](../crates/ruvue-backend-ruvis/tests/fixtures/context/context.json) 检查注册与清理、最近祖先覆盖及带键复用。[分组场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/groups.json) 检查顺序入口、焦点与选中状态、禁用项、混合态和进度数值。两组均在 QuickJS 和 V8 下覆盖 1× 和 2×。
+
+[文本行](../crates/ruvue-backend-ruvis/tests/fixtures/parity/InlineWidths.ruvue) 两档缩放共八个逻辑框与 Chrome 一致，每档五帧参考稳定。末端右缘为 138.796875 CSS px。绘制边界依旧对齐设备像素。

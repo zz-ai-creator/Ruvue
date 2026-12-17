@@ -318,6 +318,8 @@ fn web_keyboard_and_pointer_routes() {
             ("App.ruvue", "keys.json"),
             ("Fields.ruvue", "fields.json"),
             ("Checked.ruvue", "checked.json"),
+            ("Groups.ruvue", "groups.json"),
+            ("../context/App.ruvue", "../context/context.json"),
             ("Overlay.ruvue", "overlay.json"),
             ("../../../examples/Automation.ruvue", "button.json"),
         ] {

@@ -1,0 +1,17 @@
+<script setup lang="ts">
+const choice = inject('choice', () => { throw Error('Unexpected fallback') }, true)
+const cleanup = inject(Symbol.for('cleanup'))
+const fallback = inject('missing', () => 'Default', true)
+const label = computed<string>(() => choice.selected.value ?? choice.props?.name ?? fallback)
+const fn = () => 'missing'
+if (inject('missing', fn) !== fn || inject('empty', 'bad') !== undefined) throw Error('Invalid fallback')
+function choose() { choice.select() }
+if (choice.register) {
+  choice.register()
+  onUnmounted(() => {
+    choice.unregister()
+    cleanup('(' + choice.props.name + ')')
+  })
+}
+</script>
+<template><div @click="choose"><Text :text="label"/></div></template>

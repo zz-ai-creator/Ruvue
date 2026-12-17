@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import Provider from './Provider.ruvue'
+import Forward from './Forward.ruvue'
+import Consumer from './Consumer.ruvue'
+const selected = ref('Root')
+const visible = ref(true)
+const rows = ref([{ id: 'a', title: 'Alpha' }, { id: 'b', title: 'Beta' }])
+const disposed = ref('')
+const summary = computed<string>(() => 'Removed ' + disposed.value)
+const model = ref('Initial')
+function toggle() { visible.value = !visible.value }
+function reverse() { rows.value = [...rows.value].reverse() }
+function record(label) { disposed.value += label }
+function select() { selected.value = 'Changed' }
+provide('choice', { selected, select })
+provide(Symbol.for('cleanup'), record)
+provide('empty', undefined)
+</script>
+<template>
+  <Window width="600px" height="440px">
+    <Consumer/>
+    <Provider v-if="visible" name="Outer" v-model="model">
+      <Consumer/>
+      <Forward><Consumer/></Forward>
+    </Provider>
+    <Provider v-for="row in rows" :key="row.id" :name="row.title">
+      <Consumer/>
+    </Provider>
+    <div @click="toggle"><Text>Toggle</Text></div>
+    <div @click="reverse"><Text>Reverse</Text></div>
+    <Text>Value {{ model }}</Text>
+    <Text :text="summary"/>
+  </Window>
+</template>

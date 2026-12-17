@@ -58,6 +58,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 ```
 
 - `v-show` 隐藏视图并保留实例、状态和计时任务。`v-if` 卸载实例。不可把 `v-show` 用在窗口或弹层根上。
+- 在 setup 中使用 `provide('group', { model, select })`，后代用 `const group = inject('group', fallback)` 读取。字符串或 Symbol 键从最近的渲染祖先查找，包括插槽宿主。插槽表达式仍由声明方持有。引用和回调在脚本工作线程中保留原对象，读写 ref 使用 `.value`。显式提供的 `undefined` 会遮蔽默认值。用 `inject(key, factory, true)` 延迟创建默认值。带键重排保留上下文，在 `onUnmounted` 中注销注册项。见[上下文示例](../crates/ruvue-backend-ruvis/tests/fixtures/context/App.ruvue)。
 - `useTemplateRef('counter')` 在组件挂载前及卸载后返回的引用值为 `null`。挂载后只读访问 `defineExpose` 公开的字段。单层带键列表提供按当前行序排列的只读数组，移除的实例不再可读。引用不提供原生句柄或 DOM。
 - `aria-label` 与 `accessible-label` 映射到同一原生无障碍名称。只选一个。动态名称必须非空。此支持范围仅含名称。
 - [绑定示例](../crates/ruvue-backend-ruvis/examples/Bindings.ruvue) · [场景测试](../crates/ruvue-backend-ruvis/examples/bindings.json) · [动态样式](css-scope.zh-CN.md)
@@ -96,4 +97,10 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 使用 `<label for="read"><Text>允许读取</Text></label>` 关联具有 `id="read"` 的控件。标识符在挂载树内唯一。可用 `:for` 与 `:id` 绑定字符串。标签不参与 Tab 顺序，按下标签时目标获得焦点，在标签内释放才激活。目标控件仍需提供自己的可访问名称。
 
-可点击并带 aria-label 的 div 支持 button、combobox、option、checkbox、radio 和 switch 角色。checkbox、radio 和 switch 必须提供布尔 `aria-checked`，由点击处理器更新状态。Space 抬起触发，Enter 不触发。单选组互斥和方向键逻辑由组件负责。combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。
+可点击且带标签的 div 支持 button、combobox、option、tab、checkbox、radio 和 switch。后三者使用布尔 `aria-checked`，checkbox 也接受 `mixed`。Space 抬起触发，Enter 无效。
+
+组容器声明 `aria-label` 和 `role="tablist"` 或 `role="radiogroup"`。组内默认共享一个 Tab 停靠点。方向键跳过禁用项，首尾循环，标签页组内 Home 和 End 到达首尾可用项。左右方向跟随文字方向。标签页默认用左右键，设置 `aria-orientation="vertical"` 后用上下键。Enter 或 Space 激活焦点标签页，点击处理器更新 `aria-selected`。单选组移动时立即激活目标，组件维护互斥状态。用 `tabindex="-1"` 排除顺序入口并保留显式聚焦，`0` 允许顺序进入。见[组导航示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.ruvue)。
+
+带标签的 `progressbar` 支持有限数值 `aria-valuemin`、`aria-valuemax`（默认 0 和 100）、范围内的 `aria-valuenow` 和可选的 `aria-valuetext`。不确定进度时省略当前值。
+
+combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。

@@ -73,7 +73,7 @@ impl Preview {
         #[cfg(feature = "script")]
         {
             self.bridge
-                .keyboard(&self.live)
+                .keyboard(&self.live, &mut self.scene)
                 .map_err(|e| e.to_string())?;
             self.bridge
                 .edits(&self.live, &self.scene)
@@ -96,7 +96,7 @@ impl Preview {
             #[cfg(feature = "script")]
             {
                 self.bridge
-                    .keyboard(&self.live)
+                    .keyboard(&self.live, &mut self.scene)
                     .map_err(|e| e.to_string())?;
                 self.bridge
                     .input(&self.live, h)
@@ -152,11 +152,14 @@ impl Preview {
             let (label,role,checked,expanded,selected)=match &v.control{
                 Some((label,role))=>{
                     let (name,state)=preview_role(role);
-                    (Some(label.as_str()),Some(name),state,if let Role::Select(x)=role{Some(*x)}else{None},if let Role::Option(x)=role{Some(*x)}else{None})
+                    (Some(label.as_str()),Some(name),state,if let Role::Select(x)=role{Some(*x)}else{None},if let Role::Option(x)|Role::Tab(x)=role{Some(*x)}else{None})
                 },
                 None=>(self.text(h),None,None,None,None)
             };
-            json!({"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
+            let checked=if matches!(v.control,Some((_,Role::CheckboxMixed))){json!("mixed")}else{json!(checked)};
+            let range=key.and_then(|(_,m)|m.semantics.range);
+            let layout=self.scene.layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
+            json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
                 "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.label_for.is_some(){"label"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,
                 "invalid":v.invalid,"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}})

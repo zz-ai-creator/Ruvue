@@ -1,0 +1,8 @@
+<script setup>
+import Provider from './Provider.ruvue'
+</script>
+<template>
+  <div>
+    <Provider name="Inner"><slot/></Provider>
+  </div>
+</template>

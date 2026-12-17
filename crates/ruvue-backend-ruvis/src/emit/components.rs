@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 type ResultAt<T> = Result<T, Diagnostic>;
 type Map<T> = BTreeMap<String, T>;
 type Slots = Map<Vec<UiNode>>;
+const SITE_MARKER: &str = "#component-site";
 
 fn scalar(ty: &ValueType) -> Option<&'static str> {
     match ty {
@@ -235,6 +236,7 @@ pub(super) struct Graph {
     pub(super) handlers: Map<(usize, String)>,
     pub generations: BTreeMap<usize, String>,
     pub sites: Vec<String>,
+    pending: BTreeMap<usize, (Value, String)>,
     pub timers: bool,
     pub lists: Map<String>,
     serial: usize,
@@ -260,6 +262,7 @@ impl Graph {
         if !imports.is_empty() {
             g.walk(&mut root, &imports, &mut c.root, &Context::default())?;
             g.outputs(&mut c.root, &root);
+            g.place(&mut c.root, &Context::default(), None);
         }
         root.validate_refs()?;
         c.styles.append(&mut g.styles);
@@ -308,7 +311,7 @@ impl Graph {
                 .collect::<Vec<_>>()
                 .join(",");
             let mut js = format!(
-                "\n;const __dispatchComponent=__components(__refs,k=>__rv.ref(k),{{{functions}}},__componentSites(__clock),{});\n",
+                "\n;const __dispatchComponent=__components(__rootContext,__refs,k=>__rv.ref(k),{{{functions}}},__componentSites(__clock),{});\n",
                 json!(g.lists)
             );
             for (id, (site, key)) in &g.handlers {
@@ -322,6 +325,39 @@ impl Graph {
             c.setup.code.push_str(&js);
         }
         Ok(g)
+    }
+    // Slots keep their lexical owner for bindings, refs and events. Resolve
+    // rendered ancestors only after projection, including forwarded slots.
+    fn place(&mut self, n: &mut UiNode, ctx: &Context, mut provider: Option<(usize, bool)>) {
+        let mut next = ctx.clone();
+        match &n.flow {
+            Flow::If(expr) => next.conditions.push(next.path(expr)),
+            Flow::For { item, source, .. } => {
+                next.list = Some((item.clone(), source.clone(), String::new()))
+            }
+            _ => {}
+        }
+        // Component roots can share a node. The last expansion is outermost.
+        while let Some(index) = n
+            .attributes
+            .iter()
+            .rposition(|a| a.spelling.is_empty() && a.name == SITE_MARKER)
+        {
+            let id: usize = n
+                .attributes
+                .remove(index)
+                .value
+                .parse()
+                .expect("internal site ID");
+            let (mut spec, setup) = self.pending.remove(&id).expect("projected component");
+            spec["provider"] = json!(provider);
+            spec["conditions"] = json!(next.conditions);
+            self.sites.push(format!("{{...{spec},{setup}}}"));
+            provider = Some((id, next.list.is_some()));
+        }
+        for child in &mut n.children {
+            self.place(child, &next, provider);
+        }
     }
     fn outputs(&self, n: &mut UiNode, scope: &Scope) {
         if let Some(Content::Interpolation(v)) = &mut n.content
@@ -351,7 +387,6 @@ impl Graph {
         match &mut n.flow {
             Flow::If(v) => {
                 *v = scope.resolve(v, n.byte)?;
-                next.conditions.push(next.path(v));
             }
             Flow::For {
                 item,
@@ -936,8 +971,8 @@ impl Graph {
                 .iter()
                 .map(|(external, local)| (local.clone(), format!("update:{external}")))
                 .collect();
-            let spec = json!({"ownsRefs":!child.setup.template_refs.is_empty(),"derived":child.setup.derived,"reference":tracked,"expose":child.setup.exposed,"models":models,"generation":generation,"id":id,"parent":parent.id,"parentList":parent.repeated,"args":props,"types":types,"fields":fields,"events":events,"conditions":ctx.conditions,"list":list,"key":key});
-            self.sites.push(format!("{{...{spec},setup(__rv,onUnmounted,__refs){{\n\"use strict\";\n{before}\n{}\n;return {{{}}};}}}}",child.setup.code,callbacks.join(",")));
+            let spec = json!({"ownsRefs":!child.setup.template_refs.is_empty(),"derived":child.setup.derived,"reference":tracked,"expose":child.setup.exposed,"models":models,"generation":generation,"id":id,"parent":parent.id,"parentList":parent.repeated,"args":props,"types":types,"fields":fields,"events":events,"list":list,"key":key});
+            self.pending.insert(id, (spec, format!("setup(__rv,onUnmounted,__refs,__ctx){{\n\"use strict\";\nconst {{provide,inject}}=__ctx;\n{before}\n{}\n;return {{{}}};}}",child.setup.code,callbacks.join(","))));
         }
         for rule in &mut child.styles {
             rule.class = rule
@@ -953,6 +988,17 @@ impl Graph {
         scope.validate_refs()?;
         child.root.flow = std::mem::replace(&mut n.flow, Flow::Always);
         child.root.attributes.extend(attrs);
+        if engine {
+            // Preserve the site through slot projection. This internal marker is
+            // consumed by place() before any native attributes are lowered.
+            child.root.attributes.push(ruvue_compiler::Attribute {
+                name: SITE_MARKER.into(),
+                spelling: String::new(),
+                value: id.to_string(),
+                byte: at,
+                role: Role::Event,
+            });
+        }
         *n = child.root;
         self.stack.pop();
         Ok(())

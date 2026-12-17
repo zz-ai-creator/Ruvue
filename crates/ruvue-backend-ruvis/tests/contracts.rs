@@ -1004,3 +1004,78 @@ fn wrapping_text_shares_only_an_in_flow_block_context() {
         );
     }
 }
+
+#[test]
+fn grouped_roles_tab_stops_and_progress_validate_semantic_bindings() {
+    let project = Project::new("group-roles");
+    let path = project.0.join("App.ruvue");
+    let compile = |content: &str| {
+        project.write(
+            "App.ruvue",
+            &format!(
+                r#"<script setup>
+const checked = ref("mixed")
+const active = ref(true)
+const value = ref(15)
+const direction = ref("vertical")
+function select() {{}}
+</script>
+<template><Window>{content}</Window></template>"#
+            ),
+        );
+        ruvue_backend_ruvis::compile_program(&path)
+    };
+    let program = compile(r#"
+        <div role="tablist" aria-label="Pages" :aria-orientation="direction">
+          <div role="tab" aria-label="One" :aria-selected="active" :tabindex="active ? 0 : -1" @click="select"/>
+          <div role="tab" aria-label="Two" aria-selected="false" tabindex="-1" @click="select"/>
+        </div>
+        <div role="radiogroup" aria-label="Delivery" aria-orientation="horizontal">
+          <div role="radio" aria-label="Mail" aria-checked="true" :tabindex="0" @click="select"/>
+        </div>
+        <div role="checkbox" aria-label="First" aria-checked="mixed" @click="select"/>
+        <div role="checkbox" aria-label="Second" :aria-checked="checked" @click="select"/>
+        <div role="checkbox" aria-label="Third" :aria-checked="active ? 'mixed' : false" @click="select"/>
+        <div role="progressbar" aria-label="Progress" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="value"/>
+        <div role="progressbar" aria-label="Pending" aria-valuetext="Starting"/>
+        <div role="progressbar" aria-label="Offset" aria-valuemin="-10" :aria-valuemax="value" aria-valuenow="0.5"/>
+    "#).unwrap();
+    let model = serde_json::to_value(&program).unwrap();
+    let links = model["links"].as_array().unwrap();
+    assert_eq!(
+        links[1]["orientation"],
+        serde_json::json!([true, "direction"])
+    );
+    assert_eq!(links[3]["tab_index"], serde_json::json!([false, "-1"]));
+    assert_eq!(links[6]["checked"], serde_json::json!([false, "mixed"]));
+    assert_eq!(links[7]["checked"], serde_json::json!([true, "checked"]));
+    assert_eq!(links[9]["value_min"], serde_json::json!([false, "0"]));
+    assert_eq!(links[9]["value_max"], serde_json::json!([false, "100"]));
+    assert_eq!(links[9]["value_now"], serde_json::json!([true, "value"]));
+    for attrs in [
+        r#"role="tab" @click="select""#,
+        r#"role="tablist" aria-orientation="diagonal""#,
+        r#"role="radiogroup" :aria-orientation="active""#,
+        r#"role="radiogroup" aria-checked="true""#,
+        r#"role="radio" :aria-checked="checked" @click="select""#,
+        r#"role="radio" :aria-checked="'mixed'" @click="select""#,
+        r#"role="tablist" :aria-orientation="'diagonal'""#,
+        r#"role="tablist" tabindex="0""#,
+        r#"role="button" @click="select" tabindex="1""#,
+        r#"role="button" @click="select" :tabindex="2""#,
+        r#"role="button" @click="select" :tabindex="direction""#,
+        r#"role="button" @click="select" aria-valuenow="0""#,
+        r#"role="progressbar" aria-valuenow="NaN""#,
+        r#"role="progressbar" :aria-valuenow="direction""#,
+        r#"role="progressbar" aria-valuemin="10" :aria-valuemax="10""#,
+        r#"role="progressbar" aria-valuenow="-1""#,
+        r#"role="progressbar" aria-valuenow="101""#,
+        r#"role="progressbar" aria-valuenow="5" :aria-valuenow="value""#,
+        r#"role="progressbar" aria-orientation="vertical""#,
+    ] {
+        assert!(
+            compile(&format!(r#"<div aria-label="Demo" {attrs}/>"#)).is_err(),
+            "{attrs}"
+        );
+    }
+}

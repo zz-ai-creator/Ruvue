@@ -27,6 +27,11 @@ struct Link {
     selected: Option<(bool, String)>,
     checked: Option<(bool, String)>,
     value_text: Option<(bool, String)>,
+    tab_index: Option<(bool, String)>,
+    orientation: Option<(bool, String)>,
+    value_min: Option<(bool, String)>,
+    value_max: Option<(bool, String)>,
+    value_now: Option<(bool, String)>,
     readonly: Option<(bool, String)>,
     placeholder: Option<(bool, String)>,
     invalid: Option<(bool, String)>,
@@ -429,7 +434,16 @@ impl Pass<'_> {
                     if a.name == "role"
                         && matches!(
                             a.value.as_str(),
-                            "combobox" | "option" | "button" | "checkbox" | "radio" | "switch"
+                            "combobox"
+                                | "option"
+                                | "button"
+                                | "checkbox"
+                                | "radio"
+                                | "switch"
+                                | "tab"
+                                | "tablist"
+                                | "radiogroup"
+                                | "progressbar"
                         ) =>
                 {
                     link.role = Some(a.value)
@@ -442,6 +456,11 @@ impl Pass<'_> {
                             | "aria-checked"
                             | "aria-valuetext"
                             | "aria-invalid"
+                            | "tabindex"
+                            | "aria-orientation"
+                            | "aria-valuemin"
+                            | "aria-valuemax"
+                            | "aria-valuenow"
                     ) || field && matches!(a.name.as_str(), "readonly" | "placeholder") =>
                 {
                     let dynamic = a.role == Role::Binding;
@@ -450,6 +469,29 @@ impl Pass<'_> {
                     } else {
                         match a.name.as_str() {
                             "aria-valuetext" | "placeholder" => a.value,
+                            "aria-checked" if a.value == "mixed" => a.value,
+                            "tabindex" => match a.value.as_str() {
+                                "-1" | "0" => a.value,
+                                _ => return Err(error(a.byte, "Expected tabindex 0 or -1".into())),
+                            },
+                            "aria-orientation" => match a.value.as_str() {
+                                "horizontal" | "vertical" => a.value,
+                                _ => {
+                                    return Err(error(
+                                        a.byte,
+                                        "Expected horizontal or vertical orientation".into(),
+                                    ));
+                                }
+                            },
+                            "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
+                                if !a.value.parse::<f64>().is_ok_and(f64::is_finite) {
+                                    return Err(error(
+                                        a.byte,
+                                        format!("Expected a finite number for {}", a.name),
+                                    ));
+                                }
+                                a.value
+                            }
                             "readonly" if matches!(a.value.as_str(), "" | "readonly") => {
                                 "true".into()
                             }
@@ -469,6 +511,11 @@ impl Pass<'_> {
                         "aria-selected" => &mut link.selected,
                         "aria-checked" => &mut link.checked,
                         "aria-invalid" => &mut link.invalid,
+                        "tabindex" => &mut link.tab_index,
+                        "aria-orientation" => &mut link.orientation,
+                        "aria-valuemin" => &mut link.value_min,
+                        "aria-valuemax" => &mut link.value_max,
+                        "aria-valuenow" => &mut link.value_now,
                         "placeholder" => &mut link.placeholder,
                         "readonly" => &mut link.readonly,
                         _ => &mut link.value_text,
@@ -573,7 +620,16 @@ impl Pass<'_> {
                 }
             }
         }
-        if link.role.is_some()
+        let role = link.role.as_deref();
+        let passive = matches!(role, Some("tablist" | "radiogroup" | "progressbar"));
+        if passive {
+            if link.click.is_some() || (link.label.is_none() && link.label_field.is_none()) {
+                return Err(error(
+                    n.byte,
+                    "Group and progress roles require aria-label and do not accept @click".into(),
+                ));
+            }
+        } else if role.is_some()
             && (link.click.is_none() || (link.label.is_none() && link.label_field.is_none()))
         {
             return Err(error(
@@ -590,19 +646,67 @@ impl Pass<'_> {
                     .into(),
             ));
         }
+        if role != Some("checkbox")
+            && matches!(&link.checked, Some((false, value)) if value == "mixed")
+        {
+            return Err(error(
+                n.byte,
+                "Only a checkbox accepts aria-checked=mixed".into(),
+            ));
+        }
+        if link.tab_index.is_some()
+            && !field
+            && link.click.is_none()
+            && !attrs.iter().any(|a| a.role == Role::Reference)
+        {
+            return Err(error(
+                n.byte,
+                "tabindex requires a focusable control".into(),
+            ));
+        }
+        if link.orientation.is_some() && !matches!(role, Some("tablist" | "radiogroup")) {
+            return Err(error(
+                n.byte,
+                "aria-orientation requires tablist or radiogroup".into(),
+            ));
+        }
+        if role == Some("progressbar") {
+            let numeric = |source: &Option<(bool, String)>, default| match source {
+                Some((true, _)) => None,
+                Some((false, s)) => s.parse::<f64>().ok(),
+                None => default,
+            };
+            let min = numeric(&link.value_min, Some(0.));
+            let max = numeric(&link.value_max, Some(100.));
+            let now = numeric(&link.value_now, None);
+            if min.zip(max).is_some_and(|(a, b)| a >= b)
+                || now.zip(min).is_some_and(|(x, a)| x < a)
+                || now.zip(max).is_some_and(|(x, b)| x > b)
+            {
+                return Err(error(n.byte, "Invalid progressbar range or value".into()));
+            }
+        } else if link.value_min.is_some() || link.value_max.is_some() || link.value_now.is_some() {
+            return Err(error(
+                n.byte,
+                "aria-valuemin, aria-valuemax and aria-valuenow require progressbar".into(),
+            ));
+        }
+        if role == Some("tab") && link.selected.is_none() {
+            return Err(error(n.byte, "A tab requires aria-selected".into()));
+        }
         if link.invalid.is_some() && !field && link.role.as_deref() != Some("combobox") {
             return Err(error(
                 n.byte,
                 "aria-invalid requires input or combobox".into(),
             ));
         }
-        if (link.expanded.is_some() || link.value_text.is_some())
-            && link.role.as_deref() != Some("combobox")
-            || link.selected.is_some() && link.role.as_deref() != Some("option")
+        if link.expanded.is_some() && role != Some("combobox")
+            || link.value_text.is_some() && !matches!(role, Some("combobox" | "progressbar"))
+            || link.selected.is_some() && !matches!(role, Some("option" | "tab"))
         {
             return Err(error(
                 n.byte,
-                "aria-expanded and aria-valuetext require combobox, aria-selected requires option"
+                "aria-expanded requires combobox, aria-valuetext requires combobox or progressbar, and aria-selected requires option or tab"
                     .into(),
             ));
         }
@@ -746,17 +850,24 @@ fn compile_module(
             ("aria-checked", &link.checked, ValueType::Bool),
             ("aria-valuetext", &link.value_text, ValueType::String),
             ("aria-invalid", &link.invalid, ValueType::Bool),
+            ("tabindex", &link.tab_index, ValueType::Int),
+            ("aria-orientation", &link.orientation, ValueType::String),
+            ("aria-valuemin", &link.value_min, ValueType::Float),
+            ("aria-valuemax", &link.value_max, ValueType::Float),
+            ("aria-valuenow", &link.value_now, ValueType::Float),
             ("placeholder", &link.placeholder, ValueType::String),
             ("readonly", &link.readonly, ValueType::Bool),
         ] {
             if let Some((true, source)) = binding
                 && !source.starts_with('.')
-                && !c
-                    .setup
-                    .interface
-                    .properties
-                    .get(source)
-                    .is_some_and(|p| p.ty == ty)
+                && !c.setup.interface.properties.get(source).is_some_and(|p| {
+                    p.ty == ty
+                        || ty == ValueType::Float && p.ty == ValueType::Int
+                        || attr == "tabindex" && p.ty == ValueType::Float
+                        || attr == "aria-checked"
+                            && link.role.as_deref() == Some("checkbox")
+                            && p.ty == ValueType::String
+                })
             {
                 return Err(Diagnostic::new(
                     path,
@@ -953,6 +1064,12 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
                 .or(link.selected.as_ref())
                 .or(link.checked.as_ref()),
             link.value_text
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "tab_index:{:?},orientation:{:?},value_min:{:?},value_max:{:?},value_now:{:?},",
+            link.tab_index, link.orientation, link.value_min, link.value_max, link.value_now
         )
         .unwrap();
         writeln!(
@@ -1165,7 +1282,7 @@ fn script_module(
         exports.push_str("\n;__derivations.push(()=>{__plan.value=__clock.snapshot()});");
     }
     let source = format!(
-        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\n{trace_init}\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[]));",
+        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\nconst __rootContext=__context(null),{{provide,inject}}=__rootContext;\n{trace_init}\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[]));",
         format_args!(
             "{}\n{}",
             ruvue_compiler::SETUP_RUNTIME,

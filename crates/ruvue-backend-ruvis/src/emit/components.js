@@ -32,7 +32,30 @@ function __references() {
     };
 }
 let __rvRecordEmission;
-function __components(rootRefs,root, callbacks, sites, lists) {
+// Services live only in JS. Keep refs and callbacks by identity.
+function __context(parent) {
+    const values = new Map();
+    const check = key => {
+        if (typeof key !== "string" && typeof key !== "symbol")
+            throw TypeError("Expected a string or symbol context key");
+    };
+    return {
+        parent, values,
+        provide(key, value) {
+            check(key);
+            values.set(key, value);
+        },
+        inject(key, fallback, factory = false) {
+            check(key);
+            for (let owner = parent; owner; owner = owner.parent) {
+                if (owner.values.has(key)) return owner.values.get(key);
+            }
+            return factory && typeof fallback === "function" ? fallback() : fallback;
+        }
+    };
+}
+
+function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
     const live = new Map();
     let serial = 0;
     const getKey = (site, key) => site + ":" + key;
@@ -45,8 +68,8 @@ function __components(rootRefs,root, callbacks, sites, lists) {
     };
     // Only the native transport requires a concrete scalar for an absent field.
     const empty = type => type === "string" ? "" : type === "bool" ? false : 0;
-    function mount(site, key, row, parent) {
-        const instance = { version: ++serial, row, cells: Object.create(null), cleanup: [], active: true };
+    function mount(site, key, row, parent, context) {
+        const instance = { site, version: ++serial, row, cells: Object.create(null), cleanup: [], active: true };
         const cell = path => {
             if (path.startsWith(".")) return { get value() { return instance.row[path.slice(1)]; } };
             return root(path);
@@ -124,10 +147,11 @@ function __components(rootRefs,root, callbacks, sites, lists) {
             }
         };
         instance.refs = __references();
+        instance.context = __context(context);
         instance.handlers = site.setup(api, fn => {
             if (typeof fn !== "function") throw TypeError("Expected a cleanup function");
             instance.cleanup.push(fn);
-        }, instance.refs);
+        }, instance.refs, instance.context);
         if (site.reference) {
             const exposed = Object.create(null);
             for (const [name, field] of Object.entries(site.expose)) {
@@ -140,10 +164,19 @@ function __components(rootRefs,root, callbacks, sites, lists) {
         }
         return instance;
     }
+    function project(inst, derivedOnly = false) {
+        const { site, row } = inst;
+        for (const [field, path] of Object.entries(site.fields)) {
+            if (derivedOnly && !site.derived.includes(field)) continue;
+            const value = inst.cells[field].value ?? empty(site.types[field]);
+            if (path.startsWith(".")) row[path.slice(1)] = value;
+            else root(path).value = value;
+        }
+    }
     const tracked = sites.some(site => site.reference);
-    const refresh = tracked ? __derivations.slice() : [];
+    const refresh = __derivations.slice();
     const sync = () => {
-        const owners = [];
+        let lifecycleChanged = false;
         if (tracked) rootRefs.begin();
         const keep = new Set();
         const rows = Object.create(null);
@@ -159,17 +192,19 @@ function __components(rootRefs,root, callbacks, sites, lists) {
                 const key = row ? String(row[site.key]) : "";
                 const id = getKey(site.id, key);
                 const parentId = getKey(site.parent, site.parentList ? key : "");
+                const providerId = site.provider && getKey(site.provider[0], site.provider[1] ? key : "");
+                if (providerId && !keep.has(providerId)) continue;
                 if (site.parent && !keep.has(parentId)) continue;
                 if (!site.conditions.every(p => p.startsWith(".") ? row[p.slice(1)] : root(p).value)) continue;
                 if (keep.has(id)) throw Error("Duplicate component key " + key);
                 keep.add(id);
                 let inst = live.get(id);
                 if (!inst) {
-                    inst = mount(site, key, row, live.get(parentId));
+                    inst = mount(site, key, row, live.get(parentId), providerId ? live.get(providerId).context : rootContext);
                     live.set(id, inst);
+                    lifecycleChanged = true;
                 }
                 inst.row = row;
-                if (site.ownsRefs) owners.push([inst, site, row]);
                 if (tracked) {
                     inst.refs.begin();
                     if (site.reference) {
@@ -179,16 +214,13 @@ function __components(rootRefs,root, callbacks, sites, lists) {
                 }
                 if (row) row[site.generation.slice(1)] = inst.version;
                 else root(site.generation).value = inst.version;
-                for (const [field, path] of Object.entries(site.fields)) {
-                    const value = inst.cells[field].value ?? empty(site.types[field]);
-                    if (path.startsWith(".")) row[path.slice(1)] = value;
-                    else root(path).value = value;
-                }
+                project(inst);
             }
         }
         for (const [id, inst] of [...live].reverse()) {
             if (keep.has(id)) continue;
             live.delete(id);
+            lifecycleChanged = true;
             inst.refs.begin();
             inst.refs.commit();
             try { for (const dispose of inst.cleanup.reverse()) dispose(); }
@@ -197,14 +229,13 @@ function __components(rootRefs,root, callbacks, sites, lists) {
         if (tracked) {
             rootRefs.commit();
             for (const inst of live.values()) inst.refs.commit();
-            // A child's exposed fields are available only after the mount pass.
-            for (const [inst, site, row] of owners.reverse()) {
-                for (const [field, path] of Object.entries(site.fields)) {
-                    if (!site.derived.includes(field)) continue;
-                    const value = inst.cells[field].value;
-                    if (path.startsWith(".")) row[path.slice(1)] = value;
-                    else root(path).value = value;
-                }
+        }
+        // Descendants may register with their provider during setup or cleanup.
+        // Publish the final counts and any template refs in this same frame.
+        if (tracked || lifecycleChanged) {
+            for (const inst of [...live.values()].reverse()) {
+                if (lifecycleChanged && inst.context.values.size) project(inst);
+                else if (inst.site.ownsRefs) project(inst, true);
             }
             for (const derive of refresh) derive();
         }

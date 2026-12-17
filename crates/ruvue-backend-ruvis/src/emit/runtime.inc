@@ -160,7 +160,48 @@ struct KeyBinding {
     generation: Option<&'static str>,
 }
 type KeyCall = (&'static str, String, Option<String>);
+#[derive(Clone, PartialEq, Default)]
+struct Semantics {
+    mixed: bool,
+    index: Option<i8>,
+    vertical: bool,
+    range: Option<(f64, f64, Option<f64>)>,
+}
+#[derive(Default)]
+struct Navigation {
+    routes: HashMap<Handle, ([Option<Handle>; 6], bool)>,
+    pending: Vec<(Handle, bool)>,
+}
+impl Navigation {
+    fn route(&mut self, h: Handle, e: &ui::KeyInput) -> bool {
+        if !e.pressed || e.ctrl || e.alt || e.meta || e.shift {
+            return false;
+        }
+        let Some((targets, radio)) = self.routes.get(&h) else {
+            return false;
+        };
+        let i = match e.key.as_str() {
+            "ArrowLeft" => 0,
+            "ArrowRight" => 1,
+            "ArrowUp" => 2,
+            "ArrowDown" => 3,
+            "Home" => 4,
+            "End" => 5,
+            _ => return false,
+        };
+        let Some(next) = targets[i] else { return false };
+        if next != h {
+            self.pending.push((next, *radio))
+        }
+        true
+    }
+}
 struct Template {
+    tab_index: Option<(bool, &'static str)>,
+    orientation: Option<(bool, &'static str)>,
+    value_min: Option<(bool, &'static str)>,
+    value_max: Option<(bool, &'static str)>,
+    value_now: Option<(bool, &'static str)>,
     element_id: Option<(bool, &'static str)>,
     label_for: Option<(bool, &'static str)>,
     role: Option<&'static str>,
@@ -227,6 +268,7 @@ struct Desired {
     classes: usize,
     generation: Option<String>,
     versions: Vec<Option<String>>,
+    semantics: Semantics,
     state: bool,
     value_text: Option<String>,
     readonly: bool,
@@ -235,6 +277,8 @@ struct Desired {
     label: Option<String>,
 }
 struct Mounted {
+    rtl: bool,
+    hidden: bool,
     handle: Handle,
     instance: u64,
     parent: Option<Key>,
@@ -245,6 +289,7 @@ struct Mounted {
     classes: usize,
     generation: Option<String>,
     versions: Vec<Option<String>>,
+    semantics: Semantics,
     state: bool,
     value_text: Option<String>,
     readonly: bool,
@@ -266,6 +311,7 @@ struct Live {
     order: Vec<Key>,
     mounted: BTreeMap<Key, Mounted>,
     listeners: HashMap<Handle, Key>,
+    navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
     keys: std::rc::Rc<std::cell::RefCell<Vec<KeyCall>>>,
     serial: u64,
     motion: HashMap<(Handle, usize), ui::ClockId>,
@@ -282,6 +328,7 @@ impl Live {
             order: vec![],
             mounted: BTreeMap::new(),
             listeners: HashMap::new(),
+            navigation: Default::default(),
             keys: Default::default(),
             serial: 0,
             animations: HashMap::new(),
@@ -385,14 +432,64 @@ impl Live {
                             _ => Err("Expected boolean semantic state".into()),
                         }
                     };
+                    let mixed = t.role == Some("checkbox")
+                        && t.state.map(resolve).transpose()?.as_deref() == Some("mixed");
+                    let index = match t.tab_index.map(resolve).transpose()?.as_deref() {
+                        Some("0") => Some(0),
+                        Some("-1") => Some(-1),
+                        None => None,
+                        _ => return Err("Expected tabindex 0 or -1".into()),
+                    };
+                    let vertical = match t.orientation.map(resolve).transpose()?.as_deref() {
+                        Some("vertical") => true,
+                        None | Some("horizontal") => false,
+                        _ => return Err("Invalid aria-orientation".into()),
+                    };
+                    let number = |v: Option<(bool, &str)>| -> Result<Option<f64>, String> {
+                        v.map(resolve)
+                            .transpose()?
+                            .map(|s| {
+                                s.parse::<f64>()
+                                    .ok()
+                                    .filter(|x| x.is_finite())
+                                    .ok_or_else(|| "Expected finite progress value".to_string())
+                            })
+                            .transpose()
+                    };
+                    let range = if t.role == Some("progressbar") {
+                        let min = number(t.value_min)?.unwrap_or(0.);
+                        let max = number(t.value_max)?.unwrap_or(100.);
+                        let now = number(t.value_now)?;
+                        if min >= max || now.is_some_and(|x| x < min || x > max) {
+                            return Err("Invalid progress range".into());
+                        }
+                        Some((min, max, now))
+                    } else {
+                        None
+                    };
                     result.push(Desired {
-                        element_id: t.element_id.map(resolve).transpose()?,
+                        semantics: Semantics {
+                            mixed,
+                            index,
+                            vertical,
+                            range,
+                        },
+                        // Optional component IDs project to an empty string when absent.
+                        element_id: t
+                            .element_id
+                            .map(resolve)
+                            .transpose()?
+                            .filter(|id| !id.is_empty()),
                         label_for: t.label_for.map(resolve).transpose()?,
-                        state: boolean(t.state)?,
+                        state: !mixed && boolean(t.state)?,
                         readonly: boolean(t.readonly)?,
                         invalid: boolean(t.invalid)?,
                         placeholder: t.placeholder.map(resolve).transpose()?,
-                        value_text: t.value_text.map(resolve).transpose()?,
+                        value_text: t
+                            .value_text
+                            .map(resolve)
+                            .transpose()?
+                            .or_else(|| range.and_then(|(_, _, n)| n.map(|x| x.to_string()))),
                         key,
                         parent: parent.clone(),
                         text,
@@ -604,6 +701,7 @@ impl Live {
                 && let Some(p) = &prev
                 && p.variant == variant
                 && p.state == d.state
+                && p.semantics == d.semantics
                 && p.value_text == d.value_text
                 && p.readonly == d.readonly
                 && p.invalid == d.invalid
@@ -631,6 +729,8 @@ impl Live {
             if let (Some(text), Visual::Text(value, ..)) = (&d.text, &mut visual) {
                 value.clone_from(text);
             }
+            let rtl = layout.direction == ui::taffy::Direction::Rtl;
+            let hidden = layout.display == ui::taffy::Display::None;
             let instance = prev.as_ref().map(|m| m.instance).unwrap_or_else(|| {
                 self.serial += 1;
                 self.serial
@@ -759,7 +859,8 @@ impl Live {
                     scene.set_transform(h, fx.transform).unwrap();
                 }
             }
-            if !t.keys.is_empty() {
+            if !t.keys.is_empty() || matches!(t.role, Some("radio" | "tab")) {
+                let nav = self.navigation.clone();
                 let handlers = t.keys;
                 let versions = d.versions.clone();
                 let row = d.key.1.clone();
@@ -780,11 +881,13 @@ impl Live {
                                     row.clone(),
                                     versions[i].clone(),
                                 ));
-                                return b.prevent
-                                    || (expanded_select && b.pressed && b.key == "Tab");
+                                if b.prevent || (expanded_select && b.pressed && b.key == "Tab") {
+                                    return true;
+                                }
+                                break;
                             }
                         }
-                        false
+                        nav.borrow_mut().route(h, event)
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
@@ -838,7 +941,7 @@ impl Live {
                 scene
                     .control(h, d.label.as_deref().unwrap_or(id), Role::Label)
                     .map_err(|e| format!("Label: {e:?}"))?;
-            } else if let Some(event) = t.event {
+            } else if let Some(event) = t.event.or(t.role) {
                 scene
                     .control(
                         h,
@@ -848,6 +951,11 @@ impl Live {
                         match t.role {
                             Some("combobox") => Role::Select(d.state),
                             Some("option") => Role::Option(d.state),
+                            Some("tab") => Role::Tab(d.state),
+                            Some("tablist") => Role::TabList,
+                            Some("radiogroup") => Role::RadioGroup,
+                            Some("progressbar") => Role::ProgressBar,
+                            Some("checkbox") if d.semantics.mixed => Role::CheckboxMixed,
                             Some("checkbox") => Role::Checkbox(d.state),
                             Some("switch") => Role::Switch(d.state),
                             Some("radio") => Role::Radio(d.state),
@@ -867,7 +975,7 @@ impl Live {
                     .set_invalid(h, d.invalid)
                     .map_err(|e| format!("Invalid state: {e:?}"))?;
             }
-            if t.value_text.is_some() {
+            if t.value_text.is_some() || d.semantics.range.is_some() {
                 scene
                     .set_accessible_value(h, d.value_text.clone())
                     .map_err(|e| format!("Accessible value: {e:?}"))?;
@@ -889,6 +997,9 @@ impl Live {
                     classes: d.classes,
                     generation: d.generation,
                     versions: d.versions,
+                    rtl,
+                    hidden,
+                    semantics: d.semantics,
                     state: d.state,
                     value_text: d.value_text,
                     readonly: d.readonly,
@@ -916,7 +1027,89 @@ impl Live {
                 Extras::Text(text) => scene.set_text_style(h, text).map_err(err)?,
             }
         }
+        self.configure_navigation(scene)?;
         // @bind_labels
+        Ok(())
+    }
+
+    fn configure_navigation(&self, scene: &mut Scene) -> Result<(), String> {
+        let mut nav = self.navigation.borrow_mut();
+        nav.routes.clear();
+        let mut groups: BTreeMap<&Key, Vec<&Mounted>> = BTreeMap::new();
+        let stop = |scene: &mut Scene, h, yes| {
+            scene
+                .set_tab_stop(h, yes)
+                .map_err(|e| format!("Tab stop: {e:?}"))
+        };
+        for k in &self.order {
+            let item = &self.mounted[k];
+            let role = self.specs[k.0].role;
+            if let Some(index) = item.semantics.index {
+                stop(scene, item.handle, index == 0)?
+            }
+            let group = match role {
+                Some("tab") => "tablist",
+                Some("radio") => "radiogroup",
+                _ => continue,
+            };
+            let mut parent = item.parent.as_ref();
+            let mut eligible = !item.disabled && !item.hidden;
+            while let Some(pk) = parent {
+                let p = &self.mounted[pk];
+                eligible &= !p.disabled && !p.hidden;
+                if self.specs[pk.0].role == Some(group) {
+                    if eligible {
+                        groups.entry(pk).or_default().push(item)
+                    } else {
+                        stop(scene, item.handle, false)?
+                    }
+                    break;
+                }
+                parent = p.parent.as_ref();
+            }
+        }
+        for (k, items) in groups {
+            let group = &self.mounted[k];
+            let radio = self.specs[k.0].role == Some("radiogroup");
+            let vertical = group.semantics.vertical;
+            let current = items
+                .iter()
+                .position(|m| Some(m.handle) == scene.focused())
+                .or_else(|| items.iter().position(|m| m.semantics.index == Some(0)))
+                .or_else(|| {
+                    items
+                        .iter()
+                        .position(|m| m.state && m.semantics.index != Some(-1))
+                })
+                .or_else(|| items.iter().position(|m| m.semantics.index != Some(-1)));
+            let n = items.len();
+            for (i, item) in items.iter().enumerate() {
+                stop(scene, item.handle, current == Some(i))?;
+                let prev = items[(i + n - 1) % n].handle;
+                let next = items[(i + 1) % n].handle;
+                let (left, right) = if group.rtl {
+                    (next, prev)
+                } else {
+                    (prev, next)
+                };
+                let x = radio || !vertical;
+                let y = radio || vertical;
+                nav.routes.insert(
+                    item.handle,
+                    (
+                        [
+                            x.then_some(left),
+                            x.then_some(right),
+                            y.then_some(prev),
+                            y.then_some(next),
+                            (!radio).then_some(items[0].handle),
+                            (!radio).then_some(items[n - 1].handle),
+                        ],
+                        radio,
+                    ),
+                );
+            }
+        }
         Ok(())
     }
 

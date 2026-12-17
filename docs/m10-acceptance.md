@@ -53,3 +53,15 @@ All 14 Chrome 159 GaneshGL references had five stable frames each. With DirectWr
 With per-line layout, [FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue) occupies a 200×100 text box at (0, 0). All five full frames at each scale match Chrome. Rounded and Baseline remain exact. Each of the four Edges states still differs by 1 / 2 pixels.
 
 Ruvis `a72852e` provides label forwarding, per-axis overflow and per-edge colors. It builds the Checked and FloatText fixtures. Reproducing the full results above also requires subsequent changes to Switch keyboard handling, Windows DirectWrite rendering, rounded corner coverage and per-line float layout.
+
+### Group controls and text layout
+
+Use a Ruvis checkout with `set_tab_stop`, `layout_bounds`, `CheckboxMixed`, `RadioGroup`, `TabList`, `Tab` and `ProgressBar`. Run the following from the repository root.
+
+```sh
+cargo test --locked -p ruvue-cli --no-default-features --test ruvis web_keyboard_and_pointer_routes -- --ignored
+```
+
+The [context scenario](../crates/ruvue-backend-ruvis/tests/fixtures/context/context.json) checks registration and cleanup, provider shadowing and keyed reuse. The [group scenario](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/groups.json) checks sequential entry, focus versus selection, disabled items, mixed state and progress values. Both run on QuickJS and V8 at 1× and 2×.
+
+The [text row](../crates/ruvue-backend-ruvis/tests/fixtures/parity/InlineWidths.ruvue) matched Chrome on all eight logical boxes across the two scales. Five independent frames were stable per scale. The final right edge was 138.796875 CSS px. Painted bounds remain device-pixel aligned.

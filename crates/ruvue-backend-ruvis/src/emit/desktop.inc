@@ -23,7 +23,7 @@ fn observe(view: &mut WindowState, scene: &mut Scene) {
     if !view.bridge.mounted || view.failure.is_some() {
         return;
     }
-    if let Err(e) = view.bridge.keyboard(&view.live) {
+    if let Err(e) = view.bridge.keyboard(&view.live, scene) {
         view.fail(e);
         return;
     }

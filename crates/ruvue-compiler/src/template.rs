@@ -290,6 +290,10 @@ impl Pass<'_> {
         if let Some(Content::Interpolation(value)) = &mut n.content {
             *value = self.expression(value, n.byte, Some(ValueType::String))?;
         }
+        let checkbox = n
+            .attributes
+            .iter()
+            .any(|a| a.name == "role" && a.value == "checkbox");
         let mut attrs = BTreeSet::new();
         for a in &mut n.attributes {
             if a.name == "aria-label" && matches!(a.role, Role::Literal | Role::Binding) {
@@ -345,14 +349,46 @@ impl Pass<'_> {
                     a.value = self.expression(&a.value, a.byte, Some(ValueType::Bool))?;
                 }
                 Role::Binding
+                    if matches!(
+                        a.name.as_str(),
+                        "tabindex" | "aria-valuemin" | "aria-valuemax" | "aria-valuenow"
+                    ) && a.value.trim().parse::<f64>().is_ok_and(f64::is_finite) =>
+                {
+                    a.role = Role::Literal;
+                    a.value = a.value.trim().to_string();
+                    a.spelling = a.name.clone();
+                }
+                Role::Binding
                     if a.name != "key"
                         && !(a.name == "disabled"
                             && matches!(a.value.as_str(), "true" | "false")) =>
                 {
+                    // Preserve quoted ARIA tokens. JavaScript truthiness would make both
+                    // 'false' and 'mixed' true before the native role can validate them.
+                    if matches!(
+                        a.name.as_str(),
+                        "aria-checked" | "aria-selected" | "aria-orientation"
+                    ) && a.value.trim().starts_with(['\'', '"'])
+                        && let Expression::StringLiteral(s) =
+                            parse(&Allocator::default(), &a.value, a.byte)?
+                        && let Some(value) = s.value.as_str()
+                    {
+                        a.role = Role::Literal;
+                        a.value = value.to_string();
+                        a.spelling = a.name.clone();
+                        continue;
+                    }
                     let ty = match a.name.as_str() {
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
+                        "aria-orientation" => Some(ValueType::String),
+                        "tabindex" => Some(ValueType::Int),
+                        "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
+                            Some(ValueType::Float)
+                        }
+                        // A boolean coercion would silently convert "mixed" to true.
+                        "aria-checked" if checkbox => Some(ValueType::String),
                         "disabled" | "aria-expanded" | "aria-selected" | "aria-checked"
                         | "aria-invalid" | "readonly" => Some(ValueType::Bool),
                         _ if !ident(a.value.trim())

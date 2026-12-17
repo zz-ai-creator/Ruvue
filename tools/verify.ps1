@@ -30,8 +30,12 @@ try {
         $cli = Join-Path $metadata.target_directory 'debug' $binary
         & python tools/test_css_parity.py
         if ($LASTEXITCODE -ne 0) { throw "Web reference stability test failed ($LASTEXITCODE)" }
+        & python tools/css-parity.py --cli $cli --inline-widths
+        $widthStatus = $LASTEXITCODE
         & python tools/css-parity.py --cli $cli
-        if ($LASTEXITCODE -ne 0) { throw "Web parity failed ($LASTEXITCODE)" }
+        if ($widthStatus -ne 0 -or $LASTEXITCODE -ne 0) {
+            throw "Web parity failed (intrinsic layout $widthStatus, CSS $LASTEXITCODE)"
+        }
     }
     if ($Native) {
         Invoke-RuvueCargo test --locked -p ruvue-cli --test cli --test native_examples '--' --ignored --test-threads=1

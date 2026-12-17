@@ -1,5 +1,10 @@
 fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
     match role {
+        Role::Tab(_)=>("Tab",None),
+        Role::TabList=>("TabList",None),
+        Role::RadioGroup=>("RadioGroup",None),
+        Role::CheckboxMixed=>("Checkbox",None),
+        Role::ProgressBar=>("ProgressBar",None),
         Role::TextInput => ("TextInput", None),
         Role::Button => ("Button", None),
         Role::ScrollArea => ("ScrollArea", None),
@@ -91,6 +96,11 @@ impl Preview {
             "placeholder": editor.and_then(ui::Editor::placeholder),
             "value": self.scene.accessible_value(h)
         });
+        if let Some((min,max,now))=self.live.mounted.values().find(|m|m.handle==h).and_then(|m|m.semantics.range) {
+            semantics["valueMin"]=json!(min);
+            semantics["valueMax"]=json!(max);
+            semantics["valueNow"]=json!(now);
+        }
         if let Some((name, role)) = self.scene.semantics(h) {
             let (kind, checked) = preview_role(role);
             semantics["name"] = json!(name);
@@ -100,7 +110,8 @@ impl Preview {
             }
             match role {
                 Role::Select(expanded) => semantics["expanded"] = json!(expanded),
-                Role::Option(selected) => semantics["selected"] = json!(selected),
+                Role::CheckboxMixed=>semantics["checked"]=json!("mixed"),
+                Role::Tab(selected)|Role::Option(selected) => semantics["selected"] = json!(selected),
                 _ => {}
             }
         }

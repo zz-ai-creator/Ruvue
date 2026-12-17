@@ -370,6 +370,50 @@ def vector(browser, cli, scale):
         yield dict(state=state, scale=scale, errors=errors, **samples)
 
 
+def inline_deltas(web, nodes):
+    """Compare unrounded intrinsic layout, independently of rasterization."""
+    texts = [node for node in nodes if node["text"]]
+    if not web or [row["text"] for row in web] != [node["text"] for node in texts]:
+        raise ValueError("Missing, reordered or unexpected text nodes")
+    rows = []
+    for expected, node in zip(web, texts):
+        bounds = node["layoutBounds"]
+        dx = bounds["x"] - expected["x"]
+        dw = bounds["width"] - expected["width"]
+        rows.append(dict(web=expected, native=bounds, xDelta=dx, widthDelta=dw, rightDelta=dx+dw))
+    return rows
+
+
+def inline_widths(browser, cli, scale, entry, source):
+    source = source.replace("<style scoped>", "<style>")
+    doc = ET.fromstring("<root>" + source + "</root>")
+    window = doc.find("template/Window")
+    viewport = {key: int(window.get(key).removesuffix("px")) for key in ("width", "height")}
+    for text in window.iter("Text"):
+        text.tag = "span"
+    markup = ET.tostring(window.find("div"), encoding="unicode", method="html")
+    page = browser.new_page(viewport=viewport, device_scale_factor=scale)
+    try:
+        page.set_content("<!doctype html><style>body{margin:0}" + doc.find("style").text + "</style>" + markup)
+        reference(page, OUTPUT / f"inline-widths-{scale}.png")
+        web = page.locator("span").evaluate_all("""items => items.map(item => {
+            const {x, width} = item.getBoundingClientRect();
+            const context = document.createElement("canvas").getContext("2d");
+            context.font = getComputedStyle(item).font;
+            return {text:item.textContent, x, width, advance:context.measureText(item.textContent).width};
+        })""")
+    finally:
+        page.close()
+    result = subprocess.run([cli, "tree", entry, "--backend", "ruvis", "--scale", str(scale), "--json"],
+                            timeout=300, capture_output=True, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError(result.stdout or result.stderr)
+    rows = inline_deltas(web, json.loads(result.stdout)["elements"])
+    errors = [r["web"]["text"] for r in rows if r["xDelta"] or r["widthDelta"]]
+    print("inline widths", scale, "right edge deltas", [r["rightDelta"] for r in rows], errors, flush=True)
+    return dict(scale=scale, rows=rows, errors=errors)
+
+
 def baseline(browser, cli, scale):
     entry = SOURCE.with_name("Baseline.ruvue")
     doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
@@ -454,30 +498,36 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", default="ruvue")
     parser.add_argument("--channel", choices=("chrome", "msedge", "chromium"), default="chrome")
+    parser.add_argument("--inline-widths", action="store_true", help="Run the intrinsic text layout suite alone")
     options = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    source = SOURCE.read_text(encoding="utf-8")
-    report_file = OUTPUT / "report.json"
+    fixture = SOURCE.with_name("InlineWidths.ruvue") if options.inline_widths else SOURCE
+    source = fixture.read_text(encoding="utf-8")
+    report_file = OUTPUT / ("inline-widths.json" if options.inline_widths else "report.json")
     report_file.write_text(json.dumps({"status": "incomplete", "evidence": EVIDENCE.relative_to(OUTPUT).as_posix()}),
                            encoding="utf-8")
     print("Reference evidence", EVIDENCE, flush=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=options.channel)
-        cases = itertools.product((320, 640), (1, 2), ("light", "dark"), ("ltr", "rtl"))
-        records = [run(browser, options.cli, source, *params) for params in cases]
-        extra = [row for scale in (1, 2) for row in controls(browser, options.cli, scale)]
-        editors = [text_direction(browser, options.cli, scale, direction)
-                   for scale in (1, 2) for direction in ("ltr", "rtl")]
-        groups = [row for scale in (1, 2) for row in within(browser, options.cli, scale)]
-        vectors = [row for scale in (1, 2) for row in vector(browser, options.cli, scale)]
-        sides = [row for scale in (1, 2) for row in edges(browser, options.cli, scale)]
-        baselines = [baseline(browser, options.cli, scale) for scale in (1, 2)]
-        failed = any(case["errors"] for case in records + extra + editors + groups + vectors + sides + baselines)
+        if options.inline_widths:
+            suites = {"cases": [inline_widths(browser, options.cli, scale, fixture, source) for scale in (1, 2)]}
+        else:
+            cases = itertools.product((320, 640), (1, 2), ("light", "dark"), ("ltr", "rtl"))
+            records = [run(browser, options.cli, source, *params) for params in cases]
+            extra = [row for scale in (1, 2) for row in controls(browser, options.cli, scale)]
+            editors = [text_direction(browser, options.cli, scale, direction)
+                       for scale in (1, 2) for direction in ("ltr", "rtl")]
+            groups = [row for scale in (1, 2) for row in within(browser, options.cli, scale)]
+            vectors = [row for scale in (1, 2) for row in vector(browser, options.cli, scale)]
+            sides = [row for scale in (1, 2) for row in edges(browser, options.cli, scale)]
+            baselines = [baseline(browser, options.cli, scale) for scale in (1, 2)]
+            suites = dict(cases=records, vectors=vectors, edges=sides, baselines=baselines,
+                          groups=groups, editors=editors, controls=extra)
+        failed = any(case["errors"] for group in suites.values() for case in group)
         report = dict(status="failed" if failed else "passed", references=REFERENCES,
-                      evidence=EVIDENCE.relative_to(OUTPUT).as_posix(), vectors=vectors, edges=sides, baselines=baselines,
-                      groups=groups, editors=editors, controls=extra, browser=browser.version,
+                      evidence=EVIDENCE.relative_to(OUTPUT).as_posix(), browser=browser.version,
                       channel=options.channel, fixture=hashlib.sha256(source.encode()).hexdigest(),
-                      cases=records)
+                      **suites)
         browser.close()
     payload = json.dumps(report, indent=2)
     (EVIDENCE / "report.json").write_text(payload, encoding="utf-8")

@@ -1,0 +1,29 @@
+<script setup>
+const optionalId = ref("")
+const first = ref(true)
+const second = computed<boolean>(() => !first.value)
+const daily = ref(true)
+const weekly = computed<boolean>(() => !daily.value)
+const amount = ref(25)
+const checked = computed<string>(() => amount.value === 100 ? "true" : "mixed")
+function home() { first.value = true }
+function info() { first.value = false }
+function day() { daily.value = true }
+function week() { daily.value = false }
+function finish() { amount.value = 100 }
+</script>
+<template>
+  <Window width="320px" height="340px">
+    <div role="tablist" aria-label="Pages">
+      <div :id="optionalId" role="tab" aria-label="Home" :aria-selected="first" @click="home"><Text>Home</Text></div>
+      <div role="tab" aria-label="Disabled" aria-selected="false" disabled @click="home"><Text>Disabled</Text></div>
+      <div :id="optionalId" role="tab" aria-label="Info" :aria-selected="second" @click="info"><Text>Info</Text></div>
+    </div>
+    <div role="radiogroup" aria-label="Schedule">
+      <div role="radio" aria-label="Daily" :aria-checked="daily" @click="day"><Text>Daily</Text></div>
+      <div role="radio" aria-label="Weekly" :aria-checked="weekly" @click="week"><Text>Weekly</Text></div>
+    </div>
+    <div role="progressbar" aria-label="Progress" :aria-valuenow="amount"><Text>Progress</Text></div>
+    <div role="checkbox" aria-label="All" tabindex="-1" :aria-checked="checked" @click="finish"><Text>All</Text></div>
+  </Window>
+</template>
