@@ -1,0 +1,9 @@
+<template>
+  <Window width="120px" height="80px" class="page">
+    <div class="panel" />
+  </Window>
+</template>
+<style scoped>
+.page { background: #ffffff; }
+.panel { width: 100px; height: 60px; border-radius: 12px; background: #202020; }
+</style>

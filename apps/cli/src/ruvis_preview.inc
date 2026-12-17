@@ -157,7 +157,7 @@ impl Preview {
                 None=>(self.text(h),None,None,None,None)
             };
             json!({"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
-                "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,
+                "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.label_for.is_some(){"label"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,
                 "invalid":v.invalid,"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}})
         }).collect()

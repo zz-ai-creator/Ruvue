@@ -21,8 +21,11 @@ struct Link {
     close: Option<String>,
     keys: Vec<KeyBinding>,
     role: Option<String>,
+    element_id: Option<(bool, String)>,
+    label_for: Option<(bool, String)>,
     expanded: Option<(bool, String)>,
     selected: Option<(bool, String)>,
+    checked: Option<(bool, String)>,
     value_text: Option<(bool, String)>,
     readonly: Option<(bool, String)>,
     placeholder: Option<(bool, String)>,
@@ -254,6 +257,10 @@ impl Pass<'_> {
             link.model_owner = Some((a.value.parse().expect("generated site id"), a.name));
         }
         let field = n.tag == "input";
+        let label_element = n.tag == "label";
+        if label_element {
+            n.tag = "div".into();
+        }
         if n.tag == "dialog" {
             let invalid = || {
                 error(
@@ -328,6 +335,30 @@ impl Pass<'_> {
         for a in std::mem::take(&mut n.attributes) {
             match a.role {
                 Role::Condition | Role::Repeat => {}
+                Role::Literal | Role::Binding
+                    if a.name == "id" || label_element && a.name == "for" =>
+                {
+                    let dynamic = a.role == Role::Binding;
+                    let value = if dynamic {
+                        binding(&a.value, a.byte)?
+                    } else {
+                        a.value
+                    };
+                    let target = if a.name == "id" {
+                        &mut link.element_id
+                    } else {
+                        &mut link.label_for
+                    };
+                    if value.is_empty()
+                        || value.chars().any(char::is_whitespace)
+                        || target.replace((dynamic, value)).is_some()
+                    {
+                        return Err(error(
+                            a.byte,
+                            format!("Expected a unique nonempty {}", a.name),
+                        ));
+                    }
+                }
                 Role::Class => {
                     let mut a = a;
                     let bad = || error(a.byte, "Expected a class object".into());
@@ -396,14 +427,21 @@ impl Pass<'_> {
                 }
                 Role::Literal
                     if a.name == "role"
-                        && matches!(a.value.as_str(), "combobox" | "option" | "button") =>
+                        && matches!(
+                            a.value.as_str(),
+                            "combobox" | "option" | "button" | "checkbox" | "radio" | "switch"
+                        ) =>
                 {
                     link.role = Some(a.value)
                 }
                 Role::Literal | Role::Binding
                     if matches!(
                         a.name.as_str(),
-                        "aria-expanded" | "aria-selected" | "aria-valuetext" | "aria-invalid"
+                        "aria-expanded"
+                            | "aria-selected"
+                            | "aria-checked"
+                            | "aria-valuetext"
+                            | "aria-invalid"
                     ) || field && matches!(a.name.as_str(), "readonly" | "placeholder") =>
                 {
                     let dynamic = a.role == Role::Binding;
@@ -429,6 +467,7 @@ impl Pass<'_> {
                     let target = match a.name.as_str() {
                         "aria-expanded" => &mut link.expanded,
                         "aria-selected" => &mut link.selected,
+                        "aria-checked" => &mut link.checked,
                         "aria-invalid" => &mut link.invalid,
                         "placeholder" => &mut link.placeholder,
                         "readonly" => &mut link.readonly,
@@ -512,12 +551,43 @@ impl Pass<'_> {
                 _ => attrs.push(a),
             }
         }
+        if label_element {
+            if link.label_for.is_none() || link.click.is_some() || link.role.is_some() {
+                return Err(error(
+                    n.byte,
+                    "A label requires for and delegates activation to its target".into(),
+                ));
+            }
+            if link.label.is_none() && link.label_field.is_none() {
+                let text = n
+                    .descendants()
+                    .into_iter()
+                    .filter_map(|child| match &child.content {
+                        Some(Content::Literal(s)) => Some(s.trim()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if !text.trim().is_empty() {
+                    link.label = Some(text)
+                }
+            }
+        }
         if link.role.is_some()
             && (link.click.is_none() || (link.label.is_none() && link.label_field.is_none()))
         {
             return Err(error(
                 n.byte,
                 "Interactive roles require @click and aria-label".into(),
+            ));
+        }
+        if matches!(link.role.as_deref(), Some("checkbox" | "radio" | "switch"))
+            != link.checked.is_some()
+        {
+            return Err(error(
+                n.byte,
+                "Checkbox, radio and switch roles require aria-checked, which is only valid on these roles"
+                    .into(),
             ));
         }
         if link.invalid.is_some() && !field && link.role.as_deref() != Some("combobox") {
@@ -669,8 +739,11 @@ fn compile_module(
     }
     for link in &pass.links {
         for (attr, binding, ty) in [
+            ("id", &link.element_id, ValueType::String),
+            ("for", &link.label_for, ValueType::String),
             ("aria-expanded", &link.expanded, ValueType::Bool),
             ("aria-selected", &link.selected, ValueType::Bool),
+            ("aria-checked", &link.checked, ValueType::Bool),
             ("aria-valuetext", &link.value_text, ValueType::String),
             ("aria-invalid", &link.invalid, ValueType::Bool),
             ("placeholder", &link.placeholder, ValueType::String),
@@ -834,6 +907,25 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             ""
         },
     );
+    if links.iter().any(|l| l.label_for.is_some()) {
+        out=out.replace("// @bind_labels",r#"
+        for (label,target) in associations {
+            scene.set_label_target(self.mounted[&label].handle,target.map(|k|self.mounted[&k].handle)).map_err(|e| format!("Label target: {e:?}"))?;
+        }"#);
+    }
+    let styles = || ui.nodes.iter().flat_map(|node| &node.live_styles);
+    if styles().any(|style| style.has_side_colors()) {
+        out = out.replace(
+            "// @apply_border_colors",
+            "scene.set_border_colors(h, _colors).map_err(err)?;",
+        );
+    }
+    if styles().any(|style| style.visible_overflow.contains(&true)) {
+        out = out.replace(
+            "// @apply_overflow_visible",
+            "scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?;",
+        );
+    }
     let title = root.resource("title").map_or("Ruvue", |i| &ui.resources[i]);
     writeln!(
         out,
@@ -856,7 +948,10 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             "Template{{keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
             link.keys,
             link.role,
-            link.expanded.as_ref().or(link.selected.as_ref()),
+            link.expanded
+                .as_ref()
+                .or(link.selected.as_ref())
+                .or(link.checked.as_ref()),
             link.value_text
         )
         .unwrap();
@@ -881,8 +976,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
         writeln!(
             out,
-            "generation:{:?},label_field:{:?},",
-            link.generation, link.label_field
+            "element_id:{:?},label_for:{:?},generation:{:?},label_field:{:?},",
+            link.element_id, link.label_for, link.generation, link.label_field
         )
         .unwrap();
         writeln!(out, "language:{:?},", node.styles[0].language).unwrap();

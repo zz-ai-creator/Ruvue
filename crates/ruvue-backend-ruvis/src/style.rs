@@ -18,6 +18,8 @@ pub(crate) struct Style {
     outline_offset: Option<f32>,
     radii: [f32; 4],
     border: Option<String>,
+    sides: [Option<String>; 4],
+    pub(crate) visible_overflow: [bool; 2],
     shadow: Option<String>,
     pub(crate) scroll: [bool; 2],
     families: Vec<String>,
@@ -139,6 +141,8 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
         .map(|(id, style)| {
             let mut key = Style::inherited(Some(style));
             key.paths.retain(|p| paths.contains(p.as_str()));
+            // A block parent changes the formatting context of wrapping text.
+            let key = (key, node.tag == "Text" && style.block_container());
             if let Some((first, _)) = representatives.iter().find(|(_, k)| k == &key) {
                 return *first;
             }
@@ -149,6 +153,12 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
 }
 
 impl Style {
+    fn block_container(&self) -> bool {
+        self.layout
+            .get("display")
+            .is_some_and(|d| d == "Display::Block")
+    }
+
     fn inherited(parent: Option<&Self>) -> Self {
         let mut style = Style::default();
         if let Some(p) = parent {
@@ -384,7 +394,14 @@ impl Style {
                     || ink(dark.trim()).is_none()
                     || !matches!(
                         d.name.as_str(),
-                        "color" | "background" | "background-color" | "border-color"
+                        "color"
+                            | "background"
+                            | "background-color"
+                            | "border-color"
+                            | "border-top-color"
+                            | "border-right-color"
+                            | "border-bottom-color"
+                            | "border-left-color"
                     )
                 {
                     return Err((d.byte, "Expected two literal colors".into()));
@@ -454,6 +471,30 @@ impl Style {
                 node.byte,
                 "A solid outline requires outline-offset equal to its negative width".into(),
             ));
+        }
+        // A flex leaf would avoid the entire float. Let Taffy share the parent
+        // block context and leave explicit formatting contexts untouched.
+        if node.tag == "Text"
+            && style.wrap
+            && parent.is_some_and(Self::block_container)
+            && !style.layout.contains_key("display")
+            && !style
+                .layout
+                .get("position")
+                .is_some_and(|v| v == "Position::Absolute")
+            && style
+                .layout
+                .get("float")
+                .is_none_or(|v| v == "ui::taffy::Float::None")
+            && style
+                .layout
+                .get("contain")
+                .is_none_or(|v| v == "ui::taffy::Contain::NONE")
+            && !style.layout.contains_key("align_content")
+        {
+            style
+                .layout
+                .insert("display".into(), "Display::Block".into());
         }
         if style.wrap && style.ellipsis {
             return Err((node.byte, "Ellipsis requires white-space: nowrap".into()));
@@ -579,6 +620,7 @@ impl Style {
                     if key != "overflow" && !key.ends_with(axis) {
                         continue;
                     }
+                    self.visible_overflow[i] = val == "visible";
                     self.scroll[i] = matches!(val, "auto" | "scroll");
                     let kind = match val {
                         "hidden" => "Hidden",
@@ -612,6 +654,7 @@ impl Style {
                     return None;
                 };
                 self.border = Some(ink(color)?);
+                self.sides = Default::default();
                 for side in ["top", "right", "bottom", "left"] {
                     self.layout.insert(
                         format!("border.{side}"),
@@ -621,7 +664,31 @@ impl Style {
                 return Some(());
             }
             "border-color" if panel => {
-                self.border = Some(ink(v)?);
+                let colors = v.split_whitespace().map(ink).collect::<Option<Vec<_>>>()?;
+                let sides = match colors.as_slice() {
+                    [a] => [a, a, a, a],
+                    [a, b] => [a, b, a, b],
+                    [a, b, c] => [a, b, c, b],
+                    [a, b, c, d] => [a, b, c, d],
+                    _ => return None,
+                };
+                self.border = Some(sides[0].clone());
+                self.sides = sides.map(|s| (s != sides[0]).then(|| s.clone()));
+                return Some(());
+            }
+            "border-top-color"
+            | "border-right-color"
+            | "border-bottom-color"
+            | "border-left-color"
+                if panel =>
+            {
+                let i = match key {
+                    "border-top-color" => 0,
+                    "border-right-color" => 1,
+                    "border-bottom-color" => 2,
+                    _ => 3,
+                };
+                self.sides[i] = Some(ink(v)?);
                 return Some(());
             }
             "border-top-left-radius"
@@ -755,7 +822,7 @@ impl Style {
                 return Some(());
             }
             "display" if v == "none" && !node.root => "Display::None".into(),
-            "display" if panel => match v {
+            "display" => match v {
                 "flex" => "Display::Flex",
                 "block" => "Display::Block",
                 "grid" => "Display::Grid",
@@ -942,6 +1009,11 @@ impl Style {
         self.layout.insert(field, value);
         Some(())
     }
+    pub(crate) fn explicit_flex(&self) -> bool {
+        self.layout
+            .get("display")
+            .is_some_and(|v| v == "Display::Flex")
+    }
     pub fn layout(&self, base: &str) -> String {
         if self.layout.is_empty() && base.is_empty() {
             return "Style::default()".into();
@@ -966,6 +1038,7 @@ impl Style {
             || self.alpha.is_some()
             || self.inset_outline.is_some()
             || self.border.is_some()
+            || self.has_side_colors()
             || self.shadow.is_some()
         {
             return format!(
@@ -1006,9 +1079,11 @@ impl Style {
     pub fn needs_scene_style(&self) -> bool {
         self.effects != effects::Effects::default()
             || self.layout.values().any(|v| v.contains("vp["))
+            || self.visible_overflow.contains(&true)
             || self.scroll.iter().any(|v| *v)
             || self.inset_outline.is_some()
             || self.border.is_some()
+            || self.has_side_colors()
             || self.shadow.is_some()
             || self.radii.iter().any(|x| *x != self.radii[0])
             || !self.families.is_empty()
@@ -1050,6 +1125,9 @@ impl Style {
             self.ellipsis
         )
     }
+    pub(crate) fn has_side_colors(&self) -> bool {
+        self.sides.iter().any(Option::is_some)
+    }
     pub fn extra(&self, text: bool) -> String {
         if text {
             format!("Extras::Text({})", self.text_style())
@@ -1058,12 +1136,25 @@ impl Style {
                 s.as_ref()
                     .map_or_else(|| "None".into(), |s| format!("Some({s})"))
             };
+            let mut border = self.border.clone();
+            let colors = if self.has_side_colors() {
+                let fallback = border.get_or_insert_with(|| self.text_ink());
+                let inks = self
+                    .sides
+                    .iter()
+                    .map(|side| side.as_ref().unwrap_or(fallback).as_str())
+                    .collect::<Vec<_>>();
+                format!("Some([{}])", inks.join(","))
+            } else {
+                "None".into()
+            };
             format!(
-                "Extras::Panel(ui::Decoration{{radii:{:?},border:{},shadow:{}}},{:?})",
+                "Extras::Panel(ui::Decoration{{radii:{:?},border:{},shadow:{}}},{:?},{:?},{colors})",
                 self.radii,
-                opt(&self.border),
+                opt(&border),
                 opt(&self.shadow),
-                self.scroll
+                self.scroll,
+                self.visible_overflow
             )
         }
     }

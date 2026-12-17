@@ -10,7 +10,7 @@ struct Model {
     switches: usize,
 }
 enum Extras {
-    Panel(ui::Decoration, [bool; 2]),
+    Panel(ui::Decoration, [bool; 2], [bool; 2], Option<[ui::Ink; 4]>),
     Text(ui::TextStyle),
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -161,6 +161,8 @@ struct KeyBinding {
 }
 type KeyCall = (&'static str, String, Option<String>);
 struct Template {
+    element_id: Option<(bool, &'static str)>,
+    label_for: Option<(bool, &'static str)>,
     role: Option<&'static str>,
     state: Option<(bool, &'static str)>,
     value_text: Option<(bool, &'static str)>,
@@ -215,6 +217,8 @@ impl Template {
     }
 }
 struct Desired {
+    element_id: Option<String>,
+    label_for: Option<String>,
     key: Key,
     parent: Option<Key>,
     text: Option<String>,
@@ -382,6 +386,8 @@ impl Live {
                         }
                     };
                     result.push(Desired {
+                        element_id: t.element_id.map(resolve).transpose()?,
+                        label_for: t.label_for.map(resolve).transpose()?,
                         state: boolean(t.state)?,
                         readonly: boolean(t.readonly)?,
                         invalid: boolean(t.invalid)?,
@@ -492,6 +498,32 @@ impl Live {
             self.overlay = requested.map(|id| (id, scene.focused().unwrap_or(scene.root())));
         }
         let desired = self.plan(model)?;
+        let mut ids = BTreeMap::new();
+        for d in &desired {
+            if let Some(id) = &d.element_id
+                && (id.is_empty()
+                    || id.chars().any(char::is_whitespace)
+                    || ids.insert(id.clone(), d.key.clone()).is_some())
+            {
+                return Err(format!("Invalid or duplicate id {id}"));
+            }
+        }
+        let mut associations = Vec::new();
+        for d in &desired {
+            if let Some(id) = &d.label_for {
+                if id.is_empty() || id.chars().any(char::is_whitespace) {
+                    return Err("Expected a nonempty label target".into());
+                }
+                let target = ids.get(id).cloned();
+                if let Some(k) = &target {
+                    let t = &self.specs[k.0];
+                    if t.event.is_none() && t.editor.is_none() && t.switch.is_none() {
+                        return Err(format!("Label target {id} is not a control"));
+                    }
+                }
+                associations.push((d.key.clone(), target));
+            }
+        }
         // Ruvis appends children. Retain the longest desired prefix that can
         // stay in order after removals. Preserve logical IDs across moves.
         let positions: BTreeMap<_, _> = self
@@ -802,6 +834,10 @@ impl Live {
                         Role::Switch(model.switches & (1 << index) != 0),
                     )
                     .unwrap();
+            } else if let Some((_, id)) = t.label_for {
+                scene
+                    .control(h, d.label.as_deref().unwrap_or(id), Role::Label)
+                    .map_err(|e| format!("Label: {e:?}"))?;
             } else if let Some(event) = t.event {
                 scene
                     .control(
@@ -812,6 +848,9 @@ impl Live {
                         match t.role {
                             Some("combobox") => Role::Select(d.state),
                             Some("option") => Role::Option(d.state),
+                            Some("checkbox") => Role::Checkbox(d.state),
+                            Some("switch") => Role::Switch(d.state),
+                            Some("radio") => Role::Radio(d.state),
                             _ => Role::Button,
                         },
                     )
@@ -866,8 +905,10 @@ impl Live {
             let err = |e| format!("Native style error: {e:?}");
             scene.set_disabled(h, disabled).map_err(err)?;
             match extra {
-                Extras::Panel(dec, scroll) => {
+                Extras::Panel(dec, scroll, _visible, _colors) => {
                     scene.set_decoration(h, dec).map_err(err)?;
+                    // @apply_border_colors
+                    // @apply_overflow_visible
                     scene
                         .set_scroll_axes(h, scroll[0], scroll[1], false)
                         .map_err(err)?
@@ -875,6 +916,7 @@ impl Live {
                 Extras::Text(text) => scene.set_text_style(h, text).map_err(err)?,
             }
         }
+        // @bind_labels
         Ok(())
     }
 

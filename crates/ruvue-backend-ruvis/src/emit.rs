@@ -547,7 +547,7 @@ impl StaticNode {
     }
     fn styled(&self, style: &crate::style::Style) -> (String, String) {
         let n = self;
-        let base = if n.id == 0 {
+        let base = if n.id == 0 && !style.explicit_flex() {
             "s.flex_direction=FlexDirection::Column;".into()
         } else {
             String::new()

@@ -1,0 +1,6 @@
+<script setup lang="ts">
+const value = defineModel<boolean>()
+</script>
+<template>
+  <switch v-model="value" aria-label="Notify"><Text>Notify</Text></switch>
+</template>

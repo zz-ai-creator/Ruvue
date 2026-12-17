@@ -353,8 +353,8 @@ impl Pass<'_> {
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
-                        "disabled" | "aria-expanded" | "aria-selected" | "aria-invalid"
-                        | "readonly" => Some(ValueType::Bool),
+                        "disabled" | "aria-expanded" | "aria-selected" | "aria-checked"
+                        | "aria-invalid" | "readonly" => Some(ValueType::Bool),
                         _ if !ident(a.value.trim())
                             && !a
                                 .value

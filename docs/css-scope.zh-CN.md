@@ -26,11 +26,11 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 
 - `gap` 双值按行、列排列。`inset`、`margin`、`padding` 按 CSS 顺序支持一至四值。负像素和负百分比仅适用于外边距与偏移。后写的长属性覆盖已展开的简写。
 - `flex` 支持 `none`、`initial`、`auto` 和一至三个分量。网格支持带命名线的 `repeat(n, tracks)`，每轴最多展开 256 条。区域由等宽的引号行组成，用空格分隔单元格，点表示空位。每个区域必须是矩形。
-- `display: none` 隐藏非根子树并保留实例状态。`v-if` 移除实例。容器支持 `display: block`。项目和自身对齐支持 `baseline`。Taffy 根据盒子几何合成叶节点基线，文字基线可能与浏览器行盒存在差异。
-- `box-sizing` 默认使用 Taffy 的 `border-box`，可显式切换到 `content-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，颜色共用。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
-- `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，祖先裁剪仍受 Ruvis 限制。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
+- `display: none` 隐藏非根子树并保留实例状态。`v-if` 移除实例。容器支持 `display: block`。项目和自身对齐支持 `baseline`。Ruvis 使用排版后的文字基线。Window 显式设置 `display: flex` 时默认横排，未声明时默认纵排。
+- `box-sizing` 默认使用 Taffy 的 `border-box`，可显式切换到 `content-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，用 `border-color` 的一至四个颜色值按上右下左分配，或使用 `border-left-color` 等长属性。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
+- `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，显式 visible 允许子节点在对应轴越界绘制并接受命中。未声明时保留原生裁剪，显式圆角裁剪仍约束两个轴。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
 - [Tracks.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.ruvue) 的原生几何测试覆盖跨列区域、命名线、隐式轨道、非对称边框与双轴预留。
-- 块布局的 `float` 支持 none、left、right，`clear` 另支持 both。不提供行内文字绕排。
+- 块布局的 `float` 支持 none、left、right，`clear` 另支持 both。在声明 `display: block` 的容器中，普通 `Text` 设置 `white-space: normal` 后按同级浮动的边缘逐行绕排。显式布局、独立格式化上下文和绝对定位保留自身规则。
 - 普通 `text-align: left | center | right` 仅对齐文字并取消继承的块对齐。`-webkit-left`、`-webkit-center`、`-webkit-right` 及对应的 `-moz-` 值还启用传统块对齐。`auto` 恢复默认。
 - `flex-wrap: balance` 可与 wrap 或 wrap-reverse 组合，顺序不限。`flex-line-count` 接受 1 至 65535 的整数，默认 1。平衡布局将其作为最少行数请求。多行布局按此分摊确定的交叉轴测量空间，普通 wrap 不强制分行，nowrap 忽略它。
 - [Flow.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Flow.ruvue) 验证浮动、清除浮动、块对齐，以及四个等宽子项的 3+1、2+2 和反向 2+2 排列。

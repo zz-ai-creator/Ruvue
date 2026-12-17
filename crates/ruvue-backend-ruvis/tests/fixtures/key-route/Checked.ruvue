@@ -1,0 +1,16 @@
+<script setup>
+import Toggle from './Toggle.ruvue'
+const notify = ref(false)
+const enabled = ref(false)
+const picked = ref(false)
+function toggle() { enabled.value = !enabled.value }
+function choose() { picked.value = true }
+</script>
+<template>
+  <Window width="240px" height="180px">
+    <label for="read"><Text>Allow access</Text></label>
+    <div id="read" role="checkbox" aria-label="Read" :aria-checked="enabled" @click="toggle"><Text>Read</Text></div>
+    <div role="radio" aria-label="Daily" :aria-checked="picked" @click="choose"><Text>Daily</Text></div>
+    <Toggle v-model="notify"/>
+  </Window>
+</template>

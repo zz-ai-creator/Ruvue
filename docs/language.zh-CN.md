@@ -94,4 +94,6 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 使用 `@keydown.arrow-down.prevent="next"` 或 `@keyup.home="reset"` 绑定无参处理器。支持方向键及 up、down、left、right 别名，home、end、page-up、page-down、enter、space、tab、escape、esc、backspace、delete。按键从焦点目标向祖先路由。匹配的 .prevent 在 UI 线程消费事件，阻止平台默认动作和继续冒泡，脚本按顺序异步执行。输入法预编辑期间按键交给编辑器。
 
-可点击并带 aria-label 的 div 支持 button、combobox 和 option 角色。combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。
+使用 `<label for="read"><Text>允许读取</Text></label>` 关联具有 `id="read"` 的控件。标识符在挂载树内唯一。可用 `:for` 与 `:id` 绑定字符串。标签不参与 Tab 顺序，按下标签时目标获得焦点，在标签内释放才激活。目标控件仍需提供自己的可访问名称。
+
+可点击并带 aria-label 的 div 支持 button、combobox、option、checkbox、radio 和 switch 角色。checkbox、radio 和 switch 必须提供布尔 `aria-checked`，由点击处理器更新状态。Space 抬起触发，Enter 不触发。单选组互斥和方向键逻辑由组件负责。combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。

@@ -495,6 +495,8 @@ fn style_profile_expands_shorthands_and_validates_states() {
         "grid-row-start: 0",
         "grid-template-columns: [auto] 1fr",
         "overflow: auto hidden scroll",
+        "border-color: #aaa #aaa #aaa #aaa #aaa",
+        "border-right-color: #aaa #fff",
         "contain: size",
         "float: inline-start",
         "clear: all",
@@ -774,6 +776,9 @@ const n = ref(1)
         r#"@keydown.fiction="run""#,
         r#"@keydown.down="run" @keydown.arrow-down.prevent="run""#,
         r#"@keyup.enter="needsArg""#,
+        r#"role="checkbox""#,
+        r#"role="radio" aria-checked="mixed""#,
+        r#"role="button" aria-checked="true""#,
         r#"role="option" aria-expanded="false""#,
         r#"role="combobox" :aria-expanded="n""#,
         r#"role="combobox" aria-expanded="yes""#,
@@ -969,5 +974,33 @@ fn inset_outline_requires_matching_offset_and_preserves_layout() {
     for bad in [src.replace("-2px", "-1px"), src.replace("solid", "double")] {
         project.write("App.ruvue", &bad);
         assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    }
+}
+
+#[test]
+fn wrapping_text_shares_only_an_in_flow_block_context() {
+    let project = Project::new("text-flow");
+    for (parent, rule, expected) in [
+        ("block", "", Some("Display::Block")),
+        ("block", "display: flex", Some("Display::Flex")),
+        ("block", "display: grid", Some("Display::Grid")),
+        ("block", "display: none", Some("Display::None")),
+        ("block", "white-space: nowrap", None),
+        ("block", "position: absolute", None),
+        ("block", "contain: layout", None),
+        ("block", "float: right", None),
+        ("flex", "", None),
+        ("grid", "", None),
+    ] {
+        project.write("App.ruvue",&format!(r#"<template><Window class="page"><Text class="copy">Content</Text></Window></template>
+<style scoped>.page {{ display: {parent}; white-space: normal; }} .copy {{ color: #222; {rule} }}</style>"#));
+        let ui = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue")).unwrap();
+        let data = serde_json::to_value(ui).unwrap();
+        let layout = &data["nodes"][1]["styles"][0]["layout"];
+        assert_eq!(
+            layout["display"].as_str(),
+            expected,
+            "{parent} {rule}: {layout}"
+        );
     }
 }

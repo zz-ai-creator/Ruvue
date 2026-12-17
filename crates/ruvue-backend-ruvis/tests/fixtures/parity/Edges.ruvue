@@ -1,0 +1,17 @@
+<template>
+  <Window width="240px" height="120px" class="page">
+    <div class="frame">
+      <div class="child" />
+    </div>
+    <div class="frame vertical">
+      <div class="child" />
+    </div>
+  </Window>
+</template>
+<style scoped>
+.page { display: flex; flex-direction: row; padding: 16px; gap: 48px; background: #ffffff; }
+.frame { position: relative; width: 64px; height: 64px; border: 4px solid #111111; border-color: #ff0000 #008000 #0000ff #ff00ff; overflow: visible clip; }
+.vertical { overflow-x: clip; overflow-y: visible; border-left-color: #ff8800; }
+.child { position: absolute; left: 44px; top: 44px; width: 36px; height: 36px; background: #123456; }
+.child:hover { background: #654321; }
+</style>

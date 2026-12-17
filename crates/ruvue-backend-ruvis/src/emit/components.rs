@@ -186,7 +186,10 @@ impl Scope<'_> {
             let alias = site.alias.clone().ok_or_else(bad)?;
             if !name(&alias)
                 || profile().primitives.contains_key(&alias)
-                || matches!(alias.as_str(), "input" | "dialog" | "switch" | "Timer")
+                || matches!(
+                    alias.as_str(),
+                    "input" | "label" | "dialog" | "switch" | "Timer"
+                )
                 || !(site.source.starts_with("./") || site.source.starts_with("../"))
                 || !(site.source.ends_with(".ruvue") || site.source.ends_with(".vue"))
                 || imports
@@ -379,6 +382,45 @@ impl Graph {
             *v = scope.resolve(v, n.byte)?
         }
         if !scope.prefix.is_empty() && imported.is_none() {
+            // Lowering a component model to a click handler must keep its native role.
+            if n.tag == "div"
+                && let Some(model) = n.attributes.iter().find(|a| a.role == Role::Reference)
+            {
+                let byte = model.byte;
+                let value = model.value.clone();
+                if n.attributes
+                    .iter()
+                    .any(|a| matches!(a.name.as_str(), "role" | "aria-checked"))
+                {
+                    return Err(scope.err(
+                        byte,
+                        "A switch derives its role and checked state from v-model",
+                    ));
+                }
+                if !n.attributes.iter().any(|a| a.name == "accessible-label") {
+                    n.attributes.push(ruvue_compiler::Attribute {
+                        name: "accessible-label".into(),
+                        spelling: "aria-label".into(),
+                        value: value.clone(),
+                        byte,
+                        role: Role::Literal,
+                    });
+                }
+                n.attributes.push(ruvue_compiler::Attribute {
+                    name: "role".into(),
+                    spelling: "role".into(),
+                    value: "switch".into(),
+                    byte,
+                    role: Role::Literal,
+                });
+                n.attributes.push(ruvue_compiler::Attribute {
+                    name: "aria-checked".into(),
+                    spelling: ":aria-checked".into(),
+                    value,
+                    byte,
+                    role: Role::Binding,
+                });
+            }
             if matches!(n.tag.as_str(), "input" | "dialog")
                 && let Some(attr) = n.attributes.iter().find(|a| a.role == Role::Model)
                 && scope

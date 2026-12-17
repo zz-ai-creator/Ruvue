@@ -44,6 +44,36 @@ Chrome 159.0.8154.59 对照的 16 组共 176 个盒子通过。1× 和 2× 的�
 
 每次运行在 `target/css-parity/references/` 保留各帧哈希、图像、变化范围与差异图。顶层报告初始状态为未完成，仅当全部比较结束后才允许标记通过。[负例](../tools/test_css_parity.py) 持续改变背景，要求工具拒绝该参考图。
 
-矩阵包含 50 组参考图、250 次采集，覆盖 16 组布局、8 组控件状态、4 组编辑器字形、18 组祖先与普通元素交互、4 组[矢量图](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue)。矢量图检查墨迹范围及继承色和悬停色。
+矩阵包含 60 组参考图、300 次采集，覆盖 16 组布局、8 组控件状态、4 组编辑器字形、18 组祖先与普通元素交互、4 组[矢量图](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue)。矢量图检查墨迹范围及继承色和悬停色。
 
 控件用例在 1×、2× 分别检查四边的 2px 内描边和相邻填充。可见的自定义描边替代系统焦点环，标签仍在原有盒子内居中。
+
+另有 8 组 [Edges](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Edges.ruvue) 检查四边颜色、独立轴溢出和指针命中，2 组 [Baseline](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Baseline.ruvue) 精确比较 14px、32px 混排 H 的墨迹下边界。
+
+Edges 还对整张 RGB 图做零容差检查并保留差异图。当前 1× 每帧有 1 个像素、2× 每帧有 2 个像素在双色交界处蓝通道相差 1 级。即使采样点全部一致，该项仍失败。
+
+## 独立整图回归
+
+运行以下命令。每个用例保存 5 张稳定浏览器原图、原生图、逐帧绝对差异图和 raster.json。任意通道、任意一帧出现差异均失败。第二条命令单独用于诊断，不能替换默认参考图。
+
+```sh
+python tools/raster-parity.py --cli "$RUVUE"
+python tools/raster-parity.py --cli "$RUVUE" --software-diagnostic
+```
+
+Chrome 159 默认使用 GaneshGL 和 ANGLE D3D11。下表为 1× / 2× 每帧不同的像素数量。两种路径的 14 个状态各自连续 5 帧稳定。
+
+| Fixture | Chrome GPU | Chrome software |
+| --- | --- | --- |
+| Edges | 1 / 2 | 0 / 0 |
+| Rounded | 0 / 8 | 79 / 182 |
+| Baseline | 203 / 399 | 203 / 399 |
+| FloatText | 4600 / 14170 | 4600 / 14170 |
+
+CDP 与原生字形记录均指向 SegoeUI，字重 400。Baseline 的墨迹底边相同，覆盖率仍不同。FloatText 中左浮动框为 60×40，容器宽 200，行高 20。浏览器五行的起点为 60、60、0、0、0。当前原生文本测量只接收矩形。
+
+### DirectWrite 与预乘覆盖复测
+
+Chrome 159 默认 GaneshGL 路径的 14 组参考各有 5 帧稳定图像。启用 DirectWrite 和预乘覆盖后，Baseline 和 Rounded 的 1×、2× 整图 RGB 差异均降至 0。Edges 仍为 1 / 2 个像素，FloatText 降至 3451 / 11684 个像素，首个差异出现在物理行 45 / 89。整图验收仍未通过。此前软件诊断数据仅适用于当时的原生版本。
+
+行段接入后，[FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue) 的文字盒为 200×100，起点为 (0, 0)。1× 和 2× 各 5 帧均与 Chrome 整图一致，Rounded 与 Baseline 也保持零差异。Edges 的四种状态仍各有 1 / 2 个像素不同。

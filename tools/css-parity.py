@@ -21,6 +21,12 @@ EVIDENCE = OUTPUT / "references" / str(time.time_ns())
 REFERENCES = {}
 
 
+def changed_pixels(diff):
+    red, green, blue = diff.split()
+    maximum = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    return maximum.width * maximum.height - maximum.histogram()[0]
+
+
 def reference(page, path):
     """Require a stable browser reference before consulting native pixels."""
     directory = EVIDENCE / path.stem
@@ -364,6 +370,86 @@ def vector(browser, cli, scale):
         yield dict(state=state, scale=scale, errors=errors, **samples)
 
 
+def baseline(browser, cli, scale):
+    entry = SOURCE.with_name("Baseline.ruvue")
+    doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
+    window = doc.find("template/Window")
+    window.tag = "main"
+    for text in window:
+        text.tag = "span"
+    markup = ET.tostring(window, encoding="unicode", method="html")
+    web_png, native_png = [OUTPUT / f"baseline-{scale}-{side}.png" for side in ("web", "native")]
+    page = browser.new_page(viewport={"width": 200, "height": 72}, device_scale_factor=scale)
+    try:
+        page.set_content("<!doctype html><style>body{margin:0}" + doc.find("style").text + "</style>" + markup)
+        reference(page, web_png)
+    finally:
+        page.close()
+    result = subprocess.run([cli, "render", entry, "--backend", "ruvis", "--output", native_png,
+                             "--scale", str(scale), "--json"], timeout=300, capture_output=True, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError(result.stdout or result.stderr)
+    rows = []
+    for path in (web_png, native_png):
+        with Image.open(path) as im:
+            ink = ImageChops.invert(im.convert("L"))
+            rows.append([ink.crop((x*scale, 0, (x+100)*scale, 72*scale)).getbbox()[3] for x in (0, 100)])
+    errors = [] if rows[0] == rows[1] else ["mixed-size baseline"]
+    print("baseline", scale, rows, errors, flush=True)
+    return dict(scale=scale, web=rows[0], native=rows[1], errors=errors)
+
+
+def edges(browser, cli, scale):
+    entry = SOURCE.with_name("Edges.ruvue")
+    doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
+    window = doc.find("template/Window")
+    window.tag = "main"
+    markup = ET.tostring(window, encoding="unicode", method="html")
+    page = browser.new_page(viewport={"width": 240, "height": 120}, device_scale_factor=scale)
+    states = {"rest": (2, 2), "horizontal": (88, 70), "vertical": (182, 88), "clipped": (88, 88)}
+    points = [(48, 18), (78, 48), (48, 78), (18, 48), (130, 48),
+              (88, 70), (70, 88), (88, 88), (182, 88), (200, 70), (200, 88)]
+    steps = []
+
+    def path(state, side):
+        return OUTPUT / f"edges-{scale}-{state}-{side}.png"
+
+    try:
+        page.set_content("<!doctype html><style>*{box-sizing:border-box}body{margin:0}" +
+                         doc.find("style").text + "</style>" + markup)
+        for state, point in states.items():
+            page.mouse.move(*point)
+            reference(page, path(state, "web"))
+            steps.extend([{"pointerMove": list(point)}, {"screenshot": str(path(state, "native"))}])
+    finally:
+        page.close()
+    scenario = OUTPUT / f"edges-{scale}.json"
+    scenario.write_text(json.dumps(steps), encoding="utf-8")
+    result = subprocess.run([cli, "test", entry, "--backend", "ruvis", "--scenario", scenario,
+                             "--scale", str(scale), "--json"], timeout=300, capture_output=True, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError(result.stdout or result.stderr)
+    for state in states:
+        samples = {}
+        for side in ("web", "native"):
+            with Image.open(path(state, side)) as image:
+                rgb = image.convert("RGB")
+                samples[side] = [rgb.getpixel((x * scale, y * scale)) for x, y in points]
+        errors = [point for point, a, b in zip(points, samples["web"], samples["native"]) if a != b]
+        with Image.open(path(state, "web")) as web_image, Image.open(path(state, "native")) as native_image:
+            if web_image.size != native_image.size:
+                raise RuntimeError("Edge reference dimensions changed")
+            diff = ImageChops.difference(web_image.convert("RGB"), native_image.convert("RGB"))
+            diff.save(path(state, "diff"))
+            changed = changed_pixels(diff)
+            maximum = [hi for _, hi in diff.getextrema()]
+            if changed:
+                errors.append("full-frame RGB mismatch")
+        print("edges", scale, state, changed, maximum, errors, flush=True)
+        yield dict(state=state, scale=scale, points=points, errors=errors,
+                   differentPixels=changed, maxChannelDelta=maximum, **samples)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", default="ruvue")
@@ -384,9 +470,11 @@ def main():
                    for scale in (1, 2) for direction in ("ltr", "rtl")]
         groups = [row for scale in (1, 2) for row in within(browser, options.cli, scale)]
         vectors = [row for scale in (1, 2) for row in vector(browser, options.cli, scale)]
-        failed = any(case["errors"] for case in records + extra + editors + groups + vectors)
+        sides = [row for scale in (1, 2) for row in edges(browser, options.cli, scale)]
+        baselines = [baseline(browser, options.cli, scale) for scale in (1, 2)]
+        failed = any(case["errors"] for case in records + extra + editors + groups + vectors + sides + baselines)
         report = dict(status="failed" if failed else "passed", references=REFERENCES,
-                      evidence=EVIDENCE.relative_to(OUTPUT).as_posix(), vectors=vectors,
+                      evidence=EVIDENCE.relative_to(OUTPUT).as_posix(), vectors=vectors, edges=sides, baselines=baselines,
                       groups=groups, editors=editors, controls=extra, browser=browser.version,
                       channel=options.channel, fixture=hashlib.sha256(source.encode()).hexdigest(),
                       cases=records)

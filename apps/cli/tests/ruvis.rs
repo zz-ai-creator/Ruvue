@@ -317,6 +317,7 @@ fn web_keyboard_and_pointer_routes() {
         for (app, file) in [
             ("App.ruvue", "keys.json"),
             ("Fields.ruvue", "fields.json"),
+            ("Checked.ruvue", "checked.json"),
             ("Overlay.ruvue", "overlay.json"),
             ("../../../examples/Automation.ruvue", "button.json"),
         ] {
@@ -401,4 +402,21 @@ fn float_clear_legacy_alignment_and_balanced_lines() {
         [22, 23, 24, 25].map(position),
         [[0., 290.], [50., 290.], [0., 280.], [50., 280.]]
     );
+}
+
+#[test]
+#[ignore = "Builds and runs a generated Ruvis application"]
+fn wrapping_text_uses_the_full_block_width_beside_a_float() {
+    let entry = "crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue";
+    for scale in ["1", "2"] {
+        let tree = cli(
+            &root(),
+            &["tree", entry, "--backend", "ruvis", "--scale", scale],
+            true,
+        );
+        let text = &tree["elements"][2];
+        assert_eq!(text["type"], "Text");
+        assert_eq!(text["bounds"]["x"], 0.0);
+        assert_eq!(text["bounds"]["width"], 200.0);
+    }
 }

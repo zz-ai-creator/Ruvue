@@ -37,3 +37,19 @@ Default focus rings are platform styles. Provide an explicit visible focus treat
 At 1×, both keyboard focus and pointer press produced a single partially covered pixel just outside the lower left corner of Select. In the 360 × 200 fixture the browser painted (15, 142) as #e2edf7 over white and #2d3742 over #292929. Native retained the background. Intersecting the per-channel coverage intervals after 8-bit rounding gives approximately 12% of the focus color in both themes. Straight edges and the two-pixel focus stroke matched. There was no corresponding fringe at 2×. Keep this evidence with the raw difference counts. An unexplained exterior pixel, different solid color or displaced control still fails acceptance.
 
 The grid and scrolling fixture requires Ruvis `7c8fade` or later. Inset outlines require Scene::set_inset_outline. The full visual suite also needs selection compositing. Both are absent from that revision.
+
+## M10-7 follow-up
+
+- Earlier pilot results retain their original scope. The new full-frame gate still fails. See [CSS comparisons](css-parity.md).
+- Edge color, overflow and hit samples match. A one-level blue difference remains at border joins. Explicit rounded clips constrain both axes.
+- Both H glyphs have half-open bottom edges of 35 at 1× and 70 at 2×. Glyph rasterization still differs by 203 and 399 pixels. A separate 100×60 panel with a 12px radius differs by 76 and 160 pixels respectively.
+- Floats participate in block layout. Text wrapping around floats requires per-line available intervals. Text measurement currently receives a single rectangle. System menu pixels, real IMEs and screen readers require separate validation.
+- Label forwarding requires Ruvis `set_label_target`. Independent borders and overflow require `set_border_colors` and `set_overflow_visible`.
+
+### DirectWrite and premultiplied coverage retest
+
+All 14 Chrome 159 GaneshGL references had five stable frames each. With DirectWrite and premultiplied coverage, Baseline and Rounded reached zero full-frame RGB differences at both scales. Edges retained 1 / 2 differing pixels. FloatText fell to 3451 / 11684 differing pixels starting at physical row 45 / 89. The full-frame gate remains open. Earlier software diagnostics apply to the earlier native build only.
+
+With per-line layout, [FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue) occupies a 200×100 text box at (0, 0). All five full frames at each scale match Chrome. Rounded and Baseline remain exact. Each of the four Edges states still differs by 1 / 2 pixels.
+
+Ruvis `a72852e` provides label forwarding, per-axis overflow and per-edge colors. It builds the Checked and FloatText fixtures. Reproducing the full results above also requires subsequent changes to Switch keyboard handling, Windows DirectWrite rendering, rounded corner coverage and per-line float layout.

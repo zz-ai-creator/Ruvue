@@ -44,6 +44,36 @@ Wait for loaded fonts, idle animations and stable layout over consecutive animat
 
 Each run records frame hashes, images, changed bounds and differences under `target/css-parity/references/`. The top-level report starts as incomplete. Only a completed comparison may report success. The [negative test](../tools/test_css_parity.py) changes the background continuously and requires rejection.
 
-The matrix contains 50 references and 250 captures. It includes 16 layouts, eight control states, four editor ink samples, 18 ancestor or ordinary element interactions and four [vector](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue) cases. Vector checks compare ink bounds and the inherited or hover color.
+The matrix contains 60 references and 300 captures. It includes 16 layouts, eight control states, four editor ink samples, 18 ancestor or ordinary element interactions and four [vector](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue) cases. Vector checks compare ink bounds and the inherited or hover color.
 
 The controls fixture checks both rows of a two-pixel inset focus outline and the adjacent fill on all four sides at 1× and 2×. A visible custom outline replaces the system ring. The same label remains centered in the same box.
+
+Eight [Edges](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Edges.ruvue) references check individual border colors, single-axis overflow and pointer hits. Two [Baseline](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Baseline.ruvue) references compare the exact bottom ink edges of H at 14px and 32px in the same row.
+
+Edges also compares full RGB frames exactly and saves difference images. One pixel at 1× and two at 2× differ by one blue level at a border join in each state. This check fails even when all point samples match.
+
+## Full-frame regression
+
+Each case retains five stable Chrome originals, a native image, absolute per-frame differences and raster.json. Any channel difference in any frame fails. The second command isolates software rasterization and cannot replace the default reference.
+
+```sh
+python tools/raster-parity.py --cli "$RUVUE"
+python tools/raster-parity.py --cli "$RUVUE" --software-diagnostic
+```
+
+Chrome 159 used GaneshGL with ANGLE D3D11 by default. Values count differing pixels per frame at 1× / 2×. Each of 14 states was stable over five frames on both paths.
+
+| Fixture | Chrome GPU | Chrome software |
+| --- | --- | --- |
+| Edges | 1 / 2 | 0 / 0 |
+| Rounded | 0 / 8 | 79 / 182 |
+| Baseline | 203 / 399 | 203 / 399 |
+| FloatText | 4600 / 14170 | 4600 / 14170 |
+
+CDP and native glyph records both identify SegoeUI at weight 400. Baseline ink bottoms match but coverage differs. FloatText places a 60×40 left float in a 200px block with 20px lines. Browser line starts are 60, 60, 0, 0 and 0. Native text measurement currently receives one rectangle.
+
+### DirectWrite and premultiplied coverage retest
+
+All 14 Chrome 159 GaneshGL references had five stable frames each. With DirectWrite and premultiplied coverage, Baseline and Rounded reached zero full-frame RGB differences at both scales. Edges retained 1 / 2 differing pixels. FloatText fell to 3451 / 11684 differing pixels starting at physical row 45 / 89. The full-frame gate remains open. Earlier software diagnostics apply to the earlier native build only.
+
+With per-line layout, [FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue) occupies a 200×100 text box at (0, 0). All five full frames at each scale match Chrome. Rounded and Baseline remain exact. Each of the four Edges states still differs by 1 / 2 pixels.
