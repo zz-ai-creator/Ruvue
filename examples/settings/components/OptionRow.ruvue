@@ -8,7 +8,7 @@ function toggle() { enabled.value = !enabled.value; emit('changed', props.captio
 <template>
   <div class="row" role="checkbox" :aria-checked="enabled" :aria-label="props.caption" @click="toggle">
     <div class="mark" :class="{ active: enabled }"/>
-    <div class="labels"><Text>{{ props.caption }}</Text><Description :note="props.note"/></div>
+    <div class="labels"><text>{{ props.caption }}</text><Description :note="props.note"/></div>
   </div>
 </template>
 <style scoped>

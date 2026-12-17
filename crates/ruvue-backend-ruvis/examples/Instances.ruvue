@@ -13,17 +13,17 @@ function toggle() { visible.value = !visible.value }
 function disposed() { disposals.value++ }
 </script>
 <template>
-  <Window title="Instance lifetime" width="540px" height="400px" class="page">
+  <window title="Instance lifetime" width="540px" height="400px" class="page">
     <div class="tools">
-      <div @click="reverse"><Text>Reverse</Text></div>
-      <div @click="remove"><Text>Remove</Text></div>
-      <div @click="restore"><Text>Restore</Text></div>
-      <div @click="toggle"><Text>Toggle</Text></div>
+      <div @click="reverse"><text>Reverse</text></div>
+      <div @click="remove"><text>Remove</text></div>
+      <div @click="restore"><text>Restore</text></div>
+      <div @click="toggle"><text>Toggle</text></div>
     </div>
     <Counter v-for="row in items" :key="row.id" :caption="row.name" @disposed="disposed" @ready="ready"/>
     <Counter v-if="visible" caption="Other" @disposed="disposed" @ready="ready"/>
-    <Text :text="summary"/>
-  </Window>
+    <text :text="summary"/>
+  </window>
 </template>
 <style scoped>
 .page { padding: 22px; gap: 14px; font-size: 16px; background: #edf3f6; }

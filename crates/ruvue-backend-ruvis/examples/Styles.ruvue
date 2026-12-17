@@ -7,19 +7,19 @@ function advance() { progress.value += 48 }
 function lock() { locked.value = !locked.value }
 </script>
 <template>
-  <Window title="Style gallery" width="640px" height="360px" class="page">
+  <window title="Style gallery" width="640px" height="360px" class="page">
     <div class="card">
-      <Text class="heading">Workspace</Text>
-      <Text class="summary">Select a mode and adjust the progress. Long descriptions are truncated to fit the available width.</Text>
+      <text class="heading">Workspace</text>
+      <text class="summary">Select a mode and adjust the progress. Long descriptions are truncated to fit the available width.</text>
       <div class="meter"><div accessible-label="Progress bar" class="bar" :style="{ width: progress + 'px' }"/></div>
       <div class="actions">
-        <div class="button" @click="advance" :disabled="locked" accessible-label="Advance"><Text>Advance</Text></div>
-        <div class="button" @click="lock" accessible-label="Lock"><Text>Lock</Text></div>
-        <switch class="button" v-model="compact"><Text>Compact</Text></switch>
+        <div class="button" @click="advance" :disabled="locked" accessible-label="Advance"><text>Advance</text></div>
+        <div class="button" @click="lock" accessible-label="Lock"><text>Lock</text></div>
+        <switch class="button" v-model="compact"><text>Compact</text></switch>
       </div>
-      <div class="details" :class="{ hidden: compact }"><Text :text="status"/></div>
+      <div class="details" :class="{ hidden: compact }"><text :text="status"/></div>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .page { color-scheme: light dark; --accent: #17675f; background: light-dark(#edf2f5, #11191f); padding: 32px; font-family: "Segoe UI", sans-serif; font-size: 16px; color: light-dark(#182d37, #edf2f5); }

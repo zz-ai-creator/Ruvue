@@ -131,6 +131,8 @@ impl Options {
         Ok(())
     }
 }
+pub const STUB: &str = "//! Component sources are exported through Cargo metadata.\n";
+
 pub fn create_ruvis(dir: &Path, init: bool) -> Result<Value> {
     if !init && dir.exists() {
         return Err("Choose a new project directory".into());
@@ -180,10 +182,7 @@ pub fn create_ruvis(dir: &Path, init: bool) -> Result<Value> {
         fs::create_dir_all(dir.join(d))?
     }
     if data.get("lib").is_none() && !dir.join("src/lib.rs").exists() {
-        fs::write(
-            dir.join("src/lib.rs"),
-            "//! Component sources are exported through Cargo metadata.\n",
-        )?;
+        fs::write(dir.join("src/lib.rs"), STUB)?;
     }
     if !dir.join("LICENSE-Ruvue.txt").exists() {
         builder::notices(dir)?;
@@ -199,12 +198,12 @@ const count = ref(0)
 function increment() { count.value++ }
 </script>
 <template>
-  <Window title="Counter" width="320px" height="180px">
+  <window title="Counter" width="320px" height="180px">
     <div class="stack">
-      <Text>{{ count }}</Text>
-      <div class="action" accessible-label="Increment" @click="increment"><Text>Increment</Text></div>
+      <text>{{ count }}</text>
+      <div class="action" accessible-label="Increment" @click="increment"><text>Increment</text></div>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .stack { display: flex; flex-direction: column; padding: 24px; gap: 16px; }

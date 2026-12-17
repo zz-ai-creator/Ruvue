@@ -3,7 +3,7 @@ import Greeting from "@/Greeting.ruvue"
 </script>
 
 <template>
-  <Window title="Kit" width="320px" height="180px">
+  <window title="Kit" width="320px" height="180px">
     <Greeting />
-  </Window>
+  </window>
 </template>

@@ -10,7 +10,7 @@ setTimeout(() => emit('ready'), 200)
 onUnmounted(() => emit('disposed'))
 </script>
 <template>
-  <div class="counter" :class="{ selected: selected }" @click="advance"><Text :text="status"/></div>
+  <div class="counter" :class="{ selected: selected }" @click="advance"><text :text="status"/></div>
 </template>
 <style scoped>
 .counter { background: #fff; border-radius: 6px; padding: 12px; }

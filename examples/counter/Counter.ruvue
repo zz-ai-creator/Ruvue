@@ -13,16 +13,16 @@ function increment() {
 }
 </script>
 <template>
-  <Window title="Counter" width="520px" height="240px" class="app">
+  <window title="Counter" width="520px" height="240px" class="app">
     <div class="page">
-      <Text class="title">Counter</Text>
-      <Text>{{ summary }}</Text>
+      <text class="title">Counter</text>
+      <text>{{ summary }}</text>
       <div class="row">
-        <switch class="action" :class="{ on: enabled }" v-model="enabled" aria-label="Double"><Text>Double</Text></switch>
-        <div class="action" @click="increment" aria-label="Increment"><Text>Increment</Text></div>
+        <switch class="action" :class="{ on: enabled }" v-model="enabled" aria-label="Double"><text>Double</text></switch>
+        <div class="action" @click="increment" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }

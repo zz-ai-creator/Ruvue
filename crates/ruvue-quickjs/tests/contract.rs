@@ -10,6 +10,7 @@ fn adapter() {
 #[test]
 fn isolation_and_jobs() {
     shared::reactive(Box::new(QuickJs::new().unwrap()));
+    shared::lazy_batch(Box::new(QuickJs::new().unwrap()));
     shared::scalars(Box::new(QuickJs::new().unwrap()));
     assert_eq!(
         QuickJs::new().unwrap().get("turns").unwrap(),

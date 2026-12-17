@@ -16,22 +16,22 @@ function update() {
 function clear() { users.value = [] }
 </script>
 <template>
-  <Window title="People" width="520px" height="400px" class="app">
+  <window title="People" width="520px" height="400px" class="app">
     <div class="page">
-      <Text class="title">People</Text>
+      <text class="title">People</text>
       <Inner>
         <input class="field" aria-label="Search" v-model="query" placeholder="Search and press Enter" @keydown.enter="search"/>
         <div class="row" v-for="user in users" :key="user.id">
-          <Text>{{ user.name }}</Text>
-          <Text v-if="user.online">Online</Text>
+          <text>{{ user.name }}</text>
+          <text v-if="user.online">Online</text>
         </div>
       </Inner>
       <div class="row">
-        <div class="action" aria-label="Update" @click="update"><Text>Update</Text></div>
-        <div class="action" aria-label="Clear" @click="clear"><Text>Clear</Text></div>
+        <div class="action" aria-label="Update" @click="update"><text>Update</text></div>
+        <div class="action" aria-label="Clear" @click="clear"><text>Clear</text></div>
       </div>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }

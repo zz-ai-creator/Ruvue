@@ -25,28 +25,28 @@ function reverse() { people.value = [...people.value].reverse() }
 function remove(key) { people.value = people.value.filter(person => person.id !== key) }
 </script>
 <template>
-  <Window title="Ruvue Layout" width="740px" height="460px" class="theme" :class="{ dark: dark, compact: compact }">
+  <window title="Ruvue Layout" width="740px" height="460px" class="theme" :class="{ dark: dark, compact: compact }">
     <div class="grid">
       <div class="sidebar">
-        <Text class="brand">Ruvue</Text>
-        <switch v-model="dark" class="switch" :class="{ enabled: dark }"><Text>Dark mode</Text></switch>
-        <switch v-model="compact" class="switch" :class="{ enabled: compact }"><Text>Compact</Text></switch>
+        <text class="brand">Ruvue</text>
+        <switch v-model="dark" class="switch" :class="{ enabled: dark }"><text>Dark mode</text></switch>
+        <switch v-model="compact" class="switch" :class="{ enabled: compact }"><text>Compact</text></switch>
       </div>
       <div class="main">
-        <Text class="title">Native layout</Text>
-        <Text :text="summary"/>
+        <text class="title">Native layout</text>
+        <text :text="summary"/>
         <div class="accent"/>
         <div class="toolbar">
-          <div class="action" @click="increment"><Text>Count +1</Text></div>
-          <div class="action" @click="add"><Text>Add</Text></div>
-          <div class="action" @click="reverse"><Text>Reverse</Text></div>
-          <div class="action" @click="toggle"><Text>Details</Text></div>
+          <div class="action" @click="increment"><text>Count +1</text></div>
+          <div class="action" @click="add"><text>Add</text></div>
+          <div class="action" @click="reverse"><text>Reverse</text></div>
+          <div class="action" @click="toggle"><text>Details</text></div>
         </div>
-        <Text v-if="details" class="hint">Select a person to remove them.</Text>
+        <text v-if="details" class="hint">Select a person to remove them.</text>
         <Person v-for="person in people" :key="person.id" :label="person.name" @click="remove"/>
       </div>
     </div>
-  </Window>
+  </window>
 </template>
 
 <style scoped>

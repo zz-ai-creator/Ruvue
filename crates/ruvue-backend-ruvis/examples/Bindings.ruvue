@@ -14,30 +14,30 @@ function reverse() { rows.value = [...rows.value].reverse() }
 function change(amount: number) { n.value += amount }
 </script>
 <template>
-  <Window title="Bindings" width="680px" height="560px" class="page">
+  <window title="Bindings" width="680px" height="560px" class="page">
     <div class="row">
-      <div v-on:click="active = !active" aria-label="Appearance"><Text>Appearance</Text></div>
-      <div @click="change(2)" v-bind:aria-label="'Add ' + n"><Text>Value {{ n }}</Text></div>
-      <div @click="visible = !visible"><Text>Visibility</Text></div>
-      <div @click="mounted = !mounted"><Text>Mount</Text></div>
-      <div @click="reverse()"><Text>Reverse</Text></div>
-      <div @click="removeFirst()"><Text>Remove</Text></div>
+      <div v-on:click="active = !active" aria-label="Appearance"><text>Appearance</text></div>
+      <div @click="change(2)" v-bind:aria-label="'Add ' + n"><text>Value {{ n }}</text></div>
+      <div @click="visible = !visible"><text>Visibility</text></div>
+      <div @click="mounted = !mounted"><text>Mount</text></div>
+      <div @click="reverse()"><text>Reverse</text></div>
+      <div @click="removeFirst()"><text>Remove</text></div>
     </div>
     <div aria-label="Meter" v-bind:class="['meter', { active }]"
       :style="[{ width: '90px', flexGrow: 0 }, { width: active ? (n * 40) + 'px' : '', backgroundColor: active ? '#206090' : null }]"/>
     <div aria-label="Class state" :class="['meter', { active }]"/>
     <div aria-label="Status color" :style="{ color: active ? '#4859ae' : null }">
-      <Text aria-label="Tint">Accent</Text>
+      <text aria-label="Tint">Accent</text>
     </div>
     <div>
       <CountButton v-show="visible" v-if="mounted" :label="'Loc' + 'al'" ref="current"/>
     </div>
-    <Text>{{ info }}</Text>
-    <Text>{{ 'Items ' + (counters?.length ?? 0) }}</Text>
+    <text>{{ info }}</text>
+    <text>{{ 'Items ' + (counters?.length ?? 0) }}</text>
     <CountButton v-for="row in rows" :key="row.id" ref="counters" :label="row.title"/>
-    <Text>{{ first }}</Text>
-    <Text v-if="n > 1 && n < 10">Updated</Text>
-  </Window>
+    <text>{{ first }}</text>
+    <text v-if="n > 1 && n < 10">Updated</text>
+  </window>
 </template>
 <style scoped>
 .page { padding: 20px; gap: 14px; background: #fff; color: #223344; }

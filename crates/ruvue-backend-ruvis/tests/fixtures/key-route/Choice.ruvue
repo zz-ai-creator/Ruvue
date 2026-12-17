@@ -12,7 +12,7 @@ function last(){ n.value=9 }
   <div role="combobox" :aria-expanded="active" :aria-valuetext="status" :aria-label="label" @click="next" @keydown.arrow-down.prevent="next"
     @keydown.tab="reset" @keydown.up.prevent="prev" @keydown.escape.prevent="reset" @keydown.end.prevent="last"
     @keyup.home.prevent="reset" class="choice">
-    <Text>{{ status }}</Text>
+    <text>{{ status }}</text>
   </div>
 </template>
 <style scoped>

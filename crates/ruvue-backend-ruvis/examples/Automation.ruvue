@@ -6,11 +6,11 @@ const result = ref("Ready")
 function saved(label: string, count: int) { result.value = label + " " + count }
 </script>
 <template>
-  <Window width="400px" height="220px" class="page">
+  <window width="400px" height="220px" class="page">
     <Entry v-model="name" />
     <Action aria-label="Save" label="Save" @pressed="saved" />
-    <Text>{{ result }}</Text>
-  </Window>
+    <text>{{ result }}</text>
+  </window>
 </template>
 <style scoped>
 .page { --accent: #124567; padding: 16px; gap: 12px; background: white; }

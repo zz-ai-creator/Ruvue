@@ -2,4 +2,4 @@
 const props = defineProps<{ title: string; level: number; copies: number }>()
 const summary = computed<string>(() => props.title + ' · ' + props.level + '% · ' + props.copies + ' copies')
 </script>
-<template><Text>{{ summary }}</Text></template>
+<template><text>{{ summary }}</text></template>

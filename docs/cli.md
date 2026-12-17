@@ -43,3 +43,5 @@ ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --engine v8 --scen
 ## Projects and diagnostics
 
 Discover Cargo.toml from the entry or working directory and read `[package.metadata.ruvue]`. Standalone App.ruvue and App.vue files still work. Use `ruvue metadata --json` to inspect dependencies, exports and assets.
+
+Use `ruvue inspect kit::Greeting --json` to inspect an exported component by direct dependency key. The result includes source, version, props, defaults, events, models, slots and exposed members. Omit the qualifier for unique names. Unqualified built-in names always inspect the primitive.

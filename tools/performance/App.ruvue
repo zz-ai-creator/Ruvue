@@ -114,12 +114,12 @@ function update(label: string) {
 }
 </script>
 <template>
-  <Window width="800px" height="600px" class="column">
+  <window width="800px" height="600px" class="column">
     <input class="fixed" aria-label="Search" v-model="query"/>
     <div class="list">
       <div class="fixed" v-for="row in rows" :key="row.id"><Row :label="row.title" @pressed="update"/></div>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .column { flex-direction: column; }

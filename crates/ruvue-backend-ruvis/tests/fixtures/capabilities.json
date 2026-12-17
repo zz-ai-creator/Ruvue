@@ -1,10 +1,10 @@
 {
   "version": 1,
   "roots": [
-    "Window"
+    "window"
   ],
   "primitives": {
-    "Window": {
+    "window": {
       "contract": {
         "properties": {
           "title": {
@@ -30,7 +30,7 @@
     "div": {
       "contract": { "properties": {}, "slot": true, "events": {} }
     },
-    "Text": {
+    "text": {
       "contract": {
         "properties": {
           "text": {

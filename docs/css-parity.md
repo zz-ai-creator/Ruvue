@@ -9,7 +9,7 @@ python -m pip install playwright==1.66.0 Pillow==12.2.0
 python tools/css-parity.py --cli ruvue --channel chrome
 ```
 
-For Microsoft Edge use `--channel msedge`. For Playwright Chromium run `python -m playwright install chromium` and use `--channel chromium`. The browser loads only inline fixture content. The [runner](../tools/css-parity.py) renders [Boxes.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Boxes.ruvue) twice. Chromium receives the same element tree and scoped rules with Window mapped to main, viewport dimensions, zero body margin and border-box sizing. Both hosts receive the same direction, theme and viewport. This fixture covers explicit flex and grid geometry, padding, borders, rem, calc, tokens, media queries and solid colors. It excludes fonts, controls and input behavior.
+For Microsoft Edge use `--channel msedge`. For Playwright Chromium run `python -m playwright install chromium` and use `--channel chromium`. The browser loads only inline fixture content. The [runner](../tools/css-parity.py) renders [Boxes.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Boxes.ruvue) twice. Chromium receives the same element tree and scoped rules with `window` mapped to main, viewport dimensions, zero body margin and border-box sizing. Both hosts receive the same direction, theme and viewport. This fixture covers explicit flex and grid geometry, padding, borders, rem, calc, tokens, media queries and solid colors. It excludes fonts, controls and input behavior.
 
 Use `pwsh -File tools/verify.ps1 -WebParity` with PowerShell 7 to run workspace checks, native CLI integration tests and Web comparisons together. This requires QuickJS, V8 and a desktop session.
 

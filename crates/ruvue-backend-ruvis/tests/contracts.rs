@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, fs, path::PathBuf};
 
 fn catalog() -> Capabilities {
     let mut primitives = BTreeMap::new();
-    for name in ["Window", "Box", "Label"] {
+    for name in ["window", "Box", "Label"] {
         let mut contract = Contract {
             slot: name != "Label",
             ..Default::default()
@@ -33,7 +33,7 @@ fn catalog() -> Capabilities {
     }
     Capabilities {
         version: 1,
-        roots: ["Window".into()].into(),
+        roots: ["window".into()].into(),
         primitives,
     }
 }
@@ -91,7 +91,7 @@ fn resolves_diamond_and_mixed_extensions() {
         r#"<script setup>
 import Left from './nested/Left.vue'
 import Right from "./Right.ruvue"
-</script><template><Window><Left/><Right/></Window></template>"#,
+</script><template><window><Left/><Right/></window></template>"#,
     );
     p.write("nested/Left.vue","<script setup>import  Shared  from  '../Shared.ruvue';</script><template><Shared label='left'/></template>");
     p.write("Right.ruvue","<script setup>import Other from './Shared.ruvue'</script><template><Other label='right'/></template>");
@@ -111,7 +111,7 @@ import Right from "./Right.ruvue"
 #[test]
 fn errors_belong_to_the_declaring_file() {
     let p = Project::new("source");
-    let app = "<script setup>import Child from './nested/Child.vue'</script><template><Window><Child/></Window></template>";
+    let app = "<script setup>import Child from './nested/Child.vue'</script><template><window><Child/></window></template>";
     for (child, why, token) in [
         (
             "<template>\n<Box><Unknown/></Box></template>",
@@ -164,7 +164,7 @@ fn checks_model_access_event_types_and_required_inputs() {
 import Row from './Row.vue'
 const flag=ref(true)
 function save(s:string){}
-</script><template><Window><Row label="hello" v-model:enabled="flag" @saved="save"><Box/></Row></Window></template>"#;
+</script><template><window><Row label="hello" v-model:enabled="flag" @saved="save"><Box/></Row></window></template>"#;
     p.write("App.ruvue", src);
     Adapter::new(catalog())
         .unwrap()
@@ -232,7 +232,7 @@ fn rejects_unresolved_types_inside_contracts() {
 #[test]
 fn static_tree_is_deterministic_and_interns_resources() {
     let project = Project::new("static");
-    project.write("App.ruvue",r#"<template><Window title="Hello"><div><Text>Hello</Text><Text>你好 "Rust"</Text></div><Text text="Hello"/></Window></template>"#);
+    project.write("App.ruvue",r#"<template><window title="Hello"><div><text>Hello</text><text>你好 "Rust"</text></div><text text="Hello"/></window></template>"#);
     let path = project.0.join("App.ruvue");
     let ui = ruvue_backend_ruvis::compile_static(&path).unwrap();
     assert_eq!(ui.resources(), &["Hello", "你好 \"Rust\""]);
@@ -254,25 +254,25 @@ fn static_tree_is_deterministic_and_interns_resources() {
 fn unsupported_static_inputs_fail_before_generation() {
     let project = Project::new("reject");
     for (src, expected) in [
-        (r#"<template><Window width="50%"/></template>"#, "pixels"),
+        (r#"<template><window width="50%"/></template>"#, "pixels"),
         (
-            r#"<template><Window width="9000px" height="9000px"/></template>"#,
+            r#"<template><window width="9000px" height="9000px"/></template>"#,
             "surface",
         ),
         (
-            r#"<template><Window><Text>{{ value }}</Text></Window></template>"#,
+            r#"<template><window><text>{{ value }}</text></window></template>"#,
             "Interpolation",
         ),
         (
-            r#"<template><Window><Text/></Window></template>"#,
+            r#"<template><window><text/></window></template>"#,
             "Missing property",
         ),
         (
-            r#"<script setup>const n = ref(0)</script><template><Window/></template>"#,
+            r#"<script setup>const n = ref(0)</script><template><window/></template>"#,
             "script-free",
         ),
         (
-            r#"<template><Window class="test"/></template><style scoped>.test { bogus: 20px; }</style>"#,
+            r#"<template><window class="test"/></template><style scoped>.test { bogus: 20px; }</style>"#,
             "CSS",
         ),
     ] {
@@ -285,7 +285,7 @@ fn unsupported_static_inputs_fail_before_generation() {
 #[test]
 fn css_grid_keeps_css_line_numbers_and_resolves_scoped_styles() {
     let project = Project::new("layout");
-    let src = r#"<template><Window class="theme"><div class="b a"><Text>Title</Text></div></Window></template>
+    let src = r#"<template><window class="theme"><div class="b a"><text>Title</text></div></window></template>
 <style scoped>
 .theme { --ink: #abc; color: var(--ink); }
 .a { grid-column: 2 / span 3; width: 20%; margin: 4px 8px; }
@@ -315,7 +315,7 @@ fn css_grid_keeps_css_line_numbers_and_resolves_scoped_styles() {
 #[test]
 fn grid_lines_and_scroll_axes_follow_the_cascade() {
     let project = Project::new("named-lines");
-    project.write("App.ruvue",r#"<template><Window class="grid"><div class="item" /></Window></template>
+    project.write("App.ruvue",r#"<template><window class="grid"><div class="item" /></window></template>
 <style scoped>
 .grid { display: grid; grid-template-columns: repeat(2, [slot] minmax(20px, 1fr) [end]); grid-auto-flow: dense row; }
 .item { grid-column: slot 2 / span end; grid-row-start: -2; overflow: auto scroll; overflow-y: clip; scrollbar-width: thin; align-self: baseline; }
@@ -358,7 +358,7 @@ fn style_diagnostics_are_local_and_fail_closed() {
         "font-size: NaNpx",
     ] {
         let src = format!(
-            "<template><Window><div class=\"x\"/></Window></template>\n<style scoped>\n.x {{ {decl}; }}\n</style>"
+            "<template><window><div class=\"x\"/></window></template>\n<style scoped>\n.x {{ {decl}; }}\n</style>"
         );
         project.write("App.ruvue", &src);
         let error = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue")).unwrap_err();
@@ -371,7 +371,7 @@ fn host_styles_validate_inactive_variants_and_bindings() {
     use ruvue_backend_ruvis::compile_with_switches;
     let project = Project::new("switches");
     let path = project.0.join("App.ruvue");
-    let src = r#"<template><Window><switch v-model="dark" :class="{ enabled: dark }"/></Window></template>
+    let src = r#"<template><window><switch v-model="dark" :class="{ enabled: dark }"/></window></template>
 <style scoped>.enabled { background: var(--missing); }</style>"#;
     project.write("App.ruvue", src);
     assert_eq!(compile_with_switches(&path, &["dark"]).unwrap_err().line, 2);
@@ -390,22 +390,22 @@ fn live_bindings_report_invalid_lifetimes() {
     let path = project.0.join("App.ruvue");
     for (body, expected) in [
         (
-            r#"<Text v-for="p in people">{{ p.name }}</Text>"#,
+            r#"<text v-for="p in people">{{ p.name }}</text>"#,
             "requires :key",
         ),
         (
-            r#"<Text v-for="p in people" :key="p.id">{{ q.name }}</Text>"#,
+            r#"<text v-for="p in people" :key="p.id">{{ q.name }}</text>"#,
             "Invalid host binding",
         ),
         (
-            r#"<Text v-if="!visible">Test</Text>"#,
+            r#"<text v-if="!visible">Test</text>"#,
             "Unknown template identifier",
         ),
         (r#"<switch v-model="dark" @click="go"/>"#, "switch cannot"),
     ] {
         project.write(
             "App.ruvue",
-            &format!("<template><Window>\n{body}\n</Window></template>"),
+            &format!("<template><window>\n{body}\n</window></template>"),
         );
         let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
         assert!(error.message.contains(expected), "{error}");
@@ -451,7 +451,7 @@ fn native_contracts_fail_at_the_element() {
             "width and height",
         ),
     ] {
-        project.write("App.ruvue",&format!("<script setup>\nconst active = ref(false)\nconst name = ref('')\nfunction tick() {{}}\n</script>\n<template><Window>\n{tag}\n</Window></template>"));
+        project.write("App.ruvue",&format!("<script setup>\nconst active = ref(false)\nconst name = ref('')\nfunction tick() {{}}\n</script>\n<template><window>\n{tag}\n</window></template>"));
         let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
         assert!(error.message.contains(msg), "{error}");
         assert_eq!(error.line, 7);
@@ -464,7 +464,7 @@ fn style_profile_expands_shorthands_and_validates_states() {
     let path = project.0.join("App.ruvue");
     let view = |css: &str| {
         format!(
-            r#"<template><Window><div class="x"><Text>Sample</Text></div></Window></template>
+            r#"<template><window><div class="x"><text>Sample</text></div></window></template>
 <style scoped>
 .x {{ {css} }}
 </style>"#
@@ -564,7 +564,7 @@ fn inline_style_requires_known_scalar_slots() {
 const enabled = ref(true)
 const size = ref(20)
 </script>
-<template><Window><div :style="{{ {expr} }}"/></Window></template>"#
+<template><window><div :style="{{ {expr} }}"/></window></template>"#
             ),
         );
         assert!(
@@ -591,7 +591,7 @@ fn component_boundaries_are_checked_before_emission() {
         ),
         (
             "<template><div/></template>",
-            "<Item><Text slot='other'>x</Text></Item>",
+            "<Item><text slot='other'>x</text></Item>",
             "Unknown slot",
         ),
         (
@@ -629,7 +629,7 @@ fn component_boundaries_are_checked_before_emission() {
  const secret=ref("parent")
  const fixed=computed<string>(()=>secret.value)
  function receive(value:boolean){{}}
- </script><template><Window>{usage}</Window></template>"#
+ </script><template><window>{usage}</window></template>"#
             ),
         );
         let error = ruvue_backend_ruvis::compile_program(&entry)
@@ -650,7 +650,7 @@ fn require_explicit_component_and_clock_apis() {
     ] {
         p.write(
             "App.ruvue",
-            &format!("<script setup>{decl}</script><template><Window/></template>"),
+            &format!("<script setup>{decl}</script><template><window/></template>"),
         );
         assert!(
             ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue")).is_err(),
@@ -679,10 +679,10 @@ const text = defineModel<string>()
 import Field from './Field.ruvue'
 const n=ref(0)
 function changed(value:number){}
-</script><template><Window>
+</script><template><window>
 <Field inactive v-model:count="n" @update:count="changed">
-<template #detail><Text>Detail</Text></template>
-</Field></Window></template>"#;
+<template #detail><text>Detail</text></template>
+</Field></window></template>"#;
     project.write("App.ruvue", app);
     let program = ruvue_backend_ruvis::compile_program(&entry).unwrap();
     let contract = program.contracts.values().next().unwrap();
@@ -699,7 +699,7 @@ function changed(value:number){}
         ("v-model:count=\"n\"", "", "Missing required"),
         (
             "</Field>",
-            "<template v-slot:detail><Text>x</Text></template></Field>",
+            "<template v-slot:detail><text>x</text></template></Field>",
             "Duplicate slot",
         ),
         ("value:number", "value:boolean", "argument type"),
@@ -711,7 +711,7 @@ function changed(value:number){}
             .expect(msg);
         assert!(err.message.contains(msg), "{err}");
     }
-    let src = "<template><Window><div disabled/><div disabled/><Unknown/></Window></template>";
+    let src = "<template><window><div disabled/><div disabled/><Unknown/></window></template>";
     project.write("App.ruvue", src);
     let err = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
     assert_eq!(err.byte, src.find("<Unknown").unwrap());
@@ -736,7 +736,7 @@ fn binding_errors_use_the_original_template() {
         ),
         (r#"<div v-show="title"/>"#, "v-show"),
         (r#"<div v-on:click="bad("/>"#, "JavaScript expression"),
-        (r#"<Text>{{ count++ }}</Text>"#, "event handler"),
+        (r#"<text>{{ count++ }}</text>"#, "event handler"),
         (
             r#"<div v-if="count > missing"/>"#,
             "Unknown template identifier",
@@ -747,8 +747,8 @@ fn binding_errors_use_the_original_template() {
 const title=ref("Test")
 const count=ref(1)
 </script>
-<template><Window><div disabled v-show="count < 3 && count > 0"/>
-{body}</Window></template>"#
+<template><window><div disabled v-show="count < 3 && count > 0"/>
+{body}</window></template>"#
         );
         project.write("App.ruvue", &src);
         let err = ruvue_backend_ruvis::compile_program(&path)
@@ -757,7 +757,7 @@ const count=ref(1)
         assert!(err.message.contains(why), "{why}: {err}");
         assert_eq!(err.line, 6, "{err}");
     }
-    project.write("App.ruvue",r#"<script setup>const field=useTemplateRef('absent')</script><template><Window/></template>"#);
+    project.write("App.ruvue",r#"<script setup>const field=useTemplateRef('absent')</script><template><window/></template>"#);
     assert!(
         ruvue_backend_ruvis::compile_program(&path)
             .err()
@@ -778,7 +778,7 @@ function run() {{}}
 function needsArg(n: number) {{}}
 const n = ref(1)
 </script>
-<template><Window><div aria-label="Choose" @click="run" {attrs}/></Window></template>"#
+<template><window><div aria-label="Choose" @click="run" {attrs}/></window></template>"#
         )
     };
     p.write(
@@ -812,9 +812,9 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
     let path = project.0.join("App.ruvue");
     let field = r#"<template>
         <div class="row" :class="{ leading: !!$slots.before }">
-            <slot name="before"><Text>Fallback</Text></slot>
-            <Text v-if="$slots.before">Separator</Text>
-            <div v-if="!$slots.default"><Text>Empty</Text></div>
+            <slot name="before"><text>Fallback</text></slot>
+            <text v-if="$slots.before">Separator</text>
+            <div v-if="!$slots.default"><text>Empty</text></div>
             <div :class="{ body: $slots.default }"><slot/></div>
         </div>
     </template><style scoped>
@@ -827,10 +827,10 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
         "App.ruvue",
         r#"<script setup>
         import Field from './Field.ruvue'
-    </script><template><Window>
+    </script><template><window>
         <Field/>
-        <Field><template #before><Text>$</Text></template><Text>42</Text></Field>
-    </Window></template>"#,
+        <Field><template #before><text>$</text></template><text>42</text></Field>
+    </window></template>"#,
     );
     let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
     let ui = serde_json::to_value(app.ui).unwrap();
@@ -876,11 +876,11 @@ fn paint_variants_share_inherited_style_keys() {
 const enabled = ref(true)
 </script>
 <template>
-  <Window>
+  <window>
     <div :class="{ a: enabled, b: enabled, c: enabled, d: enabled, e: enabled, f: enabled }">
       <div :class="{ a: enabled, b: enabled, c: enabled, d: enabled, e: enabled, f: enabled, g: enabled, h: enabled }"/>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .a { background: #aaa; }
@@ -976,7 +976,7 @@ fn inline_vectors_validate_the_path_before_emission() {
 fn inset_outline_requires_matching_offset_and_preserves_layout() {
     let project = Project::new("outline");
     let path = project.0.join("App.ruvue");
-    let src = r#"<template><Window><div class="target"/></Window></template>
+    let src = r#"<template><window><div class="target"/></window></template>
 <style scoped>
 .target { --ink: light-dark(#000, #fff); width: 80px; }
 .target:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
@@ -1006,7 +1006,7 @@ fn wrapping_text_shares_only_an_in_flow_block_context() {
         ("flex", "", None),
         ("grid", "", None),
     ] {
-        project.write("App.ruvue",&format!(r#"<template><Window class="page"><Text class="copy">Content</Text></Window></template>
+        project.write("App.ruvue",&format!(r#"<template><window class="page"><text class="copy">Content</text></window></template>
 <style scoped>.page {{ display: {parent}; white-space: normal; }} .copy {{ color: #222; {rule} }}</style>"#));
         let ui = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue")).unwrap();
         let data = serde_json::to_value(ui).unwrap();
@@ -1034,7 +1034,7 @@ const value = ref(15)
 const direction = ref("vertical")
 function select() {{}}
 </script>
-<template><Window>{content}</Window></template>"#
+<template><window>{content}</window></template>"#
             ),
         );
         ruvue_backend_ruvis::compile_program(&path)
@@ -1109,7 +1109,7 @@ const locked = ref(true)
 const target = ref("commands")
 function toggle() {{ opened.value = !opened.value }}
 </script>
-<template><Window>{body}</Window></template>"#
+<template><window>{body}</window></template>"#
             ),
         );
         ruvue_backend_ruvis::compile_program(&path)
@@ -1210,7 +1210,7 @@ const value = ref("")
 const hints = ref("hint error")
 const mandatory = ref(true)
 </script>
-<template><Window><input v-model="value" {attrs}/><Text id="name">Name</Text></Window></template>"#
+<template><window><input v-model="value" {attrs}/><text id="name">Name</text></window></template>"#
             ),
         );
         ruvue_backend_ruvis::compile_program(&path)
@@ -1259,7 +1259,7 @@ const name = ref("test")
 const id = useId()
 const value = computed<string>(() => name.value)
 function update(next: string) { name.value = next }
-</script><template><Window><Edit :id="id" :modelValue="value" @update:modelValue="update"/></Window></template>"#;
+</script><template><window><Edit :id="id" :modelValue="value" @update:modelValue="update"/></window></template>"#;
     let entry = t.0.join("App.ruvue");
     t.write("App.ruvue", app);
     ruvue_backend_ruvis::compile_program(&entry).unwrap();
@@ -1289,9 +1289,9 @@ fn only_scalar_prop_expressions_reuse_keyed_projections() {
         r#"<script setup>
         import Item from './Item.ruvue'
         const rows = ref([{ id: "a", title: "First" }])
-        </script><template><Window>
+        </script><template><window>
         <div v-for="row in rows" :key="row.id"><Item :label="row.title"/></div>
-        </Window></template>"#,
+        </window></template>"#,
     );
     for (expr, pure) in [
         ("props.label", true),
@@ -1309,7 +1309,7 @@ fn only_scalar_prop_expressions_reuse_keyed_projections() {
                 r#"<script setup lang="ts">
             const props = defineProps<{{ label: string }}>()
             const caption = computed<string>(() => {expr})
-            </script><template><Text>{{{{ caption }}}}</Text></template>"#
+            </script><template><text>{{{{ caption }}}}</text></template>"#
             ),
         );
         let js = ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue"))

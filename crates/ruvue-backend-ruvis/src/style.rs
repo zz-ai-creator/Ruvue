@@ -1,7 +1,11 @@
 //! Lower scoped class rules to checked Ruvis style assignments at compile time.
 use ruvue_compiler::{Declaration, Measure, Role, StyleRule, UiNode};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    hash::{DefaultHasher, Hash, Hasher},
+    sync::Arc,
+};
 
 type Error = (usize, String);
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
@@ -38,7 +42,7 @@ pub(crate) struct Style {
     weight: Option<u16>,
     #[serde(skip)]
     paths: std::collections::BTreeSet<String>,
-    tokens: BTreeMap<String, String>,
+    tokens: Arc<BTreeMap<String, String>>,
 }
 
 fn direction(v: &str) -> Option<String> {
@@ -200,7 +204,7 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
             }
         }
     }
-    let mut representatives = Vec::new();
+    let mut buckets = BTreeMap::new();
     parents
         .iter()
         .enumerate()
@@ -208,7 +212,8 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
             let mut key = Style::inherited(Some(style));
             key.paths.retain(|p| paths.contains(p.as_str()));
             // A block parent changes the formatting context of wrapping text.
-            let key = (key, node.tag == "Text" && style.block_container());
+            let key = (key, node.tag == "text" && style.block_container());
+            let representatives = buckets.entry(key.0.bucket()).or_insert_with(Vec::new);
             if let Some((first, _)) = representatives.iter().find(|(_, k)| k == &key) {
                 return *first;
             }
@@ -219,6 +224,26 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
 }
 
 impl Style {
+    // Narrow candidate sets without hashing floating-point lengths. Both
+    // interning passes still compare complete styles before reusing an ID.
+    pub(super) fn bucket(&self) -> u64 {
+        let mut hash = DefaultHasher::new();
+        (
+            &self.layout,
+            &self.paths,
+            &self.scheme,
+            self.color,
+            self.background,
+            &self.border,
+            self.weight,
+            self.tokens.len(),
+            self.local_color,
+            &self.families,
+        )
+            .hash(&mut hash);
+        hash.finish()
+    }
+
     fn block_container(&self) -> bool {
         self.layout
             .get("display")
@@ -344,7 +369,7 @@ impl Style {
             .flat_map(|r| &r.values);
         for d in &declarations {
             if d.name.starts_with("--") {
-                style.tokens.insert(d.name.clone(), d.source.clone());
+                Arc::make_mut(&mut style.tokens).insert(d.name.clone(), d.source.clone());
             }
         }
         // Inherit computed custom properties, not aliases to descendant overrides.
@@ -353,7 +378,7 @@ impl Style {
                 && let Some(raw) = style.tokens.get(&d.name)
                 && let Some(value) = values::resolve(raw, &style.tokens, None)
             {
-                style.tokens.insert(d.name.clone(), value);
+                Arc::make_mut(&mut style.tokens).insert(d.name.clone(), value);
             }
         }
         for d in &declarations {
@@ -418,7 +443,7 @@ impl Style {
                 _ => state & 64 != 0,
             };
             let mut v = v.as_str();
-            if d.name == "outline" && node.tag != "Text" && !matches!(v, "none" | "auto") {
+            if d.name == "outline" && node.tag != "text" && !matches!(v, "none" | "auto") {
                 let bad = || {
                     (
                         d.byte,
@@ -541,7 +566,7 @@ impl Style {
         }
         // A flex leaf would avoid the entire float. Let Taffy share the parent
         // block context and leave explicit formatting contexts untouched.
-        if node.tag == "Text"
+        if node.tag == "text"
             && style.wrap
             && parent.is_some_and(Self::block_container)
             && !style.layout.contains_key("display")
@@ -571,7 +596,7 @@ impl Style {
 
     fn set(&mut self, d: &Declaration, v: &str, node: &UiNode, dark: bool) -> Option<()> {
         let key = d.name.as_str();
-        let panel = node.tag != "Text";
+        let panel = node.tag != "text";
         let field = key.replace('-', "_");
         let value = match key {
             "direction" => direction(v)?,
@@ -601,7 +626,7 @@ impl Style {
                 self.effects.opacity = Some((n <= 1.).then_some(n)?);
                 return Some(());
             }
-            "z-index" if node.tag != "Window" => {
+            "z-index" if node.tag != "window" => {
                 self.effects.z = if v == "auto" { 0 } else { v.parse().ok()? };
                 return Some(());
             }

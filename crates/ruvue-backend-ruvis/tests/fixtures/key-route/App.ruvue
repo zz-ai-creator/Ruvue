@@ -3,8 +3,8 @@ import Choice from './Choice.ruvue'
 const ready = ref(true)
 </script>
 <template>
-  <Window width="400px" height="200px">
+  <window width="400px" height="200px">
     <Choice label="First" />
     <Choice label="Second" />
-  </Window>
+  </window>
 </template>

@@ -1,12 +1,12 @@
 <template>
-  <Window width="320px" height="80px">
+  <window width="320px" height="80px">
     <div class="inline">
-      <Text>One 1</Text>
-      <Text>Two 1</Text>
-      <Text>Off 1</Text>
-      <Text>End 1</Text>
+      <text>One 1</text>
+      <text>Two 1</text>
+      <text>Off 1</text>
+      <text>End 1</text>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .inline {

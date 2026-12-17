@@ -2,7 +2,7 @@
 const value = ref("Test")
 </script>
 <template>
-  <Window width="240px" height="120px" class="page">
+  <window width="240px" height="120px" class="page">
     <div class="group">
       <div class="inner"><input aria-label="Name" class="editor" v-model="value" /></div>
       <div class="bar" />
@@ -11,7 +11,7 @@ const value = ref("Test")
     <div class="swatch light"><div class="layer pale" /><div class="layer pale paired" /></div>
     <div class="swatch dark"><div class="layer dim" /><div class="layer dim paired" /></div>
     <div class="swatch contrast"><div class="layer bright" /><div class="layer bright paired" /></div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .page { display: flex; flex-direction: column; padding: 12px; background: #fff; }

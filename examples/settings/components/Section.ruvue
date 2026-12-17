@@ -2,7 +2,7 @@
 const props = defineProps<{ heading: string }>()
 </script>
 <template>
-  <div class="section"><Text class="heading">{{ props.heading }}</Text><slot/></div>
+  <div class="section"><text class="heading">{{ props.heading }}</text><slot/></div>
 </template>
 <style scoped>
 .section { flex-direction: column; gap: 8px; }

@@ -23,9 +23,9 @@ function reset() {
 }
 </script>
 <template>
-  <Window title="Workspace settings" width="520px" height="640px" class="app">
+  <window title="Workspace settings" width="520px" height="640px" class="app">
     <div class="page">
-      <Text class="title">Workspace settings</Text>
+      <text class="title">Workspace settings</text>
       <Section heading="Profile">
         <Profile v-model:username="username" v-model:email="email" />
       </Section>
@@ -36,11 +36,11 @@ function reset() {
       <Section heading="Notifications">
         <OptionRow caption="Build alerts" note="Show a notification when a build ends" @changed="remember" v-model:enabled="notify" />
       </Section>
-      <Text>{{ status }}</Text>
-      <Text>{{ last }}</Text>
-      <div class="action" aria-label="Reset" @click="reset"><Text>Reset</Text></div>
+      <text>{{ status }}</text>
+      <text>{{ last }}</text>
+      <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }

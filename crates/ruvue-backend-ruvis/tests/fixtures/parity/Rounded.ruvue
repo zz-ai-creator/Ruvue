@@ -1,7 +1,7 @@
 <template>
-  <Window width="120px" height="80px" class="page">
+  <window width="120px" height="80px" class="page">
     <div class="panel" />
-  </Window>
+  </window>
 </template>
 <style scoped>
 .page { background: #ffffff; }

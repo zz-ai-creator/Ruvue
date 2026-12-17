@@ -12,6 +12,6 @@ function press() {
 <template>
   <Surface @click="press" :locked="locked">
     <slot name="icon"/>
-    <slot><Text>{{ label }}</Text></slot>
+    <slot><text>{{ label }}</text></slot>
   </Surface>
 </template>

@@ -10,8 +10,8 @@ function add() { copies.value++ }
   <div class="draft">
     <input class="field" v-model="title" aria-label="Name" @keydown.enter="confirm"/>
     <div class="buttons">
-      <div class="button" aria-label="Add copy" @click="add"><Text>Add copy</Text></div>
-      <div class="button" aria-label="Submit" @click="submit"><Text>Submit</Text></div>
+      <div class="button" aria-label="Add copy" @click="add"><text>Add copy</text></div>
+      <div class="button" aria-label="Submit" @click="submit"><text>Submit</text></div>
     </div>
   </div>
 </template>

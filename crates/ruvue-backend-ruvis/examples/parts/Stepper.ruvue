@@ -11,8 +11,8 @@ function step() {
 </script>
 <template>
   <div>
-    <div :disabled="options.locked" @click="step" accessible-label="Step"><Text>{{ caption }}</Text></div>
-    <Text>{{ hint }}</Text>
+    <div :disabled="options.locked" @click="step" accessible-label="Step"><text>{{ caption }}</text></div>
+    <text>{{ hint }}</text>
     <slot name="detail"/>
   </div>
 </template>

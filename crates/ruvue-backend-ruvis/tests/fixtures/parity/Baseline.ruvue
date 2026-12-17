@@ -1,8 +1,8 @@
 <template>
-  <Window class="page" width="200px" height="72px">
-    <Text class="small">H</Text>
-    <Text class="large">H</Text>
-  </Window>
+  <window class="page" width="200px" height="72px">
+    <text class="small">H</text>
+    <text class="large">H</text>
+  </window>
 </template>
 <style scoped>
 .page { display: flex; align-items: baseline; font-family: "Segoe UI", sans-serif; color: #000000; background: #ffffff; }

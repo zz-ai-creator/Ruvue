@@ -99,7 +99,9 @@
                 for (let start = 0; start < count; start += 128) {
                     for (let i = start; i < count && i < start + 128; i++) {
                         const slot = slots[i];
-                        packet.push(slot.written ? slot.value : undefined);
+                        // Lazy components may have no reference yet. Keep their
+                        // position in the dense page without staging a write.
+                        packet.push(slot?.written ? slot.value : undefined);
                     }
                     send(start, ...packet);
                     packet.length = 0;

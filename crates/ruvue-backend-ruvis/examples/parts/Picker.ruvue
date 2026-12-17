@@ -4,8 +4,8 @@ function toggle() { open.value = !open.value }
 </script>
 <template>
   <div class="picker">
-    <div class="trigger" @click="toggle"><Text>Options</Text></div>
-    <Text v-if="open">Expanded</Text>
+    <div class="trigger" @click="toggle"><text>Options</text></div>
+    <text v-if="open">Expanded</text>
   </div>
 </template>
 <style scoped>

@@ -4,10 +4,10 @@ const dark = ref(true)
 function toggle() { dark.value = !dark.value }
 </script>
 <template>
-  <Window width="240px" height="120px" class="page">
+  <window width="240px" height="120px" class="page">
     <input aria-label="Content" v-model="content" class="field" :class="{ dark }" />
-    <div aria-label="Change colors" @click="toggle" class="toggle"><Text>Change colors</Text></div>
-  </Window>
+    <div aria-label="Change colors" @click="toggle" class="toggle"><text>Change colors</text></div>
+  </window>
 </template>
 <style scoped>
 .page { display: flex; flex-direction: column; padding: 12px; background: #e0e0e0; }

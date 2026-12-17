@@ -1,5 +1,5 @@
 <script setup lang="ts">
 const props = defineProps<{ note: string }>()
 </script>
-<template><Text class="note">{{ props.note }}</Text></template>
+<template><text class="note">{{ props.note }}</text></template>
 <style scoped>.note { color: #575d74; font-size: 13px; }</style>

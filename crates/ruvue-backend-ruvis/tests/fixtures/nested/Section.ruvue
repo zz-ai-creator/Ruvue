@@ -10,7 +10,7 @@ function toggle(){ visible.value = !visible.value; emit("changed", props.heading
 <template>
  <div>
  <CountButton v-if="visible" ref="inner" :label="heading"/>
- <div @click="toggle()" :aria-label="'Hide ' + heading"><Text>Toggle</Text></div>
- <Text>{{ report }}</Text>
+ <div @click="toggle()" :aria-label="'Hide ' + heading"><text>Toggle</text></div>
+ <text>{{ report }}</text>
  </div>
 </template>

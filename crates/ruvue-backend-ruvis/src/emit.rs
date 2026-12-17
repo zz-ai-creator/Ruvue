@@ -44,12 +44,12 @@ pub struct StaticUi {
 fn profile() -> Capabilities {
     let mut primitives = BTreeMap::new();
     for (name, lengths, string) in [
-        ("Window", &["width", "height"][..], Some("title")),
+        ("window", &["width", "height"][..], Some("title")),
         ("div", &[][..], None),
-        ("Text", &[][..], Some("text")),
+        ("text", &[][..], Some("text")),
     ] {
         let mut contract = Contract {
-            slot: name != "Text",
+            slot: name != "text",
             ..Default::default()
         };
         for (key, ty) in lengths
@@ -71,13 +71,13 @@ fn profile() -> Capabilities {
             Primitive {
                 contract,
                 default_model: None,
-                content: (name == "Text").then(|| "text".into()),
+                content: (name == "text").then(|| "text".into()),
             },
         );
     }
     Capabilities {
         version: CAPABILITY_VERSION,
-        roots: ["Window".into()].into(),
+        roots: ["window".into()].into(),
         primitives,
     }
 }
@@ -304,6 +304,7 @@ impl StaticUi {
         }
         let mut styles = vec![];
         let mut live_styles = Vec::new();
+        let mut buckets: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
         let mut lookup = BTreeMap::new();
         // Filter once per node, before enumerating state combinations.
         let classes = node
@@ -377,12 +378,16 @@ impl StaticUi {
                                     flags | (theme << 6),
                                     viewport,
                                 )?;
-                                let id = live_styles
+                                let ids = buckets.entry(style.bucket()).or_default();
+                                let id = ids
                                     .iter()
-                                    .position(|s| s == &style)
+                                    .copied()
+                                    .find(|&i| live_styles[i] == style)
                                     .unwrap_or_else(|| {
+                                        let id = live_styles.len();
                                         live_styles.push(style);
-                                        live_styles.len() - 1
+                                        ids.push(id);
+                                        id
                                     });
                                 lookup.insert((group, pid, flags | (bits << 6)), id);
                                 if lookup.len() > 8192 {
@@ -555,7 +560,7 @@ impl StaticNode {
             String::new()
         };
         let layout = style.layout(&base);
-        let visual = if n.primitive == "Text" {
+        let visual = if n.primitive == "text" {
             style.text(n.resource("text").unwrap())
         } else {
             style.panel()

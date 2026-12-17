@@ -274,17 +274,20 @@ impl Preview {
         }).collect()
     }
     fn find(&self, label: &str) -> Option<Handle> {
-        let matches = |h| {
-            self.scene.semantics(h).is_some_and(|(n, _)| n == label)
-                || self.text(h) == Some(label)
-                || self.scene.editor(h).is_some_and(|e| e.text() == label)
-        };
-        self.scene
-            .display_list()
-            .iter()
-            .rev()
-            .find(|d| matches(d.node))
-            .map(|d| d.node)
+        // A title or text child may paint above the control with the same name.
+        // Preserve front-to-back order within each category.
+        let mut fallback = None;
+        for item in self.scene.display_list().iter().rev() {
+            let h = item.node;
+            if self.scene.semantics(h).is_some_and(|(name, _)| name == label) {
+                return Some(h);
+            }
+            if fallback.is_none() && (self.text(h) == Some(label)
+                || self.scene.editor(h).is_some_and(|e| e.text() == label)) {
+                fallback = Some(h);
+            }
+        }
+        fallback
     }
     fn click_action(&mut self, s: &str) -> Check<Handle> {
         let mut h = self

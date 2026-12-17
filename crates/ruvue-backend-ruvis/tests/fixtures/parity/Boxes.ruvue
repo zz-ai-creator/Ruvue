@@ -1,5 +1,5 @@
 <template>
-  <Window width="640px" height="280px" class="page">
+  <window width="640px" height="280px" class="page">
     <div class="field" aria-label="Field">
       <div class="icon" aria-label="Icon" />
       <div class="body" aria-label="Body" />
@@ -14,7 +14,7 @@
       <div class="track" aria-label="Flexible" />
     </div>
     <div class="meter" aria-label="Meter" />
-  </Window>
+  </window>
 </template>
 <style scoped>
 .page {

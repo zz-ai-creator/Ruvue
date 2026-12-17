@@ -20,7 +20,7 @@ function clear() {
 <template>
   <div class="field">
     <input v-model="value" :disabled="locked" :accessible-label="label"/>
-    <div @click="clear" :disabled="locked"><slot><Text>Clear</Text></slot></div>
+    <div @click="clear" :disabled="locked"><slot><text>Clear</text></slot></div>
   </div>
 </template>
 <style scoped>
@@ -49,11 +49,11 @@ const counter = useTemplateRef('counter')
 const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 </script>
 <template>
-  <Window>
-    <div v-on:click="visible = !visible" aria-label="Toggle"><Text>Toggle</Text></div>
+  <window>
+    <div v-on:click="visible = !visible" aria-label="Toggle"><text>Toggle</text></div>
     <CountButton ref="counter" v-show="visible" label="Local"/>
-    <Text>{{ report }}</Text>
-  </Window>
+    <text>{{ report }}</text>
+  </window>
 </template>
 ```
 
@@ -96,7 +96,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 ## 原生界面
 
-窗口使用 `Window`，文本使用 `Text`。布局使用 `div` 和 CSS Flex 或 Grid。`<input>` 需要可写字符串模型和可访问名称。`<switch v-model="active">` 绑定布尔值。`<dialog v-model="open" width="320px" height="180px">` 绑定可写布尔值。脚本设置 `open.value` 控制显示，同一时间只能打开一个模态弹层。
+窗口使用 `window`，文本使用 `text`。布局使用 `div` 和 CSS Flex 或 Grid。`<input>` 需要可写字符串模型和可访问名称。`<switch v-model="active">` 绑定布尔值。`<dialog v-model="open" width="320px" height="180px">` 绑定可写布尔值。脚本设置 `open.value` 控制显示，同一时间只能打开一个模态弹层。
 
 非模态列表使用 `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">`，紧跟同一容器内可聚焦的触发控件。弹层跟随触发器宽度，不参与文档流。绑定初值为 false 的可写布尔值。原生关闭时先回写 false，再调用可选的无参关闭处理函数。脚本主动关闭不触发该回调。同一时间仅支持一个弹层。
 
@@ -123,11 +123,11 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 ```html
 <div role="button" aria-label="Actions" aria-haspopup="menu"
      :aria-expanded="opened" aria-controls="commands" @click="show">
-  <Text>Actions</Text>
+  <text>Actions</text>
 </div>
 <dialog popover="auto" v-model="opened" width="138px" height="32px" gap="0px">
   <div role="menu" id="commands" aria-label="Commands">
-    <div role="menuitem" aria-label="Copy" @click="copy"><Text>Copy</Text></div>
+    <div role="menuitem" aria-label="Copy" @click="copy"><text>Copy</text></div>
   </div>
 </dialog>
 ```
@@ -151,7 +151,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 使用 `@keydown.arrow-down.prevent="next"` 或 `@keyup.home="reset"` 绑定无参处理器。支持方向键及 up、down、left、right 别名，home、end、page-up、page-down、enter、space、tab、escape、esc、backspace、delete。按键从焦点目标向祖先路由。匹配的 .prevent 在 UI 线程消费事件，阻止平台默认动作和继续冒泡，脚本按顺序异步执行。输入法预编辑期间按键交给编辑器。
 
-使用 `<label for="read"><Text>允许读取</Text></label>` 关联具有 `id="read"` 的控件。标识符在挂载树内唯一。可用 `:for` 与 `:id` 绑定字符串。标签不参与 Tab 顺序，按下标签时目标获得焦点，在标签内释放才激活。目标控件仍需提供自己的可访问名称。
+使用 `<label for="read"><text>允许读取</text></label>` 关联具有 `id="read"` 的控件。标识符在挂载树内唯一。可用 `:for` 与 `:id` 绑定字符串。标签不参与 Tab 顺序，按下标签时目标获得焦点，在标签内释放才激活。目标控件仍需提供自己的可访问名称。
 
 可点击且带标签的 div 支持 button、combobox、option、tab、checkbox、radio 和 switch。后三者使用布尔 `aria-checked`，checkbox 也接受 `mixed`。Space 抬起触发，Enter 无效。
 

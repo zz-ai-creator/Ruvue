@@ -3,7 +3,7 @@ defineProps<{ label: string }>()
 </script>
 <template>
   <div class="person">
-    <Text>{{ label }}</Text>
+    <text>{{ label }}</text>
   </div>
 </template>
 <style scoped>

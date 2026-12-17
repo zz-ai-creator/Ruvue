@@ -4,15 +4,15 @@ const greeting = computed<string>(() => 'Hello, ' + name.value + '!')
 function reset() { name.value = 'Ruvue' }
 </script>
 <template>
-  <Window title="Hello, Ruvue!" width="520px" height="350px" class="app">
+  <window title="Hello, Ruvue!" width="520px" height="350px" class="app">
     <div class="page">
-      <Text class="title">Hello, Ruvue!</Text>
-      <Text>Project name</Text>
+      <text class="title">Hello, Ruvue!</text>
+      <text>Project name</text>
       <input class="field" aria-label="Project name" v-model="name"/>
-      <Text>{{ greeting }}</Text>
-      <div class="action" aria-label="Reset" @click="reset"><Text>Reset</Text></div>
+      <text>{{ greeting }}</text>
+      <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }

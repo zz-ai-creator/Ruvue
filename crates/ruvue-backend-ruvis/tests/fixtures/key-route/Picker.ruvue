@@ -11,10 +11,10 @@ function choose() { pending.value = "Two"; commit() }
   <div class="anchor">
     <div role="combobox" aria-label="Pick" :aria-expanded="opened" :aria-valuetext="selected"
          @click="toggle" @keydown.down.prevent="next" @keydown.escape.prevent="commit" class="target">
-      <Text>{{ selected }}</Text>
+      <text>{{ selected }}</text>
     </div>
     <dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">
-      <div role="option" aria-label="Two" @click="choose" class="target"><Text>Two</Text></div>
+      <div role="option" aria-label="Two" @click="choose" class="target"><text>Two</text></div>
     </dialog>
   </div>
 </template>

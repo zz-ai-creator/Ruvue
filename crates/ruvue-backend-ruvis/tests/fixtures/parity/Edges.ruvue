@@ -1,12 +1,12 @@
 <template>
-  <Window width="240px" height="120px" class="page">
+  <window width="240px" height="120px" class="page">
     <div class="frame">
       <div class="child" />
     </div>
     <div class="frame vertical">
       <div class="child" />
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .page { display: flex; flex-direction: row; padding: 16px; gap: 48px; background: #ffffff; }

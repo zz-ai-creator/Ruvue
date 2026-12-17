@@ -43,3 +43,5 @@ ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --engine v8 --scen
 ## 项目与诊断
 
 从入口或工作目录向上查找 Cargo.toml，读取 `[package.metadata.ruvue]`。无项目时可直接运行 App.ruvue 或 App.vue。使用 `ruvue metadata --json` 查看依赖、导出和资源。
+
+使用 `ruvue inspect kit::Greeting --json` 按直接依赖键检查公开组件。返回来源、版本、属性、默认值、事件、模型、插槽与公开接口。名称唯一时可省略包名。未限定的内建名称始终查看内建元素。

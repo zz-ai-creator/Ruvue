@@ -6,6 +6,6 @@ function add() { keys.value = [...keys.value, "X"] }
 </script>
 <template>
   <div :id="id" aria-label="Add" @click="add" @keydown.down.prevent="add">
-    <Text :id="id + '-text'">{{ text }}</Text>
+    <text :id="id + '-text'">{{ text }}</text>
   </div>
 </template>

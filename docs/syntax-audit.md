@@ -28,7 +28,7 @@ The tables preserve the pre-implementation findings. P0 through P2 are implement
 
 ## Keep native boundaries explicit
 
-Keep `.ruvue`, `Window`, `Text`, `switch` and boolean dialog models as native conventions. Keep `.value` in script. Document automatic availability of `ref`, `computed` and child `onUnmounted` as a Ruvue convention. Vue normally imports these APIs. Keep `ruvue/timers` explicit and test disposal on both JS engines. [Reactivity](https://vuejs.org/api/reactivity-core.html) · [Lifecycle](https://vuejs.org/api/composition-api-lifecycle.html)
+Keep `.ruvue`, `window`, `text`, `switch` and boolean dialog models as native conventions. Keep `.value` in script. Document automatic availability of `ref`, `computed` and child `onUnmounted` as a Ruvue convention. Vue normally imports these APIs. Keep `ruvue/timers` explicit and test disposal on both JS engines. [Reactivity](https://vuejs.org/api/reactivity-core.html) · [Lifecycle](https://vuejs.org/api/composition-api-lifecycle.html)
 
 ## Reproduce
 

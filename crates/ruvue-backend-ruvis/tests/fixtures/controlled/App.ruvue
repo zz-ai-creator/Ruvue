@@ -14,15 +14,15 @@ function after() { status.value = status.value + " after" }
 function reset() { initial.value = ["C"] }
 </script>
 <template>
-  <Window width="380px" height="340px">
+  <window width="380px" height="340px">
     <Pick :id="id" aria-label="Controlled" :checkedItems="initial" @update:checkedItems="decline"
           @click="after" @keydown.arrow-down="after"/>
     <Pick aria-label="Accepted" :checkedItems="accepted" @update:checkedItems="accept"/>
     <Pick aria-label="Seeded" :checkedItems="initial"/>
     <Pick aria-label="Local"/>
-    <div @click="reset"><Text>Reset</Text></div>
-    <Text>{{ status }}</Text>
-    <Text>{{ result }}</Text>
+    <div @click="reset"><text>Reset</text></div>
+    <text>{{ status }}</text>
+    <text>{{ result }}</text>
     <Editor :modelValue="term" @update:modelValue="edit" aria-label="Edit"/>
-  </Window>
+  </window>
 </template>

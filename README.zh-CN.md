@@ -21,9 +21,9 @@ cargo run --locked -p ruvue-cli --bin ruvue -- run crates/ruvue-backend-ruvis/ex
 
 ```rust
 use ruvue_parser::parse;
-let file = parse(r#"<template><Window><Text>Hello</Text></Window></template>
+let file = parse(r#"<template><window><text>Hello</text></window></template>
 <style scoped>.title { color: red; }</style>"#).unwrap();
-assert_eq!(file.template.body, "<Window><Text>Hello</Text></Window>");
+assert_eq!(file.template.body, "<window><text>Hello</text></window>");
 assert_eq!(file.style.unwrap().attributes, "scoped");
 assert!(file.script.is_none());
 ```

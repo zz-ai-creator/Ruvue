@@ -22,8 +22,8 @@ const COMMANDS: &[&str] = &[
     "render",
     "test",
 ];
-const TAGS: &[&str] = &[
-    "Window", "switch", "div", "Text", "input", "label", "dialog", "svg",
+pub(super) const TAGS: &[&str] = &[
+    "window", "switch", "div", "text", "input", "label", "dialog", "svg",
 ];
 
 fn capabilities() -> Value {
@@ -68,8 +68,8 @@ pub fn execute(o: &Options) -> Result<Value> {
         "inspect" => {
             let tag = o.tag.as_deref().ok_or("Expected a component name")?;
             let fields = match tag {
-                "Window" => "title width height",
-                "Text" => "text id",
+                "window" => "title width height",
+                "text" => "text id",
                 "label" => "for id aria-label accessible-label",
                 "svg" => "class :class viewBox",
                 "input" => {

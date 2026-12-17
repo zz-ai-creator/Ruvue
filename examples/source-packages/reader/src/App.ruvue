@@ -3,12 +3,12 @@ import { Greeting as Message } from "kit"
 </script>
 
 <template>
-  <Window title="Reader" width="320px" height="180px">
+  <window title="Reader" width="320px" height="180px">
     <div class="stack">
       <Message />
-      <Text>Reader application</Text>
+      <text>Reader application</text>
     </div>
-  </Window>
+  </window>
 </template>
 
 <style scoped>

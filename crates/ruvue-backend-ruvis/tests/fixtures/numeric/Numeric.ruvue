@@ -1,4 +1,4 @@
 <script setup>
 import NumericChild from './NumericChild.ruvue'
 const n = ref(0)
-</script><template><Window><NumericChild v-model="n"/><Text>{{ n }}</Text></Window></template>
+</script><template><window><NumericChild v-model="n"/><text>{{ n }}</text></window></template>

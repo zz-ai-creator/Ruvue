@@ -59,10 +59,10 @@ def compare(folder, native):
 def capture(browser, cli, name, scale):
     source = css.SOURCE.with_name(name + ".ruvue")
     root = ET.fromstring("<root>" + source.read_text(encoding="utf8").replace("<style scoped>", "<style>") + "</root>")
-    window = root.find("template/Window")
+    window = root.find("template/window")
     viewport = {k: int(window.attrib.pop(k).removesuffix("px")) for k in ("width", "height")}
     window.tag = "main"
-    for node in window.iter("Text"):
+    for node in window.iter("text"):
         node.tag = "span"
     page = browser.new_page(viewport=viewport, device_scale_factor=scale)
     prefix = css.EVIDENCE / f"{name}-{scale}"

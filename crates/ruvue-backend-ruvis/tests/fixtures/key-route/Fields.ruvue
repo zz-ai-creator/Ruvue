@@ -9,15 +9,15 @@ function toggle() {
 }
 </script>
 <template>
-  <Window width="360px" height="220px" class="page">
+  <window width="360px" height="220px" class="page">
     <input class="field" aria-label="Name" v-model="name" :readonly="locked"
       :placeholder="hint" :aria-invalid="locked" />
     <input class="field" aria-label="Code" v-model="code" readonly
       placeholder="Enter a code" aria-invalid="false" />
     <div class="field" role="combobox" aria-label="Mode" @click="toggle" :aria-invalid="locked">
-      <Text>Toggle</Text>
+      <text>Toggle</text>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .page { flex-direction: column; }

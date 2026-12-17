@@ -5,7 +5,7 @@ function activate() { emit('pressed', props.label) }
 </script>
 <template>
   <div class="button" :aria-label="props.label" @click="activate">
-    <Text>{{ props.label }}</Text>
+    <text>{{ props.label }}</text>
   </div>
 </template>
 <style scoped>

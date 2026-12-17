@@ -8,5 +8,5 @@ function add() {
 }
 </script>
 <template>
-  <div @click="add" aria-label="Add"><Text>{{ size }}</Text></div>
+  <div @click="add" aria-label="Add"><text>{{ size }}</text></div>
 </template>

@@ -140,7 +140,7 @@ const total = computed(() => estimateGB(hours.value, rate.value))
 ```
 
 1. 应用宿主注册模块。通用绑定检查参数，将数值传给 Rust，并转换返回值或异常。该函数应当能在无窗口的脚本中独立测试。
-2. Ruvue 追踪 hours 和 rate 的读取，把 total 绑定到原生 Text 或已启用的 Text。原生调用的纯度未经确认时，编译器不得擅自消除、移动或重复调用。
+2. Ruvue 追踪 hours 和 rate 的读取，把 total 绑定到原生 `text` 元素。原生调用的纯度未经确认时，编译器不得擅自消除、移动或重复调用。
 3. Ruvis 更新布局和画面。更换脚本引擎时，组件不应依赖两种 VM 各自的对象表示。
 
 ### 线程、生命周期和数据传递

@@ -14,11 +14,11 @@ function activate() {
 }
 </script>
 <template>
-  <Window width="360px" height="120px" title="Timer check">
+  <window width="360px" height="120px" title="Timer check">
     <div class="action" :aria-label="state" @click="activate">
-      <Text>{{ state }}</Text>
+      <text>{{ state }}</text>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .action { flex: 1; align-items: center; justify-content: center; }

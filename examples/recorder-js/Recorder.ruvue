@@ -14,27 +14,27 @@ function toggle() { toggleTimer() }
 function reset() { resetTimer() }
 </script>
 <template>
-  <Window title="Ruvue Recorder" width="540px" height="364px" class="app">
+  <window title="Ruvue Recorder" width="540px" height="364px" class="app">
     <div class="card">
       <div class="header">
-        <Text class="title">Session timer</Text>
-        <div class="secondary" @click="openDetails" accessible-label="Details"><Text>Details</Text></div>
+        <text class="title">Session timer</text>
+        <div class="secondary" @click="openDetails" accessible-label="Details"><text>Details</text></div>
       </div>
-      <Text class="time">{{ elapsed }}</Text>
-      <Text class="status">{{ status }}</Text>
+      <text class="time">{{ elapsed }}</text>
+      <text class="status">{{ status }}</text>
       <div class="row">
-        <div class="primary" @click="toggle" accessible-label="Start or pause"><Text>{{ action }}</Text></div>
-        <div class="secondary" @click="reset" accessible-label="Reset"><Text>Reset</Text></div>
+        <div class="primary" @click="toggle" accessible-label="Start or pause"><text>{{ action }}</text></div>
+        <div class="secondary" @click="reset" accessible-label="Reset"><text>Reset</text></div>
       </div>
     </div>
     <dialog v-model="info" width="312px" height="158px" class="overlay">
       <div class="details">
-        <Text class="heading">Session details</Text>
-        <Text>Elapsed time excludes pauses.</Text>
-        <div class="primary" @click="closeDetails" accessible-label="Close"><Text>Close</Text></div>
+        <text class="heading">Session details</text>
+        <text>Elapsed time excludes pauses.</text>
+        <div class="primary" @click="closeDetails" accessible-label="Close"><text>Close</text></div>
       </div>
     </dialog>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }

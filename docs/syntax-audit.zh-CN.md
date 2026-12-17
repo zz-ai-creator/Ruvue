@@ -28,7 +28,7 @@
 
 ## 保留原生约定
 
-保留 `.ruvue`、`Window`、`Text`、`switch` 和布尔弹层模型。脚本保留 `.value`。`ref`、`computed` 和子组件的 `onUnmounted` 在 Ruvue 中自动可用，Vue 项目通常显式导入。保留显式导入的 `ruvue/timers`，在两种脚本引擎上验证卸载清理。[响应式](https://vuejs.org/api/reactivity-core.html) · [生命周期](https://vuejs.org/api/composition-api-lifecycle.html)
+保留 `.ruvue`、`window`、`text`、`switch` 和布尔弹层模型。脚本保留 `.value`。`ref`、`computed` 和子组件的 `onUnmounted` 在 Ruvue 中自动可用，Vue 项目通常显式导入。保留显式导入的 `ruvue/timers`，在两种脚本引擎上验证卸载清理。[响应式](https://vuejs.org/api/reactivity-core.html) · [生命周期](https://vuejs.org/api/composition-api-lifecycle.html)
 
 ## 复核方法
 

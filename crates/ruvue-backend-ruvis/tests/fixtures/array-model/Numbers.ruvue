@@ -7,5 +7,5 @@ function append() {
 }
 </script>
 <template>
-  <div @click="append"><Text>Append</Text></div>
+  <div @click="append"><text>Append</text></div>
 </template>

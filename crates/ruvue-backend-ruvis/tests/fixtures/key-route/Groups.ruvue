@@ -13,17 +13,17 @@ function week() { daily.value = false }
 function finish() { amount.value = 100 }
 </script>
 <template>
-  <Window width="320px" height="340px">
+  <window width="320px" height="340px">
     <div role="tablist" aria-label="Pages">
-      <div :id="optionalId" role="tab" aria-label="Home" :aria-selected="first" @click="home"><Text>Home</Text></div>
-      <div role="tab" aria-label="Disabled" aria-selected="false" disabled @click="home"><Text>Disabled</Text></div>
-      <div :id="optionalId" role="tab" aria-label="Info" :aria-selected="second" @click="info"><Text>Info</Text></div>
+      <div :id="optionalId" role="tab" aria-label="Home" :aria-selected="first" @click="home"><text>Home</text></div>
+      <div role="tab" aria-label="Disabled" aria-selected="false" disabled @click="home"><text>Disabled</text></div>
+      <div :id="optionalId" role="tab" aria-label="Info" :aria-selected="second" @click="info"><text>Info</text></div>
     </div>
     <div role="radiogroup" aria-label="Schedule">
-      <div role="radio" aria-label="Daily" :aria-checked="daily" @click="day"><Text>Daily</Text></div>
-      <div role="radio" aria-label="Weekly" :aria-checked="weekly" @click="week"><Text>Weekly</Text></div>
+      <div role="radio" aria-label="Daily" :aria-checked="daily" @click="day"><text>Daily</text></div>
+      <div role="radio" aria-label="Weekly" :aria-checked="weekly" @click="week"><text>Weekly</text></div>
     </div>
-    <div role="progressbar" aria-label="Progress" :aria-valuenow="amount"><Text>Progress</Text></div>
-    <div role="checkbox" aria-label="All" tabindex="-1" :aria-checked="checked" @click="finish"><Text>All</Text></div>
-  </Window>
+    <div role="progressbar" aria-label="Progress" :aria-valuenow="amount"><text>Progress</text></div>
+    <div role="checkbox" aria-label="All" tabindex="-1" :aria-checked="checked" @click="finish"><text>All</text></div>
+  </window>
 </template>

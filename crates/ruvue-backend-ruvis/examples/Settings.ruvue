@@ -12,20 +12,20 @@ function reset() {
 }
 </script>
 <template>
-  <Window title="Ruvue Settings" width="520px" height="474px" class="app">
+  <window title="Ruvue Settings" width="520px" height="474px" class="app">
     <div class="card">
-      <Text class="title">Profile settings</Text>
-      <Text class="label">Display name</Text>
+      <text class="title">Profile settings</text>
+      <text class="label">Display name</text>
       <input v-model="username" accessible-label="Display name" class="field"/>
-      <Text class="label">Email address</Text>
+      <text class="label">Email address</text>
       <input v-model="email" accessible-label="Email address" class="field"/>
       <div class="row">
-        <switch v-model="autosave" accessible-label="Autosave" class="button" :class="{ enabled: autosave }"><Text>Autosave</Text></switch>
-        <div class="button" accessible-label="Reset profile" @click="reset"><Text>Reset</Text></div>
+        <switch v-model="autosave" accessible-label="Autosave" class="button" :class="{ enabled: autosave }"><text>Autosave</text></switch>
+        <div class="button" accessible-label="Reset profile" @click="reset"><text>Reset</text></div>
       </div>
-      <Text class="status">{{ status }}</Text>
+      <text class="status">{{ status }}</text>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }

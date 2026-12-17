@@ -20,7 +20,7 @@ function clear() {
 <template>
   <div class="field">
     <input v-model="value" :disabled="locked" :accessible-label="label"/>
-    <div @click="clear" :disabled="locked"><slot><Text>Clear</Text></slot></div>
+    <div @click="clear" :disabled="locked"><slot><text>Clear</text></slot></div>
   </div>
 </template>
 <style scoped>
@@ -49,15 +49,15 @@ const counter = useTemplateRef('counter')
 const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 </script>
 <template>
-  <Window>
-    <div v-on:click="visible = !visible" aria-label="Toggle"><Text>Toggle</Text></div>
+  <window>
+    <div v-on:click="visible = !visible" aria-label="Toggle"><text>Toggle</text></div>
     <CountButton ref="counter" v-show="visible" label="Local"/>
-    <Text>{{ report }}</Text>
-  </Window>
+    <text>{{ report }}</text>
+  </window>
 </template>
 ```
 
-- `v-show` hides a view while retaining the instance, state and timers. `v-if` unmounts the instance. Window and dialog roots do not accept `v-show`.
+- `v-show` hides a view while retaining the instance, state and timers. `v-if` unmounts the instance. `window` and dialog roots do not accept `v-show`.
 - During setup, call `provide('group', { model, select })` and read it from a descendant with `const group = inject('group', fallback)`. A string or symbol selects the nearest rendered ancestor, including a slot host. Slot expressions retain their lexical owner. Values preserve identity in the script worker. Read refs via `.value`. A provided `undefined` shadows the fallback. Use `inject(key, factory, true)` for a lazy default. Keyed instances retain their context on reorder. Dispose registrations in `onUnmounted`. See the [context example](../crates/ruvue-backend-ruvis/tests/fixtures/context/App.ruvue).
 - The value of `useTemplateRef('counter')` is null before mount and after unmount. It provides read-only access to fields declared by `defineExpose`. One keyed list level provides a read-only array in current row order. Removed instances no longer expose values. These references provide no native handles or DOM.
 - `aria-label` and `accessible-label` map to the same native accessible name. Choose one. Dynamic names must be nonempty. Only the name is mapped.
@@ -96,7 +96,7 @@ Use `const id = useId()` in setup to allocate a string once per mounted instance
 
 ## Native views
 
-Use `Window` and `Text` for windows and text. Use `div` with CSS flex or grid for layout. An `input` needs a writable string model and accessible label. Bind a boolean to `<switch v-model="active">`. Bind a writable boolean to `<dialog v-model="open" width="320px" height="180px">`. Set `open.value` in script. Only one modal dialog may be open at a time.
+Use `window` and `text` for windows and text. Use `div` with CSS flex or grid for layout. An `input` needs a writable string model and accessible label. Bind a boolean to `<switch v-model="active">`. Bind a writable boolean to `<dialog v-model="open" width="320px" height="180px">`. Set `open.value` in script. Only one modal dialog may be open at a time.
 
 For a modeless list, place `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">` immediately after a focusable trigger in the same container. The overlay follows the trigger width without affecting layout. Use a writable boolean initially set to false. Native dismissal writes false before calling the optional zero-argument close handler. A script write does not emit close. Only one overlay can be active.
 
@@ -123,11 +123,11 @@ Place the dialog immediately after the trigger. Set `popover="auto"`, a positive
 ```html
 <div role="button" aria-label="Actions" aria-haspopup="menu"
      :aria-expanded="opened" aria-controls="commands" @click="show">
-  <Text>Actions</Text>
+  <text>Actions</text>
 </div>
 <dialog popover="auto" v-model="opened" width="138px" height="32px" gap="0px">
   <div role="menu" id="commands" aria-label="Commands">
-    <div role="menuitem" aria-label="Copy" @click="copy"><Text>Copy</Text></div>
+    <div role="menuitem" aria-label="Copy" @click="copy"><text>Copy</text></div>
   </div>
 </dialog>
 ```
@@ -151,7 +151,7 @@ Keep the panel and its children mounted and toggle the open class. A height tran
 
 Bind zero-argument handlers with `@keydown.arrow-down.prevent="next"` or `@keyup.home="reset"`. Filters include the four arrow keys with up, down, left and right aliases, home, end, page-up, page-down, enter, space, tab, escape, esc, backspace and delete. Events route from focus to ancestors. A matching .prevent consumes the native event on the UI thread, stopping default handling and further routing. Script handlers execute asynchronously in order. The editor retains keys during IME composition.
 
-Associate `<label for="read"><Text>Allow access</Text></label>` with a control carrying `id="read"`. IDs must be unique across mounted nodes. Use `:for` and `:id` for string bindings. Labels stay outside the Tab order. Pressing focuses the target and releasing inside activates it. Give the target its own accessible name.
+Associate `<label for="read"><text>Allow access</text></label>` with a control carrying `id="read"`. IDs must be unique across mounted nodes. Use `:for` and `:id` for string bindings. Labels stay outside the Tab order. Pressing focuses the target and releasing inside activates it. Give the target its own accessible name.
 
 Clickable labelled divs support button, combobox, option, tab, checkbox, radio and switch roles. Bind checkbox, radio and switch state to boolean `aria-checked`. A checkbox also accepts `mixed`. Space activates on release. Enter has no effect on these three roles.
 

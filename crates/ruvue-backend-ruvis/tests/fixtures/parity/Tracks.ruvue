@@ -1,5 +1,5 @@
 <template>
-  <Window width="480px" height="360px" class="page">
+  <window width="480px" height="360px" class="page">
     <div class="grid" aria-label="Grid">
       <div class="head" aria-label="Header" />
       <div class="main" aria-label="Main" />
@@ -7,7 +7,7 @@
     </div>
     <div class="box" aria-label="Box"><div class="fill" aria-label="Fill" /></div>
     <div class="scroll" aria-label="Scroll"><div class="fill" aria-label="Viewport" /></div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .page { display: flex; flex-direction: column; align-items: start; }

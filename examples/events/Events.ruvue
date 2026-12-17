@@ -14,15 +14,15 @@ function save(label: string, quantity: number) {
 }
 </script>
 <template>
-  <Window title="Print preset" width="520px" height="410px" class="app">
+  <window title="Print preset" width="520px" height="410px" class="app">
     <div class="page">
-      <Text class="title">Print preset</Text>
+      <text class="title">Print preset</text>
       <Draft @confirmed="show" @submitted="save"/>
-      <Text>{{ preview }}</Text>
-      <Text>{{ name }}</Text>
-      <div class="row"><Text>Copies</Text><Text>{{ amount }}</Text><Text>Submissions</Text><Text>{{ total }}</Text></div>
+      <text>{{ preview }}</text>
+      <text>{{ name }}</text>
+      <div class="row"><text>Copies</text><text>{{ amount }}</text><text>Submissions</text><text>{{ total }}</text></div>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }

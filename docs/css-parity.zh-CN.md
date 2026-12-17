@@ -9,7 +9,7 @@ python -m pip install playwright==1.66.0 Pillow==12.2.0
 python tools/css-parity.py --cli ruvue --channel chrome
 ```
 
-Microsoft Edge 使用 `--channel msedge`。Playwright Chromium 需先运行 `python -m playwright install chromium`，再使用 `--channel chromium`。浏览器仅载入内联测试内容。[测试脚本](../tools/css-parity.py) 在两端渲染同一份 [Boxes.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Boxes.ruvue)。浏览器使用相同的元素树和局部样式，将 Window 映射为占满视口的 main，清除 body 外边距并启用 border-box。两端使用相同方向、主题和视口。覆盖显式 Flex 和 Grid 布局、内边距、边框、rem、calc、样式变量、媒体查询和纯色。下方另列控件和文字对照。
+Microsoft Edge 使用 `--channel msedge`。Playwright Chromium 需先运行 `python -m playwright install chromium`，再使用 `--channel chromium`。浏览器仅载入内联测试内容。[测试脚本](../tools/css-parity.py) 在两端渲染同一份 [Boxes.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Boxes.ruvue)。浏览器使用相同的元素树和局部样式，将 `window` 映射为占满视口的 main，清除 body 外边距并启用 border-box。两端使用相同方向、主题和视口。覆盖显式 Flex 和 Grid 布局、内边距、边框、rem、calc、样式变量、媒体查询和纯色。下方另列控件和文字对照。
 
 通过 PowerShell 7 运行 `pwsh -File tools/verify.ps1 -WebParity` 可一并运行工作区检查、原生 CLI 集成测试和 Web 对照。测试需要 QuickJS、V8 和可用的桌面环境。
 

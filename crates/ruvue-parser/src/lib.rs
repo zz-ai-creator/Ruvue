@@ -172,7 +172,7 @@ fn rejects_invalid_blocks() {
 #[test]
 fn nested_templates_keep_borrowed_ranges() {
     let body =
-        r#"<Card><!-- </template> --><template #icon><Text title=">">OK</Text></template></Card>"#;
+        r#"<Card><!-- </template> --><template #icon><text title=">">OK</text></template></Card>"#;
     let source = format!("<template>{body}</template><style scoped></style>");
     assert_eq!(parse(&source).unwrap().template.body, body);
     assert!(parse("<template><template #icon></template>").is_err());

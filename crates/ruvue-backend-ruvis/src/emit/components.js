@@ -151,8 +151,14 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                 return instance.cells[field] = Object.freeze({
                     get value() {
                         if (running) throw Error("Computed cycle at " + field);
+                        const memo = instance.projection;
+                        if (memo && field in memo) return memo[field];
                         running = true;
-                        try { return checked(site.types[field], fn()); }
+                        try {
+                            const value = checked(site.types[field], fn());
+                            if (memo && typeof value !== "object") memo[field] = value;
+                            return value;
+                        }
                         finally { running = false; }
                     }
                 });
@@ -223,6 +229,14 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
     }
     let stats;
     function project(inst, derivedOnly = false, previous) {
+        // Multiple row outputs can depend on the same computed scalar.
+        // Never share this cache with another row, handler or projection.
+        if (!inst.row) return projectFields(inst, derivedOnly, previous);
+        inst.projection = Object.create(null);
+        try { projectFields(inst, derivedOnly, previous); }
+        finally { inst.projection = undefined; }
+    }
+    function projectFields(inst, derivedOnly, previous) {
         const { site, row } = inst;
         for (const {field, path, sources} of site.outputs) {
             if (derivedOnly && !site.derived.includes(field)) continue;

@@ -4,16 +4,16 @@ const name = ref('Hello Ruvue')
 const save = ref(false)
 </script>
 <template>
-  <Window title="Component imports" width="520px" height="350px" class="app">
+  <window title="Component imports" width="520px" height="350px" class="app">
     <div class="page">
-      <Text class="title">Component imports</Text>
+      <text class="title">Component imports</text>
       <Panel>
-        <Text>Project name</Text>
+        <text>Project name</text>
         <input class="field" v-model="name" aria-label="Project name"/>
-        <switch v-model="save" aria-label="Autosave" class="action" :class="{ on: save }"><Text>Autosave</Text></switch>
+        <switch v-model="save" aria-label="Autosave" class="action" :class="{ on: save }"><text>Autosave</text></switch>
       </Panel>
     </div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }

@@ -133,6 +133,30 @@ pub fn reactive(e: Box<dyn ScriptEngine>) {
     assert!(err.to_string().contains("int32"), "{err:?}");
     assert_eq!(session.dispatch("update", &[]), Err(Error::Closed));
 }
+pub fn lazy_batch(e: Box<dyn ScriptEngine>) {
+    let source = r#"
+        const refs=Array.from({length:130},(_,i)=>i%3===0 ? undefined : __rvRef(i));
+        function update(){refs.forEach((r,i)=>{if(r) r.value=i})}
+        function mount(){refs[0]=__rvRef(0);refs[0].value=42}
+    "#;
+    let (mut session, _) =
+        Session::mount(e, source, &[Kind::Int; 130], |_| panic!("blind write")).unwrap();
+    let patch = session.dispatch("update", &[]).unwrap();
+    assert_eq!(patch.mode, Mode::Batch);
+    assert_eq!(patch.packets, 2);
+    assert_eq!(
+        patch.entries,
+        (0..130)
+            .filter(|i| i % 3 != 0)
+            .map(|i| (i as usize, i.encode()))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        session.dispatch("mount", &[]).unwrap().entries,
+        [(0, 42.encode())]
+    );
+}
+
 pub fn scalars(e: Box<dyn ScriptEngine>) {
     let source = r#"const values=Array.from({length:4},(_,i)=>__rvRef(i));
     function set(){values[1].value=true;values[2].value=1.25;values[3].value="hello 🌐"}
@@ -439,13 +463,15 @@ fn projection_contract(engine: &mut dyn ScriptEngine) {
         r#"
         const input = Array.from({length:100}, (_,i) => ({id:String(i), title:"a"}));
         const model = {items:{value:input}, output:{}};
+        let reads = 0;
         const site = {
             id:1, list:"output", key:"id", generation:".version", conditions:[],
-            args:{label:{path:".title"}}, types:{label:"string", text:"string"},
+            args:{label:{path:".title"}}, types:{label:"string", text:"string", normalized:"string"},
             fields:{text:".text"}, derived:["text"], propDependencies:{text:["label"]},
             setup(api) {
                 const label = api.input("label");
-                api.computed("text", () => label.value);
+                const normalized = api.computed("normalized", () => { reads++; return label.value; });
+                api.computed("text", () => normalized.value && normalized.value);
                 return {};
             }
         };
@@ -453,6 +479,8 @@ fn projection_contract(engine: &mut dyn ScriptEngine) {
         function check(n) {
             const stats = globalThis.__rvBindingStats = {evaluated:0, reused:0};
             __rvDerive();
+            if (reads !== n) throw Error("Expected one calculation per changed row");
+            reads = 0;
             if (stats.evaluated !== n || stats.reused !== input.length - n)
                 throw Error("Incorrect projection counts " + JSON.stringify(stats));
             if (!model.output.value.every((r,i) => r.id === input[i].id && r.text === input[i].title))

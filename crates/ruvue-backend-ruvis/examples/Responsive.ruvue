@@ -4,7 +4,7 @@ const status = ref("Ready")
 function front() { raised.value = !raised.value; status.value = "Front" }
 </script>
 <template>
-  <Window title="Responsive" width="640px" height="360px" class="page">
+  <window title="Responsive" width="640px" height="360px" class="page">
     <div class="meter" aria-label="Meter" />
     <div class="row">
       <div class="item" aria-label="First" />
@@ -15,8 +15,8 @@ function front() { raised.value = !raised.value; status.value = "Front" }
       <div class="front" :class="{ raised: raised }" @click="front" aria-label="Card" />
       <div class="back" @click="status = 'Back'" aria-label="Backdrop" />
     </div>
-    <Text>{{ status }}</Text>
-  </Window>
+    <text>{{ status }}</text>
+  </window>
 </template>
 <style scoped>
 .page {

@@ -1,5 +1,5 @@
 <template>
-  <Window class="page" width="320px" height="360px">
+  <window class="page" width="320px" height="360px">
     <div class="block">
       <div class="left" />
       <div class="right" />
@@ -11,7 +11,7 @@
     <div class="row greedy"><div class="item" /><div class="item" /><div class="item" /><div class="item" /></div>
     <div class="row balanced"><div class="item" /><div class="item" /><div class="item" /><div class="item" /></div>
     <div class="row reverse"><div class="item" /><div class="item" /><div class="item" /><div class="item" /></div>
-  </Window>
+  </window>
 </template>
 <style scoped>
 .page { display: flex; flex-direction: column; align-items: start; }

@@ -10,6 +10,7 @@ fn adapter() {
 #[test]
 fn isolation_and_jobs() {
     shared::reactive(Box::new(V8::new().unwrap()));
+    shared::lazy_batch(Box::new(V8::new().unwrap()));
     shared::scalars(Box::new(V8::new().unwrap()));
     assert_eq!(V8::new().unwrap().get("turns").unwrap(), Value::Undefined);
 }

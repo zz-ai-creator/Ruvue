@@ -4,14 +4,14 @@ use std::{fs, process::Command};
 fn errors_retain_child_source_locations() {
     let dir = std::env::temp_dir().join(format!("ruvue-child-errors-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
-    fs::write(dir.join("App.ruvue"), "<script setup>import Child from './Child.vue'</script><template><Window><Child/></Window></template>").unwrap();
+    fs::write(dir.join("App.ruvue"), "<script setup>import Child from './Child.vue'</script><template><window><Child/></window></template>").unwrap();
     for child in [
         "<template>\n<Unknown/>\n</template>",
-        "<template>\n<Text>Bad</Text>\n</template>\n<style scoped>\n.unused { bad-property: value; }\n</style>",
+        "<template>\n<text>Bad</text>\n</template>\n<style scoped>\n.unused { bad-property: value; }\n</style>",
     ] {
         fs::write(
             dir.join("Child.vue"),
-            child.replace("<Text>", "<Text class='unused'>"),
+            child.replace("<text>", "<text class='unused'>"),
         )
         .unwrap();
         let result = Command::new(env!("CARGO_BIN_EXE_ruvue"))

@@ -23,7 +23,7 @@ const active=defineModel<boolean>('active')
 const emit=defineEmits<{ done: [string, int] }>()
 function toggle(){ active.value=!active.value }
 </script>
-<template><Column class="panel"><slot/><Toggle v-model="active" @click="toggle"/><Text v-if="active">{{ label }}</Text></Column></template>
+<template><Column class="panel"><slot/><Toggle v-model="active" @click="toggle"/><text v-if="active">{{ label }}</text></Column></template>
 <style scoped>.panel{display:flex;gap:4px 8px;padding:1px 2px; color:var(--accent);}</style>"#;
     let ir = compile(src, Path::new(".")).unwrap();
     assert!(ir.interface.slot);
@@ -92,6 +92,6 @@ fn examples_without_backend() {
             path.parent().unwrap(),
         )
         .unwrap();
-        assert_eq!(ui.root.tag, "Window");
+        assert_eq!(ui.root.tag, "window");
     }
 }

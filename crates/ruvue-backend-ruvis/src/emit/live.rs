@@ -111,6 +111,26 @@ fn read_with(
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
     let mut c = ruvue_compiler::compile(&src, path.parent().unwrap_or(Path::new(".")))
         .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+    for node in c.root.descendants() {
+        if matches!(node.tag.as_str(), "Window" | "Text")
+            && !c
+                .setup
+                .component_imports
+                .iter()
+                .any(|site| site.alias.as_deref() == Some(node.tag.as_str()))
+        {
+            return Err(Diagnostic::new(
+                path,
+                &src,
+                node.byte,
+                format!(
+                    "Import the component <{}> or use the built-in <{}>",
+                    node.tag,
+                    node.tag.to_ascii_lowercase()
+                ),
+            ));
+        }
+    }
     if let Some(resolve) = resolver {
         for site in &mut c.setup.component_imports {
             let resolved =
@@ -488,7 +508,7 @@ impl Pass<'_> {
                         {
                             return Err(bad());
                         }
-                        if key == "background" && n.tag == "Text" {
+                        if key == "background" && n.tag == "text" {
                             return Err(error(a.byte, "Use background on a panel".into()));
                         }
                         link.inline.push((key.into(), binding(value, a.byte)?));
@@ -674,7 +694,7 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate click listener".into()));
                     }
                 }
-                Role::Binding if n.tag == "Text" && a.name == "text" => {
+                Role::Binding if n.tag == "text" && a.name == "text" => {
                     link.text = Some(binding(&a.value, a.byte)?);
                     let mut a = a;
                     a.role = Role::Literal;
@@ -1195,6 +1215,10 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
     writeln!(out, "const SWITCH_COUNT:usize={};", ui.switches.len()).unwrap();
     writeln!(out, "const BREAKPOINTS:&[u32]=&{:?};", ui.breakpoints).unwrap();
     out.push_str("fn templates()->&'static [Template]{static DATA:&[Template]=&[\n");
+    // Inherited selectors and tokens can differ even when the generated
+    // drawing operations are identical. Keep all variant IDs for descendants.
+    let mut factories = BTreeMap::<String, usize>::new();
+    let mut effect_factories = BTreeMap::<String, usize>::new();
     for (node, link) in ui.nodes.iter().zip(links) {
         let switch = ui
             .controls
@@ -1307,11 +1331,13 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             .map(|s| s.local_color)
             .collect::<Vec<_>>();
         writeln!(out, "local_colors:&{local_colors:?},").unwrap();
-        out.push_str("effects:|id|match id{");
-        for (i, s) in node.live_styles.iter().enumerate() {
-            writeln!(out, "{i}=>{},", s.effects()).unwrap();
+        out.push_str("effects:|id|{static FX:&[fn()->Effects]=&[");
+        for s in &node.live_styles {
+            let next = effect_factories.len();
+            let id = effect_factories.entry(s.effects()).or_insert(next);
+            write!(out, "effect_{id},").unwrap();
         }
-        out.push_str("_=>unreachable!()},");
+        out.push_str("];FX[id]()},");
         let times = node
             .live_styles
             .iter()
@@ -1345,12 +1371,27 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
                     "{{static IMAGE:std::sync::OnceLock<ui::Image>=std::sync::OnceLock::new(); Visual::Picture(IMAGE.get_or_init(||ui::Image::svg({data:?}.as_bytes()).expect(\"validated vector\")).clone())}}"
                 );
             }
-            let extra = style.extra(node.primitive == "Text");
-            writeln!(out, "|_vp|({layout},{visual},{extra}),").unwrap();
+            let extra = style.extra(node.primitive == "text");
+            let next = factories.len();
+            let id = factories
+                .entry(format!("({layout},{visual},{extra})"))
+                .or_insert(next);
+            write!(out, "style_{id},").unwrap();
         }
         out.push_str("];STYLES[variant](vp)}},\n");
     }
-    out.push_str("]; DATA}\n");
+    out.push_str("];\n");
+    for (body, id) in factories {
+        writeln!(
+            out,
+            "fn style_{id}(_vp:[f32;2])->(Style,Visual,Extras){{{body}}}"
+        )
+        .unwrap();
+    }
+    for (body, id) in effect_factories {
+        writeln!(out, "fn effect_{id}()->Effects{{{body}}}").unwrap();
+    }
+    out.push_str("DATA}\n");
     out
 }
 

@@ -14,4 +14,4 @@ if (choice.register) {
   })
 }
 </script>
-<template><div @click="choose"><Text :text="label"/></div></template>
+<template><div @click="choose"><text :text="label"/></div></template>

@@ -191,7 +191,12 @@ impl Scope<'_> {
     fn imports(&self, resolved: bool) -> ResultAt<Map<PathBuf>> {
         let mut imports = Map::new();
         for site in &self.setup.component_imports {
-            let bad = || self.err(site.byte, "Expected a unique relative component import");
+            let bad = || {
+                self.err(
+                    site.byte,
+                    "Expected a unique component name and a relative file or named package import",
+                )
+            };
             let alias = site
                 .alias
                 .clone()
@@ -445,10 +450,7 @@ impl Graph {
             _ => {}
         }
         let imported = imports.get(&n.tag);
-        if imported.is_none()
-            && n.tag.starts_with(char::is_uppercase)
-            && !matches!(n.tag.as_str(), "Window" | "Text" | "Timer")
-        {
+        if imported.is_none() && n.tag.starts_with(char::is_uppercase) && n.tag != "Timer" {
             return Err(scope.err(
                 n.byte,
                 format!("Unavailable Ruvis primitive or component {}", n.tag),
@@ -581,12 +583,35 @@ impl Graph {
         for mut child in std::mem::take(&mut n.children) {
             if child.tag == "slot" && scope.id != 0 {
                 let key = child.attribute("name").unwrap_or("default");
-                if let Some(content) = scope.slots.remove(key) {
-                    children.extend(content)
+                let content = if let Some(content) = scope.slots.remove(key) {
+                    content
                 } else {
-                    for mut fallback in child.children {
-                        self.walk(scope, imports, &mut fallback, &next)?;
-                        children.push(fallback)
+                    for fallback in &mut child.children {
+                        self.walk(scope, imports, fallback, &next)?;
+                    }
+                    child.children
+                };
+                for item in content {
+                    // Materialize text only at its final layout outlet. Forwarding
+                    // components and native text outlets preserve the original node.
+                    if n.tag == "div" && item.content.is_some() {
+                        if matches!(&item.content, Some(Content::Literal(s)) if s.trim().is_empty())
+                        {
+                            continue;
+                        }
+                        children.push(UiNode {
+                            flow: Flow::Always,
+                            tag: "text".into(),
+                            byte: item.byte,
+                            attributes: Vec::new(),
+                            conditional: item.conditional,
+                            root: false,
+                            raw_text: None,
+                            content: None,
+                            children: vec![item],
+                        });
+                    } else {
+                        children.push(item);
                     }
                 }
             } else {

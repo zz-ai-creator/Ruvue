@@ -72,7 +72,7 @@ def reference(page, path):
 
 def web(browser, source, width, scale, theme, path):
     template = ET.fromstring("<root>" + source.replace("<style scoped>", "<style>") + "</root>")
-    window = template.find("template/Window")
+    window = template.find("template/window")
     window.tag = "main"
     css = template.find("style").text
     markup = ET.tostring(window, encoding="unicode", method="html")
@@ -387,9 +387,9 @@ def inline_deltas(web, nodes):
 def inline_widths(browser, cli, scale, entry, source):
     source = source.replace("<style scoped>", "<style>")
     doc = ET.fromstring("<root>" + source + "</root>")
-    window = doc.find("template/Window")
+    window = doc.find("template/window")
     viewport = {key: int(window.get(key).removesuffix("px")) for key in ("width", "height")}
-    for text in window.iter("Text"):
+    for text in window.iter("text"):
         text.tag = "span"
     markup = ET.tostring(window.find("div"), encoding="unicode", method="html")
     page = browser.new_page(viewport=viewport, device_scale_factor=scale)
@@ -417,7 +417,7 @@ def inline_widths(browser, cli, scale, entry, source):
 def baseline(browser, cli, scale):
     entry = SOURCE.with_name("Baseline.ruvue")
     doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
-    window = doc.find("template/Window")
+    window = doc.find("template/window")
     window.tag = "main"
     for text in window:
         text.tag = "span"
@@ -446,7 +446,7 @@ def baseline(browser, cli, scale):
 def edges(browser, cli, scale):
     entry = SOURCE.with_name("Edges.ruvue")
     doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
-    window = doc.find("template/Window")
+    window = doc.find("template/window")
     window.tag = "main"
     markup = ET.tostring(window, encoding="unicode", method="html")
     page = browser.new_page(viewport={"width": 240, "height": 120}, device_scale_factor=scale)

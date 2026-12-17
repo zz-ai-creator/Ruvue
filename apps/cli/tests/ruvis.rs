@@ -54,11 +54,11 @@ fn ruvis_selection_diagnostics_and_template() {
     cli(&dir, &["check", "--engine", "native"], false);
     fs::write(
         dir.join("src/App.ruvue"),
-        "<template><Window>\n<Bad/></Window></template>",
+        "<template><window>\n<Bad/></window></template>",
     )
     .unwrap();
     assert_eq!(cli(&dir, &["check"], false)["diagnostics"][0]["line"], 2);
-    fs::write(dir.join("src/App.ruvue"), "<template><Window/></template>").unwrap();
+    fs::write(dir.join("src/App.ruvue"), "<template><window/></template>").unwrap();
     assert_eq!(cli(&dir, &["ir"], true)["engine"], "native");
     cli(&dir, &["check", "--backend", "bad"], false);
     fs::remove_dir_all(dir).unwrap();
@@ -430,8 +430,43 @@ fn wrapping_text_uses_the_full_block_width_beside_a_float() {
             true,
         );
         let text = &tree["elements"][2];
-        assert_eq!(text["type"], "Text");
+        assert_eq!(text["type"], "text");
         assert_eq!(text["bounds"]["x"], 0.0);
         assert_eq!(text["bounds"]["width"], 200.0);
     }
+}
+
+#[test]
+#[ignore = "Builds and runs a generated Ruvis application"]
+fn a_heading_does_not_hide_an_action_with_the_same_label() {
+    let dir = std::env::temp_dir().join(format!(
+        "ruvue-action-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    fs::write(
+        dir.join("App.ruvue"),
+        r#"<script setup>
+const count = ref(0)
+function open(){ count.value++ }
+</script>
+<template><window><div class="page">
+<div accessible-label="Fields" @click="open"><text>Fields</text></div>
+<text>Fields</text>
+<text>{{ count }}</text>
+</div></window></template>
+<style scoped>.page { flex-direction: column; gap: 8px; }</style>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("test.json"),
+        r#"[{"click":"Fields"},{"assertVisible":"1"}]"#,
+    )
+    .unwrap();
+    cli(&dir, &["test", "--scenario", "test.json"], true);
+    fs::remove_dir_all(dir).unwrap();
 }
