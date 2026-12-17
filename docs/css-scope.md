@@ -30,6 +30,10 @@ The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) uses Ruvis `n
 - `box-sizing` defaults to Taffy’s `border-box` and accepts `content-box`. Use one to four pixel values for `border-width` or set individual side widths. All sides share a color. Supported containment values are `none`, `layout`, `paint` and `content` (layout plus paint). Size containment is unavailable.
 - `overflow` accepts one value or an x/y pair with `overflow-x` and `overflow-y` overrides. Visible, hidden and clip disable scrolling. Ruvis ancestor clipping still applies. Auto and scroll enable each axis independently and both use Taffy Scroll reservation. `scrollbar-width` only reserves space. Auto and none reserve zero, thin reserves 8px and CSS Lite also accepts nonnegative pixel lengths. This does not draw indicators.
 - The native [Tracks.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.ruvue) test checks a spanning area, named lines, implicit tracks, asymmetric borders and two-axis gutter geometry.
+- In block layout, `float` accepts none, left and right. `clear` also accepts both. Inline text flow around floats is unavailable.
+- Ordinary `text-align: left | center | right` only aligns text and clears inherited block alignment. The `-webkit-left`, `-webkit-center` and `-webkit-right` values and their `-moz-` equivalents also enable legacy block alignment. Use `auto` to restore defaults.
+- Combine `flex-wrap: balance` with wrap or wrap-reverse in either order. `flex-line-count` accepts integers from 1 through 65535 and defaults to 1. Balanced layouts use the count as a requested minimum. Multi-line layouts divide definite cross-axis measurement space across the requested lines. Ordinary wrap does not force line breaks and nowrap ignores the count.
+- [Flow.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Flow.ruvue) checks floats, clearance, block alignment and four equal items laid out as 3+1, balanced 2+2 and reversed 2+2.
 
 ### Dynamic classes and inline style
 

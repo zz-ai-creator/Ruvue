@@ -165,6 +165,9 @@ impl Style {
             style.families.clone_from(&p.families);
             style.line = p.line;
             style.align.clone_from(&p.align);
+            if let Some(legacy) = p.layout.get("text_align") {
+                style.layout.insert("text_align".into(), legacy.clone());
+            }
             style.wrap = p.wrap;
             style.scheme.clone_from(&p.scheme);
             style.weight = p.weight;
@@ -674,16 +677,50 @@ impl Style {
                 self.line = Some(px(v).filter(|v| *v > 0.)?);
                 return Some(());
             }
+            "float" => format!(
+                "ui::taffy::Float::{}",
+                match v {
+                    "left" => "Left",
+                    "right" => "Right",
+                    "none" => "None",
+                    _ => return None,
+                }
+            ),
+            "clear" => format!(
+                "ui::taffy::Clear::{}",
+                match v {
+                    "left" => "Left",
+                    "right" => "Right",
+                    "both" => "Both",
+                    "none" => "None",
+                    _ => return None,
+                }
+            ),
+            "flex-line-count" if panel => {
+                let mut input = cssparser::Parser::new(v);
+                let n = u16::try_from(input.expect_integer().ok()?).ok()?;
+                input.expect_exhausted().ok()?;
+                (n > 0).then(|| n.to_string())?
+            }
             "text-align" => {
-                self.align = Some(
-                    match v {
-                        "left" => "Left",
-                        "center" => "Center",
-                        "right" => "Right",
-                        _ => return None,
-                    }
-                    .into(),
-                );
+                // Ordinary alignment affects glyphs only. Taffy's legacy values also move block children.
+                let (align, legacy) = match v {
+                    "auto" => (None, None),
+                    "left" => (Some("Left"), None),
+                    "center" => (Some("Center"), None),
+                    "right" => (Some("Right"), None),
+                    "-webkit-left" | "-moz-left" => (Some("Left"), Some("LegacyLeft")),
+                    "-webkit-right" | "-moz-right" => (Some("Right"), Some("LegacyRight")),
+                    "-webkit-center" | "-moz-center" => (Some("Center"), Some("LegacyCenter")),
+                    _ => return None,
+                };
+                self.align = align.map(str::to_owned);
+                if let Some(kind) = legacy {
+                    self.layout
+                        .insert("text_align".into(), format!("ui::taffy::TextAlign::{kind}"));
+                } else {
+                    self.layout.remove("text_align");
+                }
                 return Some(());
             }
             "white-space" => {
@@ -741,6 +778,8 @@ impl Style {
                     "wrap" => "Wrap",
                     "nowrap" => "NoWrap",
                     "wrap-reverse" => "WrapReverse",
+                    "balance" | "wrap balance" | "balance wrap" => "Balance",
+                    "wrap-reverse balance" | "balance wrap-reverse" => "BalanceReverse",
                     _ => return None,
                 }
             ),

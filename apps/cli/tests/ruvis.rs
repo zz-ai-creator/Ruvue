@@ -373,3 +373,32 @@ fn taffy_layout_geometry() {
         }
     }
 }
+
+#[test]
+#[ignore = "Builds and runs a generated Ruvis application"]
+fn float_clear_legacy_alignment_and_balanced_lines() {
+    let source = "crates/ruvue-backend-ruvis/tests/fixtures/parity/Flow.ruvue";
+    let tree = cli(&root(), &["tree", source, "--backend", "ruvis"], true);
+    let nodes = tree["elements"].as_array().unwrap();
+    let position = |index: usize| {
+        let b = &nodes[index]["bounds"];
+        [b["x"].as_f64().unwrap(), b["y"].as_f64().unwrap()]
+    };
+    assert_eq!([2, 3, 4].map(position), [[0., 0.], [140., 0.], [0., 30.]]);
+    assert_eq!(
+        [6, 8, 10].map(position),
+        [[0., 50.], [80., 100.], [160., 150.]]
+    );
+    assert_eq!(
+        [12, 13, 14, 15].map(position),
+        [[0., 200.], [50., 200.], [100., 200.], [0., 210.]]
+    );
+    assert_eq!(
+        [17, 18, 19, 20].map(position),
+        [[0., 240.], [50., 240.], [0., 250.], [50., 250.]]
+    );
+    assert_eq!(
+        [22, 23, 24, 25].map(position),
+        [[0., 290.], [50., 290.], [0., 280.], [50., 280.]]
+    );
+}

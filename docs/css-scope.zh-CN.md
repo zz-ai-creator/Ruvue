@@ -30,6 +30,10 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - `box-sizing` 默认使用 Taffy 的 `border-box`，可显式切换到 `content-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，颜色共用。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
 - `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，祖先裁剪仍受 Ruvis 限制。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
 - [Tracks.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.ruvue) 的原生几何测试覆盖跨列区域、命名线、隐式轨道、非对称边框与双轴预留。
+- 块布局的 `float` 支持 none、left、right，`clear` 另支持 both。不提供行内文字绕排。
+- 普通 `text-align: left | center | right` 仅对齐文字并取消继承的块对齐。`-webkit-left`、`-webkit-center`、`-webkit-right` 及对应的 `-moz-` 值还启用传统块对齐。`auto` 恢复默认。
+- `flex-wrap: balance` 可与 wrap 或 wrap-reverse 组合，顺序不限。`flex-line-count` 接受 1 至 65535 的整数，默认 1。平衡布局将其作为最少行数请求。多行布局按此分摊确定的交叉轴测量空间，普通 wrap 不强制分行，nowrap 忽略它。
+- [Flow.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Flow.ruvue) 验证浮动、清除浮动、块对齐，以及四个等宽子项的 3+1、2+2 和反向 2+2 排列。
 
 ### 动态类与内联样式
 
