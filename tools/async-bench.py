@@ -36,7 +36,7 @@ function toggle(){
     if(d>0){const end=Date.now()+d;while(Date.now()<end){}}
     changes.value++;
 }
-'''+js[js.index(';if(typeof'):]
+'''+js[js.index('if(typeof ', js.index('const history')):]
     (probe/'Logic.js').write_text(js)
     cache=root/'target/ruvue/cargo' if e=='quickjs' else Path(os.environ['LOCALAPPDATA'])/'Ruvue/v8-cargo'
     sp.run(['cargo','build','--locked','--manifest-path',probe/'Cargo.toml','--target-dir',cache],check=True)

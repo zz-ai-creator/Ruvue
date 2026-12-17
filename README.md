@@ -6,7 +6,7 @@ English · [Chinese (Simplified)](README.zh-CN.md)
 
 [CLI workflow](docs/cli.md) · [Native UI contracts and Recorder example](docs/native-ui.md)
 
-Ruvue compiles Vue-style components and CSS Lite into native Slint applications. The Rust toolchain handles templates, component interfaces and a [restricted reactive language](docs/reactivity.md). The current native build needs no JavaScript engine.
+Ruvue compiles Vue-style components and CSS Lite into native Slint applications.
 
 ## Run a window
 
@@ -31,7 +31,7 @@ Slint built-ins and standard widgets are available by default. [Register optiona
 - [Slint capability matrix](docs/specification/slint-capabilities.md) · [Slint probes](docs/specification/slint-probes.md)
 - [Static contract](docs/static-v1.md) · [Verification](docs/workspace.md)
 
-Static contract [1.0](docs/static-v1.md) is frozen. Native builds are the default. Select the [M4 QuickJS host](docs/m4.md) with `--engine quickjs` or `runtime.engine` for dynamic logic.
+The [M7 execution model](docs/m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host.
 
 ## Current parser API
 

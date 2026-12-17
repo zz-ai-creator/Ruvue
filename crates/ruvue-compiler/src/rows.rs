@@ -1,14 +1,6 @@
 //! Fixed-schema literal models lowered to anonymous Slint structs.
 use super::{Error, Module, Props, Result, expression::Expr, modules::ident};
 
-pub fn body(rest: &str, at: usize) -> Result<(&str, &str)> {
-    let body = parts(rest, '}').next().unwrap_or_default();
-    let tail = rest
-        .get(body.len() + 1..)
-        .ok_or_else(|| Error::new(at, "Unclosed function body"))?;
-    Ok((body, tail))
-}
-
 /// Split only at top level. The static grammar rejects escaped string literals.
 pub fn parts(s: &str, delimiter: char) -> impl Iterator<Item = &str> {
     let mut quote = None;

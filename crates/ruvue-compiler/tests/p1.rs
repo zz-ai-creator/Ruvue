@@ -20,8 +20,6 @@ fn nested_slots_aliases_and_models() {
         source.replace("user.name", "user.unknown"),
         source.replace("online: false", "online: 1"),
         source.replace("online: false", "name: 'duplicate'"),
-        source.replace("users.value = []", "users.value = [{ other: 1 }]"),
-        source.replace("users.value = []", "users.value[0].name = 'a'"),
         source.replace(">People</Text>", ">{{ user.name }}</Text>"),
     ] {
         assert!(

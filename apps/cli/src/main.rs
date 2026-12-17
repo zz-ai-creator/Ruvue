@@ -59,9 +59,8 @@ fn execute(o: &Options) -> Result<Value> {
             _ => Err("Pass an entry file or create ruvue.json".into()),
         };
     }
-    let mut src =
-        fs::read_to_string(&o.entry).map_err(|e| format!("{}: {e}", o.entry.display()))?;
-    let logic = dynamic::split(&mut src, o)?;
+    let src = fs::read_to_string(&o.entry).map_err(|e| format!("{}: {e}", o.entry.display()))?;
+
     let preview = matches!(cmd, "tree" | "render" | "test").then(|| ruvue_compiler::Preview {
         resize_width: o.preview["width"].is_number(),
         resize_height: o.preview["height"].is_number(),
@@ -81,13 +80,16 @@ fn execute(o: &Options) -> Result<Value> {
             return Err(e.render(&o.entry, &src).into());
         }
     };
-    let js = logic.as_ref().map(|l| l.wrap(&g)).transpose()?;
+    let js = g.javascript.as_deref();
+    if js.is_some() && o.engine == "native" {
+        return Err("Script setup requires QuickJS or V8. Remove --engine native.".into());
+    }
     let engine = if js.is_some() {
         o.engine.as_str()
     } else {
         "native"
     };
-    if let Some(l) = &logic {
+    if let Some(code) = js {
         for (name, policy) in &o.policies {
             let types = g
                 .events
@@ -103,9 +105,9 @@ fn execute(o: &Options) -> Result<Value> {
                 }
             }
         }
-        context["script"] = json!({"file":l.path,"models":g.models,"events":g.events,"dispatch":"worker","policies":o.policies});
+        context["script"] = json!({"file":o.entry,"models":g.models,"events":g.events,"dispatch":"worker","policies":o.policies});
         if matches!(cmd, "check" | "build" | "run" | "tree" | "render" | "test") {
-            l.check(js.as_ref().unwrap(), engine)?;
+            dynamic::check(&o.entry, code, engine)?;
         }
     }
     context["effectiveEngine"] = engine.into();
@@ -133,8 +135,8 @@ fn execute(o: &Options) -> Result<Value> {
                     )
                     .collect::<std::collections::BTreeSet<_>>()
             );
-            if let Some(l) = &logic {
-                context["files"].as_array_mut().unwrap().push(json!(l.path));
+            for path in &g.scripts {
+                context["files"].as_array_mut().unwrap().push(json!(path));
             }
             return Ok(context);
         }
@@ -163,7 +165,7 @@ fn execute(o: &Options) -> Result<Value> {
             Value::Null
         });
     }
-    let (binary, cached) = builder::build(o, &g, js.as_deref())?;
+    let (binary, cached) = builder::build(o, &g, js)?;
     if matches!(cmd, "test" | "render" | "tree") {
         let result = Command::new(&binary).arg(o.preview.to_string()).output()?;
         if !result.status.success() {

@@ -28,9 +28,26 @@ fn contract_matrix() {
         for id in case["ids"].as_array().unwrap() {
             assert!(ids.insert(id.as_u64().unwrap()));
         }
+        if label == "[45]" {
+            for input in [&source, &negative] {
+                let err = compile_mapped(input, &reg, path).err().unwrap();
+                assert!(err.message.contains("synchronous return"));
+            }
+            continue;
+        }
         let generated =
             compile_mapped(&source, &reg, path).unwrap_or_else(|e| panic!("{label}: {e:?}"));
-        if !generated.slint.contains(field("emit")) {
+        let fragment = match label.as_str() {
+            "[15,17]" => Some("username.value = "),
+            "[40,43]" => Some("username.value !=="),
+            "[41]" => Some("const value = next"),
+            "[42,47]" => Some("Math.max"),
+            _ => None,
+        };
+        if let Some(js) = fragment {
+            assert!(generated.javascript.as_ref().unwrap().contains(js));
+            assert!(!generated.slint.contains(js));
+        } else if !generated.slint.contains(field("emit")) {
             errors.push(format!("{label}: missing {}", field("emit")));
         }
         let (failed, msgs) = generated.check();
@@ -39,6 +56,14 @@ fn contract_matrix() {
         }
         if let Some(warning) = case["warning"].as_str() {
             assert!(msgs.join(" ").contains(warning));
+        }
+        if matches!(label.as_str(), "[15,17]" | "[41]" | "[42,47]") {
+            let js = compile_mapped(&negative, &reg, path)
+                .unwrap()
+                .javascript
+                .unwrap();
+            assert!(js.contains(field("to")));
+            continue;
         }
         let diagnostics = match compile_mapped(&negative, &reg, path) {
             Err(e) => vec![e.structured(path, &negative)],
@@ -54,7 +79,11 @@ fn contract_matrix() {
             d["severity"] == "error"
                 && d["line"].as_u64().is_some_and(|l| l > 0)
                 && d["column"].as_u64().is_some_and(|c| c > 0)
-                && d["message"].as_str().unwrap().contains(field("error"))
+                && d["message"].as_str().unwrap().contains(if label == "[2]" {
+                    "syntax"
+                } else {
+                    field("error")
+                })
         });
         if !found {
             errors.push(format!(
@@ -94,6 +123,6 @@ fn no_implicit_runtime() {
     }
     let src = "<script setup>const n = ref(0)</script><template><Window><Text>{{ n }}</Text></Window></template>";
     let g = compile_mapped(src, &reg, Path::new("Counter.vue")).unwrap();
-    assert!(g.slint.contains("private property <int> rv-n: 0;"));
+    assert!(g.slint.contains("in-out property <int> rv-n: 0;"));
     assert!(!g.slint.contains("import "));
 }

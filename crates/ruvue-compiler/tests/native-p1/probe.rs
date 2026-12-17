@@ -1,3 +1,10 @@
+include!(concat!(env!("RUVUE_MOUNTS"), "/Geometry.rs"));
+include!(concat!(env!("RUVUE_MOUNTS"), "/Confirm.rs"));
+include!(concat!(env!("RUVUE_MOUNTS"), "/Recorder.rs"));
+include!(concat!(env!("RUVUE_MOUNTS"), "/People.rs"));
+include!(concat!(env!("RUVUE_MOUNTS"), "/Bindings.rs"));
+include!(concat!(env!("RUVUE_MOUNTS"), "/Events.rs"));
+include!(concat!(env!("RUVUE_MOUNTS"), "/Settings.rs"));
 mod acceptance;
 use i_slint_backend_testing as testing;
 use slint::ComponentHandle;
@@ -15,6 +22,8 @@ fn main() {
     recorder();
     let app = App::new().unwrap();
     app.show().unwrap();
+    let mount = host_people::attach(&app).unwrap();
+    mount.check().unwrap();
     let query = || testing::ElementQuery::from_root(&app).match_descendants();
     let find = |s: &str| query().match_accessible_label(s).find_first();
     assert!(find("Ada").is_some() && find("Lin").is_some());
@@ -40,7 +49,7 @@ fn main() {
             values(testing::ElementQuery::from_root(&control))
         );
     };
-    app.set_users(model.clone().into());
+    app.set_rv_users(model.clone().into());
     compare();
     assert!(find("Alex").is_some());
     use slint::Model;
@@ -82,10 +91,13 @@ fn main() {
     assert_eq!(find("Search").unwrap().accessible_value().unwrap(), "界");
     key(slint::platform::Key::Tab.into());
     key(" ".into());
+    mount.check().unwrap();
     assert!(find("Kai").is_some() && find("Cam").is_none() && find("Search").is_none());
     find("Update").unwrap().invoke_accessible_default_action();
+    mount.check().unwrap();
     assert_eq!(find("Search").unwrap().accessible_value().unwrap(), "");
     find("Clear").unwrap().invoke_accessible_default_action();
+    mount.check().unwrap();
     assert!(find("Kai").is_none() && find("Online").is_none());
     let original = app.get_dark();
     assert!(!original);
@@ -93,6 +105,8 @@ fn main() {
     reference.show().unwrap();
     let g = Geometry::new().unwrap();
     g.show().unwrap();
+    let mount = host_geometry::attach(&g).unwrap();
+    mount.check().unwrap();
     let get = |label: &str| {
         testing::ElementQuery::from_root(&g)
             .match_descendants()
@@ -129,7 +143,7 @@ fn main() {
         assert_eq!(first.y > get("Third").absolute_position().y, w == 220.);
         assert!(g.get_dark());
         assert_eq!(original, app.get_dark());
-        g.set_shown(true);
+        g.set_rv_shown(true);
         reference.set_shown(true);
         let snap = g.window().take_snapshot().unwrap();
         let expected = reference.window().take_snapshot().unwrap();
@@ -139,7 +153,7 @@ fn main() {
             snap.as_bytes() == expected.as_bytes(),
             "Rendering differs from native Slint at scale {scale}"
         );
-        g.set_shown(false);
+        g.set_rv_shown(false);
         reference.set_shown(false);
         let hidden = g.window().take_snapshot().unwrap();
         assert!(hidden.as_bytes() != snap.as_bytes());
@@ -153,16 +167,23 @@ fn main() {
             .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
         g.window().dispatch_event(WindowEvent::KeyReleased { text });
     }
-    assert_eq!(g.get_count(), 1);
+    mount.check().unwrap();
+    assert_eq!(g.get_rv_count(), 1);
 }
 
 fn recorder() {
-    let advance = |ms| testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
     let rec = Recorder::new().unwrap();
     rec.show().unwrap();
+    let mount = host_recorder::attach(&rec).unwrap();
+    mount.check().unwrap();
+    let advance = |ms| {
+        mount.check().unwrap();
+        testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+        mount.check().unwrap();
+    };
     advance(1200);
-    assert_eq!(rec.get_ticks(), 0);
-    assert_eq!(rec.get_changes(), 0);
+    assert_eq!(rec.get_rv_ticks(), 0);
+    assert_eq!(rec.get_rv_changes(), 0);
     let query = |name: &str| {
         testing::ElementQuery::from_root(&rec)
             .match_descendants()
@@ -183,37 +204,37 @@ fn recorder() {
     assert_eq!(opacity(), 0.6);
     query("Start or pause").invoke_accessible_default_action();
     advance(1);
-    assert_eq!(rec.get_changes(), 1);
+    assert_eq!(rec.get_rv_changes(), 1);
     let start = opacity();
     advance(85);
     let middle = opacity();
     assert!(middle > start && middle < 1.);
-    rec.set_running(false);
+    rec.set_rv_running(false);
     advance(1);
     let _ = opacity();
     advance(40);
     assert!(opacity() < middle);
-    rec.set_running(true);
+    rec.set_rv_running(true);
     advance(1);
     let _ = opacity();
     advance(250);
-    assert_eq!(rec.get_changes(), 3);
+    assert_eq!(rec.get_rv_changes(), 3);
     assert_eq!(opacity(), 1.);
-    rec.set_running(true);
+    rec.set_rv_running(true);
     advance(760);
-    assert_eq!(rec.get_ticks(), 1);
+    assert_eq!(rec.get_rv_ticks(), 1);
     advance(1010);
-    assert_eq!(rec.get_ticks(), 2);
-    assert_eq!(rec.get_changes(), 3);
-    rec.set_running(false);
+    assert_eq!(rec.get_rv_ticks(), 2);
+    assert_eq!(rec.get_rv_changes(), 3);
+    rec.set_rv_running(false);
     advance(10);
     advance(2000);
-    assert_eq!(rec.get_ticks(), 2);
-    let changes = rec.get_changes();
-    rec.set_running(true);
-    rec.set_running(false);
+    assert_eq!(rec.get_rv_ticks(), 2);
+    let changes = rec.get_rv_changes();
+    rec.set_rv_running(true);
+    rec.set_rv_running(false);
     advance(10);
-    assert_eq!(rec.get_changes(), changes);
+    assert_eq!(rec.get_rv_changes(), changes);
     for _ in 0..2 {
         query("Details").invoke_accessible_default_action();
         advance(10);
@@ -256,21 +277,23 @@ fn recorder() {
     press(Key::Return);
     assert_eq!(popups(), 2);
     press(Key::Return);
-    assert_eq!(rec.get_ticks(), 2);
+    assert_eq!(rec.get_rv_ticks(), 2);
     press(Key::LeftArrow);
     press(Key::UpArrow);
     press(Key::Return);
-    assert_eq!(rec.get_ticks(), 0);
+    assert_eq!(rec.get_rv_ticks(), 0);
     assert_eq!(popups(), 0);
-    rec.set_running(true);
+    rec.set_rv_running(true);
     advance(1);
     let weak = rec.as_weak();
     rec.hide().unwrap();
     drop(rec);
     assert!(weak.upgrade().is_none());
-    advance(2000);
+    testing::mock_elapsed_time(std::time::Duration::from_millis(2000));
     let dlg = Confirm::new().unwrap();
     dlg.show().unwrap();
+    let mount = host_confirm::attach(&dlg).unwrap();
+    mount.check().unwrap();
     for (label, expected) in [("OK", true), ("Cancel", false)] {
         let button = testing::ElementQuery::from_root(&dlg)
             .match_descendants()
@@ -278,6 +301,7 @@ fn recorder() {
             .find_first()
             .unwrap();
         button.invoke_accessible_default_action();
-        assert_eq!(dlg.get_accepted(), expected);
+        mount.check().unwrap();
+        assert_eq!(dlg.get_rv_accepted(), expected);
     }
 }

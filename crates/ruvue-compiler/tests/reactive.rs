@@ -8,9 +8,9 @@ function increment() { count.value++ }
 </script>
 <template><Window><VerticalLayout><Text>{{ doubled }}</Text><Button @click="increment">Increment</Button></VerticalLayout></Window></template>"#).unwrap();
     for part in [
-        "private property <int> rv-count: 0",
-        "rv-doubled: (root.rv-count * 2)",
-        "clicked => { root.rv-count = (root.rv-count + 1);",
+        "in-out property <int> rv-count: 0",
+        "rv-doubled: 0",
+        "clicked => { root.rv-event-increment();",
     ] {
         assert!(code.contains(part), "{part}");
     }
@@ -46,10 +46,6 @@ function mark(){ done.value = !done.value }
 fn diagnostics() {
     let reg = Registry::new().unwrap();
     for (decl, tag, reason) in [
-        ("function f(){ x.value = false }", "", "read-only"),
-        ("function f(){ y.value = false }", "", "read-only"),
-        ("function f(){ a = false }", "", ".value"),
-        ("function f(){ a.value = 1 }", "", "type"),
         ("const fail = computed(() => a)", "", ".value"),
         ("const fail = computed(() => a.value + 1)", "", "type"),
         ("", "<Switch v-model='x'/>", "writable"),

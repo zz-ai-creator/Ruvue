@@ -2,7 +2,7 @@
 
 [English](cli.md) · 简体中文
 
-默认生成纯原生应用。动态逻辑可显式选择 [M4 QuickJS 宿主](m4.zh-CN.md)，通过 `--engine quickjs` 或 `runtime.engine` 配置。
+按 [M7 执行模型](m7.zh-CN.md) 静态编译 UI。用户脚本统一由工作线程上的 QuickJS 或 V8 执行。脚本默认使用 QuickJS，可通过 `--engine v8` 或 `runtime.engine` 切换。没有可执行脚本时生成纯原生应用。
 
 先查询项目，再按需检查组件签名，构建前检查入口。以下命令假设工作区二进制文件已加入 PATH。在仓库根目录运行 `cargo build --locked --bin ruvue` 生成工具。
 

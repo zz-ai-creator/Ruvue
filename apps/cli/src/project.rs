@@ -21,7 +21,7 @@ impl Options {
         let mut opts = Self {
             json: env::args().any(|a| a == "--json"),
             command: command.clone(),
-            engine: "native".into(),
+            engine: "quickjs".into(),
             preview: json!({"command":command}),
             ..Self::default()
         };

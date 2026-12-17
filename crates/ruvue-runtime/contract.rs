@@ -27,6 +27,43 @@ pub fn contract(mut e: Box<dyn ScriptEngine>) {
             .contains("broken")
     );
     assert_eq!(e.eval("1+2").unwrap(), 3.encode());
+    setup_contract(e);
+}
+
+fn setup_contract(mut engine: Box<dyn ScriptEngine>) {
+    let source = concat!(
+        "(()=>{'use strict';",
+        include_str!("../ruvue-compiler/src/setup.js"),
+        r#"
+        const slots=[{value:7},{value:1},{value:0},{value:0}];
+        globalThis.__rvRef=i=>slots[i];
+        const scope=__scope({a:0,b:1,result:2,other:3},[],["a"]);
+        const a=scope.input("a",0);
+        const b=scope.ref("b",1);
+        const alias=__scope({linked:1},[],["linked"]).ref("linked",99);
+        let runs=0;
+        const result=scope.computed("result",()=>{runs++;return a.value>0?a.value:b.value});
+        const other=scope.computed("other",()=>result.value*2);
+        __rvDerive();
+        alias.value=5;
+        __rvDerive();
+        if (runs!==1 || other.value!==14 || b.value!==5) throw Error("cache");
+        slots[0].value=0;
+        __rvDerive();
+        if (runs!==2 || slots[3].value!==10) throw Error("dependency switch");
+        const emit=scope.event(["string","int"],(s,i)=>{b.value=i});
+        emit("update",6);
+        if (other.value!==12) throw Error("event");
+        for (const invalid of [()=>a.value=0,()=>result.value=0,()=>emit(),()=>emit(1,2),
+            ()=>emit("x",1.5),()=>emit("x",1,2)]) {
+            let rejected=false;
+            try { invalid(); } catch (_) { rejected=true; }
+            if (!rejected) throw Error("invalid write or payload accepted");
+        }
+        })()
+        "#
+    );
+    engine.eval(source).unwrap();
 }
 use ruvue_runtime::{Kind, Mode, Session};
 use std::{cell::Cell, rc::Rc};

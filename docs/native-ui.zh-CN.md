@@ -1,5 +1,7 @@
 # 原生 UI 契约
 
+> 本文记录早期版本的行为。脚本执行、回调与引擎选择以 [M7](m7.zh-CN.md) 为准。
+
 [English](native-ui.md) · 简体中文
 
 [Recorder](../examples/recorder/Recorder.ruvue) 演示会话计时、动画、菜单和弹窗。[Confirm](../examples/recorder/Confirm.ruvue) 是独立对话框。示例仅验证界面行为，计数值表示定时回调次数。录音采集和精确计时由宿主负责。

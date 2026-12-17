@@ -85,6 +85,7 @@ pub fn build(
                         body = body.replace(
                             "[dependencies]",
                             r#"[dependencies]
+serde_json = "=1.0.157"
 i-slint-core = { version = "=1.19.1", default-features = false }"#,
                         );
                         body = body.replace(
@@ -114,7 +115,14 @@ i-slint-core = { version = "=1.19.1", default-features = false }"#,
                 "main.rs" => {
                     body = body
                         .replace("// @mount", "let mount=dynamic_host::attach(&app)?;")
-                        .replace("// @check", "mount.check()?;");
+                        .replace(
+                            "// @check",
+                            if preview {
+                                "mount.check()?; advance(0); mount.check()?;"
+                            } else {
+                                "mount.check()?;"
+                            },
+                        );
                     body += &dynamic::bridge(generated, engine, preview, &opts.policies);
                 }
                 _ => {}

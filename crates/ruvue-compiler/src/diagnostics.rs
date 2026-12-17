@@ -69,6 +69,8 @@ impl Source {
 }
 
 pub struct Generated {
+    pub javascript: Option<String>,
+    pub scripts: Vec<PathBuf>,
     pub models: std::collections::BTreeMap<String, String>,
     pub events: std::collections::BTreeMap<String, Vec<String>>,
     pub slint: String,

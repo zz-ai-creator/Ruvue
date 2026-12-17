@@ -2,7 +2,7 @@
 
 English · [Chinese (Simplified)](cli.zh-CN.md)
 
-Native builds are the default. Select the [M4 QuickJS host](m4.md) with `--engine quickjs` or `runtime.engine` for dynamic logic.
+The [M7 execution model](m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host.
 
 Start with one context query. Look up a component before using unfamiliar properties. Check the entry before building. The examples below assume the workspace binary is on PATH. Build it with `cargo build --locked --bin ruvue` from the repository root.
 

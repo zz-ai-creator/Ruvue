@@ -1,5 +1,7 @@
 # 静态编译契约 1.0
 
+> 本文记录早期版本的行为。脚本执行、回调与引擎选择以 [M7](m7.zh-CN.md) 为准。
+
 [English](static-v1.md) · 简体中文
 
 工作区编译器于 2026-12-17 冻结静态子集，基于 Slint 1.19.1、edition 1.19。[能力矩阵](specification/slint-capabilities.zh-CN.md)列出候选范围，冻结承诺仅覆盖下表验证的具体映射。

@@ -1,5 +1,7 @@
 # Native UI contracts
 
+> This milestone describes an earlier release. See [M7](m7.md) for current script execution, callbacks and engine selection.
+
 English · [Chinese (Simplified)](native-ui.zh-CN.md)
 
 [Recorder](../examples/recorder/Recorder.ruvue) exercises the session timer, animation, menu and popup. [Confirm](../examples/recorder/Confirm.ruvue) is a standalone dialog. These examples exercise UI behavior only. The session counter counts timer callbacks. Audio capture and precision elapsed-time measurement belong to the host.

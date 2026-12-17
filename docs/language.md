@@ -1,5 +1,7 @@
 # Ruvue language specification draft
 
+> The [M7 execution model](m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host.
+
 English · [Chinese (Simplified)](language.zh-CN.md)
 
 This document distinguishes implemented syntax from proposed extensions. The `ruvue-parser` crate extracts outer blocks. The workspace compiler implements the subset described in [M1](m1.md), [local components](modules.md) and [native reactivity](reactivity.md).

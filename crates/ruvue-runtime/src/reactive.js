@@ -59,6 +59,7 @@
     };
 
     globalThis.__rvFlush = () => {
+        globalThis.__rvDerive?.();
         let changes = 0;
         for (let j = 0; j < dirty.length; j++) {
             const i = dirty[j], slot = slots[i];

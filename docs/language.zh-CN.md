@@ -1,5 +1,7 @@
 # Ruvue 单文件组件语言规范草案
 
+> 按 [M7 执行模型](m7.zh-CN.md) 静态编译 UI。用户脚本统一由工作线程上的 QuickJS 或 V8 执行。脚本默认使用 QuickJS，可通过 `--engine v8` 或 `runtime.engine` 切换。没有可执行脚本时生成纯原生应用。
+
 [English](language.md) · 简体中文
 
 当前实现范围参见 [M2 原生响应式与事件](reactivity.zh-CN.md)。

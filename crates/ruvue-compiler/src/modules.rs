@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, fs, path::PathBuf};
 
 #[derive(Clone, Default)]
 pub struct Module {
+    pub script: crate::script::Script,
     pub name: String,
     pub origins: Offsets,
     pub inputs: Props,
@@ -72,7 +73,6 @@ impl Graph {
     ) -> Result<BTreeMap<String, Module>> {
         let mut locals = BTreeMap::new();
         let mut pending = BTreeMap::new();
-        let mut functions = vec![];
         let mut props = false;
         let mut rest = body.trim_start();
         while !rest.is_empty() {
@@ -122,17 +122,8 @@ impl Graph {
                 }));
                 locals.insert(alias.to_owned(), child);
                 rest = tail;
-            } else if rest.starts_with("function ")
-                || rest.starts_with("const ") && !rest.starts_with("const props = defineProps")
-            {
-                if rest.starts_with("function ") {
-                    let (_, body) = rest.split_once('{').ok_or_else(bad)?;
-                    let (_, tail) = crate::rows::body(body, at)?;
-                    functions.push((&rest[..rest.len() - tail.len()], at));
-                    rest = tail;
-                } else {
-                    rest = m.statement(rest, at, &mut pending)?;
-                }
+            } else if rest.starts_with("const ") && !rest.starts_with("const props = defineProps") {
+                rest = m.statement(rest, at, &mut pending)?;
             } else {
                 if m.name.is_empty() || props {
                     return Err(bad());
@@ -192,9 +183,6 @@ impl Graph {
                 .trim_start();
         }
         crate::expression::resolve(pending, m)?;
-        for (src, at) in functions {
-            m.statement(src, at, &mut BTreeMap::new())?;
-        }
         Ok(locals)
     }
 }

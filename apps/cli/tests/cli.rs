@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
-// The two host tests share a Cargo artifact. Keep the build and its cache
+// The host tests share a Cargo artifact. Keep the build and its cache
 // assertion together so another generated host cannot replace it in between.
 static HOST_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -179,6 +179,69 @@ fn preview_and_incremental_build() {
 }
 
 #[test]
+fn unified_setup() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let plain = cli(
+        &examples,
+        &["emit", "hello-world/App.ruvue", "--engine", "v8"],
+        true,
+    );
+    assert_eq!(plain["engine"], "native");
+    assert!(plain["javascript"].is_null());
+    cli(
+        &examples,
+        &["emit", "counter/Counter.ruvue", "--engine", "native"],
+        false,
+    );
+    let default = cli(&examples, &["emit", "counter/Counter.ruvue"], true);
+    assert_eq!(default["engine"], "quickjs");
+    let v8 = cli(
+        &examples,
+        &["emit", "counter/Counter.ruvue", "--engine", "v8"],
+        true,
+    );
+    assert_eq!(default["javascript"], v8["javascript"]);
+    assert_eq!(default["slint"], v8["slint"]);
+    let ui = default["slint"].as_str().unwrap();
+    let js = default["javascript"].as_str().unwrap();
+    for part in ["history.reduce", "count.value * 2", "function increment"] {
+        assert!(js.contains(part));
+        assert!(!ui.contains(part));
+    }
+    assert!(ui.contains("root.rv-event-increment()"));
+}
+
+#[test]
+#[ignore = "builds QuickJS and V8 preview hosts"]
+fn worker_scenarios() {
+    let _guard = HOST_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for engine in ["quickjs", "v8"] {
+        for path in [
+            "counter/Counter",
+            "events/Events",
+            "people/People",
+            "recorder/Recorder",
+            "recorder-js/Recorder",
+        ] {
+            let (dir, name) = path.split_once('/').unwrap();
+            cli(
+                &examples.join(dir),
+                &[
+                    "test",
+                    &format!("{name}.ruvue"),
+                    "--engine",
+                    engine,
+                    "--scenario",
+                    "smoke.json",
+                ],
+                true,
+            );
+        }
+    }
+}
+
+#[test]
 fn engine_selection() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/recorder-js");
     let c = cli(&dir, &["context"], true);
@@ -193,7 +256,7 @@ fn engine_selection() {
             &["emit", "../recorder/Recorder.ruvue", "--engine", "v8"],
             true
         )["engine"],
-        "native"
+        "v8"
     );
     assert_eq!(c["script"]["models"]["ticks"], "int");
     assert_eq!(c["script"]["events"]["toggle"], serde_json::json!([]));
@@ -201,7 +264,7 @@ fn engine_selection() {
     cli(&dir, &["check", "--engine", "unknown"], false);
     assert_eq!(
         cli(&dir, &["emit", "../recorder/Recorder.ruvue"], true)["engine"],
-        "native"
+        "quickjs"
     );
     let emit = cli(&dir, &["emit"], true);
     assert!(

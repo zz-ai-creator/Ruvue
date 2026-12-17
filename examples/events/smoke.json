@@ -1,0 +1,7 @@
+[
+  {"assertVisible": "No submission yet"},
+  {"click": "Submit"},
+  {"assertHidden": "No submission yet"},
+  {"assertVisible": "2"},
+  {"assertVisible": "1"}
+]

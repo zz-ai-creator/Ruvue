@@ -9,7 +9,7 @@ fn settings_directives() {
     let code = compile_in(APP, &reg, dir).unwrap();
     for part in [
         "callback rv-event-changed(string);",
-        "root.rv-event-changed(root.rv-caption)",
+        "root.rv-event-report()",
         "rv-event-changed(rv-arg) =>",
         "if !root.rv-notify : Text",
         "for rv-loop-channel in root.rv-channels : Text",
@@ -49,8 +49,8 @@ function close() { items.value = []; closed() }
     for part in [
         "rv-loop-item[rv-loop-i]",
         "text: rv-loop-item",
-        "root.rv-items = [];",
-        "root.rv-event-closed();",
+        "root.rv-event-close();",
+        "callback rv-event-close();",
         "callback rv-event-closed();",
     ] {
         assert!(code.contains(part));
@@ -71,17 +71,15 @@ function close() { items.value = []; closed() }
 }
 
 #[test]
-fn rejects_bad_payloads() {
+fn script_payloads_reach_runtime() {
     let reg = Registry::new().unwrap();
     for stmt in ["done()", "done(true)", "done(1)"] {
         let src = format!(
             "<script setup>const done = event<string>()\nfunction save(){{ {stmt} }}</script><template><Window/></template>"
         );
-        assert!(
-            compile_with(&src, &reg)
-                .unwrap_err()
-                .message
-                .contains("argument type")
-        );
+        let g = ruvue_compiler::compile_mapped(&src, &reg, Path::new("Event.ruvue")).unwrap();
+        let js = g.javascript.unwrap();
+        assert!(js.contains("__rv.event("));
+        assert!(js.contains(stmt));
     }
 }

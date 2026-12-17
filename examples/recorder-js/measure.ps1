@@ -9,8 +9,8 @@ try {
     $dir="$env:RUVUE_CACHE_DIR/m4"
     $bins=@{}
     $scenario="$PSScriptRoot/smoke.json"
-    foreach($engine in 'native','quickjs'){
-        $entry=if($engine -eq 'native'){'examples/recorder/Recorder.ruvue'}else{'examples/recorder-js/Recorder.ruvue'}
+    foreach($engine in 'v8','quickjs'){
+        $entry='examples/recorder-js/Recorder.ruvue'
         $env:RUVUE_OUTPUT_DIR="$dir/$engine"
         $out=& ./target/debug/ruvue test $entry --engine $engine --scenario $scenario --json
         if($LASTEXITCODE -or ($out|ConvertFrom-Json).engine -ne $engine){throw "$out"}
@@ -20,7 +20,7 @@ try {
     ConvertTo-Json -InputObject ($steps*20) | Set-Content "$dir/steps.json"
     $opts=@{command='test';profile=$true;scenario="$dir/steps.json"}|ConvertTo-Json -Compress
     $data=foreach($i in 1..$Samples){
-        $order=@('native','quickjs')
+        $order=@('v8','quickjs')
         if($i%2){[array]::Reverse($order)}
         foreach($engine in $order){
             $start=[Diagnostics.ProcessStartInfo]::new($bins[$engine])

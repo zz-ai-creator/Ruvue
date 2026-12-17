@@ -1,5 +1,7 @@
 # Native reactivity and events
 
+> This milestone describes an earlier release. See [M7](m7.md) for current script execution, callbacks and engine selection.
+
 English · [Chinese (Simplified)](reactivity.zh-CN.md)
 
 [Settings](../examples/settings/Settings.ruvue) compiles to Slint properties, bindings and callbacks. Run `cargo run --locked --bin ruvue -- run examples/settings/Settings.ruvue`. For generated Slint replace the last run with emit and append `--target slint`.

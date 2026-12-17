@@ -1,0 +1,9 @@
+[
+  {"assertVisible": "Value: 0"},
+  {"click": "Increment"},
+  {"assertVisible": "Value: 1"},
+  {"click": "Double"},
+  {"assertVisible": "Value: 2"},
+  {"click": "Increment"},
+  {"assertVisible": "Value: 4"}
+]

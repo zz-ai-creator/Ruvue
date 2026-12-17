@@ -28,8 +28,7 @@ fn declarations_and_effects() {
         "rv-child-info.show()",
         "@tr(",
         "MenuItem {",
-        "let rv-local-value",
-        "function rv-f-next",
+        "callback rv-event-toggle()",
     ] {
         assert!(code.contains(item), "{item}");
     }
@@ -52,9 +51,6 @@ fn declarations_and_effects() {
         ("180ms", "1px"),
         ("scale(1)", "scale(foo)"),
         ("seconds | ticks", "seconds | running"),
-        ("next(ticks.value)", "next(running.value)"),
-        ("ticks.value = value", "ticks.value = unknown"),
-        ("running.value) { ticks", "ticks.value) { ticks"),
     ] {
         let bad = REC.replace(a, b);
         assert_ne!(REC, bad, "{a}");
@@ -77,8 +73,17 @@ function valid(input: string): boolean { return input !== '' }
 <Button @click="clock.restart()"/>
 <Button @click="clock.stop()"/>
 </Window></template>"#;
-    let code = check(src, &reg);
-    assert!(code.contains("validate(rv-arg)"));
+    assert!(
+        compile_with(src, &reg)
+            .unwrap_err()
+            .message
+            .contains("synchronous return")
+    );
+    let code = check(
+        &src.replace("<Test.EventSource @validate=\"valid\"/>", ""),
+        &reg,
+    );
+    assert!(code.contains("rv-child-clock.start()"));
     for (a, b) in [
         ("boolean", "int"),
         ("return input !== ''", ""),
@@ -111,6 +116,13 @@ function update() {
         ("n > 1", "n"),
         ("return Math.min", "return true; return Math.min"),
     ] {
-        assert!(compile_with(&src.replace(a, b), &reg).is_err(), "{a}");
+        let changed = src.replace(a, b);
+        if a.starts_with("Math.") {
+            assert!(compile_with(&changed, &reg).is_err());
+        } else {
+            let g = compile_mapped(&changed, &reg, Path::new("Math.ruvue")).unwrap();
+            assert!(g.javascript.unwrap().contains(b));
+            assert!(!g.slint.contains("clamp("));
+        }
     }
 }

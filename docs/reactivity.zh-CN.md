@@ -1,5 +1,7 @@
 # M2 原生响应式与事件
 
+> 本文记录早期版本的行为。脚本执行、回调与引擎选择以 [M7](m7.zh-CN.md) 为准。
+
 [English](reactivity.md) · 简体中文
 
 [工作区设置](../examples/settings/Settings.ruvue) 使用 Slint 原生属性、绑定和回调。运行 `cargo run --locked --bin ruvue -- run examples/settings/Settings.ruvue`。用 emit 替换 run 并追加 `--target slint` 可查看生成代码。

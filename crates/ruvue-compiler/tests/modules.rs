@@ -44,7 +44,7 @@ fn invalid_usage() {
             "model",
         ),
         ("import Profile", "import Section", "duplicate component"),
-        ("import Profile", "const x = 42; import Profile", "script"),
+        ("import Profile", "const x = ; import Profile", "syntax"),
         ("components/Profile", "components/Absent", "Absent"),
     ] {
         let err = compile_in(

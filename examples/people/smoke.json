@@ -1,0 +1,7 @@
+[
+  {"assertVisible": "Ada"},
+  {"click": "Update"},
+  {"assertVisible": "Kai"},
+  {"click": "Clear"},
+  {"assertHidden": "Kai"}
+]

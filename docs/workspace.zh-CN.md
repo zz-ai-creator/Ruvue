@@ -12,7 +12,7 @@
 | [ruvue-quickjs](../crates/ruvue-quickjs/src/lib.rs) | QuickJS 适配器与语法检查器 |
 | [ruvue-cli](../apps/cli/src/main.rs) | `ruvue` 命令、项目配置、桌面与预览宿主生成 |
 
-默认构建包含解析器、编译器和 CLI。CLI 使用包内宿主模板，在构建应用时按需引入脚本依赖。QuickJS 项目需要 CLI 能访问源码工作区。
+默认构建包含解析器、编译器和 CLI。CLI 使用包内宿主模板，在构建应用时按需引入脚本依赖。使用脚本的项目需要 CLI 能访问源码工作区。
 
 ## 验证
 
@@ -30,6 +30,6 @@ cargo package --locked -p ruvue-parser
 pwsh -File tools/verify.ps1
 ```
 
-[回归脚本](../tools/verify.ps1)默认执行格式检查、Clippy 和工作区测试。加 `-Native` 验证预览和原生构建。相对路径以仓库根目录为准。分项命令见[回归验证](workspace.zh-CN.md)。
+[回归脚本](../tools/verify.ps1)默认执行格式检查、Clippy 和工作区测试。加 `-Native` 验证预览、桌面构建和 QuickJS 与 V8 的 [M7 交互场景](m7.zh-CN.md)。相对路径以仓库根目录为准。分项命令见[回归验证](workspace.zh-CN.md)。
 
 可选 [V8 适配器](m4.zh-CN.md#可选-v8-适配器)使用独立工作区，通过 `--engine v8` 启用。

@@ -1,5 +1,7 @@
 # Static contract 1.0
 
+> This milestone describes an earlier release. See [M7](m7.md) for current script execution, callbacks and engine selection.
+
 English · [简体中文](static-v1.zh-CN.md)
 
 Frozen on 2026-12-17 for the workspace compiler with Slint 1.19.1, edition 1.19. The [matrix](specification/slint-capabilities.md) describes candidates. Only the specific mappings below enter the contract.

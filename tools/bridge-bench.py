@@ -28,18 +28,30 @@ def prepare(width,engine):
         declarations.insert(0,"import './logic.js'")
         declarations.extend(f'const {k} = event()' for k in actions)
         (work/'logic.js').write_text(js,encoding='utf8')
-    else:
-        declarations.append(js)
+
     labels = ''.join('<Text x="%dpx" y="%dpx" width="110px" height="32px">{{ count }}</Text>' %
                      (10+115*(i%4),10+36*(i//4)) for i in range(24))
     buttons = ''.join(f'<Button x="{i*120}px" y="246px" width="112px" height="40px" @click="{k}">{k}</Button>' for i,k in enumerate(actions))
     src='<script setup>\n'+'\n'.join(declarations)+'\n</script>\n<template><Window width="480px" height="300px">'+labels+buttons+'</Window></template>'
+    if engine == 'native':
+        # Build a script-free host for the handwritten Slint control.
+        src='<template><Window width="480px" height="300px"/></template>'
     entry=work/'Bench.ruvue'
     entry.write_text(src,encoding='utf8')
     env=dict(os.environ,RUVUE_OUTPUT_DIR=str(work),RUVUE_CACHE_DIR=str(root/'target/ruvue'))
     host=work/'preview-Bench'
     sp.run([cli,'tree',entry,'--engine',engine],env=env,stdout=sp.DEVNULL,check=True)
     slint=(host/'App.slint').read_text(encoding='utf8')
+    if engine == 'native':
+        props = ['in-out property <int> rv-count;', 'in-out property <string> rv-payload;']
+        props += [f'in-out property <int> rv-x{i};' for i in range(width-2)]
+        text = ''.join('Text { x:%dpx; y:%dpx; width:110px; height:32px; text:root.rv-count; }' %
+                       (10+115*(i%4),10+36*(i//4)) for i in range(24))
+        controls = []
+        for i,(key,operations) in enumerate(actions.items()):
+            body = ' '.join(re.sub(r'(\w+)\.value',r'root.rv-\1',op).replace('++',' += 1')+';' for op in operations)
+            controls.append(f'Button {{ x:{i*120}px; y:246px; width:112px; height:40px; text:"{key}"; clicked => {{ {body} }}\n}}')
+        slint = 'import { Button } from "std-widgets.slint";\n'+slint.replace('inherits Window {','inherits Window {\n'+'\n'.join(props+[text]+controls)+'\n')
     # Expose the actual emitted click bodies, bypassing input hit testing equally.
     handlers=re.findall(r'clicked => (\{.*\})',slint)
     assert len(handlers)==len(actions),slint[:800]

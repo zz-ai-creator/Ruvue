@@ -2,7 +2,7 @@
 
 English · [Chinese (Simplified)](design.zh-CN.md)
 
-Ruvue describes native applications with Vue-style components, a restricted script language and CSS Lite. Slint defines the available UI semantics. Consult the [language guide](language.md) for syntax, [compiler guide](m1.md) for the build path and [static contract](static-v1.md) for status.
+Ruvue describes native applications with Vue-style components, JavaScript and CSS Lite. Slint defines the available UI semantics. Consult the [language guide](language.md) for syntax, [compiler guide](m1.md) for the build path and [static contract](static-v1.md) for status.
 
 ## Map from Slint capabilities
 
@@ -31,7 +31,7 @@ Native UI expressions follow Slint rules. Script code follows the selected engin
            native UI          selected script engine
 ```
 
-The Rust toolchain owns template semantics, CSS mapping, checked representations, diagnostics and code generation. Reuse mature parsers where appropriate. Oxc and cssparser remain candidates. The Vue compiler can provide comparison data. Normal builds do not require Node.js.
+The Rust toolchain owns template semantics, CSS mapping, checked representations, diagnostics and code generation. Reuse mature parsers where appropriate. Oxc parses script setup. The Vue compiler can provide comparison data. Normal builds do not require Node.js.
 
 | Layer | Responsibility |
 | --- | --- |
@@ -41,7 +41,7 @@ The Rust toolchain owns template semantics, CSS mapping, checked representations
 | Engine adapter | Translate engine-specific values, errors and callback handles at the host boundary. Keep each optional dependency isolated. |
 | Application and libraries | Provide business modules, resource ownership and platform services through explicit interfaces. |
 
-Native builds are the default. Select the [M4 QuickJS host](m4.md) with `--engine quickjs` or `runtime.engine` for dynamic logic.
+The [M7 execution model](m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host.
 
 ## CLI and project discovery
 
@@ -57,22 +57,9 @@ Represent visual and nonvisual Slint elements with template tags. Preserve the n
 
 Static compilation generates dependencies, layout and callbacks at build time. Inputs and model changes still update the native UI at runtime. The [capability matrix](specification/slint-capabilities.md) identifies candidates. Static contract [1.0](static-v1.md) is frozen.
 
-| Area | Included | Outside the current contract |
-| --- | --- | --- |
-| Templates and styles | Interfaces, slots, layout constraints, theme bindings and visual properties | Browser layout, DOM and runtime CSS evaluation |
-| State | Typed input, output, model and private state, pure computed properties and verified links | Hidden coercion, effects in pure expressions and general JS evaluation |
-| Conditions and lists | Native conditionals, repeated models, verified row access and notifications | General objects, array methods, business rules for sorting or filtering |
-| Actions | Native callbacks, checked payloads, [synchronous actions and scalar results](native-ui.md), event forwarding | Arbitrary calls, recursion, networking and asynchronous work |
-
-Typed rows support read-only field access. The host owns model mutations. See [current reactive behavior](reactivity.md).
-
 ### Execution and state ownership
 
-Use declaration contracts to select execution semantics. Slint executes native actions. In hybrid mode, send an ordinary business function to the selected engine as a whole. Adding a line or changing an optimization must never silently change its execution engine. Resolve ambiguous syntax explicitly before enabling mixed execution.
-
-In Settings, Slint links the editor to username, compares the current values and drives the Reset button. The existing reset action only assigns native defaults. A future asynchronous save belongs to the selected script engine. The host would deliver its result on the UI thread. Give each value one authoritative owner and propagate changes without feedback loops.
-
-Without an appropriate engine, reject unsupported logic with the source file, location, reason and available alternatives. Applications using only native features must remain buildable without a JS engine.
+In Settings, Slint binds the editor to username and controls the Reset button using the resulting state. The script worker evaluates dirty and runs reset. The host transfers updates in batches. All setup functions and computed expressions stay in JavaScript regardless of complexity. Template references to native methods remain in Slint. See [M7](m7.md) for supported interfaces and tests.
 
 ## Native integration
 

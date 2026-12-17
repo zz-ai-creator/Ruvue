@@ -23,7 +23,7 @@ fn maps_script_styles_text_and_generated_lines() {
     assert!(out.source_location(0).is_none());
     assert!(out.source_location(usize::MAX).is_none());
     for (part, position) in [
-        ("private property", "2:1"),
+        ("in-out property", "2:1"),
         ("padding: 8px", "15:9"),
         ("background: #fff", "14:38"),
         ("text: \"🙂", "8:7"),

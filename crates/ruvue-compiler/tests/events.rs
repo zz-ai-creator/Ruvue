@@ -16,8 +16,8 @@ fn signatures_and_forwarding() {
     for expected in [
         "accepted(rv-arg) => { root.rv-event-confirmed(rv-arg);",
         "callback rv-event-submitted(string, int);",
-        "root.rv-event-submitted(root.rv-title, root.rv-copies);",
-        "rv-event-submitted(rv-arg, rv-arg1) => { root.rv-name = rv-arg; root.rv-amount = rv-arg1;",
+        "root.rv-event-submit();",
+        "rv-event-submitted(rv-arg, rv-arg1) => { root.rv-event-save(rv-arg, rv-arg1);",
     ] {
         assert!(code.contains(expected), "{expected}")
     }
@@ -61,7 +61,7 @@ function send(){selected('a,b', (total.value + 1) * 3, !state.value)}"#;
         "edited(rv-arg) =>",
         "selection-changed(rv-arg, rv-arg1, rv-arg2) =>",
         "root.rv-event-selected(rv-arg, rv-arg1, rv-arg2);",
-        "root.rv-event-selected(\"a,b\", ((root.rv-total + 1) * 3), !(root.rv-state));",
+        "root.rv-event-send();",
     ] {
         assert!(code.contains(part), "{part}")
     }
@@ -92,7 +92,7 @@ function send(){selected('a,b', (total.value + 1) * 3, !state.value)}"#;
 }
 
 #[test]
-fn invalid_payloads() {
+fn script_payloads_reach_runtime() {
     let reg = Registry::new().unwrap();
     for call in [
         "send('only')",
@@ -102,6 +102,10 @@ fn invalid_payloads() {
         "send('x',)",
     ] {
         let script = format!("const send = event<[string, int]>()\nfunction fire(){{ {call} }}");
-        assert!(compile_with(&app(&script, ""), &reg).is_err(), "{call}");
+        let g = ruvue_compiler::compile_mapped(&app(&script, ""), &reg, Path::new("Event.ruvue"))
+            .unwrap();
+        let js = g.javascript.unwrap();
+        assert!(js.contains("__rv.event("));
+        assert!(js.contains(call));
     }
 }

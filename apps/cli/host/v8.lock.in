@@ -3587,6 +3587,7 @@ dependencies = [
  "i-slint-core",
  "ruvue-runtime",
  "ruvue-v8",
+ "serde_json",
  "slint",
  "slint-build",
 ]

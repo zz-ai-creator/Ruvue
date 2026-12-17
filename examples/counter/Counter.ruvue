@@ -1,0 +1,23 @@
+<script setup>
+const count = ref(0)
+const enabled = ref(false)
+const history = []
+const doubled = computed(() => count.value * 2)
+const summary = computed<string>(() => {
+  const value = enabled.value ? doubled.value : count.value
+  return `Value: ${value}`
+})
+function increment() {
+  history.push(1)
+  count.value = history.reduce((a, b) => a + b, 0)
+}
+</script>
+<template>
+  <Window title="Counter" width="280px" height="180px">
+    <VerticalLayout padding="16px" spacing="8px">
+      <Text>{{ summary }}</Text>
+      <CheckBox v-model="enabled">Double</CheckBox>
+      <Button @click="increment">Increment</Button>
+    </VerticalLayout>
+  </Window>
+</template>

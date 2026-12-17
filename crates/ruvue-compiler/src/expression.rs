@@ -420,31 +420,12 @@ impl Expr {
                     };
                     (ty, format!("Math.{method}({values})"))
                 } else {
-                    let result = m.state.returns.get(name).ok_or_else(|| {
-                        err("Unknown call or potential side effect. Only Slint Math is allowed in bindings. Handlers can also call earlier typed functions")
-                    })?;
-                    let params = &m.state.parameters[name];
-                    if params.len() != args.len() {
-                        return Err(err("Function argument count mismatch"));
-                    }
-                    let values = args
-                        .iter()
-                        .zip(params)
-                        .map(|(a, t)| a.emit(m, Some(t)).map(|(_, v)| v))
-                        .collect::<Result<Vec<_>>>()?;
-                    (
-                        result.clone(),
-                        format!("root.rv-f-{name}({})", values.join(", ")),
-                    )
+                    return Err(err(
+                        "Unknown call or potential side effect during type inference. Specify computed<T>",
+                    ));
                 }
             }
-            Kind::Arg(name) => {
-                if let Some((t, generated)) = m.state.arguments.get(name) {
-                    (t.clone(), generated.clone())
-                } else {
-                    return Err(err(&format!("Reading {name} requires .value")));
-                }
-            }
+            Kind::Arg(name) => return Err(err(&format!("Reading {name} requires .value"))),
             Kind::Unary(op, x) => {
                 let (ty, x) = x.emit(m, None)?;
                 match (*op, ty.as_str()) {
@@ -514,10 +495,7 @@ pub fn resolve(mut pending: BTreeMap<String, Expr>, m: &mut Module) -> Result<()
                 visit(&key, pending, m, path)?
             }
         }
-        let (ty, code) = expr.emit(m, None)?;
-        m.state
-            .declarations
-            .insert(format!("private property <{ty}> rv-{name}"), code);
+        let (ty, _) = expr.emit(m, None)?;
         m.state.types.insert(name.into(), ty);
         path.pop();
         Ok(())
@@ -526,27 +504,4 @@ pub fn resolve(mut pending: BTreeMap<String, Expr>, m: &mut Module) -> Result<()
         visit(&key, &mut pending, m, &mut Vec::new())?
     }
     Ok(())
-}
-
-pub fn arguments(src: &str, at: usize) -> Result<Vec<Expr>> {
-    let mut p = Parser {
-        rest: src,
-        end: at + src.len(),
-        nodes: 0,
-    };
-    let mut args = vec![];
-    if !src.trim().is_empty() {
-        loop {
-            let expr = p.parse(0, 0)?;
-            expr.check_integer_constants()?;
-            args.push(expr);
-            if !p.eat(",") {
-                break;
-            }
-        }
-    }
-    if !p.rest.is_empty() {
-        return Err(Error::new(p.pos(), "Separate event arguments with commas"));
-    }
-    Ok(args)
 }

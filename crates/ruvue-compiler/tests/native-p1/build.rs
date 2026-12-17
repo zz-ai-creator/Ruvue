@@ -1,4 +1,5 @@
 fn main() {
+    println!("cargo:rerun-if-env-changed=RUVUE_MOUNTS");
     let cli =
         std::env::var("RUVUE_CLI").expect("Set RUVUE_CLI to the absolute path of the compiler");
     println!("cargo:rerun-if-env-changed=RUVUE_CLI");
@@ -13,7 +14,10 @@ fn main() {
             "../../../../examples/recorder/Recorder.ruvue",
             "Recorder.slint",
         ),
-        ("../../../../examples/recorder/Confirm.ruvue", "Confirm.slint"),
+        (
+            "../../../../examples/recorder/Confirm.ruvue",
+            "Confirm.slint",
+        ),
         (
             "../../../../examples/settings/Settings.ruvue",
             "Settings.slint",
@@ -40,38 +44,41 @@ fn main() {
             "{}",
             String::from_utf8_lossy(&code.stderr)
         );
-        std::fs::write(dir.join(file), code.stdout).unwrap();
+        let mut source = String::from_utf8(code.stdout).unwrap();
+        if matches!(file, "People.slint" | "Geometry.slint") {
+            source=source.replace("export component App inherits Window {","export component App inherits Window { out property <bool> dark: Palette.color-scheme == ColorScheme.dark;");
+        }
+        if file != "People.slint" {
+            source = source.replace(
+                "export component App inherits",
+                &format!(
+                    "export component {} inherits",
+                    file.trim_end_matches(".slint")
+                ),
+            );
+        }
+        std::fs::write(dir.join(file), source).unwrap();
     }
     println!("cargo:rerun-if-changed=Reference.slint");
     std::fs::copy("Reference.slint", dir.join("Reference.slint")).unwrap();
     println!("cargo:rerun-if-changed=State.slint");
     std::fs::copy("State.slint", dir.join("State.slint")).unwrap();
     let path = dir.join("App.slint");
-    std::fs::write(&path,r#"
- import { App as Prefs } from "Settings.slint";
- import { App as Forms } from "Bindings.slint";
- import { App as Submit } from "Events.slint";
- export component Settings inherits Prefs {}
- export component Bindings inherits Forms {}
- export component Events inherits Submit {}
- import { App as Clock } from "Recorder.slint";
- export component Recorder inherits Clock {
-     in-out property running <=> root.rv-running;
-     out property <int> ticks: root.rv-ticks;
-     out property <int> changes: root.rv-changes;
- }
- import { App as Reset } from "Confirm.slint";
- export component Confirm inherits Reset {
-     out property <bool> accepted: root.rv-accepted;
- }
- export { SettingsControl, RowsControl } from "State.slint";
+    std::fs::write(
+        &path,
+        r#"
+ export { Settings } from "Settings.slint";
+ export { Events } from "Events.slint";
+ export { Bindings } from "Bindings.slint";
+ export { Recorder } from "Recorder.slint";
+ export { Confirm } from "Confirm.slint";
+ export { Geometry } from "Geometry.slint";
  export { Reference } from "Reference.slint";
- import { Palette } from "std-widgets.slint";
- import { App as PeopleBase } from "People.slint";
- export component App inherits PeopleBase { in-out property users <=> root.rv-users; out property <bool> dark: Palette.color-scheme == ColorScheme.dark; }
- import { App as Base } from "Geometry.slint";
- export component Geometry inherits Base { in-out property shown <=> root.rv-shown; out property <int> count: root.rv-count; out property <bool> dark: Palette.color-scheme == ColorScheme.dark; }
- "#).unwrap();
+ export { App } from "People.slint";
+ export { SettingsControl, RowsControl } from "State.slint";
+ "#,
+    )
+    .unwrap();
     slint_build::compile_with_config(
         path,
         slint_build::CompilerConfiguration::new()

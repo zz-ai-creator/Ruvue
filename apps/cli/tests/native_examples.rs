@@ -1,4 +1,6 @@
 //! End-to-end regression gate. Uses the same host and build cache as the CLI.
+#[path = "../src/bridge.rs"]
+mod codegen;
 use std::{fs, path::Path, process::Command};
 
 fn verify(input: &str, options: &[&str]) {
@@ -65,7 +67,47 @@ fn native_p1() {
         .ancestors()
         .nth(2)
         .unwrap();
+    let out = root.join("target/ruvue/test-mounts");
+    fs::create_dir_all(&out).unwrap();
+    let registry = ruvue_compiler::Registry::new().unwrap();
+    for entry in [
+        "settings/Settings",
+        "events/Events",
+        "bindings/Bindings",
+        "people/People",
+        "recorder/Recorder",
+        "recorder/Confirm",
+        "Geometry",
+    ] {
+        let path = if entry == "Geometry" {
+            root.join("crates/ruvue-compiler/tests/native-p1/Geometry.ruvue")
+        } else {
+            root.join(format!("examples/{entry}.ruvue"))
+        };
+        let g =
+            ruvue_compiler::compile_mapped(&fs::read_to_string(&path).unwrap(), &registry, &path)
+                .unwrap();
+        let name = path.file_stem().unwrap().to_str().unwrap();
+        let host = codegen::bridge(&g, "quickjs", true, &Default::default())
+            .replace(
+                "mod dynamic_host",
+                &format!("mod host_{}", name.to_ascii_lowercase()),
+            )
+            .replace(
+                "use super::App;",
+                &format!(
+                    "use super::{} as App;",
+                    if name == "People" { "App" } else { name }
+                ),
+            )
+            .replace(
+                "include_str!(\"Logic.js\")",
+                &format!("{:?}", g.javascript.unwrap()),
+            );
+        fs::write(out.join(format!("{name}.rs")), host).unwrap();
+    }
     let status = Command::new(env!("CARGO"))
+        .env("RUVUE_MOUNTS", &out)
         .current_dir(root)
         .env("RUVUE_CLI", env!("CARGO_BIN_EXE_ruvue"))
         .args([

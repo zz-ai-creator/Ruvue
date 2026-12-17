@@ -12,7 +12,7 @@ The [virtual workspace](../Cargo.toml) centralizes package metadata, local depen
 | [ruvue-quickjs](../crates/ruvue-quickjs/src/lib.rs) | QuickJS adapter and syntax checker |
 | [ruvue-cli](../apps/cli/src/main.rs) | The `ruvue` binary, project configuration, generated desktop and preview hosts |
 
-Default builds include the parser, compiler and CLI. The CLI reads host templates from its package and selects optional script dependencies at build time. Keep the checkout available to the CLI for QuickJS projects. Generated hosts, the [native probe](../crates/ruvue-compiler/tests/native-p1/Cargo.toml) have independent manifests and lockfiles.
+Default builds include the parser, compiler and CLI. The CLI reads host templates from its package and selects optional script dependencies at build time. Keep the checkout available to the CLI for scripted projects. Generated hosts, the [native probe](../crates/ruvue-compiler/tests/native-p1/Cargo.toml) have independent manifests and lockfiles.
 
 ## Verification
 
@@ -30,6 +30,6 @@ cargo package --locked -p ruvue-parser
 pwsh -File tools/verify.ps1
 ```
 
-The [verification script](../tools/verify.ps1) runs formatting, Clippy and workspace tests. Add `-Native` for previews and native builds. Paths are relative to the repository root. See [verification](workspace.md) for individual gates.
+The [verification script](../tools/verify.ps1) runs formatting, Clippy and workspace tests. Add `-Native` for previews, desktop builds and the [M7 scenarios](m7.md) with both QuickJS and V8. Paths are relative to the repository root. See [verification](workspace.md) for individual gates.
 
 The optional [V8 adapter](m4.md#optional-v8-adapter) has its own workspace. Enable it with `--engine v8`.

@@ -10,6 +10,7 @@ mod modules;
 mod native;
 mod reactive;
 mod rows;
+mod script;
 mod style;
 use modules::{Graph, Module};
 use roxmltree::{Document, Node};
@@ -80,7 +81,7 @@ impl Element {
                 continue;
             }
             out.mark(file, self.origins.get(k).copied().unwrap_or(self.at));
-            if k.starts_with("animate ") || k.starts_with("function ") {
+            if k.starts_with("animate ") {
                 writeln!(out.slint, "{indent}    {k} {{ {v} }}").unwrap();
                 continue;
             }
@@ -261,27 +262,37 @@ impl Context<'_> {
                     returns = result;
                     (callback, signature)
                 };
-                if returns.is_some()
-                    && self
-                        .module
-                        .state
-                        .parameters
-                        .get(v.trim())
-                        .is_some_and(|args| args != &signature)
-                    && self.module.state.returns.contains_key(v.trim())
-                {
-                    return Err(Error::new(
-                        p,
-                        "A returning handler must match the callback parameters exactly",
-                    ));
-                }
                 if !callbacks.insert(callback.clone()) {
                     return Err(Error::new(p, format!("Duplicate event {callback}")));
                 }
-                let (key, body) = if v.ends_with("()") && v.contains('.') && returns.is_none() {
+                if callback == "init"
+                    && (self.module.script.functions.contains_key(v.trim())
+                        || self.module.script.external
+                            && self.module.state.events.contains_key(v.trim()))
+                {
+                    if !modules::ident(v.trim()) {
+                        return Err(Error::new(p, "Expected a setup function"));
+                    }
+                    self.module.script.init = Some(v.trim().into());
+                    continue;
+                }
+                let (key, body) = if self.module.script.connect(v.trim(), &signature, p)? {
+                    if local.is_some()
+                        && signature.len() != self.module.script.ports[v.trim()].len()
+                    {
+                        return Err(Error::new(p, "Component event argument type mismatch"));
+                    }
+                    if returns.is_some() {
+                        return Err(Error::new(
+                            p,
+                            "JS handlers cannot supply a synchronous return value",
+                        ));
+                    }
+                    script::handler(v.trim(), &self.module.script.ports[v.trim()], &callback)
+                } else if v.ends_with("()") && v.contains('.') && returns.is_none() {
                     (callback, self.native_method(v, p)?)
                 } else {
-                    if self.module.state.returns.get(v.trim()).map(String::as_str) != returns {
+                    if returns.is_some() {
                         return Err(Error::new(
                             p,
                             format!(
@@ -630,19 +641,19 @@ pub fn compile_for_target(
     }
     let structure = serde_json::json!({"root":root.structure(),"definitions":graph.definitions.iter().map(|(i,el)|serde_json::json!({"source":graph.sources[*i].path,"root":el.structure()})).collect::<Vec<_>>()});
     let mut out = Generated {
-        models: entry
-            .state
-            .types
-            .into_iter()
-            .filter(|(k, _)| entry.state.modes.get(k).is_some_and(|v| v == "model"))
-            .collect(),
-        events: entry.state.events,
+        javascript: None,
+        scripts: entry.script.files.clone(),
+        models: entry.script.fields.clone(),
+        events: entry.script.ports.clone(),
         lines: vec![None; out.lines().count()],
         slint: out,
         sources: graph.sources,
         components: graph.components,
         structure,
     };
+    if entry.script.active() {
+        out.javascript = Some(script::bundle(&entry, &mut root, &mut out)?);
+    }
     for (file, def) in graph.definitions {
         def.write(&mut out, file, 0)
     }
@@ -681,13 +692,18 @@ fn lower_file(
                 "Expected a nonempty script setup block",
             ));
         }
-        graph.setup(
-            script.body,
+        let (logic, contract) =
+            script::Script::parse(script.body, offset(script.body), source_dir)?;
+        module.script = logic;
+        let locals = graph.setup(
+            &contract,
             offset(script.body),
             source_dir,
             registry,
             &mut module,
-        )?
+        )?;
+        script::prepare(&mut module);
+        locals
     } else {
         Default::default()
     };
@@ -759,7 +775,13 @@ fn lower_file(
             );
         }
     }
-    for (key, ty) in &cx.module.state.events {
+    for (key, ty) in cx
+        .module
+        .state
+        .events
+        .iter()
+        .chain(cx.module.script.ports.iter())
+    {
         root.props.insert(
             format!("callback rv-event-{key}({})", ty.join(", ")),
             String::new(),
@@ -772,7 +794,6 @@ fn lower_file(
     for key in root.props.keys() {
         let name = key
             .strip_prefix("callback rv-event-")
-            .or_else(|| key.strip_prefix("function rv-f-"))
             .and_then(|s| s.split_once('(').map(|p| p.0))
             .or_else(|| key.split_once("> rv-").map(|p| p.1));
         if let Some(pos) = name.and_then(|s| cx.module.origins.get(s)) {
@@ -784,13 +805,13 @@ fn lower_file(
 
 pub fn capabilities() -> serde_json::Value {
     serde_json::json!({
-        "compiler":env!("CARGO_PKG_VERSION"),"slint":"1.19.1","frozen":true,"staticContract":"1.0","frozenOn":"2026-12-17","coverage":{"total":99,"verified":80,"deferred":5,"native":12,"host":2},"runtime":"native","engines":["native","quickjs","v8"],"dynamic":{"entry":"import './logic.js'","state":"model","handlers":"event","types":["bool","int","float","string"]},
+        "compiler":env!("CARGO_PKG_VERSION"),"slint":"1.19.1","frozen":true,"staticContract":"1.0","frozenOn":"2026-12-17","coverage":{"total":99,"verified":80,"deferred":5,"native":12,"host":2},"runtime":"auto","scriptExecution":"worker","defaultScriptEngine":"quickjs","engines":["native","quickjs","v8"],"dynamic":{"entry":"inline setup or relative .js import","state":"model","handlers":"event","types":["bool","int","float","string"]},
         "defaultExtension":".ruvue","extensions":[".ruvue",".vue"],
         "roots":["Window","Dialog"],"template":["v-if","v-for","v-model","v-tr-*",":class",":style","ref","slot","@init","@changed-*"],
         "script":["ref","computed","input","model","output","event","defineProps","const","if","else","return"],
         "math":["abs","ceil","floor","round","min","max"],
         "constraints":["Use .value in script and bare bindings in templates","Declare one statement per line or use semicolons","Use <style scoped> with single-class selectors","Use native Timer elements for scheduling","Model rows are read-only in templates"],
-        "unsupported":["Vue runtime","async","watch","named slots","DOM","arbitrary JavaScript","runtime CSS"]
+        "unsupported":["Vue runtime","watch","named slots","DOM","runtime CSS"]
     })
 }
 

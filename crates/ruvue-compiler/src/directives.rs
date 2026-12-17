@@ -75,6 +75,22 @@ impl Context<'_> {
             prefix = format!("for rv-loop-{item}{index} in root.rv-{source} : ");
         }
         let mut el = self.lower_element(node, depth, parent, parent_layout)?;
+        if let Some(child) = self
+            .locals
+            .get(node.tag_name().name())
+            .filter(|child| child.script.active())
+        {
+            if node
+                .ancestors()
+                .any(|a| a.attribute("v-for").is_some() || a.attribute("v-if").is_some())
+            {
+                return Err(Error::new(
+                    at,
+                    "Scripted components need a stable instance outside v-if and v-for",
+                ));
+            }
+            crate::script::link(&mut self.module, child, &mut el, node, self.xml)?;
+        }
         for name in names {
             self.scope.remove(name);
         }
