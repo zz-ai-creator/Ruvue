@@ -25,3 +25,24 @@ Keep individual timings, repaint area in physical pixels, per-phase working set 
 ## Comparison boundaries
 
 Run the Ruvis `baseline` Release example for the direct Rust path. Its batch directly changes visuals and its deliberate stall sleeps on the main thread. The component library supplies the corresponding Fluent UI React production page. Browser automation includes driver and animation callbacks. Keep all three measurement paths separate. Preview edits and batch timings include synchronous settlement, scenario dispatch and software render. They cannot establish desktop input-to-present latency, GPU damage, real frame pacing or cold disk startup. Capture those independently before changing backend defaults.
+
+## Paired validation
+
+[Optimization plan](m10-8b.md)
+
+Save the executable reported by each Release tree command before rebuilding. Use the same workload, theme, scale, features and engine for both revisions. Set BEFORE and AFTER to those copies, CLI to the current executable and COMPONENT_ENTRY to the library fixture. Repeat with V8 and with the base workload. Use separate output files. Paired runs alternate launch order, verify hashes before and after, and exclude tracing and deliberate worker observation.
+
+```sh
+python tools/performance/measure.py --baseline "$BEFORE" --candidate "$AFTER" --engine quickjs --workload fluent --runs 5 --out target/pair.json
+python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --trace --out target/profile.json
+python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --stall-probe --out target/stall.json
+python tools/performance/check_sync.py "$AFTER" tools/performance/interaction.json
+python tools/performance/fixture.py --entry "$COMPONENT_ENTRY" --rows 1000 --changed 10 --out target/scale/App.ruvue
+python tools/performance/measure.py --cli "$CLI" --engine quickjs --entry target/scale/App.ruvue --rows 1000 --changed 10 --trace --out target/scale/trace.json
+```
+
+- In measurement mode, `RUVUE_TRACE=1` enables per-step counters. Each flush accumulates bridge, synchronization and render time. Planning and style selection, comparison and construction are inside synchronization. Layout and paint include text layout and text paint respectively. Worker queue, execution, transfer and delivery may overlap UI phases. Do not add these columns. Initial worker mount is excluded. Remount includes teardown and creation.
+- Evaluated and reused count component projections, including non-list fields. Payload bytes count in-memory entries and UTF-8 content, excluding container capacity. Unchanged blind writes are filtered at the worker mirror. A changed list still crosses as a complete value. Preserve revision checks and ordered input events.
+- The stall probe submits the click, waits up to two seconds for handler execution, then times the wheel and paint. It requires worker activity before and after paint, native damage, correct final geometry and a successful recovery edit. The ordinary blocked sample preserves enqueue-before-paint timing.
+- The synchronization check runs deterministic scenarios twice per theme and scale with forced planning and normal invalidation. Compare the frame hash, elements and event history after every action in the same binary. This diagnoses skipped work independently of the renderer's own full-redraw tests.
+- Vary rows between 100 and 1,000 and changed rows between 1, 10 and 100. Use the generated fixture for each matching run. Only the original 100-row library workload with all rows changed is subject to the interactive budget. Peak memory fields are null on unsupported platforms.

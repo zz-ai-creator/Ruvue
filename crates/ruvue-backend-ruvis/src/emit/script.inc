@@ -249,7 +249,7 @@ impl Bridge {
         };
         // Native dismissal can remove just the leaf (Escape) or a whole
         // chain (Tab, blur, outside press). Publish each close inside-out.
-        for key in live.order.iter().rev() {
+        for key in live.popups.iter().rev() {
             let Some((field, ..)) = live.specs[key.0].popup else {
                 continue;
             };
@@ -271,7 +271,8 @@ impl Bridge {
             slots.dirty.insert(i);
             self.model.fields.insert(field.into(), "false".into());
         }
-        for (key, node) in &live.mounted {
+        for key in &live.editors {
+            let node = &live.mounted[key];
             let Some(field) = live.specs[key.0].editor else {
                 continue;
             };
@@ -324,14 +325,15 @@ impl Bridge {
         Ok(changed)
     }
     #[allow(dead_code)]
-    fn settle(&mut self) -> ScriptResult<()> {
+    fn settle(&mut self) -> ScriptResult<bool> {
+        let mut changed = false;
         loop {
             self.session.worker.submit()?;
             if !self.session.worker.busy() {
-                return Ok(());
+                return Ok(changed);
             }
             let patch = self.session.worker.checkpoint(Duration::from_secs(5))?;
-            self.publish(patch)?;
+            changed |= self.publish(patch)?;
         }
     }
 }

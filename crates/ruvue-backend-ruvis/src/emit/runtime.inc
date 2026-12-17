@@ -350,7 +350,36 @@ fn style_group(viewport: [f32; 2], switches: usize, theme: usize) -> usize {
         + BREAKPOINTS.partition_point(|&n| (n as f32) <= width);
     ((band << SWITCH_COUNT) + switches) * 2 + theme
 }
+#[derive(Default)]
+struct SyncProfile {
+    planning: std::time::Duration,
+    style: std::time::Duration,
+    planned: usize,
+    styled: usize,
+}
+#[derive(Clone, Copy, PartialEq)]
+struct Interaction {
+    focus: Option<Handle>,
+    hover: Option<Handle>,
+    press: Option<Handle>,
+    focus_visible: bool,
+    pressed: bool,
+}
+impl Interaction {
+    fn read(scene: &Scene) -> Self {
+        let focus = scene.focused();
+        let state = focus.and_then(|h| scene.control_state(h).ok()).unwrap_or_default();
+        Self {
+            focus, hover: scene.hovered_node(), press: scene.pressed_node(),
+            focus_visible: state.focus_visible, pressed: state.pressed,
+        }
+    }
+}
 struct Live {
+    interaction: Option<Interaction>,
+    profile: Option<SyncProfile>,
+    editors: Vec<Key>,
+    popups: Vec<Key>,
     viewport: [f32; 2],
     appearance: ui::Appearance,
     watched: Vec<Key>,
@@ -448,6 +477,10 @@ impl Live {
 
     fn new() -> Self {
         Self {
+            interaction: None,
+            profile: None,
+            editors: vec![],
+            popups: vec![],
             specs: templates(),
             viewport: [0.; 2],
             appearance: ui::Appearance::Light,
@@ -695,7 +728,9 @@ impl Live {
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
             return true;
         }
-        if self.watched.is_empty() {
+        // All pseudo-class inputs used by style_states are unchanged. Model
+        // updates, appearance and viewport changes take their own paths.
+        if self.watched.is_empty() || self.interaction == Some(Interaction::read(scene)) {
             return false;
         }
         let states = Self::style_states(scene, &self.mounted);
@@ -744,7 +779,12 @@ impl Live {
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
+        let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
         let mut desired = self.plan(model)?;
+        if let (Some(start), Some(p)) = (timer, &mut self.profile) {
+            p.planning += start.elapsed();
+            p.planned += desired.len();
+        }
         // Only one active chain is legal. Dormant descendants are skipped by
         // plan when their enclosing popup has no mounted scope.
         let mut top = None;
@@ -823,6 +863,8 @@ impl Live {
                 }
             }
         }
+        // Capture before mounting: focus may move while mounting a popup.
+        self.interaction = Some(Interaction::read(scene));
         let states = if self.watched.is_empty() {
             BTreeMap::new()
         } else {
@@ -832,6 +874,8 @@ impl Live {
         self.animations.retain(|h, _| scene.properties(*h).is_ok());
         self.listeners.clear();
         self.order.clear();
+        self.editors.clear();
+        self.popups.clear();
         self.watched.clear();
         let resized = self.viewport != scene.logical_size();
         self.viewport = scene.logical_size();
@@ -841,6 +885,12 @@ impl Live {
         let mut extras = vec![];
         for mut d in desired {
             let t = &self.specs[d.key.0];
+            if t.editor.is_some() {
+                self.editors.push(d.key.clone());
+            }
+            if t.popup.is_some() {
+                self.popups.push(d.key.clone());
+            }
             if t.mask & !8 != 0 {
                 self.watched.push(d.key.clone());
             }
@@ -853,6 +903,7 @@ impl Live {
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
             let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
+            let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
             let variant = (t.select)(
                 style_group(scene.logical_size(), model.switches, theme),
                 parent,
@@ -890,6 +941,9 @@ impl Live {
                 && p.classes == d.classes
                 && t.switch.is_none()
             {
+                if let (Some(start), Some(p)) = (timer, &mut self.profile) {
+                    p.style += start.elapsed();
+                }
                 if t.event.is_some() {
                     self.listeners.insert(p.handle, d.key.clone());
                 }
@@ -900,6 +954,10 @@ impl Live {
             let (mut layout, mut visual, extra) = (t.style)(variant, scene.logical_size());
             for binding in &d.inline {
                 binding.apply(&mut layout, &mut visual)
+            }
+            if let (Some(start), Some(p)) = (timer, &mut self.profile) {
+                p.style += start.elapsed();
+                p.styled += 1;
             }
             if let (Some(text), Visual::Text(value, ..)) = (&d.text, &mut visual) {
                 value.clone_from(text);
@@ -1265,6 +1323,8 @@ impl Live {
                 },
             );
         }
+        // Preserve the original keyed editor notification order, independently of layout order.
+        self.editors.sort_unstable();
         if !changes.is_empty() {
             scene.apply(changes).map_err(|e| format!("{e:?}"))?
         }

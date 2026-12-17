@@ -8,7 +8,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 pub type Interrupt = Arc<dyn Fn() + Send + Sync>;
@@ -55,15 +55,128 @@ fn size(v: &Value) -> usize {
 type Output = Vec<(usize, u64, Value)>;
 type Reply = Result<Output>;
 
+/// Wall times for successful batches submitted with profiling on. Each submitted
+/// batch contributes once, at receipt, even if some revisions are already stale.
+/// Payload sizes count occupied scalar/tuple storage and UTF-8 content only.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct WorkerProfile {
+    /// Submission to the start of processing on the worker thread.
+    pub queue: Duration,
+    /// Session turns, jobs and flushes, including synchronous host callbacks.
+    pub execution: Duration,
+    /// Other worker work, including profile bookkeeping and patch assembly.
+    pub transfer: Duration,
+    /// Reply ready to UI receipt. Includes any delay before polling.
+    pub delivery: Duration,
+    pub batches: usize,
+    /// Events after queue coalescing.
+    pub events: usize,
+    pub input_bytes: usize,
+    pub patch_entries: usize,
+    pub patch_bytes: usize,
+    /// Counts reported by instrumented binding evaluation sites.
+    pub evaluated: usize,
+    pub reused: usize,
+}
+impl WorkerProfile {
+    fn record(&mut self, sample: Self) {
+        self.queue += sample.queue;
+        self.execution += sample.execution;
+        self.transfer += sample.transfer;
+        self.delivery += sample.delivery;
+        self.batches += sample.batches;
+        self.events += sample.events;
+        self.input_bytes += sample.input_bytes;
+        self.patch_entries += sample.patch_entries;
+        self.patch_bytes += sample.patch_bytes;
+        self.evaluated += sample.evaluated;
+        self.reused += sample.reused;
+    }
+}
+
+fn text_len(v: &Value) -> usize {
+    if let Value::String(s) = v { s.len() } else { 0 }
+}
+fn payload(entries: &[(usize, u64, Value)]) -> usize {
+    std::mem::size_of_val(entries) + entries.iter().map(|(_, _, v)| text_len(v)).sum::<usize>()
+}
+
+struct Trace {
+    stamp: Instant,
+    stats: WorkerProfile,
+    executing: Arc<AtomicBool>,
+}
+
+impl Trace {
+    fn new(events: &[Event], executing: &Arc<AtomicBool>) -> Box<Self> {
+        let stats = WorkerProfile {
+            batches: 1,
+            events: events.len(),
+            input_bytes: events
+                .iter()
+                .map(|e| {
+                    payload(&e.inputs)
+                        + std::mem::size_of_val(e.args.as_slice())
+                        + e.args.iter().map(text_len).sum::<usize>()
+                })
+                .sum(),
+            ..Default::default()
+        };
+        Box::new(Self {
+            stats,
+            executing: executing.clone(),
+            stamp: Instant::now(),
+        })
+    }
+    fn start(&mut self) {
+        let now = Instant::now();
+        self.stats.queue = now.duration_since(self.stamp);
+        self.stamp = now;
+    }
+    fn ready(&mut self, output: &Output) {
+        self.stats.patch_entries = output.len();
+        self.stats.patch_bytes = payload(output);
+        let now = Instant::now();
+        self.stats.transfer = now
+            .duration_since(self.stamp)
+            .saturating_sub(self.stats.execution);
+        self.stamp = now;
+    }
+}
+
+struct Request {
+    events: Vec<Event>,
+    trace: Option<Box<Trace>>,
+}
+type Response = Result<(Output, Option<Box<Trace>>)>;
+
+struct Executing<'a>(&'a AtomicBool);
+impl Drop for Executing<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
 struct Mirror {
     values: Rc<RefCell<Vec<Value>>>,
     revisions: Vec<u64>,
     changed: Vec<bool>,
 }
 impl Mirror {
-    fn accept(&mut self, patch: Patch) {
+    fn accept(&mut self, patch: Patch, initial: bool) {
         let mut values = self.values.borrow_mut();
         for (i, v) in patch.entries {
+            // Blind writes skip the JS read. Compare on the worker before cloning
+            // payloads into the reply. Never clear a pending change from an earlier
+            // event, and preserve the observable distinction between +0 and -0.
+            if !initial
+                && match (&values[i], &v) {
+                    (Value::Number(a), Value::Number(b)) => a.to_bits() == b.to_bits(),
+                    (a, b) => a == b,
+                }
+            {
+                continue;
+            }
             values[i] = v;
             self.changed[i] = true;
         }
@@ -89,13 +202,27 @@ impl Mirror {
             })
             .collect())
     }
-    fn run(&mut self, s: &mut Session, events: Vec<Event>, stop: &AtomicBool) -> Reply {
+    fn flush(&mut self, s: &mut Session, trace: Option<&mut Trace>) -> Result<()> {
+        let start = trace.as_ref().map(|_| Instant::now());
+        let patch = s.flush_frame()?;
+        if let (Some(t), Some(start)) = (trace, start) {
+            t.stats.execution += start.elapsed();
+        }
+        self.accept(patch, false);
+        Ok(())
+    }
+    fn run(&mut self, s: &mut Session, request: Request, stop: &AtomicBool) -> Response {
+        let Request { events, mut trace } = request;
+        if let Some(t) = trace.as_mut() {
+            t.start();
+            s.begin_profile()?;
+        }
         for event in events {
             if stop.load(Ordering::Acquire) {
                 return Err(Error::Closed);
             }
             if !event.inputs.is_empty() {
-                self.accept(s.flush_frame()?);
+                self.flush(s, trace.as_deref_mut())?;
                 let mut values = self.values.borrow_mut();
                 for (i, revision, v) in event.inputs {
                     values[i] = v;
@@ -103,17 +230,32 @@ impl Mirror {
                     self.changed[i] = false;
                 }
             }
-            s.enqueue(event.name, &event.args)?;
+            if let Some(t) = trace.as_mut() {
+                let start = Instant::now();
+                t.executing.store(true, Ordering::Release);
+                let _guard = Executing(&t.executing);
+                s.enqueue(event.name, &event.args)?;
+                t.stats.execution += start.elapsed();
+            } else {
+                s.enqueue(event.name, &event.args)?;
+            }
         }
-        self.accept(s.flush_frame()?);
-        self.output()
+        self.flush(s, trace.as_deref_mut())?;
+        let output = self.output()?;
+        if let Some(t) = trace.as_mut() {
+            (t.stats.evaluated, t.stats.reused) = s.end_profile()?;
+            t.ready(&output);
+        }
+        Ok((output, trace))
     }
 }
 
 /// UI-owned endpoint. Queue edits before the event that observed them.
 pub struct Worker {
-    tx: SyncSender<Vec<Event>>,
-    rx: Receiver<Reply>,
+    tx: SyncSender<Request>,
+    rx: Receiver<Response>,
+    executing: Option<Arc<AtomicBool>>,
+    profile: WorkerProfile,
     stop: Arc<AtomicBool>,
     interrupt: Arc<OnceLock<Interrupt>>,
     types: &'static [Kind],
@@ -174,8 +316,8 @@ impl Worker {
                     let (mut session, patch) = Session::mount(engine, source, types, move |i| {
                         Ok(values.borrow()[i].clone())
                     })?;
-                    mirror.accept(patch);
-                    if !send(Ok(mirror.output()?)) {
+                    mirror.accept(patch, true);
+                    if !send(Ok((mirror.output()?, None))) {
                         return Ok(());
                     }
                     while let Ok(batch) = requests.recv() {
@@ -200,6 +342,8 @@ impl Worker {
             tx,
             rx,
             stop,
+            executing: None,
+            profile: WorkerProfile::default(),
             interrupt,
             types,
             revisions: vec![0; types.len()],
@@ -266,13 +410,39 @@ impl Worker {
             return Err(Error::Closed);
         }
         if !self.busy && !self.events.is_empty() {
+            let events = std::mem::take(&mut self.events);
+            let trace = self
+                .executing
+                .as_ref()
+                .map(|flag| Trace::new(&events, flag));
             self.tx
-                .try_send(std::mem::take(&mut self.events))
+                .try_send(Request { events, trace })
                 .map_err(|_| Error::Closed)?;
             self.bytes = self.inputs.iter().map(|(_, _, v)| size(v) + 16).sum();
             self.busy = true;
         }
         Ok(())
+    }
+    /// Enable counters for subsequent submissions. The initial mount is excluded.
+    /// Changing this setting does not cancel or reclassify in-flight batches.
+    pub fn set_profiling(&mut self, enabled: bool) {
+        if enabled {
+            self.executing
+                .get_or_insert_with(|| Arc::new(AtomicBool::new(false)));
+        } else {
+            self.executing = None;
+        }
+    }
+    /// True while a profiled handler or its jobs are executing. This is a
+    /// point-in-time observation, not a guarantee about subsequent progress.
+    pub fn is_executing(&self) -> bool {
+        self.executing
+            .as_ref()
+            .is_some_and(|f| f.load(Ordering::Acquire))
+    }
+    /// Drain profiling totals since the previous read.
+    pub fn take_profile(&mut self) -> WorkerProfile {
+        std::mem::take(&mut self.profile)
     }
     pub fn busy(&self) -> bool {
         self.busy
@@ -301,9 +471,13 @@ impl Worker {
         })?;
         self.finish(reply)
     }
-    fn finish(&mut self, r: Reply) -> Reply {
+    fn finish(&mut self, r: Response) -> Reply {
         self.busy = false;
-        let mut values = r?;
+        let (mut values, trace) = r?;
+        if let Some(mut t) = trace {
+            t.stats.delivery = t.stamp.elapsed();
+            self.profile.record(t.stats);
+        }
         values.retain(|(i, v, _)| self.revisions[*i] == *v);
         Ok(values)
     }
@@ -311,7 +485,10 @@ impl Worker {
         if self.stop.swap(true, Ordering::AcqRel) {
             return;
         }
-        let _ = self.tx.try_send(Vec::new());
+        let _ = self.tx.try_send(Request {
+            events: Vec::new(),
+            trace: None,
+        });
         if let Some(stop) = self.interrupt.get() {
             stop()
         }

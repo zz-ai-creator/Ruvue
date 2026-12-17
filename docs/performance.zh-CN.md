@@ -25,3 +25,24 @@ CLI 生成优化后的软件预览程序。每轮启动独立进程。构建命�
 ## 比较边界
 
 纯 Rust 使用 Ruvis 的 `baseline` Release 示例，整批更新直接修改绘制内容，主线程休眠模拟阻塞。组件库提供 Fluent UI React 生产模式页面，浏览器数据包括驱动往返和动画回调。三种路径分别报告。预览编辑和批量更新包括场景派发、同步等待和软件渲染。桌面输入到呈现延迟、GPU 重绘、实际帧间隔和冷磁盘启动需另行测量后才能决定默认后端。
+
+## 配对验收
+
+[优化计划](m10-8b.zh-CN.md)
+
+每次 Release tree 构建后单独保存其返回的可执行文件。两版保持相同的工况、主题、缩放、功能开关和引擎。BEFORE 和 AFTER 指向两份副本，CLI 指向当前命令行工具，COMPONENT_ENTRY 指向组件库入口。分别复测 V8 和基础工况，各自使用独立输出文件。配对测试交替启动，前后校验哈希，关闭计时插桩和主动阻塞探针。
+
+```sh
+python tools/performance/measure.py --baseline "$BEFORE" --candidate "$AFTER" --engine quickjs --workload fluent --runs 5 --out target/pair.json
+python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --trace --out target/profile.json
+python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --stall-probe --out target/stall.json
+python tools/performance/check_sync.py "$AFTER" tools/performance/interaction.json
+python tools/performance/fixture.py --entry "$COMPONENT_ENTRY" --rows 1000 --changed 10 --out target/scale/App.ruvue
+python tools/performance/measure.py --cli "$CLI" --engine quickjs --entry target/scale/App.ruvue --rows 1000 --changed 10 --trace --out target/scale/trace.json
+```
+
+- 测量模式下，`RUVUE_TRACE=1` 启用逐步计数。一个动作内累计所有 flush 的桥接、同步和渲染时间。同步包含规划、样式选择、比较与构建。布局和绘制分别包含文字布局和文字绘制。工作线程排队、执行、传输和交付可能与 UI 阶段重叠，不能直接相加。工作线程计数排除首次挂载。重挂载耗时包含销毁和新建。
+- 求值和复用按组件字段投影计数，包含列表外字段。载荷字节数统计内存条目与 UTF-8 内容，不计容器空余容量。工作线程镜像过滤未变化的盲写。发生变化的列表仍按完整值传输。保留版本检查及有序输入事件。
+- 阻塞探针提交点击，最多等待两秒确认处理函数开始执行，再计时滚轮与绘制。要求绘制前后工作线程均在执行，原生产生重绘，最终几何正确且编辑可恢复。常规阻塞样本仍从事件入队前计时。
+- 同步检查在同一程序中按主题和缩放分别运行强制规划与正常失效两条路径。每一步比较画面哈希、元素和事件记录。该检查独立于渲染器的完整重绘对照。
+- 对 100、1,000 行分别修改 1、10、100 行。每次使用匹配的生成示例。交互预算仅适用于原始 100 行组件库全量修改工况。不支持峰值内存的系统返回空值。

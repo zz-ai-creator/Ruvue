@@ -1084,7 +1084,16 @@ impl Graph {
                 .iter()
                 .map(|(external, local)| (local.clone(), format!("update:{external}")))
                 .collect();
-            let spec = json!({"ownsRefs":!child.setup.template_refs.is_empty(),"derived":child.setup.derived,"reference":tracked,"expose":child.setup.exposed,"models":models,"generation":generation,"id":id,"parent":parent.id,"parentList":parent.repeated,"args":props,"types":types,"fields":fields,"events":events,"list":list,"key":key});
+            let mut spec = json!({"ownsRefs":!child.setup.template_refs.is_empty(),"derived":child.setup.derived,"reference":tracked,"expose":child.setup.exposed,"models":models,"generation":generation,"id":id,"parent":parent.id,"parentList":parent.repeated,"args":props,"types":types,"fields":fields,"events":events,"list":list,"key":key});
+            if !list.is_empty()
+                && contract.properties.iter().all(|(key, prop)| {
+                    !matches!(prop.ty, ValueType::List(_))
+                        && (prop.access == Access::Input
+                            || child.setup.prop_dependencies.contains_key(key))
+                })
+            {
+                spec["propDependencies"] = json!(child.setup.prop_dependencies);
+            }
             self.pending.insert(id, (spec, format!("setup(__rv,onUnmounted,__refs,__ctx){{\n\"use strict\";\nconst {{provide,inject}}=__ctx;\n{before}\n{}\n;return {{{}}};}}",child.setup.code,callbacks.join(","))));
         }
         if !child.styles.is_empty() {

@@ -1,0 +1,38 @@
+[
+  {
+    "hover": "Row 001"
+  },
+  {
+    "press": "Row 001"
+  },
+  {
+    "release": "Row 001"
+  },
+  {
+    "focus": "Search"
+  },
+  {
+    "type": "a"
+  },
+  {
+    "wheel": {
+      "at": [
+        400,
+        300
+      ],
+      "deltaY": 32
+    }
+  },
+  {
+    "wheel": {
+      "at": [
+        400,
+        300
+      ],
+      "deltaY": -32
+    }
+  },
+  {
+    "key": "Tab"
+  }
+]

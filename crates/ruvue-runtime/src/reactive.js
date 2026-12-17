@@ -12,6 +12,16 @@
     const pages = [];
     globalThis.__rvPrime = (page, ...values) => { pages[page] = values };
 
+    // A profiled batch may span multiple handlers and internal flushes.
+    globalThis.__rvBeginProfile = () => {
+        globalThis.__rvBindingStats = { evaluated: 0, reused: 0 };
+    };
+    globalThis.__rvEndProfile = () => {
+        const stats = globalThis.__rvBindingStats;
+        globalThis.__rvBindingStats = undefined;
+        return stats.evaluated + "," + stats.reused;
+    };
+
     globalThis.__rvInit = n => { count = n };
     globalThis.__rvRef = index => {
         if (index < 0 || index >= count || slots[index]) throw Error("Invalid model index");

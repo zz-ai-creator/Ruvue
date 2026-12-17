@@ -7,7 +7,28 @@ struct Bridge {
     model: Model,
 }
 
+// Nested phase times are inclusive. Worker times can overlap the UI thread.
+#[derive(Default)]
+struct Trace {
+    bridge: std::time::Duration,
+    sync: std::time::Duration,
+    render: std::time::Duration,
+    layout: std::time::Duration,
+    paint: std::time::Duration,
+    text_layout: std::time::Duration,
+    text_paint: std::time::Duration,
+    measurements: usize,
+    rasterized: usize,
+    painted: usize,
+    regions: usize,
+    flushes: usize,
+    syncs: usize,
+}
+
 struct Preview {
+    trace: Option<Trace>,
+    last_view: Option<(usize, Option<ui::Handle>)>,
+    full_sync: bool,
     damage_pixels: u64,
     events: Vec<Json>,
     sequence: u64,
@@ -34,6 +55,9 @@ impl Preview {
             model: Model::default(),
         };
         let mut p = Self {
+            trace: None,
+            last_view: None,
+            full_sync: opts["fullSync"].as_bool().unwrap_or(false),
             damage_pixels: 0,
             events: vec![],
             sequence: 0,
@@ -45,6 +69,13 @@ impl Preview {
             now: 0,
             due: BTreeMap::new(),
         };
+        if opts["command"] == "measure" && std::env::var("RUVUE_TRACE").as_deref() == Ok("1") {
+            p.trace = Some(Trace::default());
+            p.live.profile = Some(SyncProfile::default());
+            p.scene.set_render_timing(true);
+            #[cfg(feature = "script")]
+            p.bridge.session.worker.set_profiling(true);
+        }
         p.scene.set_clock_time(Some(p.input.origin));
         p.flush()?;
         if let Some(theme) = opts["theme"].as_str().filter(|s| *s != "system") {
@@ -72,26 +103,85 @@ impl Preview {
         }
         Ok(p)
     }
-    fn flush(&mut self) -> Check<()> {
+    fn reset_trace(&mut self) {
+        if self.trace.is_some() {
+            self.trace = Some(Trace::default());
+            self.live.profile = Some(SyncProfile::default());
+            #[cfg(feature = "script")]
+            self.bridge.session.worker.take_profile();
+        }
+    }
+    fn action_trace(&mut self) -> Json {
+        let t = self.trace.as_ref().unwrap();
+        let l = self.live.profile.as_ref().unwrap();
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.;
+        let mut data = json!({
+            "bridgeMs":ms(t.bridge),"syncMs":ms(t.sync),"renderMs":ms(t.render),
+            "planMs":ms(l.planning),"styleMs":ms(l.style),"planned":l.planned,"styled":l.styled,
+            "layoutMs":ms(t.layout),"paintMs":ms(t.paint),"textLayoutMs":ms(t.text_layout),
+            "textPaintMs":ms(t.text_paint),"measurements":t.measurements,"rasterized":t.rasterized,
+            "painted":t.painted,"regions":t.regions,"flushes":t.flushes,"syncs":t.syncs
+        });
         #[cfg(feature = "script")]
         {
-            self.bridge
-                .keyboard(&self.live, &mut self.scene)
-                .map_err(|e| e.to_string())?;
-            self.bridge
-                .edits(&self.live, &self.scene)
-                .map_err(|e| e.to_string())?;
-            self.bridge.settle().map_err(|e| e.to_string())?;
+            let w = self.bridge.session.worker.take_profile();
+            data["worker"] = json!({
+                "queueMs":ms(w.queue),"executionMs":ms(w.execution),"transferMs":ms(w.transfer),
+                "deliveryMs":ms(w.delivery),"events":w.events,"batches":w.batches,
+                "patchEntries":w.patch_entries,"patchBytes":w.patch_bytes,"inputBytes":w.input_bytes,
+                "evaluated":w.evaluated,"reused":w.reused
+            });
+        }
+        data
+    }
+    fn flush(&mut self) -> Check<()> {
+        let start = self.trace.as_ref().map(|_| std::time::Instant::now());
+        #[cfg(feature = "script")]
+        let dirty = {
+            self.bridge.keyboard(&self.live, &mut self.scene).map_err(|e| e.to_string())?;
+            let edited = self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
+            let published = self.bridge.settle().map_err(|e| e.to_string())?;
             self.due.retain(|i, _| self.bridge.timers.contains_key(i));
             for (&i, &(ms, _)) in &self.bridge.timers {
                 self.due.entry(i).or_insert(self.now + ms);
             }
-        }
+            edited || published
+        };
+        #[cfg(not(feature = "script"))]
+        let dirty = false;
         self.collect_events()?;
-        self.live.sync(&mut self.scene, &self.bridge.model)?;
-        let stats = self.scene
-            .render()
-            .map_err(|e| format!("Render failed: {e:?}"))?;
+        if let (Some(t), Some(start)) = (&mut self.trace, start) {
+            t.bridge += start.elapsed();
+            t.flushes += 1;
+        }
+        let start = self.trace.as_ref().map(|_| std::time::Instant::now());
+        // A clean wheel event still renders native damage. Focus changes can alter
+        // navigation even if no selector is watching the focused control.
+        let switches = self.bridge.model.switches;
+        if self.full_sync || dirty || self.last_view != Some((switches, self.scene.focused()))
+            || self.live.needs_refresh(&self.scene, &self.bridge.model)
+        {
+            self.live.sync(&mut self.scene, &self.bridge.model)?;
+            self.last_view = Some((switches, self.scene.focused()));
+            if let Some(t) = &mut self.trace { t.syncs += 1; }
+        }
+        if let (Some(t), Some(start)) = (&mut self.trace, start) { t.sync += start.elapsed(); }
+        self.paint_frame()
+    }
+    fn paint_frame(&mut self) -> Check<()> {
+        let start = self.trace.as_ref().map(|_| std::time::Instant::now());
+        let stats = self.scene.render().map_err(|e| format!("Render failed: {e:?}"))?;
+        if let (Some(t), Some(start)) = (&mut self.trace, start) {
+            t.render += start.elapsed();
+            t.layout += stats.layout_time;
+            t.paint += stats.paint_time;
+            t.text_layout += stats.text_layout_time;
+            t.text_paint += stats.text_paint_time;
+            t.measurements += stats.measurements;
+            t.rasterized += stats.rasterized;
+            t.painted += stats.painted;
+            t.regions += stats.regions.len();
+        }
         self.damage_pixels += stats.regions.iter().map(|r| {
             let [x,y,right,bottom] = r.edges();
             (right-x) as u64 * (bottom-y) as u64
@@ -328,7 +418,9 @@ fn execute() -> Check<Json> {
                 .map_err(|e| e.to_string())?;
             let mut samples = Vec::with_capacity(steps.len());
             for step in steps {
+                app.reset_trace();
                 app.damage_pixels = 0;
+                let mut stalled = None::<bool>;
                 let before = std::time::Instant::now();
                 let mut scroll_ms = None::<f64>;
                 if let Some(label) = step["clickAndScroll"].as_str() {
@@ -338,17 +430,32 @@ fn execute() -> Check<Json> {
                     {
                         let action = app.click_action(label)?;
                         app.bridge.input(&app.live, action).map_err(|e| e.to_string())?;
-                        // Render native wheel input before waiting for the worker to settle.
+                        let confirm = step["waitForWorker"].as_bool().unwrap_or(false);
+                        if confirm {
+                            let worker = &mut app.bridge.session.worker;
+                            worker.set_profiling(true);
+                            worker.submit().map_err(|e| e.to_string())?;
+                            while !worker.is_executing() {
+                                if before.elapsed() > std::time::Duration::from_secs(2) {
+                                    return Err("No active script handler observed".into());
+                                }
+                                std::thread::yield_now();
+                            }
+                        }
+                        let scroll_start = if confirm { std::time::Instant::now() } else { before };
                         let [x,y] = app.scene.logical_size();
                         let delta = step["deltaY"].as_f64().ok_or("Missing deltaY")?;
                         if !app.scene.wheel_xy((x*app.scale/2.) as i32, (y*app.scale/2.) as i32, 0., delta) {
                             return Err("Native scroll did not move".into());
                         }
-                        let frame = app.scene.render().map_err(|e| format!("{e:?}"))?;
-                        if frame.damage.is_none() {
+                        app.paint_frame()?;
+                        scroll_ms = Some(scroll_start.elapsed().as_secs_f64()*1000.);
+                        if confirm {
+                            stalled = Some(app.bridge.session.worker.is_executing());
+                        }
+                        if app.damage_pixels == 0 {
                             return Err("Native scroll did not repaint".into());
                         }
-                        scroll_ms = Some(before.elapsed().as_secs_f64()*1000.);
                         app.flush()?;
                     }
                 } else if step == "remount" {
@@ -361,6 +468,21 @@ fn execute() -> Check<Json> {
                 let mut sample = json!({"ms":ms,"pixels":app.damage_pixels});
                 if let Some(value) = scroll_ms {
                     sample["nativeScrollMs"] = json!(value);
+                }
+                if let Some(active) = stalled {
+                    sample["workerStalled"] = json!(active);
+                }
+                if app.trace.is_some() {
+                    sample["trace"] = app.action_trace();
+                }
+                // Diagnostics run outside the measured interval, never in the paired gate.
+                if opts["verifyFrames"] == true {
+                    use std::hash::{DefaultHasher, Hash, Hasher};
+                    let mut hash = DefaultHasher::new();
+                    app.scene.pixels().hash(&mut hash);
+                    sample["frame"] = json!(hash.finish());
+                    sample["elements"] = json!(app.elements());
+                    sample["events"] = json!(app.events);
                 }
                 samples.push(sample);
             }

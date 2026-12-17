@@ -149,6 +149,28 @@ impl Session {
         let initial = session.finish("")?;
         Ok((session, initial))
     }
+    pub(crate) fn begin_profile(&mut self) -> Result<()> {
+        self.engine
+            .as_mut()
+            .ok_or(Error::Closed)?
+            .call("__rvBeginProfile", &[])?;
+        Ok(())
+    }
+    pub(crate) fn end_profile(&mut self) -> Result<(usize, usize)> {
+        let Value::String(counts) = self
+            .engine
+            .as_mut()
+            .ok_or(Error::Closed)?
+            .call("__rvEndProfile", &[])?
+        else {
+            return Err(Error::Type("Invalid binding counters".into()));
+        };
+        let (a, b) = counts
+            .split_once(',')
+            .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))
+            .ok_or_else(|| Error::Type("Invalid binding counters".into()))?;
+        Ok((a, b))
+    }
     fn finish(&mut self, name: &str) -> Result<Patch> {
         let engine = self.engine.as_mut().ok_or(Error::Closed)?;
         let reads = index(&engine.call("__rvFlush", &[])?)?;

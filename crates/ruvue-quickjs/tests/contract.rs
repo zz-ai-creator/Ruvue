@@ -50,3 +50,8 @@ fn overload() {
 fn interruption() {
     shared::interruption(|| Ok(Box::new(QuickJs::new()?)));
 }
+
+#[test]
+fn profiling() {
+    shared::profiling(|| Ok(Box::new(QuickJs::new()?)));
+}

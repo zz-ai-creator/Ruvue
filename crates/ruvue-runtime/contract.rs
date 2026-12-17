@@ -27,6 +27,7 @@ pub fn contract(mut e: Box<dyn ScriptEngine>) {
             .contains("broken")
     );
     assert_eq!(e.eval("1+2").unwrap(), 3.encode());
+    projection_contract(e.as_mut());
     setup_contract(e);
 }
 
@@ -297,6 +298,72 @@ pub fn async_transport(factory: Factory) {
     w.submit().unwrap();
     assert!(w.checkpoint(WAIT).is_err());
 }
+pub fn profiling(factory: Factory) {
+    let mut w = Worker::spawn(
+        factory,
+        r#"
+        const label = __rvRef(0);
+        function rename(next) {
+            if (globalThis.__rvBindingStats) {
+                __rvBindingStats.evaluated++;
+                __rvBindingStats.reused += 3;
+            }
+            label.value = next;
+        }
+        "#,
+        &[Kind::String],
+        vec![String::new().encode()],
+        || {},
+    )
+    .unwrap();
+    w.checkpoint(WAIT).unwrap();
+    let rename = |w: &mut Worker, value: &str| {
+        w.push("rename", vec![value.to_owned().encode()], Policy::Latest)
+            .unwrap();
+    };
+    rename(&mut w, "first");
+    w.submit().unwrap();
+    w.set_profiling(true);
+    w.checkpoint(WAIT).unwrap();
+    assert_eq!(w.take_profile(), Default::default());
+
+    rename(&mut w, "obsolete");
+    rename(&mut w, "é");
+    w.submit().unwrap();
+    // Totals include transferred entries discarded at the UI's revision check.
+    w.edit(0, "host".to_owned().encode()).unwrap();
+    assert!(w.checkpoint(WAIT).unwrap().is_empty());
+    rename(&mut w, "last");
+    w.submit().unwrap();
+    assert_eq!(
+        w.checkpoint(WAIT).unwrap(),
+        [(0, 1, "last".to_owned().encode())]
+    );
+    let stats = w.take_profile();
+    let entry = std::mem::size_of::<(usize, u64, Value)>();
+    assert_eq!(
+        (stats.batches, stats.events, stats.patch_entries),
+        (2, 2, 2)
+    );
+    assert_eq!((stats.evaluated, stats.reused), (2, 6));
+    assert_eq!(stats.patch_bytes, 2 * entry + 6);
+    assert_eq!(
+        stats.input_bytes,
+        2 * std::mem::size_of::<Value>() + 6 + entry + 4
+    );
+    assert!(!stats.execution.is_zero());
+    assert_eq!(w.take_profile(), Default::default());
+    rename(&mut w, "last");
+    w.submit().unwrap();
+    assert!(w.checkpoint(WAIT).unwrap().is_empty());
+    assert_eq!(w.take_profile().patch_bytes, 0);
+    w.set_profiling(false);
+    rename(&mut w, "disabled");
+    w.submit().unwrap();
+    w.checkpoint(WAIT).unwrap();
+    assert_eq!(w.take_profile(), Default::default());
+}
+
 pub fn overload(factory: Factory) {
     let mut w = Worker::spawn(
         factory,
@@ -352,11 +419,68 @@ pub fn interruption(factory: Factory) {
     )
     .unwrap();
     w.checkpoint(WAIT).unwrap();
+    w.set_profiling(true);
     w.push("spin", vec![], Policy::Ordered).unwrap();
     w.submit().unwrap();
     rx.recv_timeout(WAIT).unwrap();
+    assert!(w.is_executing());
     assert!(w.poll().unwrap().is_none());
     w.cancel();
     assert!(matches!(w.checkpoint(WAIT),Err(Error::Script(ref s)) if !s.contains("checkpoint")));
+    assert!(!w.is_executing());
     assert_eq!(w.push("spin", vec![], Policy::Ordered), Err(Error::Closed));
+}
+
+fn projection_contract(engine: &mut dyn ScriptEngine) {
+    let source = concat!(
+        "(()=>{'use strict';",
+        include_str!("../ruvue-compiler/src/setup.js"),
+        include_str!("../ruvue-backend-ruvis/src/emit/components.js"),
+        r#"
+        const input = Array.from({length:100}, (_,i) => ({id:String(i), title:"a"}));
+        const model = {items:{value:input}, output:{}};
+        const site = {
+            id:1, list:"output", key:"id", generation:".version", conditions:[],
+            args:{label:{path:".title"}}, types:{label:"string", text:"string"},
+            fields:{text:".text"}, derived:["text"], propDependencies:{text:["label"]},
+            setup(api) {
+                const label = api.input("label");
+                api.computed("text", () => label.value);
+                return {};
+            }
+        };
+        __components(__context(), __references(), k => model[k], {}, [site], {output:"items"});
+        function check(n) {
+            const stats = globalThis.__rvBindingStats = {evaluated:0, reused:0};
+            __rvDerive();
+            if (stats.evaluated !== n || stats.reused !== input.length - n)
+                throw Error("Incorrect projection counts " + JSON.stringify(stats));
+            if (!model.output.value.every((r,i) => r.id === input[i].id && r.text === input[i].title))
+                throw Error("Stale keyed projection");
+        }
+        check(100);
+        const first = model.output.value;
+        check(0);
+        if (first !== model.output.value) throw Error("Unchanged list republished");
+        for (const n of [1,10,100]) {
+            for (let i=0; i<n; i++) input[i].title += "b";
+            check(n);
+        }
+        input.reverse();
+        check(0);
+        if (model.output.value[99].version !== first[0].version) throw Error("Reordered key remounted");
+        input.pop();
+        check(0);
+        input.push({id:"0", title:"new"});
+        check(1);
+        if (model.output.value[99].version === first[0].version) throw Error("Stale mount");
+        input[0].id = "0";
+        let rejected = false;
+        try { __rvDerive(); } catch (e) { rejected = /Duplicate component key/.test(e.message); }
+        if (!rejected) throw Error("Duplicate key accepted");
+        delete globalThis.__rvBindingStats;
+        })()
+        "#
+    );
+    engine.eval(source).unwrap();
 }

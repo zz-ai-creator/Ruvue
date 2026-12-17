@@ -23,6 +23,8 @@ pub struct Setup {
     pub functions: BTreeMap<String, Vec<String>>,
     pub files: Vec<std::path::PathBuf>,
     pub derived: BTreeSet<String>,
+    /// Conservative dependencies for pure scalar expressions over readonly props.
+    pub prop_dependencies: BTreeMap<String, BTreeSet<String>>,
     pub props_object: bool,
     pub props_name: Option<String>,
     pub defaults: BTreeMap<String, String>,
@@ -58,6 +60,61 @@ fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
             })
         })
         .collect()
+}
+
+// Only expressions whose value depends entirely on scalar props are reusable.
+// Calls, captured state, dynamic member access and side effects stay in JS.
+fn prop_dependencies(script: &Setup, arg: &Argument<'_>) -> Option<BTreeSet<String>> {
+    fn collect(expr: &Expression<'_>, script: &Setup, out: &mut BTreeSet<String>) -> Option<()> {
+        match expr {
+            Expression::StringLiteral(_)
+            | Expression::BooleanLiteral(_)
+            | Expression::NumericLiteral(_)
+            | Expression::NullLiteral(_) => {}
+            Expression::StaticMemberExpression(m) => {
+                let Expression::Identifier(obj) = &m.object else {
+                    return None;
+                };
+                if script.props_name.as_deref() != Some(obj.name.as_str()) {
+                    return None;
+                }
+                let key = m.property.name.as_str();
+                let prop = script.interface.properties.get(key)?;
+                if prop.access != Access::Input || matches!(prop.ty, ValueType::List(_)) {
+                    return None;
+                }
+                out.insert(key.to_owned());
+            }
+            Expression::ParenthesizedExpression(e) => collect(&e.expression, script, out)?,
+            Expression::LogicalExpression(e) => {
+                collect(&e.left, script, out)?;
+                collect(&e.right, script, out)?;
+            }
+            Expression::ConditionalExpression(e) => {
+                collect(&e.test, script, out)?;
+                collect(&e.consequent, script, out)?;
+                collect(&e.alternate, script, out)?;
+            }
+            Expression::BinaryExpression(e) if matches!(e.operator.as_str(), "===" | "!==") => {
+                collect(&e.left, script, out)?;
+                collect(&e.right, script, out)?;
+            }
+            Expression::UnaryExpression(e) if e.operator.as_str() == "!" => {
+                collect(&e.argument, script, out)?
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+    let Argument::ArrowFunctionExpression(f) = arg else {
+        return None;
+    };
+    if f.r#async || !f.params.items.is_empty() || f.params.rest.is_some() {
+        return None;
+    }
+    let mut out = BTreeSet::new();
+    collect(f.body.as_expression()?, script, &mut out)?;
+    Some(out)
 }
 
 impl Setup {
@@ -330,6 +387,9 @@ impl Setup {
                         }
                         if mode == "computed" {
                             script.derived.insert(key.into());
+                            if let Some(deps) = prop_dependencies(&script, &call.arguments[0]) {
+                                script.prop_dependencies.insert(key.into(), deps);
+                            }
                         }
                         if matches!(script.interface.properties[key].ty, ValueType::List(_)) {
                             keep(&mut contract);

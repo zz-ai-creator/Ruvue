@@ -48,3 +48,8 @@ fn overload() {
 fn interruption() {
     shared::interruption(|| Ok(Box::new(V8::new()?)));
 }
+
+#[test]
+fn profiling() {
+    shared::profiling(|| Ok(Box::new(V8::new()?)));
+}

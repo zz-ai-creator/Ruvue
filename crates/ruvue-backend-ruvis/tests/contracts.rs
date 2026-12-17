@@ -1280,3 +1280,46 @@ function update(next: string) { name.value = next }
         assert!(err.message.contains(why), "{err}");
     }
 }
+
+#[test]
+fn only_scalar_prop_expressions_reuse_keyed_projections() {
+    let p = Project::new("row-dependencies");
+    p.write(
+        "App.ruvue",
+        r#"<script setup>
+        import Item from './Item.ruvue'
+        const rows = ref([{ id: "a", title: "First" }])
+        </script><template><Window>
+        <div v-for="row in rows" :key="row.id"><Item :label="row.title"/></div>
+        </Window></template>"#,
+    );
+    for (expr, pure) in [
+        ("props.label", true),
+        ("props.label === 'a' ? 'b' : props.label", true),
+        ("props.label || 'fallback'", true),
+        ("props.label.toUpperCase()", false),
+        ("(() => props.label)()", false),
+        ("props['label']", false),
+        ("props.label + Date.now()", false),
+        ("() => props.label", false),
+    ] {
+        p.write(
+            "Item.ruvue",
+            &format!(
+                r#"<script setup lang="ts">
+            const props = defineProps<{{ label: string }}>()
+            const caption = computed<string>(() => {expr})
+            </script><template><Text>{{{{ caption }}}}</Text></template>"#
+            ),
+        );
+        let js = ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue"))
+            .unwrap()
+            .script
+            .unwrap();
+        assert_eq!(
+            js.contains(r#""propDependencies":{"caption":["label"]}"#),
+            pure,
+            "{expr}"
+        );
+    }
+}

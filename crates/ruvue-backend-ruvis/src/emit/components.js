@@ -186,16 +186,58 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
         }
         return instance;
     }
-    function project(inst, derivedOnly = false) {
+    // Pre-resolve outputs once. Only pure scalar projections over immutable
+    // defaults, literals and row fields can reuse the prior keyed projection.
+    for (const site of sites) {
+        const deps = site.propDependencies;
+        const local = deps && Object.values(site.args).every(arg => !arg.path || arg.path.startsWith("."));
+        site.independent = local && !site.parent && !site.provider && !site.conditions.length
+            && !site.reference && !site.ownsRefs;
+        site.outputs = Object.entries(site.fields).map(([field, path]) => {
+            const sources = local && (Object.prototype.hasOwnProperty.call(deps, field) ? deps[field] : [field])
+                .map(name => site.args[name]?.path?.slice(1)).filter(Boolean);
+            return {field, path: site.list ? path.slice(1) : path, sources};
+        });
+    }
+    // A list with one unconditional, independent site needs no transport
+    // update when the ordered source records still contain the same scalars.
+    // Compare copies rather than identity: script code may edit rows in place.
+    const independent = new Map();
+    for (const site of sites) {
+        if (site.list) independent.set(site.list,
+            site.independent && !independent.has(site.list) ? site : null);
+    }
+    function sameRows(rows, prior) {
+        if (!prior || prior.length !== rows.length) return false;
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i], old = prior[i];
+            const keys = Object.keys(row), before = Object.keys(old);
+            if (keys.length !== before.length) return false;
+            for (let j = 0; j < keys.length; j++) {
+                const key = keys[j], v = row[key];
+                if (key !== before[j] || typeof v === "object" || typeof v === "function"
+                    || !Object.is(v, old[key])) return false;
+            }
+        }
+        return true;
+    }
+    let stats;
+    function project(inst, derivedOnly = false, previous) {
         const { site, row } = inst;
-        for (const [field, path] of Object.entries(site.fields)) {
+        for (const {field, path, sources} of site.outputs) {
             if (derivedOnly && !site.derived.includes(field)) continue;
+            if (previous && sources && sources.every(key => Object.is(previous[key], row[key]))) {
+                row[path] = previous[path];
+                if (stats) stats.reused++;
+                continue;
+            }
+            if (stats) stats.evaluated++;
             const current = inst.cells[field].value;
             // Optional arrays have no native scalar slot to initialize. Keep
             // an absent model undefined until the instance assigns it.
             if (current === undefined && site.types[field].endsWith("[]")) continue;
             const value = current ?? empty(site.types[field]);
-            if (path.startsWith(".")) row[path.slice(1)] = value;
+            if (row) row[path] = value;
             else root(path).value = value;
         }
     }
@@ -205,14 +247,30 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
     const tracked = sites.some(site => site.reference);
     const refresh = __derivations.slice();
     const sync = () => {
+        stats = globalThis.__rvBindingStats;
         let lifecycleChanged = false;
         if (tracked) rootRefs.begin();
         const keep = new Set();
         const rows = Object.create(null);
-        for (const [target, source] of Object.entries(lists))
-            rows[target] = root(source).value.map(row => ({ ...row }));
+        const pending = [];
+        for (const [target, source] of Object.entries(lists)) {
+            const input = root(source).value.map(row => ({ ...row }));
+            const site = independent.get(target);
+            if (site && sameRows(input, site.snapshot)) {
+                for (const id of site.ids) keep.add(id);
+                if (stats) stats.reused += input.length * site.outputs.length;
+                continue;
+            }
+            if (site) {
+                site.snapshot = undefined;
+                site.ids = [];
+                pending.push([site, input.map(row => ({ ...row }))]);
+            }
+            rows[target] = input;
+        }
         for (const site of sites) {
             const group = site.list ? rows[site.list] : [null];
+            if (!group) continue;
             if (site.reference && site.list && !site.parentList) {
                 const owner = site.parent ? live.get(getKey(site.parent, ""))?.refs : rootRefs;
                 owner?.list(site.reference);
@@ -227,7 +285,9 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                 if (!site.conditions.every(p => p.startsWith(".") ? row[p.slice(1)] : root(p).value)) continue;
                 if (keep.has(id)) throw Error("Duplicate component key " + key);
                 keep.add(id);
+                if (site.ids) site.ids.push(id);
                 let inst = live.get(id);
+                const previous = inst?.row;
                 if (!inst) {
                     inst = mount(site, key, row, live.get(parentId), providerId ? live.get(providerId).context : rootContext);
                     live.set(id, inst);
@@ -243,7 +303,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                 }
                 if (row) row[site.generation.slice(1)] = inst.version;
                 else root(site.generation).value = inst.version;
-                project(inst);
+                project(inst, false, previous);
             }
         }
         for (const [id, inst] of [...live].reverse()) {
@@ -273,6 +333,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
             for (const row of rows[list]) delete row[field];
         }
         for (const [target, values] of Object.entries(rows)) root(target).value = values;
+        for (const [site, input] of pending) site.snapshot = input;
     };
     globalThis.__rvNativeModel = (site, key, version, field, value) => {
         const inst = live.get(getKey(site, key));
