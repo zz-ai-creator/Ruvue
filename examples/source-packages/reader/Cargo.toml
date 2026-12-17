@@ -1,0 +1,15 @@
+[package]
+name = "sample-reader"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+kit = { package = "sample-kit", path = "../kit" }
+
+[package.metadata.ruvue]
+entry = "src/App.ruvue"
+scenario = "smoke.json"
+
+[package.metadata.ruvue.tasks]
+verify = ["cargo", "check", "--lib"]

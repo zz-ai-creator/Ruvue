@@ -2,7 +2,7 @@
 
 [English](cli.md) · 简体中文
 
-Ruvis 是唯一后端。清单仅需指定 `{"entry":"App.ruvue"}`。使用 `ruvue ir FILE --json` 查看编译结果。
+使用 [Cargo 源码包](m11.zh-CN.md) 配置项目。使用 `ruvue ir FILE --json` 查看编译结果。
 
 [交互与自动化测试协议](automation.zh-CN.md)
 
@@ -16,7 +16,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Bindings.ruvue --engine quickjs -
 
 [Ruvue 语言与组件](language.zh-CN.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
 
-需要提供 `desktop::run_with_frame` 的 Ruvis 开发版源码。依次从 `--ruvis-path`、相对清单目录的 `ruvisPath`、`RUVIS_PATH` 查找，最后尝试与 Ruvue 同级的 `Ruvis` 仓库。执行 `cargo build --locked -p ruvue-cli` 后，将生成的 CLI 所在目录加入 PATH。
+需要提供 `desktop::run_with_frame` 的 Ruvis 开发版源码。依次从 `--ruvis-path`、相对清单目录的 `ruvis-path`、`RUVIS_PATH` 查找，最后尝试与 Ruvue 同级的 `Ruvis` 仓库。执行 `cargo build --locked -p ruvue-cli` 后，将生成的 CLI 所在目录加入 PATH。
 
 ```sh
 ruvue new Desk
@@ -42,4 +42,4 @@ ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --engine v8 --scen
 
 ## 项目与诊断
 
-从当前目录向上查找最近的 `ruvue.json`，缺省入口依次为 `App.ruvue` 和 `App.vue`。用相对路径直接导入组件。显式指定后端时只接受 `ruvis`，目标只接受 `rust`。脚本引擎与后端独立。检查 JSON 中的 `ok`、`diagnostics` 和命令退出码。
+从入口或工作目录向上查找 Cargo.toml，读取 `[package.metadata.ruvue]`。无项目时可直接运行 App.ruvue 或 App.vue。使用 `ruvue metadata --json` 查看依赖、导出和资源。

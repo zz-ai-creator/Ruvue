@@ -1,0 +1,10 @@
+[package]
+name = "sample-kit"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.ruvue]
+entry = "src/App.ruvue"
+exports = "src/index.ts"
+scenario = "smoke.json"

@@ -67,16 +67,14 @@ fn defaults_and_explicit_selection_share_one_backend() {
     ] {
         cli(&dir, &["check", args[0], args[1]], false);
     }
+    fs::create_dir(dir.join("src")).unwrap();
+    fs::write(dir.join("src/lib.rs"), "").unwrap();
     for key in [
-        r#""backend":"slint""#,
-        r#""libraries":{}"#,
-        r#""runtime":{"events":{}}"#,
+        "backend = \"slint\"",
+        "libraries = {}",
+        "runtime.events = {}",
     ] {
-        fs::write(
-            dir.join("ruvue.json"),
-            format!(r#"{{"entry":"App.vue",{key}}}"#),
-        )
-        .unwrap();
+        fs::write(dir.join("Cargo.toml"),format!("[package]\nname='invalid'\nversion='0.1.0'\nedition='2024'\n[package.metadata.ruvue]\nentry='App.vue'\n{key}")).unwrap();
         cli(&dir, &["check"], false);
     }
     fs::remove_dir_all(dir).unwrap();
@@ -137,4 +135,194 @@ fn desktop_renderer_selection_is_explicit() {
         }
     }
     fs::remove_dir_all(dir).unwrap();
+}
+
+fn package(root: &Path, name: &str, metadata: &str, body: &str) {
+    let dir = root.join(name);
+    fs::create_dir_all(dir.join("src")).unwrap();
+    fs::write(dir.join("src/lib.rs"), "").unwrap();
+    fs::write(dir.join("Cargo.toml"),format!("[package]\nname='{name}'\nversion='0.1.0'\nedition='2024'\n[package.metadata.ruvue]\n{metadata}\n")).unwrap();
+    fs::write(dir.join("src/App.ruvue"), body).unwrap();
+}
+
+#[test]
+fn workspace_resolves_only_public_components_and_tracks_resources() {
+    let root = fixture("source");
+    fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers=['kit','client']\nresolver='3'\n",
+    )
+    .unwrap();
+    package(
+        &root,
+        "kit",
+        "entry='src/App.ruvue'\nexports='src/index.ts'",
+        "<template><Window><Text>Independent</Text></Window></template>",
+    );
+    let kit = root.join("kit/src");
+    fs::write(
+        kit.join("index.ts"),
+        "export { default as Card } from './Card.ruvue'",
+    )
+    .unwrap();
+    fs::write(kit.join("Card.ruvue"),"<script setup>\nimport Label from '@/Label.ruvue'\n</script><template><div><Label/></div></template>").unwrap();
+    fs::write(
+        kit.join("Label.ruvue"),
+        "<template><Text>FromKit</Text></template>",
+    )
+    .unwrap();
+    let body = "<script setup lang=\"ts\">\nimport { Card as Tile } from 'my-kit'\n</script><template><Window><Tile/></Window></template>";
+    package(
+        &root,
+        "client",
+        "entry='src/App.ruvue'\n[package.metadata.ruvue.assets]\nroot='media'\n[dependencies]\nmy-kit={package='kit',path='../kit'}",
+        body,
+    );
+    let dir = root.join("client");
+    fs::create_dir(dir.join("media")).unwrap();
+    fs::write(dir.join("media/a.txt"), "one").unwrap();
+    let data = cli(&root, &["check", "--workspace"], true);
+    assert_eq!(data["members"].as_array().unwrap().len(), 2);
+    let src = cli(&root, &["emit", "-p", "client"], true);
+    let code = src["rust"].as_str().unwrap();
+    assert!(code.contains("FromKit") && !code.contains("Independent"));
+    let assets = cli(&dir, &["inspect", "assets"], true);
+    fs::write(dir.join("media/a.txt"), "two").unwrap();
+    assert_ne!(assets, cli(&dir, &["inspect", "assets"], true));
+    fs::write(
+        dir.join("src/App.ruvue"),
+        body.replace("Card as", "Private as"),
+    )
+    .unwrap();
+    assert!(
+        cli(&dir, &["check"], false)
+            .to_string()
+            .contains("does not export")
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn init_preserves_sources_and_tasks_are_explicit() {
+    let root = fixture("init");
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname='existing'\nversion='0.1.0'\nedition='2024'\n",
+    )
+    .unwrap();
+    fs::write(root.join("src/lib.rs"), "pub fn keep() {}").unwrap();
+    fs::write(root.join("App.vue"), "<template><Window/></template>").unwrap();
+    cli(&root, &["init"], true);
+    cli(&root, &["init"], false);
+    assert_eq!(
+        fs::read_to_string(root.join("src/lib.rs")).unwrap(),
+        "pub fn keep() {}"
+    );
+    let file = root.join("Cargo.toml");
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(
+        &file,
+        format!("{text}\n[package.metadata.ruvue.tasks]\nversion=['cargo','--version']\n"),
+    )
+    .unwrap();
+    assert!(
+        cli(&root, &["task", "version"], true)["stdout"]
+            .as_str()
+            .unwrap()
+            .starts_with("cargo ")
+    );
+    cli(&root, &["check"], true);
+    cli(&root, &["task", "missing"], false);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn export_only_package_checks_nested_imports_and_rejects_bad_metadata() {
+    let root = fixture("exports");
+    package(
+        &root,
+        "kit",
+        "exports='src/index.ts'",
+        "<template><Window/></template>",
+    );
+    let kit = root.join("kit");
+    fs::write(
+        kit.join("src/index.ts"),
+        "export { default as View } from './View.ruvue'",
+    )
+    .unwrap();
+    let file = kit.join("src/View.ruvue");
+    fs::write(&file, "<template><Text>Hello</Text></template>").unwrap();
+    assert_eq!(cli(&kit, &["check"], true)["library"], true);
+    cli(&kit, &["run"], false);
+    fs::write(
+        &file,
+        "<script setup>import Child from './View.ruvue'</script><template><Child/></template>",
+    )
+    .unwrap();
+    assert!(cli(&kit, &["check"], false).to_string().contains("cycle"));
+    fs::write(kit.join("src/index.ts"), "export * from './View.ruvue'").unwrap();
+    cli(&kit, &["metadata"], false);
+    let manifest = kit.join("Cargo.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+    for bad in [
+        "assets.root='../outside'",
+        "assets.mode='invalid'",
+        "runtime.engine='none'",
+        "tasks.bad=[]",
+        "unknown=1",
+    ] {
+        fs::write(&manifest, format!("{text}\\n{bad}")).unwrap();
+        let errors = cli(&kit, &["metadata"], false);
+        assert!(!errors.to_string().contains("Only component re-exports"));
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn packaged_sources_are_consumable_without_the_original_project() {
+    let root = fixture("distribution");
+    package(
+        &root,
+        "widgets",
+        "entry='src/App.ruvue'\nexports='src/index.ts'",
+        "<template><Window><Text>DemoOnly</Text></Window></template>",
+    );
+    let kit = root.join("widgets");
+    fs::create_dir(kit.join("assets")).unwrap();
+    fs::write(kit.join("assets/logo.txt"), "example").unwrap();
+    fs::write(
+        kit.join("src/index.ts"),
+        "export { default as Notice } from './Notice.ruvue'",
+    )
+    .unwrap();
+    fs::write(
+        kit.join("src/Notice.ruvue"),
+        "<template><Text>PackagedNotice</Text></template>",
+    )
+    .unwrap();
+    let out = Command::new("cargo")
+        .current_dir(&kit)
+        .args(["package", "--offline", "--allow-dirty", "--target-dir"])
+        .arg(root.join("output"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    fs::remove_dir_all(kit).unwrap();
+    package(
+        &root,
+        "reader",
+        "entry='src/App.ruvue'\n[dependencies]\nwidgets={path='../output/package/widgets-0.1.0'}",
+        "<script setup>\nimport { Notice } from 'widgets'\n</script><template><Window><Notice/></Window></template>",
+    );
+    let result = cli(&root.join("reader"), &["emit"], true);
+    assert_eq!(result["assets"][0]["key"], "widgets@0.1.0/@assets/logo.txt");
+    let source = result["rust"].as_str().unwrap();
+    assert!(source.contains("PackagedNotice") && !source.contains("DemoOnly"));
+    fs::remove_dir_all(root).unwrap();
 }

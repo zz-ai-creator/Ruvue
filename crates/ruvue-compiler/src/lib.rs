@@ -9,7 +9,7 @@ mod setup;
 mod template;
 pub use primitive::primitive;
 use serde::Serialize;
-pub use setup::{ComponentImport, Setup};
+pub use setup::{ComponentImport, Setup, component_exports};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,

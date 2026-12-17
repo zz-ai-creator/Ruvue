@@ -1,8 +1,11 @@
 use super::*;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Options {
     pub command: String,
+    pub package: Option<String>,
+    pub workspace: bool,
+    pub project: Option<packages::Project>,
     pub engine: String,
     pub renderer: String,
     pub backend: String,
@@ -21,58 +24,19 @@ impl Options {
         let mut opts = Self {
             json: env::args().any(|a| a == "--json"),
             command: command.clone(),
-            engine: "quickjs".into(),
-            renderer: "software".into(),
+
             backend: "ruvis".into(),
             preview: json!({"command":command}),
             ..Self::default()
         };
-        let cwd = env::current_dir()?;
-        if command != "new" {
-            opts.manifest = cwd
-                .ancestors()
-                .map(|d| d.join("ruvue.json"))
-                .find(|p| p.is_file());
-            if let Some(path) = &opts.manifest {
-                let dir = path.parent().unwrap();
-                let config: Value = serde_json::from_slice(&fs::read(path)?)?;
-                if let Some(value) = config.get("backend") {
-                    opts.backend = value.as_str().ok_or("Expected a backend name")?.into();
-                }
-                if let Some(v) = config.get("ruvisPath") {
-                    opts.ruvis_path =
-                        Some(dir.join(v.as_str().ok_or("Expected ruvisPath string")?));
-                }
-                if let Some(rt) = config.get("runtime") {
-                    if rt.get("events").is_some() {
-                        return Err("Unsupported manifest option runtime.events".into());
-                    }
-                    opts.engine = rt["engine"]
-                        .as_str()
-                        .ok_or("Expected runtime.engine")?
-                        .into();
-                }
-                opts.entry = dir.join(
-                    config["entry"]
-                        .as_str()
-                        .ok_or("ruvue.json requires a string entry")?,
-                );
-                if config.get("libraries").is_some() {
-                    return Err("Import components directly from script setup".into());
-                }
-            } else {
-                opts.entry = ["App.ruvue", "App.vue"]
-                    .iter()
-                    .map(PathBuf::from)
-                    .find(|p| p.is_file())
-                    .unwrap_or_default();
-            }
-        }
         let mut explicit = false;
         let mut target = None;
         while let Some(arg) = args.next() {
             let mut value = || args.next().ok_or(USAGE);
             match arg.as_str() {
+                "--manifest-path" => opts.manifest = Some(value()?.into()),
+                "--package" | "-p" => opts.package = Some(value()?),
+                "--workspace" => opts.workspace = true,
                 "--backend" => opts.backend = value()?,
                 "--engine" => opts.engine = value()?,
                 "--renderer" => {
@@ -120,7 +84,10 @@ impl Options {
                     opts.entry = value()?.into();
                     explicit = true;
                 }
-                _ if !arg.starts_with('-') && command == "inspect" && opts.tag.is_none() => {
+                _ if !arg.starts_with('-')
+                    && matches!(command.as_str(), "inspect" | "task")
+                    && opts.tag.is_none() =>
+                {
                     opts.tag = Some(arg)
                 }
                 _ if !arg.starts_with('-') && !explicit => {
@@ -129,9 +96,6 @@ impl Options {
                 }
                 _ => return Err(USAGE.into()),
             }
-        }
-        if command == "test" && opts.preview["scenario"].is_null() {
-            return Err("Pass --scenario FILE.json".into());
         }
         if command == "render" && opts.preview["output"].is_null() {
             opts.preview["output"] = "preview.png".into();
@@ -145,27 +109,92 @@ impl Options {
         if target.is_some_and(|name| name != "rust") {
             return Err("Ruvis requires --target rust".into());
         }
-        if !matches!(opts.engine.as_str(), "native" | "quickjs" | "v8") {
-            return Err(format!(
-                "Unavailable engine '{}'. Choose native, quickjs or v8",
-                opts.engine
-            )
-            .into());
+        if opts.workspace && (explicit || opts.package.is_some()) {
+            return Err("Cannot combine --workspace with a file or -p".into());
+        }
+        if command == "init" && !explicit {
+            opts.entry = env::current_dir()?
         }
         Ok(opts)
     }
+    pub fn validate(&self) -> Result<()> {
+        if !matches!(self.engine.as_str(), "native" | "quickjs" | "v8") {
+            return Err(format!(
+                "Unavailable engine '{}'. Choose native, quickjs or v8",
+                self.engine
+            )
+            .into());
+        }
+        if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gles") {
+            return Err("Unavailable desktop renderer".into());
+        }
+        Ok(())
+    }
 }
-pub fn create_ruvis(dir: &Path) -> Result<Value> {
-    if dir.exists() {
+pub fn create_ruvis(dir: &Path, init: bool) -> Result<Value> {
+    if !init && dir.exists() {
         return Err("Choose a new project directory".into());
     }
+    if init && !dir.is_dir() {
+        return Err("Expected an existing directory".into());
+    }
     fs::create_dir_all(dir)?;
-    builder::notices(dir)?;
-    fs::write(dir.join("ruvue.json"), "{\"entry\":\"App.ruvue\"}\n")?;
-    fs::write(dir.join(".gitignore"), "/target/\n/preview.png\n")?;
-    fs::write(
-        dir.join("App.ruvue"),
-        r#"<script setup>
+    let dir = &dir.canonicalize()?;
+    let manifest = dir.join("Cargo.toml");
+    let existing = manifest.is_file();
+    let mut text = if existing {
+        let text = fs::read_to_string(&manifest)?;
+        let data: toml::Value = toml::from_str(&text)?;
+        let pkg = data
+            .get("package")
+            .ok_or("Initialize a Cargo package, not a virtual workspace")?;
+        if pkg.get("metadata").and_then(|m| m.get("ruvue")).is_some() {
+            return Err("Already initialized".into());
+        }
+        text
+    } else {
+        let name = dir
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or("Expected a package name")?;
+        if name.is_empty()
+            || name.starts_with(|c: char| c.is_ascii_digit())
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        {
+            return Err("Invalid Cargo package name".into());
+        }
+        format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n")
+    };
+    let entry = ["src/App.ruvue", "src/App.vue", "App.ruvue", "App.vue"]
+        .into_iter()
+        .find(|p| dir.join(p).is_file());
+    let app = entry.unwrap_or("src/App.ruvue").to_owned();
+    text.push_str(&format!("\n[package.metadata.ruvue]\nentry = {app:?}\n"));
+    if entry.is_none() && !dir.join("smoke.json").exists() {
+        text.push_str("scenario = \"smoke.json\"\n")
+    }
+    let data: toml::Value = toml::from_str(&text)?;
+    for d in ["src", "assets"] {
+        fs::create_dir_all(dir.join(d))?
+    }
+    if data.get("lib").is_none() && !dir.join("src/lib.rs").exists() {
+        fs::write(
+            dir.join("src/lib.rs"),
+            "//! Component sources are exported through Cargo metadata.\n",
+        )?;
+    }
+    if !dir.join("LICENSE-Ruvue.txt").exists() {
+        builder::notices(dir)?;
+    }
+    if !dir.join(".gitignore").exists() {
+        fs::write(dir.join(".gitignore"), "/target/\n/preview.png\n")?;
+    }
+    if entry.is_none() {
+        fs::write(
+            dir.join(&app),
+            r#"<script setup>
 const count = ref(0)
 function increment() { count.value++ }
 </script>
@@ -182,10 +211,34 @@ function increment() { count.value++ }
 .action { padding: 10px; background: #5242bc; color: #fff; border-radius: 8px; }
 </style>
 "#,
-    )?;
-    fs::write(
-        dir.join("smoke.json"),
-        r#"[{"assertVisible":"0"},{"click":"Increment"},{"assertVisible":"1"}]"#,
-    )?;
-    Ok(json!({"backend":"ruvis","project":dir,"entry":"App.ruvue"}))
+        )?;
+        if !dir.join("smoke.json").exists() {
+            fs::write(
+                dir.join("smoke.json"),
+                r#"[{"assertVisible":"0"},{"click":"Increment"},{"assertVisible":"1"}]"#,
+            )?;
+        }
+    }
+    fs::write(&manifest, &text)?;
+    if !existing
+        && dir
+            .ancestors()
+            .skip(1)
+            .any(|d| d.join("Cargo.toml").is_file())
+    {
+        // Honor wildcard membership. Keep an unlisted nested app self-contained.
+        let out = Command::new("cargo")
+            .current_dir(dir)
+            .args(["metadata", "--format-version", "1", "--no-deps"])
+            .output()?;
+        if !out.status.success() {
+            let message = String::from_utf8_lossy(&out.stderr);
+            if !message.contains("believes it's in a workspace") {
+                return Err(message.to_string().into());
+            }
+            text.push_str("\n[workspace]\n");
+            fs::write(&manifest, text)?;
+        }
+    }
+    Ok(json!({"backend":"ruvis","project":dir,"entry":app}))
 }

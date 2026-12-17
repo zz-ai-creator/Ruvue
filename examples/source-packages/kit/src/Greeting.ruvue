@@ -1,0 +1,3 @@
+<template>
+  <Text>Shared greeting</Text>
+</template>

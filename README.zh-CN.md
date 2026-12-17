@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-[M8 编译器与后端](docs/m8.zh-CN.md) · [M9 接入 Ruvis](docs/m9.zh-CN.md) · [M10 组件架构与后端采用](docs/m10.zh-CN.md)
+[M8 编译器与后端](docs/m8.zh-CN.md) · [M9 接入 Ruvis](docs/m9.zh-CN.md) · [M10 组件架构与后端采用](docs/m10.zh-CN.md) · [M11 Cargo 源码包](docs/m11.zh-CN.md)
 
 [工程目录与构建](docs/workspace.zh-CN.md) · [异步运行时](docs/m6.zh-CN.md)
 

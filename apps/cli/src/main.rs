@@ -1,5 +1,6 @@
 mod builder;
 mod dynamic;
+mod packages;
 mod project;
 mod ruvis;
 use project::Options;
@@ -11,14 +12,14 @@ use std::{
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const USAGE: &str =
-    "ruvue new DIR | context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
+    "ruvue new DIR | init [DIR] | metadata | schema | task NAME | inspect project|assets\nCargo selection: --manifest-path Cargo.toml, -p NAME, --workspace\nruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
 ruvue ir|check|emit|build|run|preview|tree|render|test [FILE] [--json]
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run and Ruvis tree accept --release.
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE).
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke.
 Tree/render/test accept --width N --height N --scale N --theme light|dark|system.
 render [--output preview.png] | test --scenario FILE.json
-Default entry: ruvue.json, App.ruvue or App.vue.";
+Default entry: Cargo.toml [package.metadata.ruvue], App.ruvue or App.vue.";
 fn main() -> ExitCode {
     let args = env::args().skip(1).collect::<Vec<_>>();
     if args.iter().any(|x| matches!(x.as_str(), "--help" | "-h")) {
@@ -26,7 +27,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let json = args.iter().any(|x| x == "--json");
-    let mut data = match Options::parse().and_then(|o| ruvis::execute(&o)) {
+    let mut data = match Options::parse().and_then(packages::dispatch) {
         Ok(v) => v,
         Err(e) if json => {
             json!({"ok":false,"diagnostics":[{"code":"RV0001","severity":"error","message":e.to_string(),"suggestion":"Check command options, project paths and the reported operation."}]})

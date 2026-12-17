@@ -45,8 +45,8 @@ fn capabilities() -> Value {
 
 pub fn execute(o: &Options) -> Result<Value> {
     let cmd = o.command.as_str();
-    if cmd == "new" {
-        return project::create_ruvis(&o.entry);
+    if cmd == "test" && o.preview["scenario"].is_null() {
+        return Err("Pass --scenario FILE.json".into());
     }
     if !COMMANDS.contains(&cmd) {
         return Err(USAGE.into());
@@ -93,7 +93,12 @@ pub fn execute(o: &Options) -> Result<Value> {
     } else {
         compile_program
     };
-    let program = match compile(&o.entry) {
+    let compiled = if let Some(project) = &o.project {
+        ruvue_backend_ruvis::compile_resolved(&o.entry, cmd == "test", project.resolver())
+    } else {
+        compile(&o.entry)
+    };
+    let program = match compiled {
         Ok(p) => p,
         Err(e) if o.json => {
             return Ok(
@@ -118,6 +123,25 @@ pub fn execute(o: &Options) -> Result<Value> {
     };
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
     let offline = matches!(cmd, "tree" | "render" | "test");
+    let assets = if matches!(
+        cmd,
+        "emit" | "build" | "tree" | "test" | "render" | "run" | "preview"
+    ) {
+        o.project
+            .as_ref()
+            .map(|p| p.assets())
+            .transpose()?
+            .unwrap_or_default()
+    } else {
+        vec![]
+    };
+    let generate = |probe: bool| -> Result<String> {
+        let mut code = source(&program, offline, probe);
+        if let Some(project) = &o.project {
+            project.decorate(&mut code, &assets, !offline)?;
+        }
+        Ok(code)
+    };
     match cmd {
         "context" => {
             result["files"] = json!(program.sources);
@@ -137,7 +161,13 @@ pub fn execute(o: &Options) -> Result<Value> {
             result["program"] = json!(program);
         }
         "emit" => {
-            let code = source(&program, false, false);
+            let code = generate(false)?;
+            let mut inputs = program.sources.clone();
+            if let Some(project) = &o.project {
+                inputs.extend(project.inputs());
+            }
+            result["inputs"] = json!(inputs);
+            result["assets"] = json!(assets);
             if !o.json {
                 return Ok(code.into());
             }
@@ -149,8 +179,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 && cmd == "build"
                 && program.script.is_some()
                 && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("1");
-            let (binary, cached) =
-                build(o, engine, &source(&program, offline, probe), offline, probe)?;
+            let (binary, cached) = build(o, engine, &generate(probe)?, offline, probe, &assets)?;
             if probe {
                 result["desktopProbe"] = true.into();
             }
@@ -293,10 +322,16 @@ fn build(
     source: &str,
     offline: bool,
     probe: bool,
+    assets: &[packages::Asset],
 ) -> Result<(PathBuf, bool)> {
     let base = env::var_os("RUVUE_CACHE_DIR")
         .map(PathBuf::from)
-        .unwrap_or(env::current_dir()?.join("target/ruvue"))
+        .unwrap_or(
+            o.project
+                .as_ref()
+                .map(|p| p.target.join("ruvue"))
+                .unwrap_or(env::current_dir()?.join("target/ruvue")),
+        )
         .join("ruvis");
     let dest = env::var_os("RUVUE_OUTPUT_DIR")
         .map(PathBuf::from)
@@ -355,6 +390,16 @@ ruvis={{path={},features=["{api}"]}}
 "#,
         toml_path(&ruvis)?
     );
+    if !offline
+        && let Some(project) = &o.project
+        && let Some((package, path)) = project.native()?
+    {
+        writeln!(
+            manifest,
+            "ruvue-host={{package={package:?},path={}}}",
+            toml_path(&path)?
+        )?;
+    }
     if offline {
         manifest.push_str("tiny-skia=\"0.12\"\n");
     }
@@ -422,7 +467,19 @@ ruvis={{path={},features=["{api}"]}}
     {
         stage_angle(Path::new(&dir), &host)?;
     }
-    Ok((binary, msg["fresh"] == true))
+    let mut assets_fresh = packages::stage(&host, assets)?;
+    if o.project.is_some() {
+        let resources = serde_json::to_string_pretty(
+            &assets
+                .iter()
+                .map(|a| json!({"key":a.key,"mode":a.mode,"sha256":a.sha256}))
+                .collect::<Vec<_>>(),
+        )?;
+        let index = host.join("resources.json");
+        assets_fresh &= fs::read_to_string(&index).ok().as_ref() == Some(&resources);
+        builder::update(&index, &resources)?;
+    }
+    Ok((binary, msg["fresh"] == true && assets_fresh))
 }
 
 #[cfg(test)]

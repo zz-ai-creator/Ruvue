@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import { Greeting as Message } from "kit"
+</script>
+
+<template>
+  <Window title="Reader" width="320px" height="180px">
+    <div class="stack">
+      <Message />
+      <Text>Reader application</Text>
+    </div>
+  </Window>
+</template>
+
+<style scoped>
+.stack { display: flex; flex-direction: column; padding: 16px; }
+</style>

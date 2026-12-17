@@ -2,8 +2,8 @@
 mod emit;
 mod style;
 pub use emit::{
-    Program, StaticNode, StaticProperty, StaticUi, compile_live, compile_program, compile_static,
-    compile_test_program, compile_with_switches,
+    ImportResolver, Program, StaticNode, StaticProperty, StaticUi, compile_live, compile_program,
+    compile_resolved, compile_static, compile_test_program, compile_with_switches,
 };
 mod validate;
 use ruvue_compiler::{Access, Backend, Component, Contract, ValueType};
@@ -205,7 +205,7 @@ impl Backend for Target<'_, '_> {
         for site in &component.setup.component_imports {
             let bad = |msg| error(site.byte, msg);
             let source = &site.source;
-            let Some(alias) = &site.alias else {
+            let Some(alias) = site.alias.as_ref().filter(|_| site.imported.is_none()) else {
                 return Err(bad("Expected a default component import".into()));
             };
             if alias == "slot"

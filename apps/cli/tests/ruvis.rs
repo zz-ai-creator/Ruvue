@@ -53,12 +53,12 @@ fn ruvis_selection_diagnostics_and_template() {
     );
     cli(&dir, &["check", "--engine", "native"], false);
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("src/App.ruvue"),
         "<template><Window>\n<Bad/></Window></template>",
     )
     .unwrap();
     assert_eq!(cli(&dir, &["check"], false)["diagnostics"][0]["line"], 2);
-    fs::write(dir.join("App.ruvue"), "<template><Window/></template>").unwrap();
+    fs::write(dir.join("src/App.ruvue"), "<template><Window/></template>").unwrap();
     assert_eq!(cli(&dir, &["ir"], true)["engine"], "native");
     cli(&dir, &["check", "--backend", "bad"], false);
     fs::remove_dir_all(dir).unwrap();

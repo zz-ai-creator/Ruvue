@@ -98,15 +98,44 @@ fn name(s: &str) -> bool {
         && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+pub type ImportResolver = std::sync::Arc<
+    dyn Fn(&Path, &ruvue_compiler::ComponentImport) -> Result<PathBuf, String> + Send + Sync,
+>;
 pub(super) fn read(path: &Path) -> Result<(String, Component), Diagnostic> {
+    read_with(path, None)
+}
+fn read_with(
+    path: &Path,
+    resolver: Option<&ImportResolver>,
+) -> Result<(String, Component), Diagnostic> {
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
     let mut c = ruvue_compiler::compile(&src, path.parent().unwrap_or(Path::new(".")))
         .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+    if let Some(resolve) = resolver {
+        for site in &mut c.setup.component_imports {
+            let resolved =
+                resolve(path, site).map_err(|msg| Diagnostic::new(path, &src, site.byte, msg))?;
+            site.source = resolved
+                .to_str()
+                .ok_or_else(|| {
+                    Diagnostic::new(
+                        path,
+                        &src,
+                        site.byte,
+                        "Expected a UTF-8 component path".into(),
+                    )
+                })?
+                .to_owned();
+            if let Some(alias) = &site.alias {
+                c.setup.imports.insert(alias.clone(), site.source.clone());
+            }
+        }
+    }
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
     ruvue_compiler::lower_bindings(&mut c, |tag, name| {
         let source = imports.get(tag)?;
-        if !source.starts_with("./") && !source.starts_with("../") {
+        if resolver.is_none() && !source.starts_with("./") && !source.starts_with("../") {
             return None;
         }
         if !contracts.contains_key(tag) {
@@ -843,7 +872,7 @@ impl Pass<'_> {
 
 /// Generate a Rust module consumed by a native data host.
 pub fn compile_live(path: &Path, switches: &[&str]) -> Result<String, Diagnostic> {
-    Ok(compile_module(path, Some(switches), false)?.rust)
+    Ok(compile_module(path, Some(switches), false, None)?.rust)
 }
 
 #[derive(Serialize)]
@@ -859,21 +888,29 @@ pub struct Program {
 }
 
 pub fn compile_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None, false)
+    compile_module(path, None, false, None)
 }
 
 /// Add a bounded component emission trace for scenario execution only.
 pub fn compile_test_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None, true)
+    compile_module(path, None, true, None)
 }
 
+pub fn compile_resolved(
+    path: &Path,
+    trace: bool,
+    resolver: ImportResolver,
+) -> Result<Program, Diagnostic> {
+    compile_module(path, None, trace, Some(resolver))
+}
 fn compile_module(
     path: &Path,
     explicit: Option<&[&str]>,
     trace: bool,
+    resolver: Option<ImportResolver>,
 ) -> Result<Program, Diagnostic> {
-    let (src, mut c) = read(path)?;
-    let graph = components::Graph::expand(path, &src, &mut c)?;
+    let (src, mut c) = read_with(path, resolver.as_ref())?;
+    let graph = components::Graph::expand(path, &src, &mut c, resolver)?;
     let detected: Vec<String> = c
         .root
         .descendants()

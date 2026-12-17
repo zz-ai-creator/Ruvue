@@ -2,7 +2,7 @@
 
 English · [Chinese (Simplified)](cli.zh-CN.md)
 
-Ruvis is the only UI backend. A manifest needs just `{"entry":"App.ruvue"}`. Inspect the program with `ruvue ir FILE --json`.
+Configure a [Cargo source package](m11.md). Inspect the program with `ruvue ir FILE --json`.
 
 [Interaction and automation protocol](automation.md)
 
@@ -16,7 +16,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Bindings.ruvue --engine quickjs -
 
 [Ruvue language and components](language.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
 
-Use a Ruvis development checkout with `desktop::run_with_frame`. Set the source directory using `--ruvis-path`, manifest-relative `ruvisPath`, or `RUVIS_PATH`, in descending priority. The fallback is a sibling `Ruvis` checkout. Build the CLI with `cargo build --locked -p ruvue-cli` and put its binary on PATH.
+Use a Ruvis development checkout with `desktop::run_with_frame`. Set the source directory using `--ruvis-path`, manifest-relative `ruvis-path`, or `RUVIS_PATH`, in descending priority. The fallback is a sibling `Ruvis` checkout. Build the CLI with `cargo build --locked -p ruvue-cli` and put its binary on PATH.
 
 ```sh
 ruvue new Desk
@@ -42,4 +42,4 @@ ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --engine v8 --scen
 
 ## Projects and diagnostics
 
-The CLI searches the working directory and its ancestors for `ruvue.json`. Without a manifest it tries `App.ruvue` then `App.vue`. Import components directly by relative path. When specified, the backend must be `ruvis` and the target must be `rust`. Choose the script engine independently. Check the exit status, `ok` and `diagnostics` in JSON output.
+Discover Cargo.toml from the entry or working directory and read `[package.metadata.ruvue]`. Standalone App.ruvue and App.vue files still work. Use `ruvue metadata --json` to inspect dependencies, exports and assets.

@@ -8,6 +8,7 @@ use oxc_span::{GetSpan, SourceType, Span};
 #[derive(Clone, Debug)]
 pub struct ComponentImport {
     pub alias: Option<String>,
+    pub imported: Option<String>,
     pub source: String,
     pub byte: usize,
 }
@@ -204,11 +205,36 @@ impl Setup {
                             .as_str()
                             .ok_or_else(|| Error::new(at, "Invalid component path"))?
                             .to_owned();
+                        if let Some(specs) = &import.specifiers
+                            && !specs.is_empty()
+                            && !import.import_kind.is_type()
+                            && specs.iter().all(|s| {
+                                matches!(s, ImportDeclarationSpecifier::ImportSpecifier(_))
+                            })
+                        {
+                            for spec in specs {
+                                let ImportDeclarationSpecifier::ImportSpecifier(s) = spec else {
+                                    unreachable!()
+                                };
+                                if s.import_kind.is_type() {
+                                    return Err(Error::new(at, "Expected a component, not a type"));
+                                }
+                                script.component_imports.push(ComponentImport {
+                                    alias: Some(s.local.name.to_string()),
+                                    imported: Some(s.imported.span().source_text(body).into()),
+                                    source: source.clone(),
+                                    byte: at,
+                                });
+                            }
+                            keep(&mut contract);
+                            continue;
+                        }
                         if let Some(name) = &alias {
                             script.imports.insert(name.clone(), source.clone());
                         }
                         script.component_imports.push(ComponentImport {
                             alias,
+                            imported: None,
                             source,
                             byte: at,
                         });
@@ -463,4 +489,45 @@ impl Setup {
         }
         Ok((script, String::from_utf8(contract).unwrap()))
     }
+}
+
+/// Parse declarative component re-exports without executing package code.
+pub fn component_exports(source: &str) -> std::result::Result<BTreeMap<String, String>, String> {
+    let storage = Allocator::default();
+    let parsed = oxc_parser::Parser::new(&storage, source, SourceType::ts()).parse();
+    if let Some(error) = parsed.diagnostics.first() {
+        return Err(error.to_string());
+    }
+    let mut map = BTreeMap::new();
+    for statement in &parsed.program.body {
+        let Statement::ExportFromDeclaration(export) = statement else {
+            return Err("Only component re-exports are allowed".into());
+        };
+        let path = export
+            .source
+            .value
+            .as_str()
+            .ok_or("Expected a component source")?;
+        if export.export_kind.is_type()
+            || export.with_clause.is_some()
+            || export.specifiers.is_empty()
+        {
+            return Err("Expected a named component re-export".into());
+        }
+        for spec in &export.specifiers {
+            let name = spec.exported.span().source_text(source);
+            if spec.local.span().source_text(source) != "default"
+                || spec.export_kind.is_type()
+                || !name.starts_with(|c: char| c.is_ascii_uppercase())
+                || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                || map.insert(name.into(), path.into()).is_some()
+            {
+                return Err(format!("Invalid or duplicate component export {name}"));
+            }
+        }
+    }
+    if map.is_empty() {
+        return Err("Empty component export file".into());
+    }
+    Ok(map)
 }

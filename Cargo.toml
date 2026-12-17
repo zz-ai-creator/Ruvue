@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/ruvue-build",
     "crates/ruvue-parser",
     "crates/ruvue-compiler",
     "crates/ruvue-backend-ruvis",

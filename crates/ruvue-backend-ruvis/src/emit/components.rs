@@ -188,18 +188,24 @@ impl Scope<'_> {
         }
         Ok(())
     }
-    fn imports(&self) -> ResultAt<Map<PathBuf>> {
+    fn imports(&self, resolved: bool) -> ResultAt<Map<PathBuf>> {
         let mut imports = Map::new();
         for site in &self.setup.component_imports {
             let bad = || self.err(site.byte, "Expected a unique relative component import");
-            let alias = site.alias.clone().ok_or_else(bad)?;
+            let alias = site
+                .alias
+                .clone()
+                .filter(|_| resolved || site.imported.is_none())
+                .ok_or_else(bad)?;
             if !name(&alias)
                 || profile().primitives.contains_key(&alias)
                 || matches!(
                     alias.as_str(),
                     "input" | "label" | "dialog" | "switch" | "Timer"
                 )
-                || !(site.source.starts_with("./") || site.source.starts_with("../"))
+                || !(resolved && Path::new(&site.source).is_absolute()
+                    || site.source.starts_with("./")
+                    || site.source.starts_with("../"))
                 || !(site.source.ends_with(".ruvue") || site.source.ends_with(".vue"))
                 || imports
                     .insert(alias, self.path.parent().unwrap().join(&site.source))
@@ -236,6 +242,7 @@ impl Context {
 }
 #[derive(Default)]
 pub(super) struct Graph {
+    resolver: Option<ImportResolver>,
     pub contracts: BTreeMap<PathBuf, ruvue_compiler::ComponentApi>,
     stack: Vec<PathBuf>,
     pub sources: BTreeSet<PathBuf>,
@@ -254,8 +261,14 @@ pub(super) struct Graph {
     serial: usize,
 }
 impl Graph {
-    pub fn expand(path: &Path, src: &str, c: &mut Component) -> ResultAt<Self> {
+    pub fn expand(
+        path: &Path,
+        src: &str,
+        c: &mut Component,
+        resolver: Option<ImportResolver>,
+    ) -> ResultAt<Self> {
         let mut g = Self {
+            resolver,
             next_offset: src.len() + 1,
             ..Self::default()
         };
@@ -272,7 +285,7 @@ impl Graph {
         };
         g.stack
             .push(path.canonicalize().unwrap_or_else(|_| path.into()));
-        let imports = root.imports()?;
+        let imports = root.imports(g.resolver.is_some())?;
         g.sources.extend(imports.values().cloned());
         if !imports.is_empty() {
             g.walk(&mut root, &imports, &mut c.root, &Context::default())?;
@@ -653,7 +666,7 @@ impl Graph {
         }
         self.stack.push(file);
         self.sources.insert(path.into());
-        let (src, mut child) = read(path)?;
+        let (src, mut child) = read_with(path, self.resolver.as_ref())?;
         self.sources.extend(child.setup.files.iter().cloned());
         self.contracts
             .entry(path.into())
@@ -1050,7 +1063,7 @@ impl Graph {
             writeln!(before,"const {emitter}=(event,...args)=>{{const fn=({{__proto__:null,{}}})[event];if(!fn)throw TypeError('Unknown component event '+event);fn(...args)}};",emitters.join(",")).unwrap();
         }
         callbacks.extend(child.setup.functions.keys().cloned());
-        let imports = scope.imports()?;
+        let imports = scope.imports(self.resolver.is_some())?;
         self.sources.extend(imports.values().cloned());
         let tracked = reference.filter(|k| parent.setup.template_refs.values().any(|v| v == k));
         let engine = tracked.is_some()
