@@ -1,0 +1,29 @@
+[
+  {
+    "assertVisible": "A has 0"
+  },
+  {
+    "click": "A"
+  },
+  {
+    "assertVisible": "A has 1"
+  },
+  {
+    "assertVisible": "B has 0"
+  },
+  {
+    "click": "Hide A"
+  },
+  {
+    "assertVisible": "A has none"
+  },
+  {
+    "assertVisible": "Last A"
+  },
+  {
+    "click": "Hide A"
+  },
+  {
+    "assertVisible": "A has 0"
+  }
+]

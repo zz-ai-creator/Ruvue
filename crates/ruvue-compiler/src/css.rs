@@ -1,102 +1,255 @@
+//! CSS Syntax tokenization, stylesheet and declaration parsing are provided by cssparser.
 use super::*;
-pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
-    let mut clean = css.to_owned();
-    while let Some(i) = clean.find("/*") {
-        let n = clean[i + 2..]
-            .find("*/")
-            .ok_or_else(|| Error::new(base + i, "Unterminated CSS comment"))?
-            + 4;
-        clean.replace_range(i..i + n, &" ".repeat(n));
-    }
-    let offset = |s: &str| base + clean.len() - s.len();
-    let mut rest = clean.trim_start();
-    let mut rules = Vec::new();
-    while !rest.is_empty() {
-        let (selector, body) = rest
-            .split_once('{')
-            .ok_or_else(|| Error::new(offset(rest), "Missing {"))?;
-        let class = selector.trim().strip_prefix('.').unwrap_or("");
-        let (base_class, state) = class.split_once(':').unwrap_or((class, ""));
-        if base_class.is_empty()
-            || (class.contains(':')
-                && !matches!(state, "hover" | "active" | "focus-visible" | "disabled"))
-            || !base_class
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-        {
-            return Err(Error::new(
-                offset(rest),
-                "Expected .class with an optional supported state",
-            ));
-        }
-        let (block, tail) = body
-            .split_once('}')
-            .ok_or_else(|| Error::new(offset(body), "Missing }"))?;
-        let mut pos = offset(body);
-        let mut values = vec![];
-        for decl in block.split(';') {
-            let at = pos + decl.len() - decl.trim_start().len();
-            pos += decl.len() + 1;
-            if decl.trim().is_empty() {
-                continue;
-            }
-            let (key, val) = decl
-                .split_once(':')
-                .ok_or_else(|| Error::new(at, "Missing colon in CSS declaration"))?;
+use cssparser::{
+    AtRuleParser, CowRcStr, DeclarationParser, ParseError, ParseErrorKind, Parser, ParserState,
+    QualifiedRuleParser, RuleBodyItemParser, RuleBodyParser, StyleSheetParser, Token,
+};
 
-            let key = key.trim();
-            let val = val.trim();
-            let invalid = || Error::new(at, format!("Unsupported CSS declaration {}", decl.trim()));
-            if key.is_empty() || val.is_empty() {
-                return Err(invalid());
-            }
-            let mut push = |name: &str, value: &str| values.push(Declaration::new(name, value, at));
-            if matches!(key, "grid-row" | "grid-column") {
-                let (start, end) = val
-                    .split_once('/')
-                    .map_or((val, None), |(a, b)| (a.trim(), Some(b.trim())));
-                let start = start
-                    .parse::<u16>()
-                    .ok()
-                    .filter(|x| *x > 0)
-                    .ok_or_else(invalid)?;
-                let span = match end {
-                    None => 1,
-                    Some(b) => if let Some(n) = b.strip_prefix("span ") {
-                        n.trim().parse::<u16>().ok()
-                    } else {
-                        b.parse::<u16>().ok().and_then(|x| x.checked_sub(start))
-                    }
-                    .filter(|x| *x > 0 && (start - 1).checked_add(*x).is_some())
-                    .ok_or_else(invalid)?,
-                };
-                let mut d = Declaration::new(key, val, at);
-                d.domain = Domain::Grid;
-                d.value = Measure::GridPlacement { start, span };
-                values.push(d);
-                continue;
-            }
-            let parts = val.split_whitespace().collect::<Vec<_>>();
-            match (key, parts.as_slice()) {
-                ("gap", [a, b]) => {
-                    push("row-gap", a);
-                    push("column-gap", b);
-                }
-                ("padding", [a, b, ..]) if parts.len() <= 4 => {
-                    push("padding-top", a);
-                    push("padding-right", b);
-                    push("padding-bottom", parts.get(2).unwrap_or(a));
-                    push("padding-left", parts.get(3).unwrap_or(b));
-                }
-                _ => push(key, val),
-            }
-        }
-        rules.push(StyleRule {
-            byte: offset(rest),
-            class: class.to_owned(),
-            values,
-        });
-        rest = tail.trim_start();
+type Parsed<T> = std::result::Result<T, ParseError<Error>>;
+
+struct Sheet {
+    base: usize,
+    allow_media: bool,
+}
+struct Properties(usize);
+
+fn fail(error: ParseError<Error>, at: usize) -> Error {
+    match error.kind {
+        ParseErrorKind::Custom(e) => e,
+        _ => Error::new(at, "Invalid CSS rule or declaration"),
+    }
+}
+pub fn parse(css: &str, base: usize, frozen: bool) -> Result<Vec<StyleRule>> {
+    let mut parser = Parser::new(css);
+    let mut rules = vec![];
+    let mut sheet = Sheet {
+        base,
+        allow_media: !frozen,
+    };
+    for rule in StyleSheetParser::new(&mut parser, &mut sheet) {
+        rules.extend(rule.map_err(|(err, text, _)| {
+            fail(err, base + (text.as_ptr() as usize - css.as_ptr() as usize))
+        })?);
     }
     Ok(rules)
+}
+impl<'i> QualifiedRuleParser<'i> for Sheet {
+    type Prelude = String;
+    type QualifiedRule = Vec<StyleRule>;
+    type Error = Error;
+    fn parse_prelude(&mut self, p: &mut Parser<'i>) -> Parsed<String> {
+        p.expect_delim('.')?;
+        let mut class = p.expect_ident_cloned()?.to_string();
+        if p.try_parse(|p| p.expect_colon()).is_ok() {
+            let state = p.expect_ident()?;
+            if !matches!(&**state, "hover" | "active" | "focus-visible" | "disabled") {
+                return Err(ParseError::unexpected_token());
+            }
+            class.push(':');
+            class.push_str(state);
+        }
+        Ok(class)
+    }
+    fn parse_block(
+        &mut self,
+        class: String,
+        start: &ParserState,
+        p: &mut Parser<'i>,
+    ) -> Parsed<Vec<StyleRule>> {
+        let mut values = vec![];
+        let byte = self.base + start.position().byte_index();
+        let mut declarations = Properties(self.base);
+        for decl in RuleBodyParser::new(p, &mut declarations) {
+            values.extend(decl.map_err(|(err, _, _)| ParseError::custom(fail(err, byte)))?);
+        }
+        Ok(vec![StyleRule {
+            class,
+            byte,
+            values,
+            media: None,
+        }])
+    }
+}
+impl<'i> AtRuleParser<'i> for Sheet {
+    type Prelude = (bool, u32);
+    type AtRule = Vec<StyleRule>;
+    type Error = Error;
+    fn parse_prelude(&mut self, name: CowRcStr<'i>, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        if !self.allow_media || name != "media" {
+            return Err(ParseError::unexpected_token());
+        }
+        p.expect_parenthesis_block()?;
+        p.parse_nested_block(|q| {
+            let min = match &**q.expect_ident()? {
+                "min-width" => true,
+                "max-width" => false,
+                _ => return Err(ParseError::unexpected_token()),
+            };
+            q.expect_colon()?;
+            match q.next()? {
+                Token::Dimension {
+                    int_value: Some(n),
+                    unit,
+                    ..
+                } if *n >= 0 && unit.eq_ignore_ascii_case("px") => Ok((min, *n as u32)),
+                _ => Err(ParseError::unexpected_token()),
+            }
+        })
+    }
+    fn parse_block(
+        &mut self,
+        media: Self::Prelude,
+        start: &ParserState,
+        p: &mut Parser<'i>,
+    ) -> Parsed<Vec<StyleRule>> {
+        let mut result = vec![];
+        let mut nested = Sheet {
+            base: self.base,
+            allow_media: false,
+        };
+        for item in StyleSheetParser::new(p, &mut nested) {
+            let mut rules = item.map_err(|(e, _, _)| {
+                ParseError::custom(fail(e, self.base + start.position().byte_index()))
+            })?;
+            for r in &mut rules {
+                r.media = Some(media)
+            }
+            result.extend(rules);
+        }
+        Ok(result)
+    }
+}
+impl<'i> AtRuleParser<'i> for Properties {
+    type Prelude = ();
+    type AtRule = Vec<Declaration>;
+    type Error = Error;
+}
+impl<'i> QualifiedRuleParser<'i> for Properties {
+    type Prelude = ();
+    type QualifiedRule = Vec<Declaration>;
+    type Error = Error;
+}
+impl<'i> RuleBodyItemParser<'i, Vec<Declaration>, Error> for Properties {
+    fn parse_declarations(&self) -> bool {
+        true
+    }
+    fn parse_qualified(&self) -> bool {
+        false
+    }
+}
+impl<'i> DeclarationParser<'i> for Properties {
+    type Declaration = Vec<Declaration>;
+    type Error = Error;
+    fn parse_value(
+        &mut self,
+        name: CowRcStr<'i>,
+        p: &mut Parser<'i>,
+        start: &ParserState,
+    ) -> Parsed<Vec<Declaration>> {
+        let at = self.0 + start.position().byte_index();
+        let mut parts = vec![];
+        while !p.is_exhausted() {
+            p.skip_whitespace();
+            let pos = p.position();
+            let token = p.next()?;
+            if token.is_parse_error() {
+                return Err(ParseError::unexpected_token());
+            }
+            if matches!(
+                token,
+                Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock
+            ) {
+                p.parse_nested_block(|q| {
+                    while q.next().is_ok() {}
+                    Ok(())
+                })?;
+            }
+            parts.push(p.slice_from(pos).trim());
+        }
+        declaration(&name, &parts, at).map_err(ParseError::custom)
+    }
+}
+fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>> {
+    let joined = parts.join(" ");
+    let val = joined.as_str();
+    let invalid = || Error::new(at, format!("Unsupported CSS declaration {key}: {val}"));
+    if val.is_empty() {
+        return Err(invalid());
+    }
+    let mut values = vec![];
+    let mut push = |name: &str, value: &str| values.push(Declaration::new(name, value, at));
+    if matches!(key, "grid-row" | "grid-column") {
+        let mut input = Parser::new(val);
+        let positive = |p: &mut Parser<'_>| {
+            u16::try_from(p.expect_integer().ok()?)
+                .ok()
+                .filter(|n| *n > 0)
+        };
+        let start = positive(&mut input).ok_or_else(invalid)?;
+        let span = if input.is_exhausted() {
+            1
+        } else {
+            input.expect_delim('/').map_err(|_| invalid())?;
+            let relative = input.try_parse(|p| p.expect_ident_matching("span")).is_ok();
+            let n = positive(&mut input).ok_or_else(invalid)?;
+            input.expect_exhausted().map_err(|_| invalid())?;
+            if relative {
+                n
+            } else {
+                n.checked_sub(start)
+                    .filter(|s| *s > 0)
+                    .ok_or_else(invalid)?
+            }
+        };
+        (start - 1).checked_add(span).ok_or_else(invalid)?;
+        let mut d = Declaration::new(key, val, at);
+        d.domain = Domain::Grid;
+        d.value = Measure::GridPlacement { start, span };
+        values.push(d);
+        return Ok(values);
+    }
+
+    match (key, parts) {
+        ("gap", [a, b]) => {
+            push("row-gap", a);
+            push("column-gap", b);
+        }
+        ("padding", [a, b, ..]) if parts.len() <= 4 => {
+            push("padding-top", a);
+            push("padding-right", b);
+            push("padding-bottom", parts.get(2).unwrap_or(a));
+            push("padding-left", parts.get(3).unwrap_or(b));
+        }
+        _ => push(key, val),
+    }
+
+    Ok(values)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delimiters_inside_tokens_do_not_split_rules_or_declarations() {
+        let css =
+            r#"/* α */ .card { font-family: "a; } /* b */"; /* ; */ color: rgb(1 2 3 / 50%); }"#;
+        let rules = parse(css, 11, false).unwrap();
+        assert_eq!(rules.len(), 1);
+        let values = &rules[0].values;
+        assert_eq!(values.len(), 2);
+        assert_eq!(values[0].source, r#""a; } /* b */""#);
+        assert_eq!(values[1].byte, 11 + css.find("color").unwrap());
+        assert_eq!(values[1].source, "rgb(1 2 3 / 50%)");
+    }
+
+    #[test]
+    fn media_is_limited_to_single_width_queries() {
+        let css = "@media (max-width: 480px) { .card { width: 40vw } }";
+        assert_eq!(parse(css, 0, false).unwrap()[0].media, Some((false, 480)));
+        assert!(parse(css, 0, true).is_err());
+        assert!(parse(&css.replace("480px", "30em"), 0, false).is_err());
+        assert!(parse(&format!("@media (min-width: 1px) {{ {css} }}"), 0, false).is_err());
+        assert!(parse(".card > .inner { color: red }", 0, false).is_err());
+    }
 }

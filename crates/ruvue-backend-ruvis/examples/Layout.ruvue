@@ -5,7 +5,7 @@ const dark = ref(false)
 const compact = ref(false)
 const details = ref(true)
 const count = ref(0)
-const people = model([
+const people = ref([
     { id: "0", name: "Ada   ·   #0" },
     { id: "1", name: "Lin   ·   #1" }
 ])
@@ -29,8 +29,8 @@ function remove(key) { people.value = people.value.filter(person => person.id !=
     <div class="grid">
       <div class="sidebar">
         <Text class="brand">Ruvue</Text>
-        <div ref="dark" class="switch" :class="{ enabled: dark }"><Text>Dark mode</Text></div>
-        <div ref="compact" class="switch" :class="{ enabled: compact }"><Text>Compact</Text></div>
+        <switch v-model="dark" class="switch" :class="{ enabled: dark }"><Text>Dark mode</Text></switch>
+        <switch v-model="compact" class="switch" :class="{ enabled: compact }"><Text>Compact</Text></switch>
       </div>
       <div class="main">
         <Text class="title">Native layout</Text>

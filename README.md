@@ -2,38 +2,18 @@
 
 English · [Chinese (Simplified)](README.zh-CN.md)
 
-[M8 compiler boundary](docs/m8.md) · [M9 Ruvis integration](docs/m9.md) · [M10 adoption criteria](docs/m10.md)
+[M8 compiler boundary](docs/m8.md) · [M9 Ruvis integration](docs/m9.md) · [M10 component architecture and adoption](docs/m10.md)
 
 [Workspace layout and builds](docs/workspace.md) · [Asynchronous runtime](docs/m6.md)
 
-[CLI workflow](docs/cli.md) · [Native UI contracts and Recorder example](docs/native-ui.md)
+[Ruvue language and components](docs/language.md) · [CLI](docs/cli.md) · [CSS Lite](docs/css-lite.md) · [Design](docs/design.md)
 
-Ruvue compiles Vue-style components and CSS Lite into a typed UI representation. New features target [Ruvis](docs/m9.md). Select Ruvis with [`--backend ruvis`](docs/cli.md). The standard CLI defaults to the frozen Slint backend.
-
-## Run a window
-
-Install stable Rust and the platform linker. Run these commands at the repository root.
+New applications target Ruvis. Install Rust and point RUVIS_PATH at the Ruvis development crate. The standard CLI still defaults to the frozen Slint backend.
 
 ```sh
-cargo run --locked --bin ruvue -- check examples/settings/Settings.ruvue
-cargo run --locked --bin ruvue -- run examples/hello-world/App.ruvue
-cargo run --locked --bin ruvue -- run examples/layouts/LayoutDemo.ruvue
-cargo run --locked --bin ruvue -- run examples/settings/Settings.ruvue
-cargo run --locked --bin ruvue -- run examples/bindings/Bindings.ruvue
-cargo run --locked --bin ruvue -- run examples/events/Events.ruvue
+cargo run --locked -p ruvue-cli --no-default-features --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.ruvue --backend ruvis
+cargo run --locked -p ruvue-cli --no-default-features --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.ruvue --backend ruvis
 ```
-
-Slint built-ins and standard widgets are available by default. [Register optional libraries](docs/component-registry.md) to use third-party components.
-
-## Project guide
-
-- [Diagnostics and source maps](docs/m1.md#diagnostics-and-source-maps)
-- [Compiler and CLI](docs/m1.md) · [Local components and slots](docs/modules.md) · [CSS Lite](docs/css-lite.md)
-- [Design and static compilation boundary](docs/design.md) · [Language specification](docs/language.md)
-- [Slint capability matrix](docs/specification/slint-capabilities.md) · [Slint probes](docs/specification/slint-probes.md)
-- [Static contract](docs/static-v1.md) · [Verification](docs/workspace.md)
-
-The [M7 execution model](docs/m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host.
 
 ## Current parser API
 

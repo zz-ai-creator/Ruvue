@@ -22,18 +22,10 @@ const COMMANDS: &[&str] = &[
     "render",
     "test",
 ];
-const TAGS: &[&str] = &[
-    "Window",
-    "VerticalLayout",
-    "div",
-    "Text",
-    "LineEdit",
-    "Timer",
-    "PopupWindow",
-];
+const TAGS: &[&str] = &["Window", "switch", "div", "Text", "input", "dialog"];
 
 fn capabilities() -> Value {
-    json!({"backend":"ruvis","contract":1,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"actions":["click","assertVisible","assertHidden","key","advanceMs","screenshot"],"themes":"class switches"})
+    json!({"backend":"ruvis","contract":1,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform"]},"actions":["click","clickAt","hover","press","release","assertVisible","assertHidden","assertDisabled","assertStyle","key","advanceMs","screenshot"],"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","onUnmounted","useTemplateRef"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label"],"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
@@ -66,11 +58,10 @@ pub fn execute(o: &Options) -> Result<Value> {
             let fields = match tag {
                 "Window" => "title width height",
                 "Text" => "text",
-                "LineEdit" => "v-model accessible-label",
-                "VerticalLayout" => "padding spacing",
-                "Timer" => ":running interval @triggered",
-                "PopupWindow" => "ref width height",
-                "div" => "class :class ref @click accessible-label",
+                "input" => "v-model aria-label accessible-label",
+                "switch" => "v-model",
+                "dialog" => "v-model width height",
+                "div" => "class :class :style v-show @click aria-label accessible-label",
                 _ => return Err(format!("Unknown Ruvis tag {tag}").into()),
             };
             return Ok(
@@ -107,6 +98,7 @@ pub fn execute(o: &Options) -> Result<Value> {
     match cmd {
         "context" => {
             result["files"] = json!(program.sources);
+            result["components"] = json!(program.contracts);
             result["capabilities"] = capabilities();
             result["manifest"] = json!(o.manifest);
             result["registered"] = json!(TAGS);

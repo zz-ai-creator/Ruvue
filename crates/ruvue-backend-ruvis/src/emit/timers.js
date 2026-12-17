@@ -1,0 +1,39 @@
+// Native clocks own deadlines. Only the script worker invokes callbacks.
+function __newTimers() {
+    const tasks = new Map();
+    let serial = 0;
+    globalThis.__rvClockTick = id => {
+        const task = tasks.get(id);
+        if (!task) return;
+        if (!task.repeat) task.clear(id);
+        task.fn();
+    };
+    return {
+        snapshot: () => JSON.stringify(Array.from(tasks, ([id, t]) => [id, t.ms, t.repeat])),
+        scope(dispose) {
+            const owned = new Set();
+            let live = true;
+            function clear(id) {
+                if (owned.delete(id)) tasks.delete(id);
+            }
+            if (dispose) dispose(() => {
+                live = false;
+                for (const id of owned) clear(id);
+            });
+            function add(fn, ms, repeat) {
+                if (!live || typeof fn !== "function" || !Number.isInteger(ms) || ms < 1 || ms > 2147483647)
+                    throw TypeError("Expected a live component, callback and positive 32-bit delay in ms");
+                const id = ++serial;
+                owned.add(id);
+                tasks.set(id, { fn, ms, repeat, clear });
+                return id;
+            }
+            return {
+                setTimeout: (fn, ms) => add(fn, ms, false),
+                setInterval: (fn, ms) => add(fn, ms, true),
+                clearTimeout: clear,
+                clearInterval: clear
+            };
+        }
+    };
+}

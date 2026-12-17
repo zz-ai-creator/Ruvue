@@ -14,6 +14,10 @@ try {
     if ($dependencies -match '^(?:ruvue-backend-slint|(?:i-)?slint(?:-[^ ]+)?) ') {
         throw 'The compiler core, runtime and Ruvis adapter must build independently of Slint.'
     }
+    $runtime = Invoke-RuvueCargo tree --locked -p ruvue-runtime --all-features --edges normal --prefix none
+    if ($runtime -match '^cssparser(?:-color)? ') {
+        throw 'Stylesheet parsing must stay in the compiler.'
+    }
     Invoke-RuvueCargo test --locked -p ruvue-compiler -p ruvue-backend-ruvis --all-features
     Invoke-RuvueCargo test --locked -p ruvue-cli --no-default-features
     Invoke-RuvueCargo clippy --workspace --all-targets --all-features --locked '--' -D warnings

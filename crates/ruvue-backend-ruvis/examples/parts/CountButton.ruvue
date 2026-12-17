@@ -1,0 +1,8 @@
+<script setup lang="ts">
+const props = defineProps<{ label: string }>()
+const count = ref(0)
+defineExpose({ count, label })
+</script>
+<template>
+  <div @click="count++" :aria-label="label"><Text>{{ props.label + ' ' + count }}</Text></div>
+</template>

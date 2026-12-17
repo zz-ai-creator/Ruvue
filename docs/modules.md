@@ -1,5 +1,7 @@
 # Local components and slots
 
+> Frozen Slint reference. See [Ruvue language and components](language.md)
+
 English · [Chinese (Simplified)](modules.zh-CN.md)
 
 [Settings](../examples/settings/Settings.ruvue) composes four reusable components. Use `cargo run --locked --bin ruvue -- run examples/settings/Settings.ruvue` to launch it. Replace `run` after the separator with `emit` and append `--target slint` to inspect the output.

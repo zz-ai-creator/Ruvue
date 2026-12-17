@@ -7,6 +7,10 @@ type Error = (usize, String);
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(crate) struct Style {
     layout: BTreeMap<String, String>,
+    rem: Option<f32>,
+    basis: [Option<Length>; 2],
+    content: [Option<Length>; 2],
+    effects: effects::Effects,
     background: Option<u32>,
     pub(crate) transition: u32,
     radii: [f32; 4],
@@ -14,6 +18,7 @@ pub(crate) struct Style {
     shadow: Option<String>,
     pub(crate) scroll: bool,
     families: Vec<String>,
+    pub language: Option<String>,
     line: Option<f32>,
     align: Option<String>,
     wrap: bool,
@@ -21,12 +26,20 @@ pub(crate) struct Style {
     scheme: Option<String>,
     alpha: Option<u32>,
     text_alpha: Option<u32>,
+    pub(crate) local_color: bool,
     color: Option<u32>,
     size: Option<f32>,
     weight: Option<u16>,
     tokens: BTreeMap<String, String>,
 }
 
+fn direction(v: &str) -> Option<String> {
+    match v {
+        "ltr" => Some("ui::taffy::Direction::Ltr".into()),
+        "rtl" => Some("ui::taffy::Direction::Rtl".into()),
+        _ => None,
+    }
+}
 fn number(s: &str) -> Option<f32> {
     s.parse::<f32>().ok().filter(|v| v.is_finite() && *v >= 0.)
 }
@@ -95,50 +108,27 @@ fn ink(s: &str) -> Option<String> {
     }
     Some(format!("ui::Ink::Rgb({})", rgb(s)?))
 }
-fn rgba(s: &str) -> Option<u32> {
-    if s == "transparent" {
-        return Some(0);
-    }
-    let h = s.strip_prefix('#')?;
-    if h.len() != 8 || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
+fn color(s: &str) -> Option<(u32, u8)> {
+    let mut parser = cssparser::Parser::new(s);
+    let cssparser_color::Color::Rgba(color) =
+        parser.parse_entirely(cssparser_color::Color::parse).ok()?
+    else {
         return None;
-    }
-    u32::from_str_radix(h, 16).ok()
+    };
+    let rgb = u32::from_be_bytes([0, color.red, color.green, color.blue]);
+    Some((rgb, (color.alpha * 255.).round() as u8))
+}
+fn rgba(s: &str) -> Option<u32> {
+    let (rgb, a) = color(s)?;
+    (a < 255).then_some((rgb << 8) | u32::from(a))
 }
 fn rgb(s: &str) -> Option<u32> {
-    let h = s.strip_prefix('#')?;
-    if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let h = match h.len() {
-        3 => h.chars().flat_map(|c| [c, c]).collect(),
-        6 => h.to_string(),
-        _ => return None,
-    };
-    u32::from_str_radix(&h, 16).ok()
+    let (rgb, a) = color(s)?;
+    (a == 255).then_some(rgb)
 }
-fn resolve<'a>(mut value: &'a str, tokens: &'a BTreeMap<String, String>) -> Option<&'a str> {
-    let mut seen = std::collections::BTreeSet::new();
-    loop {
-        let Some(name) = value.strip_prefix("var(").and_then(|v| v.strip_suffix(')')) else {
-            return Some(value);
-        };
-        let (key, fallback) = name
-            .split_once(',')
-            .map_or((name, None), |(k, f)| (k, Some(f.trim())));
-        if !key.trim().starts_with("--") {
-            return None;
-        }
-        if let Some(next) = tokens.get(key.trim()) {
-            if !seen.insert(key.trim()) {
-                return None;
-            }
-            value = next;
-        } else {
-            value = fallback?;
-        }
-    }
-}
+mod effects;
+mod values;
+use values::Length;
 
 impl Style {
     pub fn lower(
@@ -147,10 +137,17 @@ impl Style {
         parent: Option<&Self>,
         active: &[&str],
         state: usize,
+        viewport: f32,
     ) -> Result<Self, Error> {
         let mut style = Style::default();
         if let Some(p) = parent {
+            style.rem = p.rem;
+            style.basis = p.content;
             style.tokens.clone_from(&p.tokens);
+            style.language.clone_from(&p.language);
+            if let Some(dir) = p.layout.get("direction") {
+                style.layout.insert("direction".into(), dir.clone());
+            }
             style.color = p.color;
             style.text_alpha = p.text_alpha;
             style.families.clone_from(&p.families);
@@ -160,6 +157,30 @@ impl Style {
             style.scheme.clone_from(&p.scheme);
             style.weight = p.weight;
             style.size = p.size;
+        }
+        for attr in &node.attributes {
+            if attr.role != Role::Literal {
+                continue;
+            }
+            match attr.name.as_str() {
+                "lang" => {
+                    if attr.value.split('-').any(|part| {
+                        part.is_empty()
+                            || part.len() > 8
+                            || !part.bytes().all(|c| c.is_ascii_alphanumeric())
+                    }) {
+                        return Err((attr.byte, "Expected a language tag".into()));
+                    }
+                    style.language = Some(attr.value.clone());
+                }
+                "dir" => {
+                    style.layout.insert(
+                        "direction".into(),
+                        direction(&attr.value).ok_or((attr.byte, "Expected ltr or rtl".into()))?,
+                    );
+                }
+                _ => {}
+            }
         }
         let mut classes = active.to_vec();
         for attr in node
@@ -181,7 +202,14 @@ impl Style {
             .iter()
             .filter(|r| {
                 let (class, flag) = selector(&r.class);
-                classes.contains(&class) && (flag == 0 || state & flag != 0)
+                r.media.is_none_or(|(min, x)| {
+                    if min {
+                        viewport >= x as f32
+                    } else {
+                        viewport <= x as f32
+                    }
+                }) && classes.contains(&class)
+                    && (flag == 0 || state & flag != 0)
             })
             .collect();
         matched.sort_by_key(|r| r.class.contains(':'));
@@ -191,26 +219,64 @@ impl Style {
                 style.tokens.insert(d.name.clone(), d.source.clone());
             }
         }
+        // Inherit computed custom properties, not aliases to descendant overrides.
+        for d in &declarations {
+            if d.name.starts_with("--")
+                && let Some(raw) = style.tokens.get(&d.name)
+                && let Some(value) = values::resolve(raw, &style.tokens, None)
+            {
+                style.tokens.insert(d.name.clone(), value);
+            }
+        }
         for d in &declarations {
             if d.name == "color-scheme" {
-                let scheme = resolve(&d.source, &style.tokens)
-                    .filter(|s| matches!(*s, "light" | "dark" | "system"))
-                    .ok_or((d.byte, "Expected light, dark or system".to_string()))?;
-                style.scheme = Some(scheme.into());
+                let scheme = values::resolve(&d.source, &style.tokens, None)
+                    .as_deref()
+                    .filter(|s| {
+                        matches!(
+                            *s,
+                            "light" | "dark" | "system" | "light dark" | "dark light" | "normal"
+                        )
+                    })
+                    .map(str::to_owned)
+                    .ok_or((
+                        d.byte,
+                        "Expected normal, light, dark or a light/dark scheme list".to_string(),
+                    ))?;
+                style.scheme = Some(scheme);
             }
+        }
+        // Root font-size resolves its own rem against the initial size.
+        if node.root
+            && let Some(d) = declarations.iter().rev().find(|d| d.name == "font-size")
+        {
+            style.rem = values::resolve(&d.source, &style.tokens, Some(16.))
+                .as_deref()
+                .and_then(px);
         }
         for d in declarations {
             if d.name.starts_with("--") {
                 continue;
             }
-            let v = resolve(&d.source, &style.tokens)
-                .ok_or_else(|| {
-                    (
-                        d.byte,
-                        format!("Unknown or cyclic CSS variable {}", d.source),
-                    )
-                })?
-                .to_owned();
+            let v = values::resolve(
+                &d.source,
+                &style.tokens,
+                Some(if node.root && d.name == "font-size" {
+                    16.
+                } else {
+                    style.rem.unwrap_or(16.)
+                }),
+            )
+            .ok_or_else(|| {
+                (
+                    d.byte,
+                    format!(
+                        "Unknown or cyclic CSS variable or invalid expression {}",
+                        d.source
+                    ),
+                )
+            })?
+            .to_owned();
             let mut v = v.as_str();
             if let Some(pair) = v
                 .strip_prefix("light-dark(")
@@ -248,6 +314,37 @@ impl Style {
                 )
             })?;
         }
+        if node.root {
+            style.rem = Some(style.size.unwrap_or(16.));
+            style.content = [
+                Some(Length {
+                    vw: 1.,
+                    ..Default::default()
+                }),
+                Some(Length {
+                    vh: 1.,
+                    ..Default::default()
+                }),
+            ];
+        }
+        for (axis, sides) in [["left", "right"], ["top", "bottom"]].iter().enumerate() {
+            for side in sides {
+                if let Some(v) = style.layout.get(&format!("padding.{side}")) {
+                    style.content[axis] = style.content[axis].and_then(|n| {
+                        Some(
+                            n.plus(Length {
+                                px: -v
+                                    .strip_prefix("length(")?
+                                    .strip_suffix(')')?
+                                    .parse::<f32>()
+                                    .ok()?,
+                                ..Default::default()
+                            }),
+                        )
+                    });
+                }
+            }
+        }
         if style.wrap && style.ellipsis {
             return Err((node.byte, "Ellipsis requires white-space: nowrap".into()));
         }
@@ -259,16 +356,50 @@ impl Style {
         let panel = node.tag != "Text";
         let field = key.replace('-', "_");
         let value = match key {
-            "transition" if panel => {
-                self.transition = v
-                    .strip_prefix("background-color ")?
-                    .strip_suffix("ms")?
-                    .parse::<u32>()
-                    .ok()
-                    .filter(|n| *n > 0)?;
+            "direction" => direction(v)?,
+            "transition" => {
+                self.transition = self.effects.transition(v, panel)?;
+                return Some(());
+            }
+            "opacity" => {
+                let n = if let Some(t) = v.strip_suffix('%') {
+                    number(t)? / 100.
+                } else {
+                    number(v)?
+                };
+                self.effects.opacity = Some((n <= 1.).then_some(n)?);
+                return Some(());
+            }
+            "z-index" if node.tag != "Window" => {
+                self.effects.z = if v == "auto" { 0 } else { v.parse().ok()? };
+                return Some(());
+            }
+            "transform" => {
+                self.effects.transform = if v == "none" {
+                    None
+                } else {
+                    Some(effects::transform(v)?)
+                };
+                return Some(());
+            }
+            "background" | "background-image"
+                if panel && (v == "none" || v.starts_with("linear-gradient(")) =>
+            {
+                if key == "background" {
+                    self.background = None;
+                    self.alpha = None
+                }
+                self.effects.gradient = if v == "none" {
+                    None
+                } else {
+                    Some(effects::gradient(v)?)
+                };
                 return Some(());
             }
             "background" | "background-color" if panel => {
+                if key == "background" {
+                    self.effects.gradient = None
+                }
                 ink(v)?;
                 self.background = rgb(v);
                 self.alpha = rgba(v);
@@ -402,6 +533,7 @@ impl Style {
             }
             "color" => {
                 ink(v)?;
+                self.local_color = true;
                 self.color = rgb(v);
                 self.text_alpha = rgba(v);
                 return Some(());
@@ -444,6 +576,11 @@ impl Style {
                 let words = v.split_whitespace().collect::<Vec<_>>();
                 let (g, s, b) = match words.as_slice() {
                     ["none"] => ("0", "0", "auto"),
+                    ["initial"] => ("0", "1", "auto"),
+                    [g] if number(g).is_some() => (*g, "1", "0%"),
+                    [g, s] if number(s).is_some() => (*g, *s, "0%"),
+                    [g, b] => (*g, "1", *b),
+                    [b] if *b != "auto" => ("1", "1", *b),
                     ["auto"] => ("1", "1", "auto"),
                     [g, s, b] => (*g, *s, *b),
                     _ => return None,
@@ -544,6 +681,25 @@ impl Style {
                     }
                     _ => return None,
                 };
+                let axis = usize::from(key.ends_with("height") || matches!(key, "top" | "bottom"));
+                let measured = values::measure(v);
+                if matches!(key, "width" | "height") {
+                    self.content[axis] = measured.and_then(|l| l.definite(self.basis[axis]));
+                }
+                if let Some(l) = measured
+                    && (l.vw != 0. || l.vh != 0. || l.percent != 0. && l.px != 0.)
+                {
+                    let formula = l.definite(self.basis[axis])?.emit();
+                    let raw = if key.starts_with("margin-")
+                        || matches!(key, "top" | "bottom" | "left" | "right")
+                    {
+                        formula
+                    } else {
+                        format!("{formula}.max(0.)")
+                    };
+                    self.layout.insert(path, format!("length({raw})"));
+                    return Some(());
+                }
                 self.layout.insert(
                     path,
                     if key.starts_with("margin-")
@@ -580,7 +736,11 @@ impl Style {
         if let Some(c) = self.background {
             return format!("ui::Visual::Panel(ui::Ink::Rgb({c}), {radius:?})");
         }
-        if self.alpha.is_some() || self.border.is_some() || self.shadow.is_some() {
+        if self.effects.gradient.is_some()
+            || self.alpha.is_some()
+            || self.border.is_some()
+            || self.shadow.is_some()
+        {
             return format!(
                 "ui::Visual::Panel(ui::Ink::Rgba({}), {radius:?})",
                 self.alpha.unwrap_or(0)
@@ -599,8 +759,13 @@ impl Style {
             self.weight.unwrap_or(400)
         )
     }
+    pub fn effects(&self) -> String {
+        self.effects.emit()
+    }
     pub fn needs_scene_style(&self) -> bool {
-        self.scroll
+        self.effects != effects::Effects::default()
+            || self.layout.values().any(|v| v.contains("vp["))
+            || self.scroll
             || self.border.is_some()
             || self.shadow.is_some()
             || self.radii.iter().any(|x| *x != self.radii[0])

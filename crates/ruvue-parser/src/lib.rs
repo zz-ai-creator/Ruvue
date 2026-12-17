@@ -28,6 +28,58 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
+// A named slot can contain nested template blocks. Ignore quoted attributes
+// and comments when locating the closing tag of the outer template.
+fn split_template(body: &str) -> Option<(&str, &str)> {
+    let mut rest = body;
+    let mut depth = 0;
+    while let Some(start) = rest.find('<') {
+        if let Some((_, tail)) = rest[..start].rsplit_once("{{")
+            && !tail.contains("}}")
+            && let Some((_, after)) = rest[start..].split_once("}}")
+        {
+            rest = after;
+            continue;
+        }
+        rest = &rest[start..];
+        if let Some(comment) = rest.strip_prefix("<!--") {
+            rest = comment.split_once("-->")?.1;
+            continue;
+        }
+        if let Some(tail) = rest.strip_prefix("</template>") {
+            if depth == 0 {
+                return Some((&body[..body.len() - rest.len()], tail));
+            }
+            depth -= 1;
+            rest = tail;
+            continue;
+        }
+        let mut quote = None;
+        let end = rest.find(|c| {
+            if quote == Some(c) {
+                quote = None
+            } else if quote.is_none() {
+                match c {
+                    '>' => return true,
+                    '\'' | '"' => quote = Some(c),
+                    _ => {}
+                }
+            }
+            false
+        })?;
+        let tag = rest[..end].trim_end();
+        if tag
+            .strip_prefix("<template")
+            .is_some_and(|s| s.is_empty() || s.starts_with(char::is_whitespace))
+            && !tag.ends_with('/')
+        {
+            depth += 1
+        }
+        rest = &rest[end + 1..];
+    }
+    None
+}
+
 /// Split a component into its outer blocks without allocating.
 pub fn parse(source: &str) -> Result<Component<'_>, Error> {
     let mut rest = source;
@@ -76,9 +128,13 @@ pub fn parse(source: &str) -> Result<Component<'_>, Error> {
         if attributes.ends_with('/') || attributes.contains('<') {
             return Err(err("invalid opening tag"));
         }
-        let (body, tail) = tag[end + 1..]
-            .split_once(close)
-            .ok_or_else(|| err("missing closing tag"))?;
+        let body = &tag[end + 1..];
+        let (body, tail) = if close == "</template>" {
+            split_template(body)
+        } else {
+            body.split_once(close)
+        }
+        .ok_or_else(|| err("missing closing tag"))?;
         *slot = Some(Block { attributes, body });
         rest = tail;
     }
@@ -111,4 +167,13 @@ fn rejects_invalid_blocks() {
     ] {
         assert!(parse(input).is_err());
     }
+}
+
+#[test]
+fn nested_templates_keep_borrowed_ranges() {
+    let body =
+        r#"<Card><!-- </template> --><template #icon><Text title=">">OK</Text></template></Card>"#;
+    let source = format!("<template>{body}</template><style scoped></style>");
+    assert_eq!(parse(&source).unwrap().template.body, body);
+    assert!(parse("<template><template #icon></template>").is_err());
 }

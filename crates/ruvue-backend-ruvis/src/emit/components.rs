@@ -1,0 +1,807 @@
+//! Resolve component boundaries before native template lowering.
+use super::*;
+use ruvue_compiler::{Setup, StyleRule};
+use serde_json::{Value, json};
+
+type ResultAt<T> = Result<T, Diagnostic>;
+type Map<T> = BTreeMap<String, T>;
+type Slots = Map<Vec<UiNode>>;
+
+fn scalar(ty: &ValueType) -> Option<&'static str> {
+    match ty {
+        ValueType::String => Some("string"),
+        ValueType::Bool => Some("bool"),
+        ValueType::Int => Some("int"),
+        ValueType::Float => Some("float"),
+        _ => None,
+    }
+}
+fn literal(s: &str, t: &ValueType) -> Option<Value> {
+    match t {
+        ValueType::String => Some(json!(s)),
+        ValueType::Bool => s.parse::<bool>().ok().map(Value::from),
+        ValueType::Int => s.parse::<i32>().ok().map(Value::from),
+        ValueType::Float => s
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .map(Value::from),
+        _ => None,
+    }
+}
+struct Scope<'a> {
+    path: &'a Path,
+    src: &'a str,
+    setup: &'a Setup,
+    prefix: String,
+    bindings: Map<String>,
+    id: usize,
+    repeated: bool,
+    slots: Slots,
+    outlets: BTreeSet<String>,
+    references: BTreeSet<String>,
+}
+impl Scope<'_> {
+    fn err(&self, at: usize, msg: impl Into<String>) -> Diagnostic {
+        Diagnostic::new(self.path, self.src, at, msg.into())
+    }
+    fn local<'b>(&self, s: &'b str) -> &'b str {
+        let s = s.trim();
+        if let Some((obj, key)) = s.split_once('.')
+            && self.setup.props_name.as_deref() == Some(obj)
+        {
+            key
+        } else {
+            s
+        }
+    }
+    fn resolve(&self, s: &str, at: usize) -> ResultAt<String> {
+        let key = self.local(s);
+        if let Some(field) = self.bindings.get(key) {
+            return Ok(field.clone());
+        }
+        if self.id != 0 && !key.contains('.') {
+            return Err(self.err(at, format!("Unknown component field {key}")));
+        }
+        Ok(key.into())
+    }
+    fn style(&self, a: &mut ruvue_compiler::Attribute) -> ResultAt<()> {
+        let bad = || self.err(a.byte, "Expected a binding object");
+        let pairs = a
+            .value
+            .trim()
+            .strip_prefix('{')
+            .and_then(|s| s.strip_suffix('}'))
+            .ok_or_else(bad)?
+            .split(',')
+            .map(|pair| {
+                let (k, v) = pair.split_once(':').ok_or_else(bad)?;
+                let prefix = if a.role == Role::Class {
+                    &self.prefix[..]
+                } else {
+                    ""
+                };
+                Ok(format!("{prefix}{}:{}", k.trim(), self.resolve(v, a.byte)?))
+            })
+            .collect::<ResultAt<Vec<_>>>()?;
+        a.value = format!("{{{}}}", pairs.join(","));
+        Ok(())
+    }
+    fn validate_refs(&self) -> ResultAt<()> {
+        for name in self.setup.template_refs.values() {
+            if !self.references.contains(name) {
+                return Err(self.err(
+                    self.src.find("useTemplateRef").unwrap_or(0),
+                    format!("Unknown component template ref {name}"),
+                ));
+            }
+        }
+        Ok(())
+    }
+    fn imports(&self) -> ResultAt<Map<PathBuf>> {
+        let mut imports = Map::new();
+        for site in &self.setup.component_imports {
+            let bad = || self.err(site.byte, "Expected a unique relative component import");
+            let alias = site.alias.clone().ok_or_else(bad)?;
+            if !name(&alias)
+                || profile().primitives.contains_key(&alias)
+                || matches!(alias.as_str(), "input" | "dialog" | "switch" | "Timer")
+                || !(site.source.starts_with("./") || site.source.starts_with("../"))
+                || !(site.source.ends_with(".ruvue") || site.source.ends_with(".vue"))
+                || imports
+                    .insert(alias, self.path.parent().unwrap().join(&site.source))
+                    .is_some()
+            {
+                return Err(bad());
+            }
+        }
+        Ok(imports)
+    }
+}
+#[derive(Default, Clone)]
+struct Context {
+    conditions: Vec<String>,
+    // Parent alias, projected list slot, row key.
+    list: Option<(String, String, String)>,
+}
+impl Context {
+    fn path(&self, s: &str) -> String {
+        if let Some((alias, _, _)) = &self.list
+            && let Some((a, b)) = s.split_once('.')
+            && a == alias
+        {
+            format!(".{b}")
+        } else {
+            s.into()
+        }
+    }
+    fn field(&self, s: &str) -> String {
+        self.list
+            .as_ref()
+            .map_or_else(|| s.to_owned(), |(a, _, _)| format!("{a}.{s}"))
+    }
+}
+#[derive(Default)]
+pub(super) struct Graph {
+    pub contracts: BTreeMap<PathBuf, ruvue_compiler::ComponentApi>,
+    stack: Vec<PathBuf>,
+    pub sources: BTreeSet<PathBuf>,
+    styles: Vec<StyleRule>,
+    properties: Map<Property>,
+    pub(super) handlers: Map<(usize, String)>,
+    pub generations: BTreeMap<usize, String>,
+    pub sites: Vec<String>,
+    pub timers: bool,
+    pub lists: Map<String>,
+    serial: usize,
+}
+impl Graph {
+    pub fn expand(path: &Path, src: &str, c: &mut Component) -> ResultAt<Self> {
+        let mut g = Self::default();
+        let mut root = Scope {
+            path,
+            src,
+            setup: &c.setup,
+            prefix: String::new(),
+            bindings: Map::new(),
+            id: 0,
+            repeated: false,
+            slots: Map::new(),
+            outlets: BTreeSet::new(),
+            references: BTreeSet::new(),
+        };
+        g.stack
+            .push(path.canonicalize().unwrap_or_else(|_| path.into()));
+        let imports = root.imports()?;
+        g.sources.extend(imports.values().cloned());
+        if !imports.is_empty() {
+            g.walk(&mut root, &imports, &mut c.root, &Context::default())?;
+            g.outputs(&mut c.root, &root);
+        }
+        root.validate_refs()?;
+        c.styles.append(&mut g.styles);
+        for k in g.lists.keys() {
+            g.properties.insert(
+                k.clone(),
+                Property {
+                    ty: ValueType::String,
+                    access: Access::Computed,
+                    required: false,
+                },
+            );
+        }
+        g.timers |= !c.setup.timers.is_empty();
+        if g.timers {
+            g.properties.insert(
+                "__rvTimers".into(),
+                Property {
+                    ty: ValueType::String,
+                    access: Access::Private,
+                    required: false,
+                },
+            );
+        }
+        for (k, p) in &g.properties {
+            if c.setup
+                .interface
+                .properties
+                .insert(k.clone(), p.clone())
+                .is_some()
+            {
+                return Err(Diagnostic::new(
+                    path,
+                    src,
+                    0,
+                    format!("Reserved component binding {k}"),
+                ));
+            }
+        }
+        if !g.sites.is_empty() {
+            let functions = c
+                .setup
+                .functions
+                .keys()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(",");
+            let mut js = format!(
+                "\n;const __dispatchComponent=__components(__refs,k=>__rv.ref(k),{{{functions}}},__componentSites(__clock),{});\n",
+                json!(g.lists)
+            );
+            for (id, (site, key)) in &g.handlers {
+                writeln!(
+                    js,
+                    "const {id}=(key,version)=>__dispatchComponent({site},{key:?},key,version);"
+                )
+                .unwrap();
+                c.setup.functions.insert(id.clone(), vec![]);
+            }
+            c.setup.code.push_str(&js);
+        }
+        Ok(g)
+    }
+    fn outputs(&self, n: &mut UiNode, scope: &Scope) {
+        if let Some(Content::Interpolation(v)) = &mut n.content
+            && let Some(alias) = scope.bindings.get(v)
+        {
+            *v = alias.clone()
+        }
+        for a in &mut n.attributes {
+            if a.role == Role::Binding
+                && let Some(alias) = scope.bindings.get(&a.value)
+            {
+                a.value = alias.clone()
+            }
+        }
+        for child in &mut n.children {
+            self.outputs(child, scope)
+        }
+    }
+    fn walk(
+        &mut self,
+        scope: &mut Scope,
+        imports: &Map<PathBuf>,
+        n: &mut UiNode,
+        ctx: &Context,
+    ) -> ResultAt<()> {
+        let mut next = ctx.clone();
+        match &mut n.flow {
+            Flow::If(v) => {
+                *v = scope.resolve(v, n.byte)?;
+                next.conditions.push(next.path(v));
+            }
+            Flow::For {
+                item,
+                source,
+                index,
+            } => {
+                if ctx.list.is_some() || index.is_some() {
+                    return Err(scope.err(n.byte, "Expected a single keyed loop"));
+                }
+                let key = n
+                    .attributes
+                    .iter()
+                    .find(|a| a.spelling == ":key")
+                    .and_then(|a| a.value.split_once('.'))
+                    .filter(|(a, b)| *a == item && name(b))
+                    .map(|(_, b)| b.to_owned())
+                    .ok_or_else(|| scope.err(n.byte, "v-for requires :key bound to a row field"))?;
+                self.serial += 1;
+                next.list = Some((item.clone(), format!("__rvRows{}", self.serial), key));
+                if !name(source) {
+                    return Err(scope.err(n.byte, "Expected a list binding"));
+                }
+            }
+            _ => {}
+        }
+        let imported = imports.get(&n.tag);
+        if let Some(Content::Interpolation(v)) = &mut n.content {
+            *v = scope.resolve(v, n.byte)?
+        }
+        if !scope.prefix.is_empty() && imported.is_none() {
+            if matches!(n.tag.as_str(), "input" | "dialog")
+                && let Some(attr) = n.attributes.iter().find(|a| a.role == Role::Model)
+                && scope
+                    .setup
+                    .models
+                    .values()
+                    .any(|local| local == &attr.value)
+            {
+                n.attributes.push(ruvue_compiler::Attribute {
+                    name: attr.value.clone(),
+                    value: scope.id.to_string(),
+                    byte: attr.byte,
+                    spelling: String::new(),
+                    role: Role::Event,
+                });
+            }
+            for a in &mut n.attributes {
+                match a.role {
+                    Role::Literal if a.name == "class" => {
+                        a.value = a
+                            .value
+                            .split_whitespace()
+                            .map(|s| format!("{}{s}", scope.prefix))
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    }
+                    Role::Class | Role::Style => scope.style(a)?,
+                    Role::Binding | Role::Model => {
+                        if !(a.name == "disabled" && matches!(a.value.as_str(), "true" | "false")) {
+                            a.value = scope.resolve(&a.value, a.byte)?;
+                        }
+                    }
+                    Role::Reference if n.tag == "div" => {
+                        let key = a.value.clone();
+                        if !scope.setup.interface.properties.get(&key).is_some_and(|p| {
+                            p.ty == ValueType::Bool
+                                && matches!(p.access, Access::Private | Access::Model)
+                        }) {
+                            return Err(
+                                scope.err(a.byte, "A component switch requires a writable boolean")
+                            );
+                        }
+                        let handler = format!("{}toggle_{key}", scope.prefix);
+                        self.handlers
+                            .insert(handler.clone(), (scope.id, format!(":{key}")));
+                        a.role = Role::Event;
+                        a.name = "click".into();
+                        a.spelling = "@click".into();
+                        a.value = handler;
+                    }
+                    Role::Event if a.spelling.is_empty() => {}
+                    Role::Event => {
+                        if !scope.setup.functions.contains_key(&a.value)
+                            && !scope.setup.interface.events.contains_key(&a.value)
+                        {
+                            return Err(
+                                scope.err(a.byte, format!("Unknown component handler {}", a.value))
+                            );
+                        }
+                        let id = format!("{}{}", scope.prefix, a.value);
+                        self.handlers
+                            .insert(id.clone(), (scope.id, a.value.clone()));
+                        a.value = id;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut children = Vec::new();
+        for mut child in std::mem::take(&mut n.children) {
+            if child.tag == "slot" && scope.id != 0 {
+                let key = child.attribute("name").unwrap_or("default");
+                if !scope.outlets.insert(key.into()) {
+                    return Err(scope.err(child.byte, format!("Duplicate slot outlet {key}")));
+                }
+                if let Some(content) = scope.slots.remove(key) {
+                    children.extend(content)
+                } else {
+                    for mut fallback in child.children {
+                        self.walk(scope, imports, &mut fallback, &next)?;
+                        children.push(fallback)
+                    }
+                }
+            } else {
+                self.walk(scope, imports, &mut child, &next)?;
+                children.push(child);
+            }
+        }
+        n.children = children;
+        if let Some(path) = imported {
+            self.call(scope, n, &next, path)?;
+        }
+        if let Flow::For { source, .. } = &mut n.flow
+            && let Some((_, target, _)) = &next.list
+            && self.lists.contains_key(target)
+        {
+            self.lists.insert(target.clone(), source.clone());
+            *source = target.clone();
+        }
+        Ok(())
+    }
+    fn call(
+        &mut self,
+        parent: &mut Scope,
+        n: &mut UiNode,
+        ctx: &Context,
+        path: &Path,
+    ) -> ResultAt<()> {
+        let at = n.byte;
+        let file = path
+            .canonicalize()
+            .map_err(|e| parent.err(at, format!("Cannot open {}: {e}", n.tag)))?;
+        if self.stack.contains(&file) || self.stack.len() >= 64 {
+            return Err(parent.err(
+                at,
+                format!("Component import cycle or excessive depth at {}", n.tag),
+            ));
+        }
+        self.stack.push(file);
+        self.sources.insert(path.into());
+        let (src, mut child) = read(path)?;
+        self.sources.extend(child.setup.files.iter().cloned());
+        self.contracts
+            .entry(path.into())
+            .or_insert_with(|| child.public_api());
+        let contract = &child.setup.interface;
+        self.serial += 1;
+        let id = self.serial;
+        let prefix = format!("__rvC{id}_");
+        let mut scope = Scope {
+            path,
+            src: &src,
+            setup: &child.setup,
+            prefix: prefix.clone(),
+            bindings: Map::new(),
+            id,
+            repeated: ctx.list.is_some(),
+            slots: Map::new(),
+            outlets: BTreeSet::new(),
+            references: BTreeSet::new(),
+        };
+        let mut props = Map::new();
+        let mut events = Map::new();
+        let mut attrs = vec![];
+        let mut reference = None;
+        for a in std::mem::take(&mut n.attributes) {
+            let err = |msg: String| parent.err(a.byte, msg);
+            match a.role {
+                Role::Reference => {
+                    if !name(&a.value)
+                        || (ctx.list.is_some()
+                            && !parent.repeated
+                            && !parent.setup.template_refs.values().any(|k| k == &a.value))
+                        || !parent.references.insert(a.value.clone())
+                    {
+                        return Err(parent.err(a.byte, "Expected a unique scalar component ref"));
+                    }
+                    reference = Some(a.value);
+                }
+                Role::Condition | Role::Repeat => attrs.push(a),
+                Role::Class | Role::Style => {
+                    let mut a = a;
+                    parent.style(&mut a)?;
+                    attrs.push(a);
+                }
+                Role::Binding if a.name == "key" => attrs.push(a),
+                Role::Event => {
+                    let update = a
+                        .name
+                        .strip_prefix("update:")
+                        .and_then(|k| child.setup.models.get(k))
+                        .map(|local| vec![contract.properties[local].ty.clone()]);
+                    if let Some(types) = update.as_ref().or_else(|| contract.events.get(&a.name)) {
+                        let params = parent
+                            .setup
+                            .functions
+                            .get(&a.value)
+                            .ok_or_else(|| err(format!("Unknown listener {}", a.value)))?;
+                        if !params.is_empty()
+                            && (params.len() != types.len()
+                                || params
+                                    .iter()
+                                    .zip(types)
+                                    .any(|(p, t)| p != "_" && ValueType::from(p.as_str()) != *t))
+                        {
+                            return Err(err(format!(
+                                "Event argument type mismatch for {}",
+                                a.name
+                            )));
+                        }
+                        events.insert(a.name, a.value);
+                    } else if a.name == "click" {
+                        let mut a = a;
+                        if parent.id > 0 {
+                            let target = format!("{}{}", parent.prefix, a.value);
+                            self.handlers.insert(target.clone(), (parent.id, a.value));
+                            a.value = target;
+                        }
+                        attrs.push(a)
+                    } else {
+                        return Err(err(format!("Unknown event {}", a.name)));
+                    }
+                }
+                Role::Binding
+                    if matches!(a.name.as_str(), "v-show" | "accessible-label")
+                        && !contract.properties.contains_key(&a.name) =>
+                {
+                    let mut a = a;
+                    a.value = parent.resolve(&a.value, a.byte)?;
+                    attrs.push(a);
+                }
+                Role::Literal
+                    if matches!(
+                        a.name.as_str(),
+                        "class" | "accessible-label" | "lang" | "dir"
+                    ) && !contract.properties.contains_key(&a.name) =>
+                {
+                    let mut a = a;
+                    if a.name == "class" {
+                        a.value = a
+                            .value
+                            .split_whitespace()
+                            .map(|v| format!("{}{v}", parent.prefix))
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    }
+                    attrs.push(a)
+                }
+                Role::Binding | Role::Literal | Role::Model => {
+                    let key = if a.role == Role::Model {
+                        let model = if a.name.is_empty() {
+                            "modelValue"
+                        } else {
+                            &a.name
+                        };
+                        child
+                            .setup
+                            .models
+                            .get(model)
+                            .ok_or_else(|| err(format!("Unknown model {model}")))?
+                            .clone()
+                    } else {
+                        a.name.clone()
+                    };
+                    let p = contract
+                        .properties
+                        .get(&key)
+                        .ok_or_else(|| err(format!("Unknown property {key} on {}", n.tag)))?;
+                    if p.access
+                        != if a.role == Role::Model {
+                            Access::Model
+                        } else {
+                            Access::Input
+                        }
+                    {
+                        return Err(err(format!("Invalid access to {key} ({:?})", p.access)));
+                    }
+                    let arg = if p.ty == ValueType::Bool && a.role == Role::Literal {
+                        if !a.value.is_empty() && a.value != a.name {
+                            return Err(err(format!("Use :{} for a boolean expression", a.name)));
+                        }
+                        json!({"literal":true})
+                    } else if p.ty == ValueType::Bool
+                        && a.role == Role::Binding
+                        && matches!(a.value.as_str(), "true" | "false")
+                    {
+                        json!({"literal":a.value=="true"})
+                    } else if a.role == Role::Literal {
+                        json!({"literal":literal(&a.value,&p.ty).ok_or_else(||err(format!("Invalid literal for {key}")))?})
+                    } else {
+                        if a.role == Role::Model
+                            && a.value.contains('.')
+                            && parent.local(&a.value) == a.value
+                        {
+                            return Err(err("Exposed values are read-only".into()));
+                        }
+                        let source = parent.resolve(&a.value, a.byte)?;
+                        let path = ctx.path(&source);
+                        let origin = parent
+                            .setup
+                            .interface
+                            .properties
+                            .get(parent.local(&a.value))
+                            .or_else(|| self.properties.get(&source));
+                        if let Some(origin) = origin {
+                            if origin.ty != p.ty
+                                && !(p.ty == ValueType::Float
+                                    && origin.ty == ValueType::Int
+                                    && matches!(p.access, Access::Input | Access::Model))
+                            {
+                                return Err(err(format!("Type mismatch for {key}")));
+                            }
+                            if p.access == Access::Model
+                                && !matches!(origin.access, Access::Private | Access::Model)
+                            {
+                                return Err(err(format!("Model {key} needs a writable field")));
+                            }
+                        } else if !path.starts_with('.') || p.access == Access::Model {
+                            return Err(err(format!("Unknown or read-only binding {source}")));
+                        }
+                        scope.bindings.insert(key.clone(), source);
+                        json!({"path":path,"integer":origin.is_some_and(|p|p.ty==ValueType::Int),"parentModel":parent.setup.models.values().find(|k|*k==&a.value)})
+                    };
+                    if props.insert(key.clone(), arg).is_some() {
+                        return Err(err(format!("Duplicate property {key}")));
+                    }
+                }
+                _ => {
+                    return Err(err(format!(
+                        "Unsupported component attribute {}",
+                        a.spelling
+                    )));
+                }
+            }
+        }
+        for mut child_node in std::mem::take(&mut n.children) {
+            if matches!(&child_node.content,Some(Content::Literal(s)) if s.trim().is_empty()) {
+                continue;
+            }
+            if child_node.tag == "template" {
+                let [attr] = child_node.attributes.as_slice() else {
+                    return Err(parent.err(child_node.byte, "Expected one named slot directive"));
+                };
+                let slot = attr
+                    .spelling
+                    .strip_prefix('#')
+                    .or_else(|| attr.spelling.strip_prefix("v-slot:"))
+                    .filter(|s| name(s) && attr.value.is_empty())
+                    .ok_or_else(|| {
+                        parent.err(
+                            attr.byte,
+                            "Expected #name or v-slot:name without slot parameters",
+                        )
+                    })?;
+                if scope
+                    .slots
+                    .insert(slot.into(), child_node.children)
+                    .is_some()
+                {
+                    return Err(parent.err(attr.byte, format!("Duplicate slot {slot}")));
+                }
+                continue;
+            }
+            let slot = child_node
+                .attributes
+                .iter()
+                .position(|a| a.spelling == "slot")
+                .map(|i| child_node.attributes.remove(i).value)
+                .unwrap_or_else(|| "default".into());
+            scope.slots.entry(slot).or_default().push(child_node);
+        }
+        let mut types = Map::new();
+        let mut fields = Map::new();
+        let mut before = String::new();
+        if !child.setup.timers.is_empty() {
+            self.timers = true;
+            writeln!(
+                before,
+                "const {{{}}}=__clock.scope(onUnmounted);",
+                child
+                    .setup
+                    .timers
+                    .iter()
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
+            .unwrap();
+        }
+        let mut getters = vec![];
+        let mut callbacks = Vec::<String>::new();
+        for (key, p) in &contract.properties {
+            if !name(key) {
+                return Err(scope.err(child.setup_byte, "Invalid property identifier"));
+            }
+            if p.required && !props.contains_key(key) {
+                return Err(parent.err(at, format!("Missing required property {key}")));
+            }
+            let ty = scalar(&p.ty).ok_or_else(|| {
+                scope.err(child.setup_byte, format!("Expected scalar type for {key}"))
+            })?;
+            types.insert(key.clone(), ty);
+            if p.access == Access::Input {
+                let initial = child.setup.defaults.get(key).map_or(
+                    if p.ty == ValueType::Bool {
+                        "false"
+                    } else {
+                        "undefined"
+                    },
+                    String::as_str,
+                );
+                if child.setup.props_object {
+                    writeln!(before, "const __prop_{key}=__rv.input({key:?},{initial});").unwrap();
+                    getters.push(format!("get {key}(){{return __prop_{key}.value}}"));
+                } else {
+                    writeln!(before, "const {key}=__rv.input({key:?},{initial});").unwrap();
+                }
+            }
+            if !scope.bindings.contains_key(key) {
+                let local = format!("{prefix}{key}");
+                let host = ctx.field(&local);
+                scope.bindings.insert(key.clone(), host.clone());
+                fields.insert(key.clone(), ctx.path(&host));
+                if ctx.list.is_none() {
+                    let mut field = p.clone();
+                    field.required = false;
+                    if p.access == Access::Output {
+                        field.access = Access::Computed;
+                    }
+                    self.properties.insert(local, field);
+                }
+            }
+        }
+        if let Some(instance) = &reference
+            && (ctx.list.is_none() || parent.repeated)
+        {
+            for (external, key) in &child.setup.exposed {
+                if parent
+                    .bindings
+                    .insert(
+                        format!("{instance}.{external}"),
+                        scope.bindings[key].clone(),
+                    )
+                    .is_some()
+                {
+                    return Err(parent.err(at, "Duplicate component ref"));
+                }
+            }
+        }
+        if let Some(alias) = &child.setup.props_name {
+            writeln!(
+                before,
+                "const {alias}=Object.freeze({{{}}});",
+                getters.join(",")
+            )
+            .unwrap();
+        }
+        let mut emitters = vec![];
+        for (key, params) in &contract.events {
+            let sig = params
+                .iter()
+                .map(|ty| {
+                    scalar(ty)
+                        .ok_or_else(|| scope.err(child.setup_byte, "Expected scalar event payload"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            emitters.push(format!("{key:?}:__rv.event({key:?},{sig:?})"));
+        }
+        if let Some(emitter) = &child.setup.emitter {
+            writeln!(before,"const {emitter}=(event,...args)=>{{const fn=({{__proto__:null,{}}})[event];if(!fn)throw TypeError('Unknown component event '+event);fn(...args)}};",emitters.join(",")).unwrap();
+        }
+        callbacks.extend(child.setup.functions.keys().cloned());
+        let imports = scope.imports()?;
+        self.sources.extend(imports.values().cloned());
+        let tracked = reference.filter(|k| parent.setup.template_refs.values().any(|v| v == k));
+        let engine = tracked.is_some()
+            || !fields.is_empty()
+            || !child.setup.code.trim().is_empty()
+            || !contract.events.is_empty()
+            || !imports.is_empty();
+        if engine {
+            let (list, key) = if let Some((_, target, key)) = &ctx.list {
+                self.lists.entry(target.clone()).or_default();
+                (target.as_str(), key.as_str())
+            } else {
+                ("", "")
+            };
+            let version = format!("{prefix}version");
+            let generation = ctx.path(&ctx.field(&version));
+            if list.is_empty() {
+                self.properties.insert(
+                    version,
+                    Property {
+                        ty: ValueType::Int,
+                        access: Access::Computed,
+                        required: false,
+                    },
+                );
+            }
+            self.generations.insert(id, generation.clone());
+            let models: Map<_> = child
+                .setup
+                .models
+                .iter()
+                .map(|(external, local)| (local.clone(), format!("update:{external}")))
+                .collect();
+            let spec = json!({"ownsRefs":!child.setup.template_refs.is_empty(),"derived":child.setup.derived,"reference":tracked,"expose":child.setup.exposed,"models":models,"generation":generation,"id":id,"parent":parent.id,"parentList":parent.repeated,"args":props,"types":types,"fields":fields,"events":events,"conditions":ctx.conditions,"list":list,"key":key});
+            self.sites.push(format!("{{...{spec},setup(__rv,onUnmounted,__refs){{\n\"use strict\";\n{before}\n{}\n;return {{{}}};}}}}",child.setup.code,callbacks.join(",")));
+        }
+        for rule in &mut child.styles {
+            rule.class.insert_str(0, &prefix)
+        }
+        self.styles.extend(child.styles);
+        child.root.root = false;
+        self.walk(&mut scope, &imports, &mut child.root, ctx)?;
+        scope.validate_refs()?;
+        if let Some(slot) = scope.slots.keys().next() {
+            return Err(parent.err(at, format!("Unknown slot {slot}")));
+        }
+        child.root.flow = std::mem::replace(&mut n.flow, Flow::Always);
+        child.root.attributes.extend(attrs);
+        *n = child.root;
+        self.stack.pop();
+        Ok(())
+    }
+}

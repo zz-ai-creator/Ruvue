@@ -1,0 +1,18 @@
+<script setup lang="ts">
+import { setTimeout } from 'ruvue/timers'
+const props = defineProps<{ caption: string }>()
+const count = ref(0)
+const emit = defineEmits<{ disposed: []; ready: [] }>()
+const status = computed<string>(() => props.caption + " " + count.value)
+const selected = computed<boolean>(() => count.value > 0)
+function advance() { count.value++ }
+setTimeout(() => emit('ready'), 200)
+onUnmounted(() => emit('disposed'))
+</script>
+<template>
+  <div class="counter" :class="{ selected: selected }" @click="advance"><Text :text="status"/></div>
+</template>
+<style scoped>
+.counter { background: #fff; border-radius: 6px; padding: 12px; }
+.selected { color: #fff; background: #17675f; }
+</style>

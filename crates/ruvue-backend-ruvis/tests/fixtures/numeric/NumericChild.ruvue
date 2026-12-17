@@ -1,0 +1,12 @@
+<script setup lang="ts">
+const x = defineModel<number>()
+const status = ref('Ready')
+function tryWrites() {
+  let rejected = 0
+  for (const n of [1.25, 2147483648, -2147483649, Infinity, NaN]) {
+    try { x.value = n } catch (e) { if (e instanceof TypeError) rejected++ }
+  }
+  if (rejected === 5 && x.value === 0) status.value = 'Safe'
+  x.value = 2147483647
+}
+</script><template><div @click="tryWrites" accessible-label="Run"><Text>{{ status }}</Text></div></template>

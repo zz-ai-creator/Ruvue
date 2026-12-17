@@ -1,5 +1,7 @@
 # 原生 UI 契约
 
+> 此页记录冻结的 Slint 后端。当前规范见 [Ruvue 语言与组件](language.zh-CN.md)
+
 > 本文记录早期版本的行为。脚本执行、回调与引擎选择以 [M7](m7.zh-CN.md) 为准。
 
 [English](native-ui.md) · 简体中文

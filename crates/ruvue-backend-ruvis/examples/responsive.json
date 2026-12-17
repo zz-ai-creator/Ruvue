@@ -1,0 +1,14 @@
+[
+  {"assertStyle":{"label":"Meter","width":576}},
+  {"assertStyle":{"label":"Meter","background":"#0a5ab4"}},
+  {"assertStyle":{"label":"First","width":296}},
+  {"assertStyle":{"label":"First","background":"#000080"}},
+  {"assertStyle":{"label":"Bar","width":288}},
+  {"clickAt":[150,200]},
+  {"assertVisible":"Front"},
+  {"advanceMs":200},
+  {"clickAt":[150,200]},
+  {"assertVisible":"Back"},
+  {"clickAt":[270,200]},
+  {"assertVisible":"Front"}
+]

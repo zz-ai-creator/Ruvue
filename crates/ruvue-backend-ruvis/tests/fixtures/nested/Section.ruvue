@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import CountButton from '../../../examples/parts/CountButton.ruvue'
+const props = defineProps<{ heading: string }>()
+const button = useTemplateRef('inner')
+const visible = ref(true)
+const report = computed<string>(()=>props.heading + ' has ' + (button.value?.count ?? 'none'))
+const emit = defineEmits<{ changed: [string] }>()
+function toggle(){ visible.value = !visible.value; emit("changed", props.heading) }
+</script>
+<template>
+ <div>
+ <CountButton v-if="visible" ref="inner" :label="heading"/>
+ <div @click="toggle()" :aria-label="'Hide ' + heading"><Text>Toggle</Text></div>
+ <Text>{{ report }}</Text>
+ </div>
+</template>

@@ -10,7 +10,7 @@ fn native_desktop(size: (u32, u32), smoke: bool) {
         scene,
         move |s, h| {
             let (live, model) = &mut *host.borrow_mut();
-            if !live.popup_action(s, model, h).unwrap() && live.dispatch(model, h, |_, _, _| {}) {
+            if live.dispatch(model, h, |_, _, _| {}) {
                 live.sync(s, model).unwrap();
             }
         },

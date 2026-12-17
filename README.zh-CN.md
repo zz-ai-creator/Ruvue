@@ -2,42 +2,18 @@
 
 [English](README.md) · 简体中文
 
-[M8 编译器与后端](docs/m8.zh-CN.md) · [M9 接入 Ruvis](docs/m9.zh-CN.md) · [M10 采用决策](docs/m10.zh-CN.md)
+[M8 编译器与后端](docs/m8.zh-CN.md) · [M9 接入 Ruvis](docs/m9.zh-CN.md) · [M10 组件架构与后端采用](docs/m10.zh-CN.md)
 
 [工程目录与构建](docs/workspace.zh-CN.md) · [异步运行时](docs/m6.zh-CN.md)
 
-[命令行工作流](docs/cli.zh-CN.md) · [原生 UI 契约与 Recorder 示例](docs/native-ui.zh-CN.md)
+[Ruvue 语言与组件](docs/language.zh-CN.md) · [CLI](docs/cli.zh-CN.md) · [CSS Lite](docs/css-lite.zh-CN.md) · [Design](docs/design.zh-CN.md)
 
-Ruvue 定义原生 UI 语义，用 Vue 风格的模板与脚本、CSS Lite 描述原生界面。新功能面向 [Ruvis](docs/m9.zh-CN.md)。通过 [`--backend ruvis`](docs/cli.zh-CN.md) 选择 Ruvis。标准 CLI 默认使用已冻结的 Slint 后端。[响应式与事件](docs/m7.zh-CN.md) 支持状态、计算属性、双向绑定、条件与列表、组件事件和动态样式。参见 [CSS Lite 布局与主题](docs/css-lite.zh-CN.md)。
-
-按 [M7 执行模型](docs/m7.zh-CN.md) 静态编译 UI。用户脚本统一由工作线程上的 QuickJS 或 V8 执行。脚本默认使用 QuickJS，可通过 `--engine v8` 或 `runtime.engine` 切换。没有可执行脚本时生成纯原生应用。
-
-- [静态编译契约](docs/static-v1.zh-CN.md)
-- [M1.4 本地组件与插槽](docs/modules.zh-CN.md) · [设置窗口](examples/settings/Settings.ruvue)
-
-- [设计原则与编译架构](docs/design.zh-CN.md)
-- [单文件组件与语言规范草案](docs/language.zh-CN.md)
-- [Slint → Ruvue 能力映射矩阵](docs/specification/slint-capabilities.zh-CN.md) · [Slint 编译样例](docs/specification/slint-probes.zh-CN.md)
-- [组件注册与第三方 Slint 库](docs/component-registry.zh-CN.md) · [混合示例](examples/registry/RegistryDemo.ruvue)
-- [M1 静态编译器与运行说明](docs/m1.zh-CN.md) · [Hello World](examples/hello-world/App.ruvue)
-
-工作区由 `ruvue-parser` 提取源码块，`ruvue-backend-slint` 编译原生界面，`ruvue-cli` 提供命令行。
-
-[事件示例](examples/events/Events.ruvue) · [属性绑定示例](examples/bindings/Bindings.ruvue)
-
-[编译诊断与源码映射](docs/m1.zh-CN.md#编译诊断与源码映射)
-
-## 运行第一个原生窗口
-
-默认示例只需 Rust 工具链、目标平台构建工具及 Cargo 依赖。
+新项目面向 Ruvis。构建原生窗口需要 Rust 工具链和 Ruvis 开发版源码。通过 RUVIS_PATH 指定源码目录。标准 CLI 仍默认选择已冻结的 Slint 后端。
 
 ```sh
-cargo run --locked --bin ruvue -- run examples/hello-world/App.ruvue
-cargo run --locked --bin ruvue -- run examples/layouts/LayoutDemo.ruvue
-cargo run --locked --bin ruvue -- run examples/settings/Settings.ruvue
+cargo run --locked -p ruvue-cli --no-default-features --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.ruvue --backend ruvis
+cargo run --locked -p ruvue-cli --no-default-features --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.ruvue --backend ruvis
 ```
-
-使用 `Window`、`Text`、`VerticalLayout` 等原名。编译器为 Button、CheckBox、LineEdit 等标准控件按需生成 std-widgets.slint 导入。
 
 ## 解析器 API
 

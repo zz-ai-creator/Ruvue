@@ -1,5 +1,7 @@
 # M1.4 本地组件
 
+> 此页记录冻结的 Slint 后端。当前规范见 [Ruvue 语言与组件](language.zh-CN.md)
+
 [English](modules.md) · 简体中文
 
 [设置窗口](../examples/settings/Settings.ruvue) 使用一个入口和四个可复用组件。运行以下命令查看原生界面或生成的 Slint。

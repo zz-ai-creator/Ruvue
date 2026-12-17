@@ -16,11 +16,11 @@ function reset() {
     <div class="card">
       <Text class="title">Profile settings</Text>
       <Text class="label">Display name</Text>
-      <LineEdit v-model="username" accessible-label="Display name" class="field"/>
+      <input v-model="username" accessible-label="Display name" class="field"/>
       <Text class="label">Email address</Text>
-      <LineEdit v-model="email" accessible-label="Email address" class="field"/>
+      <input v-model="email" accessible-label="Email address" class="field"/>
       <div class="row">
-        <div ref="autosave" accessible-label="Autosave" class="button" :class="{ enabled: autosave }"><Text>Autosave</Text></div>
+        <switch v-model="autosave" accessible-label="Autosave" class="button" :class="{ enabled: autosave }"><Text>Autosave</Text></switch>
         <div class="button" accessible-label="Reset profile" @click="reset"><Text>Reset</Text></div>
       </div>
       <Text class="status">{{ status }}</Text>

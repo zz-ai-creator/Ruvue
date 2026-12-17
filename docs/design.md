@@ -6,7 +6,17 @@ Ruvue defines native UI semantics for components, layout, properties, interactio
 
 Application requirements determine scope, priorities and acceptance criteria. Specify observable behavior first, prefer standard CSS and Vue semantics, then choose a Ruvis implementation. Document missing engine capabilities and diagnose unsupported inputs while preserving the intended semantics. The Slint backend is frozen for build maintenance and regression coverage only. Its features, limitations, performance and compatibility have no role in future design or acceptance decisions.
 
-[M8 compiler boundary](m8.md) · [M9 Ruvis integration](m9.md) · [M10 adoption criteria](m10.md)
+[M8 compiler boundary](m8.md) · [M9 Ruvis integration](m9.md) · [M10 component architecture and adoption](m10.md)
+
+## Long-term language design
+
+1. Start with Vue 3 syntax and observable behavior for templates, component contracts, reactivity and lifecycle. Reuse an existing form whenever it expresses the requirement. Check defaults, ownership, timing, errors and cleanup before describing compatibility.
+2. Prefer standard CSS property names, values, units, inheritance and cascade. CSS Lite may implement a subset. Document unsupported cases and diagnose them at the source. A familiar name should carry its familiar meaning.
+3. Design controls around native behavior, accessibility and established component libraries. Use Fluent UI React v9 as the Rufluent reference. Agree on the implementation layer for a demonstrated gap before adding an extension.
+4. Keep native architecture independent. Ruvue compiles UI and coordinates bindings. Ruvis owns rendering and native interaction. The selected JS worker runs user logic. Expose host services through explicit modules. Vue syntax implies no dependency on Vue, a browser or a DOM.
+5. Favor predictable code for authors and coding tools. Give each feature one recommended spelling, a runnable example, CLI capability information and an actionable diagnostic. Justify new syntax with a use case that existing forms cannot cover.
+
+See the [Vue 3 and CSS audit](syntax-audit.md) for proposed changes and the [language guide](language.md) for current behavior.
 
 ## Engine and framework ownership
 
@@ -14,7 +24,7 @@ Ruvue owns single-file components, Vue-style templates, CSS Lite, static UI comp
 
 Ruvis is a standalone Rust native UI engine. It owns windows, retained nodes, live properties, layout, fonts, drawing, events, IME, accessibility, animation and damage tracking. Software and GPU rendering choices belong to Ruvis. Focus, pressed feedback, editing and scrolling run on the UI thread without waiting for JS.
 
-The `ruvue-backend-ruvis` adapter checks imports and component contracts independently and emits Rust for script-free windows. A later stage will implement UiHost and map state slots and events to Ruvis handles through the public Rust API. Dependencies point toward Ruvis. Rust applications can use it without Ruvue, Ruvex or Rufluent.
+The Ruvis adapter resolves component contracts, emits native views and maps state and events to Ruvis handles.
 
 ## Specify observable behavior
 
@@ -48,12 +58,12 @@ The Rust toolchain owns template semantics, CSS mapping, checked representations
 | Layer | Responsibility |
 | --- | --- |
 | Ruvue compiler | Resolve components, properties, event signatures and bindings. Emit the typed UI representation and describe required links. |
-| Slint backend | Generate target code and host bindings. Evaluate native dependencies, lay out and render elements, handle input, animate and instantiate conditional and repeated elements. |
+| Ruvis | Layout, drawing, input, focus, animation and native clocks |
 | Ruvue host | Select and instantiate an engine, bind UI values and callbacks, coordinate the UI thread and dispose of instances. |
 | Engine adapter | Translate engine-specific values, errors and callback handles at the host boundary. Keep each optional dependency isolated. |
 | Application and libraries | Provide business modules, resource ownership and platform services through explicit interfaces. |
 
-The [M7 execution model](m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host.
+QuickJS or V8 runs user logic on a worker. Script-free applications run natively.
 
 ## CLI and project discovery
 
@@ -63,15 +73,15 @@ Optimize for correct first edits by AI coding tools. Measure first-pass correctn
 
 ## Native concepts and library boundaries
 
-Represent visual and nonvisual Slint elements with template tags. Preserve the native contracts for properties, callbacks and methods. A Timer uses running, interval and triggered, with Slint owning its lifetime. Use CSS Lite for presentation and Script for state and handlers. Beyond core declarations the compiler must never inject helpers that imply a Vue, JavaScript host or third-party library dependency. Future convenience APIs such as timer wrappers require explicit standard library imports. Document each mapping, timing contract, diagnostic and acceptance case. Report unsupported mappings at their source location.
+Templates describe native views. Ruvue defines component contracts. Use CSS Lite for layout, props, events and models for interaction, and script functions for application logic. Import host services explicitly. For example, import timers from `ruvue/timers`. Ruvis schedules deadlines, the JS worker executes callbacks and unmounting cancels pending work. [Ruvue language and components](language.md)
 
 ## Static compilation boundary
 
-Static compilation generates dependencies, layout and callbacks at build time. Inputs and model changes still update the native UI at runtime. The [capability matrix](specification/slint-capabilities.md) identifies candidates. Static contract [1.0](static-v1.md) is frozen.
+Static compilation determines structure, bindings and styles. Runtime changes update retained native views.
 
 ### Execution and state ownership
 
-In Settings, Slint binds the editor to username and controls the Reset button using the resulting state. The script worker evaluates dirty and runs reset. The host transfers updates in batches. All setup functions and computed expressions stay in JavaScript regardless of complexity. Template references to native methods remain in Slint. See [M7](m7.md) for supported interfaces and tests.
+Ruvis owns editing and composition in Settings. Ruvue writes committed text to the model. Script computes derived state.
 
 ## Native integration
 
@@ -81,12 +91,12 @@ For a synchronous module call, validate the arguments, invoke the Rust function,
 
 - Dispatch expensive work to worker threads. Deliver completion on the correct script thread and post UI mutations to the event loop.
 - Give subscriptions, pending work and resource handles explicit owners. Prevent stale callbacks after unmount, report errors and make repeated disposal safe.
-- Ruvue coordinates native view bounds, input, visibility and teardown. A renderer owns frame data. Validate GPU sharing and composition per Slint backend.
+- Ruvue coordinates native view bounds, input, visibility and teardown. A renderer owns frame data. Validate GPU sharing and composition with Ruvis.
 - Compare synchronous arguments, results and errors across future adapters. Exercise success, failure, repeated release and late completion for asynchronous resources.
 
 ## Freeze criteria
 
 1. Classify every matrix entry as supported, pending, delegated or explicitly deferred. Separate native feasibility from verified compiler behavior.
-2. For each included capability, record a positive case, generated result, negative case and expected diagnostic. Compare types, permissions, update order, layout, models and events against handwritten Slint.
+2. For each included capability, record a positive case, generated result, negative case and expected diagnostic. Compare types, permissions, update order, layout, models and events against application requirements and the corresponding Ruvis scene.
 3. Run the [regression suite](workspace.md) and the [interaction checklist](reactivity.md#interaction-checklist). Confirm the native build has no JS engine dependency. Independent engine availability is not a prerequisite.
 4. Resolve or document all outstanding items. Publish versions, coverage, limitations and evidence before freezing. Continue bug fixes, tools, diagnostics and optimization afterward. Review new semantics for compatibility and scope before adding them.

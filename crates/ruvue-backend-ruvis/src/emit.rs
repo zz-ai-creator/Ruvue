@@ -22,12 +22,14 @@ pub struct StaticNode {
     lookup: BTreeMap<(usize, usize, usize), usize>,
     #[serde(skip)]
     state_mask: usize,
+    class_fields: Vec<String>,
     pub properties: BTreeMap<String, StaticProperty>,
     pub byte: usize,
 }
 
 #[derive(Debug, Serialize)]
 pub struct StaticUi {
+    breakpoints: Vec<u32>,
     nodes: Vec<StaticNode>,
     resources: Vec<String>,
     switches: Vec<String>,
@@ -40,7 +42,6 @@ fn profile() -> Capabilities {
     for (name, lengths, string) in [
         ("Window", &["width", "height"][..], Some("title")),
         ("div", &[][..], None),
-        ("VerticalLayout", &["padding", "spacing"][..], None),
         ("Text", &[][..], Some("text")),
     ] {
         let mut contract = Contract {
@@ -82,11 +83,9 @@ pub fn compile_static(path: &Path) -> Result<StaticUi, Diagnostic> {
     compile_with_switches(path, &[])
 }
 
-/// Bind named template refs to native boolean switches in a script-free host.
+/// Bind switch models to native boolean switches in a script-free host.
 pub fn compile_with_switches(path: &Path, switches: &[&str]) -> Result<StaticUi, Diagnostic> {
-    let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
-    let component = ruvue_compiler::compile(&src, path.parent().unwrap_or(Path::new(".")))
-        .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+    let (src, component) = live::read(path)?;
     if component.setup_byte != 0 {
         return Err(Diagnostic::new(
             path,
@@ -108,7 +107,18 @@ fn lower(
     validate_switches(switches).map_err(|message| error(0, message))?;
     let catalog = profile();
     validate::check(component, &catalog, &BTreeMap::new(), true).map_err(|(at, m)| error(at, m))?;
+    let breakpoints = component
+        .styles
+        .iter()
+        .filter_map(|r| r.media.map(|m| m.1))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    if breakpoints.len() > 32 {
+        return Err(error(0, "At most 32 distinct width breakpoints".into()));
+    }
     let mut ui = StaticUi {
+        breakpoints,
         nodes: Vec::new(),
         resources: Vec::new(),
         switches: switches.iter().map(|s| s.to_string()).collect(),
@@ -125,8 +135,25 @@ fn lower(
         if !ui.controls.contains_key(&index) {
             return Err(error(
                 component.root.byte,
-                format!("Missing switch ref {name}"),
+                format!("Missing switch model {name}"),
             ));
+        }
+    }
+    for n in &ui.nodes {
+        for field in &n.class_fields {
+            if !field.starts_with('.')
+                && !component
+                    .setup
+                    .interface
+                    .properties
+                    .get(field)
+                    .is_some_and(|p| p.ty == ValueType::Bool)
+            {
+                return Err(error(
+                    n.byte,
+                    format!("Expected boolean class field {field}"),
+                ));
+            }
         }
     }
     let root = &ui.nodes[0];
@@ -177,15 +204,16 @@ impl StaticUi {
             }))
         };
         let mut bindings = vec![];
+        let mut local = vec![];
         for attr in &node.attributes {
             if attr.role == Role::Reference {
                 let i = self
                     .switches
                     .iter()
                     .position(|s| s == &attr.value)
-                    .ok_or_else(|| (attr.byte, format!("Unbound host ref {}", attr.value)))?;
+                    .ok_or_else(|| (attr.byte, format!("Unbound switch model {}", attr.value)))?;
                 if node.root || self.controls.insert(i, id).is_some() {
-                    return Err((attr.byte, "Expected a unique non-root switch ref".into()));
+                    return Err((attr.byte, "Expected a unique non-root switch model".into()));
                 }
                 continue;
             }
@@ -211,19 +239,22 @@ impl StaticUi {
                     {
                         return Err((attr.byte, format!("Unknown CSS class {class}")));
                     }
-                    let i = self
-                        .switches
-                        .iter()
-                        .position(|s| s == flag.trim())
-                        .ok_or_else(|| {
-                            (attr.byte, format!("Unknown host switch {}", flag.trim()))
-                        })?;
-                    bindings.push((class, 1usize << i));
+                    if let Some(i) = self.switches.iter().position(|s| s == flag.trim()) {
+                        bindings.push((class, 1usize << i));
+                    } else {
+                        if local.len() >= 8 {
+                            return Err((
+                                attr.byte,
+                                "At most eight local class conditions per node".into(),
+                            ));
+                        }
+                        local.push((class, flag.trim().to_owned()));
+                    }
                 }
                 continue;
             }
             let key = attr.name.as_str();
-            if attr.role == Role::Literal && key == "class" {
+            if attr.role == Role::Literal && matches!(key, "class" | "lang" | "dir") {
                 continue;
             }
             if attr.role != Role::Literal {
@@ -276,7 +307,8 @@ impl StaticUi {
                     let (name, flag) = crate::style::selector(&r.class);
                     (node.attributes.iter().any(|a| {
                         a.name == "class" && a.value.split_whitespace().any(|v| v == name)
-                    }) || bindings.iter().any(|(k, _)| *k == name))
+                    }) || bindings.iter().any(|(k, _)| *k == name)
+                        || local.iter().any(|(k, _)| *k == name))
                     .then_some(flag)
                 })
                 .fold(0, |a, b| a | b);
@@ -289,39 +321,53 @@ impl StaticUi {
                 .filter_map(|&(class, mask)| (state & mask != 0).then_some(class))
                 .collect::<Vec<_>>();
             for theme in 0..=usize::from(system) {
-                let group = state * 2 + theme;
-                let parents = if let Some(i) = parent {
-                    self.nodes[i]
-                        .lookup
-                        .range((group, 0, 0)..=(group, usize::MAX, usize::MAX))
-                        .map(|(_, id)| *id)
-                        .collect::<std::collections::BTreeSet<_>>()
-                } else {
-                    std::collections::BTreeSet::from([0])
-                };
-                for pid in parents {
-                    for flags in (0..16).filter(|f| f & state_mask == *f) {
-                        let style = crate::style::Style::lower(
-                            node,
-                            rules,
-                            parent.map(|i| &self.nodes[i].live_styles[pid]),
-                            &active,
-                            flags | (theme << 4),
-                        )?;
-                        let id =
-                            live_styles
-                                .iter()
-                                .position(|s| s == &style)
-                                .unwrap_or_else(|| {
-                                    live_styles.push(style);
-                                    live_styles.len() - 1
-                                });
-                        lookup.insert((group, pid, flags), id);
-                        if lookup.len() > 8192 {
-                            return Err((
-                                node.byte,
-                                "Too many inherited style combinations".into(),
+                for band in 0..=self.breakpoints.len() * 2 {
+                    let viewport = if band == 0 {
+                        -1.
+                    } else {
+                        self.breakpoints[(band - 1) / 2] as f32
+                            + if band % 2 == 0 { 0.5 } else { 0. }
+                    };
+                    let group = (band * (1 << self.switches.len()) + state) * 2 + theme;
+                    let parents = if let Some(i) = parent {
+                        self.nodes[i]
+                            .lookup
+                            .range((group, 0, 0)..=(group, usize::MAX, usize::MAX))
+                            .map(|(_, id)| *id)
+                            .collect::<std::collections::BTreeSet<_>>()
+                    } else {
+                        std::collections::BTreeSet::from([0])
+                    };
+                    for pid in parents {
+                        for bits in 0..(1usize << local.len()) {
+                            let mut selected = active.clone();
+                            selected.extend(local.iter().enumerate().filter_map(
+                                |(i, (class, _))| (bits & (1 << i) != 0).then_some(*class),
                             ));
+                            for flags in (0..16).filter(|f| f & state_mask == *f) {
+                                let style = crate::style::Style::lower(
+                                    node,
+                                    rules,
+                                    parent.map(|i| &self.nodes[i].live_styles[pid]),
+                                    &selected,
+                                    flags | (theme << 4),
+                                    viewport,
+                                )?;
+                                let id = live_styles
+                                    .iter()
+                                    .position(|s| s == &style)
+                                    .unwrap_or_else(|| {
+                                        live_styles.push(style);
+                                        live_styles.len() - 1
+                                    });
+                                lookup.insert((group, pid, flags | (bits << 4)), id);
+                                if lookup.len() > 8192 {
+                                    return Err((
+                                        node.byte,
+                                        "Too many inherited style combinations".into(),
+                                    ));
+                                }
+                            }
                         }
                     }
                 }
@@ -332,6 +378,7 @@ impl StaticUi {
                 parent.and_then(|i| self.nodes[i].styles.get(state)),
                 &active,
                 0,
+                0.,
             )?);
         }
         self.nodes.push(StaticNode {
@@ -339,6 +386,7 @@ impl StaticUi {
             live_styles,
             lookup,
             state_mask,
+            class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
             parent,
             primitive: node.tag.clone(),
@@ -402,11 +450,13 @@ impl StaticUi {
 
     /// Generate a standalone Rust entry point against Ruvis's desktop API.
     pub fn rust(&self) -> String {
-        if self.nodes.iter().any(|n| {
-            n.state_mask != 0
-                || n.lookup.keys().any(|(g, _, _)| g % 2 == 1)
-                || n.live_styles.iter().any(|s| s.needs_scene_style())
-        }) {
+        if !self.breakpoints.is_empty()
+            || self.nodes.iter().any(|n| {
+                n.state_mask != 0
+                    || n.lookup.keys().any(|(g, _, _)| g % 2 == 1)
+                    || n.live_styles.iter().any(|s| s.needs_scene_style())
+            })
+        {
             return live::standalone(self);
         }
         let root = &self.nodes[0];
@@ -476,12 +526,6 @@ impl StaticNode {
         let n = self;
         let base = if n.id == 0 {
             "s.flex_direction=FlexDirection::Column;".into()
-        } else if n.primitive == "VerticalLayout" {
-            format!(
-                "s.flex_direction=FlexDirection::Column;s.padding=Rect::length({:?});s.gap=Size::length({:?});",
-                n.px("padding", 0.),
-                n.px("spacing", 0.)
-            )
         } else {
             String::new()
         };

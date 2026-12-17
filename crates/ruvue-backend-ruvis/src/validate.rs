@@ -65,7 +65,7 @@ fn properties(
                 event(component, value, args, a.byte)?;
                 continue;
             }
-            Role::Literal if name == "class" => continue,
+            Role::Literal if matches!(name, "class" | "lang" | "dir") => continue,
             Role::Condition | Role::Repeat | Role::Reference | Role::Class | Role::Style => {
                 continue;
             }

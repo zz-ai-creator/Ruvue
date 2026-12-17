@@ -6,6 +6,14 @@ Use `ruvue ir FILE --json` to inspect typed components, bindings, styles and sou
 
 ## Ruvis
 
+Check dynamic names, hiding, unmounting, list references and styles with the bindings scenario.
+
+```sh
+ruvue test crates/ruvue-backend-ruvis/examples/Bindings.ruvue --backend ruvis --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/bindings.json --json
+```
+
+[Ruvue language and components](language.md) · `ruvue capabilities --backend ruvis --json` · `ruvue context FILE --backend ruvis --json`
+
 Use a Ruvis development checkout with `desktop::run_with_frame`. Set the source directory using `--ruvis-path`, manifest-relative `ruvisPath`, or `RUVIS_PATH`, in descending priority. The fallback is a sibling `Ruvis` checkout. Build the CLI with `cargo build --locked -p ruvue-cli` and put its binary on PATH.
 
 ```sh
@@ -22,7 +30,7 @@ ruvue test --scenario smoke.json --json
 
 The starter records `"backend": "ruvis"`. Script-free views run natively. Scripts run on a worker using QuickJS by default or V8 via `--engine v8` or `runtime.engine`. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Restart preview after edits.
 
-`tree`, `render` and `test` run headlessly. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Scenarios support `click`, `hover`, `press`, `release`, `key`, `advanceMs`, `assertVisible`, `assertHidden`, `assertDisabled`, `assertStyle` and `screenshot`. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
+`tree`, `render` and `test` run headlessly. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Scenarios support `click`, `hover`, `press`, `release`, `key`, `advanceMs`, `assertVisible`, `assertHidden`, `assertDisabled`, `assertStyle` and `screenshot`. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
 
 ```sh
 ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --backend ruvis --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json

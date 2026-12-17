@@ -49,6 +49,7 @@ impl UiHost for Host {
     }
 }
 struct Bridge {
+    timers: BTreeMap<usize, (u64, bool)>,
     session: HostSession<Host>,
     slots: RefCell<Slots>,
     model: Model,
@@ -79,6 +80,7 @@ impl Bridge {
         let worker = Worker::spawn(factory, script, KINDS, Host.snapshot(&slots)?, wake)?;
         Ok(Self {
             session: HostSession { worker, host: Host },
+            timers: BTreeMap::new(),
             slots,
             model: Model::default(),
             mounted: false,
@@ -110,6 +112,14 @@ impl Bridge {
                 Value::Number(n) => n.to_string(),
                 _ => return Err(ScriptError::Type(format!("Invalid value for {name}"))),
             };
+            if name == "__rvTimers" {
+                self.timers = serde_json::from_str::<Vec<(usize, u64, bool)>>(&raw)
+                    .map_err(|e| ScriptError::Type(e.to_string()))?
+                    .into_iter()
+                    .map(|(id, ms, repeat)| (id, (ms, repeat)))
+                    .collect();
+                continue;
+            }
             if ARRAYS.contains(&name) {
                 let rows: Vec<BTreeMap<String, serde_json::Value>> = serde_json::from_str(&raw)
                     .map_err(|e| ScriptError::Type(format!("{name}: {e}")))?;
@@ -140,6 +150,14 @@ impl Bridge {
         self.mounted = true;
         Ok(true)
     }
+    fn tick(&mut self, i: usize) -> ScriptResult<()> {
+        self.session.worker.push(
+            "__rvClockTick",
+            vec![Value::Number(i as f64)],
+            Policy::Ordered,
+        )?;
+        Ok(())
+    }
     fn input(&mut self, live: &Live, h: Handle) -> ScriptResult<bool> {
         let mut call = None;
         if !live.dispatch(&mut self.model, h, |_, event, key| {
@@ -148,7 +166,14 @@ impl Bridge {
             return Ok(false);
         }
         if let Some((name, key)) = call {
-            let args = if key.is_empty() {
+            let version = live
+                .listeners
+                .get(&h)
+                .and_then(|k| live.mounted.get(k))
+                .and_then(|m| m.generation.clone());
+            let args = if let Some(version) = version {
+                vec![Value::String(key), Value::String(version)]
+            } else if key.is_empty() {
                 vec![]
             } else {
                 vec![Value::String(key)]
@@ -177,22 +202,65 @@ impl Bridge {
         }
     }
     // Read committed values only. Preedit and selection stay in Ruvis.
-    fn edits(&mut self,live:&Live,scene:&Scene)->ScriptResult<bool>{
-        let mut slots=self.slots.borrow_mut();
-        for (key,node) in &live.mounted{
-            let Some(field)=live.specs[key.0].editor else{continue};
-            let Some(editor)=scene.editor(node.handle) else{continue};
-            let text=editor.text();
-            if node.text.as_deref()==Some(text){continue}
-            let i=SLOTS.iter().position(|&s|s==field).unwrap();
-            slots.values[i]=Value::String(text.into());
+    fn edits(&mut self, live: &Live, scene: &Scene) -> ScriptResult<bool> {
+        let mut slots = self.slots.borrow_mut();
+        let mut updates = Vec::new();
+        let mut notify = |key: &Key, node: &Mounted, value: Value| {
+            if let Some((site, local)) = live.specs[key.0].model_owner
+                && let Some(version) = &node.generation
+            {
+                updates.push(vec![
+                    Value::Number(site as f64),
+                    Value::String(key.1.clone()),
+                    Value::String(version.clone()),
+                    Value::String(local.into()),
+                    value,
+                ]);
+            }
+        };
+        if let Some((field, _)) = live.overlay
+            && scene.active_popup().is_none()
+        {
+            let i = SLOTS.iter().position(|&s| s == field).unwrap();
+            for (key, node) in &live.mounted {
+                if live.specs[key.0].popup.is_some_and(|p| p.0 == field) {
+                    notify(key, node, Value::Bool(false))
+                }
+            }
+            slots.values[i] = Value::Bool(false);
             slots.dirty.insert(i);
-            self.model.fields.insert(field.into(),text.into());
+            self.model.fields.insert(field.into(), "false".into());
         }
-        if slots.dirty.is_empty(){return Ok(false)}
+        for (key, node) in &live.mounted {
+            let Some(field) = live.specs[key.0].editor else {
+                continue;
+            };
+            let Some(editor) = scene.editor(node.handle) else {
+                continue;
+            };
+            let text = editor.text();
+            if node.text.as_deref() == Some(text) {
+                continue;
+            }
+            let i = SLOTS.iter().position(|&s| s == field).unwrap();
+            notify(key, node, Value::String(text.into()));
+            slots.values[i] = Value::String(text.into());
+            slots.dirty.insert(i);
+            self.model.fields.insert(field.into(), text.into());
+        }
+        if slots.dirty.is_empty() {
+            return Ok(false);
+        }
         drop(slots);
         self.session.observe(&self.slots)?;
-        self.session.worker.push("__rvEvent_refreshBindings",vec![],Policy::Latest)?;
+        for args in updates {
+            self.session
+                .worker
+                .push("__rvNativeModel", args, Policy::Ordered)?;
+        }
+        self.session
+            .worker
+            .push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;
         Ok(true)
     }
     fn frame(&mut self) -> ScriptResult<bool> {

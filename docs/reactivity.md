@@ -1,5 +1,7 @@
 # Native reactivity and events
 
+> Frozen Slint reference. See [Ruvue language and components](language.md)
+
 > This milestone describes an earlier release. See [M7](m7.md) for current script execution, callbacks and engine selection.
 
 English · [Chinese (Simplified)](reactivity.zh-CN.md)

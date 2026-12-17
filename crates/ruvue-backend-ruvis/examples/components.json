@@ -1,0 +1,19 @@
+[
+  {"assertVisible":"Ready"},
+  {"click":"User name"},
+  {"key":"!"},
+  {"assertVisible":"Name: Alex!"},
+  {"assertVisible":"Edited Alex!"},
+  {"click":"Save"},
+  {"assertVisible":"Save 1"},
+  {"assertVisible":"1"},
+  {"click":"Lock"},
+  {"assertDisabled":"User name"},
+  {"click":"Lock"},
+  {"click":"Save"},
+  {"assertVisible":"Save 2"},
+  {"click":"Options"},
+  {"assertVisible":"Expanded"},
+  {"click":"Options"},
+  {"assertHidden":"Expanded"}
+]

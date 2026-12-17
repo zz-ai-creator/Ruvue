@@ -23,12 +23,8 @@ fn observe(view: &mut WindowState, scene: &mut Scene) {
     if !view.bridge.mounted || view.failure.is_some() {
         return;
     }
-    let closed = view.live.overlay.is_some() && scene.active_popup().is_none();
-    if closed {
-        view.live.overlay = None;
-    }
     match view.bridge.edits(&view.live, scene) {
-        Ok(dirty) if dirty || closed => view.sync(scene),
+        Ok(dirty) if dirty => view.sync(scene),
         Err(e) => view.fail(e),
         _ => {}
     }
@@ -43,27 +39,30 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     if view.live.needs_refresh(scene, &view.bridge.model) {
         view.sync(scene);
     }
-    for (i, &(slot, ms, event)) in TIMERS.iter().enumerate() {
-        let running = view.bridge.model.fields[slot] == "true";
-        if running && !view.clocks.contains_key(&i) {
+    let schedule = view.bridge.timers.clone();
+    view.clocks.retain(|i, clock| {
+        if schedule.contains_key(i) {
+            true
+        } else {
+            scene.stop(*clock);
+            false
+        }
+    });
+    for (i, (ms, repeat)) in schedule {
+        if !view.clocks.contains_key(&i) {
             let weak = Rc::downgrade(state);
             let clock = scene
                 .timer(
                     scene.root(),
                     Duration::from_millis(ms),
-                    true,
+                    repeat,
                     move |s, _| {
                         let Some(state) = weak.upgrade() else { return };
                         let mut view = state.borrow_mut();
-                        if view.failure.is_some() || view.bridge.model.fields[slot] != "true" {
+                        if view.failure.is_some() || !view.bridge.timers.contains_key(&i) {
                             return;
                         }
-                        if let Err(e) =
-                            view.bridge
-                                .session
-                                .worker
-                                .push(handler(event), vec![], Policy::Ordered)
-                        {
+                        if let Err(e) = view.bridge.tick(i) {
                             view.fail(e);
                         }
                         drop(view);
@@ -72,8 +71,6 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
                 )
                 .unwrap();
             view.clocks.insert(i, clock);
-        } else if !running && let Some(clock) = view.clocks.remove(&i) {
-            scene.stop(clock);
         }
     }
     if view.bridge.session.worker.queued() > 0 {
@@ -151,14 +148,6 @@ fn run_desktop(
             }
             observe(&mut view, s);
             let WindowState { bridge, live, .. } = &mut *view;
-            match live.popup_action(s, &bridge.model, h) {
-                Ok(true) => return,
-                Err(e) => {
-                    view.fail(e);
-                    return;
-                }
-                Ok(false) => {}
-            }
             match bridge.input(live, h) {
                 Ok(true) => view.sync(s),
                 Ok(false) => {}

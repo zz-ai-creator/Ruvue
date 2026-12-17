@@ -66,17 +66,14 @@ impl Preview {
     fn flush(&mut self) -> Check<()> {
         #[cfg(feature = "script")]
         {
+            self.bridge
+                .edits(&self.live, &self.scene)
+                .map_err(|e| e.to_string())?;
             self.bridge.settle().map_err(|e| e.to_string())?;
-            for (index, &(name, ms, _)) in TIMERS.iter().enumerate() {
-                if self.bridge.model.fields[name] == "true" {
-                    self.due.entry(index).or_insert(self.now + ms);
-                } else {
-                    self.due.remove(&index);
-                }
+            self.due.retain(|i, _| self.bridge.timers.contains_key(i));
+            for (&i, &(ms, _)) in &self.bridge.timers {
+                self.due.entry(i).or_insert(self.now + ms);
             }
-        }
-        if self.scene.active_popup().is_none() {
-            self.live.overlay = None;
         }
         self.live.sync(&mut self.scene, &self.bridge.model)?;
         self.scene
@@ -85,9 +82,6 @@ impl Preview {
         Ok(())
     }
     fn activate(&mut self, h: Handle) -> Check<()> {
-        if !self
-            .live
-            .popup_action(&mut self.scene, &self.bridge.model, h)?
         {
             #[cfg(feature = "script")]
             self.bridge
@@ -112,13 +106,13 @@ impl Preview {
                     return Err("Too many timer events in one step".into());
                 }
                 self.now = time;
-                let (_, period, event) = TIMERS[i];
-                self.due.insert(i, time + period);
-                self.bridge
-                    .session
-                    .worker
-                    .push(handler(event), vec![], Policy::Ordered)
-                    .map_err(|e| e.to_string())?;
+                let (period, repeat) = self.bridge.timers[&i];
+                if repeat {
+                    self.due.insert(i, time + period);
+                } else {
+                    self.due.remove(&i);
+                }
+                self.bridge.tick(i).map_err(|e| e.to_string())?;
                 self.flush()?;
             }
         }
@@ -140,14 +134,20 @@ impl Preview {
             let key=self.live.mounted.iter().find(|(_,m)|m.handle==h);
             let [x,y,r,b]=v.draw.bounds.edges();
             let logical=|n:i32|n as f32/self.scale;
-            let (label,role,checked)=match &v.control{
-                Some((label,role))=>(Some(label.as_str()),Some(match role{
-                    Role::Button=>"Button",Role::Switch(_)=>"Switch",Role::Radio(_)=>"Radio",Role::TextInput=>"TextInput",Role::ScrollArea=>"ScrollArea"
-                }),match role{Role::Switch(v)|Role::Radio(v)=>Some(*v),_=>None}),
-                None=>(self.text(h),None,None)
+            let (label,role,checked,expanded,selected)=match &v.control{
+                Some((label,role))=>{
+                    let (name,state)=match role {
+                        Role::TextInput=>("TextInput",None),Role::Button=>("Button",None),
+                        Role::ScrollArea=>("ScrollArea",None),Role::Group=>("Group",None),Role::Label=>("Label",None),
+                        Role::Switch(x)=>("Switch",Some(*x)),Role::Checkbox(x)=>("Checkbox",Some(*x)),
+                        Role::Radio(x)=>("Radio",Some(*x)),Role::Select(_)=>("Select",None),Role::Option(_)=>("Option",None),
+                    };
+                    (Some(label.as_str()),Some(name),state,if let Role::Select(x)=role{Some(*x)}else{None},if let Role::Option(x)=role{Some(*x)}else{None})
+                },
+                None=>(self.text(h),None,None,None,None)
             };
             json!({"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
-                "type":key.map(|(k,_)|TAGS[k.0]),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,
+                "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}})
         }).collect()
     }
@@ -170,7 +170,26 @@ impl Preview {
             .filter(|o| o.len() == 1)
             .and_then(|o| o.iter().next())
             .ok_or("Each step needs exactly one action")?;
-        if op == "assertStyle" {
+        if op == "clickAt" {
+            let point = arg
+                .as_array()
+                .filter(|p| p.len() == 2)
+                .ok_or("Expected [x, y]")?;
+            let coord = |i: usize| {
+                point[i]
+                    .as_f64()
+                    .map(|n| (n * self.scale as f64).round() as i32)
+                    .ok_or("Expected logical coordinate")
+            };
+            let (x, y) = (coord(0)?, coord(1)?);
+            self.scene.dispatch(Input::Down(x, y));
+            let action = self
+                .scene
+                .dispatch(Input::Up(x, y))
+                .ok_or("No action at coordinates")?;
+            self.activate(action)?;
+            self.flush()?;
+        } else if op == "assertStyle" {
             let label = arg["label"]
                 .as_str()
                 .ok_or("Expected a style target label")?;
@@ -178,7 +197,7 @@ impl Preview {
                 .live
                 .mounted
                 .iter()
-                .find_map(|(k, m)| (self.live.specs[k.0].label == Some(label)).then_some(m.handle))
+                .find_map(|(_, m)| (m.label.as_deref() == Some(label)).then_some(m.handle))
                 .ok_or("Style target not mounted")?;
             let bounds = self
                 .scene
@@ -204,7 +223,18 @@ impl Preview {
                     return Err(format!("{label} background #{c:06x}, expected {rgb}"));
                 }
             } else {
-                return Err("Expected width or background".into());
+                if let Some(rgb) = arg["color"].as_str() {
+                    let (Visual::Text(_, _, _, ui::Ink::Rgb(c)), _) =
+                        self.scene.properties(h).map_err(|e| format!("{e:?}"))?
+                    else {
+                        return Err("Expected RGB text".into());
+                    };
+                    if !rgb.eq_ignore_ascii_case(&format!("#{c:06x}")) {
+                        return Err(format!("{label} color #{c:06x}, expected {rgb}"));
+                    }
+                } else {
+                    return Err("Expected width, color or background".into());
+                }
             }
         } else if op == "advanceMs" {
             self.advance(

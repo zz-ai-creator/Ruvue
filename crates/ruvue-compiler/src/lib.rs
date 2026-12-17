@@ -8,6 +8,7 @@ mod css;
 mod normalize;
 mod primitive;
 mod setup;
+mod template;
 pub use primitive::primitive;
 use serde::Serialize;
 pub use setup::{ComponentImport, Setup};
@@ -15,6 +16,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
+pub use template::lower_bindings;
 
 #[derive(Debug)]
 pub struct Error {
@@ -220,6 +222,8 @@ impl Declaration {
 }
 #[derive(Debug, Serialize)]
 pub struct StyleRule {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media: Option<(bool, u32)>,
     pub byte: usize,
     pub class: String,
     pub values: Vec<Declaration>,
@@ -316,7 +320,17 @@ impl UiNode {
         }
         let mut attributes = vec![];
         for a in n.attributes() {
-            let key = &xml[a.range_qname()];
+            let raw = &xml[a.range_qname()];
+            let canonical;
+            let key = if let Some(name) = raw.strip_prefix("v-bind:") {
+                canonical = format!(":{name}");
+                canonical.as_str()
+            } else if let Some(name) = raw.strip_prefix("v-on:") {
+                canonical = format!("@{name}");
+                canonical.as_str()
+            } else {
+                raw
+            };
             let (role, name) = match key {
                 "v-if" => (Role::Condition, key),
                 "v-for" => (Role::Repeat, key),
@@ -400,7 +414,71 @@ pub struct Component {
     pub imports: BTreeMap<String, String>,
     pub handlers: BTreeMap<String, Vec<ValueType>>,
 }
+/// Public source contract. Compiler temporaries and private state are never exported.
+#[derive(Debug, Serialize)]
+pub struct ComponentApi {
+    pub props: BTreeMap<String, PublicProperty>,
+    pub models: BTreeMap<String, PublicProperty>,
+    pub emits: BTreeMap<String, Vec<ValueType>>,
+    pub exposed: BTreeMap<String, ValueType>,
+    pub slots: BTreeSet<String>,
+}
+#[derive(Debug, Serialize)]
+pub struct PublicProperty {
+    pub ty: ValueType,
+    pub required: bool,
+    pub default: Option<String>,
+}
 impl Component {
+    pub fn public_api(&self) -> ComponentApi {
+        let setup = &self.setup;
+        let field = |k: &String| {
+            let p = &setup.interface.properties[k];
+            PublicProperty {
+                ty: p.ty.clone(),
+                required: p.required,
+                default: setup.defaults.get(k).cloned(),
+            }
+        };
+        ComponentApi {
+            props: setup
+                .interface
+                .properties
+                .iter()
+                .filter(|(_, p)| p.access == Access::Input)
+                .map(|(k, _)| (k.clone(), field(k)))
+                .collect(),
+            models: setup
+                .models
+                .iter()
+                .map(|(k, v)| (k.clone(), field(v)))
+                .collect(),
+            emits: setup
+                .interface
+                .events
+                .iter()
+                .map(|(name, args)| (name.clone(), args.clone()))
+                .chain(setup.models.iter().map(|(name, local)| {
+                    (
+                        format!("update:{name}"),
+                        vec![setup.interface.properties[local].ty.clone()],
+                    )
+                }))
+                .collect(),
+            exposed: setup
+                .exposed
+                .iter()
+                .map(|(k, v)| (k.clone(), setup.interface.properties[v].ty.clone()))
+                .collect(),
+            slots: self
+                .root
+                .descendants()
+                .into_iter()
+                .filter(|n| n.tag == "slot")
+                .map(|n| n.attribute("name").unwrap_or("default").to_owned())
+                .collect(),
+        }
+    }
     /// Bind statically known references. Platform members and scoped expressions
     /// keep their source expression until a backend resolves its component catalog.
     pub fn resolve_links(&mut self) {
@@ -471,6 +549,13 @@ pub trait Backend {
     fn lower(self, component: Component) -> std::result::Result<Self::Output, Self::Failure>;
 }
 pub fn compile(src: &str, dir: &Path) -> Result<Component> {
+    compile_source(src, dir, false)
+}
+/// Entry point reserved for the frozen Slint backend.
+pub fn compile_frozen(src: &str, dir: &Path) -> Result<Component> {
+    compile_source(src, dir, true)
+}
+fn compile_source(src: &str, dir: &Path, frozen: bool) -> Result<Component> {
     let file = ruvue_parser::parse(src).map_err(|e| Error::new(e.offset, e.message))?;
     let offset = |s: &str| s.as_ptr() as usize - src.as_ptr() as usize;
     let (setup, declarations, setup_byte) = if let Some(script) = file.script {
@@ -489,7 +574,7 @@ pub fn compile(src: &str, dir: &Path) -> Result<Component> {
             ));
         }
         let at = offset(script.body);
-        let (setup, decl) = Setup::parse(script.body, at, dir)?;
+        let (setup, decl) = Setup::parse(script.body, at, dir, frozen)?;
         (setup, decl, at)
     } else {
         Default::default()
@@ -504,12 +589,13 @@ pub fn compile(src: &str, dir: &Path) -> Result<Component> {
         if s.attributes != "scoped" {
             return Err(Error::new(offset(s.body), "Use <style scoped>"));
         }
-        css::parse(s.body, offset(s.body))?
+        css::parse(s.body, offset(s.body), frozen)?
     } else {
         vec![]
     };
-    let xml = file.template.body;
-    let base = offset(xml);
+    let base = offset(file.template.body);
+    let expanded = normalize::expand(file.template.body, frozen);
+    let xml = expanded.xml.as_str();
     let normalized = normalize::normalize(xml);
     let doc = roxmltree::Document::parse(&normalized).map_err(|e| {
         let pos = e.pos();
@@ -523,7 +609,10 @@ pub fn compile(src: &str, dir: &Path) -> Result<Component> {
             .take(pos.col as usize - 1)
             .map(char::len_utf8)
             .sum::<usize>();
-        Error::new(base + start + col, format!("Invalid template syntax ({e})"))
+        Error::new(
+            base + expanded.source(start + col),
+            format!("Invalid template syntax ({e})"),
+        )
     })?;
     if doc.descendants().any(|n| n.is_pi()) {
         return Err(Error::new(
@@ -532,7 +621,22 @@ pub fn compile(src: &str, dir: &Path) -> Result<Component> {
         ));
     }
 
-    let root = UiNode::lower(doc.root_element(), xml, base, 0, false)?;
+    let mut root = UiNode::lower(doc.root_element(), xml, base, 0, false).map_err(|mut e| {
+        if e.offset >= base {
+            e.offset = base + expanded.source(e.offset - base)
+        }
+        e
+    })?;
+    fn remap(n: &mut UiNode, base: usize, map: &normalize::Expanded) {
+        n.byte = base + map.source(n.byte - base);
+        for a in &mut n.attributes {
+            a.byte = base + map.source(a.byte - base)
+        }
+        for child in &mut n.children {
+            remap(child, base, map)
+        }
+    }
+    remap(&mut root, base, &expanded);
     let mut interface = setup.interface.clone();
     interface.slot = root.descendants().iter().any(|n| n.tag == "slot");
     let handlers = setup

@@ -239,13 +239,14 @@ function increment() { count.value++ }
 </script>
 <template>
   <Window title="Counter" width="320px" height="180px">
-    <VerticalLayout padding="24px" spacing="16px">
+    <div class="stack">
       <Text>{{ count }}</Text>
       <div class="action" accessible-label="Increment" @click="increment"><Text>Increment</Text></div>
-    </VerticalLayout>
+    </div>
   </Window>
 </template>
 <style scoped>
+.stack { display: flex; flex-direction: column; padding: 24px; gap: 16px; }
 .action { padding: 10px; background: #5242bc; color: #fff; border-radius: 8px; }
 </style>
 "#,

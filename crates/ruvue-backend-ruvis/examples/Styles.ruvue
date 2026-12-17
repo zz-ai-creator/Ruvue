@@ -11,18 +11,18 @@ function lock() { locked.value = !locked.value }
     <div class="card">
       <Text class="heading">Workspace</Text>
       <Text class="summary">Select a mode and adjust the progress. Long descriptions are truncated to fit the available width.</Text>
-      <div class="meter"><div accessible-label="Progress bar" class="bar" :style="{ width: progress }"/></div>
+      <div class="meter"><div accessible-label="Progress bar" class="bar" :style="{ width: progress + 'px' }"/></div>
       <div class="actions">
         <div class="button" @click="advance" :disabled="locked" accessible-label="Advance"><Text>Advance</Text></div>
         <div class="button" @click="lock" accessible-label="Lock"><Text>Lock</Text></div>
-        <div class="button" ref="compact"><Text>Compact</Text></div>
+        <switch class="button" v-model="compact"><Text>Compact</Text></switch>
       </div>
       <div class="details" :class="{ hidden: compact }"><Text :text="status"/></div>
     </div>
   </Window>
 </template>
 <style scoped>
-.page { color-scheme: system; --accent: #17675f; background: light-dark(#edf2f5, #11191f); padding: 32px; font-family: "Segoe UI", sans-serif; font-size: 16px; color: light-dark(#182d37, #edf2f5); }
+.page { color-scheme: light dark; --accent: #17675f; background: light-dark(#edf2f5, #11191f); padding: 32px; font-family: "Segoe UI", sans-serif; font-size: 16px; color: light-dark(#182d37, #edf2f5); }
 .card { flex: 1 1 auto; flex-direction: column; gap: 14px 10px; padding: 22px; border: 1px solid #65859655; border-radius: 18px 6px 18px 6px; box-shadow: 0 5px 14px 1px #06132825; background: light-dark(#ffffff, #22313c); overflow-y: auto; }
 .heading { font-weight: 700; font-size: 26px; line-height: 32px; }
 .summary { white-space: nowrap; text-overflow: ellipsis; line-height: 22px; }

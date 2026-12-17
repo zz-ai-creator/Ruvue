@@ -70,7 +70,9 @@ fn native_interactions() {
         s.save("recorder.png").unwrap();
         let show = find(&s, "Session details");
         let open = s.dispatch(Input::Click(show)).unwrap();
-        assert!(live.popup_action(&mut s, &bridge.model, open).unwrap());
+        bridge.input(&live, open).unwrap();
+        bridge.settle().unwrap();
+        live.sync(&mut s, &bridge.model).unwrap();
         s.render().unwrap();
         let overlay = s.active_popup().unwrap();
         assert_eq!(s.snapshot().unwrap().popup, Some(overlay));
@@ -78,7 +80,9 @@ fn native_interactions() {
         let close = find(&s, "Close details");
         assert_eq!(s.focused(), Some(close));
         s.save("popup.png").unwrap();
-        assert!(live.popup_action(&mut s, &bridge.model, close).unwrap());
+        bridge.input(&live, close).unwrap();
+        bridge.settle().unwrap();
+        live.sync(&mut s, &bridge.model).unwrap();
         assert_eq!(s.focused(), Some(show));
         assert!(s.properties(close).is_err());
         assert!(!live.listeners.contains_key(&close));

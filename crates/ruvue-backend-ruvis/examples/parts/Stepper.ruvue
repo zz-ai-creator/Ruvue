@@ -1,0 +1,18 @@
+<script setup lang="ts">
+const options=defineProps<{ label: string; suffix?: string; locked?: boolean }>()
+const count = defineModel<number>('count', { required: true })
+const note = defineModel<string>()
+const caption = computed<string>(() => options.label + " " + count.value + (options.suffix ?? " units"))
+const hint = computed<string>(() => note.value ?? "No note")
+function step() {
+  count.value++
+  note.value = "Changed"
+}
+</script>
+<template>
+  <div>
+    <div :disabled="options.locked" @click="step" accessible-label="Step"><Text>{{ caption }}</Text></div>
+    <Text>{{ hint }}</Text>
+    <slot name="detail"/>
+  </div>
+</template>

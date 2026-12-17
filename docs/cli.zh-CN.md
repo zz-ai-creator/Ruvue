@@ -6,6 +6,14 @@
 
 ## Ruvis
 
+用场景测试核对动态名称、隐藏、卸载、列表引用与样式。
+
+```sh
+ruvue test crates/ruvue-backend-ruvis/examples/Bindings.ruvue --backend ruvis --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/bindings.json --json
+```
+
+[Ruvue 语言与组件](language.zh-CN.md) · `ruvue capabilities --backend ruvis --json` · `ruvue context FILE --backend ruvis --json`
+
 需要提供 `desktop::run_with_frame` 的 Ruvis 开发版源码。依次从 `--ruvis-path`、相对清单目录的 `ruvisPath`、`RUVIS_PATH` 查找，最后尝试与 Ruvue 同级的 `Ruvis` 仓库。执行 `cargo build --locked -p ruvue-cli` 后，将生成的 CLI 所在目录加入 PATH。
 
 ```sh
@@ -22,7 +30,7 @@ ruvue test --scenario smoke.json --json
 
 新项目将 `"backend": "ruvis"` 写入清单。无脚本界面直接运行原生代码。脚本由工作线程上的 QuickJS 执行，可用 `--engine v8` 或 `runtime.engine` 选择 V8。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。修改源码后需重新启动预览。
 
-`tree`、`render` 和 `test` 无需打开窗口。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。场景支持 `click`、`hover`、`press`、`release`、`key`、`advanceMs`、`assertVisible`、`assertHidden`、`assertDisabled`、`assertStyle` 和 `screenshot`。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
+`tree`、`render` 和 `test` 无需打开窗口。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。用 `{"clickAt":[150,200]}` 按窗口逻辑坐标点击。场景支持 `click`、`hover`、`press`、`release`、`key`、`advanceMs`、`assertVisible`、`assertHidden`、`assertDisabled`、`assertStyle` 和 `screenshot`。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
 
 ```sh
 ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --backend ruvis --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json

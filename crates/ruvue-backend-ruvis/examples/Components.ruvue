@@ -1,0 +1,36 @@
+<script setup lang="ts">
+import Action from './parts/Action.ruvue'
+import Entry from './parts/Entry.ruvue'
+import Picker from './parts/Picker.ruvue'
+const username = ref("Alex")
+const locked = ref(false)
+const report = ref("Ready")
+const profile = computed<string>(() => "Name: " + username.value)
+function edited(value: string) { report.value = "Edited " + value }
+function record(label: string, n: int) { report.value = label + " " + n }
+function toggle() { locked.value = !locked.value }
+</script>
+<template>
+  <Window class="theme" lang="en" dir="ltr" title="Component playground" width="540px" height="440px">
+    <Text class="heading">Profile</Text>
+    <Entry v-model="username" @update:modelValue="edited" :locked="locked"/>
+    <Text :text="profile"/>
+    <div class="actions">
+      <Action ref="primary" label="Save" :locked="locked" @pressed="record">
+        <template #icon><Text class="icon">+</Text></template>
+        <Text>Save</Text>
+      </Action>
+      <Action label="Lock" @pressed="toggle"/>
+    </div>
+    <Text>{{ report }}</Text>
+    <Text>{{ primary.count }}</Text>
+    <Picker/>
+    <Picker/>
+  </Window>
+</template>
+<style scoped>
+.theme { background: #f5f8fa; padding: 24px; gap: 10px; color: #132945; font-size: 16px; --accent: #17675f; font-family: "Segoe UI", sans-serif; }
+.heading { font-size: 24px; font-weight: 700; }
+.actions { gap: 12px; }
+.icon { font-weight: 700; }
+</style>

@@ -654,7 +654,7 @@ fn lower_file(
         graph,
         name,
     }
-    .lower(ruvue_compiler::compile(src, source_dir)?)
+    .lower(ruvue_compiler::compile_frozen(src, source_dir)?)
 }
 struct SlintBackend<'a> {
     registry: &'a Registry,

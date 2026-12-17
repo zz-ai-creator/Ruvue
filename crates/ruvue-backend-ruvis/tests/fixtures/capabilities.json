@@ -27,23 +27,8 @@
         "events": {}
       }
     },
-    "VerticalLayout": {
-      "contract": {
-        "properties": {
-          "padding": {
-            "access": "Input",
-            "ty": "Length",
-            "required": false
-          },
-          "spacing": {
-            "access": "Input",
-            "ty": "Length",
-            "required": false
-          }
-        },
-        "slot": true,
-        "events": {}
-      }
+    "div": {
+      "contract": { "properties": {}, "slot": true, "events": {} }
     },
     "Text": {
       "contract": {

@@ -1,9 +1,14 @@
 //! Compile host data links separately from static UI and styling.
 use super::*;
-use ruvue_compiler::{Flow, StyleRule};
+#[path = "components.rs"]
+mod components;
+use ruvue_compiler::Flow;
 
 #[derive(Default, Serialize)]
 struct Link {
+    model_owner: Option<(usize, String)>,
+    generation: Option<String>,
+    label_field: Option<String>,
     inline: Vec<(String, String)>,
     disabled: Option<String>,
     byte: usize,
@@ -23,27 +28,63 @@ fn name(s: &str) -> bool {
         && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-fn read(path: &Path, root: bool) -> Result<(String, Component), Diagnostic> {
+pub(super) fn read(path: &Path) -> Result<(String, Component), Diagnostic> {
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
-    let c = ruvue_compiler::compile(&src, path.parent().unwrap_or(Path::new(".")))
+    let mut c = ruvue_compiler::compile(&src, path.parent().unwrap_or(Path::new(".")))
         .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
-    if !root && (!c.setup.code.trim().is_empty() || c.setup.external) {
-        return Err(Diagnostic::new(
+    let imports = c.setup.imports.clone();
+    let mut contracts = BTreeMap::new();
+    ruvue_compiler::lower_bindings(&mut c, |tag, name| {
+        let source = imports.get(tag)?;
+        if !source.starts_with("./") && !source.starts_with("../") {
+            return None;
+        }
+        if !contracts.contains_key(tag) {
+            let file = path.parent()?.join(source);
+            let contents = fs::read_to_string(&file).ok()?;
+            let api = ruvue_compiler::compile(&contents, file.parent()?)
+                .ok()?
+                .public_api();
+            contracts.insert(tag.to_string(), api);
+        }
+        contracts.get(tag)?.props.get(name).map(|p| p.ty.clone())
+    })
+    .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+    fn normalize(n: &mut UiNode) -> Result<(), usize> {
+        if n.tag == "switch" {
+            let a = n
+                .attributes
+                .iter_mut()
+                .find(|a| a.role == Role::Model)
+                .ok_or(n.byte)?;
+            a.role = Role::Reference;
+            a.name = "ref".into();
+            a.spelling = "ref".into();
+            n.tag = "div".into();
+        } else if n.tag == "div" && n.attributes.iter().any(|a| a.role == Role::Reference) {
+            return Err(n.byte);
+        }
+        for child in &mut n.children {
+            normalize(child)?;
+        }
+        Ok(())
+    }
+    normalize(&mut c.root).map_err(|at| {
+        Diagnostic::new(
             path,
             &src,
-            c.setup_byte,
-            "Executable scripts require an engine host".into(),
-        ));
-    }
+            at,
+            "Use <switch v-model> for boolean state. Reserve ref for component instances.".into(),
+        )
+    })?;
     Ok((src, c))
 }
 
 struct Pass<'a> {
     path: &'a Path,
     src: &'a str,
-    imports: BTreeMap<String, PathBuf>,
+
     links: Vec<Link>,
-    styles: Vec<StyleRule>,
 }
 
 impl Pass<'_> {
@@ -96,12 +137,26 @@ impl Pass<'_> {
         {
             link.condition = Some(binding(&v, n.byte)?)
         }
-        let field = n.tag == "LineEdit";
-        if n.tag == "PopupWindow" {
+        if n.tag == "Timer" {
+            return Err(error(
+                n.byte,
+                "Import setInterval or setTimeout from ruvue/timers in script setup".into(),
+            ));
+        }
+        if let Some(i) = n
+            .attributes
+            .iter()
+            .position(|a| a.spelling.is_empty() && a.role == Role::Event)
+        {
+            let a = n.attributes.remove(i);
+            link.model_owner = Some((a.value.parse().expect("generated site id"), a.name));
+        }
+        let field = n.tag == "input";
+        if n.tag == "dialog" {
             let invalid = || {
                 error(
                     n.byte,
-                    "PopupWindow requires ref, width and height in px".into(),
+                    "dialog requires v-model, width and height in px".into(),
                 )
             };
             let get = |key: &str| {
@@ -118,36 +173,64 @@ impl Pass<'_> {
                     .filter(|x| *x > 0)
                     .ok_or_else(invalid)
             };
-            let id = get("ref")?;
+            let id = get("v-model")?;
             if !name(id) || item.is_some() || link.condition.is_some() {
                 return Err(invalid());
             }
             link.popup = Some((id.into(), px("width")?, px("height")?));
             n.attributes
-                .retain(|a| !matches!(a.spelling.as_str(), "ref" | "width" | "height"));
+                .retain(|a| !matches!(a.spelling.as_str(), "v-model" | "width" | "height"));
             n.tag = "div".into();
         }
         if field {
             if item.is_some() || !n.children.is_empty() {
                 return Err(error(
                     n.byte,
-                    "LineEdit requires a scalar root binding and no children".into(),
+                    "input requires a scalar root binding and no children".into(),
                 ));
             }
             n.tag = "div".into();
         }
-        let imported = self.imports.get(&n.tag);
-        let mut args = BTreeMap::new();
+
+        if n.attributes
+            .iter()
+            .filter(|a| a.name == "accessible-label")
+            .count()
+            > 1
+        {
+            return Err(error(
+                n.byte,
+                "Conflicting accessible names on the same native element".into(),
+            ));
+        }
         let mut attrs = vec![];
         for a in std::mem::take(&mut n.attributes) {
             match a.role {
                 Role::Condition | Role::Repeat => {}
+                Role::Class => {
+                    let mut a = a;
+                    let bad = || error(a.byte, "Expected a class object".into());
+                    let body = a
+                        .value
+                        .trim()
+                        .strip_prefix('{')
+                        .and_then(|v| v.strip_suffix('}'))
+                        .ok_or_else(bad)?;
+                    let pairs = body
+                        .split(',')
+                        .map(|pair| {
+                            let (k, v) = pair.split_once(':').ok_or_else(bad)?;
+                            Ok(format!("{}:{}", k.trim(), binding(v, a.byte)?))
+                        })
+                        .collect::<Result<Vec<_>, Diagnostic>>()?;
+                    a.value = format!("{{{}}}", pairs.join(","));
+                    attrs.push(a);
+                }
                 Role::Style => {
                     let bad = || {
                         error(
                             a.byte,
-                            "Expected :style object with unique length keys and scalar fields"
-                                .into(),
+                            "Expected supported :style keys and scalar bindings".into(),
                         )
                     };
                     let body = a
@@ -177,31 +260,40 @@ impl Pass<'_> {
                                 | "flex-basis"
                                 | "flex-grow"
                                 | "flex-shrink"
+                                | "background"
+                                | "color"
                         ) || link.inline.iter().any(|(k, _)| k == key)
                             || n.root && (key.contains("width") || key.contains("height"))
                         {
                             return Err(bad());
                         }
+                        if key == "background" && n.tag == "Text" {
+                            return Err(error(a.byte, "Use background on a panel".into()));
+                        }
                         link.inline.push((key.into(), binding(value, a.byte)?));
                     }
                 }
+                Role::Binding if a.name == "v-show" => link
+                    .inline
+                    .push(("v-show".into(), binding(&a.value, a.byte)?)),
                 _ if a.spelling == ":disabled" => link.disabled = Some(binding(&a.value, a.byte)?),
-                _ if a.spelling == "disabled" && matches!(a.value.as_str(), "true" | "false") => {
-                    link.disabled = Some(a.value)
+                _ if a.spelling == "disabled" => {
+                    if !matches!(a.value.as_str(), "" | "disabled") {
+                        return Err(error(
+                            a.byte,
+                            "Use bare disabled or :disabled for a boolean expression".into(),
+                        ));
+                    }
+                    link.disabled = Some("true".into())
                 }
                 Role::Model if field && a.name.is_empty() && name(&a.value) => {
                     link.editor = Some(a.value)
                 }
+                Role::Binding if a.name == "accessible-label" => {
+                    link.label_field = Some(binding(&a.value, a.byte)?)
+                }
                 Role::Literal if a.name == "accessible-label" && !a.value.trim().is_empty() => {
                     link.label = Some(a.value)
-                }
-                Role::Event
-                    if a.name == "click"
-                        && !n.root
-                        && !field
-                        && (a.value.ends_with(".show()") || a.value.ends_with(".close()")) =>
-                {
-                    link.click = Some(a.value)
                 }
                 Role::Binding if a.name == "key" && link.list.is_some() => {
                     let key = binding(&a.value, a.byte)?;
@@ -215,9 +307,6 @@ impl Pass<'_> {
                     if link.click.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate click listener".into()));
                     }
-                }
-                Role::Binding if imported.is_some() => {
-                    args.insert(a.name, binding(&a.value, a.byte)?);
                 }
                 Role::Binding if n.tag == "Text" && a.name == "text" => {
                     link.text = Some(binding(&a.value, a.byte)?);
@@ -235,10 +324,11 @@ impl Pass<'_> {
                 _ => attrs.push(a),
             }
         }
-        if field && (link.editor.is_none() || link.label.is_none()) {
+        if field && (link.editor.is_none() || (link.label.is_none() && link.label_field.is_none()))
+        {
             return Err(error(
                 n.byte,
-                "LineEdit requires v-model and accessible-label".into(),
+                "input requires v-model and accessible-label".into(),
             ));
         }
         if link.list.is_some() && link.key.is_none() {
@@ -246,65 +336,6 @@ impl Pass<'_> {
                 n.byte,
                 "v-for requires :key bound to a row field".into(),
             ));
-        }
-        if let Some(path) = imported {
-            if !attrs.is_empty() || !n.children.is_empty() {
-                return Err(error(
-                    n.byte,
-                    "Expected bound component inputs without slots".into(),
-                ));
-            }
-            let (src, mut child) = read(path, false)?;
-            if !child.setup.component_imports.is_empty()
-                || child.interface.properties.len() != args.len()
-                || child.interface.properties.iter().any(|(k, p)| {
-                    p.access != Access::Input
-                        || !args.contains_key(k)
-                        || !matches!(p.ty, ValueType::String | ValueType::Bool)
-                })
-            {
-                return Err(error(
-                    n.byte,
-                    format!(
-                        "Expected all string or boolean inputs for leaf component {}",
-                        n.tag
-                    ),
-                ));
-            }
-            let mut pass = Pass {
-                path,
-                src: &src,
-                imports: BTreeMap::new(),
-                links: vec![],
-                styles: vec![],
-            };
-            child.root.root = false;
-            // Scope local selectors to the call site before combining template IR.
-            let prefix = format!("live{}_", self.links.len());
-            for rule in &mut child.styles {
-                rule.class.insert_str(0, &prefix)
-            }
-            fn scope(node: &mut UiNode, prefix: &str) {
-                for a in &mut node.attributes {
-                    if a.role == Role::Literal && a.name == "class" {
-                        a.value = a
-                            .value
-                            .split_whitespace()
-                            .map(|s| format!("{prefix}{s}"))
-                            .collect::<Vec<_>>()
-                            .join(" ");
-                    }
-                }
-                for c in &mut node.children {
-                    scope(c, prefix)
-                }
-            }
-            scope(&mut child.root, &prefix);
-            pass.visit(&mut child.root, item, &args, link)?;
-            self.links.extend(pass.links);
-            self.styles.extend(child.styles);
-            *n = child.root;
-            return Ok(());
         }
         if link.click.is_some() && attrs.iter().any(|a| a.role == Role::Reference) {
             return Err(error(
@@ -344,6 +375,7 @@ pub struct Program {
     #[serde(skip)]
     pub script: Option<String>,
     pub sources: Vec<PathBuf>,
+    pub contracts: BTreeMap<PathBuf, ruvue_compiler::ComponentApi>,
     pub ui: StaticUi,
     links: Vec<Link>,
 }
@@ -353,12 +385,13 @@ pub fn compile_program(path: &Path) -> Result<Program, Diagnostic> {
 }
 
 fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Diagnostic> {
-    let (src, mut c) = read(path, true)?;
+    let (src, mut c) = read(path)?;
+    let graph = components::Graph::expand(path, &src, &mut c)?;
     let detected: Vec<String> = c
         .root
         .descendants()
         .into_iter()
-        .filter(|n| n.tag != "PopupWindow")
+        .filter(|n| n.tag != "dialog")
         .flat_map(|n| &n.attributes)
         .filter(|a| a.role == Role::Reference)
         .map(|a| a.value.clone())
@@ -368,93 +401,18 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
     let mut pass = Pass {
         path,
         src: &src,
-        imports: BTreeMap::new(),
-        styles: vec![],
         links: vec![],
     };
-    for site in &c.setup.component_imports {
-        let bad = || {
-            Diagnostic::new(
-                path,
-                &src,
-                site.byte,
-                "Expected a unique relative component import".into(),
-            )
-        };
-        let alias = site.alias.clone().ok_or_else(bad)?;
-        if profile().primitives.contains_key(&alias) {
-            return Err(bad());
-        }
-        if !(site.source.starts_with("./") || site.source.starts_with("../"))
-            || !(site.source.ends_with(".ruvue") || site.source.ends_with(".vue"))
-            || pass
-                .imports
-                .insert(
-                    alias,
-                    path.parent().unwrap_or(Path::new(".")).join(&site.source),
-                )
-                .is_some()
-        {
-            return Err(bad());
-        }
-    }
-    let mut timers = Vec::new();
-    let mut children = vec![];
-    let mut overlays = vec![];
-    for child in std::mem::take(&mut c.root.children) {
-        match child.tag.as_str() {
-            "Timer" => {
-                let bad = || {
-                    Diagnostic::new(
-                        path,
-                        &src,
-                        child.byte,
-                        "Timer expects :running, a positive interval and @triggered".into(),
-                    )
-                };
-                let value = |key: &str| {
-                    child
-                        .attributes
-                        .iter()
-                        .find(|a| a.spelling == key)
-                        .map(|a| a.value.as_str())
-                        .ok_or_else(bad)
-                };
-                let enabled = value(":running")?;
-                let event = value("@triggered")?;
-                let duration = value("interval")?;
-                let interval = duration
-                    .strip_suffix("ms")
-                    .and_then(|s| s.parse::<u64>().ok())
-                    .or_else(|| {
-                        duration
-                            .strip_suffix('s')?
-                            .parse::<u64>()
-                            .ok()?
-                            .checked_mul(1000)
-                    })
-                    .filter(|n| *n > 0 && *n <= u32::MAX as u64)
-                    .ok_or_else(bad)?;
-                if child.attributes.len() != 3
-                    || !child.children.is_empty()
-                    || !c.setup.functions.contains_key(event)
-                    || c.setup
-                        .interface
-                        .properties
-                        .get(enabled)
-                        .is_none_or(|p| p.ty != ValueType::Bool)
-                {
-                    return Err(bad());
-                }
-                timers.push((enabled.to_owned(), interval, event.to_owned()));
-            }
-            "PopupWindow" => overlays.push(child),
-            _ => children.push(child),
-        }
-    }
-    children.extend(overlays);
-    c.root.children = children;
+    c.root.children.sort_by_key(|n| n.tag == "dialog");
     pass.visit(&mut c.root, None, &BTreeMap::new(), Link::default())?;
+    for link in &mut pass.links {
+        if let Some((site, _)) = &link.model_owner {
+            link.generation = graph.generations.get(site).cloned();
+        }
+        if let Some((site, _)) = link.click.as_ref().and_then(|e| graph.handlers.get(e)) {
+            link.generation = graph.generations.get(site).cloned();
+        }
+    }
     let mut popups = BTreeSet::new();
     for link in &pass.links {
         if let Some((id, ..)) = &link.popup
@@ -471,15 +429,22 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
     for link in &pass.links {
         for (key, field) in &link.inline {
             if !field.starts_with('.')
-                && !c.setup.interface.properties.get(field).is_some_and(|p| {
-                    matches!(p.ty, ValueType::Int | ValueType::Float | ValueType::String)
-                })
+                && !c
+                    .setup
+                    .interface
+                    .properties
+                    .get(field)
+                    .is_some_and(|p| match key.as_str() {
+                        "v-show" => p.ty == ValueType::Bool,
+                        "background" | "color" => p.ty == ValueType::String,
+                        _ => matches!(p.ty, ValueType::Int | ValueType::Float | ValueType::String),
+                    })
             {
                 return Err(Diagnostic::new(
                     path,
                     &src,
                     link.byte,
-                    format!("Expected numeric or string field for {key}: {field}"),
+                    format!("Invalid binding type for {key}: {field}"),
                 ));
             }
         }
@@ -500,15 +465,16 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
                 format!("Expected boolean disabled field {field}"),
             ));
         }
-        if let Some(event) = &link.click
-            && let Some((id, op)) = event.split_once('.')
-            && (!popups.contains(id) || !matches!(op, "show()" | "close()"))
+        if let Some((id, ..)) = &link.popup
+            && !c.setup.interface.properties.get(id).is_some_and(|p| {
+                p.ty == ValueType::Bool && matches!(p.access, Access::Private | Access::Model)
+            })
         {
             return Err(Diagnostic::new(
                 path,
                 &src,
                 link.byte,
-                format!("Unknown popup {id}"),
+                format!("dialog requires a writable boolean: {id}"),
             ));
         }
         if let Some(field) = &link.editor
@@ -521,27 +487,20 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
                 path,
                 &src,
                 link.byte,
-                format!("LineEdit requires a writable string: {field}"),
+                format!("input requires a writable string: {field}"),
             ));
         }
     }
-    c.styles.extend(pass.styles);
+
     let ui = lower(path, &src, &c, switches)?;
     let mut out = generate(&ui, &pass.links);
     let mut sources = vec![path.to_owned()];
-    sources.extend(pass.imports.values().cloned());
+    sources.extend(graph.sources.iter().cloned());
     sources.extend(c.setup.files.iter().cloned());
     let mut source = None;
     let count = pass.links.len();
     if !c.setup.code.trim().is_empty() {
-        writeln!(out, "const TIMERS:&[(&str,u64,&str)]=&{timers:?};").unwrap();
-        for (_, _, event) in timers {
-            pass.links.push(Link {
-                click: Some(event),
-                ..Default::default()
-            })
-        }
-        let (script, js) = script_module(&c, &pass.links, switches)
+        let (script, js) = script_module(&c, &pass.links, switches, &graph)
             .map_err(|message| Diagnostic::new(path, &src, c.setup_byte, message))?;
         source = Some(js);
         out.push_str(&script);
@@ -569,6 +528,7 @@ fn compile_module(path: &Path, explicit: Option<&[&str]>) -> Result<Program, Dia
         rust: out,
         ui,
         sources,
+        contracts: graph.contracts,
         links: pass.links,
         script: source,
     })
@@ -594,6 +554,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
     )
     .unwrap();
     writeln!(out, "const SWITCH_COUNT:usize={};", ui.switches.len()).unwrap();
+    writeln!(out, "const BREAKPOINTS:&[u32]=&{:?};", ui.breakpoints).unwrap();
     out.push_str("fn templates()->Vec<Template>{vec![\n");
     for (node, link) in ui.nodes.iter().zip(links) {
         let switch = ui
@@ -603,8 +564,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         writeln!(out,"Template{{parent:{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",node.parent,link.list,link.key,link.condition,link.text,link.click).unwrap();
         writeln!(
             out,
-            "editor:{:?},label:{:?},popup:{:?},",
-            link.editor, link.label, link.popup
+            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},",
+            link.model_owner, link.editor, link.label, link.popup
         )
         .unwrap();
         writeln!(
@@ -613,6 +574,25 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             link.inline, link.disabled
         )
         .unwrap();
+        writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
+        writeln!(
+            out,
+            "generation:{:?},label_field:{:?},",
+            link.generation, link.label_field
+        )
+        .unwrap();
+        writeln!(out, "language:{:?},", node.styles[0].language).unwrap();
+        let local_colors = node
+            .live_styles
+            .iter()
+            .map(|s| s.local_color)
+            .collect::<Vec<_>>();
+        writeln!(out, "local_colors:&{local_colors:?},").unwrap();
+        out.push_str("effects:|id|match id{");
+        for (i, s) in node.live_styles.iter().enumerate() {
+            writeln!(out, "{i}=>{},", s.effects()).unwrap();
+        }
+        out.push_str("_=>unreachable!()},");
         let times = node
             .live_styles
             .iter()
@@ -624,7 +604,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         for (key, id) in &node.lookup {
             writeln!(out, "{key:?}=>{id},").unwrap();
         }
-        out.push_str("_=>unreachable!()},style:|variant|match variant{");
+        out.push_str("_=>unreachable!()},style:|variant,_vp|match variant{");
         for (id, style) in node.live_styles.iter().enumerate() {
             let (layout, visual) = node.styled(style);
             let extra = style.extra(node.primitive == "Text");
@@ -640,9 +620,14 @@ fn script_module(
     c: &Component,
     links: &[Link],
     switches: &[&str],
+    graph: &components::Graph,
 ) -> Result<(String, String), String> {
     let props = &c.setup.interface.properties;
-    let lists: BTreeSet<_> = links.iter().filter_map(|l| l.list.as_deref()).collect();
+    let lists: BTreeSet<_> = links
+        .iter()
+        .filter_map(|l| l.list.as_deref())
+        .chain(graph.lists.values().map(String::as_str))
+        .collect();
     let mut kinds = vec![];
     let mut ids = vec![];
     for (index, (key, p)) in props.iter().enumerate() {
@@ -662,7 +647,10 @@ fn script_module(
     }
     let mut exports = String::new();
     for l in links {
-        for field in [&l.list, &l.condition, &l.text].into_iter().flatten() {
+        for field in [&l.list, &l.condition, &l.text, &l.label_field]
+            .into_iter()
+            .flatten()
+        {
             if !field.starts_with('.') && !props.contains_key(field) {
                 return Err(format!("Unknown script field {field}"));
             }
@@ -687,9 +675,24 @@ fn script_module(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let arrays: Vec<_> = lists.into_iter().collect();
+    let sites = graph.sites.join(",\n");
+    let mut bootstrap = format!("function __componentSites(__clock){{return [{sites}]}}\n");
+    let mut init = String::from("const __clock=null;");
+    if graph.timers {
+        bootstrap.push_str(include_str!("timers.js"));
+        let imports = c.setup.timers.iter().cloned().collect::<Vec<_>>().join(",");
+        init = format!(
+            "const __clock=__newTimers(),__plan=__rv.ref('__rvTimers','[]');const {{{imports}}}=__clock.scope();"
+        );
+        exports.push_str("\n;__derivations.push(()=>{__plan.value=__clock.snapshot()});");
+    }
     let source = format!(
-        "{}\n((__rv)=>{{\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[]));",
-        ruvue_compiler::SETUP_RUNTIME,
+        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[]));",
+        format_args!(
+            "{}\n{}",
+            ruvue_compiler::SETUP_RUNTIME,
+            include_str!("components.js")
+        ),
         c.setup.code,
         exports,
         ids.join(",")

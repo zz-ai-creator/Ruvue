@@ -1,0 +1,47 @@
+<script setup lang="ts">
+const raised = ref(false)
+const status = ref("Ready")
+function front() { raised.value = !raised.value; status.value = "Front" }
+</script>
+<template>
+  <Window title="Responsive" width="640px" height="360px" class="page">
+    <div class="meter" aria-label="Meter" />
+    <div class="row">
+      <div class="item" aria-label="First" />
+      <div class="item" />
+    </div>
+    <div class="bar" aria-label="Bar" />
+    <div class="stage">
+      <div class="front" :class="{ raised: raised }" @click="front" aria-label="Card" />
+      <div class="back" @click="status = 'Back'" aria-label="Backdrop" />
+    </div>
+    <Text>{{ status }}</Text>
+  </Window>
+</template>
+<style scoped>
+.page {
+  --gap: 1rem;
+  --accent: var(--primary);
+  --primary: navy;
+  font-size: 16px;
+  padding: var(--gap);
+  gap: 1rem;
+  background: whitesmoke;
+}
+.meter { --primary: red; width: calc(100% - 2 * var(--gap)); height: 2rem; background: var(--accent); }
+.row { display: flex; gap: 1rem; height: 2rem; }
+.item { flex: 1; background: var(--missing, var(--accent)); }
+.bar { width: calc(50vw - 2rem); height: 10vh; background: teal; }
+.stage { position: relative; height: 6rem; }
+.front {
+  position: absolute; left: 0; top: 0; width: 80px; height: 80px;
+  z-index: 2; opacity: 80%; transform: translateX(100px);
+  background: linear-gradient(to right, royalblue, rgb(0 200 180));
+  transition: opacity 120ms, transform 0.15s;
+}
+.raised { opacity: 1; transform: translateX(220px) rotate(10deg) scale(0.9); }
+.back { position: absolute; left: 0; top: 0; width: 100%; height: 80px; background: silver; }
+@media (min-width: 600px) {
+  .meter { background: rgb(10 90 180); }
+}
+</style>

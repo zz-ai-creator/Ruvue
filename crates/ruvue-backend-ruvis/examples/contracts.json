@@ -1,0 +1,10 @@
+[
+  {"assertVisible":"Size 0 units"},
+  {"assertVisible":"No note"},
+  {"assertVisible":"Detail"},
+  {"assertDisabled":"Unavailable"},
+  {"click":"Step"},
+  {"assertVisible":"Size 1 units"},
+  {"assertVisible":"Changed"},
+  {"assertVisible":"Count 1 parent 1"}
+]

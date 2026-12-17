@@ -73,6 +73,11 @@ fn shared_cache_and_scenarios() {
         ("Settings", 9),
         ("Recorder", 13),
         ("Styles", 21),
+        ("Components", 17),
+        ("Contracts", 8),
+        ("Bindings", 35),
+        ("Responsive", 12),
+        ("Instances", 22),
         ("Layout", 9),
     ] {
         let result = cli(
@@ -142,5 +147,51 @@ fn shared_cache_and_scenarios() {
             &[cmd, "Hello.ruvue", "--backend", "ruvis", "--smoke"],
             true,
         );
+    }
+}
+
+#[test]
+#[ignore = "Requires the Ruvis desktop development crate and both script engines"]
+fn integer_models_reject_invalid_writes_before_mutation() {
+    let fixture = root().join("crates/ruvue-backend-ruvis/tests/fixtures/numeric");
+    for engine in ["quickjs", "v8"] {
+        let result = cli(
+            &fixture,
+            &[
+                "test",
+                "Numeric.ruvue",
+                "--backend",
+                "ruvis",
+                "--engine",
+                engine,
+                "--scenario",
+                "numbers.json",
+            ],
+            true,
+        );
+        assert_eq!(result["steps"].as_array().unwrap().len(), 3);
+    }
+}
+
+#[test]
+#[ignore = "Requires the Ruvis desktop development crate and both script engines"]
+fn nested_refs_are_scoped_to_the_owner() {
+    let dir = root().join("crates/ruvue-backend-ruvis/tests/fixtures/nested");
+    for engine in ["quickjs", "v8"] {
+        let data = cli(
+            &dir,
+            &[
+                "test",
+                "Nested.ruvue",
+                "--backend",
+                "ruvis",
+                "--scenario",
+                "nested.json",
+                "--engine",
+                engine,
+            ],
+            true,
+        );
+        assert_eq!(data["steps"].as_array().unwrap().len(), 9);
     }
 }

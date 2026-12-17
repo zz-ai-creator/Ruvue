@@ -19,8 +19,8 @@ impl Backend for Count {
 fn portable_component() {
     let src = r#"<script setup>
 defineProps({ label: String })
-const active=model(false)
-const done=event<[string, int]>()
+const active=defineModel<boolean>('active')
+const emit=defineEmits<{ done: [string, int] }>()
 function toggle(){ active.value=!active.value }
 </script>
 <template><Column class="panel"><slot/><Toggle v-model="active" @click="toggle"/><Text v-if="active">{{ label }}</Text></Column></template>
@@ -76,17 +76,15 @@ fn directives_and_errors() {
 }
 #[test]
 fn examples_without_backend() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvue-backend-ruvis/examples");
     for file in [
-        "counter/Counter",
-        "settings/Settings",
-        "events/Events",
-        "recorder/Recorder",
-        "recorder-js/Recorder",
-        "people/People",
-        "hello-world/App",
-        "bindings/Bindings",
-        "layouts/LayoutDemo",
+        "Hello",
+        "Layout",
+        "Settings",
+        "Styles",
+        "Recorder",
+        "Components",
+        "Instances",
     ] {
         let path = dir.join(format!("{file}.ruvue"));
         let ui = compile(

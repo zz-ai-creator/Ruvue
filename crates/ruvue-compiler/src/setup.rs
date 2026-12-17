@@ -1,4 +1,5 @@
 use super::*;
+mod macros;
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_ast_visit::Visit;
@@ -12,6 +13,8 @@ pub struct ComponentImport {
 }
 #[derive(Default, Clone)]
 pub struct Setup {
+    pub template_refs: BTreeMap<String, String>,
+    pub timers: BTreeSet<String>,
     pub component_imports: Vec<ComponentImport>,
     pub interface: Contract,
     pub imports: BTreeMap<String, String>,
@@ -20,6 +23,11 @@ pub struct Setup {
     pub files: Vec<std::path::PathBuf>,
     pub derived: BTreeSet<String>,
     pub props_object: bool,
+    pub props_name: Option<String>,
+    pub defaults: BTreeMap<String, String>,
+    pub models: BTreeMap<String, String>,
+    pub exposed: BTreeMap<String, String>,
+    pub emitter: Option<String>,
     pub external: bool,
 }
 #[derive(Default)]
@@ -54,6 +62,8 @@ fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
 impl Setup {
     fn inputs(&mut self, text: &str, at: usize) -> Result<()> {
         for (key, ty) in props(text, at)?.0 {
+            let optional = key.ends_with('?');
+            let key = key.trim_end_matches('?').trim();
             if self
                 .interface
                 .properties
@@ -62,7 +72,7 @@ impl Setup {
                     Property {
                         ty: ty.into(),
                         access: Access::Input,
-                        required: true,
+                        required: !optional,
                     },
                 )
                 .is_some()
@@ -76,7 +86,12 @@ impl Setup {
         Ok(())
     }
 
-    pub fn parse(body: &str, base: usize, dir: &Path) -> Result<(Self, String)> {
+    pub(crate) fn parse(
+        body: &str,
+        base: usize,
+        dir: &Path,
+        frozen: bool,
+    ) -> Result<(Self, String)> {
         let storage = Allocator::default();
         let parsed = oxc_parser::Parser::new(&storage, body, SourceType::ts()).parse();
         if let Some(e) = parsed.diagnostics.first() {
@@ -107,7 +122,30 @@ impl Setup {
             match stmt {
                 Statement::ImportDeclaration(import) => {
                     blank(&mut js, span);
-                    if import.specifiers.is_none() {
+                    if import.source.value.as_str() == Some("ruvue/timers") {
+                        let invalid =
+                            || Error::new(at, "Expected named timer imports from ruvue/timers");
+                        for spec in import
+                            .specifiers
+                            .as_ref()
+                            .filter(|s| !s.is_empty())
+                            .ok_or_else(invalid)?
+                        {
+                            let ImportDeclarationSpecifier::ImportSpecifier(spec) = spec else {
+                                return Err(invalid());
+                            };
+                            let key = spec.local.name.as_str();
+                            if spec.imported.span().source_text(body) != key
+                                || !matches!(
+                                    key,
+                                    "setInterval" | "clearInterval" | "setTimeout" | "clearTimeout"
+                                )
+                                || !script.timers.insert(key.to_string())
+                            {
+                                return Err(invalid());
+                            }
+                        }
+                    } else if import.specifiers.is_none() {
                         let file = import
                             .source
                             .value
@@ -157,8 +195,20 @@ impl Setup {
                             .insert(id.name.to_string(), params(&f.params, body));
                     }
                 }
-                Statement::ExpressionStatement(_) if text.starts_with("defineProps") => {
-                    script.inputs(text, at)?;
+                Statement::ExpressionStatement(e) if text.starts_with("defineExpose(") => {
+                    script.expose(&e.expression, at)?;
+                    blank(&mut js, span);
+                }
+                Statement::ExpressionStatement(e) if text.starts_with("defineProps") => {
+                    if frozen {
+                        script.inputs(text, at)?;
+                    } else if let Expression::CallExpression(call) = &e.expression
+                        && matches!(&call.callee,Expression::Identifier(i) if i.name=="defineProps")
+                    {
+                        script.input_call(call, body, at)?;
+                    } else {
+                        return Err(Error::new(at, "Expected defineProps call"));
+                    }
                     keep(&mut contract);
                     blank(&mut js, span);
                 }
@@ -187,6 +237,53 @@ impl Setup {
                             continue;
                         };
                         let mode = name.name.as_str();
+                        if !frozen && mode == "useTemplateRef" {
+                            let [Argument::StringLiteral(arg)] = call.arguments.as_slice() else {
+                                return Err(Error::new(
+                                    at,
+                                    "useTemplateRef expects a component ref name",
+                                ));
+                            };
+                            let id =
+                                arg.value
+                                    .as_str()
+                                    .filter(|s| !s.is_empty())
+                                    .ok_or_else(|| {
+                                        Error::new(at, "Expected a nonempty template ref name")
+                                    })?;
+                            if decl.kind != VariableDeclarationKind::Const
+                                || script.template_refs.insert(key.into(), id.into()).is_some()
+                            {
+                                return Err(Error::new(
+                                    at,
+                                    "Use a unique const for a template ref",
+                                ));
+                            }
+                            replacements.push((call.span, format!("__refs.get({id:?})")));
+                            continue;
+                        }
+                        if matches!(mode, "withDefaults" | "defineModel" | "defineEmits") {
+                            if decl.declarations.len() != 1
+                                || decl.kind != VariableDeclarationKind::Const
+                            {
+                                return Err(Error::new(
+                                    at,
+                                    "Declare each component binding with a separate const",
+                                ));
+                            }
+                            if let Some(code) = script.component_macro(call, key, mode, body, at)? {
+                                replacements.push((call.span, code))
+                            } else {
+                                blank(&mut js, span)
+                            }
+                            continue;
+                        }
+                        if !frozen && matches!(mode, "input" | "output" | "model" | "event") {
+                            return Err(Error::new(
+                                at,
+                                "Use defineProps, defineModel, defineEmits and defineExpose for component contracts. Use ref for local state.",
+                            ));
+                        }
                         if !matches!(
                             mode,
                             "defineProps"
@@ -199,7 +296,9 @@ impl Setup {
                         ) {
                             continue;
                         }
-                        if decl.declarations.len() != 1 || !text.starts_with("const ") {
+                        if decl.declarations.len() != 1
+                            || decl.kind != VariableDeclarationKind::Const
+                        {
                             return Err(Error::new(
                                 at,
                                 "Declare each UI binding with a separate const",
@@ -252,7 +351,20 @@ impl Setup {
                         }
                         if mode == "defineProps" || mode == "event" {
                             if mode == "defineProps" {
-                                script.inputs(text, at)?;
+                                if frozen {
+                                    script.inputs(text, at)?;
+                                } else {
+                                    if decl.kind != VariableDeclarationKind::Const
+                                        || decl.declarations.len() != 1
+                                    {
+                                        return Err(Error::new(
+                                            at,
+                                            "Use one const declaration for defineProps",
+                                        ));
+                                    }
+                                    script.input_call(call, body, at)?;
+                                }
+                                script.props_name = Some(key.into());
                                 script.props_object = true;
                             }
                             keep(&mut contract);
@@ -314,6 +426,11 @@ impl Setup {
                     }
                 }
                 _ => {}
+            }
+        }
+        for k in script.exposed.values() {
+            if !script.interface.properties.contains_key(k) {
+                return Err(Error::new(base, format!("Unknown exposed field {k}")));
             }
         }
         let mut code = String::from_utf8(js).unwrap();

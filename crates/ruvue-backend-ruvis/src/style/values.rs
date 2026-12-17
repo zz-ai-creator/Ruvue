@@ -1,0 +1,223 @@
+//! Resolve CSS tokens at compile time. Only verified numerical coefficients
+//! are emitted for viewport-dependent layout.
+use super::*;
+use cssparser::{ParseError, Parser, Token};
+type Parsed<T> = Result<T, ParseError<()>>;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub(super) struct Length {
+    pub px: f32,
+    pub percent: f32,
+    pub vw: f32,
+    pub vh: f32,
+}
+impl Length {
+    pub fn times(self, s: f32) -> Self {
+        Self {
+            px: self.px * s,
+            percent: self.percent * s,
+            vw: self.vw * s,
+            vh: self.vh * s,
+        }
+    }
+    pub fn plus(self, b: Self) -> Self {
+        Self {
+            px: self.px + b.px,
+            percent: self.percent + b.percent,
+            vw: self.vw + b.vw,
+            vh: self.vh + b.vh,
+        }
+    }
+    pub fn definite(self, basis: Option<Self>) -> Option<Self> {
+        if self.percent == 0. {
+            return Some(self);
+        }
+        let mut value = self.plus(basis?.times(self.percent));
+        value.percent = 0.;
+        Some(value)
+    }
+    pub fn emit(self) -> String {
+        format!(
+            "({:?}f32+_vp[0]*{:?}f32+_vp[1]*{:?}f32)",
+            self.px, self.vw, self.vh
+        )
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Term {
+    Number(f32),
+    Length(Length),
+}
+impl Term {
+    fn scale(self, f: f32) -> Self {
+        match self {
+            Self::Number(n) => Self::Number(n * f),
+            Self::Length(l) => Self::Length(l.times(f)),
+        }
+    }
+    fn sum(self, r: Self) -> Option<Self> {
+        match (self, r) {
+            (Self::Number(a), Self::Number(b)) => Some(Self::Number(a + b)),
+            (Self::Length(a), Self::Length(b)) => Some(Self::Length(a.plus(b))),
+            _ => None,
+        }
+    }
+}
+fn term(p: &mut Parser, depth: u8) -> Parsed<Term> {
+    use Term::*;
+    if depth > 32 {
+        return Err(ParseError::unexpected_token());
+    }
+    let mut l = super::values::Length::default();
+    match p.next()? {
+        Token::Number { value, .. } => return Ok(Number(*value)),
+        Token::Percentage { unit_value, .. } => l.percent = *unit_value,
+        Token::Dimension { value, unit, .. } => match &**unit {
+            "px" => l.px = *value,
+            "vw" => l.vw = *value / 100.,
+            "vh" => l.vh = *value / 100.,
+            _ => return Err(ParseError::unexpected_token()),
+        },
+        Token::ParenthesisBlock => return p.parse_nested_block(|q| sum(q, depth + 1)),
+        Token::Function(n) if n.eq_ignore_ascii_case("calc") => {
+            return p.parse_nested_block(|q| sum(q, depth + 1));
+        }
+        _ => return Err(ParseError::unexpected_token()),
+    }
+    Ok(Length(l))
+}
+fn product(p: &mut Parser, depth: u8) -> Parsed<Term> {
+    let mut a = term(p, depth)?;
+    loop {
+        let mul = p.try_parse(|q| q.expect_delim('*')).is_ok();
+        if !mul && p.try_parse(|q| q.expect_delim('/')).is_err() {
+            break;
+        }
+        a = match (a, term(p, depth)?, mul) {
+            (a, Term::Number(b), true) => a.scale(b),
+            (Term::Number(b), a, true) => a.scale(b),
+            (a, Term::Number(b), false) if b != 0. => a.scale(1. / b),
+            _ => return Err(ParseError::unexpected_token()),
+        };
+    }
+    Ok(a)
+}
+fn sum(p: &mut Parser, depth: u8) -> Parsed<Term> {
+    let mut value = product(p, depth)?;
+    while !p.is_exhausted() {
+        let sign = match p.next()? {
+            Token::Delim('+') => 1.,
+            Token::Delim('-') => -1.,
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        value = value
+            .sum(product(p, depth)?.scale(sign))
+            .ok_or_else(ParseError::unexpected_token)?;
+    }
+    Ok(value)
+}
+fn numeric(s: &str) -> Option<Term> {
+    let mut p = Parser::new(s);
+    let result = term(&mut p, 0).ok()?;
+    p.expect_exhausted().ok()?;
+    match result {
+        Term::Number(n) if n.is_finite() => Some(result),
+        Term::Length(l) if [l.px, l.percent, l.vw, l.vh].iter().all(|v| v.is_finite()) => {
+            Some(result)
+        }
+        _ => None,
+    }
+}
+pub fn measure(s: &str) -> Option<Length> {
+    match numeric(s)? {
+        Term::Length(l) => Some(l),
+        Term::Number(0.) => Some(Length::default()),
+        _ => None,
+    }
+}
+
+// Preserve each token's original spelling except the functions and dimensions
+// that Ruvue can evaluate before the native scene exists.
+fn expand(
+    p: &mut Parser,
+    tokens: &BTreeMap<String, String>,
+    stack: &mut Vec<String>,
+    rem: Option<f32>,
+    depth: u8,
+) -> Parsed<String> {
+    if depth > 32 {
+        return Err(ParseError::unexpected_token());
+    }
+    let mut out = String::new();
+    loop {
+        let start = p.position();
+        let Ok(token) = p.next_including_whitespace_and_comments() else {
+            break;
+        };
+        match token {
+            Token::Comment(_) => out.push(' '),
+            Token::Dimension { value, unit, .. }
+                if unit.eq_ignore_ascii_case("rem") && rem.is_some() =>
+            {
+                out.push_str(&format!("{}px", value * rem.unwrap_or_default()))
+            }
+            Token::Function(name) if name.eq_ignore_ascii_case("var") => {
+                let value = p.parse_nested_block(|q| {
+                    let key = q.expect_ident_cloned()?.to_string();
+                    if !key.starts_with("--") || stack.contains(&key) {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    if let Some(raw) = tokens.get(&key) {
+                        if !q.is_exhausted() {
+                            q.expect_comma()?;
+                            while q.next().is_ok() {}
+                        }
+                        stack.push(key);
+                        let r = expand(&mut Parser::new(raw), tokens, stack, rem, depth + 1);
+                        stack.pop();
+                        r
+                    } else {
+                        q.expect_comma()?;
+                        expand(q, tokens, stack, rem, depth + 1)
+                    }
+                })?;
+                out.push_str(value.trim());
+            }
+            Token::Function(_) | Token::ParenthesisBlock => {
+                let name = match token {
+                    Token::Function(n) => n.to_string(),
+                    _ => String::new(),
+                };
+                let inner = p.parse_nested_block(|q| expand(q, tokens, stack, rem, depth + 1))?;
+                let raw = format!("{name}({inner})");
+                if rem.is_some() && name.eq_ignore_ascii_case("calc") {
+                    match numeric(&raw).ok_or_else(ParseError::unexpected_token)? {
+                        Term::Number(n) => out.push_str(&n.to_string()),
+                        Term::Length(l) if l.percent == 0. && l.vw == 0. && l.vh == 0. => {
+                            out.push_str(&format!("{}px", l.px))
+                        }
+                        Term::Length(l) if l.px == 0. && l.vw == 0. && l.vh == 0. => {
+                            out.push_str(&format!("{}%", l.percent * 100.))
+                        }
+                        _ => out.push_str(&raw),
+                    }
+                } else if rem.is_some() && matches!(name.as_str(), "rgb" | "rgba") {
+                    let (rgb, a) = color(&raw).ok_or_else(ParseError::unexpected_token)?;
+                    out.push_str(&format!("#{rgb:06x}{a:02x}"))
+                } else {
+                    out.push_str(&raw)
+                }
+            }
+            _ if token.is_parse_error() => return Err(ParseError::unexpected_token()),
+            _ => out.push_str(p.slice_from(start)),
+        }
+        if out.len() > 65536 {
+            return Err(ParseError::unexpected_token());
+        }
+    }
+    Ok(out)
+}
+pub fn resolve(raw: &str, tokens: &BTreeMap<String, String>, rem: Option<f32>) -> Option<String> {
+    expand(&mut Parser::new(raw), tokens, &mut vec![], rem, 0).ok()
+}

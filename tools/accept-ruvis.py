@@ -42,7 +42,7 @@ def audit(*args):
 
 
 def replay():
-    for app, count in CASES.items():
+    for app, count in {**CASES, "Components": 17, "Contracts": 8, "Bindings": 35, "Responsive": 12, "Instances": 22}.items():
         for engine in ("quickjs", "v8"):
             scenario = EXAMPLES / (app.lower() + ".json")
             result = cli("test", app, "--engine", engine, "--scenario", scenario)
@@ -50,6 +50,22 @@ def replay():
             assert all(step["ok"] for step in result["steps"])
             save(f"{app}-{engine}", result["steps"])
             print(app, engine, count, flush=True)
+    for width in (480, 600, 640, 840):
+        assertions = [
+            {"assertStyle": {"label": "Meter", "width": width - 64}},
+            {"assertStyle": {"label": "Meter", "background": "#000080" if width < 600 else "#0a5ab4"}},
+            {"assertStyle": {"label": "Bar", "width": width / 2 - 32}},
+            {"assertStyle": {"label": "First", "width": (width - 48) / 2}},
+        ]
+        scenario = OUT / f"Responsive-{width}.json"
+        scenario.write_text(json.dumps(assertions), encoding="utf-8")
+        for scale in (1, 2):
+            opts = ["--width", str(width), "--scale", str(scale)]
+            result = cli("test", "Responsive", *opts, "--scenario", scenario)
+            assert len(result["steps"]) == len(assertions)
+            stem = f"Responsive-{width}-{scale}"
+            save(stem, cli("tree", "Responsive", *opts)["elements"])
+            cli("render", "Responsive", *opts, "--output", OUT / (stem + ".png"))
     for app in ("Layout", "Styles"):
         for width in (640, 840):
             for theme in ("light", "dark"):

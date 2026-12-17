@@ -159,7 +159,7 @@ fn errors_belong_to_the_declaring_file() {
 #[test]
 fn checks_model_access_event_types_and_required_inputs() {
     let p = Project::new("links");
-    p.write("Row.vue","<script setup>defineProps({label:String})\nconst enabled=model(false)\nconst saved=event<string>()</script><template><Box><Label :text='label' @change='saved'/><slot/></Box></template>");
+    p.write("Row.vue","<script setup>defineProps({label:String})\nconst enabled=defineModel<boolean>('enabled')\nconst emit=defineEmits<{saved: [string]}>()</script><template><Box><Label :text='label' @change='saved'/><slot/></Box></template>");
     let src = r#"<script setup>
 import Row from './Row.vue'
 const flag=ref(true)
@@ -172,7 +172,7 @@ function save(s:string){}
         .unwrap();
     for (from, to, why) in [
         ("label=\"hello\"", "", "Missing property"),
-        ("ref(true)", "input(false)", "Read-only"),
+        ("ref(true)", "computed<boolean>(()=>false)", "Read-only"),
         ("ref(true)", "ref(1)", "Type mismatch"),
         ("s:string", "s:int", "argument type"),
         ("@saved", "@other", "Undeclared"),
@@ -189,14 +189,11 @@ function save(s:string){}
 }
 #[cfg(feature = "json")]
 #[test]
-fn check_command_reports_version_and_counter() {
+fn check_command_reports_version_and_hello() {
     use std::process::Command;
     let exe = env!("CARGO_BIN_EXE_ruvue-ruvis-check");
     let output = Command::new(exe)
-        .args([
-            "tests/fixtures/capabilities.json",
-            "../../examples/counter/Counter.ruvue",
-        ])
+        .args(["tests/fixtures/capabilities.json", "examples/Hello.ruvue"])
         .output()
         .unwrap();
     assert!(
@@ -235,7 +232,7 @@ fn rejects_unresolved_types_inside_contracts() {
 #[test]
 fn static_tree_is_deterministic_and_interns_resources() {
     let project = Project::new("static");
-    project.write("App.ruvue",r#"<template><Window title="Hello"><VerticalLayout padding="8px"><Text>Hello</Text><Text>你好 "Rust"</Text></VerticalLayout><Text text="Hello"/></Window></template>"#);
+    project.write("App.ruvue",r#"<template><Window title="Hello"><div><Text>Hello</Text><Text>你好 "Rust"</Text></div><Text text="Hello"/></Window></template>"#);
     let path = project.0.join("App.ruvue");
     let ui = ruvue_backend_ruvis::compile_static(&path).unwrap();
     assert_eq!(ui.resources(), &["Hello", "你好 \"Rust\""]);
@@ -322,7 +319,17 @@ fn style_diagnostics_are_local_and_fail_closed() {
         "width: -1px",
         "color: var(--missing)",
         "--a: var(--a); background: var(--a)",
-        "opacity: 0.5",
+        "opacity: 1.5",
+        "flex: -1",
+        "width: calc(1px / 0)",
+        "width: calc(1px + 1)",
+        "height: calc(2px * 3px)",
+        "transform: scale(2) translateX(1px)",
+        "transform: rotate(8px)",
+        "background: linear-gradient(red, green, blue)",
+        "transition: opacity -1ms",
+        "z-index: 1.5",
+        "color: rgb(1, red, 4)",
         "display: unsupported",
         "font-size: NaNpx",
     ] {
@@ -340,7 +347,7 @@ fn host_styles_validate_inactive_variants_and_bindings() {
     use ruvue_backend_ruvis::compile_with_switches;
     let project = Project::new("switches");
     let path = project.0.join("App.ruvue");
-    let src = r#"<template><Window><div ref="dark" :class="{ enabled: dark }"/></Window></template>
+    let src = r#"<template><Window><switch v-model="dark" :class="{ enabled: dark }"/></Window></template>
 <style scoped>.enabled { background: var(--missing); }</style>"#;
     project.write("App.ruvue", src);
     assert_eq!(compile_with_switches(&path, &["dark"]).unwrap_err().line, 2);
@@ -368,9 +375,9 @@ fn live_bindings_report_invalid_lifetimes() {
         ),
         (
             r#"<Text v-if="!visible">Test</Text>"#,
-            "Invalid host binding",
+            "Unknown template identifier",
         ),
-        (r#"<div ref="dark" @click="go"/>"#, "switch cannot"),
+        (r#"<switch v-model="dark" @click="go"/>"#, "switch cannot"),
     ] {
         project.write(
             "App.ruvue",
@@ -403,17 +410,20 @@ fn native_contracts_fail_at_the_element() {
     let path = project.0.join("App.ruvue");
     for (tag, msg) in [
         (
-            r#"<LineEdit v-model="active" accessible-label="Name"/>"#,
+            r#"<input v-model="active" accessible-label="Name"/>"#,
             "writable string",
         ),
-        (r#"<LineEdit v-model="name"/>"#, "accessible-label"),
+        (r#"<input v-model="name"/>"#, "accessible-label"),
         (
             r#"<Timer :running="active" interval="0ms" @triggered="tick"/>"#,
-            "positive interval",
+            "ruvue/timers",
         ),
-        (r#"<div @click="missing.show()"/>"#, "Unknown popup"),
         (
-            r#"<PopupWindow ref="panel" height="90px"/>"#,
+            r#"<div @click="missing.show()"/>"#,
+            "Unknown template identifier",
+        ),
+        (
+            r#"<dialog v-model="panel" height="90px"/>"#,
             "width and height",
         ),
     ] {
@@ -485,7 +495,7 @@ fn inline_style_requires_known_scalar_slots() {
         "width: enabled",
         "color: size",
         "width: size, width: size",
-        "width: size + 1",
+        "width: size +",
     ] {
         project.write(
             "App.ruvue",
@@ -502,4 +512,197 @@ const size = ref(20)
             "{expr}"
         );
     }
+}
+
+#[test]
+fn component_boundaries_are_checked_before_emission() {
+    let p = Project::new("components");
+    let entry = p.0.join("App.ruvue");
+    for (child, usage, why) in [
+        (
+            "<template><div>{{ secret }}</div></template>",
+            "<Item/>",
+            "Unknown component field",
+        ),
+        (
+            "<template><div><slot/><slot/></div></template>",
+            "<Item/>",
+            "Duplicate slot",
+        ),
+        (
+            "<template><div/></template>",
+            "<Item><Text slot='other'>x</Text></Item>",
+            "Unknown slot",
+        ),
+        (
+            "<template><div/></template>",
+            "<Item ref='first'/><Item ref='first'/>",
+            "unique scalar",
+        ),
+        (
+            "<script setup>import App from './App.ruvue'</script><template><App/></template>",
+            "<Item/>",
+            "cycle",
+        ),
+        (
+            "<script setup>defineProps<{ label: string }>()</script><template><div/></template>",
+            "<Item/>",
+            "Missing required",
+        ),
+        (
+            "<script setup>const value=defineModel<string>()</script><template><div/></template>",
+            "<Item v-model='fixed'/>",
+            "writable",
+        ),
+        (
+            "<script setup>const emit=defineEmits<{ change: [string] }>()</script><template><div/></template>",
+            "<Item @change='receive'/>",
+            "argument type",
+        ),
+    ] {
+        p.write("Item.ruvue", child);
+        p.write(
+            "App.ruvue",
+            &format!(
+                r#"<script setup>
+ import Item from './Item.ruvue'
+ const secret=ref("parent")
+ const fixed=computed<string>(()=>secret.value)
+ function receive(value:boolean){{}}
+ </script><template><Window>{usage}</Window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&entry)
+            .err()
+            .expect(why);
+        assert!(error.message.contains(why), "{why}: {error}");
+    }
+}
+#[test]
+fn require_explicit_component_and_clock_apis() {
+    let p = Project::new("contracts");
+    for decl in [
+        "const a=input(false)",
+        "const b=output(0)",
+        "const c=model(0)",
+        "const d=event<string>()",
+        "import { sleep } from 'ruvue/timers'",
+    ] {
+        p.write(
+            "App.ruvue",
+            &format!("<script setup>{decl}</script><template><Window/></template>"),
+        );
+        assert!(
+            ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue")).is_err(),
+            "{decl}"
+        );
+    }
+}
+
+#[test]
+fn vue_binding_forms_and_source_offsets() {
+    let project = Project::new("vue-forms");
+    let entry = project.0.join("App.ruvue");
+    project.write(
+        "Field.ruvue",
+        r#"<script setup lang="ts">
+const options=withDefaults(defineProps< {
+    label?: string
+    inactive?: boolean
+    visible?: boolean
+} >(), { visible: true })
+const count = defineModel<number>('count', { required: true })
+const text = defineModel<string>()
+</script><template><div :disabled="options.inactive"><slot name="detail"/></div></template>"#,
+    );
+    let app = r#"<script setup>
+import Field from './Field.ruvue'
+const n=ref(0)
+function changed(value:number){}
+</script><template><Window>
+<Field inactive v-model:count="n" @update:count="changed">
+<template #detail><Text>Detail</Text></template>
+</Field></Window></template>"#;
+    project.write("App.ruvue", app);
+    let program = ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    let contract = program.contracts.values().next().unwrap();
+    assert!(contract.models["count"].required);
+    assert!(!contract.models["modelValue"].required);
+    assert!(!contract.props["label"].required);
+    assert_eq!(contract.emits["update:count"], [ValueType::Float]);
+    for (from, to, msg) in [
+        (
+            "inactive v-model",
+            "inactive=\"false\" v-model",
+            "boolean expression",
+        ),
+        ("v-model:count=\"n\"", "", "Missing required"),
+        (
+            "</Field>",
+            "<template v-slot:detail><Text>x</Text></template></Field>",
+            "Duplicate slot",
+        ),
+        ("value:number", "value:boolean", "argument type"),
+        ("#detail", "#typo", "Unknown slot"),
+    ] {
+        project.write("App.ruvue", &app.replace(from, to));
+        let err = ruvue_backend_ruvis::compile_program(&entry)
+            .err()
+            .expect(msg);
+        assert!(err.message.contains(msg), "{err}");
+    }
+    let src = "<template><Window><div disabled/><div disabled/><Unknown/></Window></template>";
+    project.write("App.ruvue", src);
+    let err = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+    assert_eq!(err.byte, src.find("<Unknown").unwrap());
+}
+
+#[test]
+fn binding_errors_use_the_original_template() {
+    let project = Project::new("dynamic-errors");
+    let path = project.0.join("App.ruvue");
+    for (body, why) in [
+        (
+            r#"<div aria-label="First" accessible-label="Other"/>"#,
+            "Duplicate attribute",
+        ),
+        (
+            r#"<div aria-label="First" :aria-label="title"/>"#,
+            "Duplicate attribute",
+        ),
+        (
+            r#"<div :style="{ flexGrow: 1, 'flex-grow': 2 }"/>"#,
+            "Duplicate binding key",
+        ),
+        (r#"<div v-show="title"/>"#, "v-show"),
+        (r#"<div v-on:click="bad("/>"#, "JavaScript expression"),
+        (r#"<Text>{{ count++ }}</Text>"#, "event handler"),
+        (
+            r#"<div v-if="count > missing"/>"#,
+            "Unknown template identifier",
+        ),
+    ] {
+        let src = format!(
+            r#"<script setup>
+const title=ref("Test")
+const count=ref(1)
+</script>
+<template><Window><div disabled v-show="count < 3 && count > 0"/>
+{body}</Window></template>"#
+        );
+        project.write("App.ruvue", &src);
+        let err = ruvue_backend_ruvis::compile_program(&path)
+            .err()
+            .expect(why);
+        assert!(err.message.contains(why), "{why}: {err}");
+        assert_eq!(err.line, 6, "{err}");
+    }
+    project.write("App.ruvue",r#"<script setup>const field=useTemplateRef('absent')</script><template><Window/></template>"#);
+    assert!(
+        ruvue_backend_ruvis::compile_program(&path)
+            .err()
+            .unwrap()
+            .message
+            .contains("Unknown component template ref")
+    );
 }

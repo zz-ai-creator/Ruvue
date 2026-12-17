@@ -1,84 +1,84 @@
-# Ruvue language specification draft
+# Ruvue language and components
 
-> The [M7 execution model](m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host.
+English · [简体中文](language.zh-CN.md)
 
-English · [Chinese (Simplified)](language.zh-CN.md)
-
-This document distinguishes implemented syntax from proposed extensions. The `ruvue-parser` crate extracts outer blocks. The workspace compiler implements the subset described in [M1](m1.md), [local components](modules.md) and [native reactivity](reactivity.md).
-
-## File structure
-
-A UTF-8 .ruvue file (also accepted with the .vue extension) contains one template, optionally one script and one style block. Use lowercase paired outer tags in any order, separated only by whitespace. Each block ends at its first literal closing tag. Template markup follows a case-sensitive XML subset with quoted attributes, entities and a single root.
+Use a relative default import for each .ruvue or .vue component. Templates and CSS Lite compile ahead of time. QuickJS or V8 runs the script. This example defines an editor for a parent to import.
 
 ```vue
 <script setup lang="ts">
-const title = input('Counter')
-const count = model<int>(0)
-const doubled = computed(() => count.value * 2)
-const changed = event<int>()
-function increment() {
-  count.value++
-  changed(count.value)
+const props = withDefaults(defineProps<{ label: string; locked?: boolean }>(), { locked: false })
+const value = defineModel<string>({ required: true })
+const length = computed<int>(() => value.value.length)
+defineExpose({ length })
+const emit = defineEmits<{ clear: [previous: string] }>()
+function clear() {
+  const previous = value.value
+  value.value = ""
+  emit("clear", previous)
 }
 </script>
 <template>
-  <div class="counter">
-    <Text>{{ title }}</Text>
-    <Text>{{ doubled }}</Text>
-    <Button @click="increment">Increment</Button>
+  <div class="field">
+    <input v-model="value" :disabled="locked" :accessible-label="label"/>
+    <div @click="clear" :disabled="locked"><slot><Text>Clear</Text></slot></div>
   </div>
 </template>
 <style scoped>
-.counter { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.field { display: flex; gap: 8px; }
 </style>
 ```
 
-Import this component into a Window. The initial doubled value is zero. One click shows two and sends one change with value one. A parent write of three updates the display to six without calling increment.
+## Component contracts
 
-## Properties, permissions and references
+- Declare read-only props with `defineProps`. Read `props.label` in script and `label` in the template. Optional props may omit defaults.
+- Use `ref` for private state and `computed<T>` for read-only derived values. Use `.value` in script. Component fields currently support string, boolean, number, int and float.
+- Bind `defineModel<T>()` with `v-model`. Pair `const count = defineModel<int>('count', { default: 0 })` with `v-model:count` for a named model. Supply a compatible writable field.
+- Declare event payload tuples with `defineEmits`. Listen with `@clear="onClear"`. A parent can read explicitly exposed values with `ref="editor"` and `{{ editor.length }}`. Exposed values cannot be model targets.
+- Use `<slot/>` and `<slot name="icon"/>` with optional fallback content. Project children with `<template #icon>`. Projected expressions and scoped classes belong to the caller. Theme tokens, fonts, language metadata and direction inherit through the view tree with local overrides.
+- Use one keyed `v-for` level. Reordering preserves instances. Removing a key or a `v-if` branch runs `onUnmounted`.
 
-`const` protects the reference. The declaration controls writes through .value. Input and computed references are read-only inside a component. Output can be updated internally and read externally. Model supports two-way links. Private ref state is local.
+## Template bindings and component references
 
-```ts
-const count = model<int>(0)
-const progress = model<float>(0)
-const loading = ref(false)
-const ready = output(false)
-const doubled = computed(() => count.value * 2)
-function update() {
-  count.value++
-  loading.value = true
-  ready.value = !loading.value
-}
+Use `v-bind:prop` or `:prop`, and `v-on:click` or `@click`. Use field names in the template and `.value` in script. Interpolations, conditions, dynamic labels and styles accept single JS expressions. The compiler parses expressions and emits worker-side derivations and event handlers. Events can call functions, assign values and increment refs. Bindings reject assignment and increment. Use `$event` for the first component event argument. Native clicks provide no DOM event object. Keep closures, multiple statements and complex row calculations in script. Row templates can bind `row.field` directly.
+
+```vue
+<script setup>
+import CountButton from './parts/CountButton.ruvue'
+const visible = ref(true)
+const counter = useTemplateRef('counter')
+const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
+</script>
+<template>
+  <Window>
+    <div v-on:click="visible = !visible" aria-label="Toggle"><Text>Toggle</Text></div>
+    <CountButton ref="counter" v-show="visible" label="Local"/>
+    <Text>{{ report }}</Text>
+  </Window>
+</template>
 ```
 
-Writing to doubled, assigning to count directly and incrementing count without .value are errors. TypeScript readonly alone cannot describe the direction of a property. JS-style and TS-style setup share the same permission checks.
+- `v-show` hides a view while retaining the instance, state and timers. `v-if` unmounts the instance. Window and dialog roots do not accept `v-show`.
+- The value of `useTemplateRef('counter')` is null before mount and after unmount. It provides read-only access to fields declared by `defineExpose`. One keyed list level provides a read-only array in current row order. Removed instances no longer expose values. These references provide no native handles or DOM.
+- `aria-label` and `accessible-label` map to the same native accessible name. Choose one. Dynamic names must be nonempty. Only the name is mapped.
+- [Bindings example](../crates/ruvue-backend-ruvis/examples/Bindings.ruvue) · [Scenario](../crates/ruvue-backend-ruvis/examples/bindings.json) · [Dynamic styles](css-scope.md)
 
-The [type rules](reactivity.md#types-and-dependencies) distinguish integer, decimal and exponent literals. Explicit scalar generics are available. Length and color generics, unit literal syntax and type imports remain proposals. Use static native attributes or CSS Lite where supported.
+## Prop and model boundaries
 
-## Templates and events
+- Use local aliases for `defineProps` and `withDefaults`. Absent optional props yield `undefined` in script except booleans, which default to false. Explicit scalar defaults take precedence. Native scalar transport uses an empty string, zero or false for absent values. Compute a display value in script when absence matters.
+- Use bare `disabled`, `:disabled="false"` or a field binding. The static string `disabled="false"` produces a diagnostic. Component Boolean props follow the same rule.
+- Models are optional by default and use local state when unbound. Specify `{ required: true }` to require a binding. A child write updates the shared value before notifying `@update:modelValue` or a named listener such as `@update:count`. Native edits notify on commit. Parent assignments do not emit child updates.
+- `number` maps to float. A `defineModel<number>()` can bind to `ref(0)`. Writes to that integer accept only signed 32-bit integers and throw TypeError before mutation on failure. Use `ref<number>(0)` for fractional values.
+- `<template #icon>` and `<template v-slot:icon>` accept multiple children. Slot parameters remain unsupported. Legacy `slot="icon"` still parses.
+- [Runnable example](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [Child](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
 
-| Syntax | Behavior |
-| --- | --- |
-| `{{ count }}` | Interpolate a single unwrapped scalar |
-| `:enabled="ready"` | One-way value binding |
-| `v-model:count="hours"` | Link two writable properties of identical type |
-| `ref="child"` | Name a stable instance to read public outputs |
-| `@click="increment"` | Resolve a native callback or documented alias |
-| `@changed="onChanged"` | Validate a handler against the declared event |
-| `v-if="ready"` | Create a conditional native element |
-| `v-for="item in items"` | Repeat a string or fixed-record model with an optional index |
+## Native views
 
-Bare references in templates are automatically unwrapped only in value positions. Event listeners retain handler identity. Nested objects and arbitrary script expressions are outside this subset. See [event declarations](reactivity.md#events) for scalar and tuple payloads.
+Use `Window` and `Text` for windows and text. Use `div` with CSS flex or grid for layout. An `input` needs a writable string model and accessible label. Bind a boolean to `<switch v-model="active">`. Bind a writable boolean to `<dialog v-model="open" width="320px" height="180px">`. Set `open.value` in script. Only one modal dialog may be open at a time.
 
-## CSS Lite
+The host currently generates style combinations for up to four distinct native switch models per window. Private component booleans do not use those slots.
 
-Scoped single-class rules apply at compile time. Later declarations take precedence. Dynamic values retain native dependencies. The example above selects VerticalLayout with 16px padding and 8px spacing. The [CSS reference](css-lite.md) covers grid placement, flex wrapping, geometry, colors and text. [Dynamic styles](reactivity.md#dynamic-styles) cover conditional classes and inline values.
+Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name from `ruvue/timers`. Supply a callback and a positive integer delay in milliseconds up to 2147483647. Cancel by ID within the owning instance. Unmount cancels outstanding tasks. Use `advanceMs` in scenarios.
 
-Use standard widgets by default. Third-party libraries are explicit opt-ins. Do not bypass component permissions, theme contracts or state handling.
+[Components](../crates/ruvue-backend-ruvis/examples/Components.ruvue) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.ruvue) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.ruvue) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.ruvue)
 
-## Diagnostics and extensions
-
-Diagnostics identify the source file, line, column and reason. Unsupported properties such as backdrop-filter must fail instead of disappearing. The [line map](m1.md#diagnostics-and-source-maps) traces Slint semantic diagnostics to the source. Native backend failures may retain generated locations. The root parser reports UTF-8 byte offsets.
-
-Current native library access uses [registered Slint exports](component-registry.md). A raw Slint template block, named slots, general watch, asynchronous scheduling and lifecycle integration remain design topics. See the [execution boundary](design.md#static-compilation-boundary) before proposing syntax.
+[Slint · frozen reference](language-slint.md)

@@ -1,0 +1,47 @@
+<script setup lang="ts">
+import CountButton from './parts/CountButton.ruvue'
+const active = ref(false)
+const visible = ref(true)
+const mounted = ref(true)
+const n = ref(1)
+const rows = ref([{ id: "a", title: "Alpha" }, { id: "b", title: "Beta" }])
+const current = useTemplateRef("current")
+const counters = useTemplateRef("counters")
+const info = computed<string>(() => "Current " + (current.value?.count ?? "none"))
+const first = computed<string>(() => "First " + (counters.value?.[0]?.label ?? "none"))
+function removeFirst() { rows.value = rows.value.slice(1) }
+function reverse() { rows.value = [...rows.value].reverse() }
+function change(amount: number) { n.value += amount }
+</script>
+<template>
+  <Window title="Bindings" width="680px" height="560px" class="page">
+    <div class="row">
+      <div v-on:click="active = !active" aria-label="Appearance"><Text>Appearance</Text></div>
+      <div @click="change(2)" v-bind:aria-label="'Add ' + n"><Text>Value {{ n }}</Text></div>
+      <div @click="visible = !visible"><Text>Visibility</Text></div>
+      <div @click="mounted = !mounted"><Text>Mount</Text></div>
+      <div @click="reverse()"><Text>Reverse</Text></div>
+      <div @click="removeFirst()"><Text>Remove</Text></div>
+    </div>
+    <div aria-label="Meter" v-bind:class="['meter', { active }]"
+      :style="[{ width: '90px', flexGrow: 0 }, { width: active ? (n * 40) + 'px' : '', backgroundColor: active ? '#206090' : null }]"/>
+    <div aria-label="Class state" :class="['meter', { active }]"/>
+    <div aria-label="Status color" :style="{ color: active ? '#4859ae' : null }">
+      <Text aria-label="Tint">Accent</Text>
+    </div>
+    <div>
+      <CountButton v-show="visible" v-if="mounted" :label="'Loc' + 'al'" ref="current"/>
+    </div>
+    <Text>{{ info }}</Text>
+    <Text>{{ 'Items ' + (counters?.length ?? 0) }}</Text>
+    <CountButton v-for="row in rows" :key="row.id" ref="counters" :label="row.title"/>
+    <Text>{{ first }}</Text>
+    <Text v-if="n > 1 && n < 10">Updated</Text>
+  </Window>
+</template>
+<style scoped>
+.page { padding: 20px; gap: 14px; background: #fff; color: #223344; }
+.row { gap: 20px; }
+.meter { width: 70px; height: 20px; background: #334455; }
+.active { height: 32px; background: #8899aa; }
+</style>
