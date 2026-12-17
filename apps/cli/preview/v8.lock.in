@@ -3467,11 +3467,11 @@ dependencies = [
 
 [[package]]
 name = "ruvue-runtime"
-version = "0.1.0"
+version = "0.1.1-dev.1"
 
 [[package]]
 name = "ruvue-v8"
-version = "0.1.0"
+version = "0.1.1-dev.1"
 dependencies = [
  "ruvue-runtime",
  "v8",

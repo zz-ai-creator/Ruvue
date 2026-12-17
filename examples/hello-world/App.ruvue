@@ -1,7 +1,7 @@
 <template>
   <Window title="Ruvue · Hello World" class="window" default-font-family="Segoe UI">
     <VerticalLayout class="page">
-      <Text class="eyebrow">RUVUE   /   SLINT</Text>
+      <Text class="eyebrow">#Ruvue   /   Slint</Text>
       <Text class="title">Hello, Ruvue!</Text>
       <Text class="note">Edit the project name or try the controls below.</Text>
       <VerticalLayout class="fields">

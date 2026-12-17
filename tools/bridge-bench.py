@@ -50,7 +50,8 @@ def prepare(width,engine):
     marker='    match opts["command"].as_str() {'
     assert marker in main
     probe=Path('tools/bridge-probe.rs.in').read_text(encoding='utf8')
-    probe=probe.replace('// SUBMIT','let submitted=now.elapsed().as_nanos();').replace('// CHECK','mount.check()?;' if engine!='native' else '')
+    submit='mount.submit_batch()?;' if engine!='native' else ''
+    probe=probe.replace('// SUBMIT',submit+'let submitted=now.elapsed().as_nanos();').replace('// CHECK','mount.check()?;' if engine!='native' else '')
     getters = ", ".join(f"app.get_rv_x{i}()" for i in range(width-2))
     probe=probe.replace("// MODELS",getters)
     main=main.replace(marker,probe+'\n'+marker)

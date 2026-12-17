@@ -1,64 +1,95 @@
-fn main()->Result<(),Box<dyn std::error::Error>>{
-    use std::{cell::RefCell,rc::Rc,time::{Duration,Instant}};
-    let delay:i32=std::env::args().nth(1).unwrap().parse()?;
-    let rate:usize=std::env::args().nth(2).unwrap().parse()?;
-    let app=App::new()?;
-    let mount=dynamic_host::attach(&app)?;
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use std::time::{Duration, Instant};
+    let delay: i32 = std::env::args().nth(1).unwrap().parse()?;
+    let rate: usize = std::env::args().nth(2).unwrap().parse()?;
+    let seconds: usize = std::env::args().nth(3).unwrap().parse()?;
+    let app = App::new()?;
+    let mount = dynamic_host::attach(&app)?;
     app.show()?;
-    let t=slint::Timer::default();
-    let weak=app.as_weak();
-    let start=Instant::now();
-    let sent=Rc::new(RefCell::new(Vec::<Instant>::new()));
-    let mut times=Vec::new();
-    let mut frames=0;
-    let mut last=0;
-    let mut animation=0;
-    let mut old=0.;
-    let mut began=None;
-    let mut changes=0;
-    let mut max_gap=0;
-    let mut last_redraw=0;
-    let active=mount.clone();
-    t.start(slint::TimerMode::Repeated,Duration::from_millis(4),move||{
-        let app=weak.upgrade().unwrap();
-        let elapsed=start.elapsed().as_millis();
-        if elapsed<180{return}
-        let now=Instant::now();
-        if began.is_none(){
-            began=Some(now);
-            app.set_rv_ticks(delay);
-            app.set_progress(1.);
-            last_redraw=elapsed;
-        }
-        let ms=began.unwrap().elapsed().as_millis() as usize;
-        if REDRAWS.get()!=last{
-            frames+=1;
-            last=REDRAWS.get();
-            max_gap=max_gap.max(elapsed-last_redraw);
-            last_redraw=elapsed;
-        }
-        let x=app.get_progress();
-        if x!=old{animation+=1;old=x;}
-        let mut events=sent.borrow_mut();
-        while changes<(app.get_rv_changes() as usize){
-            times.push(events[changes].elapsed().as_micros());
-            changes+=1;
-        }
-        let target=if rate==0{1}else{rate.min(ms*rate/1000)};
-        while events.len()<target{
-            events.push(Instant::now());
-            app.invoke_rv_event_toggle();
-        }
-        let failed=active.check().is_err();
-        let done=failed||changes>=rate.max(1)||ms>4000;
-        if done{
-            times.sort_unstable();
-            let p95=times.get(times.len()*95/100).copied().unwrap_or_default();
-            println!("{delay},{rate},{ms},{changes},{frames},{animation},{max_gap},{p95},{failed}");
-            slint::quit_event_loop().unwrap();
-        }
-    });
+    let t = slint::Timer::default();
+    let weak = app.as_weak();
+    let start = Instant::now();
+    let mut events = std::collections::VecDeque::<Instant>::new();
+    let mut times = vec![0usize; 10001];
+    let mut frames = 0;
+    let mut last = 0;
+    let mut animation = 0;
+    let mut old = 0.;
+    let mut began = None;
+    let mut changes = 0;
+    let mut max_gap = 0;
+    let mut last_redraw = 0;
+    let active = mount.clone();
+    t.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(4),
+        move || {
+            let app = weak.upgrade().unwrap();
+            let elapsed = start.elapsed().as_millis();
+            if elapsed < 180 {
+                return;
+            }
+            let now = Instant::now();
+            if began.is_none() {
+                began = Some(now);
+                app.set_rv_ticks(delay);
+                app.set_progress(1.);
+                last_redraw = elapsed;
+            }
+            let ms = began.unwrap().elapsed().as_millis() as usize;
+            if REDRAWS.get() != last {
+                frames += 1;
+                last = REDRAWS.get();
+                max_gap = max_gap.max(elapsed - last_redraw);
+                last_redraw = elapsed;
+            }
+            let x = app.get_progress();
+            if x != old {
+                animation += 1;
+                old = x;
+            }
+
+            while changes < (app.get_rv_changes() as usize) {
+                let us = events.pop_front().unwrap().elapsed().as_micros() as usize;
+                times[(us / 100).min(10000)] += 1;
+                changes += 1;
+            }
+            let target = if rate == 0 {
+                1
+            } else {
+                (seconds * rate).min(ms * rate / 1000)
+            };
+            while changes + events.len() < target {
+                events.push_back(Instant::now());
+                app.invoke_rv_event_toggle();
+            }
+            let failed = active.check().is_err();
+            let done = failed
+                || changes >= (seconds * rate).max(1)
+                || ms > seconds * 1000 + 3000
+                || (delay == -3 && ms >= 50);
+            if done {
+                let mut count = 0;
+                let p95 = times
+                    .iter()
+                    .position(|n| {
+                        count += n;
+                        changes > 0 && count * 100 >= changes * 95
+                    })
+                    .map_or(0, |i| (i + 1) * 100);
+                if delay == -3 {
+                    app.hide().unwrap();
+                }
+                println!(
+                    "{delay},{rate},{ms},{changes},{frames},{animation},{max_gap},{p95},{failed}"
+                );
+                slint::quit_event_loop().unwrap();
+            }
+        },
+    );
     slint::run_event_loop()?;
+    drop(t);
+    drop(mount);
     Ok(())
 }
-thread_local!{static REDRAWS:std::cell::Cell<usize>=const{std::cell::Cell::new(0)};}
+thread_local! {static REDRAWS:std::cell::Cell<usize>=const{std::cell::Cell::new(0)};}

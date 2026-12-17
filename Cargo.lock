@@ -624,7 +624,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "ruvue-cli"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "ruvue-compiler",
  "ruvue-parser",
@@ -633,7 +633,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-compiler"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "i-slint-compiler",
  "roxmltree",
@@ -645,11 +645,11 @@ dependencies = [
 
 [[package]]
 name = "ruvue-parser"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 
 [[package]]
 name = "ruvue-quickjs"
-version = "0.1.0"
+version = "0.1.1-dev.1"
 dependencies = [
  "rquickjs",
  "ruvue-runtime",
@@ -657,7 +657,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-runtime"
-version = "0.1.0"
+version = "0.1.1-dev.1"
 
 [[package]]
 name = "semver"

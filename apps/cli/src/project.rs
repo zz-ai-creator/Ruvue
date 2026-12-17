@@ -130,6 +130,7 @@ pub fn create(dir: &Path) -> Result<Value> {
         return Err("Choose a new project directory. Existing files are never overwritten".into());
     }
     fs::create_dir_all(dir)?;
+    builder::notices(dir)?;
     fs::write(dir.join("ruvue.json"), "{\n  \"entry\": \"App.ruvue\"\n}\n")?;
     fs::write(dir.join(".gitignore"), "/target/\n/preview.png\n")?;
     fs::write(

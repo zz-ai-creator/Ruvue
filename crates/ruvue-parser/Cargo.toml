@@ -7,7 +7,7 @@ publish = ["crates-io"]
 description = "Borrowed single-file component block parser for Ruvue native UI tooling"
 keywords = ["ui", "slint", "sfc", "parser"]
 categories = ["parser-implementations", "gui"]
-license.workspace = true
+license-file = "LICENSE"
 
 [lints]
 workspace = true

@@ -3,10 +3,10 @@ resolver = "3"
 
 [package]
 name = "ruvue-v8"
-version = "0.1.0"
+version = "0.1.1-dev.1"
 edition = "2024"
 publish = false
-license = "MIT"
+license-file = "../../LICENSE"
 
 [dependencies]
 ruvue-runtime = { path = "../ruvue-runtime" }

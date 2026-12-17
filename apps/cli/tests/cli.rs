@@ -46,6 +46,20 @@ fn discovery_and_mixed_imports() {
     cli(&dir, &["new", "app"], true);
     cli(&dir, &["new", "app"], false);
     let app = dir.join("app");
+    assert_eq!(
+        fs::read(app.join("LICENSE-Ruvue.txt")).unwrap(),
+        include_bytes!("../../../LICENSE")
+    );
+    assert_eq!(
+        fs::read(app.join("MIT-legacy-Ruvue.txt")).unwrap(),
+        include_bytes!("../../../licenses/MIT-legacy.txt")
+    );
+    assert!(
+        fs::read_to_string(app.join("ATTRIBUTION-Ruvue.txt"))
+            .unwrap()
+            .contains("#Ruvue")
+    );
+    assert!(!app.join("LICENSE").exists());
     let info = cli(&app, &["context"], true);
     assert_eq!(info["components"][0]["alias"], "Counter");
     assert_eq!(info["capabilities"]["defaultExtension"], ".ruvue");
@@ -272,4 +286,38 @@ fn cli_emit() {
             .unwrap()
             .contains("export component App")
     );
+}
+
+#[test]
+fn runtime_event_policies() {
+    let dir = fixture("policies");
+    fs::write(
+        dir.join("App.ruvue"),
+        r#"<script setup>
+import './logic.js'
+const delta = event<[float, float]>()
+const label = event<string>()
+</script>
+<template><Window/></template>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("logic.js"),
+        "function delta(x,y){} function label(s){}",
+    )
+    .unwrap();
+    for (key, policy, valid) in [
+        ("delta", "accumulate", true),
+        ("label", "latest", true),
+        ("label", "accumulate", false),
+        ("delta", "drop", false),
+        ("absent", "latest", false),
+    ] {
+        fs::write(dir.join("ruvue.json"),serde_json::json!({"entry":"App.ruvue","runtime":{"engine":"quickjs","events":{(key):policy}}}).to_string()).unwrap();
+        let doc = cli(&dir, &["context"], valid);
+        if valid {
+            assert_eq!(doc["script"]["policies"][key], policy);
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
 }

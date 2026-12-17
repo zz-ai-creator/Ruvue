@@ -33,3 +33,18 @@ fn predictive_reads() {
 fn frame() {
     shared::frame(Box::new(V8::new().unwrap()));
 }
+
+#[test]
+fn async_transport() {
+    shared::async_transport(|| Ok(Box::new(V8::new()?)));
+}
+
+#[test]
+fn overload() {
+    shared::overload(|| Ok(Box::new(V8::new()?)));
+}
+
+#[test]
+fn interruption() {
+    shared::interruption(|| Ok(Box::new(V8::new()?)));
+}

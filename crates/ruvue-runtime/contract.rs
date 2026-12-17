@@ -196,3 +196,130 @@ pub fn frame(e: Box<dyn ScriptEngine>) {
     assert!(s.enqueue("fail", &[]).is_err());
     assert!(matches!(s.flush_frame(), Err(Error::Closed)));
 }
+
+use ruvue_runtime::{MAX_BYTES, MAX_EVENTS, Policy, Worker};
+use std::time::Duration;
+type Factory = fn() -> ruvue_runtime::Result<Box<dyn ScriptEngine>>;
+const WAIT: Duration = Duration::from_secs(3);
+
+pub fn async_transport(factory: Factory) {
+    let caller = std::thread::current().id();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut w = Worker::spawn(
+        move || {
+            assert_ne!(caller, std::thread::current().id());
+            factory()
+        },
+        r#"
+        const n=__rvRef(0), m=__rvRef(1);
+        function add(x){ n.value+=x; Promise.resolve().then(()=>m.value=n.value); }
+        function scale(){ n.value=m.value*2; }
+        function fail(){ n.value=123; throw Error("failure"); }
+    "#,
+        &[Kind::Int, Kind::Int],
+        vec![0.encode(), 0.encode()],
+        move || {
+            let _ = tx.send(());
+        },
+    )
+    .unwrap();
+    rx.recv_timeout(WAIT).unwrap();
+    assert!(w.poll().unwrap().unwrap().is_empty());
+    w.push("add", vec![2.encode()], Policy::Ordered).unwrap();
+    w.push("scale", vec![], Policy::Ordered).unwrap();
+    w.submit().unwrap();
+    // New host edit while the previous result is still in flight.
+    w.edit(0, 30.encode()).unwrap();
+    w.push("add", vec![1.encode()], Policy::Ordered).unwrap();
+    rx.recv_timeout(WAIT).unwrap();
+    assert_eq!(w.poll().unwrap().unwrap(), [(1, 0, 2.encode())]);
+    w.submit().unwrap();
+    assert_eq!(
+        w.checkpoint(WAIT).unwrap(),
+        [(0, 1, 31.encode()), (1, 0, 31.encode())]
+    );
+    for i in 1..=10000 {
+        w.push("add", vec![i.encode()], Policy::Latest).unwrap();
+    }
+    for _ in 0..10000 {
+        w.push("add", vec![1.encode()], Policy::Accumulate).unwrap();
+    }
+    assert_eq!(w.queued(), 2);
+    w.submit().unwrap();
+    assert_eq!(w.checkpoint(WAIT).unwrap()[0].2, 20031.encode());
+    assert!(w.edit(0, true.encode()).is_err());
+    w.push("add", vec![1.encode()], Policy::Ordered).unwrap();
+    w.edit(0, 5.encode()).unwrap();
+    w.push("add", vec![2.encode()], Policy::Ordered).unwrap();
+    w.submit().unwrap();
+    assert_eq!(
+        w.checkpoint(WAIT).unwrap(),
+        [(0, 2, 7.encode()), (1, 0, 7.encode())]
+    );
+    w.push("fail", vec![], Policy::Ordered).unwrap();
+    w.submit().unwrap();
+    assert!(w.checkpoint(WAIT).is_err());
+}
+pub fn overload(factory: Factory) {
+    let mut w = Worker::spawn(
+        factory,
+        "const n=__rvRef(0); function add(){n.value++}",
+        &[Kind::Int],
+        vec![0.encode()],
+        || {},
+    )
+    .unwrap();
+    w.checkpoint(WAIT).unwrap();
+    assert_eq!(
+        w.push(
+            "add",
+            vec![Value::String("x".repeat(MAX_BYTES))],
+            Policy::Ordered
+        ),
+        Err(Error::Busy)
+    );
+    for _ in 0..MAX_EVENTS {
+        w.push("add", vec![], Policy::Ordered).unwrap();
+    }
+    assert_eq!(w.push("add", vec![], Policy::Ordered), Err(Error::Busy));
+    w.submit().unwrap();
+    assert_eq!(
+        w.checkpoint(WAIT).unwrap()[0].2,
+        (MAX_EVENTS as i32).encode()
+    );
+    w.push("add", vec![], Policy::Ordered).unwrap();
+    w.submit().unwrap();
+    assert_eq!(
+        w.checkpoint(WAIT).unwrap()[0].2,
+        (MAX_EVENTS as i32 + 1).encode()
+    );
+}
+pub fn interruption(factory: Factory) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut w = Worker::spawn(
+        move || {
+            let mut engine = factory()?;
+            engine.register(
+                "entered",
+                Box::new(move |_| {
+                    tx.send(()).unwrap();
+                    Ok(Value::Undefined)
+                }),
+            )?;
+            Ok(engine)
+        },
+        "function spin(){entered();while(true){}}",
+        &[],
+        vec![],
+        || {},
+    )
+    .unwrap();
+    w.checkpoint(WAIT).unwrap();
+    w.push("spin", vec![], Policy::Ordered).unwrap();
+    w.submit().unwrap();
+    rx.recv_timeout(WAIT).unwrap();
+    assert!(w.poll().unwrap().is_none());
+    w.cancel();
+    assert!(matches!(w.checkpoint(WAIT),Err(Error::Script(ref s)) if !s.contains("checkpoint")));
+    assert_eq!(w.push("spin", vec![], Policy::Ordered), Err(Error::Closed));
+}

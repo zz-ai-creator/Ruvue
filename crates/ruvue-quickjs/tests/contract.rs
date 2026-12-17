@@ -35,3 +35,18 @@ fn predictive_reads() {
 fn frame() {
     shared::frame(Box::new(QuickJs::new().unwrap()));
 }
+
+#[test]
+fn async_transport() {
+    shared::async_transport(|| Ok(Box::new(QuickJs::new()?)));
+}
+
+#[test]
+fn overload() {
+    shared::overload(|| Ok(Box::new(QuickJs::new()?)));
+}
+
+#[test]
+fn interruption() {
+    shared::interruption(|| Ok(Box::new(QuickJs::new()?)));
+}

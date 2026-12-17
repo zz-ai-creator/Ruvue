@@ -5,6 +5,24 @@ fn update(path: &Path, data: &str) -> std::io::Result<()> {
     }
     Ok(())
 }
+/// Accompany copied templates without setting a license for the user's application.
+pub fn notices(dir: &Path) -> std::io::Result<()> {
+    for (name, text) in [
+        ("LICENSE-Ruvue.txt", include_str!("../../../LICENSE")),
+        (
+            "MIT-legacy-Ruvue.txt",
+            include_str!("../../../licenses/MIT-legacy.txt"),
+        ),
+        (
+            "ATTRIBUTION-Ruvue.txt",
+            include_str!("../../../licenses/ATTRIBUTION.txt"),
+        ),
+    ] {
+        update(&dir.join(name), text)?;
+    }
+    Ok(())
+}
+
 pub fn build(
     opts: &Options,
     generated: &ruvue_compiler::Generated,
@@ -52,6 +70,7 @@ pub fn build(
             ("build.rs", include_str!("../host/build.rs")),
         ]
     };
+    notices(&host)?;
     update(&host.join("App.slint.map.json"), &map)?;
     update(&host.join("App.slint"), output)?;
     if let Some(code) = js {

@@ -27,6 +27,23 @@ struct Event {
     inputs: Vec<(usize, u64, Value)>,
     policy: Policy,
 }
+fn accumulate(previous: &mut [Value], next: &[Value]) -> bool {
+    if previous.len() != next.len()
+        || !previous
+            .iter()
+            .zip(next)
+            .all(|pair| matches!(pair,(Value::Number(a),Value::Number(b)) if (a+b).is_finite()))
+    {
+        return false;
+    }
+    for (a, b) in previous.iter_mut().zip(next) {
+        if let (Value::Number(x), Value::Number(y)) = (a, b) {
+            *x += y;
+        }
+    }
+    true
+}
+
 fn size(v: &Value) -> usize {
     std::mem::size_of::<Value>()
         + if let Value::String(s) = v {
@@ -99,6 +116,7 @@ pub struct Worker {
     rx: Receiver<Reply>,
     stop: Arc<AtomicBool>,
     interrupt: Arc<OnceLock<Interrupt>>,
+    types: &'static [Kind],
     revisions: Vec<u64>,
     inputs: Vec<(usize, u64, Value)>,
     events: Vec<Event>,
@@ -183,6 +201,7 @@ impl Worker {
             rx,
             stop,
             interrupt,
+            types,
             revisions: vec![0; types.len()],
             inputs: vec![],
             events: vec![],
@@ -191,7 +210,11 @@ impl Worker {
         })
     }
     pub fn edit(&mut self, i: usize, v: Value) -> Result<()> {
-        let revision = self.revisions.get_mut(i).ok_or(Error::Closed)?;
+        self.types.get(i).ok_or(Error::Closed)?.validate(&v)?;
+        if self.stop.load(Ordering::Acquire) {
+            return Err(Error::Closed);
+        }
+        let revision = &mut self.revisions[i];
         *revision += 1;
         let n = size(&v) + 16;
         if self.bytes + n > MAX_BYTES {
@@ -222,12 +245,8 @@ impl Worker {
                 last.args = args;
                 return Ok(());
             }
-            if policy==Policy::Accumulate && args.len()==last.args.len()
-                && args.iter().zip(&last.args).all(|(a,b)|matches!((a,b),(Value::Number(x),Value::Number(y)) if (x+y).is_finite())){
-                for (a,b)in args.iter().zip(&mut last.args){
-                    if let(Value::Number(x),Value::Number(y))=(a,b){*y+=x;}
-                }
-                return Ok(())
+            if policy == Policy::Accumulate && accumulate(&mut last.args, &args) {
+                return Ok(());
             }
         }
         if self.events.len() >= MAX_EVENTS || self.bytes + cost > MAX_BYTES {
@@ -243,6 +262,9 @@ impl Worker {
         Ok(())
     }
     pub fn submit(&mut self) -> Result<()> {
+        if self.stop.load(Ordering::Acquire) {
+            return Err(Error::Closed);
+        }
         if !self.busy && !self.events.is_empty() {
             self.tx
                 .try_send(std::mem::take(&mut self.events))
