@@ -6,7 +6,7 @@ name = "ruvue-v8"
 version = "0.1.1-dev.1"
 edition = "2024"
 publish = false
-license-file = "../../LICENSE"
+license = "MIT"
 
 [dependencies]
 ruvue-runtime = { path = "../ruvue-runtime" }

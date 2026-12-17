@@ -1,108 +1,21 @@
-Ru Attribution License 1.0 (RAL-1.0)
+MIT License
 
-1. Scope
-
-The Project, copyright notice and required attribution tag are identified
-in Schedule A. "Software" means the Project materials expressly offered
-under this license by a copyright holder or an authorized licensor, in
-source or binary form. It includes covered portions of examples, templates,
-libraries and runtime code. Separately licensed material is excluded.
-
-This license applies only to versions and portions affirmatively offered
-under it and only to the extent the licensor has authority to grant rights.
-It does not revoke, supersede or restrict rights already granted under MIT
-or any other license. A prior copy does not change license on update of
-this document. Retain the original notices for earlier material.
-
-2. Permission
-
-Subject to the conditions below, each licensor grants you a worldwide,
-non-exclusive, royalty-free copyright license, for the duration of the
-applicable copyrights, to use, reproduce, modify, prepare derivative works
-of, display, perform, publish, distribute, sublicense and sell the Software,
-in whole or in part, in source or binary form, alone or in other products.
-You may do so for any purpose, including commercial use, without a license
-fee. You may charge for copies, services and applications and distribute
-proprietary or closed-source products. This license imposes no obligation
-to disclose source code or to license your own code under these terms.
-
-3. Notices and redistribution
-
-Keep the applicable copyright and license notices. When distributing the
-Software, a modified version or a substantial portion of either, include
-the applicable copyright notices and this complete license, including
-Schedule A. For binaries you may use accompanying documentation or an
-accessible legal notices file supplied with the distribution. Preserve
-these conditions for the covered portions in any sublicense. Additional
-terms for your own work must not prevent compliance with this license.
-
-4. GUI attribution
-
-A "Covered GUI" is a graphical application built using the Software or a
-modified version of it to implement, generate or run any part of its user
-interface. This includes applications built with a compiler, generator,
-component library or runtime, even if the build tool is not shipped.
-
-"External distribution" includes supplying or making copies available
-outside your organization or, for an individual, to others, including
-through a store, a download, a customer delivery or a web deployment
-that delivers the GUI to users. It includes free and paid distribution,
-in source or binary form, commercial or noncommercial, open or closed
-source. Personal study, internal development and testing without external
-distribution require no public tag.
-
-When you externally distribute a Covered GUI, display the Project's exact
-tag clearly and where users can easily find it in at least one of these
-places: an About page or dialog, a splash screen, settings, technical
-credits, the application's official website or its public download page.
-A permanent watermark is not required. If using a web page, identify the
-application and keep the attribution available during distribution.
-
-If multiple Projects under this license are used, display each applicable
-tag together, separated by spaces. A fork or rename keeps the original
-tag. Ensure that downstream distributors receive the applicable attribution
-requirement and tags with the GUI or its accompanying materials. Require
-them to preserve the attribution or provide an equivalent permitted
-placement when redistributing the GUI. Users who only run the GUI need
-take no action. A non-GUI tool or library alone requires no visible tag.
-
-5. Generated output
-
-You may choose the terms for your own application code, data, designs and
-generated output to the extent you own them. Merely processing input with
-the Software does not place that input or all output under this license.
-Section 3 still covers distributed portions of the Software copied into
-output, including template code, generated hosts and bundled runtimes.
-Section 4 applies to external distribution of a Covered GUI even when
-its output contains no copy of the Software. Passing output to another
-builder or distributor does not remove the attribution requirement.
-
-6. Third parties and marks
-
-No third-party material is relicensed by this license. Preserve third-party
-notices, licenses and attributions. Use and distribution of features
-involving Slint require independent compliance with the applicable Slint
-license, including its attribution, licensing and distribution conditions.
-Project tags do not satisfy or replace any Slint or other third-party
-obligation. This license itself does not require use of GPLv3 or grant
-rights in Slint or other third-party software.
-
-You may reproduce the Project name and tag for truthful attribution.
-No endorsement is implied and no other trademark rights are granted.
-
-7. Disclaimer
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED
-BY LAW, NO LICENSOR OR COPYRIGHT HOLDER IS LIABLE FOR ANY CLAIM, DAMAGES
-OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE OR OTHER DEALINGS
-IN THE SOFTWARE.
-
-Schedule A - Project identification
-
-Project: Ruvue
 Copyright (c) 2026 Ruvue contributors
-Required tag: #Ruvue
-Combined attribution when both projects apply: #Ruvue #Rufluent
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

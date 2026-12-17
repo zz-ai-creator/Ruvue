@@ -89,7 +89,9 @@ fn new_application_uses_default_commands() {
     let data = cli(&dir, &["context"], true);
     assert_eq!(data["backend"], "ruvis");
     assert_eq!(data["engine"], "quickjs");
-    assert!(dir.join("LICENSE-Ruvue.txt").is_file());
+    let license = fs::read_to_string(dir.join("LICENSE-Ruvue.txt")).unwrap();
+    assert_eq!(license, include_str!("../../../LICENSE"));
+    assert!(license.starts_with("MIT License"));
     assert!(dir.join("smoke.json").is_file());
     assert!(cli(&dir, &["emit"], true)["javascript"].is_string());
     cli(&root, &["new", "sample"], false);

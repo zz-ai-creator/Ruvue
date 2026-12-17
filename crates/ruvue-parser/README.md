@@ -19,11 +19,6 @@ ends at the first literal matching closing tag, including inside strings.
 Nested template blocks and self-closing outer blocks are unsupported.
 Offsets in errors are UTF-8 byte offsets.
 
-## Licensing
+## License
 
-This edition includes the full Ru Attribution License 1.0 in LICENSE.
-Externally distributed GUI applications built with this edition to implement
-their interface must display `#Ruvue` in a permitted location. No source
-disclosure or permanent watermark is required. Using the parser for a
-non-GUI utility does not trigger a visible tag. Earlier MIT grants remain
-valid for the material they cover. See MIT-legacy.txt.
+Licensed under the [MIT License](LICENSE).

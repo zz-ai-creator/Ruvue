@@ -38,6 +38,4 @@ Offsets in errors are UTF-8 byte offsets.
 
 ## License
 
-Covered source in this edition is available under the custom [Ru Attribution License 1.0](LICENSE). Free use, modification, redistribution, paid sales and closed-source commercial use are allowed without royalties or disclosure of application source. Retain copyright and license notices. Externally distributed GUIs built with this edition must clearly display `#Ruvue` in About, a splash screen, settings, technical credits, the official website or a public download page. Show `#Ruvue #Rufluent` when both apply. No permanent watermark is required. Personal study, internal development and tests without external distribution are exempt from display.
-
-Earlier MIT grants remain valid. Third-party dependencies have separate terms. See [licensing and distribution](docs/licensing.md) and the [examples](examples/README.md).
+Ruvue is available under the [MIT License](LICENSE). Keep the copyright and license notice with copies or substantial portions. No visible branding is required. See the [distribution guide](docs/licensing.md) and [examples](examples/README.md).

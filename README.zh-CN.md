@@ -32,6 +32,4 @@ assert!(file.script.is_none());
 
 ## 许可
 
-本版可授权的 Ruvue 源码按自定义 [Ru Attribution License 1.0](LICENSE) 提供。可免费使用、修改、再分发、收费销售和闭源商用，无需支付版税或公开应用源码。保留版权及许可声明。对外分发使用本版构建界面的 GUI 软件时，请在关于页、启动画面、设置、技术致谢、官网或公开下载页之一清晰展示 `#Ruvue`。两项许可均适用时展示 `#Ruvue #Rufluent`。无需常驻水印。未对外分发的学习、内部开发和测试免展示。
-
-既有 MIT 授权继续有效。第三方依赖有独立条款。参阅[许可与分发边界](docs/licensing.zh-CN.md)和[示例](examples/README.zh-CN.md)。
+Ruvue 采用 [MIT 许可证](LICENSE)。分发时保留版权和许可声明，无需在应用界面展示品牌标签。参阅[分发说明](docs/licensing.zh-CN.md)和[示例](examples/README.zh-CN.md)。

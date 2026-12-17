@@ -13,7 +13,7 @@ default-members = ["crates/ruvue-parser", "crates/ruvue-compiler", "crates/ruvue
 [workspace.package]
 edition = "2024"
 version = "0.1.0-alpha.2"
-license-file = "LICENSE"
+license = "MIT"
 repository = "https://github.com/zz-ai-creator/Ruvue"
 publish = false
 
