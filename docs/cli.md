@@ -1,8 +1,34 @@
-# M3 CLI workflow
+# CLI workflow
 
 English · [Chinese (Simplified)](cli.zh-CN.md)
 
-Run `ruvue ir FILE --json` to inspect typed components, bindings, styles and source indices. `--backend slint` overrides the top-level backend in ruvue.json. Slint is the only supported backend. See [M8](m8.md).
+Use `ruvue ir FILE --json` to inspect typed components, bindings, styles and source indices. The command-line backend overrides `backend` in `ruvue.json`. The standard build defaults to Slint. Build with `cargo build --locked -p ruvue-cli --no-default-features` for a Ruvis-only CLI.
+
+## Ruvis
+
+Use a Ruvis development checkout with `desktop::run_with_frame`. Set the source directory using `--ruvis-path`, manifest-relative `ruvisPath`, or `RUVIS_PATH`, in descending priority. The fallback is a sibling `Ruvis` checkout. Build the CLI with `cargo build --locked -p ruvue-cli` and put its binary on PATH.
+
+```sh
+ruvue new Desk --backend ruvis
+cd Desk
+ruvue check --json
+ruvue build --release --json
+ruvue run
+ruvue preview --width 480 --height 280
+ruvue render --output preview.png --scale 2 --json
+ruvue tree --json
+ruvue test --scenario smoke.json --json
+```
+
+The starter records `"backend": "ruvis"`. Script-free views run natively. Scripts run on a worker using QuickJS by default or V8 via `--engine v8` or `runtime.engine`. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Restart preview after edits.
+
+`tree`, `render` and `test` run headlessly. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Scenarios support `click`, `hover`, `press`, `release`, `key`, `advanceMs`, `assertVisible`, `assertHidden`, `assertDisabled`, `assertStyle` and `screenshot`. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
+
+```sh
+ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --backend ruvis --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json
+```
+
+## Frozen Slint workflow
 
 The [M7 execution model](m7.md) compiles UI to Slint and runs all user scripts on a worker. QuickJS is the default for scripts. Select V8 with `--engine v8` or `runtime.engine`. Script-free applications use a native host.
 

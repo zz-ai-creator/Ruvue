@@ -9,6 +9,7 @@ The [virtual workspace](../Cargo.toml) centralizes package metadata, local depen
 | [ruvue-parser](../crates/ruvue-parser/src/lib.rs) | Borrowed component blocks and byte offsets |
 | [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | Toolkit-independent template, CSS, component contracts and UI IR |
 | [ruvue-backend-slint](../crates/ruvue-backend-slint/src/lib.rs) | Native lowering, registry, diagnostics and source maps |
+| [ruvue-backend-ruvis](../crates/ruvue-backend-ruvis/src/lib.rs) | Capability versions, import graphs, contract checks and static Rust emission |
 | [ruvue-runtime](../crates/ruvue-runtime/src/lib.rs) | Script engine interface, values and session lifecycle |
 | [ruvue-quickjs](../crates/ruvue-quickjs/src/lib.rs) | QuickJS adapter and syntax checker |
 | [ruvue-cli](../apps/cli/src/main.rs) | The `ruvue` binary, project configuration, generated desktop and preview hosts |

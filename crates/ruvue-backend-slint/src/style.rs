@@ -108,14 +108,22 @@ pub(crate) fn property(k: &str, v: &str) -> Option<(String, String)> {
 pub(crate) fn adapt(styles: &[ruvue_compiler::StyleRule]) -> Result<Vec<Rule>> {
     let mut rules = vec![];
     for rule in styles {
+        if rule.class.contains(':') {
+            return Err(Error::new(
+                rule.byte,
+                "Slint accepts only single .class selectors",
+            ));
+        }
         let mut values = vec![];
         for decl in &rule.values {
             let (key, val, at) = (decl.name.as_str(), decl.source.as_str(), decl.byte);
             if crate::effects::expand(key, val, at, &mut values)? {
                 continue;
             }
-            if matches!(key, "row" | "col" | "rowspan" | "colspan") && decl.layout_grid() {
-                values.push((key.into(), val.into(), at));
+            if let ruvue_compiler::Measure::GridPlacement { start, span } = decl.value {
+                let axis = if key == "grid-row" { "row" } else { "col" };
+                values.push((axis.into(), (start - 1).to_string(), at));
+                values.push((format!("{axis}span"), span.to_string(), at));
                 continue;
             }
             let item = property(key, val).ok_or_else(|| {

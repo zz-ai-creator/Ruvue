@@ -9,6 +9,7 @@
 | [ruvue-parser](../crates/ruvue-parser/src/lib.rs) | 借用源码分块、定位字节偏移 |
 | [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | 工具包无关的模板、样式、组件接口与 UI IR |
 | [ruvue-backend-slint](../crates/ruvue-backend-slint/src/lib.rs) | 原生编译、组件注册、诊断与源码映射 |
+| [ruvue-backend-ruvis](../crates/ruvue-backend-ruvis/src/lib.rs) | 能力版本、导入图、组件契约检查与静态 Rust 生成 |
 | [ruvue-runtime](../crates/ruvue-runtime/src/lib.rs) | 脚本引擎接口、值类型与会话生命周期 |
 | [ruvue-quickjs](../crates/ruvue-quickjs/src/lib.rs) | QuickJS 适配器与语法检查器 |
 | [ruvue-cli](../apps/cli/src/main.rs) | `ruvue` 命令、项目配置、桌面与预览宿主生成 |

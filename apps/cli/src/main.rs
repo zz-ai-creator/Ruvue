@@ -1,7 +1,9 @@
 mod builder;
 mod dynamic;
 mod project;
+mod ruvis;
 use project::Options;
+#[cfg(feature = "slint")]
 use ruvue_backend_slint::{Registry, capabilities};
 use serde_json::{Value, json};
 use std::{
@@ -12,12 +14,23 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const USAGE: &str =
     "ruvue new DIR | context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
-ruvue ir|check|emit|build|run|tree|render|test [FILE] [--json]
-Use --backend slint, --engine native|quickjs|v8, --lib [NS=]PATH. Build/run accept --release.
-Preview accepts --width N --height N --scale N --theme light|dark|system.
+ruvue ir|check|emit|build|run|preview|tree|render|test [FILE] [--json]
+Use --backend slint|ruvis, --ruvis-path CRATE, --engine native|quickjs|v8, --lib [NS=]PATH. Build/run accept --release.
+Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke.
+Tree/render/test accept --width N --height N --scale N --theme light|dark|system.
 render [--output preview.png] | test --scenario FILE.json
 Default entry: ruvue.json, App.ruvue or App.vue.";
 fn execute(o: &Options) -> Result<Value> {
+    if o.backend == "ruvis" {
+        return ruvis::execute(o);
+    }
+    #[cfg(feature = "slint")]
+    return slint(o);
+    #[cfg(not(feature = "slint"))]
+    Err("This CLI build only includes Ruvis".into())
+}
+#[cfg(feature = "slint")]
+fn slint(o: &Options) -> Result<Value> {
     let cmd = o.command.as_str();
     match cmd {
         "new" => return project::create(&o.entry),

@@ -1,6 +1,14 @@
-# M1 CSS Lite 布局与主题
+# Ruvue 样式
 
 [English](css-lite.md) · 简体中文
+
+[面向 Ruvis 的 CSS Lite 范围](css-scope.zh-CN.md)
+
+## Ruvis 样式
+
+[Styles.ruvue](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) 演示动态尺寸、状态选择器、主题继承、文本省略、边框、阴影与滚动。[Layout.ruvue](../crates/ruvue-backend-ruvis/examples/Layout.ruvue) 演示动态类切换。div 默认使用横向 Flex 布局，窗口尺寸用模板属性指定。
+
+## 冻结的 Slint 样式参考
 
 在仓库根目录执行 `cargo run --locked --bin ruvue -- run examples/layouts/LayoutDemo.ruvue`，缩小窗口观察选项换行。[完整示例](../examples/layouts/LayoutDemo.ruvue) 只依赖 Slint 的内建元素和标准控件。
 

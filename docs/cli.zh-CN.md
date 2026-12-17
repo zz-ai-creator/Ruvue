@@ -1,8 +1,34 @@
-# M3 命令行工作流
+# 命令行工作流
 
 [English](cli.md) · 简体中文
 
-使用 `ruvue ir FILE --json` 查看类型化组件、绑定、样式与来源。`--backend slint` 优先于 ruvue.json 顶层 backend。当前只支持 Slint。详见 [M8](m8.zh-CN.md)。
+用 `ruvue ir FILE --json` 查看类型化组件、绑定、样式与来源。命令行后端优先于 `ruvue.json` 的 `backend`。标准构建默认使用 Slint。执行 `cargo build --locked -p ruvue-cli --no-default-features` 可构建仅含 Ruvis 的 CLI。
+
+## Ruvis
+
+需要提供 `desktop::run_with_frame` 的 Ruvis 开发版源码。依次从 `--ruvis-path`、相对清单目录的 `ruvisPath`、`RUVIS_PATH` 查找，最后尝试与 Ruvue 同级的 `Ruvis` 仓库。执行 `cargo build --locked -p ruvue-cli` 后，将生成的 CLI 所在目录加入 PATH。
+
+```sh
+ruvue new Desk --backend ruvis
+cd Desk
+ruvue check --json
+ruvue build --release --json
+ruvue run
+ruvue preview --width 480 --height 280
+ruvue render --output preview.png --scale 2 --json
+ruvue tree --json
+ruvue test --scenario smoke.json --json
+```
+
+新项目将 `"backend": "ruvis"` 写入清单。无脚本界面直接运行原生代码。脚本由工作线程上的 QuickJS 执行，可用 `--engine v8` 或 `runtime.engine` 选择 V8。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。修改源码后需重新启动预览。
+
+`tree`、`render` 和 `test` 无需打开窗口。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。场景支持 `click`、`hover`、`press`、`release`、`key`、`advanceMs`、`assertVisible`、`assertHidden`、`assertDisabled`、`assertStyle` 和 `screenshot`。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
+
+```sh
+ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --backend ruvis --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json
+```
+
+## 已冻结的 Slint 工作流
 
 按 [M7 执行模型](m7.zh-CN.md) 静态编译 UI。用户脚本统一由工作线程上的 QuickJS 或 V8 执行。脚本默认使用 QuickJS，可通过 `--engine v8` 或 `runtime.engine` 切换。没有可执行脚本时生成纯原生应用。
 

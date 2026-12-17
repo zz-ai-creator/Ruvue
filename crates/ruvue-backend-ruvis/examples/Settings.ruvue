@@ -1,0 +1,40 @@
+<script setup>
+const username = ref("Alex")
+const email = ref("lin@example.com")
+const autosave = ref(false)
+const resets = ref(0)
+const status = computed<string>(() => username.value + "   /   " + (autosave.value ? "Autosave on" : "Manual save"))
+function reset() {
+    username.value = "Alex"
+    email.value = "lin@example.com"
+    autosave.value = false
+    resets.value++
+}
+</script>
+<template>
+  <Window title="Ruvue Settings" width="520px" height="474px" class="app">
+    <div class="card">
+      <Text class="title">Profile settings</Text>
+      <Text class="label">Display name</Text>
+      <LineEdit v-model="username" accessible-label="Display name" class="field"/>
+      <Text class="label">Email address</Text>
+      <LineEdit v-model="email" accessible-label="Email address" class="field"/>
+      <div class="row">
+        <div ref="autosave" accessible-label="Autosave" class="button" :class="{ enabled: autosave }"><Text>Autosave</Text></div>
+        <div class="button" accessible-label="Reset profile" @click="reset"><Text>Reset</Text></div>
+      </div>
+      <Text class="status">{{ status }}</Text>
+    </div>
+  </Window>
+</template>
+<style scoped>
+.app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }
+.card { background: #fff; padding: 28px; border-radius: 18px; display: flex; flex-direction: column; gap: 14px; }
+.title { font-size: 28px; font-weight: 700; color: #4837a3; }
+.label { font-size: 14px; font-weight: 600; }
+.field { height: 42px; background: #edf0fa; border-radius: 7px; }
+.row { display: flex; gap: 10px; margin-top: 8px; }
+.button { background: #5142bc; color: #fff; padding: 10px 18px; border-radius: 8px; transition: background-color 180ms; }
+.enabled { background: #087862; }
+.status { color: #554d89; font-size: 15px; }
+</style>

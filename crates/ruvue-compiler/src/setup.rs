@@ -3,8 +3,16 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType, Span};
+/// A source import before component name resolution. Keep duplicates for diagnostics.
+#[derive(Clone, Debug)]
+pub struct ComponentImport {
+    pub alias: Option<String>,
+    pub source: String,
+    pub byte: usize,
+}
 #[derive(Default, Clone)]
 pub struct Setup {
+    pub component_imports: Vec<ComponentImport>,
     pub interface: Contract,
     pub imports: BTreeMap<String, String>,
     pub code: String,
@@ -117,17 +125,28 @@ impl Setup {
                         script.code = std::fs::read_to_string(&path)
                             .map_err(|e| Error::new(at, format!("{}: {e}", path.display())))?;
                     } else {
-                        if let Some((alias, path)) =
-                            text.trim_start_matches("import ").split_once(" from ")
-                        {
-                            script.imports.insert(
-                                alias.trim().into(),
-                                path.trim()
-                                    .trim_end_matches(';')
-                                    .trim_matches([char::from(39), char::from(34)])
-                                    .into(),
-                            );
+                        let alias = match import.specifiers.as_ref().map(|v| v.as_slice()) {
+                            Some([ImportDeclarationSpecifier::ImportDefaultSpecifier(spec)])
+                                if !import.import_kind.is_type() =>
+                            {
+                                Some(spec.local.name.to_string())
+                            }
+                            _ => None,
+                        };
+                        let source = import
+                            .source
+                            .value
+                            .as_str()
+                            .ok_or_else(|| Error::new(at, "Invalid component path"))?
+                            .to_owned();
+                        if let Some(name) = &alias {
+                            script.imports.insert(name.clone(), source.clone());
                         }
+                        script.component_imports.push(ComponentImport {
+                            alias,
+                            source,
+                            byte: at,
+                        });
                         keep(&mut contract)
                     }
                 }

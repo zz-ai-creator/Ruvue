@@ -1,0 +1,23 @@
+[
+  {"assertStyle": {"label": "Progress bar", "width": 96}},
+  {"assertVisible": "Progress 96"},
+  {"key": "Tab"},
+  {"assertStyle": {"label": "Advance", "background": "#14534f"}},
+  {"hover": "Advance"},
+  {"assertStyle": {"label": "Advance", "background": "#208677"}},
+  {"press": "Advance"},
+  {"assertStyle": {"label": "Advance", "background": "#114840"}},
+  {"release": "Advance"},
+  {"assertVisible": "Progress 144"},
+  {"click": "Compact"},
+  {"assertHidden": "Progress 144"},
+  {"click": "Compact"},
+  {"assertVisible": "Progress 144"},
+  {"click": "Lock"},
+  {"assertStyle": {"label": "Advance", "background": "#647680"}},
+  {"assertDisabled": "Advance"},
+  {"click": "Lock"},
+  {"click": "Advance"},
+  {"assertVisible": "Progress 192"},
+  {"assertStyle": {"label": "Progress bar", "width": 192}}
+]

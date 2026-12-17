@@ -1,0 +1,338 @@
+use super::*;
+use ruvue_backend_ruvis::{Program, compile_program};
+use std::{
+    fmt::Write,
+    hash::{DefaultHasher, Hash, Hasher},
+};
+
+const COMMANDS: &[&str] = &[
+    "new",
+    "context",
+    "capabilities",
+    "list",
+    "inspect",
+    "themes",
+    "ir",
+    "check",
+    "emit",
+    "build",
+    "run",
+    "preview",
+    "tree",
+    "render",
+    "test",
+];
+const TAGS: &[&str] = &[
+    "Window",
+    "VerticalLayout",
+    "div",
+    "Text",
+    "LineEdit",
+    "Timer",
+    "PopupWindow",
+];
+
+fn capabilities() -> Value {
+    json!({"backend":"ruvis","contract":1,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"actions":["click","assertVisible","assertHidden","key","advanceMs","screenshot"],"themes":"class switches"})
+}
+
+pub fn execute(o: &Options) -> Result<Value> {
+    let cmd = o.command.as_str();
+    if cmd == "new" {
+        return project::create_ruvis(&o.entry);
+    }
+    if !COMMANDS.contains(&cmd) {
+        return Err(USAGE.into());
+    }
+    if !o.libraries.is_empty() || !o.policies.is_empty() {
+        return Err("Ruvis does not support Slint libraries or custom event policies".into());
+    }
+    match cmd {
+        "capabilities" => return Ok(capabilities()),
+        "list" => {
+            return Ok(if o.json {
+                json!({"backend":"ruvis","registered":TAGS})
+            } else {
+                TAGS.join("\n").into()
+            });
+        }
+        "themes" => {
+            return Ok(
+                json!({"backend":"ruvis","themes":["light","dark"],"requires":"dark switch"}),
+            );
+        }
+        "inspect" => {
+            let tag = o.tag.as_deref().ok_or("Expected a component name")?;
+            let fields = match tag {
+                "Window" => "title width height",
+                "Text" => "text",
+                "LineEdit" => "v-model accessible-label",
+                "VerticalLayout" => "padding spacing",
+                "Timer" => ":running interval @triggered",
+                "PopupWindow" => "ref width height",
+                "div" => "class :class ref @click accessible-label",
+                _ => return Err(format!("Unknown Ruvis tag {tag}").into()),
+            };
+            return Ok(
+                json!({"backend":"ruvis","name":tag,"attributes":fields.split_whitespace().collect::<Vec<_>>() }),
+            );
+        }
+        _ => {}
+    }
+    let program = match compile_program(&o.entry) {
+        Ok(p) => p,
+        Err(e) if o.json => {
+            return Ok(
+                json!({"ok":false,"backend":"ruvis","diagnostics":[{"code":"RV9001","severity":"error","file":e.file,"byte":e.byte,"line":e.line,"column":e.column,"message":e.message,"rendered":e.to_string()}]}),
+            );
+        }
+        Err(e) => return Err(e.to_string().into()),
+    };
+    let engine = if let Some(js) = &program.script {
+        if o.engine == "native" {
+            return Err("A Ruvis script requires quickjs or v8".into());
+        }
+        if matches!(
+            cmd,
+            "check" | "build" | "run" | "preview" | "render" | "tree" | "test"
+        ) {
+            dynamic::check(&o.entry, js, &o.engine)?
+        }
+        &o.engine[..]
+    } else {
+        "native"
+    };
+    let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
+    let offline = matches!(cmd, "tree" | "render" | "test");
+    match cmd {
+        "context" => {
+            result["files"] = json!(program.sources);
+            result["capabilities"] = capabilities();
+            result["manifest"] = json!(o.manifest);
+            result["registered"] = json!(TAGS);
+        }
+        "check" => {
+            if !o.json {
+                return Ok(Value::Null);
+            }
+        }
+        "ir" => {
+            result["irVersion"] = 1.into();
+            result["sources"] = json!(program.sources);
+            result["program"] = json!(program);
+        }
+        "emit" => {
+            let code = source(&program, false);
+            if !o.json {
+                return Ok(code.into());
+            }
+            result["rust"] = code.into();
+            result["javascript"] = json!(program.script);
+        }
+        _ => {
+            let (binary, cached) = build(o, engine, &source(&program, offline), offline)?;
+            result["executable"] = json!(binary);
+            result["cached"] = cached.into();
+            if offline {
+                let output = Command::new(&binary).arg(o.preview.to_string()).output()?;
+                if !output.status.success() {
+                    return Err(String::from_utf8_lossy(&output.stderr)
+                        .trim()
+                        .to_string()
+                        .into());
+                }
+                let data: Value = serde_json::from_slice(&output.stdout)?;
+                for (key, v) in data.as_object().ok_or("Invalid Ruvis response")? {
+                    result[key] = v.clone()
+                }
+                if cmd == "tree" {
+                    result["structure"] = json!(
+                        program
+                            .ui
+                            .nodes()
+                            .iter()
+                            .map(|n| json!({"id":n.id,"parent":n.parent,"type":n.primitive}))
+                            .collect::<Vec<_>>()
+                    )
+                }
+            } else {
+                if matches!(cmd, "run" | "preview") {
+                    let mut child = Command::new(&binary);
+                    if o.preview["smoke"] == true {
+                        child.arg("--smoke");
+                    }
+                    for key in ["width", "height"] {
+                        if let Some(n) = o.preview[key].as_f64() {
+                            child
+                                .arg(format!("--{key}"))
+                                .arg((n.round() as u32).to_string());
+                        }
+                    }
+                    if !child.status()?.success() {
+                        return Err("Ruvis window failed".into());
+                    }
+                }
+                if !o.json {
+                    return Ok(binary.display().to_string().into());
+                }
+            }
+        }
+    }
+    Ok(result)
+}
+
+fn source(p: &Program, offline: bool) -> String {
+    let mut out = String::from("#![allow(dead_code, unused_imports)]\n");
+    out.push_str(&p.rust);
+    if offline {
+        let tags: Vec<_> = p.ui.nodes().iter().map(|n| n.primitive.as_str()).collect();
+        writeln!(out, "const TAGS:&[&str]=&{tags:?};").unwrap();
+        out.push_str(include_str!("ruvis_preview.inc"));
+    } else {
+        if p.script.is_some() {
+            out.push_str(include_str!(
+                "../../../crates/ruvue-backend-ruvis/src/emit/desktop.inc"
+            ));
+        } else {
+            out.push_str(include_str!(
+                "../../../crates/ruvue-backend-ruvis/src/emit/native.inc"
+            ));
+        }
+        out.push_str(include_str!("ruvis_main.inc"));
+    }
+    out
+}
+
+fn crate_dir(o: &Options) -> Result<PathBuf> {
+    let root = o
+        .ruvis_path
+        .clone()
+        .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from))
+        .unwrap_or_else(|| dynamic::root().parent().unwrap().join("Ruvis"));
+    for path in [root.clone(), root.join("crates/ruvis")] {
+        if path.join("Cargo.toml").is_file() && path.join("src/lib.rs").is_file() {
+            return Ok(path.canonicalize()?);
+        }
+    }
+    Err(format!(
+        "Ruvis development crate missing at {}. Set --ruvis-path or RUVIS_PATH",
+        root.display()
+    )
+    .into())
+}
+fn toml_path(path: &Path) -> Result<String> {
+    Ok(serde_json::to_string(
+        path.to_str().ok_or("Expected a UTF-8 crate path")?,
+    )?)
+}
+
+fn build(o: &Options, engine: &str, source: &str, offline: bool) -> Result<(PathBuf, bool)> {
+    let base = env::var_os("RUVUE_CACHE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or(env::current_dir()?.join("target/ruvue"))
+        .join("ruvis");
+    let dest = env::var_os("RUVUE_OUTPUT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| base.clone());
+    let stem = o.entry.file_stem().and_then(|s| s.to_str()).ok_or(USAGE)?;
+    let mode = if offline { "preview" } else { "app" };
+    // Cargo shares final artifacts by bin name even for distinct manifests.
+    // Separate applications, profiles and output roots while sharing dependencies.
+    let mut id = DefaultHasher::new();
+    let ruvis = crate_dir(o)?;
+    (
+        &o.entry.canonicalize()?,
+        &ruvis,
+        engine,
+        mode,
+        o.release,
+        env::current_dir()?.join(&dest),
+    )
+        .hash(&mut id);
+    let hash = id.finish();
+    let name = format!("ruvue-{hash:016x}");
+    let host = dest.join(format!("ruvis-{mode}-{stem}-{engine}-{hash:016x}"));
+    fs::create_dir_all(&host)?;
+    let lock = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(host.join("build.lock"))?;
+    lock.lock()?;
+    let mut features = vec![];
+    let api = if offline { "ui" } else { "desktop" };
+    let mut manifest = format!(
+        r#"[workspace]
+[package]
+name="{name}"
+version="0.0.0"
+edition="2024"
+publish=false
+[[bin]]
+name="{name}"
+path="main.rs"
+[profile.dev]
+debug=0
+[dependencies]
+ruvis={{path={},features=["{api}"]}}
+"#,
+        toml_path(&ruvis)?
+    );
+    if offline || engine != "native" {
+        manifest.push_str("serde_json=\"1\"\n")
+    }
+    if engine != "native" {
+        features.push("script");
+        if engine == "v8" {
+            features.push("v8")
+        }
+        for name in ["runtime", engine] {
+            let path = dynamic::root().join(format!("crates/ruvue-{name}"));
+            writeln!(manifest, "ruvue-{name}={{path={}}}", toml_path(&path)?)?;
+        }
+    }
+    writeln!(
+        manifest,
+        "[features]\nscript=[]\nv8=[]\ndefault={features:?}"
+    )?;
+    builder::notices(&host)?;
+    let license = ruvis.join("LICENSE");
+    let notice = fs::read_to_string(&license)
+        .map_err(|e| format!("Cannot read Ruvis license {}: {e}", license.display()))?;
+    builder::update(&host.join("LICENSE-Ruvis.txt"), &notice)?;
+    let path = host.join("Cargo.toml");
+    builder::update(&path, &manifest)?;
+    builder::update(&host.join("main.rs"), source)?;
+    let cache = if engine == "v8" {
+        dynamic::v8_cache()?
+    } else {
+        base.join("cargo")
+    };
+    let mut cmd = Command::new("cargo");
+    cmd.args(["build", "--manifest-path"])
+        .arg(path)
+        .arg("--target-dir")
+        .arg(cache)
+        .arg("--message-format=json-render-diagnostics");
+    if o.release {
+        cmd.arg("--release");
+    }
+    let out = cmd.output()?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr)
+            .trim()
+            .to_owned()
+            .into());
+    }
+    let msg = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|s| serde_json::from_str::<Value>(s).ok())
+        .find(|v| v["target"]["name"] == name && v["executable"].is_string())
+        .ok_or("Missing Ruvis executable")?;
+    let artifact = PathBuf::from(msg["executable"].as_str().unwrap());
+    let binary = host.join(format!("{stem}{}", env::consts::EXE_SUFFIX));
+    if !binary.exists() || fs::read(&binary)? != fs::read(&artifact)? {
+        fs::copy(artifact, &binary)?;
+    }
+    Ok((binary, msg["fresh"] == true))
+}

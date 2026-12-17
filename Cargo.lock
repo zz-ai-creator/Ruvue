@@ -992,6 +992,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "ruvue-backend-ruvis"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "ruvue-compiler",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ruvue-backend-slint"
 version = "0.1.0-alpha.2"
 dependencies = [
@@ -1006,6 +1015,7 @@ dependencies = [
 name = "ruvue-cli"
 version = "0.1.0-alpha.2"
 dependencies = [
+ "ruvue-backend-ruvis",
  "ruvue-backend-slint",
  "ruvue-parser",
  "serde_json",

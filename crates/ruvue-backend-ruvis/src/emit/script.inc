@@ -1,0 +1,224 @@
+use ruvue_runtime::{
+    Error as ScriptError, HostSession, Kind, Policy, Result as ScriptResult, ScriptEngine, UiHost,
+    Value, Worker,
+};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::{Arc, OnceLock},
+    time::Duration,
+};
+
+fn engine() -> ScriptResult<Box<dyn ScriptEngine>> {
+    #[cfg(feature = "v8")]
+    {
+        Ok(Box::new(ruvue_v8::V8::new()?))
+    }
+    #[cfg(not(feature = "v8"))]
+    {
+        Ok(Box::new(ruvue_quickjs::QuickJs::new()?))
+    }
+}
+struct Slots {
+    values: Vec<Value>,
+    dirty: BTreeSet<usize>,
+}
+struct Host;
+impl UiHost for Host {
+    type View = RefCell<Slots>;
+    fn snapshot(&self, v: &Self::View) -> ScriptResult<Vec<Value>> {
+        Ok(v.borrow().values.clone())
+    }
+    fn changes(
+        &self,
+        v: &Self::View,
+        send: &mut dyn FnMut(usize, Value) -> ScriptResult<()>,
+    ) -> ScriptResult<()> {
+        let mut slots = v.borrow_mut();
+        while let Some(i) = slots.dirty.first().copied() {
+            send(i, slots.values[i].clone())?;
+            slots.dirty.remove(&i);
+        }
+        Ok(())
+    }
+    fn apply(&self, v: &Self::View, i: usize, value: Value) -> ScriptResult<()> {
+        let mut slots = v.borrow_mut();
+        slots.values[i] = value;
+        slots.dirty.remove(&i);
+        Ok(())
+    }
+}
+struct Bridge {
+    session: HostSession<Host>,
+    slots: RefCell<Slots>,
+    model: Model,
+    mounted: bool,
+    deadline: std::time::Instant,
+}
+impl Bridge {
+    fn start(script: &'static str, wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {
+        Self::with_engine(engine, script, wake)
+    }
+    fn with_engine(
+        factory: impl FnOnce() -> ScriptResult<Box<dyn ScriptEngine>> + Send + 'static,
+        script: &'static str,
+        wake: impl Fn() + Send + 'static,
+    ) -> ScriptResult<Self> {
+        let values = KINDS
+            .iter()
+            .map(|kind| match kind {
+                Kind::Bool => Value::Bool(false),
+                Kind::String => Value::String(String::new()),
+                _ => Value::Number(0.0),
+            })
+            .collect();
+        let slots = RefCell::new(Slots {
+            values,
+            dirty: BTreeSet::new(),
+        });
+        let worker = Worker::spawn(factory, script, KINDS, Host.snapshot(&slots)?, wake)?;
+        Ok(Self {
+            session: HostSession { worker, host: Host },
+            slots,
+            model: Model::default(),
+            mounted: false,
+            deadline: std::time::Instant::now() + Duration::from_secs(2),
+        })
+    }
+    fn publish(&mut self, patch: Vec<(usize, u64, Value)>) -> ScriptResult<bool> {
+        if self.mounted && patch.is_empty() {
+            return Ok(false);
+        }
+        let mut changed: BTreeSet<_> = patch.iter().map(|p| p.0).collect();
+        if !self.mounted {
+            changed.extend(0..KINDS.len());
+        }
+        self.session.publish(&self.slots, patch)?;
+        let slots = self.slots.borrow();
+        for i in changed {
+            let name = SLOTS[i];
+            let value = &slots.values[i];
+            if let Some(bit) = FLAGS.iter().position(|s| *s == i) {
+                self.model.switches &= !(1 << bit);
+                if *value == Value::Bool(true) {
+                    self.model.switches |= 1 << bit;
+                }
+            }
+            let raw = match value {
+                Value::String(s) => s.clone(),
+                Value::Bool(b) => b.to_string(),
+                Value::Number(n) => n.to_string(),
+                _ => return Err(ScriptError::Type(format!("Invalid value for {name}"))),
+            };
+            if ARRAYS.contains(&name) {
+                let rows: Vec<BTreeMap<String, serde_json::Value>> = serde_json::from_str(&raw)
+                    .map_err(|e| ScriptError::Type(format!("{name}: {e}")))?;
+                let mut list = Vec::with_capacity(rows.len());
+                for row in rows {
+                    let mut item = Row::new();
+                    for (key, value) in row {
+                        let text = match value {
+                            serde_json::Value::String(v) => v,
+                            serde_json::Value::Number(_) | serde_json::Value::Bool(_) => {
+                                value.to_string()
+                            }
+                            _ => {
+                                return Err(ScriptError::Type(format!(
+                                    "Expected scalar field {name}.{key}"
+                                )));
+                            }
+                        };
+                        item.insert(key, text);
+                    }
+                    list.push(item);
+                }
+                self.model.lists.insert(name.into(), list);
+            } else {
+                self.model.fields.insert(name.into(), raw);
+            }
+        }
+        self.mounted = true;
+        Ok(true)
+    }
+    fn input(&mut self, live: &Live, h: Handle) -> ScriptResult<bool> {
+        let mut call = None;
+        if !live.dispatch(&mut self.model, h, |_, event, key| {
+            call = Some((handler(event), key.to_owned()))
+        }) {
+            return Ok(false);
+        }
+        if let Some((name, key)) = call {
+            let args = if key.is_empty() {
+                vec![]
+            } else {
+                vec![Value::String(key)]
+            };
+            self.session.worker.push(name, args, Policy::Ordered)?;
+            Ok(false)
+        } else {
+            {
+                let mut slots = self.slots.borrow_mut();
+                for (bit, &index) in FLAGS.iter().enumerate() {
+                    let on = self.model.switches & (1 << bit) != 0;
+                    if slots.values[index] != Value::Bool(on) {
+                        slots.values[index] = Value::Bool(on);
+                        slots.dirty.insert(index);
+                        self.model
+                            .fields
+                            .insert(SLOTS[index].into(), on.to_string());
+                    }
+                }
+            }
+            self.session.observe(&self.slots)?;
+            self.session
+                .worker
+                .push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;
+            Ok(true)
+        }
+    }
+    // Read committed values only. Preedit and selection stay in Ruvis.
+    fn edits(&mut self,live:&Live,scene:&Scene)->ScriptResult<bool>{
+        let mut slots=self.slots.borrow_mut();
+        for (key,node) in &live.mounted{
+            let Some(field)=live.specs[key.0].editor else{continue};
+            let Some(editor)=scene.editor(node.handle) else{continue};
+            let text=editor.text();
+            if node.text.as_deref()==Some(text){continue}
+            let i=SLOTS.iter().position(|&s|s==field).unwrap();
+            slots.values[i]=Value::String(text.into());
+            slots.dirty.insert(i);
+            self.model.fields.insert(field.into(),text.into());
+        }
+        if slots.dirty.is_empty(){return Ok(false)}
+        drop(slots);
+        self.session.observe(&self.slots)?;
+        self.session.worker.push("__rvEvent_refreshBindings",vec![],Policy::Latest)?;
+        Ok(true)
+    }
+    fn frame(&mut self) -> ScriptResult<bool> {
+        let changed = match self.session.worker.poll()? {
+            Some(patch) => self.publish(patch)?,
+            None => false,
+        };
+        if self.session.worker.busy() && std::time::Instant::now() >= self.deadline {
+            self.session.worker.cancel();
+            return Err(ScriptError::Script("Script frame timed out".into()));
+        }
+        if !self.session.worker.busy() && self.session.worker.queued() > 0 {
+            self.deadline = std::time::Instant::now() + Duration::from_secs(2);
+            self.session.worker.submit()?;
+        }
+        Ok(changed)
+    }
+    #[allow(dead_code)]
+    fn settle(&mut self) -> ScriptResult<()> {
+        loop {
+            self.session.worker.submit()?;
+            if !self.session.worker.busy() {
+                return Ok(());
+            }
+            let patch = self.session.worker.checkpoint(Duration::from_secs(5))?;
+            self.publish(patch)?;
+        }
+    }
+}

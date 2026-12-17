@@ -8,7 +8,7 @@ English · [Chinese (Simplified)](README.zh-CN.md)
 
 [CLI workflow](docs/cli.md) · [Native UI contracts and Recorder example](docs/native-ui.md)
 
-Ruvue compiles Vue-style components and CSS Lite into a typed UI representation. Slint is the first supported backend.
+Ruvue compiles Vue-style components and CSS Lite into a typed UI representation. New features target [Ruvis](docs/m9.md). Select Ruvis with [`--backend ruvis`](docs/cli.md). The standard CLI defaults to the frozen Slint backend.
 
 ## Run a window
 

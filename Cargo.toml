@@ -4,6 +4,7 @@ members = [
     "crates/ruvue-parser",
     "crates/ruvue-compiler",
     "crates/ruvue-backend-slint",
+    "crates/ruvue-backend-ruvis",
     "crates/ruvue-runtime",
     "crates/ruvue-quickjs",
     "apps/cli",
@@ -18,6 +19,7 @@ repository = "https://github.com/zz-ai-creator/Ruvue"
 publish = false
 
 [workspace.dependencies]
+ruvue-backend-ruvis = { path = "crates/ruvue-backend-ruvis" }
 ruvue-backend-slint = { path = "crates/ruvue-backend-slint" }
 ruvue-parser = { path = "crates/ruvue-parser" }
 ruvue-compiler = { path = "crates/ruvue-compiler" }

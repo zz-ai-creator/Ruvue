@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "roots": [
+    "Window"
+  ],
+  "primitives": {
+    "Window": {
+      "contract": {
+        "properties": {
+          "title": {
+            "access": "Input",
+            "ty": "String",
+            "required": false
+          },
+          "width": {
+            "access": "Input",
+            "ty": "Length",
+            "required": false
+          },
+          "height": {
+            "access": "Input",
+            "ty": "Length",
+            "required": false
+          }
+        },
+        "slot": true,
+        "events": {}
+      }
+    },
+    "VerticalLayout": {
+      "contract": {
+        "properties": {
+          "padding": {
+            "access": "Input",
+            "ty": "Length",
+            "required": false
+          },
+          "spacing": {
+            "access": "Input",
+            "ty": "Length",
+            "required": false
+          }
+        },
+        "slot": true,
+        "events": {}
+      }
+    },
+    "Text": {
+      "contract": {
+        "properties": {
+          "text": {
+            "access": "Input",
+            "ty": "String",
+            "required": false
+          }
+        },
+        "slot": false,
+        "events": {}
+      },
+      "content": "text"
+    },
+    "CheckBox": {
+      "contract": {
+        "properties": {
+          "text": {
+            "access": "Input",
+            "ty": "String",
+            "required": false
+          },
+          "checked": {
+            "access": "Model",
+            "ty": "Bool",
+            "required": false
+          }
+        },
+        "slot": false,
+        "events": {}
+      },
+      "content": "text",
+      "defaultModel": "checked"
+    },
+    "Button": {
+      "contract": {
+        "properties": {
+          "text": {
+            "access": "Input",
+            "ty": "String",
+            "required": false
+          }
+        },
+        "slot": false,
+        "events": {
+          "click": []
+        }
+      },
+      "content": "text"
+    }
+  }
+}

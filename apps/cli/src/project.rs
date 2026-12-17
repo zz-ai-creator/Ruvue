@@ -5,6 +5,7 @@ pub struct Options {
     pub command: String,
     pub engine: String,
     pub backend: String,
+    pub ruvis_path: Option<PathBuf>,
     pub policies: std::collections::BTreeMap<String, String>,
     pub entry: PathBuf,
     pub tag: Option<String>,
@@ -23,7 +24,12 @@ impl Options {
             json: env::args().any(|a| a == "--json"),
             command: command.clone(),
             engine: "quickjs".into(),
-            backend: "slint".into(),
+            backend: if cfg!(feature = "slint") {
+                "slint"
+            } else {
+                "ruvis"
+            }
+            .into(),
             preview: json!({"command":command}),
             ..Self::default()
         };
@@ -38,6 +44,10 @@ impl Options {
                 let config: Value = serde_json::from_slice(&fs::read(path)?)?;
                 if let Some(value) = config.get("backend") {
                     opts.backend = value.as_str().ok_or("Expected a backend name")?.into();
+                }
+                if let Some(v) = config.get("ruvisPath") {
+                    opts.ruvis_path =
+                        Some(dir.join(v.as_str().ok_or("Expected ruvisPath string")?));
                 }
                 if let Some(rt) = config.get("runtime") {
                     if let Some(map) = rt.get("events") {
@@ -71,15 +81,20 @@ impl Options {
             }
         }
         let mut explicit = false;
+        let mut target = None;
         while let Some(arg) = args.next() {
             let mut value = || args.next().ok_or(USAGE);
             match arg.as_str() {
                 "--backend" => opts.backend = value()?,
                 "--engine" => opts.engine = value()?,
+                "--ruvis-path" => opts.ruvis_path = Some(value()?.into()),
                 "--lib" => opts.libraries.push(value()?),
 
-                "--target" if value()? == "slint" => {}
+                "--target" => target = Some(value()?),
                 "--release" if matches!(command.as_str(), "build" | "run") => opts.release = true,
+                "--smoke" if matches!(command.as_str(), "preview" | "run") => {
+                    opts.preview["smoke"] = true.into()
+                }
                 "--scenario" if command == "test" => opts.preview["scenario"] = value()?.into(),
                 "--output" if command == "render" => opts.preview["output"] = value()?.into(),
                 "--theme" if matches!(command.as_str(), "render" | "tree" | "test") => {
@@ -90,7 +105,8 @@ impl Options {
                     opts.preview["theme"] = theme.into();
                 }
                 "--width" | "--height" | "--scale"
-                    if matches!(command.as_str(), "render" | "tree" | "test") =>
+                    if matches!(command.as_str(), "render" | "tree" | "test")
+                        || (command == "preview" && arg != "--scale") =>
                 {
                     let n = value()?.parse::<f64>()?;
                     if !n.is_finite() || n <= 0. || n > if arg == "--scale" { 8. } else { 16384. } {
@@ -121,8 +137,24 @@ impl Options {
         if command == "new" && !explicit {
             return Err("Pass a new project directory".into());
         }
-        if opts.backend != "slint" {
-            return Err(format!("Unavailable UI backend {}. Choose slint", opts.backend).into());
+        if !matches!(opts.backend.as_str(), "slint" | "ruvis") {
+            return Err(format!(
+                "Unavailable UI backend {}. Choose slint or ruvis",
+                opts.backend
+            )
+            .into());
+        }
+        if let Some(target) = target {
+            let expected = if opts.backend == "ruvis" {
+                "rust"
+            } else {
+                "slint"
+            };
+            if target != expected {
+                return Err(
+                    format!("Backend {} requires --target {expected}", opts.backend).into(),
+                );
+            }
         }
         if !matches!(opts.engine.as_str(), "native" | "quickjs" | "v8") {
             return Err(format!(
@@ -131,9 +163,16 @@ impl Options {
             )
             .into());
         }
+        if opts.backend != "ruvis" && opts.ruvis_path.is_some() && opts.manifest.is_none() {
+            return Err("--ruvis-path requires --backend ruvis".into());
+        }
+        if opts.backend != "ruvis" && opts.preview["smoke"] == true {
+            return Err("--smoke requires Ruvis".into());
+        }
         Ok(opts)
     }
 }
+#[cfg(feature = "slint")]
 pub fn create(dir: &Path) -> Result<Value> {
     if dir.exists() {
         return Err("Choose a new project directory. Existing files are never overwritten".into());
@@ -179,4 +218,41 @@ import Counter from './Counter.ruvue'
     Ok(
         json!({"project":dir,"entry":"App.ruvue","next":["ruvue context","ruvue check","ruvue test --scenario smoke.json"]}),
     )
+}
+
+pub fn create_ruvis(dir: &Path) -> Result<Value> {
+    if dir.exists() {
+        return Err("Choose a new project directory".into());
+    }
+    fs::create_dir_all(dir)?;
+    builder::notices(dir)?;
+    fs::write(
+        dir.join("ruvue.json"),
+        "{\"entry\":\"App.ruvue\",\"backend\":\"ruvis\"}\n",
+    )?;
+    fs::write(dir.join(".gitignore"), "/target/\n/preview.png\n")?;
+    fs::write(
+        dir.join("App.ruvue"),
+        r#"<script setup>
+const count = ref(0)
+function increment() { count.value++ }
+</script>
+<template>
+  <Window title="Counter" width="320px" height="180px">
+    <VerticalLayout padding="24px" spacing="16px">
+      <Text>{{ count }}</Text>
+      <div class="action" accessible-label="Increment" @click="increment"><Text>Increment</Text></div>
+    </VerticalLayout>
+  </Window>
+</template>
+<style scoped>
+.action { padding: 10px; background: #5242bc; color: #fff; border-radius: 8px; }
+</style>
+"#,
+    )?;
+    fs::write(
+        dir.join("smoke.json"),
+        r#"[{"assertVisible":"0"},{"click":"Increment"},{"assertVisible":"1"}]"#,
+    )?;
+    Ok(json!({"backend":"ruvis","project":dir,"entry":"App.ruvue"}))
 }

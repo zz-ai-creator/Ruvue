@@ -1,0 +1,8 @@
+<template>
+  <Window title="Ruvue" width="480px" height="180px">
+    <VerticalLayout padding="32px" spacing="12px">
+      <Text>Hello, world!</Text>
+      <Text>Rendered by Ruvis</Text>
+    </VerticalLayout>
+  </Window>
+</template>

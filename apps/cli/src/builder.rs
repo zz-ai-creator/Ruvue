@@ -1,5 +1,5 @@
 use super::*;
-fn update(path: &Path, data: &str) -> std::io::Result<()> {
+pub(super) fn update(path: &Path, data: &str) -> std::io::Result<()> {
     if fs::read_to_string(path).as_deref().ok() != Some(data) {
         fs::write(path, data)?;
     }
@@ -23,6 +23,7 @@ pub fn notices(dir: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "slint")]
 pub fn build(
     opts: &Options,
     generated: &ruvue_backend_slint::Generated,

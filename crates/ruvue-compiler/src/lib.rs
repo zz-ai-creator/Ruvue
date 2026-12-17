@@ -10,7 +10,7 @@ mod primitive;
 mod setup;
 pub use primitive::primitive;
 use serde::Serialize;
-pub use setup::Setup;
+pub use setup::{ComponentImport, Setup};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
@@ -31,7 +31,7 @@ impl Error {
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(serde::Deserialize, Debug, Clone, Serialize, PartialEq, Eq)]
 pub enum ValueType {
     Inferred,
     Bool,
@@ -61,7 +61,7 @@ impl From<&str> for ValueType {
         }
     }
 }
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(serde::Deserialize, Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 pub enum Access {
     Input,
     Output,
@@ -69,13 +69,15 @@ pub enum Access {
     Private,
     Computed,
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(serde::Deserialize, Debug, Clone, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Property {
     pub ty: ValueType,
     pub access: Access,
     pub required: bool,
 }
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(serde::Deserialize, Debug, Clone, Default, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Contract {
     pub slot: bool,
     pub properties: BTreeMap<String, Property>,
@@ -130,6 +132,11 @@ impl Contract {
 }
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub enum Measure {
+    /// CSS grid lines are one-based. Each backend owns its index conversion.
+    GridPlacement {
+        start: u16,
+        span: u16,
+    },
     Px(f64),
     Percent(f64),
     Number(f64),
@@ -183,12 +190,14 @@ pub struct Declaration {
 impl Declaration {
     fn new(name: &str, value: &str, byte: usize) -> Self {
         let domain = match name {
-            "display" | "gap" | "row-gap" | "column-gap" | "order" | "width" | "height"
-            | "spacing" => Domain::Layout,
+            "position" | "top" | "right" | "bottom" | "left" | "aspect-ratio" | "display"
+            | "gap" | "row-gap" | "column-gap" | "order" | "width" | "height" | "spacing" => {
+                Domain::Layout
+            }
             "animation" | "transition" | "transform" => Domain::Motion,
             "color-scheme" => Domain::Theme,
             _ if [
-                "flex", "padding", "min-", "max-", "align-", "justify-", "grid-",
+                "flex", "margin", "padding", "min-", "max-", "align-", "justify-", "grid-",
             ]
             .iter()
             .any(|s| name.starts_with(s)) =>
@@ -211,6 +220,7 @@ impl Declaration {
 }
 #[derive(Debug, Serialize)]
 pub struct StyleRule {
+    pub byte: usize,
     pub class: String,
     pub values: Vec<Declaration>,
 }

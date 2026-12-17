@@ -1,0 +1,17 @@
+<script setup lang="ts">
+defineProps<{ label: string }>()
+</script>
+<template>
+  <div class="person">
+    <Text>{{ label }}</Text>
+  </div>
+</template>
+<style scoped>
+.person {
+    background: var(--tile);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+</style>

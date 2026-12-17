@@ -1,0 +1,39 @@
+<script setup>
+const progress = ref(96)
+const locked = ref(false)
+const compact = ref(false)
+const status = computed<string>(() => "Progress " + progress.value)
+function advance() { progress.value += 48 }
+function lock() { locked.value = !locked.value }
+</script>
+<template>
+  <Window title="Style gallery" width="640px" height="360px" class="page">
+    <div class="card">
+      <Text class="heading">Workspace</Text>
+      <Text class="summary">Select a mode and adjust the progress. Long descriptions are truncated to fit the available width.</Text>
+      <div class="meter"><div accessible-label="Progress bar" class="bar" :style="{ width: progress }"/></div>
+      <div class="actions">
+        <div class="button" @click="advance" :disabled="locked" accessible-label="Advance"><Text>Advance</Text></div>
+        <div class="button" @click="lock" accessible-label="Lock"><Text>Lock</Text></div>
+        <div class="button" ref="compact"><Text>Compact</Text></div>
+      </div>
+      <div class="details" :class="{ hidden: compact }"><Text :text="status"/></div>
+    </div>
+  </Window>
+</template>
+<style scoped>
+.page { color-scheme: system; --accent: #17675f; background: light-dark(#edf2f5, #11191f); padding: 32px; font-family: "Segoe UI", sans-serif; font-size: 16px; color: light-dark(#182d37, #edf2f5); }
+.card { flex: 1 1 auto; flex-direction: column; gap: 14px 10px; padding: 22px; border: 1px solid #65859655; border-radius: 18px 6px 18px 6px; box-shadow: 0 5px 14px 1px #06132825; background: light-dark(#ffffff, #22313c); overflow-y: auto; }
+.heading { font-weight: 700; font-size: 26px; line-height: 32px; }
+.summary { white-space: nowrap; text-overflow: ellipsis; line-height: 22px; }
+.meter { background: #7799aa44; height: 8px; overflow: hidden; border-radius: 4px; }
+.bar { background: var(--accent, #0867c0); width: 40px; border-radius: 4px; flex: none; }
+.actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; justify-items: stretch; }
+.button:focus-visible { border-color: #ffc642; background: #14534f; }
+.button:hover { background: #208677; }
+.button:active { background: #114840; }
+.button:disabled { background: #647680; color: #ffffff99; }
+.button { color: #fff; border: 2px solid transparent; border-radius: 8px; height: 44px; justify-content: center; align-items: center; background: var(--accent); }
+.details { justify-self: center; margin: 0 -2px; color: light-dark(#17675f, #9be1ce); }
+.hidden { display: none; }
+</style>

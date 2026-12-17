@@ -2,7 +2,9 @@
 
 English · [Chinese (Simplified)](design.zh-CN.md)
 
-Ruvue defines native UI semantics for components, layout, properties, interaction and lifecycle. Vue-style templates and CSS Lite describe statically compiled UI. JavaScript executes user logic. Slint is the first supported UI backend and the reference for existing behavior.
+Ruvue defines native UI semantics for components, layout, properties, interaction and lifecycle. Vue-style templates and CSS Lite describe statically compiled UI. JavaScript executes user logic.
+
+Application requirements determine scope, priorities and acceptance criteria. Specify observable behavior first, prefer standard CSS and Vue semantics, then choose a Ruvis implementation. Document missing engine capabilities and diagnose unsupported inputs while preserving the intended semantics. The Slint backend is frozen for build maintenance and regression coverage only. Its features, limitations, performance and compatibility have no role in future design or acceptance decisions.
 
 [M8 compiler boundary](m8.md) · [M9 Ruvis integration](m9.md) · [M10 adoption criteria](m10.md)
 
@@ -12,7 +14,7 @@ Ruvue owns single-file components, Vue-style templates, CSS Lite, static UI comp
 
 Ruvis is a standalone Rust native UI engine. It owns windows, retained nodes, live properties, layout, fonts, drawing, events, IME, accessibility, animation and damage tracking. Software and GPU rendering choices belong to Ruvis. Focus, pressed feedback, editing and scrolling run on the UI thread without waiting for JS.
 
-M9 plans a `ruvue-backend-ruvis` adapter in Ruvue. It implements UiHost and maps state slots and events to Ruvis handles through the public Rust API. Dependencies point toward Ruvis. Rust applications can use it without Ruvue, Ruvex or Rufluent. Slint remains the working backend and M10 reference.
+The `ruvue-backend-ruvis` adapter checks imports and component contracts independently and emits Rust for script-free windows. A later stage will implement UiHost and map state slots and events to Ruvis handles through the public Rust API. Dependencies point toward Ruvis. Rust applications can use it without Ruvue, Ruvex or Rufluent.
 
 ## Specify observable behavior
 

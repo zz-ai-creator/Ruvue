@@ -1,6 +1,14 @@
-# CSS Lite
+# Ruvue styles
 
 English · [Chinese (Simplified)](css-lite.zh-CN.md)
+
+[CSS Lite scope for Ruvis](css-scope.md)
+
+## Ruvis styles
+
+The See [Styles.ruvue](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) for dynamic sizes, state selectors, theme inheritance, text overflow, borders, shadows and scrolling. [Layout.ruvue](../crates/ruvue-backend-ruvis/examples/Layout.ruvue) demonstrates class switches. A div defaults to a flex row. Window dimensions use template attributes.
+
+## Frozen Slint style reference
 
 Run `cargo run --locked --bin ruvue -- run examples/layouts/LayoutDemo.ruvue` and narrow the window. The [layout example](../examples/layouts/LayoutDemo.ruvue) uses Slint built-ins and standard controls.
 

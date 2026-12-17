@@ -8,7 +8,7 @@
 
 [命令行工作流](docs/cli.zh-CN.md) · [原生 UI 契约与 Recorder 示例](docs/native-ui.zh-CN.md)
 
-Ruvue 定义原生 UI 语义，用 Vue 风格的模板与脚本、CSS Lite 描述原生界面。首个正式后端支持 Slint 内建元素与标准控件。[响应式与事件](docs/m7.zh-CN.md) 支持状态、计算属性、双向绑定、条件与列表、组件事件和动态样式。参见 [CSS Lite 布局与主题](docs/css-lite.zh-CN.md)。
+Ruvue 定义原生 UI 语义，用 Vue 风格的模板与脚本、CSS Lite 描述原生界面。新功能面向 [Ruvis](docs/m9.zh-CN.md)。通过 [`--backend ruvis`](docs/cli.zh-CN.md) 选择 Ruvis。标准 CLI 默认使用已冻结的 Slint 后端。[响应式与事件](docs/m7.zh-CN.md) 支持状态、计算属性、双向绑定、条件与列表、组件事件和动态样式。参见 [CSS Lite 布局与主题](docs/css-lite.zh-CN.md)。
 
 按 [M7 执行模型](docs/m7.zh-CN.md) 静态编译 UI。用户脚本统一由工作线程上的 QuickJS 或 V8 执行。脚本默认使用 QuickJS，可通过 `--engine v8` 或 `runtime.engine` 切换。没有可执行脚本时生成纯原生应用。
 

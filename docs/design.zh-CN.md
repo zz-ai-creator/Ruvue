@@ -4,7 +4,9 @@
 
 [Slint → Ruvue 能力映射矩阵](specification/slint-capabilities.zh-CN.md) · [Slint 编译样例](specification/slint-probes.zh-CN.md)
 
-Ruvue 定义原生 UI 的组件、布局、属性、交互与生命周期语义。Vue 风格模板和 CSS Lite 描述静态界面。JavaScript 处理用户逻辑。Slint 是首个正式 UI 后端，也是现有行为的对照基准。
+Ruvue 定义原生 UI 的组件、布局、属性、交互与生命周期语义。Vue 风格模板和 CSS Lite 描述静态界面。JavaScript 处理用户逻辑。
+
+应用需求决定 Ruvue 的功能范围、优先级与验收标准。先定义用户可观察的行为，优先采用标准 CSS 和 Vue 语义，再评估 Ruvis 的实现途径。缺少引擎能力时记录需求与诊断，保留目标语义。Slint 后端冻结，仅维护已有功能的构建和回归。它的功能、限制、性能或兼容性均不参与后续设计与验收决策。
 
 [M8 编译器与后端](m8.zh-CN.md) · [M9 接入 Ruvis](m9.zh-CN.md) · [M10 采用决策](m10.zh-CN.md)
 
@@ -14,7 +16,7 @@ Ruvue 负责单文件组件、Vue 风格模板、CSS Lite、静态 UI 编译、�
 
 Ruvis 是可独立使用的 Rust 原生 UI 引擎。它管理窗口、保留式节点树、属性存储、布局、字体、绘制、事件、输入法、无障碍、动画和局部重绘。软件与 GPU 渲染路径的选型由 Ruvis 负责。焦点、按下反馈、文本编辑和滚动在 UI 线程完成，无需等待 JS。
 
-M9 计划在 Ruvue 内实现 `ruvue-backend-ruvis`，单向调用 Ruvis 的公开 Rust 接口。适配器实现 UiHost，维护状态槽、事件和节点句柄的映射。Ruvis 可直接服务纯 Rust 应用，无需依赖 Ruvue、Ruvex 或 Rufluent。Slint 继续作为当前可运行后端与 M10 对照基准。
+`ruvue-backend-ruvis` 已可独立检查导入和组件契约，并为无脚本窗口生成 Rust。后续将通过 Ruvis 的公开 Rust 接口实现 UiHost，维护状态槽、事件和节点句柄的映射。Ruvis 可直接服务纯 Rust 应用，无需依赖 Ruvue、Ruvex 或 Rufluent。
 
 ## 从可观察行为出发
 
@@ -25,9 +27,9 @@ M9 计划在 Ruvue 内实现 `ruvue-backend-ruvis`，单向调用 Ruvis 的公�
 | 顺序 | 判断 | 处理 |
 | --- | --- | --- |
 | 1 | Vue 或 CSS 有等价写法 | 直接复用，例如用 gap 表示布局间距 |
-| 2 | 只有部分组合等价 | 明确可用范围，例如仅将单行或单列的 flex 容器映射为线性布局 |
-| 3 | Slint 有独有能力 | 设计符合 Vue 或 CSS 风格的扩展，例如 output() 和 horizontal-stretch |
-| 4 | 尚无清晰的简写 | 规划通过原生 Slint 模板或组件导入保留表达能力 |
+| 2 | 只有部分组合等价 | 明确可用范围，例如说明支持的 Grid 轨道语法 |
+| 3 | 需要原生特有行为 | 明确类型、事件与生命周期，评估必要的扩展 |
+| 4 | 尚无清晰的简写 | 先确认应用场景与可测试的语义 |
 | 5 | 当前后端无法可靠实现 | 在源文件上给出错误、原因和可用替代写法 |
 
 Vue 行为可用于对照测试。出现差异时，以已记录的 Ruvue 规范验收，Slint 专用接口另按其目标契约验证。对于容易误解的同名语法，优先缩小支持范围或采用明确的扩展名。禁止默默忽略属性或近似替换后继续构建。

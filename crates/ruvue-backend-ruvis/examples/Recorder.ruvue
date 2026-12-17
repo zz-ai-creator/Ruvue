@@ -1,0 +1,48 @@
+<script setup>
+const running = ref(false)
+const ticks = ref(0)
+const elapsed = computed<string>(() => String(Math.floor(ticks.value / 60)).padStart(2, "0") + ":" + String(ticks.value % 60).padStart(2, "0"))
+const status = computed<string>(() => running.value ? "Recording" : "Paused")
+const action = computed<string>(() => running.value ? "Pause" : "Start")
+function tick() { if (running.value) ticks.value++ }
+function toggle() { running.value = !running.value }
+function reset() { ticks.value = 0 }
+</script>
+<template>
+  <Window title="Ruvue Recorder" width="540px" height="364px" class="app">
+    <Timer :running="running" interval="1s" @triggered="tick"/>
+    <div class="card">
+      <div class="header">
+        <Text class="title">Session timer</Text>
+        <div class="secondary" @click="info.show()" accessible-label="Session details"><Text>Details</Text></div>
+      </div>
+      <Text class="time">{{ elapsed }}</Text>
+      <Text class="status">{{ status }}</Text>
+      <div class="row">
+        <div class="primary" @click="toggle" accessible-label="Start or pause"><Text>{{ action }}</Text></div>
+        <div class="secondary" @click="reset" accessible-label="Reset timer"><Text>Reset</Text></div>
+      </div>
+    </div>
+    <PopupWindow ref="info" width="312px" height="158px" class="overlay">
+      <div class="details">
+        <Text class="heading">Session details</Text>
+        <Text>Elapsed time excludes pauses.</Text>
+        <div class="primary" @click="info.close()" accessible-label="Close details"><Text>Close</Text></div>
+      </div>
+    </PopupWindow>
+  </Window>
+</template>
+<style scoped>
+.app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }
+.card { display: flex; flex-direction: column; gap: 14px; padding: 28px; background: #fff; border-radius: 18px; }
+.header { display: flex; align-items: center; justify-content: space-between; }
+.title { font-size: 25px; font-weight: 700; }
+.time { font-size: 60px; font-weight: 700; color: #5142bc; }
+.status { color: #635a8a; }
+.row { display: flex; gap: 10px; }
+.primary { padding: 10px 22px; background: #5142bc; color: #fff; border-radius: 8px; }
+.secondary { padding: 10px 18px; color: #443296; background: #ece9ff; border-radius: 8px; }
+.overlay { background: #242942; border-radius: 12px; color: #fff; }
+.details { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; }
+.heading { font-size: 19px; font-weight: 700; }
+</style>

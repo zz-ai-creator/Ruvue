@@ -1,0 +1,24 @@
+use ruvis::ui::{Change, Ink, Scene, Visual, taffy::prelude::*};
+
+fn main() {
+    let mut scene = Scene::new(480, 180, 1.).unwrap();
+    let root = scene.root();
+    let column = Style {
+        flex_direction: FlexDirection::Column,
+        ..Default::default()
+    };
+    scene.apply(vec![Change::Layout(root, Box::new(column.clone()))]).unwrap();
+    let inner = Style {
+        padding: Rect::length(32.),
+        gap: Size::length(12.),
+        ..column
+    };
+    let panel = scene.append(root, inner, Visual::Empty).unwrap();
+    for text in ["Hello, world!", "Rendered by Ruvis"] {
+        scene.append(panel, Style::default(),
+            Visual::Text(text.into(), 22., 400, Ink::Rgb(0x213452))).unwrap();
+    }
+    ruvis::desktop::run_with_frame("Ruvue", scene, |_, _| {}, |_| {}, |_, _, wake| {
+        wake.close();
+    }).unwrap();
+}

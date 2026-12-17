@@ -16,14 +16,17 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
             .split_once('{')
             .ok_or_else(|| Error::new(offset(rest), "Missing {"))?;
         let class = selector.trim().strip_prefix('.').unwrap_or("");
-        if class.is_empty()
-            || !class
+        let (base_class, state) = class.split_once(':').unwrap_or((class, ""));
+        if base_class.is_empty()
+            || (class.contains(':')
+                && !matches!(state, "hover" | "active" | "focus-visible" | "disabled"))
+            || !base_class
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         {
             return Err(Error::new(
                 offset(rest),
-                "Only single .class selectors are supported",
+                "Expected .class with an optional supported state",
             ));
         }
         let (block, tail) = body
@@ -49,7 +52,6 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
             }
             let mut push = |name: &str, value: &str| values.push(Declaration::new(name, value, at));
             if matches!(key, "grid-row" | "grid-column") {
-                let axis = if key == "grid-row" { "row" } else { "col" };
                 let (start, end) = val
                     .split_once('/')
                     .map_or((val, None), |(a, b)| (a.trim(), Some(b.trim())));
@@ -68,13 +70,10 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
                     .filter(|x| *x > 0 && (start - 1).checked_add(*x).is_some())
                     .ok_or_else(invalid)?,
                 };
-                let mut push = |name: &str, value: &str| {
-                    let mut d = Declaration::new(name, value, at);
-                    d.domain = Domain::Grid;
-                    values.push(d)
-                };
-                push(axis, &(start - 1).to_string());
-                push(&format!("{axis}span"), &span.to_string());
+                let mut d = Declaration::new(key, val, at);
+                d.domain = Domain::Grid;
+                d.value = Measure::GridPlacement { start, span };
+                values.push(d);
                 continue;
             }
             let parts = val.split_whitespace().collect::<Vec<_>>();
@@ -93,6 +92,7 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
             }
         }
         rules.push(StyleRule {
+            byte: offset(rest),
             class: class.to_owned(),
             values,
         });

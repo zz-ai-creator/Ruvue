@@ -1,0 +1,11 @@
+[
+  {"assertVisible":"Display name"},
+  {"click":"Display name"},
+  {"key":"!"},
+  {"assertVisible":"Alex!"},
+  {"click":"Autosave"},
+  {"advanceMs":200},
+  {"assertVisible":"Alex!   /   Autosave on"},
+  {"click":"Reset profile"},
+  {"assertVisible":"Alex   /   Manual save"}
+]
