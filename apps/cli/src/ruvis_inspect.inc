@@ -16,6 +16,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::MenuItemRadio(x) => ("MenuItemRadio", Some(*x)),
         Role::Alert => ("Alert", None),
         Role::Tooltip => ("Tooltip", None),
+        Role::Dialog => ("Dialog", None),
         Role::Separator => ("Separator", None),
         Role::Tab(_)|Role::TabUnspecified=>("Tab",None),
         Role::TabList=>("TabList",None),
@@ -138,7 +139,7 @@ impl Preview {
         }
         // Keep the container's geometry and role, but inspect the actual glyph
         // style only when one visible descendant renders the requested text.
-        if matches!(self.scene.semantics(h), Some((_, Role::Label | Role::Separator | Role::Alert))) {
+        if matches!(self.scene.semantics(h), Some((_, Role::Label | Role::Separator | Role::Alert | Role::Heading(_) | Role::Tooltip))) {
             let mut leaves = self.live.mounted.values().filter_map(|m| {
                 if self.text(m.handle) != Some(label)
                     || self.scene.accessibility_hidden(m.handle)
@@ -203,6 +204,7 @@ impl Preview {
             semantics["describedBy"] = json!(s.described_by);
         }
         semantics["current"] = json!(preview_current(self.scene.aria_current(h)));
+        semantics["ariaModal"] = json!(self.scene.aria_modal(h));
         semantics["ariaPressed"] = json!(self.scene.aria_pressed(h));
         semantics["expanded"] = json!(self.scene.expanded(h));
         if let Some(vertical) = self.scene.orientation_vertical(h) {
@@ -282,6 +284,8 @@ impl Preview {
         }
         .filter(|s| !s.is_empty())
         .ok_or("Expected a nonempty target label")?;
+        // An aria-labelledby target may have the same name as its dialog.
+        let role = role.or_else(|| arg.get("role").and_then(Json::as_str));
         let info = self.inspect_element(label, role)?;
         let actual = &info[section];
         match op {
@@ -309,7 +313,7 @@ impl Preview {
         };
         let mut tested = false;
         for (field, expected) in arg.as_object().ok_or("Expected an assertion object")? {
-            if field == "label" || (op == "assertBounds" && field == "tolerance") {
+            if field == "label" || (field == "role" && role.is_some() && op != "assertSemantics") || (op == "assertBounds" && field == "tolerance") {
                 continue;
             }
             if op == "assertValue" && field != "value" {

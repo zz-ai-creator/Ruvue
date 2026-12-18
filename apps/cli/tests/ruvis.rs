@@ -344,6 +344,7 @@ fn web_keyboard_and_pointer_routes() {
             ("TabFocus.ruvue", "tab-focus.json"),
             ("AutoPopover.ruvue", "auto-popover.json"),
             ("Hint.ruvue","hint.json"),
+            ("Modal.ruvue", "modal.json"),
             ("PointerGroup.ruvue", "pointer-group.json"),
             ("Edges.ruvue", "edges.json"),
             ("Breadcrumb.ruvue", "breadcrumb.json"),

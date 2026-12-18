@@ -290,7 +290,8 @@ pub(super) struct Graph {
     pub(super) handlers: Map<(usize, String)>,
     composed: Map<Vec<(usize, String)>>,
     pub generations: BTreeMap<usize, String>,
-    pub sites: Vec<String>,
+    pub sites: Vec<Value>,
+    factories: BTreeMap<String, usize>,
     pending: BTreeMap<usize, (Value, String)>,
     pub timers: bool,
     pub lists: Map<String>,
@@ -432,12 +433,31 @@ impl Graph {
             let (mut spec, setup) = self.pending.remove(&id).expect("projected component");
             spec["provider"] = json!(provider);
             spec["conditions"] = json!(next.conditions);
-            self.sites.push(format!("{{...{spec},{setup}}}"));
+            // Share code, never the cells or context created by a setup call.
+            let next_factory = self.factories.len();
+            spec["factory"] = json!(*self.factories.entry(setup).or_insert(next_factory));
+            self.sites.push(spec);
             provider = Some((id, next.list.is_some()));
         }
         for child in &mut n.children {
             self.place(child, &next, provider);
         }
+    }
+    pub fn bootstrap(&self) -> String {
+        let mut factories = vec![""; self.factories.len()];
+        for (source, index) in &self.factories {
+            factories[*index] = source;
+        }
+        let code = factories
+            .iter()
+            .map(|s| format!("({{{s}}}).setup"))
+            .collect::<Vec<_>>()
+            .join(",\n");
+        let data = serde_json::to_string(&self.sites).expect("component metadata");
+        let data = json!(data);
+        format!(
+            "function __componentSites(__clock){{const factories=[{code}];const sites=JSON.parse({data});for(const site of sites)site.setup=factories[site.factory];return sites;}}\n"
+        )
     }
     fn outputs(&self, n: &mut UiNode, scope: &Scope) {
         if let Some(Content::Interpolation(v)) = &mut n.content

@@ -74,6 +74,9 @@ struct Link {
     label_for: Option<(bool, String)>,
     aria_current: Option<(bool, String)>,
     aria_pressed: Option<(bool, String)>,
+    aria_modal: Option<(bool, String)>,
+    dismiss_clear: bool,
+    viewport_modal: bool,
     expanded: Option<(bool, String)>,
     controls: Option<(bool, String)>,
     aria_disabled: Option<(bool, String)>,
@@ -598,7 +601,7 @@ impl Pass<'_> {
             let invalid = || {
                 error(
                     n.byte,
-                    "dialog requires v-model, width and height in px. Anchored popovers also accept auto dimensions, 100% width and bound height".into(),
+                    "dialog requires v-model, width and height in px or both set to 100%. Anchored popovers also accept auto dimensions, 100% width and bound height".into(),
                 )
             };
             let get = |key: &str| {
@@ -681,8 +684,13 @@ impl Pass<'_> {
                     link.popup_placement = Some((dynamic, a.value.clone()));
                 }
             }
+            link.viewport_modal = !anchored && get("width")? == "100%" && get("height")? == "100%";
+            link.popup_autofocus |= link.viewport_modal;
             link.popup_auto_width = anchored && get("width")? == "auto";
-            let width = if link.popup_auto_width || anchored && get("width")? == "100%" {
+            let width = if link.viewport_modal
+                || link.popup_auto_width
+                || anchored && get("width")? == "100%"
+            {
                 0
             } else {
                 px("width")?
@@ -713,7 +721,7 @@ impl Pass<'_> {
                 }
                 link.popup_height = Some((true, a.value.clone()));
                 0
-            } else if anchored && get("height")? == "auto" {
+            } else if link.viewport_modal || anchored && get("height")? == "auto" {
                 0
             } else {
                 px("height")?
@@ -1034,6 +1042,7 @@ impl Pass<'_> {
                                 | "img"
                                 | "alert"
                                 | "tooltip"
+                                | "dialog"
                                 | "separator"
                         ) =>
                 {
@@ -1048,6 +1057,9 @@ impl Pass<'_> {
                 Role::Binding if a.name == "$radio" && n.source_tag == "input" => {
                     link.radio_group = Some(binding(&a.value, a.byte)?);
                 }
+                Role::Literal if a.name == "dismiss-focus" && a.value == "clear" => {
+                    link.dismiss_clear = true;
+                }
                 Role::Literal | Role::Binding if a.name == "aria-haspopup" => {
                     if a.role != Role::Literal || a.value != "menu" {
                         return Err(error(a.byte, "Expected aria-haspopup=\"menu\"".into()));
@@ -1060,6 +1072,7 @@ impl Pass<'_> {
                         "aria-expanded"
                             | "aria-current"
                             | "aria-pressed"
+                            | "aria-modal"
                             | "aria-disabled"
                             | "aria-selected"
                             | "aria-checked"
@@ -1142,6 +1155,7 @@ impl Pass<'_> {
                     let target = match a.name.as_str() {
                         "aria-current" => &mut link.aria_current,
                         "aria-pressed" => &mut link.aria_pressed,
+                        "aria-modal" => &mut link.aria_modal,
                         "aria-expanded" => &mut link.expanded,
                         "aria-disabled" => &mut link.aria_disabled,
                         "aria-selected" => &mut link.selected,
@@ -1383,7 +1397,7 @@ impl Pass<'_> {
                     "An image needs aria-label, aria-labelledby or aria-hidden".into(),
                 ));
             }
-        } else if matches!(role, Some("navigation" | "list" | "listitem")) {
+        } else if matches!(role, Some("navigation" | "list" | "listitem" | "dialog")) {
             if n.source_tag != "div"
                 || link.click.is_some()
                 || !link.keys.is_empty()
@@ -1495,6 +1509,15 @@ impl Pass<'_> {
             return Err(error(
                 n.byte,
                 "aria-current requires a semantic target".into(),
+            ));
+        }
+        if link.aria_modal.is_some() && role != Some("dialog") {
+            return Err(error(n.byte, "aria-modal requires role=dialog".into()));
+        }
+        if link.dismiss_clear && (role != Some("group") || link.click.is_none()) {
+            return Err(error(
+                n.byte,
+                "dismiss-focus requires a pointer-only group".into(),
             ));
         }
         if link.aria_pressed.is_some() && role != Some("button") {
@@ -1771,6 +1794,7 @@ fn compile_module(
             ("for", &link.label_for, ValueType::String),
             ("aria-current", &link.aria_current, ValueType::String),
             ("aria-pressed", &link.aria_pressed, ValueType::Bool),
+            ("aria-modal", &link.aria_modal, ValueType::Bool),
             ("aria-expanded", &link.expanded, ValueType::Bool),
             ("aria-controls", &link.controls, ValueType::String),
             ("aria-disabled", &link.aria_disabled, ValueType::Bool),
@@ -2056,9 +2080,9 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_current, link.aria_pressed, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
+            link.aria_current, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
@@ -2424,8 +2448,7 @@ fn script_module(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let arrays: Vec<_> = lists.into_iter().collect();
-    let sites = graph.sites.join(",\n");
-    let mut bootstrap = format!("function __componentSites(__clock){{return [{sites}]}}\n");
+    let mut bootstrap = graph.bootstrap();
     let mut init = String::from("const __clock=null;");
     if graph.timers {
         bootstrap.push_str(include_str!("timers.js"));

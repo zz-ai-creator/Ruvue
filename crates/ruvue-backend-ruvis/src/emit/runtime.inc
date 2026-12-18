@@ -195,6 +195,7 @@ struct Semantics {
     description: Option<String>,
     aria_current: Option<String>,
     aria_pressed: Option<bool>,
+    aria_modal: Option<bool>,
     expanded: Option<bool>,
     controls: Option<String>,
     focusable_disabled: bool,
@@ -297,6 +298,9 @@ struct Template {
     image: Option<ImageSpec>,
     aria_current: Option<(bool, &'static str)>,
     aria_pressed: Option<(bool, &'static str)>,
+    aria_modal: Option<(bool, &'static str)>,
+    viewport_modal: bool,
+    dismiss_clear: bool,
     expanded: Option<(bool, &'static str)>,
     controls: Option<(bool, &'static str)>,
     aria_disabled: Option<(bool, &'static str)>,
@@ -831,6 +835,7 @@ impl Live {
                             },
                             description: None,
                             aria_current: t.aria_current.map(resolve).transpose()?.filter(|v| !v.is_empty()),
+                            aria_modal: t.aria_modal.map(|v| boolean(Some(v))).transpose()?,
                             aria_pressed: t.aria_pressed.map(|v| boolean(Some(v))).transpose()?,
                             expanded: t.expanded.map(|v| boolean(Some(v))).transpose()?,
                             controls,
@@ -1019,7 +1024,7 @@ impl Live {
                 continue;
             }
             if let Some((_, _, _, anchored)) = self.specs[d.key.0].popup {
-                if self.popup_ancestor(d.key.0) != top || (top.is_some() && !anchored) {
+                if self.popup_ancestor(d.key.0) != top || (top.is_some() && !anchored && !self.specs[d.key.0].viewport_modal) {
                     return Err("Active popovers must form one nested chain".into());
                 }
                 top = Some(d.key.0);
@@ -1409,6 +1414,8 @@ impl Live {
                             side,
                         )
                     }
+                } else if t.viewport_modal {
+                    scene.modal_layer(scene.focused().unwrap_or(scene.root()), visual)
                 } else {
                     scene.popup(scene.focused().unwrap_or(scene.root()), w as f32, h as f32, visual)
                 }
@@ -1613,7 +1620,7 @@ impl Live {
                         h,
                         d.label
                             .clone()
-                            .unwrap_or_else(|| if matches!(t.role,Some("navigation"|"list"|"listitem"|"group")) {
+                            .unwrap_or_else(|| if matches!(t.role,Some("navigation"|"list"|"listitem"|"group"|"dialog")) {
                                 String::new()
                             } else { format!("{} {}", event, d.key.1) }),
                         match t.role {
@@ -1628,6 +1635,7 @@ impl Live {
                             Some("list") => Role::List,
                             Some("listitem") => Role::ListItem,
                             Some("group") => Role::Group,
+                            Some("dialog") => Role::Dialog,
                             // @document_roles
                             Some("alert") => Role::Alert,
                             Some("tooltip") => Role::Tooltip,
@@ -1648,6 +1656,10 @@ impl Live {
                 if t.role == Some("group") && t.event.is_some() {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
+                    if t.dismiss_clear {
+                        scene.set_modal_backdrop(h, true)
+                            .map_err(|e| format!("Modal backdrop: {e:?}"))?;
+                    }
                 }
             }
             if t.editor.is_some() || t.switch.is_some() || (t.event.is_some() && t.role != Some("group")) || matches!(t.role, Some("button" | "link")) {
@@ -1674,6 +1686,10 @@ impl Live {
                     _ => return Err("Invalid aria-current token".into()),
                 };
                 scene.set_aria_current(h, current).map_err(|e| format!("Current state: {e:?}"))?;
+            }
+            if t.aria_modal.is_some() {
+                scene.set_aria_modal(h, d.semantics.aria_modal)
+                    .map_err(|e| format!("Dialog modality: {e:?}"))?;
             }
             if t.aria_pressed.is_some() {
                 scene.set_aria_pressed(h, d.semantics.aria_pressed)

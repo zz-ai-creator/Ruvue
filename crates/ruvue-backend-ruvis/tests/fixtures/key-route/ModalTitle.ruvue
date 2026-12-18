@@ -1,0 +1,9 @@
+<script setup lang="ts">
+const props = defineProps<{ titleId: string }>()
+</script>
+<template>
+  <h2 class="title" :id="titleId"><slot/></h2>
+</template>
+<style scoped>
+.title { font-size: 20px; font-weight: 600; margin: 0px; }
+</style>

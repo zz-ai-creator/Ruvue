@@ -21,7 +21,9 @@ fn anonymous(at: usize, conditional: bool, children: Vec<UiNode>) -> UiNode {
     }
 }
 fn phrasing(c: &UiNode) -> bool {
-    c.content.is_some() || matches!(c.tag.as_str(), "span" | "br")
+    c.content.is_some()
+        || matches!(c.tag.as_str(), "span" | "br")
+        || (c.tag == "text" && c.attributes.is_empty() && matches!(c.flow, Flow::Always))
 }
 
 pub(super) fn prepare(

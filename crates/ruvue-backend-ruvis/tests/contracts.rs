@@ -1651,8 +1651,17 @@ fn only_scalar_prop_expressions_reuse_keyed_projections() {
             .unwrap()
             .script
             .unwrap();
+        let (_, metadata) = js.split_once("const sites=JSON.parse(").unwrap();
+        let source = serde_json::Deserializer::from_str(metadata)
+            .into_iter::<String>()
+            .next()
+            .unwrap()
+            .unwrap();
+        let sites: Vec<serde_json::Value> = serde_json::from_str(&source).unwrap();
         assert_eq!(
-            js.contains(r#""propDependencies":{"caption":["label"]}"#),
+            sites
+                .iter()
+                .any(|site| site["propDependencies"] == serde_json::json!({"caption":["label"]})),
             pure,
             "{expr}"
         );

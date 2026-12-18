@@ -276,6 +276,9 @@ fn template(node: Data) -> Template {
             )
         }),
         aria_current: read_wire(&b["aria_current"]),
+        aria_modal: read_wire(&b["aria_modal"]),
+        viewport_modal: read_wire(&b["viewport_modal"]),
+        dismiss_clear: read_wire(&b["dismiss_clear"]),
         aria_pressed: read_wire(&b["aria_pressed"]),
         expanded: read_wire(&b["expanded"]),
         controls: read_wire(&b["controls"]),

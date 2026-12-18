@@ -329,6 +329,7 @@ impl Preview {
                 "describedBy":key.and_then(|(_,m)|m.semantics.described_by.as_deref()),
                 "invalid":v.invalid,"multiline":self.scene.editor(h).map(ui::Editor::is_multiline),"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}});
+            result["ariaModal"] = json!(self.scene.aria_modal(h));
             result["current"] = json!(preview_current(self.scene.aria_current(h)));
             if let Some(spin) = spin {
                 result["valueMin"]=json!(spin.min);

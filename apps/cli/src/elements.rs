@@ -27,7 +27,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "div" => (
-            "@layout @click @keydown @keyup disabled :disabled aria-label accessible-label role aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
+            "@layout @click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
             true,
             true,
             json!({
@@ -184,13 +184,13 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "dialog" => (
-            "v-model width height popover gap @close",
+            "v-model width height popover gap autofocus placement @close",
             false,
             true,
             json!({
                 "defaults":{},
                 "requiredAttributes":["v-model","width","height"],
-                "limitations":["Use a boolean model and pixel dimensions. An anchored popover also accepts 100% width."]
+                "limitations":["Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width."]
             }),
         ),
         "svg" => (

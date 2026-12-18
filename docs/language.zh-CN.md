@@ -130,6 +130,12 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 
 
+### 全窗口模态对话框
+
+使用 `<dialog v-model="opened" width="100%" height="100%">` 覆盖整个窗口，通过内部弹性布局将面板居中。面板使用 `role="dialog" aria-modal="true" aria-labelledby="title"`，标题可写为 `<h2 id="title">设置</h2>`。角色用于描述面板，外围模态层管理键盘导航。
+
+打开后首个可用后代获得焦点。Tab 和 Shift+Tab 在最上层循环，Escape 每次关闭一层并恢复原焦点。独立遮罩可使用 `<div role="group" dismiss-focus="clear" @click="hide"/>`，点击遮罩关闭最外层时清除焦点。关闭内层时焦点回到上一层。测试时可按角色区分同名目标，例如 `{"assertStyle":{"label":"设置","role":"Heading","fontSize":20}}`。
+
 ### 悬停提示
 
 把 `<dialog popover="hint" v-model="shown" width="auto" height="auto" gap="4px">` 放在触发器之后。默认位置为上方居中，省略间距时为零。用非交互的 `<div role="tooltip">` 包裹提示文字。提示可检测悬停，保持焦点并允许点击穿透。Escape 或另一提示替换当前提示时，先将模型写回 false，再调用 `@close`。每个场景同时只显示一个提示。

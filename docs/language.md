@@ -130,6 +130,12 @@ Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name f
 
 
 
+### Viewport dialogs
+
+Use `<dialog v-model="opened" width="100%" height="100%">` for a full-window modal layer. Center a panel with flex layout inside that layer. Give the panel `role="dialog" aria-modal="true" aria-labelledby="title"` and a heading such as `<h2 id="title">Settings</h2>`. The role describes the panel. The surrounding layer controls keyboard navigation.
+
+Opening moves focus to the first enabled descendant. Tab and Shift+Tab cycle inside the top layer. Escape closes one layer and restores its previous focus. A separate pointer-only backdrop can use `<div role="group" dismiss-focus="clear" @click="hide"/>` to clear focus when its click closes the outermost modal. Closing a nested layer returns focus to the previous layer. Use a role selector for same-name targets, for example `{"assertStyle":{"label":"Settings","role":"Heading","fontSize":20}}`.
+
 ### Hover hints
 
 Place `<dialog popover="hint" v-model="shown" width="auto" height="auto" gap="4px">` immediately after the trigger. It defaults to above-center with zero gap when omitted. Put the message inside a noninteractive `<div role="tooltip">`. The hint tracks hover without taking focus or blocking clicks. Escape or replacement sets its model to false before calling `@close`. Only one hint can be open per scene.

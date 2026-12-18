@@ -210,12 +210,16 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists, publis
     }
     // Pre-resolve outputs once. Only pure scalar projections over immutable
     // defaults, literals and row fields can reuse the prior keyed projection.
+    const scriptRows = [];
     for (const site of sites) {
         const deps = site.propDependencies;
         const local = deps && Object.values(site.args).every(arg => !arg.path || arg.path.startsWith("."));
         site.independent = local && !site.parent && !site.provider && !site.conditions.length
             && !site.reference && !site.ownsRefs;
         site.outputs = Object.entries(site.fields).map(([field, path]) => {
+            if (site.list && path.startsWith(".") && site.types[field].endsWith("[]")) {
+                scriptRows.push([site.list, path.slice(1)]);
+            }
             const sources = local && (Object.prototype.hasOwnProperty.call(deps, field) ? deps[field] : [field])
                 .map(name => site.args[name]?.path?.slice(1)).filter(Boolean);
             return {field, path: site.list ? path.slice(1) : path, sources};
@@ -271,9 +275,6 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists, publis
             else publish(path, value);
         }
     }
-    const scriptRows = sites.flatMap(site => Object.entries(site.fields)
-        .filter(([field,path]) => site.list && path.startsWith(".") && site.types[field].endsWith("[]"))
-        .map(([,path]) => [site.list, path.slice(1)]));
     const tracked = sites.some(site => site.reference);
     const refresh = __derivations.slice();
     const sync = () => {
