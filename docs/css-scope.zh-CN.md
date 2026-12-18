@@ -46,7 +46,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 ## P1 · 绘制、文本与交互
 
 - `outline: auto` 保留原生键盘焦点环。提供可见的 `:focus-visible` 替代样式后可用 `outline: none`。已获键盘焦点的控件在同目标按压时保留焦点样式。
-- 内描边使用 `outline: 2px solid var(--focusStroke); outline-offset: -2px`，负偏移量的绝对值必须与宽度相等。描边向内绘制，不改变盒子尺寸或标签位置。
+- 内描边使用 `outline: 2px solid var(--focusStroke); outline-offset: -2px`，负偏移量的绝对值必须与宽度相等。描边向内绘制，不改变盒子尺寸或标签位置。 实线外描边可省略偏移或指定 `outline-offset: 0px`，不改变布局和命中范围。
 - 使用 `.field::placeholder { color: var(--hint); }` 单独设置输入提示的颜色。伪元素前可带状态，如 `.field:disabled::placeholder`。目前只支持 color。
 - 单行 input 使用 CSS 字体、字重、颜色、行高、方向、边框和布局内边距。未指定内边距时为零。参见[同源 CSS 对照](css-parity.zh-CN.md)。
 

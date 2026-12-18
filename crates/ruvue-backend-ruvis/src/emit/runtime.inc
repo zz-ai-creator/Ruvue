@@ -337,6 +337,7 @@ struct Template {
     editor_inks: &'static [ui::Ink],
     outlines: &'static [bool],
     inset_outlines: &'static [Option<(f32, ui::Ink)>],
+    outer_outlines: &'static [Option<(f32, ui::Ink)>],
     inset_shadows: &'static [&'static [(f32, ui::Ink)]],
     important: &'static [&'static [&'static str]],
     local_colors: &'static [bool],

@@ -244,6 +244,11 @@ fn template(node: Data) -> Template {
                 .as_array()
                 .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
         })),
+        outer_outlines: table(variants.clone().map(|v| {
+            v["outer_outline"]
+                .as_array()
+                .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
+        })),
         inset_shadows: table(variants.clone().map(|v| {
             table(items(&v["inset_shadows"]).map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap())))
         })),

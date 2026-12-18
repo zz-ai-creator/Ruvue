@@ -46,7 +46,7 @@ The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) uses Ruvis `n
 ## P1 · Paint, text and interaction
 
 - `outline: auto` retains the native keyboard focus ring. Supply a visible `:focus-visible` alternative when using `outline: none`. Pressing the same keyboard-focused target preserves focus styling.
-- Use `outline: 2px solid var(--focusStroke); outline-offset: -2px` for an inset focus stroke. Match the negative offset to the width. This draws inward without resizing the box or moving the label.
+- Use `outline: 2px solid var(--focusStroke); outline-offset: -2px` for an inset focus stroke. Match the negative offset to the width. This draws inward without resizing the box or moving the label. Omit the offset or use `outline-offset: 0px` for an outer solid stroke. Layout and hit testing stay unchanged.
 - Use `.field::placeholder { color: var(--hint); }` to style an input hint independently. A state such as `.field:disabled::placeholder` may precede the pseudo-element. Only color is supported.
 - Single-line input uses CSS font family, size, weight, color, line height, direction, border and resolved layout padding. Unspecified padding is zero. See [CSS comparison](css-parity.md).
 

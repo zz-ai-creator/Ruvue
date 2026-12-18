@@ -1817,6 +1817,14 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
                 out.push_str("None,");
             }
         }
+        out.push_str("],outer_outlines:&[");
+        for style in node.live_styles.iter() {
+            if let Some((width, color)) = &style.outer_outline {
+                write!(out, "Some(({width:?},{color})),").unwrap();
+            } else {
+                out.push_str("None,");
+            }
+        }
         out.push_str("],inset_shadows:&[");
         for style in node.live_styles.iter() {
             out.push_str("&[");
@@ -2116,7 +2124,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
         .nodes
         .iter()
         .flat_map(|node| node.live_styles.iter())
-        .any(|style| style.inset_outline.is_some());
+        .any(|style| style.inset_outline.is_some() || style.outer_outline.is_some());
     let mut out = include_str!("runtime.inc").replace(
         "// @apply_inset_outline",
         if shared || inset {
@@ -2129,6 +2137,15 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
                 scene
                     .set_inset_outline(h, t.inset_outlines[variant])
                     .map_err(|e| format!("Inset outline: {e:?}"))?;
+            }
+            if t.outer_outlines[variant].is_some()
+                || prev
+                    .as_ref()
+                    .is_some_and(|m| t.outer_outlines[m.variant].is_some())
+            {
+                scene
+                    .set_outer_outline(h, t.outer_outlines[variant])
+                    .map_err(|e| format!("Outer outline: {e:?}"))?;
             }
 "#
         } else {

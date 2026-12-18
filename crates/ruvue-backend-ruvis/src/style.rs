@@ -25,6 +25,7 @@ pub(crate) struct Style {
     pub(crate) transition: u32,
     pub(crate) hide_outline: bool,
     pub(crate) inset_outline: Option<(f32, String)>,
+    pub(crate) outer_outline: Option<(f32, String)>,
     pub(crate) inset_shadows: Vec<(f32, String)>,
     outline_offset: Option<f32>,
     radii: [f32; 4],
@@ -904,12 +905,17 @@ impl Style {
             }
         }
         if let Some((width, _)) = &style.inset_outline
+            && style.outline_offset.unwrap_or_default() != 0.0
             && style.outline_offset != Some(-width)
         {
             return Err((
                 node.byte,
-                "A solid outline requires outline-offset equal to its negative width".into(),
+                "A solid outline requires outline-offset equal to zero or its negative width"
+                    .into(),
             ));
+        }
+        if style.outline_offset.unwrap_or_default() == 0.0 {
+            style.outer_outline = style.inset_outline.take();
         }
         // A flex leaf would avoid the entire float. Let Taffy share the parent
         // block context and leave explicit formatting contexts untouched.
@@ -954,7 +960,10 @@ impl Style {
         let value = match key {
             "direction" => direction(v)?,
             "outline-offset" if panel => {
-                self.outline_offset = Some(-px(v.strip_prefix('-')?)?);
+                self.outline_offset = Some(match v {
+                    "0" | "0px" => 0.0,
+                    _ => -px(v.strip_prefix('-')?)?,
+                });
                 return Some(());
             }
             "outline" if panel => {
@@ -1647,6 +1656,7 @@ impl Style {
             || self.effects.overlay.is_some()
             || self.alpha.is_some()
             || self.inset_outline.is_some()
+            || self.outer_outline.is_some()
             || !self.inset_shadows.is_empty()
             || self.border.is_some()
             || self.has_side_colors()
@@ -1693,6 +1703,7 @@ impl Style {
             || self.visible_overflow.contains(&true)
             || self.scroll.iter().any(|v| *v)
             || self.inset_outline.is_some()
+            || self.outer_outline.is_some()
             || !self.inset_shadows.is_empty()
             || self.border.is_some()
             || self.has_side_colors()

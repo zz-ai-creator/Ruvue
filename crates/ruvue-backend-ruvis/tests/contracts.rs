@@ -1265,7 +1265,16 @@ fn inset_outline_requires_matching_offset_and_preserves_layout() {
     let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
     assert!(code.contains("Some((2.0,ui::Ink::Rgb(16777215)))"));
     assert!(code.contains("Some((2.0,ui::Ink::Rgb(0)))"));
-    for bad in [src.replace("-2px", "-1px"), src.replace("solid", "double")] {
+    for offset in ["", "outline-offset: 0px;", "outline-offset: 0;"] {
+        project.write("App.ruvue", &src.replace("outline-offset: -2px;", offset));
+        let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
+        assert!(code.contains("outer_outlines:&[None,Some((2.0,"));
+    }
+    for bad in [
+        src.replace("-2px", "1px"),
+        src.replace("-2px", "-1px"),
+        src.replace("solid", "double"),
+    ] {
         project.write("App.ruvue", &bad);
         assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
     }
