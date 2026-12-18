@@ -1,0 +1,9 @@
+<script setup>
+const value = ref("")
+</script>
+<template>
+  <window width="240px" height="160px">
+    <label>Summary</label>
+    <textarea aria-label="Summary" v-model="value"/>
+  </window>
+</template>

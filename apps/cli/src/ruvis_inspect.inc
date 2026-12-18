@@ -33,15 +33,15 @@ impl Preview {
         self.live.mounted.values().find(|m|m.handle==h)?.semantics.controls.as_deref()
     }
 
-    fn inspect_target(&self, label: &str) -> Check<Handle> {
+    fn inspect_target(&self, label: &str, role: Option<&str>) -> Check<Handle> {
         // Hidden decorations remain inspectable when no exposed target matches.
         for hidden in [false, true] {
-            if let Some(h) = self.inspect_in(label, hidden)? { return Ok(h); }
+            if let Some(h) = self.inspect_in(label, role, hidden)? { return Ok(h); }
         }
         Err(format!("No visible element labelled {label}"))
     }
 
-    fn inspect_in(&self, label: &str, hidden: bool) -> Check<Option<Handle>> {
+    fn inspect_in(&self, label: &str, role: Option<&str>, hidden: bool) -> Check<Option<Handle>> {
         // A labelled container often contains text with the same spelling.
         // Prefer explicit labels over a match on displayed content.
         let mut candidates = self.live.mounted.values().filter_map(|m| {
@@ -52,6 +52,10 @@ impl Preview {
                     .semantics(h)
                     .is_some_and(|(name, _)| name == label);
             if !labelled || self.scene.accessibility_hidden(h) != hidden { return None; }
+            if let Some(expected) = role {
+                let (_, actual) = self.scene.semantics(h)?;
+                return (preview_role(&actual).0 == expected && self.scene.bounds(h).ok().flatten().is_some()).then_some(h);
+            }
             // A caption nested in its own named control is not a second target.
             if m.semantics.label_for.is_none()
                 && matches!(self.scene.semantics(h), Some((_, Role::Label))) {
@@ -81,15 +85,15 @@ impl Preview {
         });
         let target = candidates
             .next()
-            .or_else(|| self.find_in(label, hidden));
+            .or_else(|| if role.is_none() { self.find_in(label, hidden) } else { None });
         if candidates.next().is_some() {
             return Err(format!("Ambiguous visible label {label}"));
         }
         Ok(target)
     }
 
-    fn inspect_element(&self, label: &str) -> Check<Json> {
-        let h = self.inspect_target(label)?;
+    fn inspect_element(&self, label: &str, role: Option<&str>) -> Check<Json> {
+        let h = self.inspect_target(label, role)?;
         let [x, y, right, bottom] = self
             .scene
             .bounds(h)
@@ -241,13 +245,19 @@ impl Preview {
             "assertSelection" => "selection",
             _ => return Ok(None),
         };
+        let role = if matches!(op, "inspect" | "assertFocused") && arg.is_object() {
+            if arg.as_object().unwrap().len() != 2 {
+                return Err("Expected a selector with label and role".into());
+            }
+            Some(arg["role"].as_str().filter(|s| !s.is_empty()).ok_or("Expected a nonempty target role")?)
+        } else { None };
         let label = match op {
-            "inspect" | "assertFocused" => arg.as_str(),
+            "inspect" | "assertFocused" if role.is_none() => arg.as_str(),
             _ => arg["label"].as_str(),
         }
         .filter(|s| !s.is_empty())
         .ok_or("Expected a nonempty target label")?;
-        let info = self.inspect_element(label)?;
+        let info = self.inspect_element(label, role)?;
         let actual = &info[section];
         match op {
             "inspect" => return Ok(Some(info)),

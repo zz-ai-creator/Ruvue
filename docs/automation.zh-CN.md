@@ -35,7 +35,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Automation.ruvue --backend ruvis 
 
 ## 观察与断言
 
-- inspect 通过唯一标签查询 bounds、style、semantics、selection 和 text。优先使用显式控件名称。assertFocused 接受名称或 null。assertVisible、assertHidden、assertDisabled 使用标签。
+- inspect 通过唯一标签查询 bounds、style、semantics、selection 和 text。优先使用显式控件名称。assertFocused 接受名称或 null。标签与控件同名时，inspect 和 assertFocused 均可用 `{"label":"Summary","role":"TextInput"}` 限定角色。角色取 semantics.role 的精确值，同名同角色仍报歧义。assertVisible、assertHidden、assertDisabled 使用标签。
 - 使用 label 搭配预期字段。assertBounds 支持 x、y、width、height 和可选逻辑容差 tolerance。assertStyle 支持 width、height、background、color、fontSize、fontWeight、borderRadius。assertSemantics 支持 name、role、focused、focusVisible、disabled、hover、pressed、checked、expanded、hasPopup、controls、selected、value、valueMin、valueMax、valueNow。assertValue 使用 value。assertSelection 支持 text、caret、composing、display。仅提供适用字段。几何默认容差为 0.51 物理像素。样式反映布局和绘制属性，最终合成像素需另行验证。
 - assertSemantics 可检查 readOnly、placeholder 和 invalid，assertStyle 可检查 placeholderColor。参见[输入框场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/fields.json)。
 - 用 `tree` 或 `assertSemantics` 检查字段关联。`elementId` 对应模板的 `id`，`tree.id` 的数值标识已挂载的实例。标签的 `labelFor` 对应声明的 `for`。`labelledBy` 和 `describedBy` 分别列出 `aria-labelledby` 和 `aria-describedby` 中已挂载的 ID，按引用顺序去重，以空格分隔。列表为空时返回 `null`。引用目标的文本发生变化或目标卸载时，渲染器重新计算 `description`。无描述时返回 `null`。

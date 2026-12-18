@@ -1,0 +1,6 @@
+[
+  {"key":"Tab"},
+  {"assertFocused":{"label":"Summary","role":"TextInput"}},
+  {"inspect":{"label":"Summary","role":"Label"}},
+  {"inspect":{"label":"Summary","role":"TextInput"}}
+]
