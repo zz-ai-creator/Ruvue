@@ -1459,6 +1459,10 @@ impl Live {
                 scene
                     .set_editor_layout_padding(h, true)
                     .map_err(|e| format!("Editor padding: {e:?}"))?;
+                if t.multiline {
+                    scene.set_editor_subpixel(h, true)
+                        .map_err(|e| format!("Editor subpixel rendering: {e:?}"))?;
+                }
                 let ink = t.editor_ink(variant, &d.inline);
                 scene
                     .set_editor_color(h, ink)
