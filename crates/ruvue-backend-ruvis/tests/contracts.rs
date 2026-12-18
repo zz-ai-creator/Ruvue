@@ -1804,3 +1804,44 @@ fn layer_order_can_precede_an_import_and_each_import_keeps_its_layer() {
     assert!(code.contains("size.width = length(61.0)"));
     assert!(code.contains("size.height = length(42.0)"));
 }
+
+#[test]
+fn ancestor_paths_only_expand_in_branches_that_can_consume_them() {
+    let p = Project::new("selector-branches");
+    p.write("App.ruvue",r#"<script setup>
+const enabled = ref(false)
+</script>
+<template><window>
+<div :class="{ a: enabled, b: enabled, c: enabled, d: enabled, e: enabled, f: enabled }">
+    <div :class="{ g: enabled, h: enabled, i: enabled, j: enabled, k: enabled, l: enabled, m: enabled, n: enabled }"/>
+    <div><div :class="{ target: enabled }"/></div>
+</div>
+</window></template>
+<style scoped>
+.a .target { width: 11px }
+.b .target { height: 12px }
+.c .target { margin: 1px }
+.d .target { padding: 2px }
+.e .target { background: #abcdef }
+.f :deep(.target) { border-radius: 2px }
+.g,.h,.i,.j,.k,.l,.m,.n { width: 20px }
+</style>"#);
+    let program =
+        ruvue_backend_ruvis::compile_development(&p.0.join("App.ruvue"), false, None).unwrap();
+    let ir = program
+        .development_ir("quickjs", "software", "embed")
+        .unwrap();
+    let nodes = &ir["nodes"];
+    assert_eq!(nodes[2]["lookup"].as_array().unwrap().len(), 256);
+    assert_eq!(nodes[3]["lookup"].as_array().unwrap().len(), 64);
+    assert_eq!(nodes[4]["lookup"].as_array().unwrap().len(), 128);
+    // Selector paths remain on compiler variants, but the visual dictionary
+    // must contain all 64 distinct outputs of the dynamic target.
+    let distinct = nodes[4]["styles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|id| id.as_u64().unwrap())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(distinct.len(), 64);
+}

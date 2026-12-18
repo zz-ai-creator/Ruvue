@@ -247,6 +247,37 @@ fn path_key(rule: &StyleRule, prefix: &str) -> String {
     format!("{:?}/{:?}:{prefix}", rule.scope, rule.local_prefix)
 }
 
+// A selector prefix can only affect this branch if its next compound
+// can occur here. Include every dynamic class candidate, even when inactive.
+fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
+    let name = selector(compound).0;
+    (scope.is_none_or(|id| node.scopes.contains(&id))
+        && name.split('.').all(|atom| {
+            matches_atom(node, atom, |class| {
+                node.attributes.iter().any(|a| match a.role {
+                    Role::Literal if a.name == "class" => {
+                        a.value.split_whitespace().any(|s| s == class)
+                    }
+                    Role::Class => a
+                        .value
+                        .trim()
+                        .trim_start_matches('{')
+                        .split(',')
+                        .any(|pair| {
+                            pair.split_once(':')
+                                .is_some_and(|(key, _)| key.trim() == class)
+                        }),
+                    _ => false,
+                })
+            })
+        }))
+        || node
+            .children
+            .iter()
+            .chain(&node.inline_children)
+            .any(|child| can_continue(child, compound, scope))
+}
+
 // A parent's paint and selectors that cannot continue anywhere in this
 // subtree have no effect on the child's inherited style. Keep the original
 // variant index as the representative so the runtime needs only one lookup.
@@ -257,8 +288,18 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
     let mut paths = std::collections::BTreeSet::new();
     if parents.iter().any(|s| !s.paths.is_empty()) {
         for rule in rules {
-            for (pos, _) in rule.class.match_indices(' ') {
-                paths.insert(path_key(rule, &rule.class[..pos]));
+            for (i, (pos, _)) in rule.class.match_indices(' ').enumerate() {
+                let key = path_key(rule, &rule.class[..pos]);
+                if paths.contains(&key) || !parents.iter().any(|s| s.paths.contains(&key)) {
+                    continue;
+                }
+                let next = rule.class[pos + 1..].split(' ').next().unwrap_or_default();
+                let scope = rule
+                    .scope
+                    .filter(|_| rule.local_prefix.is_none_or(|n| i + 1 < n));
+                if can_continue(node, next, scope) {
+                    paths.insert(key);
+                }
             }
         }
     }
