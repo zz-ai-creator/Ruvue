@@ -1,0 +1,7 @@
+[
+  {"pointerDown":[2,2]}, {"pointerUp":[2,2]}, {"assertVisible":"Hits 0"},
+  {"clickAt":[40,40]}, {"assertVisible":"Hits 1"},
+  {"click":"Toggle"}, {"clickAt":[2,2]}, {"assertVisible":"Hits 2"},
+  {"click":"Toggle"}, {"pointerDown":[2,2]}, {"pointerUp":[2,2]},
+  {"assertVisible":"Hits 2"}
+]

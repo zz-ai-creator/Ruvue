@@ -1,0 +1,20 @@
+<script setup>
+const clipped = ref(true)
+const hits = ref(0)
+function toggle() { clipped.value = !clipped.value }
+function hit() { hits.value++ }
+</script>
+<template>
+  <window width="200px" height="180px">
+    <div class="frame" :class="{ clipped: clipped }">
+      <div class="tile" @click="hit" aria-label="Tile"/>
+    </div>
+    <button @click="toggle">Toggle</button>
+    <text>Hits {{ hits }}</text>
+  </window>
+</template>
+<style scoped>
+.frame { width: 80px; height: 80px; border-radius: 32px; overflow: visible; }
+.clipped { overflow: hidden; }
+.tile { width: 80px; height: 80px; background: #123456; }
+</style>

@@ -1117,6 +1117,8 @@ impl Live {
             if let (Some(text), Visual::Text(value, ..)) = (&d.text, &mut visual) {
                 value.clone_from(text);
             }
+            let clip_children = layout.overflow.x != ui::taffy::Overflow::Visible
+                && layout.overflow.y != ui::taffy::Overflow::Visible;
             let width = layout.size.width;
             let height = layout.size.height;
             let fx = (t.effects)(variant);
@@ -1359,7 +1361,7 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            extras.push((h, extra, d.disabled));
+            extras.push((h, extra, d.disabled, clip_children));
             if !d.sections.is_empty() {
                 styled_text.push((h, d.sections.clone(), t.run_styles[variant]));
             }
@@ -1547,12 +1549,14 @@ impl Live {
         if !changes.is_empty() {
             scene.apply(changes).map_err(|e| format!("{e:?}"))?
         }
-        for (h, extra, disabled) in extras {
+        for (h, extra, disabled, clip_children) in extras {
             let err = |e| format!("Native style error: {e:?}");
             scene.set_disabled(h, disabled).map_err(err)?;
             match extra {
                 Extras::Panel(dec, scroll, _visible, _colors, _layers) => {
+                    let rounded = dec.radii.iter().any(|radius| *radius > 0.);
                     scene.set_decoration(h, dec).map_err(err)?;
+                    scene.set_clip_children(h, clip_children && rounded).map_err(err)?;
                     // @apply_box_shadows
                     // @apply_border_colors
                     // @apply_overflow_visible

@@ -333,6 +333,7 @@ fn web_keyboard_and_pointer_routes() {
             ("Submenu.ruvue", "submenu.json"),
             ("Disclosure.ruvue", "disclosure.json"),
             ("Width.ruvue", "width.json"),
+            ("RoundedClip.ruvue", "rounded-clip.json"),
             ("../context/App.ruvue", "../context/context.json"),
             ("Overlay.ruvue", "overlay.json"),
             ("../../../examples/Automation.ruvue", "button.json"),
