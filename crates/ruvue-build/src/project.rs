@@ -34,6 +34,7 @@ pub struct Runtime {
 #[derive(Default, Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub struct Renderer {
+    pub texture: Option<String>,
     pub backend: Option<String>,
 }
 #[derive(Deserialize, Serialize, Clone)]
@@ -154,6 +155,11 @@ pub fn load_package(p: &Value) -> Result<Package> {
         .is_some_and(|v| !matches!(v, "software" | "gles"))
     {
         return Err("Expected renderer.backend software or gles".into());
+    }
+    if let Some(texture) = &config.renderer.texture
+        && (texture != "d3d11" || config.renderer.backend.as_deref() != Some("gles"))
+    {
+        return Err("renderer.texture requires d3d11 and renderer.backend = gles".into());
     }
     for dir in config.alias.values().chain([&config.assets.root]) {
         if dir.is_empty()

@@ -244,6 +244,9 @@ pub(super) struct Graph {
     pub native: ruvue_compiler::native::Imports,
     styles: Vec<StyleRule>,
     sheets: BTreeMap<PathBuf, usize>,
+    // Reuse pristine source modules only inside one graph. Every mount still
+    // receives its own setup, slot expansion and namespace.
+    modules: BTreeMap<PathBuf, (String, Component)>,
     // Keep declaration offsets disjoint until the cascade has been lowered.
     pub style_sources: BTreeMap<usize, (PathBuf, String)>,
     next_offset: usize,
@@ -286,9 +289,11 @@ impl Graph {
             g.outputs(&mut c.root, &root);
             g.place(&mut c.root, &Context::default(), None);
         }
+        g.modules.clear();
         root.validate_refs()?;
         g.styles.append(&mut c.styles);
         c.styles = std::mem::take(&mut g.styles);
+        crate::style::prepare(&mut c.styles);
         let mut offsets = BTreeMap::new();
         for rule in &mut c.styles {
             if let Some(file) = &rule.origin {
@@ -704,7 +709,13 @@ impl Graph {
         }
         self.stack.push(file.clone());
         self.sources.insert(path.into());
-        let (src, mut child) = read_with(path, &self.resolver)?;
+        let (src, mut child) = if let Some(module) = self.modules.get(&file) {
+            module.clone()
+        } else {
+            let module = read_with(path, &self.resolver)?;
+            self.modules.insert(file.clone(), module.clone());
+            module
+        };
         self.sources.extend(child.setup.files.iter().cloned());
         self.native.extend(child.setup.native.iter().cloned());
         self.contracts

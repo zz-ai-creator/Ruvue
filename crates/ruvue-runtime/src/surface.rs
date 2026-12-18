@@ -2,6 +2,8 @@
 
 use std::sync::{Arc, Mutex, Weak};
 mod bitmap;
+#[cfg(feature = "texture")]
+pub mod texture;
 use bitmap::Mailbox;
 pub use bitmap::{BitmapFrame, BitmapReader, BitmapWriter};
 
@@ -10,6 +12,8 @@ type Callback = Box<dyn FnMut(Option<SurfaceTarget>) + Send>;
 enum Source {
     Window(Mutex<Callback>),
     Bitmap(Arc<Mailbox>),
+    #[cfg(feature = "texture")]
+    Texture(Arc<texture::Endpoint>),
 }
 
 /// Bind one source per live element. Some attaches, None releases the target.
@@ -18,6 +22,17 @@ pub struct SurfaceSource {
     intrinsic: Option<[f32; 2]>,
 }
 impl SurfaceSource {
+    #[doc(hidden)]
+    pub fn is_texture(&self) -> bool {
+        #[cfg(feature = "texture")]
+        {
+            matches!(self.source, Source::Texture(_))
+        }
+        #[cfg(not(feature = "texture"))]
+        {
+            false
+        }
+    }
     pub fn window(callback: impl FnMut(Option<SurfaceTarget>) + Send + 'static) -> Self {
         Self {
             source: Source::Window(Mutex::new(Box::new(callback))),

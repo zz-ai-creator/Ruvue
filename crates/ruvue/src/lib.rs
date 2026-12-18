@@ -19,26 +19,4 @@ macro_rules! run {
     }};
 }
 
-/// Application-supplied resource transport. Runs on the image worker.
-/// The application owns scheme policy, size limits, timeouts and redirects.
-pub trait ImageLoader: Send + Sync + 'static {
-    fn load(&self, source: &str) -> Result<Vec<u8>, String>;
-}
-
-static IMAGE_LOADER: std::sync::OnceLock<Box<dyn ImageLoader>> = std::sync::OnceLock::new();
-
-/// Register once before starting the application. There is no default network client.
-pub fn set_image_loader(loader: impl ImageLoader) -> Result<(), &'static str> {
-    IMAGE_LOADER
-        .set(Box::new(loader))
-        .map_err(|_| "Image loader already registered")
-}
-
-#[doc(hidden)]
-pub fn external_image(source: &str) -> Result<std::borrow::Cow<'static, [u8]>, String> {
-    IMAGE_LOADER
-        .get()
-        .ok_or("No image loader registered")?
-        .load(source)
-        .map(std::borrow::Cow::Owned)
-}
+pub use ruvue_runtime::images::{ImageLoader, external_image, set_image_loader};

@@ -208,7 +208,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             false,
             false,
             json!({"defaults":{"objectFit":"fill","objectPosition":"50% 50%"},"requiredAttributes":[":source"],
-            "limitations":["Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. No Canvas JS context or GPU texture import."]}),
+            "limitations":["Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. D3D11 texture import requires a compatible Windows ANGLE host with --renderer gles --texture-d3d11. Offline texture trees report geometry only. No Canvas JS context."]}),
         ),
         "img" => (
             "src :src alt :alt width height @load @error",
@@ -217,7 +217,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             json!({
                 "defaults":{"objectFit":"fill","objectPosition":"50% 50%"},
                 "requiredAttributes":["src"],
-                "limitations":["The default loader resolves local assets. Remote URLs require a resource loader."]
+                "limitations":["The default loader resolves local assets. Enable network-images for HTTP/HTTPS or register an ImageLoader. Custom loaders have priority."]
             }),
         ),
         _ => return None,

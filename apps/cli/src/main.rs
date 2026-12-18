@@ -19,7 +19,8 @@ ruvue exports [PACKAGE] [--json]\nruvue context [FILE] | capabilities | list | t
 Use inspect TAG --json for defaults, content rules, attributes and limitations.\nExample: ruvue inspect textarea --json. Use input for single-line text and textarea for multiline text.
 ruvue ir|check|emit|build|run|preview|tree|render|test [FILE] [--json]
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run and Ruvis tree accept --release.
-Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE).
+Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE). Add --texture-d3d11 for shared textures.
+Use --network-images for HTTP/HTTPS images in build, run, preview, tree, render or test.
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke.
 Tree/render/test accept --width N --height N --scale N --theme light|dark|system.
 render [--output preview.png] | test --scenario FILE.json

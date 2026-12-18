@@ -92,7 +92,8 @@ pub fn compile_static(path: &Path) -> Result<StaticUi, Diagnostic> {
 
 /// Bind switch models to native boolean switches in a script-free host.
 pub fn compile_with_switches(path: &Path, switches: &[&str]) -> Result<StaticUi, Diagnostic> {
-    let (src, component) = live::read(path)?;
+    let (src, mut component) = live::read(path)?;
+    crate::style::prepare(&mut component.styles);
     if component.setup_byte != 0 {
         return Err(Diagnostic::new(
             path,

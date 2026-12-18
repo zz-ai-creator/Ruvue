@@ -50,10 +50,37 @@ impl Loader<'_> {
         let mut p = Parser::new(text);
         loop {
             let pos = p.position().byte_index();
-            if !matches!(p.next(),Ok(Token::AtKeyword(k)) if k.eq_ignore_ascii_case("import")) {
+            let token = p.next();
+            let is_import =
+                matches!(&token, Ok(Token::AtKeyword(k)) if k.eq_ignore_ascii_case("import"));
+            // Named order statements may precede imports. Leave layer blocks to
+            // the normal stylesheet parser so later imports remain invalid.
+            if matches!(token,Ok(Token::AtKeyword(k)) if k.eq_ignore_ascii_case("layer")) {
+                while let Ok(t) = p.next() {
+                    if matches!(t, Token::Semicolon | Token::CurlyBracketBlock) {
+                        break;
+                    }
+                }
+                let end = p.position().byte_index();
+                if text[pos..end].ends_with(';') {
+                    self.rules.extend(css::parse(&text[pos..end], base + pos)?);
+                    continue;
+                }
+            }
+            if !is_import {
                 let mut rules = css::parse(&text[pos..], base + pos)?;
                 for rule in &mut rules {
-                    rule.scope = scope;
+                    if rule.local_prefix.is_some() && scope.is_none() {
+                        return Err(Error::new(
+                            rule.byte,
+                            ":deep() and :global() require a scoped stylesheet",
+                        ));
+                    }
+                    rule.scope = if rule.local_prefix == Some(0) {
+                        None
+                    } else {
+                        scope
+                    };
                     rule.origin = self.stack.last().cloned();
                 }
                 self.rules.extend(rules);
@@ -66,8 +93,20 @@ impl Loader<'_> {
                 )
             };
             let path = p.expect_string_cloned().map_err(|_| bad())?;
+            let layer = if p.try_parse(|p| p.expect_function_matching("layer")).is_ok() {
+                Some(p.parse_nested_block(css::layer_name).map_err(|_| bad())?)
+            } else {
+                None
+            };
             p.expect_semicolon().map_err(|_| bad())?;
+            let first = self.rules.len();
             self.import(dir, &path, base + pos, scope)?;
+            if let Some(name) = layer {
+                for rule in &mut self.rules[first..] {
+                    rule.layer.splice(0..0, name.clone());
+                }
+                self.rules.insert(first, css::marker(name, base + pos));
+            }
         }
     }
 }

@@ -1521,8 +1521,8 @@ fn stylesheet_boundaries_fail_closed() {
         r#"<style>@import "https://example.org/a.css";</style>"#,
         r#"<style>.x{} @import "a.css";</style>"#,
         r#"<style>@import "a.css" screen;</style>"#,
-        "<style>.x{height:2px !important}</style>",
-        "<style>@layer base{.x{}}</style>",
+        "<style>.x{height:2px !important bogus}</style>",
+        "<style>@layer base, theme{.x{}}</style>",
     ] {
         let s = format!("<template><window/></template>{style}");
         assert!(
@@ -1679,4 +1679,128 @@ fn surface_contract_and_deferred_host() {
             .expect("invalid surface accepted");
         assert!(err.message.contains(reason), "{err}");
     }
+}
+
+#[test]
+fn scope_escapes_require_a_local_anchor_or_a_whole_global_selector() {
+    let p = Project::new("scope-escape");
+    p.write(
+        "Widget.ruvue",
+        r#"<template><div><div class="inside"><div class="leaf"/></div></div></template>"#,
+    );
+    p.write(
+        "App.ruvue",
+        r#"<script setup>import Widget from './Widget.ruvue'</script>
+    <template><window><div class="anchor"><Widget/></div><Widget/></window></template>
+    <style scoped>
+      .leaf { width: 91px }
+      .anchor:deep(.inside .leaf) { width: 33px }
+      :global(.leaf) { height: 42px }
+    </style>"#,
+    );
+    let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue")).unwrap();
+    let ir = program
+        .development_ir("quickjs", "software", "embed")
+        .unwrap();
+    let mut widths = vec![];
+    for node in ir["nodes"].as_array().unwrap() {
+        let style = &ir["styles"][node["styles"][0].as_u64().unwrap() as usize]["layout"];
+        if style["size.height"] == "length(42.0)" {
+            widths.push(style["size.width"].clone());
+        }
+    }
+    assert_eq!(
+        widths,
+        vec![serde_json::json!("length(33.0)"), serde_json::Value::Null]
+    );
+    for invalid in [
+        ":deep()",
+        ":deep(.x,.y)",
+        ".x :global(.y)",
+        ":global(.x) .y",
+        ":deep(:deep(.x))",
+    ] {
+        let src =
+            format!("<template><div/></template><style scoped>{invalid}{{color:red}}</style>");
+        assert!(ruvue_compiler::compile(&src, &p.0).is_err(), "{invalid}");
+    }
+    assert!(
+        ruvue_compiler::compile(
+            "<template><div/></template><style>:global(.x){width:1px}</style>",
+            &p.0
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn named_layers_reverse_important_order_and_preserve_inline_priority() {
+    let p = Project::new("layer-order");
+    p.write(
+        "theme.css",
+        r#"
+      @layer base,theme;
+      @layer theme { .x { width: 18px; height: 77px !important; padding: 9px 8px !important; } }
+      @layer base {
+        @layer nested { .x.x {width: 90px; height: 22px !IMPORTANT;} }
+        .x.x { width: 91px; height: 78px !important; }
+      }
+      .x { height: 93px !important; min-width: 30px; }
+    "#,
+    );
+    p.write("App.ruvue",r#"<template><window><div class="x" style="height: 96px; padding-left: 16px !important"/></window></template>
+      <style src="./theme.css"></style><style>@layer theme { .x.x { min-width: 88px; } }</style>"#);
+    let code = ruvue_backend_ruvis::compile_static(&p.0.join("App.ruvue"))
+        .unwrap()
+        .rust();
+    for part in [
+        "size.width = length(18.0)",
+        "size.height = length(22.0)",
+        "min_size.width = length(30.0)",
+        "padding.left = length(16.0)",
+        "padding.right = length(8.0)",
+    ] {
+        assert!(code.contains(part), "{part}");
+    }
+}
+
+#[test]
+fn repeated_imports_keep_last_winner_and_same_length_edits_invalidate_only_changed_css() {
+    let p = Project::new("cached-sheet");
+    p.write("a.css", ".x{width:41px}");
+    p.write("b.css", ".x{width:12px}");
+    p.write(
+        "App.ruvue",
+        r#"<template><window><div class="x"/></window></template>
+        <style>@import "a.css"; @import "b.css"; @import "a.css";</style>"#,
+    );
+    let compile = || {
+        ruvue_backend_ruvis::compile_static(&p.0.join("App.ruvue"))
+            .unwrap()
+            .rust()
+    };
+    assert!(compile().contains("size.width = length(41.0)"));
+    let before = ruvue_compiler::stylesheet_cache_stats();
+    p.write("a.css", ".x{width:42px}");
+    assert!(compile().contains("size.width = length(42.0)"));
+    let after = ruvue_compiler::stylesheet_cache_stats();
+    assert_eq!(after.parses - before.parses, 1);
+    assert!(after.hits >= before.hits + 2);
+}
+
+#[test]
+fn layer_order_can_precede_an_import_and_each_import_keeps_its_layer() {
+    let p = Project::new("import-layers");
+    p.write("x.css", ".x { width: 61px; height: 42px !important; }");
+    p.write(
+        "App.ruvue",
+        r#"<template><window><div class="x"/></window></template>
+        <style>@layer a, b, c; @import "x.css" layer(a); @import "x.css" layer(c);
+        @layer b { .x.x { width: 91px; height: 99px !important } }</style>"#,
+    );
+    let code = ruvue_backend_ruvis::compile_static(&p.0.join("App.ruvue"))
+        .unwrap()
+        .rust();
+    assert!(code.contains("size.width = length(61.0)"));
+    assert!(code.contains("size.height = length(42.0)"));
 }

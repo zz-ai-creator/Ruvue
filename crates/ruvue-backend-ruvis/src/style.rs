@@ -10,6 +10,8 @@ use std::{
 type Error = (usize, String);
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(crate) struct Style {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) important: Vec<String>,
     layout: BTreeMap<String, String>,
     #[serde(skip)]
     pub(crate) flex_declaration: Option<usize>,
@@ -195,6 +197,56 @@ type RunPaint = (f32, u16, u32, bool, bool, bool);
 mod values;
 use values::Length;
 
+// Resolve first appearances across the complete graph, before dropping repeated
+// imports. A parent's direct declarations follow all its named sublayers.
+pub(super) fn prepare(rules: &mut Vec<StyleRule>) {
+    let mut names = BTreeMap::new();
+    let mut paths = BTreeMap::new();
+    for r in rules.iter() {
+        if paths.contains_key(&r.layer) {
+            continue;
+        }
+        let mut path = Vec::new();
+        for i in 1..=r.layer.len() {
+            let next = names.len();
+            path.push(*names.entry(r.layer[..i].to_vec()).or_insert(next));
+        }
+        path.push(usize::MAX);
+        paths.insert(r.layer.clone(), path);
+    }
+    let mut order = paths.into_iter().collect::<Vec<_>>();
+    order.sort_by(|a, b| a.1.cmp(&b.1));
+    let ranks = order
+        .into_iter()
+        .enumerate()
+        .map(|(i, (name, _))| (name, i))
+        .collect::<BTreeMap<_, _>>();
+    // Identical imported rules always have the same specificity. Only their
+    // last occurrence can win, including when an intervening import overrides one.
+    let mut seen = std::collections::BTreeSet::new();
+    rules.reverse();
+    rules.retain_mut(|r| {
+        if r.class.is_empty() {
+            return false;
+        }
+        r.layer_rank = ranks[&r.layer];
+        r.origin.as_ref().is_none_or(|file| {
+            seen.insert((
+                file.clone(),
+                r.byte,
+                r.scope,
+                r.class.clone(),
+                r.local_prefix,
+                r.layer_rank,
+            ))
+        })
+    });
+    rules.reverse();
+}
+fn path_key(rule: &StyleRule, prefix: &str) -> String {
+    format!("{:?}/{:?}:{prefix}", rule.scope, rule.local_prefix)
+}
+
 // A parent's paint and selectors that cannot continue anywhere in this
 // subtree have no effect on the child's inherited style. Keep the original
 // variant index as the representative so the runtime needs only one lookup.
@@ -206,7 +258,7 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
     if parents.iter().any(|s| !s.paths.is_empty()) {
         for rule in rules {
             for (pos, _) in rule.class.match_indices(' ') {
-                paths.insert(format!("{:?}:{}", rule.scope, &rule.class[..pos]));
+                paths.insert(path_key(rule, &rule.class[..pos]));
             }
         }
     }
@@ -396,38 +448,39 @@ impl Style {
             }) {
                 continue;
             }
-            if rule.scope.is_some_and(|id| !node.scopes.contains(&id)) {
-                continue;
-            }
+            let local = rule.scope.is_none_or(|id| node.scopes.contains(&id));
             let mut prefix = String::new();
-            for part in rule.class.split_whitespace() {
+            for (index, part) in rule.class.split_whitespace().enumerate() {
                 if !prefix.is_empty() {
-                    if !parent
-                        .is_some_and(|p| p.paths.contains(&format!("{:?}:{prefix}", rule.scope)))
-                    {
+                    if !parent.is_some_and(|p| p.paths.contains(&path_key(rule, &prefix))) {
                         break;
                     }
                     prefix.push(' ');
                 }
                 prefix.push_str(part);
                 let (class, flag) = selector(part);
-                if class
-                    .split('.')
-                    .all(|atom| matches_atom(node, atom, |v| classes.contains(&v)))
+                if (local || rule.local_prefix.is_some_and(|count| index >= count))
+                    && class
+                        .split('.')
+                        .all(|atom| matches_atom(node, atom, |v| classes.contains(&v)))
                     && (flag == 0 || state & flag != 0)
                 {
                     if prefix == rule.class {
                         matched.push(rule);
                     } else {
-                        style.paths.insert(format!("{:?}:{prefix}", rule.scope));
+                        style.paths.insert(path_key(rule, &prefix));
                     }
                 }
             }
         }
-        matched.sort_by_key(|r| {
+        let mut cascade = Vec::new();
+        for r in matched {
             let mut classes = 0;
             let mut tags = 0;
             for part in r.class.split_whitespace() {
+                if part == "@scope" {
+                    continue;
+                }
                 if part.starts_with('@') && !part.starts_with("@root") {
                     tags += 1
                 } else {
@@ -441,18 +494,36 @@ impl Style {
                     classes += 1;
                 }
             }
-            (!r.default_rule, r.class.starts_with('!'), classes, tags)
-        });
-        let declarations: Vec<_> = matched
-            .iter()
-            .filter(|r| !r.class.ends_with("::placeholder"))
-            .flat_map(|r| &r.values)
-            .collect();
-        let placeholder = matched
-            .iter()
-            .filter(|r| r.class.ends_with("::placeholder"))
-            .flat_map(|r| &r.values);
+            for d in &r.values {
+                let layer = if d.important {
+                    usize::MAX - r.layer_rank
+                } else {
+                    r.layer_rank
+                };
+                let priority = (
+                    !r.default_rule,
+                    d.important,
+                    r.class.starts_with('!'),
+                    layer,
+                    classes,
+                    tags,
+                );
+                cascade.push((priority, d, r.class.ends_with("::placeholder")));
+            }
+        }
+        cascade.sort_by_key(|item| item.0);
+        let declarations: Vec<_> = cascade.iter().filter(|v| !v.2).map(|v| v.1).collect();
+        let placeholder = cascade.iter().filter(|v| v.2).map(|v| v.1);
         for d in &declarations {
+            if d.important && !d.name.starts_with("--") {
+                let key = match d.name.as_str() {
+                    "background-color" => "background",
+                    key => key,
+                };
+                if !style.important.iter().any(|s| s == key) {
+                    style.important.push(key.into());
+                }
+            }
             if d.name.starts_with("--") {
                 Arc::make_mut(&mut style.tokens).insert(d.name.clone(), d.source.clone());
             }
@@ -1525,6 +1596,7 @@ impl Style {
 pub fn matches_atom<'a>(node: &UiNode, atom: &'a str, has: impl FnOnce(&'a str) -> bool) -> bool {
     match atom.strip_prefix('@') {
         Some("root") => node.root,
+        Some("scope") => true,
         Some(tag) => tag == node.source_tag,
         None => has(atom),
     }

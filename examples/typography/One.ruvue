@@ -1,0 +1,11 @@
+<script setup>
+import Body1 from './Body1.ruvue'
+const selected = ref(false)
+function toggle() { selected.value = !selected.value }
+</script>
+<template>
+  <window width="480px" height="540px" class="page">
+    <Body1 aria-label="Preview Body1" @click="toggle" :class="{ selected: selected }">Body1</Body1>
+  </window>
+</template>
+<style scoped src="./overrides.css"></style>

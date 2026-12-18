@@ -1,0 +1,6 @@
+<template>
+  <div class="line"><slot /></div>
+</template>
+<style scoped>
+.line { display: block; text-align: left; white-space: normal; }
+</style>

@@ -373,7 +373,11 @@ fn pairs(
                 return Err(bad());
             }
             for d in &styles[0].values {
-                items.insert(css_key(&d.name), format!("{:?}", d.source));
+                let priority = if d.important { " !important" } else { "" };
+                items.insert(
+                    css_key(&d.name),
+                    format!("{:?}", format!("{}{priority}", d.source)),
+                );
             }
         }
         Expression::StringLiteral(s) if class => {

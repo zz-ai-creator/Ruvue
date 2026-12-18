@@ -237,6 +237,10 @@ fn template(node: Data) -> Template {
                 .as_array()
                 .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
         })),
+        important: table(variants.clone().map(|v| match v.get("important") {
+            Some(keys) => table(items(keys).map(read_wire)),
+            None => &[] as &[&str],
+        })),
         local_colors: table(variants.map(|v| read_wire(&v["local_color"]))),
         effects: Box::new(move |i| styles[i].3),
         style: Box::new(move |i, vp| {

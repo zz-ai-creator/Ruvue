@@ -36,7 +36,7 @@ pub(super) fn capabilities() -> Value {
     } else {
         &["software"]
     };
-    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":1,"selection":["auto","required","off"]},"desktopRenderers":renderers,"commands":COMMANDS,"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":false,"layers":false},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".ruvue",".vue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
+    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":1,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".ruvue",".vue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
@@ -77,7 +77,11 @@ pub fn execute(o: &Options) -> Result<Value> {
     if !matches!(selection.as_str(), "auto" | "required" | "off") {
         return Err("Expected RUVUE_DEV_HOST=auto, required or off".into());
     }
-    let eligible = matches!(cmd, "run" | "preview" | "tree" | "render" | "test")
+    if o.texture && selection == "required" {
+        return Err("Textures require a compiled host".into());
+    }
+    let eligible = !o.texture
+        && matches!(cmd, "run" | "preview" | "tree" | "render" | "test")
         && !o.release
         && env::var_os("RUVUE_OUTPUT_DIR").is_none()
         && selection != "off";
@@ -135,6 +139,9 @@ pub fn execute(o: &Options) -> Result<Value> {
     } else {
         "native"
     };
+    if o.texture && engine == "native" {
+        return Err("Texture sources require a script and a Rust adapter".into());
+    }
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
     for warning in &program.layout_warnings {
         let mut d = json!(warning);
@@ -185,7 +192,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                     &mut code,
                     true,
                 )?;
-                build(o, engine, &code, true, false, &[], Some(&program.native))?;
+                build(o, engine, &code, true, false, &[], Some(&program))?;
                 result["nativeChecked"] = json!(true);
             }
             if !o.json {
@@ -268,7 +275,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 offline,
                 probe,
                 if shared { &[] } else { &assets },
-                (!shared).then_some(&program.native),
+                (!shared).then_some(&program),
             )?;
             result["execution"] = json!(if shared { "shared" } else { "compiled" });
             if shared {
@@ -278,6 +285,10 @@ pub fn execute(o: &Options) -> Result<Value> {
                 result["desktopProbe"] = true.into();
             }
             result["executable"] = json!(binary);
+            if o.texture {
+                result["textureTransport"] =
+                    json!({"protocol":1,"backend":"d3d11","offline":offline});
+            }
             result["cached"] = cached.into();
             if !offline {
                 result["requestedRenderer"] = json!(o.renderer);
@@ -372,6 +383,9 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
         }
         if !shared && p.ui.nodes().iter().any(|node| node.primitive == "surface") {
             out.push_str(&include_str!("ruvis_preview.inc").replace("// @surface_geometry",r#"
+            if key.is_some_and(|(k,_)|self.live.texture_keys.contains(k)){
+                result["texture"]=json!({"version":1,"pixelsAvailable":false,"reason":"offline"});
+            }
             if let Some(l)=self.scene.surface_layout(h) {
                 if let Some(d)=self.scene.surface_diagnostics(h) {
                     result["surfaceDiagnostics"]=json!({"visible":d.visible,"clipped":d.clipped,"occluded":d.occluded,"overlap":d.overlap,"transformed":d.transformed,"translucent":d.translucent,"rounded":d.rounded});
@@ -450,9 +464,12 @@ fn build(
     offline: bool,
     probe: bool,
     assets: &[packages::Asset],
-    imports: Option<&ruvue_compiler::native::Imports>,
+    program: Option<&Program>,
 ) -> Result<(PathBuf, bool, fs::File)> {
-    let shared = imports.is_none();
+    let shared = program.is_none();
+    let imports = program.map(|p| &p.native);
+    let runtime = engine != "native"
+        || program.is_none_or(|p| p.ui.nodes().iter().any(|n| n.primitive == "img"));
     let policy = cache::Cache::load()?;
     let stem = o.entry.file_stem().and_then(|s| s.to_str()).ok_or(USAGE)?;
     let mode = if offline {
@@ -477,6 +494,9 @@ fn build(
     let mut digest = Sha256::new();
     digest.update(serde_json::to_vec(&(
         "host-v1",
+        o.network_images,
+        o.texture,
+        o.texture && o.command == "tree",
         engine,
         mode,
         &o.renderer,
@@ -509,6 +529,15 @@ fn build(
     let mut features = vec![];
     if o.renderer == "gles" {
         features.push("gles");
+    }
+    if o.texture {
+        features.push("texture-d3d11");
+        if o.command == "tree" {
+            features.push("texture-tree");
+        }
+    }
+    if o.network_images && runtime {
+        features.push("network-images");
     }
     let api = if offline && imports.is_none_or(|i| i.is_empty()) {
         "ui"
@@ -550,6 +579,10 @@ ruvis={{path={},features=["{api}"]}}
     if shared || offline || engine != "native" {
         manifest.push_str("serde_json=\"1\"\n")
     }
+    if engine == "native" && runtime {
+        let path = dynamic::root().join("crates/ruvue-runtime");
+        writeln!(manifest, "ruvue-runtime={{path={}}}", toml_path(&path)?)?;
+    }
     if engine != "native" {
         features.push("script");
         if engine == "v8" {
@@ -566,6 +599,22 @@ ruvis={{path={},features=["{api}"]}}
     )?;
     if !offline {
         writeln!(manifest, "gles=[\"ruvis/gles\"]")?;
+    } else {
+        writeln!(manifest, "gles=[]")?;
+    }
+    if o.texture {
+        writeln!(
+            manifest,
+            "texture-d3d11=[\"ruvis/texture-d3d11\",\"ruvue-runtime/texture\"]\ntexture-tree=[]"
+        )?;
+    } else {
+        writeln!(manifest, "texture-d3d11=[]\ntexture-tree=[]")?;
+    }
+    if o.network_images && runtime {
+        writeln!(
+            manifest,
+            "network-images=[\"ruvue-runtime/network-images\"]"
+        )?;
     }
     let aliases = packages::merge_native(&mut manifest, extra)?;
     builder::notices(&host)?;

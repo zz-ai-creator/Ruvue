@@ -8,9 +8,11 @@ publish.workspace = true
 
 [features]
 default = ["quickjs"]
+network-images = ["ruvue-runtime/network-images"]
 quickjs = ["dep:ruvue-quickjs"]
 v8 = ["dep:ruvue-v8"]
 gles = ["ruvis/gles"]
+texture-d3d11 = ["gles", "ruvue-runtime/texture"]
 
 [dependencies]
 ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "4b846775c26793a1a3fbed917b7d68df34f2c38c", features = ["desktop"] }

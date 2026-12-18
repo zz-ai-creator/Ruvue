@@ -1,5 +1,5 @@
 use super::*;
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub enum Flow {
     Always,
     If(String),

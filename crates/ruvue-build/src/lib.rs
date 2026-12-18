@@ -70,6 +70,14 @@ pub fn compile() -> Result<()> {
         return Err("Scripts require quickjs or v8".into());
     }
     let gles = cfg.renderer.backend.as_deref() == Some("gles");
+    let texture = env::var_os("CARGO_FEATURE_TEXTURE_D3D11").is_some();
+    println!("cargo::rustc-check-cfg=cfg(feature, values(\"texture-d3d11\",\"texture-tree\"))");
+    if cfg.renderer.texture.is_some() && !texture {
+        return Err("Enable the texture-d3d11 application feature for renderer.texture".into());
+    }
+    if texture && (!gles || env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")) {
+        return Err("texture-d3d11 requires Windows and renderer.backend = gles".into());
+    }
     for (feature, expected) in [("gles", gles), ("v8", script && engine == "v8")] {
         println!("cargo::rustc-check-cfg=cfg(feature, values(\"{feature}\"))");
         let enabled = env::var_os(format!("CARGO_FEATURE_{}", feature.to_uppercase())).is_some();

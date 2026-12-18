@@ -284,6 +284,12 @@ impl Commands for Project {
                 "software".into()
             }
         }
+        if matches!(
+            o.command.as_str(),
+            "run" | "build" | "tree" | "test" | "render"
+        ) {
+            o.texture |= c.renderer.texture.is_some();
+        }
         o.validate()?;
         if let Some(entry) = &c.entry
             && o.entry.as_os_str().is_empty()

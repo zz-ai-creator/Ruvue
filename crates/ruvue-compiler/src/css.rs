@@ -10,6 +10,7 @@ type Parsed<T> = std::result::Result<T, ParseError<Error>>;
 struct Sheet {
     base: usize,
     allow_media: bool,
+    depth: usize,
 }
 struct Properties(usize);
 
@@ -19,12 +20,81 @@ fn fail(error: ParseError<Error>, at: usize) -> Error {
         _ => Error::new(at, "Invalid CSS rule or declaration"),
     }
 }
+// Cache syntax only. Imports, ownership and file reads are deliberately resolved
+// on every build, including when an editor preserves timestamps or file lengths.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CacheStats {
+    pub parses: usize,
+    pub hits: usize,
+    pub source_bytes: usize,
+    pub entries: usize,
+}
+struct Cached {
+    source: String,
+    base: usize,
+    rules: Vec<StyleRule>,
+    declarations: usize,
+}
+#[derive(Default)]
+struct Cache {
+    recent: std::collections::VecDeque<Cached>,
+    stats: CacheStats,
+    declarations: usize,
+}
+thread_local! {static CACHE: std::cell::RefCell<Cache> = std::cell::RefCell::default();}
+pub fn cache_stats() -> CacheStats {
+    CACHE.with_borrow(|c| c.stats)
+}
 pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
+    if css.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    CACHE.with_borrow_mut(|cache| {
+        if let Some(i) = cache
+            .recent
+            .iter()
+            .position(|e| e.base == base && e.source == css)
+        {
+            let entry = cache.recent.remove(i).unwrap();
+            let rules = entry.rules.clone();
+            cache.recent.push_front(entry);
+            cache.stats.hits += 1;
+            return Ok(rules);
+        }
+        cache.stats.parses += 1;
+        let rules = parse_rules(css, base)?;
+        let declarations = rules.iter().map(|r| 1 + r.values.len()).sum::<usize>();
+        const MAX_BYTES: usize = 1024 * 1024;
+        const MAX_ITEMS: usize = 8192;
+        if css.len() <= MAX_BYTES && declarations <= MAX_ITEMS {
+            while cache.recent.len() >= 128
+                || cache.stats.source_bytes + css.len() > MAX_BYTES
+                || cache.declarations + declarations > MAX_ITEMS
+            {
+                let old = cache.recent.pop_back().unwrap();
+                cache.stats.source_bytes -= old.source.len();
+                cache.declarations -= old.declarations;
+            }
+            cache.recent.push_front(Cached {
+                source: css.to_string(),
+                base,
+                rules: rules.clone(),
+                declarations,
+            });
+            cache.declarations += declarations;
+            cache.stats.source_bytes += css.len();
+            cache.stats.entries = cache.recent.len();
+        }
+        Ok(rules)
+    })
+}
+fn parse_rules(css: &str, base: usize) -> Result<Vec<StyleRule>> {
     let mut parser = Parser::new(css);
     let mut rules = vec![];
     let mut sheet = Sheet {
         base,
         allow_media: true,
+        depth: 0,
     };
     for rule in StyleSheetParser::new(&mut parser, &mut sheet) {
         rules.extend(rule.map_err(|(err, text, _)| {
@@ -34,9 +104,32 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
     Ok(rules)
 }
 impl Sheet {
-    fn selector(&self, p: &mut Parser<'_>) -> Parsed<String> {
+    fn selector(&self, p: &mut Parser<'_>, escapes: bool) -> Parsed<(String, Option<usize>)> {
         let mut class = String::new();
         loop {
+            if escapes {
+                for name in ["global", "deep"] {
+                    if p.try_parse(|q| {
+                        q.expect_colon()?;
+                        q.expect_function_matching(name)
+                    })
+                    .is_err()
+                    {
+                        continue;
+                    }
+                    if name == "global" && !class.is_empty() {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    if name == "deep" && class.is_empty() {
+                        class.push_str("@scope ")
+                    }
+                    let count = class.split_whitespace().count();
+                    let (inner, _) = p.parse_nested_block(|q| self.selector(q, false))?;
+                    p.expect_exhausted()?;
+                    class.push_str(&inner);
+                    return Ok((class, Some(count)));
+                }
+            }
             if p.try_parse(|p| p.expect_colon()).is_ok() {
                 p.expect_ident_matching("root")?;
                 class.push_str("@root");
@@ -81,27 +174,37 @@ impl Sheet {
                 class.push(':');
                 class.push_str(&state);
             }
-            if self.allow_media && p.try_parse(|p| p.expect_colon()).is_ok() {
+            if p.try_parse(|p| {
                 p.expect_colon()?;
+                p.expect_colon()
+            })
+            .is_ok()
+            {
                 p.expect_ident_matching("placeholder")?;
                 class.push_str("::placeholder");
                 break;
             }
-            if !self.allow_media || p.is_exhausted() {
+            if p.is_exhausted() {
                 break;
             }
-            p.expect_whitespace()?;
+            if p.try_parse(|p| p.expect_whitespace().map(|_| ())).is_err() {
+                // An attached :deep() still introduces a strict descendant.
+                let state = p.state();
+                p.expect_colon()?;
+                p.expect_function_matching("deep")?;
+                p.reset(&state);
+            }
             class.push(' ');
         }
-        Ok(class)
+        Ok((class, None))
     }
 }
 impl<'i> QualifiedRuleParser<'i> for Sheet {
-    type Prelude = Vec<String>;
+    type Prelude = Vec<(String, Option<usize>)>;
     type QualifiedRule = Vec<StyleRule>;
     type Error = Error;
     fn parse_prelude(&mut self, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
-        p.parse_comma_separated(|selector| self.selector(selector))
+        p.parse_comma_separated(|selector| self.selector(selector, true))
     }
     fn parse_block(
         &mut self,
@@ -119,9 +222,12 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
         // independently. A non-matching branch cannot raise specificity.
         let mut rules = Vec::with_capacity(selectors.len());
         let mut selectors = selectors.into_iter().peekable();
-        while let Some(class) = selectors.next() {
+        while let Some((class, local_prefix)) = selectors.next() {
             rules.push(StyleRule {
                 class,
+                local_prefix,
+                layer: vec![],
+                layer_rank: 0,
                 default_rule: false,
                 byte,
                 values: if selectors.peek().is_some() {
@@ -137,11 +243,57 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
         Ok(rules)
     }
 }
+enum Group {
+    Media(bool, u32),
+    Layers(Vec<Vec<String>>),
+}
+pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
+    let mut path = vec![];
+    loop {
+        let part = q.expect_ident_cloned()?.to_string();
+        if matches!(
+            part.to_ascii_lowercase().as_str(),
+            "initial" | "inherit" | "unset" | "revert" | "revert-layer" | "default"
+        ) {
+            return Err(ParseError::unexpected_token());
+        }
+        if path.len() >= 32 {
+            return Err(ParseError::unexpected_token());
+        }
+        path.push(part);
+        if q.is_exhausted() {
+            break;
+        }
+        q.expect_delim('.')?;
+    }
+    Ok(path)
+}
+pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
+    StyleRule {
+        layer,
+        byte,
+        layer_rank: 0,
+        class: String::new(),
+        scope: None,
+        local_prefix: None,
+        origin: None,
+        media: None,
+        default_rule: false,
+        values: vec![],
+    }
+}
 impl<'i> AtRuleParser<'i> for Sheet {
-    type Prelude = (bool, u32);
+    type Prelude = Group;
     type AtRule = Vec<StyleRule>;
     type Error = Error;
     fn parse_prelude(&mut self, name: CowRcStr<'i>, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        if self.depth >= 32 {
+            return Err(ParseError::unexpected_token());
+        }
+        if name.eq_ignore_ascii_case("layer") {
+            let names = p.parse_comma_separated(layer_name)?;
+            return Ok(Group::Layers(names));
+        }
         if !self.allow_media || name != "media" {
             return Err(ParseError::unexpected_token());
         }
@@ -158,10 +310,23 @@ impl<'i> AtRuleParser<'i> for Sheet {
                     int_value: Some(n),
                     unit,
                     ..
-                } if *n >= 0 && unit.eq_ignore_ascii_case("px") => Ok((min, *n as u32)),
+                } if *n >= 0 && unit.eq_ignore_ascii_case("px") => Ok(Group::Media(min, *n as u32)),
                 _ => Err(ParseError::unexpected_token()),
             }
         })
+    }
+    fn rule_without_block(
+        &mut self,
+        group: Group,
+        start: &ParserState,
+    ) -> std::result::Result<Vec<StyleRule>, ()> {
+        let Group::Layers(names) = group else {
+            return Err(());
+        };
+        Ok(names
+            .into_iter()
+            .map(|n| marker(n, self.base + start.position().byte_index()))
+            .collect())
     }
     fn parse_block(
         &mut self,
@@ -172,14 +337,29 @@ impl<'i> AtRuleParser<'i> for Sheet {
         let mut result = vec![];
         let mut nested = Sheet {
             base: self.base,
-            allow_media: false,
+            allow_media: self.allow_media && matches!(media, Group::Layers(_)),
+            depth: self.depth + 1,
         };
+        if let Group::Layers(names) = &media {
+            if names.len() != 1 {
+                return Err(ParseError::unexpected_token());
+            }
+            result.push(marker(
+                names[0].clone(),
+                self.base + start.position().byte_index(),
+            ));
+        }
         for item in StyleSheetParser::new(p, &mut nested) {
             let mut rules = item.map_err(|(e, _, _)| {
                 ParseError::custom(fail(e, self.base + start.position().byte_index()))
             })?;
             for r in &mut rules {
-                r.media = Some(media)
+                match &media {
+                    Group::Media(min, n) => r.media = Some((*min, *n)),
+                    Group::Layers(names) => {
+                        r.layer.splice(0..0, names[0].clone());
+                    }
+                }
             }
             result.extend(rules);
         }
@@ -215,15 +395,16 @@ impl<'i> DeclarationParser<'i> for Properties {
     ) -> Parsed<Vec<Declaration>> {
         let at = self.0 + start.position().byte_index();
         let mut parts = vec![];
+        let mut important = false;
         while !p.is_exhausted() {
             p.skip_whitespace();
             let pos = p.position();
             let token = p.next()?;
             if matches!(token, Token::Delim('!')) {
-                return Err(ParseError::custom(Error::new(
-                    at,
-                    "!important is unsupported",
-                )));
+                p.expect_ident_matching("important")?;
+                p.expect_exhausted()?;
+                important = true;
+                break;
             }
             if token.is_parse_error() {
                 return Err(ParseError::unexpected_token());
@@ -239,7 +420,11 @@ impl<'i> DeclarationParser<'i> for Properties {
             }
             parts.push(p.slice_from(pos).trim());
         }
-        declaration(&name, &parts, at).map_err(ParseError::custom)
+        let mut out = declaration(&name, &parts, at).map_err(ParseError::custom)?;
+        for d in &mut out {
+            d.important = important
+        }
+        Ok(out)
     }
 }
 fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>> {
@@ -356,5 +541,26 @@ mod tests {
         assert!(parse(&css.replace("480px", "30em"), 0).is_err());
         assert!(parse(&format!("@media (min-width: 1px) {{ {css} }}"), 0).is_err());
         assert!(parse(".card > .inner { color: red }", 0).is_err());
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+    #[test]
+    fn repeated_edits_cannot_grow_the_parse_cache_without_bound() {
+        for n in 0..300 {
+            parse(&format!(".item {{ width:{n}px }}"), 0).unwrap();
+        }
+        let stats = cache_stats();
+        assert_eq!(stats.entries, 128);
+        assert!(stats.source_bytes <= 1024 * 1024);
+        let mut rules = parse(".sample {height:10px}", 10).unwrap();
+        rules[0].scope = Some(8);
+        assert_eq!(
+            parse(".sample {height:10px}", 10).unwrap()[0].scope,
+            Some(0)
+        );
+        assert_eq!(parse(".sample {height:10px}", 21).unwrap()[0].byte, 21);
     }
 }

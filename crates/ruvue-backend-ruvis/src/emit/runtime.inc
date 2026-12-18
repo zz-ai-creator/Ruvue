@@ -87,7 +87,7 @@ impl Inline {
             percent,
         )))
     }
-    fn apply(&self, s: &mut Style, visual: &mut Visual) {
+    fn apply(&self, s: &mut Style, visual: &mut Visual, important: &[&str]) {
         let (k, n, p) = match *self {
             Self::AutoHeight => {
                 s.size.height = auto();
@@ -130,20 +130,20 @@ impl Inline {
             "top" => set!(s.inset.top),
             "bottom" => set!(s.inset.bottom),
             "gap" => {
-                set!(s.gap.width);
-                set!(s.gap.height)
+                if !important.contains(&"column-gap") { set!(s.gap.width) };
+                if !important.contains(&"row-gap") { set!(s.gap.height) }
             }
             "padding" => {
-                set!(s.padding.left);
-                set!(s.padding.right);
-                set!(s.padding.top);
-                set!(s.padding.bottom)
+                if !important.contains(&"padding-left") { set!(s.padding.left) };
+                if !important.contains(&"padding-right") { set!(s.padding.right) };
+                if !important.contains(&"padding-top") { set!(s.padding.top) };
+                if !important.contains(&"padding-bottom") { set!(s.padding.bottom) }
             }
             "margin" => {
-                set!(s.margin.left);
-                set!(s.margin.right);
-                set!(s.margin.top);
-                set!(s.margin.bottom)
+                if !important.contains(&"margin-left") { set!(s.margin.left) };
+                if !important.contains(&"margin-right") { set!(s.margin.right) };
+                if !important.contains(&"margin-top") { set!(s.margin.top) };
+                if !important.contains(&"margin-bottom") { set!(s.margin.bottom) }
             }
             "flex-basis" => set!(s.flex_basis),
             "flex-grow" => s.flex_grow = n,
@@ -324,6 +324,7 @@ struct Template {
     editor_inks: &'static [ui::Ink],
     outlines: &'static [bool],
     inset_outlines: &'static [Option<(f32, ui::Ink)>],
+    important: &'static [&'static [&'static str]],
     local_colors: &'static [bool],
     model_owner: Option<(usize, &'static str)>,
     editor: Option<&'static str>,
@@ -1023,6 +1024,17 @@ impl Live {
                 parent,
                 (flags & t.mask) | d.classes,
             );
+            let important = t.important[variant];
+            if !important.is_empty() {
+                d.inline.retain(|item| {
+                    let name = match item {
+                        Inline::Measure(key,..) | Inline::Paint(key,..) => *key,
+                        Inline::AutoHeight => "height",
+                        Inline::Hidden => "display",
+                    };
+                    !important.contains(&name) && !(important.contains(&"inset") && matches!(name,"top"|"left"|"bottom"|"right"))
+                });
+            }
             if !t.local_colors[variant]
                 && !d
                     .inline
@@ -1069,7 +1081,7 @@ impl Live {
             }
             let (mut layout, mut visual, extra) = (t.style)(variant, scene.logical_size());
             for binding in &d.inline {
-                binding.apply(&mut layout, &mut visual)
+                binding.apply(&mut layout, &mut visual, important)
             }
             if let (Some(start), Some(p)) = (timer, &mut self.profile) {
                 p.style += start.elapsed();

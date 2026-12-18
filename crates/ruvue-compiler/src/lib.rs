@@ -6,7 +6,10 @@ mod css;
 pub mod native;
 mod resolver;
 mod sheets;
-pub use css::parse as parse_stylesheet;
+pub use css::{
+    CacheStats as StylesheetCacheStats, cache_stats as stylesheet_cache_stats,
+    parse as parse_stylesheet,
+};
 pub use resolver::{PackagePaths, Resolver, ResourceKind};
 pub use sheets::dependencies as stylesheet_dependencies;
 mod normalize;
@@ -192,6 +195,7 @@ pub enum Domain {
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Declaration {
+    pub important: bool,
     pub name: String,
     pub domain: Domain,
     pub value: Measure,
@@ -219,6 +223,7 @@ impl Declaration {
             _ => Domain::Paint,
         };
         Self {
+            important: false,
             name: name.into(),
             domain,
             value: Measure::parse(value),
@@ -230,8 +235,13 @@ impl Declaration {
         self.domain == Domain::Grid
     }
 }
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct StyleRule {
+    /// Number of local selector compounds before an explicit scope escape.
+    pub local_prefix: Option<usize>,
+    pub layer: Vec<String>,
+    #[serde(skip)]
+    pub layer_rank: usize,
     #[serde(skip)]
     pub default_rule: bool,
     pub scope: Option<usize>,
@@ -272,12 +282,12 @@ impl Attribute {
         &self.name
     }
 }
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub enum Content {
     Literal(String),
     Interpolation(String),
 }
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct UiNode {
     #[serde(skip)]
     pub scopes: Vec<usize>,
@@ -420,7 +430,7 @@ impl UiNode {
         })
     }
 }
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct Link {
     pub byte: usize,
     pub role: Role,
@@ -429,7 +439,7 @@ pub struct Link {
     pub ty: Option<ValueType>,
     pub arguments: Option<Vec<ValueType>>,
 }
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Component {
     pub links: Vec<Link>,
     pub root: UiNode,

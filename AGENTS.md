@@ -59,7 +59,7 @@ Save as `src/App.ruvue`. For this example use the following `smoke.json` in the 
 - Use `v-if` for mounting and `v-show` for visibility where supported. Give lists stable keys. Extract a child component for nested repetition. Dispose subscriptions and long-lived resources on unmount.
 - A built-in button uses `@click`. Verify a library button independently. For example, Rufluent RButton uses `label` and `@pressed`. Rufluent is optional. Respect the UI library selected by the application.
 - A div defaults to block layout. Set `display: flex` before using flex container properties, or `display: grid` for grid. Fix RV9101 at the owning declaration. Use explicit dimensions with units. Prefer tokens and shared rules to cloned components.
-- Use `import "./theme.css"` for global rules, `<style scoped>` for local rules and `@import` before ordinary CSS rules. Check the computed effect in both themes when overriding shared styles.
+- Use `import "./theme.css"` for global rules, `<style scoped>` for local rules and `@import` before ordinary CSS rules. Check the computed effect in both themes when overriding shared styles. Use a terminal `:deep()` for child internals or a whole `:global()` selector in scoped CSS. Declare named layers before importing them. See [M16](docs/m16.md) and the [typography example](examples/typography/App.ruvue) for reusable presets.
 
 ## Imports and package boundaries
 
@@ -99,6 +99,10 @@ Adapt filenames and engine to the project. Inspect diagnostics even when the com
 ## When changing Ruvue itself
 
 Keep syntax and resolution in ruvue-compiler, UI lowering in ruvue-backend-ruvis, Cargo integration in ruvue-build, session behavior in ruvue-runtime and CLI behavior in apps/cli. Keep engine-specific code in the engine adapters. Update capability discovery, documentation and focused tests with behavior changes. Run `cargo fmt --all --check`, `cargo test --workspace --locked` and `cargo clippy --workspace --all-targets --locked -- -D warnings`. Real host tests are separate: `cargo test -p ruvue-cli --locked -- --ignored --test-threads=1`.
+
+## Native presentation
+
+Use [surface](docs/m19.md) only for completed frames. Keep editing and decoding in the producer. Prefer bitmap for CPU content and snapshots. Use [texture](docs/m19-texture.md) only for a matching Windows GPU host with explicit opt-in. An offline tree verifies layout, never GPU pixels.
 
 ## Reference map
 

@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import { preview } from "./preview.rs"
+const picture = preview()
+const mounted = ref(true)
+function toggle() { mounted.value = !mounted.value }
+</script>
+<template>
+  <window title="Texture output" width="400px" height="280px" class="page">
+    <surface v-if="mounted" :source="picture" class="stage" />
+    <button @click="toggle">Toggle</button>
+  </window>
+</template>
+<style scoped>
+.page { display: flex; flex-direction: column; padding: 16px; gap: 8px; background: #ffffff; }
+.stage { width: 368px; height: 196px; object-fit: contain; border-radius: 16px; }
+</style>

@@ -7,14 +7,25 @@ struct ImageSpec {
     error: Option<&'static str>,
     styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)],
 }
+// Only mounted subscribers keep a ticket alive. Queued jobs hold the signal alone.
+struct ImageTicket {
+    id: u64,
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+impl Drop for ImageTicket {
+    fn drop(&mut self) {
+        self.cancelled.store(true, std::sync::atomic::Ordering::Release);
+    }
+}
 struct ImageJob {
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
     id: u64,
     src: String,
     file: Option<ImageFile>,
 }
 struct ImageWorker {
     send: std::sync::mpsc::SyncSender<ImageJob>,
-    recv: std::sync::mpsc::Receiver<(u64, Option<ui::Image>)>,
+    recv: std::sync::mpsc::Receiver<(u64, Result<ui::Image,String>)>,
 }
 type ImageWake = std::sync::Arc<dyn Fn() + Send + Sync>;
 impl ImageWorker {
@@ -26,28 +37,24 @@ impl ImageWorker {
             .name("ruvue-images".into())
             .spawn(move || {
                 let mut cache = ui::ImageCache::new(32 * 1024 * 1024);
+                let mut transport = ruvue_runtime::images::Transport::default();
                 for job in jobs {
                     let image = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        let bytes = if let Some((_, get)) = job.file {
-                            get().ok()?
-                        } else if job.src.contains("://")
-                            && !job.src.to_ascii_lowercase().starts_with("file:")
-                        {
-                            external_image(&job.src).ok()?
-                        } else {
-                            return None;
-                        };
-                        if bytes.len() > 32 * 1024 * 1024 {
-                            return None;
+                        if job.cancelled.load(std::sync::atomic::Ordering::Acquire) {
+                            return Err(String::from("Cancelled"));
                         }
-                        if let Some((key, _)) = job.file {
-                            cache.load(key, &bytes).ok()
+                        if let Some((key, get)) = job.file {
+                            let bytes = get().map_err(|_| String::from("Image resource unavailable"))?;
+                            if bytes.len() > 32 * 1024 * 1024 {
+                                return Err(String::from("Image too large"));
+                            }
+                            cache.load(key, &bytes).map_err(|_|String::from("Invalid image"))
+                        } else if job.src.contains("://") && !job.src.to_ascii_lowercase().starts_with("file:") {
+                            transport.decode(&job.src, &job.cancelled, |bytes| ui::Image::decode(bytes).ok())
                         } else {
-                            ui::Image::decode(&bytes).ok()
+                            Err(String::from("Unknown image resource"))
                         }
-                    }))
-                    .ok()
-                    .flatten();
+                    })).unwrap_or_else(|_| Err(String::from("Image loader panicked")));
                     if results.send((job.id, image)).is_err() {
                         break;
                     }
@@ -67,7 +74,8 @@ struct ImageSlot {
     generation: Option<String>,
     alt: Option<String>,
     variant: usize,
-    ticket: Option<u64>,
+    ticket: Option<std::sync::Arc<ImageTicket>>,
+    failure: Option<String>,
     done: bool,
     image: Option<ui::Image>,
 }
@@ -79,6 +87,9 @@ struct Images {
     serial: u64,
 }
 impl Images {
+    fn failure(&self, key:&Key)->Option<&str>{
+        self.slots.get(key)?.failure.as_deref()
+    }
     fn wake(&mut self, f: impl Fn() + Send + Sync + 'static) {
         self.wake = Some(std::sync::Arc::new(f));
     }
@@ -105,6 +116,9 @@ impl Images {
             let err = |e| format!("Image style: {e:?}");
             if self.slots.get(key).is_some_and(|s| s.src != src) {
                 self.slots.remove(key);
+                if matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_)) {
+                    scene.apply(vec![Change::Visual(h,Visual::Empty)]).map_err(err)?;
+                }
             }
             let slot = self.slots.entry(key.clone()).or_insert_with(|| ImageSlot {
                 spec,
@@ -114,6 +128,7 @@ impl Images {
                 alt: None,
                 variant: usize::MAX,
                 ticket: None,
+                failure: None,
                 done: false,
                 image: None,
             });
@@ -154,7 +169,7 @@ impl Images {
         let worker = self.worker.as_ref().unwrap();
         let mut inflight = HashMap::new();
         for slot in self.slots.values().filter(|s| !s.done) {
-            if let Some(ticket) = slot.ticket {
+            if let Some(ticket) = slot.ticket.clone() {
                 let file = (slot.spec.lookup)(&slot.src);
                 let key = file.map_or(slot.src.as_str(), |p| p.0);
                 inflight.insert((file.is_some(), key.to_owned()), ticket);
@@ -168,19 +183,21 @@ impl Images {
             let file = (slot.spec.lookup)(&slot.src);
             let key = file.map_or(slot.src.as_str(), |p| p.0);
             if let Some(ticket) = inflight.get(&(file.is_some(), key.to_owned())) {
-                slot.ticket = Some(*ticket);
+                slot.ticket = Some(ticket.clone());
                 continue;
             }
             self.serial += 1;
+            let ticket=std::sync::Arc::new(ImageTicket{id:self.serial,cancelled:Default::default()});
             let job = ImageJob {
+                cancelled: ticket.cancelled.clone(),
                 id: self.serial,
                 src: slot.src.clone(),
                 file,
             };
             match worker.send.try_send(job) {
                 Ok(()) => {
-                    slot.ticket = Some(self.serial);
-                    inflight.insert((file.is_some(), key.to_owned()), self.serial);
+                    slot.ticket = Some(ticket.clone());
+                    inflight.insert((file.is_some(), key.to_owned()), ticket);
                 }
                 Err(std::sync::mpsc::TrySendError::Full(_)) => continue,
                 Err(_) => return Err("Image worker disconnected".into()),
@@ -206,13 +223,17 @@ impl Images {
             };
             let mut changes = Vec::new();
             for (key, slot) in &mut self.slots {
-                if slot.ticket != Some(ticket) {
+                if slot.ticket.as_ref().map(|t|t.id) != Some(ticket) {
                     continue;
                 }
                 slot.ticket = None;
                 slot.done = true;
-                slot.image = image.clone();
-                let handler = if let Some(bitmap) = &image {
+                slot.failure = image.as_ref().err().cloned();
+                if let Some(error)=&slot.failure {
+                    eprintln!("Image load: {error}");
+                }
+                slot.image = image.as_ref().ok().cloned();
+                let handler = if let Ok(bitmap) = &image {
                     changes.push(Change::Visual(slot.handle, Visual::Picture(bitmap.clone())));
                     slot.spec.load
                 } else {

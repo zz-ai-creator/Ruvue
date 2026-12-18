@@ -54,6 +54,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "texture": { "const": "d3d11" },
         "backend": {
           "enum": [
             "software",

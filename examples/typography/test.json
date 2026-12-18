@@ -1,0 +1,7 @@
+[
+  {"assertVisible":"Preview Caption2"},
+  {"click":"Preview Caption2"},
+  {"assertStyle":{"label":"Preview Caption2","background":"#ddecff"}},
+  {"click":"Preview Caption2"},
+  {"assertVisible":"Display"}
+]

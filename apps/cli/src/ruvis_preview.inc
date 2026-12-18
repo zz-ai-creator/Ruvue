@@ -314,6 +314,9 @@ impl Preview {
                 "describedBy":key.and_then(|(_,m)|m.semantics.described_by.as_deref()),
                 "invalid":v.invalid,"multiline":self.scene.editor(h).map(ui::Editor::is_multiline),"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}});
+            if let Some(failure)=key.and_then(|(k,_)| self.live.images.failure(k)){
+                result["imageError"]=json!(failure);
+            }
             // @surface_geometry
             result
         }).collect()

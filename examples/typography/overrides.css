@@ -1,0 +1,9 @@
+@layer base, overrides;
+@layer overrides {
+  .page { background: light-dark(#ffffff, #181818); }
+  .page :deep(.selected) { background: #ddecff; }
+}
+@layer base {
+  .page { background: #ff0000; }
+  :global(.selected) { color: #0066aa !important; }
+}

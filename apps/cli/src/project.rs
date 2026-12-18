@@ -9,6 +9,8 @@ pub struct Options {
     pub project: Option<packages::Project>,
     pub engine: String,
     pub renderer: String,
+    pub texture: bool,
+    pub network_images: bool,
     pub backend: String,
     pub ruvis_path: Option<PathBuf>,
     pub entry: PathBuf,
@@ -50,6 +52,22 @@ impl Options {
                 }
                 "--backend" => opts.backend = value()?,
                 "--engine" => opts.engine = value()?,
+                "--texture-d3d11"
+                    if matches!(
+                        command.as_str(),
+                        "build" | "run" | "tree" | "test" | "render"
+                    ) =>
+                {
+                    opts.texture = true
+                }
+                "--network-images"
+                    if matches!(
+                        command.as_str(),
+                        "run" | "build" | "preview" | "render" | "test" | "tree"
+                    ) =>
+                {
+                    opts.network_images = true
+                }
                 "--renderer" => {
                     if !matches!(command.as_str(), "build" | "run") {
                         return Err("--renderer requires build or run".into());
@@ -135,6 +153,12 @@ impl Options {
                 self.engine
             )
             .into());
+        }
+        if self.texture
+            && (!cfg!(windows)
+                || (matches!(self.command.as_str(), "run" | "build") && self.renderer != "gles"))
+        {
+            return Err("D3D11 texture presentation requires Windows and --renderer gles".into());
         }
         if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gles") {
             return Err("Unavailable desktop renderer".into());
