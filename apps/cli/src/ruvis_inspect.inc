@@ -109,9 +109,9 @@ impl Preview {
             }
             _ => {}
         }
-        // Keep the label's geometry and role, but inspect the actual glyph
+        // Keep the container's geometry and role, but inspect the actual glyph
         // style only when one visible descendant renders the requested text.
-        if matches!(self.scene.semantics(h), Some((_, Role::Label))) {
+        if matches!(self.scene.semantics(h), Some((_, Role::Label | Role::Separator))) {
             let mut leaves = self.live.mounted.values().filter_map(|m| {
                 if self.text(m.handle) != Some(label)
                     || self.scene.accessibility_hidden(m.handle)
