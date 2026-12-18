@@ -21,8 +21,9 @@ pub fn slot_condition(src: &str) -> Option<(&str, &str, &str)> {
                     .or_else(|| slot.strip_prefix('!'))
                     .unwrap_or(slot)
                     .trim();
-                if ident(field)
-                    && !matches!(field, "true" | "false" | "null" | "undefined")
+                let bare = field.strip_prefix("!!").unwrap_or(field);
+                if ident(bare)
+                    && !matches!(bare, "true" | "false" | "null" | "undefined")
                     && name.strip_prefix("$slots.").is_some_and(ident)
                 {
                     return Some((field, op, slot));
@@ -164,6 +165,10 @@ impl Pass<'_> {
     // component expansion instead of emitting a worker-side JS expression.
     fn condition(&mut self, src: &str, at: usize) -> Result<String> {
         let src = src.trim();
+        if let Some((field, op, slot)) = slot_condition(src) {
+            let binding = self.expression(field, at, Some(ValueType::Bool))?;
+            return Ok(format!("{binding} {op} {slot}"));
+        }
         let test = src
             .strip_prefix("!!")
             .or_else(|| src.strip_prefix('!'))
@@ -602,12 +607,7 @@ impl Pass<'_> {
                     a.value = self.scoped_expression(&a.value, a.byte, None, row)?;
                 }
                 Role::Condition => {
-                    // Preserve a single slot predicate and boolean binding for call-site folding.
-                    if let Some((field, op, slot)) = slot_condition(&a.value) {
-                        a.value = format!("{field} {op} {slot}");
-                    } else {
-                        a.value = self.condition(&a.value, a.byte)?;
-                    }
+                    a.value = self.condition(&a.value, a.byte)?;
                     n.flow = Flow::If(a.value.clone());
                 }
                 Role::Literal if a.name == "v-show" => {

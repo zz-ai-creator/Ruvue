@@ -898,6 +898,23 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
             1
         );
     }
+    for (predicate, dynamic) in [
+        ("!!active || !!$slots.before", 1),
+        ("$slots.before && active", 6),
+    ] {
+        project.write(
+            "Field.ruvue",
+            &mixed.replace("!!$slots.before, live: active", predicate),
+        );
+        let ui =
+            serde_json::to_value(ruvue_backend_ruvis::compile_program(&path).unwrap().ui).unwrap();
+        for index in [1, 6] {
+            assert_eq!(
+                ui["nodes"][index]["class_fields"].as_array().unwrap().len(),
+                usize::from(index == dynamic)
+            );
+        }
+    }
     project.write(
         "Field.ruvue",
         &field.replace("$slots.before", "$slots.typo"),

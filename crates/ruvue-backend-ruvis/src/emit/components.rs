@@ -127,10 +127,20 @@ impl Scope<'_> {
             let mut dynamic = Vec::new();
             for pair in pairs.split(',') {
                 let (class, expr) = pair.split_once(':').ok_or_else(bad)?;
+                if let Some((field, op, slot)) = ruvue_compiler::slot_condition(expr)
+                    && let Some(present) = presence(slot, a.byte)?
+                {
+                    if present != (op == "||") {
+                        dynamic.push(format!("{class}:{field}"));
+                    } else if present {
+                        fixed.push(class.trim());
+                    }
+                    continue;
+                }
                 match presence(expr, a.byte)? {
                     Some(true) => fixed.push(class.trim()),
                     Some(false) => {}
-                    None => dynamic.push(pair),
+                    None => dynamic.push(pair.to_owned()),
                 }
             }
             let fixed = fixed.join(" ");

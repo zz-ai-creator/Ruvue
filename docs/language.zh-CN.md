@@ -70,7 +70,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 - 模型默认可省略，未绑定时使用组件本地状态。要求父级提供值时声明 `{ required: true }`。使用 `v-model` 时，子级写入先更新共享值，再通知 `@update:modelValue` 或具名的 `@update:count`。原生编辑在提交后通知。父级直接赋值不会触发子级更新事件。
 - `number` 映射为浮点。允许把 `ref(0)` 绑定到 `defineModel<number>()`。写回整数时只接受有符号 32 位整数，非法值在写入前抛出 TypeError。需要小数时使用 `ref<number>(0)`。
 - `<template #icon>` 与 `<template v-slot:icon>` 支持多个子节点。暂不支持插槽参数。旧的 `slot="icon"` 仍可读取。
-- 在导入的组件中，可在包裹元素上使用 `v-if="$slots.before"`，也可使用 `:class="{ leading: !!$slots.before, empty: !$slots.default }"`。每个调用点在投影前判断插槽是否传入。显式传入空模板算存在，只有回退内容算缺省。名称须与已声明的插槽出口一致。在 `v-if` 中可以用 `||` 或 `&&` 组合一个布尔字段和一个插槽判断，如 `v-if="required || !!$slots.required"`。暂不支持调用插槽函数、动态名称和更长的组合表达式。
+- 在导入的组件中，可在包裹元素上使用 `v-if="$slots.before"`，也可使用 `:class="{ leading: !!$slots.before, empty: !$slots.default }"`。每个调用点在投影前判断插槽是否传入。显式传入空模板算存在，只有回退内容算缺省。名称须与已声明的插槽出口一致。在 `v-if` 和对象形式的 `:class` 中，可以用 `||` 或 `&&` 将一个布尔字段或 `!!badge` 这样的真值判断与一个插槽判断组合，如 `v-if="required || !!$slots.required"`。暂不支持调用插槽函数、动态名称和更长的组合表达式。
 - [可运行示例](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [子组件](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
 
 ### 受控状态和本地状态
