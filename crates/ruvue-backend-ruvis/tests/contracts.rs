@@ -907,6 +907,32 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
 }
 
 #[test]
+fn image_roles_allow_nested_image_lifecycle_events_only() {
+    let project = Project::new("image-role-events");
+    let path = project.0.join("App.ruvue");
+    for event in ["", r#"@click="loaded""#] {
+        project.write(
+            "App.ruvue",
+            &format!(
+                r#"<script setup>
+function loaded() {{}}
+function failed() {{}}
+</script>
+<template><window><div role="img" aria-label="Portrait"><div>
+<img src="demo://mark" alt="" aria-hidden="true" @load="loaded" @error="failed" {event}/>
+</div></div></window></template>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        if event.is_empty() {
+            result.unwrap();
+        } else {
+            assert!(result.err().unwrap().message.contains("noninteractive div"));
+        }
+    }
+}
+
+#[test]
 fn image_roles_require_a_name_or_decorative_state() {
     let project = Project::new("image-role");
     let path = project.0.join("App.ruvue");

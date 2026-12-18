@@ -1077,7 +1077,10 @@ impl Pass<'_> {
                         c.tag.as_str(),
                         "button" | "input" | "textarea" | "select" | "a" | "label" | "switch"
                     ) || c.attributes.iter().any(|a| {
-                        a.name == "role" || a.role == Role::Event || a.role == Role::Reference
+                        a.name == "role"
+                            || a.role == Role::Reference
+                            || (a.role == Role::Event
+                                && !(c.tag == "img" && matches!(a.name.as_str(), "load" | "error")))
                     })
                 })
             {
