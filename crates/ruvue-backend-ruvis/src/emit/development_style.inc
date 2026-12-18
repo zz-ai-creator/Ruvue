@@ -70,6 +70,8 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
         }
     };
     let effects = Effects {
+        animation: read_wire(&fx["animation"]),
+        overlay: read_wire(&fx["overlay"]),
         mask: read_wire(&fx["mask"]),
         gradient,
         z: read_wire(&fx["z"]),

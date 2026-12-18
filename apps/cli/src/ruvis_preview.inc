@@ -76,6 +76,9 @@ impl Preview {
             #[cfg(feature = "script")]
             p.bridge.session.worker.set_profiling(true);
         }
+        if let Some(mode) = opts["motion"].as_str().filter(|s| *s != "system") {
+            p.live.reduce_motion = mode == "reduce";
+        }
         p.scene.set_clock_time(Some(p.input.origin));
         p.flush()?;
         if let Some(theme) = opts["theme"].as_str().filter(|s| *s != "system") {
@@ -458,6 +461,9 @@ fn execute() -> Check<Json> {
         .map_err(|e| e.to_string())?;
     let start = std::time::Instant::now();
     let mut app = Preview::new(&opts)?;
+    if let Some(ms) = opts["advanceMs"].as_u64() {
+        app.advance(ms)?;
+    }
     if opts["command"] == "measure" {
         use std::io::Write;
         let report = |data: Json| -> Check<()> {

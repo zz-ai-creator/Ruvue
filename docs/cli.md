@@ -36,7 +36,7 @@ Desktop `build` and `run` default to `--renderer software`. On Windows, `ruvue r
 
 Script-free views run natively. Scripts run on a worker using QuickJS by default or V8 via `--engine v8` or `runtime.engine`. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Restart preview after edits.
 
-`tree`, `render` and `test` run headlessly. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Discover every action and its argument example in scenario.examples from capabilities. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
+`tree`, `render` and `test` run headlessly. Set `--motion reduce|no-preference|system` to select a motion preference. For `tree` and `render`, `--advance-ms 750` advances the virtual clock, including script timers, before sampling. The default is zero and the maximum is 3600000 ms. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Discover every action and its argument example in scenario.examples from capabilities. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
 
 ```sh
 ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json

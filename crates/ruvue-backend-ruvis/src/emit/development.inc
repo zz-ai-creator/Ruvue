@@ -16,6 +16,7 @@ struct Document {
     title: &'static str,
     tags: &'static [&'static str],
     strings: &'static [&'static str],
+    motion_media: bool,
     breakpoints: &'static [u32],
     switches: usize,
     nodes: Data,
@@ -91,6 +92,7 @@ fn install() -> Result<(), String> {
         tags: table(items(nodes).map(|n| read_wire(&n["tag"]))),
         nodes,
         strings: table(items(&data["strings"]).map(read_wire)),
+        motion_media: read_wire(&data["motionMedia"]),
         breakpoints: table(items(&data["breakpoints"]).map(read_wire)),
         #[cfg(feature = "script")]
         script: read_wire(&data["script"]),

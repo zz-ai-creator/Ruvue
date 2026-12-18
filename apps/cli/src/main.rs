@@ -22,7 +22,7 @@ Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE). Add --texture-d3d11 for shared textures.
 Use --network-images for HTTP/HTTPS images in build, run, preview, tree, render or test.
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke.
-Tree/render/test accept --width N --height N --scale N --theme light|dark|system.
+Tree/render/test accept --width N --height N --scale N --theme light|dark|system --motion system|reduce|no-preference. Tree and render also accept --advance-ms N.
 render [--output preview.png] | test --scenario FILE.json
 RUVUE_DEV_HOST=auto|required|off selects the development host.
 Default entry: Cargo.toml [package.metadata.ruvue], App.ruvue or App.vue.";

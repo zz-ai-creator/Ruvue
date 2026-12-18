@@ -8,6 +8,7 @@ use cssparser::{
 type Parsed<T> = std::result::Result<T, ParseError<Error>>;
 
 struct Sheet {
+    animations: std::collections::HashMap<String, Vec<(u8, String, String)>>,
     base: usize,
     allow_media: bool,
     depth: usize,
@@ -92,6 +93,7 @@ fn parse_rules(css: &str, base: usize) -> Result<Vec<StyleRule>> {
     let mut parser = Parser::new(css);
     let mut rules = vec![];
     let mut sheet = Sheet {
+        animations: Default::default(),
         base,
         allow_media: true,
         depth: 0,
@@ -100,6 +102,20 @@ fn parse_rules(css: &str, base: usize) -> Result<Vec<StyleRule>> {
         rules.extend(rule.map_err(|(err, text, _)| {
             fail(err, base + (text.as_ptr() as usize - css.as_ptr() as usize))
         })?);
+    }
+    for d in rules.iter_mut().flat_map(|r| &mut r.values) {
+        if d.name == "animation" && d.source != "none" {
+            let name = d.source.split_whitespace().next().unwrap_or_default();
+            d.keyframes = Some(
+                sheet
+                    .animations
+                    .get(name)
+                    .ok_or_else(|| {
+                        Error::new(d.byte, "Expected a keyframes name in the same stylesheet")
+                    })?
+                    .clone(),
+            );
+        }
     }
     Ok(rules)
 }
@@ -236,6 +252,7 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
                     std::mem::take(&mut values)
                 },
                 media: None,
+                reduced_motion: None,
                 scope: Some(0),
                 origin: None,
             });
@@ -244,6 +261,8 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
     }
 }
 enum Group {
+    Motion(bool),
+    Keyframes(String),
     Media(bool, u32),
     Layers(Vec<Vec<String>>),
 }
@@ -278,6 +297,7 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         local_prefix: None,
         origin: None,
         media: None,
+        reduced_motion: None,
         default_rule: false,
         values: vec![],
     }
@@ -294,12 +314,23 @@ impl<'i> AtRuleParser<'i> for Sheet {
             let names = p.parse_comma_separated(layer_name)?;
             return Ok(Group::Layers(names));
         }
+        if self.depth == 0 && name.eq_ignore_ascii_case("keyframes") {
+            return Ok(Group::Keyframes(p.expect_ident_cloned()?.to_string()));
+        }
         if !self.allow_media || name != "media" {
             return Err(ParseError::unexpected_token());
         }
         p.expect_parenthesis_block()?;
         p.parse_nested_block(|q| {
             let min = match &**q.expect_ident()? {
+                "prefers-reduced-motion" => {
+                    q.expect_colon()?;
+                    return match &**q.expect_ident()? {
+                        "reduce" => Ok(Group::Motion(true)),
+                        "no-preference" => Ok(Group::Motion(false)),
+                        _ => Err(ParseError::unexpected_token()),
+                    };
+                }
                 "min-width" => true,
                 "max-width" => false,
                 _ => return Err(ParseError::unexpected_token()),
@@ -335,7 +366,37 @@ impl<'i> AtRuleParser<'i> for Sheet {
         p: &mut Parser<'i>,
     ) -> Parsed<Vec<StyleRule>> {
         let mut result = vec![];
+        if let Group::Keyframes(name) = &media {
+            let mut frames = vec![];
+            while !p.is_exhausted() {
+                let at = match p.next()? {
+                    Token::Ident(s) if *s == "from" => 0,
+                    Token::Ident(s) if *s == "to" => 100,
+                    Token::Percentage { unit_value, .. } if [0., 0.5, 1.].contains(unit_value) => {
+                        (*unit_value * 100.) as u8
+                    }
+                    _ => return Err(ParseError::unexpected_token()),
+                };
+                p.expect_curly_bracket_block()?;
+                let d = p.parse_nested_block(|q| {
+                    let mut props = Properties(self.base);
+                    let mut body = RuleBodyParser::new(q, &mut props);
+                    let Some(Ok(mut values)) = body.next() else {
+                        return Err(ParseError::unexpected_token());
+                    };
+                    if body.next().is_some() || values.len() != 1 || values[0].important {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    Ok(values.remove(0))
+                })?;
+                frames.push((at, d.name, d.source));
+            }
+            frames.sort_by_key(|f| f.0);
+            self.animations.insert(name.clone(), frames);
+            return Ok(result);
+        }
         let mut nested = Sheet {
+            animations: Default::default(),
             base: self.base,
             allow_media: self.allow_media && matches!(media, Group::Layers(_)),
             depth: self.depth + 1,
@@ -355,6 +416,8 @@ impl<'i> AtRuleParser<'i> for Sheet {
             })?;
             for r in &mut rules {
                 match &media {
+                    Group::Motion(reduce) => r.reduced_motion = Some(*reduce),
+                    Group::Keyframes(_) => unreachable!(),
                     Group::Media(min, n) => r.media = Some((*min, *n)),
                     Group::Layers(names) => {
                         r.layer.splice(0..0, names[0].clone());
@@ -535,7 +598,20 @@ mod tests {
     }
 
     #[test]
-    fn media_is_limited_to_single_width_queries() {
+    fn media_accepts_single_width_or_motion_queries() {
+        let rule = parse(
+            "@media (prefers-reduced-motion: reduce) { .a { opacity: 1 } }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rule[0].reduced_motion, Some(true));
+        assert!(
+            parse(
+                "@media (prefers-reduced-motion: fast) { .a { opacity: 1 } }",
+                0
+            )
+            .is_err()
+        );
         let css = "@media (max-width: 480px) { .card { width: 40vw } }";
         assert_eq!(parse(css, 0).unwrap()[0].media, Some((false, 480)));
         assert!(parse(&css.replace("480px", "30em"), 0).is_err());

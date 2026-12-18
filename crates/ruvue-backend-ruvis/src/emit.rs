@@ -55,6 +55,7 @@ pub struct StaticNode {
 
 #[derive(Debug, Serialize)]
 pub struct StaticUi {
+    motion_media: bool,
     breakpoints: Vec<u32>,
     nodes: Vec<StaticNode>,
     resources: Vec<String>,
@@ -147,6 +148,7 @@ fn lower(
         return Err(error(0, "At most 32 distinct width breakpoints".into()));
     }
     let mut ui = StaticUi {
+        motion_media: component.styles.iter().any(|r| r.reduced_motion.is_some()),
         breakpoints,
         nodes: Vec::new(),
         resources: Vec::new(),
@@ -416,7 +418,9 @@ impl StaticUi {
             // If both appearances reach the same resolved parent styles and
             // no local declaration resets the scheme, the parent ID alone
             // selects the theme. Keep both rows for inline selector trees.
-            let groups = (self.breakpoints.len() * 2 + 1) << self.switches.len();
+            let bands = self.breakpoints.len() * 2 + 1;
+            let variants = bands << usize::from(self.motion_media);
+            let groups = variants << self.switches.len();
             let separate = system
                 && (parent.is_none()
                     || !node.inline_children.is_empty()
@@ -430,14 +434,15 @@ impl StaticUi {
                     .filter_map(|&(class, mask)| (state & mask != 0).then_some(class))
                     .collect::<Vec<_>>();
                 for theme in 0..=usize::from(separate) {
-                    for band in 0..=self.breakpoints.len() * 2 {
+                    for index in 0..variants {
+                        let band = index % bands;
                         let viewport = if band == 0 {
                             -1.
                         } else {
                             self.breakpoints[(band - 1) / 2] as f32
-                                + if band % 2 == 0 { 0.5 } else { 0. }
+                                + if band.is_multiple_of(2) { 0.5 } else { 0. }
                         };
-                        let group = (band * (1 << self.switches.len()) + state) * 2 + theme;
+                        let group = (index * (1 << self.switches.len()) + state) * 2 + theme;
                         let parents = parent_ids(group);
                         for pid in parents {
                             let inherited = parent.map(|i| {
@@ -458,7 +463,7 @@ impl StaticUi {
                                         &applicable,
                                         inherited.as_ref(),
                                         &selected,
-                                        flags | (theme << 6),
+                                        flags | (theme << 6) | ((index / bands) << 7),
                                         viewport,
                                     )?;
                                     if system {
@@ -578,7 +583,8 @@ impl StaticUi {
 
     /// Generate a standalone Rust entry point against Ruvis's desktop API.
     pub fn rust(&self) -> String {
-        if !self.breakpoints.is_empty()
+        if self.motion_media
+            || !self.breakpoints.is_empty()
             || self.nodes.iter().any(|n| {
                 n.state_mask != 0
                     || n.lookup.keys().any(|(g, _, _)| g % 2 == 1)

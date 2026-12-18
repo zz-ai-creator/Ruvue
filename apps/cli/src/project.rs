@@ -92,6 +92,21 @@ impl Options {
                 }
                 "--scenario" if command == "test" => opts.preview["scenario"] = value()?.into(),
                 "--output" if command == "render" => opts.preview["output"] = value()?.into(),
+                "--advance-ms" if matches!(command.as_str(), "render" | "tree") => {
+                    let ms = value()?
+                        .parse::<u64>()
+                        .ok()
+                        .filter(|ms| *ms <= 3_600_000)
+                        .ok_or("Expected 0..3600000 ms")?;
+                    opts.preview["advanceMs"] = ms.into();
+                }
+                "--motion" if matches!(command.as_str(), "render" | "tree" | "test") => {
+                    let mode = value()?;
+                    if !matches!(mode.as_str(), "reduce" | "no-preference" | "system") {
+                        return Err("Expected reduce, no-preference or system".into());
+                    }
+                    opts.preview["motion"] = mode.into();
+                }
                 "--theme" if matches!(command.as_str(), "render" | "tree" | "test") => {
                     let theme = value()?;
                     if !matches!(theme.as_str(), "light" | "dark" | "system") {

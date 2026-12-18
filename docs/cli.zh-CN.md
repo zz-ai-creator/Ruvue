@@ -36,7 +36,7 @@ ruvue test --scenario smoke.json --json
 
 无脚本界面直接运行原生代码。脚本由工作线程上的 QuickJS 执行，可用 `--engine v8` 或 `runtime.engine` 选择 V8。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。修改源码后需重新启动预览。
 
-`tree`、`render` 和 `test` 无需打开窗口。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。用 `{"clickAt":[150,200]}` 按窗口逻辑坐标点击。所有场景动作及参数示例见 capabilities 的 scenario.examples。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
+`tree`、`render` 和 `test` 无需打开窗口。用 `--motion reduce|no-preference|system` 指定运动偏好。`tree` 和 `render` 支持 `--advance-ms 750`，在采样前推进虚拟时钟，包含脚本定时器。默认值为零，上限为 3600000 毫秒。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。用 `{"clickAt":[150,200]}` 按窗口逻辑坐标点击。所有场景动作及参数示例见 capabilities 的 scenario.examples。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
 
 ```sh
 ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json

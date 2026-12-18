@@ -768,3 +768,41 @@ fn texture_offline_reports_geometry_and_refuses_blank_capture() {
     assert!(failure.to_string().contains("Texture pixels unavailable"));
     assert!(!file.exists());
 }
+
+#[test]
+#[ignore = "Builds a preview host and samples its virtual clock"]
+fn motion_preference_and_sampling_time() {
+    let dir = std::env::temp_dir().join(format!("ruvue-motion-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("App.ruvue"),
+        r#"<template><window width="200px" height="80px">
+        <div class="rail"><div class="tile" role="separator" aria-label="Moving"/></div>
+    </window></template>
+    <style scoped>
+    .rail { width: 200px; height: 20px; overflow: hidden; }
+    .tile { width: 25%; height: 20px; animation: slide 2s linear infinite; }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+    @media (prefers-reduced-motion: reduce) { .tile { width: 100%; animation: none; } }
+    </style>"#,
+    )
+    .unwrap();
+    let sample = |mode: &str, time: &str| {
+        let data = cli(
+            &dir,
+            &["tree", "App.ruvue", "--motion", mode, "--advance-ms", time],
+            true,
+        );
+        data["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["label"] == "Moving")
+            .and_then(|n| n["layoutBounds"]["width"].as_f64())
+    };
+    assert_eq!(sample("no-preference", "0"), None);
+    assert_eq!(sample("no-preference", "500"), Some(50.));
+    assert_eq!(sample("no-preference", "2000"), None);
+    assert_eq!(sample("reduce", "0"), Some(200.));
+    fs::remove_dir_all(dir).unwrap();
+}

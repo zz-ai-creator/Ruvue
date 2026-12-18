@@ -2,7 +2,7 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 impl Program {
     pub fn native_source(&self) -> std::borrow::Cow<'_, str> {
         if !self.deferred {
@@ -106,7 +106,7 @@ impl Program {
             "version":VERSION,"contract":1,"engine":engine,"renderer":renderer,"mode":mode,
             "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
             "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
-            "strings":ui.resources,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
+            "strings":ui.resources,"motionMedia":ui.motion_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
             "script":self.script,"bridge":self.script_data
         });
         // Move the two largest tables instead of serializing their JSON trees again.
@@ -148,6 +148,7 @@ impl Program {
             ("TITLE,", "document().title,"),
             ("TAGS[", "document().tags["),
             ("STRINGS[", "document().strings["),
+            ("MOTION_MEDIA", "document().motion_media"),
             ("BREAKPOINTS.", "document().breakpoints."),
             ("SWITCH_COUNT", "document().switches"),
             ("SCRIPT,", "document().script,"),

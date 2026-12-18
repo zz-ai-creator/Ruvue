@@ -557,6 +557,9 @@ impl Style {
         // Each prefix must end on a strict ancestor of the next compound.
         let mut matched = Vec::new();
         for rule in rules {
+            if rule.reduced_motion.is_some_and(|v| v != (state & 128 != 0)) {
+                continue;
+            }
             if !rule.media.is_none_or(|(min, x)| {
                 if min {
                     viewport >= x as f32
@@ -930,6 +933,14 @@ impl Style {
                 };
                 return Some(());
             }
+            "animation" if panel => {
+                self.effects.animation = if v == "none" {
+                    None
+                } else {
+                    Some(effects::animation(v, d.keyframes.as_deref()?)?)
+                };
+                return Some(());
+            }
             "transition" => {
                 self.transition = self.effects.transition(v, panel)?;
                 return Some(());
@@ -970,7 +981,8 @@ impl Style {
                     self.background = None;
                     self.alpha = None
                 }
-                self.effects.gradient = if v == "none" {
+                self.effects.overlay = effects::overlay(v, dark);
+                self.effects.gradient = if v == "none" || self.effects.overlay.is_some() {
                     None
                 } else {
                     Some(effects::gradient(v)?)
@@ -979,6 +991,7 @@ impl Style {
             }
             "background" | "background-color" if panel => {
                 if key == "background" {
+                    self.effects.overlay = None;
                     self.effects.gradient = None
                 }
                 ink(v)?;
@@ -1596,6 +1609,7 @@ impl Style {
             return format!("ui::Visual::Panel(ui::Ink::Rgb({c}), {radius:?})");
         }
         if self.effects.gradient.is_some()
+            || self.effects.overlay.is_some()
             || self.alpha.is_some()
             || self.inset_outline.is_some()
             || self.border.is_some()

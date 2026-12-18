@@ -17,6 +17,8 @@ pub(super) struct Transform {
 }
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(super) struct Effects {
+    pub animation: Option<(u32, bool, [f32; 3])>,
+    pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
     pub opacity: Option<f32>,
     pub z: i32,
@@ -53,7 +55,9 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{},height_ms:{},width_ms:{}}}",
+            "Effects{{animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{},height_ms:{},width_ms:{}}}",
+            self.animation,
+            self.overlay,
             self.mask,
             self.opacity.unwrap_or(1.),
             self.z,
@@ -114,6 +118,79 @@ impl Effects {
         Some(color)
     }
 }
+pub(super) fn animation(v: &str, frames: &[(u8, String, String)]) -> Option<(u32, bool, [f32; 3])> {
+    let mut words = v.split_whitespace();
+    words.next()?;
+    let duration = words.next()?;
+    let ms = if let Some(n) = duration.strip_suffix("ms") {
+        n.parse::<f32>().ok()?
+    } else {
+        duration.strip_suffix('s')?.parse::<f32>().ok()? * 1000.
+    };
+    if !(1.0..u32::MAX as f32).contains(&ms) || !words.eq(["linear", "infinite"]) {
+        return None;
+    }
+    let translate = |s: &str| {
+        let mut p = Parser::new(s);
+        p.expect_function_matching("translateX").ok()?;
+        let n = p
+            .parse_nested_block(|q| Ok::<_, ParseError<()>>(q.expect_percentage()?))
+            .ok()?;
+        (n.is_finite() && p.is_exhausted()).then_some(n)
+    };
+    let opacity = |s: &str| s.parse::<f32>().ok().filter(|x| (0.0..=1.).contains(x));
+    let (fade, values) = match frames {
+        [(0, k, a), (100, l, b)] if k == "transform" && k == l => {
+            (false, [translate(a)?, 0., translate(b)?])
+        }
+        [(0, k, a), (50, l, b), (100, m, c)] if k == "opacity" && k == l && k == m => {
+            (true, [opacity(a)?, opacity(b)?, opacity(c)?])
+        }
+        _ => return None,
+    };
+    Some((ms.round() as u32, fade, values))
+}
+
+type Stops = ([f32; 2], [f32; 2], [(f32, u32); 3]);
+pub(super) fn overlay(v: &str, dark: bool) -> Option<Stops> {
+    let mut p = Parser::new(v.strip_prefix("linear-gradient(")?.strip_suffix(')')?);
+    p.expect_ident_matching("to").ok()?;
+    let (start, end) = match &**p.expect_ident().ok()? {
+        "right" => ([0., 0.], [1., 0.]),
+        "left" => ([1., 0.], [0., 0.]),
+        "bottom" => ([0., 0.], [0., 1.]),
+        "top" => ([0., 1.], [0., 0.]),
+        _ => return None,
+    };
+    let mut stops = [(0., 0); 3];
+    for stop in &mut stops {
+        p.expect_comma().ok()?;
+        let color = if p
+            .try_parse(|q| q.expect_function_matching("light-dark"))
+            .is_ok()
+        {
+            p.parse_nested_block(|q| {
+                let a = cssparser_color::Color::parse(q)?;
+                q.expect_comma()?;
+                let b = cssparser_color::Color::parse(q)?;
+                Ok(if dark { b } else { a })
+            })
+            .ok()?
+        } else {
+            cssparser_color::Color::parse(&mut p).ok()?
+        };
+        let cssparser_color::Color::Rgba(c) = color else {
+            return None;
+        };
+        *stop = (
+            p.expect_percentage().ok()?,
+            u32::from_be_bytes([c.red, c.green, c.blue, (c.alpha * 255.).round() as u8]),
+        );
+    }
+    (p.is_exhausted() && stops[0].0 == 0. && stops[2].0 == 1. && stops[1].0 > 0. && stops[1].0 < 1.)
+        .then_some((start, end, stops))
+}
+
 pub(super) fn gradient(v: &str) -> Option<Gradient> {
     let mut parts = v
         .strip_prefix("linear-gradient(")?

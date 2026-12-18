@@ -2172,3 +2172,58 @@ const second = ref(true)
     assert!(nodes[1]["lookup"].is_array());
     assert_ne!(nodes[1]["classes"], nodes[2]["classes"]);
 }
+
+#[test]
+fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
+    let project = Project::new("motion");
+    let path = project.0.join("App.ruvue");
+    let src = r#"<template><window><div class="indicator"/></window></template>
+<style scoped>
+.indicator {
+    --edge: light-dark(#fff,#222);
+    background-color: #123456;
+    background-image: linear-gradient(to right, var(--edge) 0%, transparent 50%, var(--edge) 100%);
+    animation: travel 2s linear infinite;
+}
+@keyframes travel { from { transform: translateX(-50%); } to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { .indicator { animation: fade 900ms linear infinite; } }
+@keyframes fade { 0% { opacity: .25; } 50% { opacity: 1; } 100% { opacity: .25; } }
+</style>"#;
+    project.write("App.ruvue", src);
+    let p = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let ir = p.development_ir("quickjs", "software", "test").unwrap();
+    assert_eq!(ir["motionMedia"], true);
+    let effects = ir["styles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| &s["effects"])
+        .filter(|f| !f["animation"].is_null())
+        .collect::<Vec<_>>();
+    assert!(
+        effects
+            .iter()
+            .any(|f| f["animation"] == serde_json::json!([2000, false, [-0.5, 0.0, 1.5]]))
+    );
+    assert!(
+        effects
+            .iter()
+            .any(|f| f["animation"] == serde_json::json!([900, true, [0.25, 1.0, 0.25]]))
+    );
+    assert!(
+        effects
+            .iter()
+            .all(|f| f["overlay"][2][1] == serde_json::json!([0.5, 0]))
+    );
+    for invalid in [
+        src.replace("travel 2s", "missing 2s"),
+        src.replace("150%", "150px"),
+        src.replace("900ms", "0ms"),
+        src.replace("opacity: 1", "opacity: 2"),
+        src.replace("50% { opacity", "25% { opacity"),
+        src.replace("transparent 50%", "transparent 100%"),
+    ] {
+        project.write("App.ruvue", &invalid);
+        assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    }
+}

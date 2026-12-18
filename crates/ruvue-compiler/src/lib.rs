@@ -197,6 +197,8 @@ pub enum Domain {
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Declaration {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keyframes: Option<Vec<(u8, String, String)>>,
     pub important: bool,
     pub name: String,
     pub domain: Domain,
@@ -226,6 +228,7 @@ impl Declaration {
         };
         Self {
             important: false,
+            keyframes: None,
             name: name.into(),
             domain,
             value: Measure::parse(value),
@@ -250,6 +253,8 @@ pub struct StyleRule {
     pub origin: Option<std::path::PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<(bool, u32)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reduced_motion: Option<bool>,
     pub byte: usize,
     pub class: String,
     pub values: Vec<Declaration>,

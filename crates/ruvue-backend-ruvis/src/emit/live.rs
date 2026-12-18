@@ -1644,6 +1644,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
     )
     .unwrap();
     writeln!(out, "const SWITCH_COUNT:usize={};", ui.switches.len()).unwrap();
+    writeln!(out, "const MOTION_MEDIA:bool={};", ui.motion_media).unwrap();
     writeln!(out, "const BREAKPOINTS:&[u32]=&{:?};", ui.breakpoints).unwrap();
     out.push_str("fn templates()->&'static [Template]{static DATA:&[Template]=&[\n");
     // Inherited selectors and tokens can differ even when the generated

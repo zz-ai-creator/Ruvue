@@ -154,6 +154,8 @@ impl Inline {
 }
 #[derive(Clone, Copy)]
 struct Effects {
+    animation: Option<(u32,bool,[f32;3])>,
+    overlay: Option<([f32;2],[f32;2],[(f32,u32);3])>,
     mask: Option<[[f32; 2]; 4]>,
     gradient: Option<ui::LinearGradient>,
     z: i32,
@@ -415,10 +417,11 @@ struct LayoutObservation {
     // Distinguish the first sample from a mounted but invisible node.
     last: Option<Option<[f32; 4]>>,
 }
-fn style_group(viewport: [f32; 2], switches: usize, theme: usize) -> usize {
+fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) -> usize {
     let width = viewport[0];
     let band = BREAKPOINTS.partition_point(|&n| (n as f32) < width)
         + BREAKPOINTS.partition_point(|&n| (n as f32) <= width);
+    let band = if MOTION_MEDIA && reduce {band + BREAKPOINTS.len()*2 + 1} else {band};
     ((band << SWITCH_COUNT) + switches) * 2 + theme
 }
 #[derive(Default)]
@@ -453,6 +456,7 @@ struct Live {
     profile: Option<SyncProfile>,
     editors: Vec<Key>,
     popups: Vec<Key>,
+    reduce_motion: bool,
     viewport: [f32; 2],
     appearance: ui::Appearance,
     watched: Vec<Key>,
@@ -569,6 +573,7 @@ impl Live {
             editors: vec![],
             popups: vec![],
             specs: templates(),
+            reduce_motion: MOTION_MEDIA && ui::prefers_reduced_motion(),
             viewport: [0.; 2],
             appearance: ui::Appearance::Light,
             watched: vec![],
@@ -866,7 +871,7 @@ impl Live {
             let parent = m.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             m.variant
                 != (t.select)(
-                    style_group(scene.logical_size(), model.switches, theme),
+                    style_group(self.reduce_motion, scene.logical_size(), model.switches, theme),
                     parent,
                     (flags & t.mask) | m.classes,
                 )
@@ -1034,7 +1039,7 @@ impl Live {
             let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
             let variant = (t.select)(
-                style_group(scene.logical_size(), model.switches, theme),
+                style_group(self.reduce_motion, scene.logical_size(), model.switches, theme),
                 parent,
                 (flags & t.mask) | d.classes,
             );
@@ -1317,6 +1322,31 @@ impl Live {
                     scene.set_opacity(h, fx.opacity).unwrap();
                 } else {
                     scene.set_transform(h, fx.transform).unwrap();
+                }
+            }
+            if old.and_then(|o| o.overlay) != fx.overlay {
+                scene.set_background_gradient(h,fx.overlay.map(|(start,end,stops)| ui::BackgroundGradient {
+                    start,end,stops:stops.map(|(offset,color)| (offset,ui::Ink::Rgba(color)))
+                })).map_err(|e| format!("Background gradient: {e:?}"))?;
+            }
+            let prior = old.and_then(|o| o.animation);
+            if prior != fx.animation {
+                if let Some(id) = self.motion.remove(&(h, 4)) {
+                    scene.stop(id);
+                    if prior.is_some_and(|(_,opacity,_)| opacity) {
+                        scene.set_opacity(h,fx.opacity).map_err(|e|format!("Opacity: {e:?}"))?;
+                    } else {
+                        scene.set_translate_x_fraction(h,0.).map_err(|e|format!("Translation: {e:?}"))?;
+                    }
+                }
+                if let Some((ms,opacity,values))=fx.animation {
+                    let duration=std::time::Duration::from_millis(ms.into());
+                    let id=if opacity {
+                        scene.loop_opacity(h,values,duration,ui::Easing::Linear)
+                    } else {
+                        scene.loop_translate_x(h,values[0],values[2],duration,ui::Easing::Linear)
+                    }.map_err(|e| format!("Animation: {e:?}"))?;
+                    self.motion.insert((h,4),id);
                 }
             }
             let implicit_submit = t.editor.is_some() && !t.multiline && self.form_owner_for_parent(d.parent.as_ref()).is_some();
