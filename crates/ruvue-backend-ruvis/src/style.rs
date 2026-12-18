@@ -311,7 +311,9 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
             let mut key = Style::inherited(Some(style));
             key.paths.retain(|p| paths.contains(p.as_str()));
             // A block parent changes the formatting context of wrapping text.
-            let key = (key, node.tag == "text" && style.block_container());
+            let line_context =
+                (node.tag == "text").then(|| (style.block_container(), style.visible_overflow));
+            let key = (key, line_context);
             let representatives = buckets.entry(key.0.bucket()).or_insert_with(Vec::new);
             if let Some((first, _)) = representatives.iter().find(|(_, k)| k == &key) {
                 return *first;
@@ -388,6 +390,14 @@ impl Style {
     ) -> Result<Self, Error> {
         let mut style = Self::inherited(parent);
         style.element_defaults(node);
+        // Text ink may extend past the glyph advance inside a visible line box.
+        if node.tag == "text"
+            && let Some(parent) = parent
+        {
+            for (axis, visible) in parent.visible_overflow.iter().enumerate() {
+                style.visible_overflow[axis] |= visible;
+            }
+        }
         // Element defaults precede author rules. Keep the engine defaults for
         // internal panels used by editors, switches and overlays.
         match node.source_tag.as_str() {

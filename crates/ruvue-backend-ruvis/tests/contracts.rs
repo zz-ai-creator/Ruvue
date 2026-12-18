@@ -1879,3 +1879,37 @@ fn logical_alignment_resolves_after_inheritance_for_both_hosts() {
         }
     }
 }
+
+#[test]
+fn text_ink_follows_the_line_box_across_overflow_variants() {
+    let p = Project::new("line-box-ink");
+    p.write(
+        "App.ruvue",
+        r#"<script setup>
+const open=ref(false)
+</script>
+<template><window><div class="line" :class="{open:open}"><text>Ink</text></div></window></template>
+<style scoped>
+.line { overflow: hidden }
+.open { overflow-x: visible }
+</style>"#,
+    );
+    let program =
+        ruvue_backend_ruvis::compile_development(&p.0.join("App.ruvue"), false, None).unwrap();
+    let ir = program
+        .development_ir("quickjs", "software", "embed")
+        .unwrap();
+    let variants = ir["nodes"][2]["styles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| ir["styles"][i.as_u64().unwrap() as usize]["visible_overflow"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        variants,
+        vec![
+            serde_json::json!([false, false]),
+            serde_json::json!([true, false])
+        ]
+    );
+}
