@@ -1,0 +1,7 @@
+[
+  {"key":"Tab"}, {"assertFocused":"Local"}, {"key":"Space"}, {"assertVisible":"On"},
+  {"assertSemantics":{"label":"Local","role":"Switch","checked":true}},
+  {"click":"Local"}, {"assertVisible":"Off"},
+  {"click":"Locked"}, {"assertSemantics":{"label":"Locked","role":"Switch","checked":false}},
+  {"key":"Space"}, {"assertSemantics":{"label":"Locked","checked":false}}
+]

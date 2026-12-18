@@ -1,0 +1,8 @@
+<script setup lang="ts">
+const state = defineModel<boolean>()
+const emit = defineEmits<{ change: [value: boolean] }>()
+function changed(value: boolean) { emit('change', value) }
+</script>
+<template>
+  <switch v-model="state" aria-label="Locked" @change="changed"><text>Locked</text></switch>
+</template>

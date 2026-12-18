@@ -325,6 +325,7 @@ fn web_keyboard_and_pointer_routes() {
             ("App.ruvue", "keys.json"),
             ("Fields.ruvue", "fields.json"),
             ("FieldRefs.ruvue", "field-refs.json"),
+            ("SwitchChange.ruvue", "switch-change.json"),
             ("GroupLabel.ruvue", "group-label.json"),
             ("ToggleButton.ruvue", "toggle-button.json"),
             ("Modality.ruvue", "modality.json"),
@@ -365,6 +366,17 @@ fn web_keyboard_and_pointer_routes() {
                     ],
                     true,
                 );
+                if app == "SwitchChange.ruvue" {
+                    let events = data["events"].as_array().unwrap();
+                    assert_eq!(events.len(), 4);
+                    for pair in events.as_chunks::<2>().0 {
+                        assert_eq!(pair[0]["name"], "update:modelValue");
+                        assert_eq!(pair[1]["name"], "change");
+                        for event in pair {
+                            assert_eq!(event["args"], serde_json::json!([true]));
+                        }
+                    }
+                }
                 if app == "GroupLabel.ruvue" {
                     let group = &data["steps"][7]["semantics"];
                     assert_eq!(group["role"], "RadioGroup");

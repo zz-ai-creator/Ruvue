@@ -96,7 +96,7 @@ Use `const id = useId()` in setup to allocate a string once per mounted instance
 
 ## Native views
 
-Use `window` and `text` for windows and text. Use `div` with CSS flex or grid for layout. An `input` needs a writable string model and accessible label. Bind a boolean to `<switch v-model="active">`. Bind a writable boolean to `<dialog v-model="open" width="320px" height="180px">`. Set `open.value` in script. Only one modal dialog may be open at a time.
+Use `window` and `text` for windows and text. Use `div` with CSS flex or grid for layout. An `input` needs a writable string model and accessible label. Bind a boolean to `<switch v-model="active">`. Optional `@change="changed"` receives the attempted boolean after the model write, even when a controlled parent rejects it. Programmatic changes do not fire this event. Bind a writable boolean to `<dialog v-model="open" width="320px" height="180px">`. Set `open.value` in script. Only one modal dialog may be open at a time.
 
 For a modeless list, place `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">` immediately after a focusable trigger in the same container. The overlay follows the trigger width without affecting layout. Use a writable boolean initially set to false. Native dismissal writes false before calling the optional zero-argument close handler. A script write does not emit close. Only one overlay can be active.
 

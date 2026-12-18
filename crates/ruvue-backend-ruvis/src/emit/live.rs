@@ -275,33 +275,107 @@ fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Di
         Ok(())
     }
     text_runs(&mut c.root).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg.into()))?;
-    fn normalize(n: &mut UiNode) -> Result<(), usize> {
+    fn normalize(
+        n: &mut UiNode,
+        setup: &mut ruvue_compiler::Setup,
+    ) -> Result<(), (usize, &'static str)> {
+        let invalid = (
+            n.byte,
+            "Use <switch v-model> for boolean state. Reserve ref for component instances.",
+        );
         if n.tag == "switch" {
-            let a = n
+            let model = n
                 .attributes
-                .iter_mut()
-                .find(|a| a.role == Role::Model)
-                .ok_or(n.byte)?;
-            a.role = Role::Reference;
-            a.name = "ref".into();
-            a.spelling = "ref".into();
+                .iter()
+                .position(|a| a.role == Role::Model)
+                .ok_or(invalid)?;
+            if let Some(change) = n
+                .attributes
+                .iter()
+                .position(|a| a.role == Role::Event && a.name == "change")
+            {
+                let key = n.attributes[model].value.clone();
+                let listener = &n.attributes[change];
+                let method = &listener.value;
+                if !setup.interface.properties.get(&key).is_some_and(|p| {
+                    p.ty == ValueType::Bool && matches!(p.access, Access::Private | Access::Model)
+                }) {
+                    return Err((n.byte, "A switch requires a writable boolean"));
+                }
+                if !setup
+                    .functions
+                    .get(method)
+                    .is_some_and(|args| match args.as_slice() {
+                        [] => true,
+                        [ty] => ty == "_" || ValueType::from(ty.as_str()) == ValueType::Bool,
+                        _ => false,
+                    })
+                {
+                    return Err((
+                        listener.byte,
+                        "Expected a switch change handler accepting a boolean",
+                    ));
+                }
+                if n.attributes
+                    .iter()
+                    .any(|a| matches!(a.name.as_str(), "click" | "role" | "aria-checked"))
+                {
+                    return Err((
+                        n.byte,
+                        "A switch owns its activation, role and checked state",
+                    ));
+                }
+                // The assignment expression yields the attempted value even
+                // when the parent rejects the update in the model setter.
+                let mut handler = format!("__rvSwitchChange{}", n.byte);
+                while setup.code.contains(&handler) {
+                    handler.push('_');
+                }
+                writeln!(
+                    setup.code,
+                    "\n;function {handler}(){{{method}({key}.value=!{key}.value);}}"
+                )
+                .unwrap();
+                setup.functions.insert(handler.clone(), vec![]);
+                let a = &mut n.attributes[change];
+                a.name = "click".into();
+                a.spelling = "@click".into();
+                a.value = handler;
+                let a = &mut n.attributes[model];
+                a.role = Role::Binding;
+                a.name = "aria-checked".into();
+                a.spelling = ":aria-checked".into();
+                for (name, spelling, value) in [
+                    ("role", "role", "switch"),
+                    ("accessible-label", "aria-label", key.as_str()),
+                ] {
+                    if !n.attributes.iter().any(|a| a.name == name) {
+                        n.attributes.push(ruvue_compiler::Attribute {
+                            name: name.into(),
+                            spelling: spelling.into(),
+                            value: value.into(),
+                            byte: n.byte,
+                            role: Role::Literal,
+                        });
+                    }
+                }
+            } else {
+                let a = &mut n.attributes[model];
+                a.role = Role::Reference;
+                a.name = "ref".into();
+                a.spelling = "ref".into();
+            }
             n.tag = "div".into();
         } else if n.tag == "div" && n.attributes.iter().any(|a| a.role == Role::Reference) {
-            return Err(n.byte);
+            return Err(invalid);
         }
         for child in &mut n.children {
-            normalize(child)?;
+            normalize(child, setup)?;
         }
         Ok(())
     }
-    normalize(&mut c.root).map_err(|at| {
-        Diagnostic::new(
-            path,
-            &src,
-            at,
-            "Use <switch v-model> for boolean state. Reserve ref for component instances.".into(),
-        )
-    })?;
+    normalize(&mut c.root, &mut c.setup)
+        .map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg.into()))?;
     Ok((src, c))
 }
 

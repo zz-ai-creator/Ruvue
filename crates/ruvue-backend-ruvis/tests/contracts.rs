@@ -1253,6 +1253,28 @@ fn vector_templates_retain_current_color_for_inline_updates() {
 }
 
 #[test]
+fn switch_change_validates_listener_and_model() {
+    let project = Project::new("switch-change");
+    let path = project.0.join("App.ruvue");
+    let src = r#"<script setup lang="ts">
+const flag = ref(false)
+function changed(value: boolean) {}
+</script>
+<template><window><switch v-model="flag" @change="changed"/></window></template>"#;
+    project.write("App.ruvue", src);
+    ruvue_backend_ruvis::compile_program(&path).unwrap();
+    for bad in [
+        src.replace("boolean", "string"),
+        src.replace("ref(false)", "ref(42)"),
+        src.replace("@change", "@click=\"changed\" @change"),
+        src.replace("@change=\"changed\"", "@change=\"missing\""),
+    ] {
+        project.write("App.ruvue", &bad);
+        assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    }
+}
+
+#[test]
 fn inset_outline_requires_matching_offset_and_preserves_layout() {
     let project = Project::new("outline");
     let path = project.0.join("App.ruvue");
