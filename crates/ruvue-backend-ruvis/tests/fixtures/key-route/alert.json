@@ -1,0 +1,18 @@
+[
+  {"assertSemantics":{"label":"Invalid","role":"Alert","focused":false}},
+  {"key":"Tab"},
+  {"assertFocused":"Name"},
+  {"assertSemantics":{"label":"Name","description":"Invalid"}},
+  {"key":"Tab"},
+  {"assertFocused":"Change"},
+  {"key":"Enter"},
+  {"assertSemantics":{"label":"Required","role":"Alert","focused":false}},
+  {"assertSemantics":{"label":"Name","description":"Required"}},
+  {"assertFocused":"Change"},
+  {"click":"Toggle"},
+  {"assertSemantics":{"label":"Name","description":"Optional"}},
+  {"assertHidden":"Required"},
+  {"click":"Toggle"},
+  {"assertSemantics":{"label":"Name","description":"Required"}},
+  {"assertSemantics":{"label":"Required","role":"Alert","focused":false}}
+]

@@ -1,0 +1,19 @@
+<script setup>
+const message = ref("Invalid")
+const error = ref(true)
+function toggle() { error.value = !error.value }
+const value = ref("")
+function change() { message.value = "Required" }
+</script>
+<template>
+  <window width="260px" height="160px">
+    <div v-if="error" id="problem" role="alert">
+      <text aria-hidden="true">!</text>
+      <text>{{ message }}</text>
+    </div>
+    <div v-if="!error" id="problem"><text>Optional</text></div>
+    <input aria-label="Name" aria-describedby="problem" v-model="value"/>
+    <button @click="change">Change</button>
+    <button @click="toggle">Toggle</button>
+  </window>
+</template>

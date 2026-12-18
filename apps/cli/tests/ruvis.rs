@@ -327,6 +327,7 @@ fn web_keyboard_and_pointer_routes() {
             ("FieldRefs.ruvue", "field-refs.json"),
             ("ToggleButton.ruvue", "toggle-button.json"),
             ("Modality.ruvue", "modality.json"),
+            ("Alert.ruvue", "alert.json"),
             ("Typing.ruvue", "typing.json"),
             ("RoleLookup.ruvue", "role-lookup.json"),
             ("HiddenName.ruvue", "hidden-name.json"),

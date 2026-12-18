@@ -108,6 +108,8 @@ Give each mounted target a unique `id`. A `<label for="email">` delegates pointe
 
 A label may stand alone. An empty dynamic `:for` removes an existing association. A blank dynamic `:aria-label` on a label falls back to its visible text. Use `aria-hidden="true"` on decorative subtrees to exclude their text from the enclosing accessible name while keeping it visible. The CLI exposes inherited visibility as `accessibilityHidden`. Avoid hiding focusable content.
 
+A noninteractive `<div role="alert">` exposes its visible text as an assertive alert. Its `id` can be referenced by `aria-describedby`. Use conditional branches to switch between an alert and ordinary text. The role is static.
+
 Use `<div role="img" aria-label="More">` for a named graphic such as an inline SVG. Keep controls outside the graphic. Bind `:aria-label="title"` and `:aria-hidden="decorative"` together when a graphic can become decorative. A hidden image drops its accessible name and stays out of the Tab order.
 
 Use [a single filled SVG path](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue) for a decorative vector. Set a numeric `viewBox`, static `path d`, `fill="currentColor"`, and explicit CSS width and height. The path inherits CSS color, including dynamic inline color changes. Clearing an inline override restores the cascaded color. Give the enclosing control an accessible name. Scripts, external resources and arbitrary SVG markup are outside this subset.

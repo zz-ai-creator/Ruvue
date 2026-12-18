@@ -839,6 +839,7 @@ impl Pass<'_> {
                                 | "menuitemradio"
                                 | "group"
                                 | "img"
+                                | "alert"
                                 | "separator"
                         ) =>
                 {
@@ -1099,7 +1100,18 @@ impl Pass<'_> {
             ));
         }
         let passive = matches!(role, Some("tablist" | "radiogroup" | "progressbar"));
-        if role == Some("img") {
+        if role == Some("alert") {
+            if n.source_tag != "div"
+                || link.click.is_some()
+                || !link.keys.is_empty()
+                || link.tab_index.is_some()
+            {
+                return Err(error(
+                    n.byte,
+                    "Use role=alert on a noninteractive div".into(),
+                ));
+            }
+        } else if role == Some("img") {
             if link.click.is_some()
                 || !link.keys.is_empty()
                 || n.tag != "div"

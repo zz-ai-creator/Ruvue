@@ -7,6 +7,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::MenuItem => ("MenuItem", None),
         Role::MenuItemCheckbox(x) => ("MenuItemCheckbox", Some(*x)),
         Role::MenuItemRadio(x) => ("MenuItemRadio", Some(*x)),
+        Role::Alert => ("Alert", None),
         Role::Separator => ("Separator", None),
         Role::Tab(_)=>("Tab",None),
         Role::TabList=>("TabList",None),
@@ -62,7 +63,7 @@ impl Preview {
                 let mut parent = m.parent.as_ref();
                 while let Some(ancestor) = parent.and_then(|key| self.live.mounted.get(key)) {
                     if self.scene.semantics(ancestor.handle).is_some_and(|(name,role)|
-                        name == label && !matches!(role, Role::Label | Role::Image))
+                        name == label && !matches!(role, Role::Label | Role::Image | Role::Alert))
                         && self.scene.accessibility_hidden(ancestor.handle) == hidden
                         && self.scene.bounds(ancestor.handle).ok().flatten().is_some() {
                         return None;
@@ -125,7 +126,7 @@ impl Preview {
         }
         // Keep the container's geometry and role, but inspect the actual glyph
         // style only when one visible descendant renders the requested text.
-        if matches!(self.scene.semantics(h), Some((_, Role::Label | Role::Separator))) {
+        if matches!(self.scene.semantics(h), Some((_, Role::Label | Role::Separator | Role::Alert))) {
             let mut leaves = self.live.mounted.values().filter_map(|m| {
                 if self.text(m.handle) != Some(label)
                     || self.scene.accessibility_hidden(m.handle)

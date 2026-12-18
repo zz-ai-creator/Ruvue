@@ -281,7 +281,7 @@ fn shape_content(
     Ok(pieces)
 }
 fn names_from_content(role: Option<&str>) -> bool {
-    matches!(role, Some("button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
+    matches!(role, Some("alert" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
 struct Template {
     choice_model: Option<&'static str>,
@@ -563,6 +563,10 @@ impl Live {
                         labels.get(d.semantics.element_id.as_ref()?).map(|parts| parts.join(" "))
                     }
                 });
+            // An empty live region may receive its first message on a later update.
+            if t.role == Some("alert") && d.label.is_none() {
+                d.label = Some(String::new());
+            }
             if t.role == Some("img") && d.semantics.aria_hidden {
                 d.label = None;
             } else if (t.editor.is_some() || t.native_choice || t.labelled_by.is_some() || names_from_content(t.role) || t.role == Some("img")) && d.label.is_none() {
@@ -1496,6 +1500,7 @@ impl Live {
                             Some("menuitemradio") => Role::MenuItemRadio(d.state),
                             Some("group") => Role::Group,
                             // @document_roles
+                            Some("alert") => Role::Alert,
                             Some("separator") => Role::Separator,
                             Some("tab") => Role::Tab(d.state),
                             Some("tablist") => Role::TabList,
