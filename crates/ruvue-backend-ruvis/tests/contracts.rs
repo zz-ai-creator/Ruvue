@@ -1845,3 +1845,37 @@ const enabled = ref(false)
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(distinct.len(), 64);
 }
+
+#[test]
+fn logical_alignment_resolves_after_inheritance_for_both_hosts() {
+    let p = Project::new("logical-align");
+    for (align, ltr, rtl) in [
+        ("start", "Left", "Right"),
+        ("end", "Right", "Left"),
+        ("left", "Left", "Left"),
+        ("right", "Right", "Right"),
+    ] {
+        p.write("App.ruvue",&format!(r#"<template><window class="root"><div dir="ltr">One</div><div dir="rtl">Two</div></window></template><style>.root {{ text-align: {align} }}</style>"#));
+        let program =
+            ruvue_backend_ruvis::compile_development(&p.0.join("App.ruvue"), false, None).unwrap();
+        let ir = program
+            .development_ir("quickjs", "software", "embed")
+            .unwrap();
+        let values = ir["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|node| node["tag"] == "text")
+            .map(|node| {
+                ir["styles"][node["styles"][0].as_u64().unwrap() as usize]["align"]
+                    .as_str()
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(values, [ltr, rtl]);
+        let code = program.native_source();
+        for expected in [ltr, rtl] {
+            assert!(code.contains(&format!("align:ui::TextAlign::{expected}")));
+        }
+    }
+}

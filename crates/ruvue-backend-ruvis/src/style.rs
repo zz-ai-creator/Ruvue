@@ -1150,6 +1150,8 @@ impl Style {
                 // Ordinary alignment affects glyphs only. Taffy's legacy values also move block children.
                 let (align, legacy) = match v {
                     "auto" => (None, None),
+                    "start" => (Some("Start"), None),
+                    "end" => (Some("End"), None),
                     "left" => (Some("Left"), None),
                     "center" => (Some("Center"), None),
                     "right" => (Some("Right"), None),
@@ -1415,6 +1417,9 @@ impl Style {
     }
     pub(crate) fn development_style(&self) -> Option<serde_json::Value> {
         let mut value = serde_json::to_value(self).ok()?;
+        if matches!(self.align.as_deref(), Some("Start" | "End")) {
+            value["align"] = serde_json::json!(self.resolved_align());
+        }
         let map = value.as_object_mut()?;
         for key in [
             "basis",
@@ -1568,6 +1573,32 @@ impl Style {
             self.weight.unwrap_or(400)
         )
     }
+    // Keep logical alignment through inheritance. Descendants can change
+    // direction independently of the ancestor declaring text-align.
+    fn resolved_align(&self) -> &str {
+        let rtl = self
+            .layout
+            .get("direction")
+            .is_some_and(|v| v.ends_with("::Rtl"));
+        match self.align.as_deref() {
+            Some("Start") | None => {
+                if rtl {
+                    "Right"
+                } else {
+                    "Left"
+                }
+            }
+            Some("End") => {
+                if rtl {
+                    "Left"
+                } else {
+                    "Right"
+                }
+            }
+            Some(other) => other,
+        }
+    }
+
     fn text_style(&self) -> String {
         let families = self
             .families
@@ -1578,17 +1609,7 @@ impl Style {
         format!(
             "ui::TextStyle{{families:vec![{families}],line_height:{:?},align:ui::TextAlign::{},wrap:{},ellipsis:{}}}",
             self.line,
-            self.align.as_deref().unwrap_or_else(|| {
-                if self
-                    .layout
-                    .get("direction")
-                    .is_some_and(|v| v.ends_with("::Rtl"))
-                {
-                    "Right"
-                } else {
-                    "Left"
-                }
-            }),
+            self.resolved_align(),
             self.wrap,
             self.ellipsis
         )

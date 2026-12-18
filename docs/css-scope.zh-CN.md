@@ -31,7 +31,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，显式 visible 允许子节点在对应轴越界绘制并接受命中。未声明时保留原生裁剪，显式圆角裁剪仍约束两个轴。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
 - [Tracks.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.ruvue) 的原生几何测试覆盖跨列区域、命名线、隐式轨道、非对称边框与双轴预留。
 - 块布局的 `float` 支持 none、left、right，`clear` 另支持 both。在声明 `display: block` 的容器中，普通 `text` 设置 `white-space: normal` 后按同级浮动的边缘逐行绕排。显式布局、独立格式化上下文和绝对定位保留自身规则。
-- 普通 `text-align: left | center | right` 仅对齐文字并取消继承的块对齐。`-webkit-left`、`-webkit-center`、`-webkit-right` 及对应的 `-moz-` 值还启用传统块对齐。`auto` 恢复默认。
+- 普通 `text-align: start | end | left | center | right` 仅对齐文字并取消继承的块对齐。`-webkit-left`、`-webkit-center`、`-webkit-right` 及对应的 `-moz-` 值还启用传统块对齐。`auto` 恢复默认。
 - `flex-wrap: balance` 可与 wrap 或 wrap-reverse 组合，顺序不限。`flex-line-count` 接受 1 至 65535 的整数，默认 1。平衡布局将其作为最少行数请求。多行布局按此分摊确定的交叉轴测量空间，普通 wrap 不强制分行，nowrap 忽略它。
 - [Flow.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Flow.ruvue) 验证浮动、清除浮动、块对齐，以及四个等宽子项的 3+1、2+2 和反向 2+2 排列。
 
@@ -50,7 +50,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - 单行 input 使用 CSS 字体、字重、颜色、行高、方向、边框和布局内边距。未指定内边距时为零。参见[同源 CSS 对照](css-parity.zh-CN.md)。
 
 - 透明色使用 `transparent` 或 `#RRGGBBAA`。面板支持 `border: 1px solid #abc`、`border-color`、从左上角顺时针排列的一至四个圆角值、各角独立长属性和多层外阴影，例如 `box-shadow: 0 8px 16px #00000024, 0 0 2px rgba(0, 0, 0, 0.12)`。第一层位于最前。每层提供颜色和横纵偏移，可选非负模糊半径和有符号扩展距离，长度单位为 px。`none` 清除全部阴影。子节点绘制弹层阴影时，在 dialog 上设置 `overflow: visible` 允许阴影延伸。
-- 文本继承逗号分隔的 `font-family`、正像素 `line-height`、`text-align`（left、center、right）和 `white-space`（normal、nowrap）。单行 `text` 可设置 `text-overflow: ellipsis`。折行与省略互斥。
+- 文本继承逗号分隔的 `font-family`、正像素 `line-height`、`text-align`（start、end、left、center、right）和 `white-space`（normal、nowrap）。单行 `text` 可设置 `text-overflow: ellipsis`。折行与省略互斥。
 - 每个类可跟一个 `:hover`、`:active`、`:focus`、`:focus-within`、`:focus-visible` 或 `:disabled`。悬停、激活和焦点包含状态沿祖先链传播。通过 `disabled` 或 `:disabled="locked"` 禁用。每个类和伪类各增加一级优先级，同级按源码顺序覆盖，绑定样式最后应用。
 - `color-scheme: light dark` 跟随桌面外观，子树可以用 `light` 或 `dark` 覆盖。背景色、前景色与边框颜色可用 `light-dark(#fff, #123)` 选择两个字面颜色。整值 `var(--name, fallback)` 支持继承与局部覆盖，引用变量环时报错。
 
