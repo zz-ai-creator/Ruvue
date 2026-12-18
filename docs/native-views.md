@@ -118,7 +118,34 @@ Actions still take ordinary `&mut State`. The runtime invalidates the owning ins
 
 Lists use stable keys to compare publications. The UI receives the final changes for a batch of events. Independent flat repeats can narrow planning to changed and interacting rows. Nested loops, ID references, structural selectors and inherited style changes may require broader planning. A smaller full snapshot takes precedence over a delta. An ordinary Rust action can mutate an arbitrary part of a vector, so the runtime may still read and compare the entire vector.
 
+## Instance tasks and timers
+
+Run `ruvue run examples/rust-jobs/App.rv`. Declare `&mut Tasks<State>` in an action, or `&mut Tasks<Self>` in a method. The host supplies this parameter and brings `Tasks`, `TaskError` and `Cancellation` into scope. Use the action name as usual in the template.
+
+```rust
+fn convert(state: &mut State, tasks: &mut Tasks<State>) {
+    let message = state.message.clone();
+    state.result = "working".into();
+    let request = tasks.latest("convert", Some(5000),
+        move |_| message.to_uppercase(),
+        |s, value| s.result = value.unwrap_or_else(|_| "failed".into()));
+    if request.is_err() {
+        state.result = "busy".into();
+    }
+}
+```
+
+- `latest(key, timeout, job, apply)` cancels prior work under that key. `ordered` runs jobs concurrently and applies their results in submission order per key. Use a separate static string key for each policy in an instance.
+- `after(key, ms, callback)` and `every(key, ms, callback)` replace work under that key. Delays are positive milliseconds through `u32::MAX`. Use `None` for no job timeout. `cancel(key)` is idempotent and discards pending callbacks.
+- Handle registration errors. A window accepts up to 1,024 registrations and 16 running jobs. Capacity, invalid delays and thread creation failures return `Busy`, `InvalidDelay` and `Unavailable` respectively.
+- The job and its result must be `Send + 'static`. Move owned inputs into the job. Check `token.is_cancelled()` to stop early. A blocking job still occupies its slot until exit. Timeouts yield `Err(TaskError::Timeout)` and unwinding job panics yield `Err(TaskError::Panicked)`. Callbacks run on the component worker with mutable local state. They may capture thread-local values and should return quickly.
+- Keyed moves, `v-show`, compatible reloads and rejected view replacements preserve the scope. Unmounting, replacing an instance or closing the window cancels it. A new row with the same key cannot receive the old result.
+
+Desktop windows wake automatically. In offline tests, use `{"awaitTasks":true}` to deliver results with a five-second wait limit. This leaves virtual time unchanged. Use `{"advanceMs":100}` to advance only the clock. Advancing to the deadline first times out an undelivered job even if it has finished computing. See the [scenario](../examples/rust-jobs/test.json).
+
 ## Verify
+
+- `python tools/check-rust-updates.py <CLI> --stress` compares the two paths with 1,000 rows. Run separately with `--lifetime` to sample memory over repeated cancellation and unmount cycles using Python's `psutil`. On Windows, run `powershell -NoProfile -File tools/check-rust-watch.ps1 <CLI> -Jobs` to verify desktop wakeups and timer continuity across reloads.
 
 - `python tools/check-rust-updates.py <CLI> --compare` compares frames, elements and events at each step on the same native executable. It reports work counts, median and p95 times separately. Set `RUVUE_NATIVE_FULL=1` on a process to run the full reference path. Unset it to restore incremental evaluation.
 

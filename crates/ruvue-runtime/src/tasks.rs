@@ -1,0 +1,427 @@
+//! Instance-local callbacks and one bounded completion queue per native window.
+//! Only the job, its owned input and its result cross a thread boundary.
+use std::{
+    collections::{BTreeMap, VecDeque},
+    sync::{
+        Arc, Condvar, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
+    time::Instant,
+};
+
+#[cfg(test)]
+mod tests;
+
+const MAX_SLOTS: usize = 1024;
+const MAX_RUNNING: usize = 16;
+// The legacy clock transport uses an exactly representable f64 integer.
+const MAX_ID: u64 = (1 << 53) - 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskError {
+    InvalidDelay,
+    Busy,
+    Unavailable,
+    Panicked,
+    Timeout,
+}
+type Outcome<T> = Result<T, TaskError>;
+
+/// Cooperative cancellation. A cancelled job cannot update the component,
+/// even if it never checks this token.
+#[derive(Clone, Default)]
+pub struct Cancellation(Arc<AtomicBool>);
+impl Cancellation {
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+    fn cancel(&self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+type Key = (String, String);
+type Clock = (u64, bool);
+
+struct Route {
+    owner: Arc<Key>,
+    clock: Option<Clock>,
+    waiting: bool,
+}
+
+#[derive(Default)]
+struct Registry {
+    next: usize,
+    running: usize,
+    slots: BTreeMap<usize, Route>,
+    ready: VecDeque<usize>,
+}
+
+struct Shared {
+    registry: Mutex<Registry>,
+    dirty: AtomicBool,
+    available: Condvar,
+    wake: Box<dyn Fn() + Send + Sync>,
+}
+
+/// Generated host endpoint. The UI transfers opaque IDs, never component state.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct TaskPort(Arc<Shared>);
+impl Default for TaskPort {
+    fn default() -> Self {
+        Self::new(|| {})
+    }
+}
+impl TaskPort {
+    pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
+        Self(Arc::new(Shared {
+            registry: Mutex::default(),
+            dirty: AtomicBool::new(false),
+            available: Condvar::new(),
+            wake: Box::new(wake),
+        }))
+    }
+    fn register(&self, owner: &Arc<Key>, clock: Option<Clock>, job: bool) -> Outcome<usize> {
+        let mut r = self.0.registry.lock().unwrap();
+        if r.slots.len() >= MAX_SLOTS || (job && r.running >= MAX_RUNNING) {
+            return Err(TaskError::Busy);
+        }
+        let id = r
+            .next
+            .checked_add(1)
+            .filter(|x| *x as u64 <= MAX_ID)
+            .ok_or(TaskError::Busy)?;
+        r.next = id;
+        r.slots.insert(
+            id,
+            Route {
+                owner: owner.clone(),
+                clock,
+                waiting: job,
+            },
+        );
+        if job {
+            r.running += 1;
+        }
+        if clock.is_some() {
+            self.0.dirty.store(true, Ordering::Release);
+        }
+        Ok(id)
+    }
+    fn remove(&self, id: usize) {
+        let mut r = self.0.registry.lock().unwrap();
+        if let Some(route) = r.slots.remove(&id) {
+            if route.clock.is_some() {
+                self.0.dirty.store(true, Ordering::Release);
+            }
+            if route.waiting {
+                r.ready.retain(|&x| x != id);
+                self.0.available.notify_all();
+            }
+        }
+    }
+    fn finish(&self, id: usize) {
+        let mut r = self.0.registry.lock().unwrap();
+        r.running -= 1;
+        if r.slots.get(&id).is_some_and(|route| route.waiting) {
+            r.ready.push_back(id);
+            drop(r);
+            self.0.available.notify_all();
+            (self.0.wake)();
+        }
+    }
+    pub(crate) fn owner(&self, id: usize, clock: bool) -> Option<Arc<Key>> {
+        let r = self.0.registry.lock().unwrap();
+        let route = r.slots.get(&id)?;
+        (if clock {
+            route.clock.is_some()
+        } else {
+            route.waiting
+        })
+        .then(|| route.owner.clone())
+    }
+    // An ordered job can be complete but still blocked by a preceding job.
+    // Keep it charged to the slot limit until its callback has actually run.
+    fn completed(&self, id: usize) {
+        let mut r = self.0.registry.lock().unwrap();
+        if let Some(route) = r.slots.get_mut(&id) {
+            route.waiting = false;
+            if route.clock.take().is_some() {
+                self.0.dirty.store(true, Ordering::Release);
+            }
+            r.ready.retain(|&x| x != id);
+            self.0.available.notify_all();
+        }
+    }
+    pub fn update_clocks(&self, clocks: &mut BTreeMap<usize, Clock>) {
+        if self.0.dirty.swap(false, Ordering::AcqRel) {
+            let r = self.0.registry.lock().unwrap();
+            *clocks = r
+                .slots
+                .iter()
+                .filter_map(|(&id, route)| Some((id, route.clock?)))
+                .collect();
+        }
+    }
+    /// A deadline is only used by explicit offline checkpoints.
+    pub fn next(&self, deadline: Option<Instant>) -> crate::Result<Option<usize>> {
+        let mut r = self.0.registry.lock().unwrap();
+        loop {
+            if let Some(id) = r.ready.pop_front() {
+                return Ok(Some(id));
+            }
+            let Some(end) = deadline else { return Ok(None) };
+            if !r.slots.values().any(|route| route.waiting) {
+                return Ok(None);
+            }
+            let remaining = end.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(crate::Error::Script(
+                    "Background task checkpoint timed out".into(),
+                ));
+            }
+            r = self.0.available.wait_timeout(r, remaining).unwrap().0;
+        }
+    }
+}
+
+type Apply<S> = Box<dyn FnOnce(&mut S, bool)>;
+enum Callback<S> {
+    Timer {
+        repeat: bool,
+        tick: Box<dyn FnMut(&mut S)>,
+    },
+    Job {
+        token: Cancellation,
+        timed_out: Option<bool>,
+        apply: Apply<S>,
+    },
+}
+struct Entry<S> {
+    key: &'static str,
+    callback: Callback<S>,
+}
+
+/// Injected into Rust actions as `&mut Tasks<State>`. Keys belong to one
+/// mounted instance. Reordering or hiding a component preserves the scope.
+pub struct Tasks<S> {
+    port: TaskPort,
+    owner: Arc<Key>,
+    entries: BTreeMap<usize, Entry<S>>,
+}
+
+fn delay(ms: u64) -> Outcome<u64> {
+    if ms == 0 || ms > u32::MAX.into() {
+        Err(TaskError::InvalidDelay)
+    } else {
+        Ok(ms)
+    }
+}
+impl<S> Tasks<S> {
+    #[doc(hidden)]
+    pub fn attach(port: &TaskPort, owner: &(String, String)) -> Self {
+        Self {
+            port: port.clone(),
+            owner: Arc::new(owner.clone()),
+            entries: BTreeMap::new(),
+        }
+    }
+
+    pub fn cancel(&mut self, key: &str) {
+        self.entries.retain(|&id, entry| {
+            if entry.key != key {
+                return true;
+            }
+            retire(&self.port, id, entry);
+            false
+        });
+    }
+    pub fn after(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        tick: impl FnOnce(&mut S) + 'static,
+    ) -> Outcome<()> {
+        let mut tick = Some(tick);
+        self.timer(key, ms, false, move |s| {
+            if let Some(f) = tick.take() {
+                f(s)
+            }
+        })
+    }
+    pub fn every(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        tick: impl FnMut(&mut S) + 'static,
+    ) -> Outcome<()> {
+        self.timer(key, ms, true, tick)
+    }
+    fn timer(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        repeat: bool,
+        tick: impl FnMut(&mut S) + 'static,
+    ) -> Outcome<()> {
+        let clock = (delay(ms)?, repeat);
+        self.cancel(key);
+        let id = self.port.register(&self.owner, Some(clock), false)?;
+        self.entries.insert(
+            id,
+            Entry {
+                key,
+                callback: Callback::Timer {
+                    repeat,
+                    tick: Box::new(tick),
+                },
+            },
+        );
+        Ok(())
+    }
+
+    /// Supersede earlier work for this key. The optional timeout is in ms.
+    pub fn latest<T: Send + 'static>(
+        &mut self,
+        key: &'static str,
+        timeout: Option<u64>,
+        job: impl FnOnce(Cancellation) -> T + Send + 'static,
+        apply: impl FnOnce(&mut S, Outcome<T>) + 'static,
+    ) -> Outcome<()> {
+        self.start(key, timeout, false, job, apply)
+    }
+
+    /// Run concurrently and apply results in submission order within this key.
+    pub fn ordered<T: Send + 'static>(
+        &mut self,
+        key: &'static str,
+        timeout: Option<u64>,
+        job: impl FnOnce(Cancellation) -> T + Send + 'static,
+        apply: impl FnOnce(&mut S, Outcome<T>) + 'static,
+    ) -> Outcome<()> {
+        self.start(key, timeout, true, job, apply)
+    }
+
+    fn start<T: Send + 'static>(
+        &mut self,
+        key: &'static str,
+        timeout: Option<u64>,
+        ordered: bool,
+        job: impl FnOnce(Cancellation) -> T + Send + 'static,
+        apply: impl FnOnce(&mut S, Outcome<T>) + 'static,
+    ) -> Outcome<()> {
+        let clock = timeout.map(delay).transpose()?.map(|ms| (ms, false));
+        if !ordered
+            || self
+                .entries
+                .values()
+                .any(|e| e.key == key && matches!(e.callback, Callback::Timer { .. }))
+        {
+            self.cancel(key);
+        }
+        let id = self.port.register(&self.owner, clock, true)?;
+        let token = Cancellation::default();
+        let flag = token.clone();
+        let session = Arc::downgrade(&self.port.0);
+        let (tx, rx) = mpsc::sync_channel(1);
+        let started = std::thread::Builder::new()
+            .name("ruvue-task".into())
+            .spawn(move || {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(flag)))
+                    .map_err(|_| TaskError::Panicked);
+                let _ = tx.send(result);
+                if let Some(shared) = session.upgrade() {
+                    TaskPort(shared).finish(id);
+                }
+            });
+        if started.is_err() {
+            self.port.remove(id);
+            self.port.finish(id);
+            return Err(TaskError::Unavailable);
+        }
+        let apply = Box::new(move |s: &mut S, timed_out: bool| {
+            let result = if timed_out {
+                Err(TaskError::Timeout)
+            } else {
+                rx.try_recv().unwrap_or(Err(TaskError::Unavailable))
+            };
+            apply(s, result);
+        });
+        self.entries.insert(
+            id,
+            Entry {
+                key,
+                callback: Callback::Job {
+                    token,
+                    timed_out: None,
+                    apply,
+                },
+            },
+        );
+        Ok(())
+    }
+
+    #[doc(hidden)]
+    pub fn deliver(&mut self, state: &mut S, id: usize, clock: bool) -> bool {
+        let Some(entry) = self.entries.get_mut(&id) else {
+            return false;
+        };
+        let key = entry.key;
+        match &mut entry.callback {
+            Callback::Timer { repeat, tick } => {
+                if !clock {
+                    return false;
+                }
+                tick(state);
+                if !*repeat {
+                    self.port.remove(id);
+                    self.entries.remove(&id);
+                }
+                return true;
+            }
+            Callback::Job {
+                token, timed_out, ..
+            } => {
+                if timed_out.is_some() {
+                    return false;
+                }
+                if clock {
+                    token.cancel();
+                }
+                *timed_out = Some(clock);
+                self.port.completed(id);
+            }
+        }
+        let mut changed = false;
+        while let Some((&first, entry)) = self.entries.iter().find(|(_, e)| e.key == key) {
+            let Callback::Job {
+                timed_out: Some(timeout),
+                ..
+            } = entry.callback
+            else {
+                break;
+            };
+            self.port.remove(first);
+            if let Callback::Job { apply, .. } = self.entries.remove(&first).unwrap().callback {
+                apply(state, timeout);
+                changed = true;
+            }
+        }
+        changed
+    }
+}
+fn retire<S>(port: &TaskPort, id: usize, entry: &Entry<S>) {
+    if let Callback::Job { token, .. } = &entry.callback {
+        token.cancel();
+    }
+    port.remove(id);
+}
+impl<S> Drop for Tasks<S> {
+    fn drop(&mut self) {
+        for (&id, entry) in &self.entries {
+            retire(&self.port, id, entry);
+        }
+    }
+}

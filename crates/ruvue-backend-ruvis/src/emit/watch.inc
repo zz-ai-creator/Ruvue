@@ -65,7 +65,9 @@ impl WindowState{
         *DOCUMENT.get().unwrap().write().unwrap()=doc;
         self.bridge.slots=RefCell::new(slots);
         self.bridge.model=model;
-        self.bridge.timers=timers;
+        // The candidate has no JS timer slot. Existing Rust timers keep their
+        // deadlines across view edits. Retired scopes remove their own clocks.
+        self.bridge.tasks.update_clocks(&mut self.bridge.timers);
         self.bridge.observed_focus=None;
         self.bridge.observed_hover.clear();
         self.bridge.mounted=true;

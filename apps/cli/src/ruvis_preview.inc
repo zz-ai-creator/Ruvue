@@ -415,6 +415,7 @@ impl Preview {
             if visible!=(op=="assertVisible"){return Err(format!("{role} {label} visible: {visible}"));}
             return Ok(json!({"action":op,"ok":true}));
         }
+        // @await_tasks
         if op == "advanceMs" {
             self.advance(
                 arg.as_u64()

@@ -40,6 +40,7 @@ impl UiHost for Host {
     }
 }
 struct Bridge {
+    // @task_field
     native: ruvue_runtime::NativeHub,
     timers: BTreeMap<usize, (u64, bool)>,
     session: HostSession<Host>,
@@ -68,6 +69,7 @@ impl Bridge {
         let notifier=native.port();
 // @mount
         Ok(Self {
+            // @task_init
             native,
             session: HostSession { worker, host: Host },
             timers: BTreeMap::new(),
@@ -80,6 +82,7 @@ impl Bridge {
         })
     }
     fn publish(&mut self, patch: Vec<(usize, u64, Value)>) -> ScriptResult<bool> {
+        // @task_clocks
         // @native_ack
         if self.mounted && patch.is_empty() {
             return Ok(false);
@@ -464,6 +467,7 @@ impl Bridge {
         Ok(true)
     }
     fn native_message(&mut self, wait:Option<Duration>)->ScriptResult<bool>{
+        // @task_ready
         if let Some(message)=self.native.next_message(wait).map_err(ScriptError::Script)?{
             self.session.worker.push("__rvNativeDeliver",vec![Value::String(message)],Policy::Ordered)?;
             Ok(true)

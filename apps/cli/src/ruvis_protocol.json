@@ -115,6 +115,7 @@
       "count": 1
     },
     "advanceMs": 150,
+    "awaitTasks": true,
     "screenshot": "frame.png",
     "assertImage": {
       "baseline": "baseline.png",

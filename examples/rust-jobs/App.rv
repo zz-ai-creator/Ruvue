@@ -1,0 +1,71 @@
+<template>
+  <window title="Rust jobs" width="430px" height="470px">
+    <div class="jobs">
+      <input aria-label="Message" v-model="message"/>
+      <button @click="convert">Convert</button>
+      <button @click="cancel">Cancel</button>
+      <text>Result {{ result }}</text>
+      <button @click="toggle">Toggle visibility</button>
+      <button @click="mount">Toggle first</button>
+      <button @click="reverse">Reverse</button>
+      <div v-show="visible">
+        <Clock v-for="name in clocks" :key="name" :label="name"/>
+      </div>
+    </div>
+  </window>
+</template>
+
+<script lang="rust">
+use crate::views::Clock;
+
+struct State {
+    message: String,
+    result: String,
+    clocks: Vec<String>,
+    visible: bool,
+}
+
+fn init() -> State {
+    State {
+        message: String::new(),
+        result: "idle".into(),
+        clocks: vec!["A".into(), "B".into()],
+        visible: true,
+    }
+}
+
+fn convert(state: &mut State, tasks: &mut Tasks<State>) {
+    let input = state.message.clone();
+    state.result = "working".into();
+    let started = tasks.latest("convert", Some(5000),
+        move |_| input.to_uppercase(),
+        |s, result| {
+            s.result = match result {
+                Ok(text) => text,
+                Err(TaskError::Timeout) => "timeout".into(),
+                Err(_) => "failed".into(),
+            };
+        });
+    if started.is_err() { state.result = "busy".into(); }
+}
+
+impl State {
+    fn cancel(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.cancel("convert");
+        self.result = "cancelled".into();
+    }
+    fn toggle(&mut self) { self.visible = !self.visible; }
+    fn reverse(&mut self) { self.clocks.reverse(); }
+    fn mount(&mut self) {
+        if self.clocks.iter().any(|name| name == "A") {
+            self.clocks.retain(|name| name != "A");
+        } else {
+            self.clocks.push("A".into());
+        }
+    }
+}
+</script>
+
+<style scoped>
+.jobs { display: flex; flex-direction: column; padding: 12px; gap: 6px; }
+</style>

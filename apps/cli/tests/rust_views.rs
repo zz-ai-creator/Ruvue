@@ -307,6 +307,14 @@ fn explicit_rust_models_require_one_matching_update_route() {
 fn native_template_capabilities_match_the_binding_contract() {
     let output = invoke(&root(), &["capabilities"], true);
     let view = &output["rustView"];
+    assert_eq!(view["tasks"]["checkpoint"], "awaitTasks");
+    assert!(
+        output["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a == "awaitTasks")
+    );
     assert_eq!(view["componentRoot"]["vShow"], true);
     assert_eq!(view["componentRoot"]["declaredPropsAndEventsFirst"], true);
     assert_eq!(
@@ -318,6 +326,34 @@ fn native_template_capabilities_match_the_binding_contract() {
     assert_eq!(view["viewEdits"]["requiresRegisteredBehavior"], true);
     assert_eq!(view["viewEdits"]["rustCompilation"], false);
     assert_eq!(view["viewEdits"]["linking"], false);
+}
+
+#[test]
+fn task_context_is_injected_only_into_actions_and_is_not_a_template_operand() {
+    let dir = Fixture::new();
+    let source = r#"<template><window><button @click="begin(7)">Run</button></window></template>
+<script lang="rust">
+type State = i32;
+fn begin(s: &mut State, work: &mut Tasks<State>, n: i32) {
+    *s = n;
+    let _ = work.after("set", 50, move |s| *s = n + 1);
+}
+</script>"#;
+    dir.emit(source, true);
+    for invalid in [
+        "&Tasks<State>",
+        "&mut Tasks<i32>",
+        "&mut Tasks<State>, second: &mut Tasks<State>",
+    ] {
+        let reply = dir.emit(&source.replace("&mut Tasks<State>", invalid), false);
+        assert!(
+            reply["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("Tasks<State>")
+        );
+    }
+    dir.emit(&source.replace("begin(7)", "begin(7, 8)"), false);
 }
 
 #[test]
@@ -444,6 +480,7 @@ fn default_entry_prefers_rv_and_keeps_both_older_extensions() {
 fn native_task_scenarios() {
     for (folder, count) in [
         ("examples/rust-tasks", 21),
+        ("examples/rust-jobs", 50),
         ("apps/cli/tests/fixtures/rust/row", 10),
         ("apps/cli/tests/fixtures/rust/nested", 42),
         ("apps/cli/tests/fixtures/rust/complex", 26),

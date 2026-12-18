@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -8,7 +8,13 @@ $root = Split-Path -Parent $PSScriptRoot
 $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
-if ($Components) {
+if ($Jobs) {
+    $source = Join-Path $folder 'App.rv'
+    $component = Join-Path $folder 'Clock.rv'
+    $init = Get-Content -LiteralPath (Join-Path $root 'examples/rust-jobs/App.rv') -Raw -Encoding utf8
+    [IO.File]::WriteAllText($source, $init.Replace('message: String::new()', 'message: "desktop".into()'))
+    Copy-Item -LiteralPath (Join-Path $root 'examples/rust-jobs/Clock.rv') -Destination $component
+} elseif ($Components) {
     $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/complex'
     $source = Join-Path $folder 'App.rv'
     $component = Join-Path $folder 'Counter.vue'
@@ -20,13 +26,19 @@ if ($Components) {
     [IO.File]::WriteAllText($source, $init)
 }
 
-function Wait-WatchControl([string]$Name) {
+function Wait-WatchControl([string]$Name, [switch]$Regex) {
     $timeout = [Diagnostics.Stopwatch]::StartNew()
     while ($timeout.ElapsedMilliseconds -lt 8000) {
         $process.Refresh()
         if ($process.HasExited) { throw "Watch application exited early. See $log" }
         if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
             $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+            if ($Regex) {
+                $children = $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+                foreach ($item in $children) {
+                    if ($item.Current.ProcessId -eq $process.Id -and $item.Current.Name -match $Name) {return $item}
+                }
+            }
             $condition = [Windows.Automation.PropertyCondition]::new(
                 [Windows.Automation.AutomationElement]::NameProperty, $Name)
             $node = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
@@ -61,7 +73,24 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($Components) {
+    if ($Jobs) {
+        $button = Wait-WatchControl 'Convert'
+        $before = $process.MainWindowHandle
+        Invoke-WatchAction $button
+        $null = Wait-WatchControl 'Result DESKTOP'
+        Invoke-WatchAction (Wait-WatchControl 'Start A')
+        $null = Wait-WatchControl '^A ticks [1-9][0-9]* mark 1$' -Regex
+        $clock = Get-Content -LiteralPath $component -Raw -Encoding utf8
+        [IO.File]::WriteAllText($component, $clock.Replace(' ticks {{', ' count {{').Replace('gap: 6px','gap: 7px'))
+        Wait-WatchMessage 'Ruvue applied view revision'
+        $label = (Wait-WatchControl '^A count [1-9][0-9]* mark 1$' -Regex).Current.Name
+        $ticks = $label.Split(' ')[2]
+        $null = Wait-WatchControl ("^A count (?!$ticks )[0-9]+ mark 1$") -Regex
+        Invoke-WatchAction (Wait-WatchControl 'Stop A')
+        $null = Wait-WatchControl 'B count 0 mark 0'
+        $null = Wait-WatchControl 'Result DESKTOP'
+        $final = 'Result DESKTOP, B count 0 mark 0'
+    } elseif ($Components) {
         $button = Wait-WatchControl 'One 0'
         $before = $process.MainWindowHandle
         Invoke-WatchAction $button

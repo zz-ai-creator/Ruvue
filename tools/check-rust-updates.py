@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import statistics
 import subprocess
 import tempfile
@@ -62,18 +63,22 @@ def editors(cli, baseline):
     return cases
 
 
-def probe(cli, app):
+def host(cli, app):
     manifest = run(cli, app, "--scenario", app.with_name("test.json"))
     wire = run(cli, app, command="emit")["view"]
     wire["mode"] = "inspect"
     payload = json.dumps(wire, ensure_ascii=False, separators=(",", ":")).encode()
     assert len(payload) == manifest["irBytes"]
     env = dict(os.environ, RUVUE_VIEW_WATCH="1", RUVUE_TRACE="1")
+    return manifest["executable"], payload, env
 
+
+def probe(cli, app):
+    executable, payload, env = host(cli, app)
 
     def collect(steps, *, full=False, verify=False, theme="light", scale=1):
         opts = json.dumps(dict(command="measure", theme=theme, scale=scale, verifyFrames=verify))
-        proc = subprocess.run([manifest["executable"], opts],
+        proc = subprocess.run([executable, opts],
                               env=dict(env, RUVUE_NATIVE_FULL=str(int(full))), capture_output=True,
                               input=payload + b"\n" + json.dumps(steps).encode() + b"\n", timeout=120)
         if proc.returncode:
@@ -83,6 +88,46 @@ def probe(cli, app):
         return rows
 
     return collect
+
+
+def lifetime(cli):
+    """Sample a single live process between batches, after allocations settle."""
+    import psutil  # Only the optional memory experiment requires psutil.
+    from threading import Timer
+    exe, payload, env = host(cli, ROOT / "examples/rust-jobs/App.rv")
+    opts = json.dumps(dict(command="measure", theme="light", scale=1))
+    trace = []
+    cycle = [{"click": "Start A"}, {"click": "Toggle first"}, {"click": "Toggle first"},
+             {"advanceMs": 301}, {"assertVisible": "A ticks 0 mark 0"},
+             {"click": "Convert"}, {"awaitTasks": True}, {"click": "Convert"},
+             {"click": "Cancel"}, {"awaitTasks": True}, {"assertVisible": "Result cancelled"}]
+    with subprocess.Popen([exe, opts], env=dict(env, RUVUE_NATIVE_FULL="0"),
+                          stdout=subprocess.PIPE, stdin=subprocess.PIPE) as proc:
+        process = psutil.Process(proc.pid)
+        limit = Timer(180, proc.kill)
+        limit.start()
+        try:
+            def exchange(data):
+                proc.stdin.write(data + b"\n")
+                proc.stdin.flush()
+                return json.loads(proc.stdout.readline())
+
+            assert "readyMs" in exchange(payload)
+            for i in range(21):
+                steps = cycle * 25
+                assert len(exchange(json.dumps(steps).encode())) == len(steps)
+                # Let the previous, larger diagnostic reply drop before sampling.
+                assert len(exchange(b'[{"assertVisible":"B ticks 0 mark 0"}]')) == 1
+                info = process.memory_info()
+                trace.append(dict(cycles=(i+1)*25, rss=info.rss, private=getattr(info,"private",None)))
+            proc.stdin.close()
+            assert json.loads(proc.stdout.readline())["done"]
+            assert proc.wait(timeout=5) == 0
+        finally:
+            limit.cancel()
+            if proc.poll() is None:
+                proc.kill()
+    return trace
 
 
 def corrections(cli):
@@ -106,8 +151,8 @@ def compare(cli):
     # Run the same generated Rust binary with the same document and inputs.
     # Diagnostics happen after each virtual step, outside the latency runs.
     report = []
-    for name in ["rust-tasks", "row", "nested", "complex", "bindings", "controlled"]:
-        folder = ROOT / "examples" / name if name == "rust-tasks" else RUST / name
+    for name in ["rust-tasks", "rust-jobs", "row", "nested", "complex", "bindings", "controlled"]:
+        folder = ROOT / "examples" / name if name.startswith("rust-") else RUST / name
         collect = probe(cli, folder / "App.rv")
         steps = json.loads((folder / "test.json").read_text(encoding="utf-8"))
         if name == "rust-tasks":
@@ -131,6 +176,66 @@ def compare(cli):
                                                   str(a[field])[:180], str(b[field])[:180]))
                 report.append([name, theme, scale, len(steps)])
     return report
+
+
+def summarize(n, kind, full, group):
+    return dict(tasks=n, operation=kind, full=full, count=len(group),
+                median={k: statistics.median(r[k] for r in group) for k in group[0]},
+                p95={k: sorted(r[k] for r in group)[(95*len(group)-1)//100]
+                     for k in ["stepMs", "planMs", "workerMs"]})
+
+
+def stress(cli, repeat):
+    # Start with the same Rust task list already populated. Benchmark the
+    # steady state, excluding O(n²) setup by repeated UI clicks.
+    n = 1000
+    with tempfile.TemporaryDirectory(dir=ROOT / "target") as temp:
+        folder = Path(temp) / "tasks"
+        shutil.copytree(ROOT / "examples/rust-tasks", folder)
+        app = folder / "App.rv"
+        original = app.read_text(encoding="utf8")
+        assert original.count("tasks: vec![]") == 1
+        seeded = ('tasks: (1..=' + str(n) + ').map(|id| Task { id, '
+                  'title: format!("Row{id:04}"), done: false }).collect()')
+        app.write_text(original.replace("tasks: vec![]", seeded).replace(
+            "serial: 0,", f"serial: {n},"), encoding="utf8")
+        check = {"assertVisible": f"Tasks ({n})"}
+        (folder / "test.json").write_text(json.dumps([check]))
+        collect = probe(cli, app)
+        toggle = [{"click": "Finish Row0001"}, {"click": "Undo Row0001"}]
+        edit = [{"click": "Tasks"}, {"type": "x"}, {"key": "Backspace"}]
+        reverse = [{"click": "Reverse"}, {"assertVisible": "First Row1000"},
+                   {"click": "Reverse"}, {"assertVisible": "First Row0001"}]
+        verification = [check] + toggle + edit + reverse
+        a, b = (collect(verification, full=m, verify=True) for m in (True, False))
+        for index, (left, right) in enumerate(zip(a, b, strict=True)):
+            for k in ("events", "frame", "elements"):
+                assert left[k] == right[k], (index, k)
+        del a, b
+        # Repeated edits include both creation and removal of the draft branch.
+        typing = ([{"type": c} for c in "ABCDE"] + [{"key": "Backspace"}] * 5) * 10
+        samples = {(mode, k): [] for mode in (False, True) for k in ("toggle","type","reverse")}
+        steps = toggle * 5 + [edit[0]] + typing + [reverse[0]] * 10 + [reverse[-1]]
+        for turn in range(repeat):
+            for full in (False, True)[::(-1 if turn % 2 else 1)]:
+                rows = collect(steps, full=full)
+                for op, group in (("toggle", rows[:10]), ("type", rows[11:111]),
+                                  ("reverse", rows[-11:-1])):
+                    for event in group:
+                        ui = event["trace"]
+                        w = ui["worker"]
+                        work = w["native"]
+                        if not full and op == "type":
+                            assert work["rows"] == work["encodedBytes"] == ui["plannedRows"] == 0
+                        if not full and op == "toggle":
+                            assert work["listDeltas"] == work["rows"] == 1
+                            assert ui["plannedRows"] == 6 and w["patchBytes"] < 160
+                        samples[full, op].append(dict(
+                            work, patchBytes=w["patchBytes"], workerMs=w["executionMs"],
+                            stepMs=event["ms"], **{k: ui[k] for k in (
+                                "planMs", "layoutMs", "paintMs", "planned", "plannedRows","styled")}))
+        return dict(verified=len(verification),
+                    measurements=[summarize(n,k,f,g) for (f,k),g in samples.items()])
 
 
 def measure(cli, repeat, paired=False):
@@ -176,10 +281,7 @@ def measure(cli, repeat, paired=False):
                             planMs=trace["planMs"], stepMs=e["ms"], workerMs=w["executionMs"]))
         for full, samples in groups.items():
             for kind, group in samples.items():
-                report.append(dict(tasks=n, operation=kind, full=full, count=len(group),
-                                   median={k: statistics.median(r[k] for r in group) for k in group[0]},
-                                   p95={k: sorted(r[k] for r in group)[(95*len(group)-1)//100]
-                                        for k in ["stepMs", "planMs", "workerMs"]}))
+                report.append(summarize(n, kind, full, group))
     return report
 
 
@@ -188,12 +290,26 @@ if __name__ == "__main__":
     parser.add_argument("cli", type=Path)
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--stress", action="store_true",
+                        help="Run only the paired 1000-row high-frequency edit scenario")
+    parser.add_argument("--lifetime", action="store_true",
+                        help="Sample repeated unmounts and task cancellation (requires psutil)")
     parser.add_argument("--compare", action="store_true",
                         help="Compare full and incremental frames and measure both paths")
     options = parser.parse_args()
     if options.repeat < 1 or options.compare and options.baseline:
         parser.error("Use a positive repeat count and a current host for --compare")
     binary = options.cli.resolve()
+    if options.lifetime:
+        if options.baseline or options.compare or options.stress:
+            parser.error("--lifetime is a separate run")
+        print(json.dumps(lifetime(binary), indent=2))
+        raise SystemExit(0)
+    if options.stress:
+        if options.baseline or options.compare:
+            parser.error("--stress is a separate paired run")
+        print(json.dumps(stress(binary, options.repeat), indent=2))
+        raise SystemExit(0)
     print(json.dumps(dict(baseline=options.baseline, editors=editors(binary, options.baseline),
                           corrections=None if options.baseline else corrections(binary),
                           getter=getter_trace(binary),

@@ -7,6 +7,7 @@ pub(crate) use composition::value_type;
 use syn::Type as SynType;
 #[derive(Clone, Debug)]
 pub struct Action {
+    pub tasks: bool,
     pub args: Vec<Type>,
     pub code: String,
     pub emits: Option<Emission>,
@@ -321,6 +322,7 @@ impl Module {
         let mut args = vec![];
         let mut params = vec![];
         let mut mutable = false;
+        let mut tasks = false;
         for (i, param) in s.inputs.iter().enumerate() {
             match param {
                 FnArg::Receiver(r) if method && r.reference.is_some() => {
@@ -328,6 +330,24 @@ impl Module {
                 }
                 FnArg::Typed(p) => {
                     if let SynType::Reference(r) = &*p.ty {
+                        if let SynType::Path(t) = &*r.elem
+                            && let Some(segment) = t.path.segments.last()
+                            && segment.ident == "Tasks"
+                        {
+                            let valid = matches!(&segment.arguments, syn::PathArguments::AngleBracketed(a)
+                                if a.args.len() == 1 && matches!(a.args.first(),
+                                    Some(syn::GenericArgument::Type(SynType::Path(p)))
+                                    if p.path.is_ident("State") || (method && p.path.is_ident("Self"))));
+                            if tasks || !valid || r.mutability.is_none() {
+                                return Err(Error::new(
+                                    self.offset,
+                                    "Expected one &mut Tasks<State> parameter on a Rust action",
+                                ));
+                            }
+                            tasks = true;
+                            params.push("self.2.as_mut().ok_or_else(invalid)?".into());
+                            continue;
+                        }
                         if !method && i == 0 && state(&r.elem) {
                             mutable = r.mutability.is_some();
                             params.push(if mutable {
@@ -362,7 +382,9 @@ impl Module {
         let prefix = if method { "self.0." } else { "super::" };
         let code = format!("{prefix}{name}({})", params.join(","));
         match &s.output {
-            ReturnType::Type(_, ty) if args.is_empty() && !mutable && scalar(ty).is_some() => {
+            ReturnType::Type(_, ty)
+                if args.is_empty() && !mutable && !tasks && scalar(ty).is_some() =>
+            {
                 self.getters.insert(name.clone());
                 self.read(name, scalar(ty).unwrap(), code)?;
             }
@@ -379,7 +401,15 @@ impl Module {
                 }
                 if self
                     .actions
-                    .insert(name.clone(), Action { args, code, emits })
+                    .insert(
+                        name.clone(),
+                        Action {
+                            args,
+                            code,
+                            emits,
+                            tasks,
+                        },
+                    )
                     .is_some()
                 {
                     return Err(Error::new(

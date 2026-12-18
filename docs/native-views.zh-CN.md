@@ -118,7 +118,41 @@ Rust 动作仍然使用普通的 `&mut State`。执行动作后，运行时重�
 
 列表使用稳定键比较两次发布的内容。同一批事件只发送最终变化。独立的平面列表可以只规划变化行及交互涉及的行。嵌套循环、跨节点引用、结构选择器和影响整组样式的变更会扩大规划范围。整表更小时直接发送完整快照。普通 Rust 动作可以修改向量的任意位置，运行时仍可能读取并比较整个向量。
 
+## 实例任务和定时器
+
+运行 `ruvue run examples/rust-jobs/App.rv`。在 Rust 动作参数里声明 `&mut Tasks<State>`，方法也可写成 `&mut Tasks<Self>`。宿主自动提供这个参数，模板照常写 `@click="convert"`。声明此参数的脚本可直接使用 `Tasks`、`Cancellation` 和 `TaskError`。
+
+```rust
+fn convert(state: &mut State, tasks: &mut Tasks<State>) {
+    let message = state.message.clone();
+    state.result = "working".into();
+    let request = tasks.latest("convert", Some(5000),
+        move |_| message.to_uppercase(),
+        |s, value| s.result = value.unwrap_or_else(|_| "failed".into()));
+    if request.is_err() {
+        state.result = "busy".into();
+    }
+}
+```
+
+| 方法 | 行为 |
+| --- | --- |
+| `latest(key, timeout, job, apply)` | 取消同键旧请求，只允许最新结果写回。 |
+| `ordered(key, timeout, job, apply)` | 任务可并行运行，回调按同键提交顺序执行。前项未完成时，后项暂存。 |
+| `after(key, ms, callback)`、`every(key, ms, callback)` | 用一次或重复定时器替换同键工作。周期为正整数毫秒，最大值为 `u32::MAX`。 |
+| `cancel(key)` | 取消本实例同键任务和定时器，重复调用有效。取消后不执行回调。 |
+
+每个实例独立使用静态字符串键。建议一个键只用一种策略。`timeout` 为可选毫秒数，`None` 表示无超时。启动时处理返回的 `Result`。每个窗口最多 1,024 个注册项、16 个运行中的后台任务，超出返回 `Busy`。启动线程失败返回 `Unavailable`，无效时长返回 `InvalidDelay`。
+
+后台闭包和返回值需要 `Send + 'static`，通过 `move` 捕获拥有所有权的输入。耗时工作可以调用 `token.is_cancelled()` 尽早结束。已在执行的阻塞操作不会被强制中断，直到线程结束仍占用运行名额。超时以 `Err(TaskError::Timeout)` 交付一次，可展开的后台 panic 转为 `Err(TaskError::Panicked)`。回调在组件工作线程上接收可变状态，可以捕获仅在本线程使用的值。回调只更新本地状态，应快速返回。
+
+按键重排、`v-show` 隐藏和保留实例的视图更新都保留任务。实例卸载、替换或窗口关闭时释放注册并取消工作。回滚失败的视图替换会保留原实例的任务。重新插入同键行不会收到旧请求的结果。
+
+桌面宿主由后台完成信号唤醒。离屏场景使用 `{"awaitTasks":true}` 主动交付后台结果，至多等待 5 秒。这个检查点不推进虚拟时间。`{"advanceMs":100}` 只推进时钟，允许在交付前确定性地检查加载态和超时。先把时间推进到截止点会使未交付的请求超时，即使后台计算已经结束。详见[完整场景](../examples/rust-jobs/test.json)。
+
 ## 复验
+
+- `python tools/check-rust-updates.py <CLI> --stress` 对照 1,000 行的切换、连续编辑和反转。`--lifetime` 单独采样同一宿主内的挂载、取消和资源释放，需要 Python 的 `psutil`。Windows 实窗可运行 `powershell -NoProfile -File tools/check-rust-watch.ps1 <CLI> -Jobs` 检查结果唤醒和热更新后的计时器。
 
 - `python tools/check-rust-updates.py <CLI> --compare` 用同一原生宿主比较全量与增量路径的逐步画面、元素及事件，分别统计工作量、中位数和第 95 百分位耗时。单独排查时可为进程设置 `RUVUE_NATIVE_FULL=1` 启用全量对照。移除该变量即恢复默认增量路径。
 

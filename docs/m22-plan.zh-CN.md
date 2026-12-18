@@ -2,7 +2,7 @@
 
 [English summary](m22-plan.md) · [Rust-first 路线图](rust-first.zh-CN.md) · [模板基线](rust-template-review.zh-CN.md)
 
-M22.0～M22.2 已推送至 [b316392](https://github.com/zz-ai-creator/Ruvue/commit/b316392665b5224fc50fc52077c223d16a11ce50)，详见[第一次架构复审](m22-review.zh-CN.md)。M22.3～M22.4 已在本地实现并完成[架构与性能复审](m22-incremental-review.zh-CN.md)。在此暂停，M22.5～M22.6 仍为计划。
+M22.0～M22.2 已推送至 [b316392](https://github.com/zz-ai-creator/Ruvue/commit/b316392665b5224fc50fc52077c223d16a11ce50)，详见[第一次架构复审](m22-review.zh-CN.md)。M22.3～M22.4 已推送至 [75eb874](https://github.com/zz-ai-creator/Ruvue/commit/75eb874e8ffc128ef1bcfe22aa5b55120e991ffc)，详见[增量更新复审](m22-incremental-review.zh-CN.md)。M22.5～M22.6 已在本地完成并暂停，详见[任务、资源与性能复审](m22-final-review.zh-CN.md)。
 
 **建议把 M22 定义为「原生 Rust 组件的可靠更新与增量执行」。** 现有模板已经能够描述真实的表单和多层列表。下一阶段要保证用户每次操作都写入正确的实例，编辑历史可用，更新成本尽量随改动范围增长。
 

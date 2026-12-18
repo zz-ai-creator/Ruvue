@@ -1,4 +1,5 @@
 //! Native instances live on the worker. Templates address them by site and row key.
+use crate::tasks::TaskPort;
 use crate::view::{Each, Expr, LOCAL, ListSource, Plan, Scalar, Slot, Target, Type};
 use crate::{Behavior, Error, Patch, Result, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -54,6 +55,10 @@ pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
 pub trait Component {
+    fn attach_tasks(&mut self, _port: &TaskPort, _key: &(String, String)) {}
+    fn deliver_task(&mut self, _id: usize, _clock: bool) -> bool {
+        false
+    }
     /// Only generated direct assignments can guarantee independent state fields.
     fn direct_fields(&self) -> bool {
         false
@@ -191,6 +196,7 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
     affected
 }
 pub struct NativeView {
+    tasks: TaskPort,
     deltas: bool,
     pending: BTreeMap<usize, Option<Table>>,
     full: bool,
@@ -216,10 +222,18 @@ impl NativeView {
         factories: &'static [Factory],
         full: bool,
     ) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, full, !full)
+        Self::mount_with_tasks(plan, factories, full, TaskPort::default())
+    }
+    pub fn mount_with_tasks(
+        plan: &'static Plan,
+        factories: &'static [Factory],
+        full: bool,
+        tasks: TaskPort,
+    ) -> Result<(Self, Patch)> {
+        Self::with_mode(plan, factories, full, !full, tasks)
     }
     pub fn mount(plan: &'static Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, false, false)
+        Self::with_mode(plan, factories, false, false, TaskPort::default())
     }
     /// Full mode reevaluates every instance for differential tests.
     fn with_mode(
@@ -227,8 +241,10 @@ impl NativeView {
         factories: &'static [Factory],
         full: bool,
         deltas: bool,
+        tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
+            tasks,
             deltas,
             pending: Default::default(),
             full,
@@ -282,12 +298,14 @@ impl NativeView {
                 .get(module)
                 .ok_or_else(|| error("Missing component factory"))?;
             self.dirty.mark(site, key.clone(), None);
+            let mut component = create(props)?;
+            component.attach_tasks(&self.tasks, &key);
             self.instances.insert(
                 key,
                 Instance {
                     born: self.serial,
                     profile: self.profile.clone(),
-                    component: create(props)?,
+                    component,
                     props: props.to_vec(),
                     restore_props: false,
                     cache: Default::default(),
@@ -755,6 +773,30 @@ impl Behavior for NativeView {
         Ok(())
     }
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        if matches!(name, "__rvClockTick" | "__rvTaskReady") {
+            let [Value::Number(raw)] = args else {
+                return Err(error("Invalid native task id"));
+            };
+            let clock = name == "__rvClockTick";
+            let id = *raw as usize;
+            if id == 0 || id as f64 != *raw {
+                return Err(error("Invalid native task id"));
+            }
+            // Never resolve a late completion by a row's current position. Each
+            // mounted scope owns distinct IDs until the view actually commits.
+            if let Some(key) = self.tasks.owner(id, clock)
+                && let Some(instance) = self.instances.get_mut(key.as_ref())
+                && instance.component.deliver_task(id, clock)
+            {
+                instance.cache.clear();
+                for (site, spec) in self.plan.sites.iter().enumerate() {
+                    if spec.identity == key.0 {
+                        self.dirty.mark(site, (*key).clone(), None);
+                    }
+                }
+            }
+            return Ok(());
+        }
         if name == "__rvEdited" {
             return Ok(());
         }

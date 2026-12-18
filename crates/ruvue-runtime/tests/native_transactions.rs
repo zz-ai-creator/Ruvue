@@ -2,6 +2,7 @@
 use ruvue_runtime::{
     Error, Kind, MAX_BYTES, Policy, Result, Value, Worker,
     native_view::{Component, Emissions, NativeView},
+    tasks::{TaskPort, Tasks},
     view::*,
 };
 use std::time::Duration;
@@ -9,11 +10,21 @@ const WAIT: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 struct State {
+    tasks: Option<Tasks<String>>,
     value: String,
     items: Vec<String>,
     hidden: bool,
 }
 impl Component for State {
+    fn attach_tasks(&mut self, port: &TaskPort, owner: &(String, String)) {
+        self.tasks = Some(Tasks::attach(port, owner));
+    }
+    fn deliver_task(&mut self, id: usize, clock: bool) -> bool {
+        self.tasks
+            .as_mut()
+            .unwrap()
+            .deliver(&mut self.value, id, clock)
+    }
     fn is_getter(&self, i: usize) -> bool {
         i == 0
     }
@@ -42,6 +53,17 @@ impl Component for State {
     }
     fn call(&mut self, name: &str, args: &[Scalar]) -> Result<Emissions> {
         match name {
+            "start" => self
+                .tasks
+                .as_mut()
+                .unwrap()
+                .latest(
+                    "load",
+                    None,
+                    |_| "loaded".to_owned(),
+                    |s, result| *s = result.unwrap(),
+                )
+                .unwrap(),
             "remove" => self.items.retain(|v| v != "a"),
             "add" => self.items.push("a".into()),
             "reverse" => self.items.reverse(),
@@ -201,6 +223,74 @@ fn sibling_edits_reuse_the_other_instances_and_their_routes() {
     queue(&mut w, "inc");
     assert_eq!(entry(&flush(&mut w), 2), &text("xx"));
     assert_eq!(w.take_profile().native.rows, 0);
+}
+
+#[test]
+fn completions_are_scoped_across_worker_windows_remounts_and_reload_decisions() {
+    fn window() -> (Worker, TaskPort) {
+        let mut p = plan();
+        p.events.get_mut("row").unwrap().name = "start".into();
+        let port = TaskPort::default();
+        let owner = port.clone();
+        let mut worker = Worker::mount(
+            move |_| {
+                NativeView::mount_with_tasks(
+                    Box::leak(Box::new(p)),
+                    &[create, create, create],
+                    false,
+                    owner,
+                )
+            },
+            TYPES,
+            vec![
+                Value::Bool(false),
+                Value::Bool(false),
+                text(""),
+                text(""),
+                text(""),
+            ],
+            || {},
+        )
+        .unwrap();
+        worker.checkpoint(WAIT).unwrap();
+        (worker, port)
+    }
+    fn start(w: &mut Worker, p: &TaskPort) -> Value {
+        queue(w, "row");
+        flush(w);
+        Value::Number(
+            p.next(Some(std::time::Instant::now() + WAIT))
+                .unwrap()
+                .unwrap() as f64,
+        )
+    }
+    fn deliver(w: &mut Worker, id: Value) -> Vec<(usize, u64, Value)> {
+        w.push("__rvTaskReady", vec![id], Policy::Ordered).unwrap();
+        flush(w)
+    }
+    let (mut a, pa) = window();
+    let (mut b, pb) = window();
+    let old = start(&mut a, &pa);
+    let live = start(&mut b, &pb);
+    assert_eq!(old, live);
+    queue(&mut a, "remove");
+    queue(&mut a, "add");
+    flush(&mut a);
+    assert!(deliver(&mut a, old).is_empty());
+    queue(&mut b, "reverse");
+    flush(&mut b);
+    let mut candidate = plan();
+    candidate.sites[2].identity = "new-component".into();
+    let candidate = Box::leak(Box::new(candidate));
+    assert!(
+        b.try_reproject(candidate, TYPES, |_| Err(Error::Busy))
+            .is_err()
+    );
+    let output = deliver(&mut b, live);
+    assert!(matches!(entry(&output,3),Value::String(s) if s.contains("loaded")));
+    let pending = start(&mut a, &pa);
+    a.reproject(candidate, TYPES).unwrap();
+    assert!(deliver(&mut a, pending).is_empty());
 }
 
 #[test]

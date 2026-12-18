@@ -52,6 +52,7 @@ pub(super) fn capabilities() -> Value {
         },
         "loop": true,
         "eventArguments": true,
+        "tasks": {"parameter":"&mut Tasks<State>", "methods":["after","every","ordered","latest","cancel"],"checkpoint":"awaitTasks"},
         "watch": true,
         "components": ["Props", "Models", "Emit", "slot"],
         "listSources": ["Vec<scalar>", "Vec<record>", "row.vector", "i32 range"],

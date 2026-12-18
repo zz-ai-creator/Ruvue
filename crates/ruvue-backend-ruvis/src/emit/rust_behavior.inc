@@ -7,8 +7,9 @@ impl Parameters {
         Ok(Self{ /* @params */ })
     }
 }
-struct Instance(/* @state */,Parameters);
+struct Instance(/* @state */,Parameters /* @task_field */);
 impl Component for Instance {
+    // @task_impl
     fn direct_fields(&self)->bool {true}
     fn is_getter(&self,index:usize)->bool { [/* @getters */].contains(&index) }
     fn update(&mut self,props:&[Scalar])->Result<()>{
@@ -43,5 +44,5 @@ impl Component for Instance {
 pub(in super::super) fn create(values:&[Scalar])->Result<Box<dyn Component>>{
     let params=Parameters::from_values(values)?;
     let state=/* @init */;
-    Ok(Box::new(Instance(state,params)))
+    Ok(Box::new(Instance(state,params /* @task_init */)))
 }

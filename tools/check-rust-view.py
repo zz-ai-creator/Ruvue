@@ -185,6 +185,22 @@ fn doubled(n: &State) -> i32 { n * 2 }
             assert row["steps"] == len(json.loads(steps.read_text())), row
             assert row["host"] == first["host"] and row["cached"], row
             assert not row["units"] and not row["rebuilt"], row
+        jobs = work / "jobs"
+        shutil.copytree(ROOT / "examples/rust-jobs", jobs)
+        steps = jobs / "test.json"
+        test_jobs = [cli, "test", jobs / "App.rv", "--scenario", steps, "--engine", "native", "--json"]
+        warm = invoke("jobs warm", test_jobs)
+        assert warm["steps"] == 50
+        clock = jobs / "Clock.rv"
+        for edit, old, new in [("timer template", " ticks {{", " count {{"),
+                               ("timer css", "gap: 6px", "gap: 8px")]:
+            assert old in clock.read_text()
+            clock.write_text(clock.read_text().replace(old, new))
+            if edit == "timer template":
+                steps.write_text(steps.read_text().replace(" ticks ", " count "))
+            row = invoke(edit, test_jobs)
+            assert row["steps"] == 50 and row["host"] == warm["host"] and row["cached"], row
+            assert not row["units"] and not row["rebuilt"], row
         controlled = work / "controlled"
         shutil.copytree(ROOT / "apps/cli/tests/fixtures/rust/controlled", controlled)
         parent = controlled / "App.rv"

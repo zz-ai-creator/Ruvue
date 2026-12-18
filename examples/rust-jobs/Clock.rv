@@ -1,0 +1,36 @@
+<template>
+  <div class="clock">
+    <button @click="start">Start {{ label }}</button>
+    <button @click="stop">Stop {{ label }}</button>
+    <text>{{ label }} ticks {{ ticks }} mark {{ mark }}</text>
+  </div>
+</template>
+
+<script lang="rust">
+struct Props { label: String }
+
+#[derive(Default)]
+struct State {
+    ticks: i32,
+    mark: i32,
+}
+
+impl State {
+    fn start(&mut self, tasks: &mut Tasks<Self>) {
+        if tasks.every("clock", 100, |s| s.ticks += 1).is_err() {
+            self.ticks = -1;
+        }
+        if tasks.after("mark", 250, |s| s.mark += 1).is_err() {
+            self.mark = -1;
+        }
+    }
+    fn stop(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.cancel("clock");
+        tasks.cancel("mark");
+    }
+}
+</script>
+
+<style scoped>
+.clock { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 4px; }
+</style>

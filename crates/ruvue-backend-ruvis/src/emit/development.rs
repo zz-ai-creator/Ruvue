@@ -167,7 +167,22 @@ impl Program {
                     self.model.drafts.clear();
                     if patch.is_empty() {return Ok(true);}
                 }"#);
-            code.push_str(&tail.replace("Bridge::start(SCRIPT, ", "Bridge::start("));
+            code.push_str(
+                &tail
+                    .replace("Bridge::start(SCRIPT, ", "Bridge::start(")
+                    .replace(
+                        "// @await_tasks",
+                        r#"
+            if op == "awaitTasks" {
+                if arg.as_bool()!=Some(true) {return Err("Expected awaitTasks: true".into());}
+                let end = std::time::Instant::now() + Duration::from_secs(5);
+                while self.bridge.next_task(Some(end)).map_err(|e|e.to_string())? {
+                    self.flush()?;
+                }
+                return Ok(json!({"action":op,"ok":true}));
+            }"#,
+                    ),
+            );
         } else {
             code.push_str(tail);
         }
@@ -278,7 +293,31 @@ pub(super) fn worker_source(rust: bool) -> String {
                     continue;
                 }"#)
         .replace("// @row_edge","if !key.1.is_empty(){args.push(Value::String(key.1.clone()));}")
-        .replace("// @mount\n","let worker=Worker::mount(|_|ruvue_runtime::native_view::NativeView::mount_host(&document().plan,FACTORIES,native_full()),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;\n")
+        .replace("// @task_field","tasks:ruvue_runtime::tasks::TaskPort,")
+        .replace("// @task_init","tasks,")
+        .replace("// @task_clocks","self.tasks.update_clocks(&mut self.timers);")
+        .replace("// @task_ready",r#"
+        // Offline hosts only consume completions at an explicit checkpoint.
+        if wait.is_none() && !self.session.worker.busy() {
+            self.tasks.update_clocks(&mut self.timers);
+            if self.next_task(None)? {return Ok(true);}
+        }"#)
+        .replace("// @mount\n",r#"
+        let signal=native.port();
+        let tasks=ruvue_runtime::tasks::TaskPort::new(move || signal.notify());
+        let port=tasks.clone();
+        let worker=Worker::mount(move |_|ruvue_runtime::native_view::NativeView::mount_with_tasks(&document().plan,FACTORIES,native_full(),port),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
+"#)
+        + r#"
+impl Bridge {
+    fn next_task(&mut self, until:Option<std::time::Instant>)->ScriptResult<bool> {
+        if let Some(id)=self.tasks.next(until)? {
+            self.session.worker.push("__rvTaskReady",vec![Value::Number(id as f64)],Policy::Ordered)?;
+            Ok(true)
+        } else { Ok(false) }
+    }
+}
+"#
     } else {
         shared
             .replace("// @refresh",r#"self.session.worker.push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;"#)
@@ -365,9 +404,14 @@ fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
         fields.push(format!("&[{types}]"));
         factories.push(format!("{name}::binding::create"));
         let glue = component_binding(m);
+        let imports = if m.actions.values().any(|a| a.tasks) {
+            "#[allow(unused_imports)] use super::ruvue_runtime::tasks::{Tasks,TaskError,Cancellation};"
+        } else {
+            ""
+        };
         writeln!(
             code,
-            "\nmod {name} {{\n{}\npub(super) mod binding {{\n{glue}\n}}\n}}",
+            "\nmod {name} {{\n{}\n{imports}\npub(super) mod binding {{\n{glue}\n}}\n}}",
             m.source.replace("\r\n", "\n")
         )
         .unwrap();
@@ -517,7 +561,17 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .unwrap();
         }
     }
+    let tasks = m.actions.values().any(|a| a.tasks);
     include_str!("rust_behavior.inc")
+        .replace("/* @task_field */", if tasks {",Option<super::super::ruvue_runtime::tasks::Tasks<super::State>>"} else {""})
+        .replace("/* @task_init */", if tasks {",None"} else {""})
+        .replace("// @task_impl", if tasks {r#"
+    fn attach_tasks(&mut self, port:&super::super::ruvue_runtime::tasks::TaskPort, owner:&(String,String)) {
+        self.2=Some(super::super::ruvue_runtime::tasks::Tasks::attach(port,owner));
+    }
+    fn deliver_task(&mut self,id:usize,clock:bool)->bool {
+        self.2.as_mut().is_some_and(|tasks| tasks.deliver(&mut self.0,id,clock))
+    }"#} else {""})
         .replace("/* @getters */", &getters)
         .replace("// @read", &read)
         .replace("// @write", &write)
