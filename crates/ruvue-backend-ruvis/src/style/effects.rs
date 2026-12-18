@@ -17,6 +17,7 @@ pub(super) struct Transform {
 }
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(super) struct Effects {
+    pub mask: Option<[[f32; 2]; 4]>,
     pub opacity: Option<f32>,
     pub z: i32,
     pub gradient: Option<Gradient>,
@@ -51,7 +52,8 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{},height_ms:{}}}",
+            "Effects{{mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{},height_ms:{}}}",
+            self.mask,
             self.opacity.unwrap_or(1.),
             self.z,
             self.opacity_ms,
@@ -131,6 +133,57 @@ pub(super) fn gradient(v: &str) -> Option<Gradient> {
         to,
     })
 }
+pub(super) fn radial_mask(v: &str) -> Option<[[f32; 2]; 4]> {
+    let mut parser = Parser::new(v);
+    parser.expect_function_matching("radial-gradient").ok()?;
+    let mask = parser
+        .parse_nested_block(|p| {
+            let invalid = ParseError::<()>::unexpected_token;
+            p.expect_ident_matching("circle")?;
+            let mut center = [0.5; 2];
+            let mut offset = [0.; 2];
+            if p.try_parse(|p| p.expect_ident_matching("at")).is_ok()
+                && p.try_parse(|p| p.expect_ident_matching("center")).is_err()
+            {
+                let mut seen = [false; 2];
+                for _ in 0..2 {
+                    let (axis, end) = match p.expect_ident()?.as_ref() {
+                        "left" => (0, false),
+                        "right" => (0, true),
+                        "top" => (1, false),
+                        "bottom" => (1, true),
+                        _ => return Err(invalid()),
+                    };
+                    if seen[axis] {
+                        return Err(invalid());
+                    }
+                    seen[axis] = true;
+                    center[axis] = if end { 1. } else { 0. };
+                    let distance = scalar(p, "px")?;
+                    offset[axis] = if end { -distance } else { distance };
+                }
+            }
+            let mut radii = [0.; 2];
+            let mut alpha = [0.; 2];
+            for i in 0..2 {
+                p.expect_comma()?;
+                let cssparser_color::Color::Rgba(color) =
+                    cssparser_color::Color::parse(p).map_err(|_| invalid())?
+                else {
+                    return Err(invalid());
+                };
+                alpha[i] = color.alpha;
+                radii[i] = scalar(p, "px")?;
+            }
+            if radii[0] < 0. || radii[1] <= radii[0] {
+                return Err(invalid());
+            }
+            Ok([center, offset, radii, alpha])
+        })
+        .ok()?;
+    parser.is_exhausted().then_some(mask)
+}
+
 fn timing(p: &mut Parser<'_>) -> Result<Option<[f32; 4]>, ParseError<()>> {
     let invalid = ParseError::<()>::unexpected_token;
     if let Ok(name) = p.try_parse(|p| p.expect_ident_cloned()) {

@@ -154,6 +154,7 @@ impl Inline {
 }
 #[derive(Clone, Copy)]
 struct Effects {
+    mask: Option<[[f32; 2]; 4]>,
     gradient: Option<ui::LinearGradient>,
     z: i32,
     opacity: f32,
@@ -1243,6 +1244,11 @@ impl Live {
                 .as_ref()
                 .filter(|m| m.handle == h)
                 .map(|m| (t.effects)(m.variant));
+            if old.and_then(|o| o.mask) != fx.mask {
+                scene.set_radial_mask(h, fx.mask.map(|[center, offset, radii, alpha]| {
+                    ui::RadialMask { center, offset, radii, alpha }
+                })).map_err(|e| format!("Mask: {e:?}"))?;
+            }
             if old.map_or(0, |o| o.z) != fx.z {
                 scene
                     .set_z_index(h, fx.z)

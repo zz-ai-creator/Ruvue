@@ -3227,7 +3227,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "ruvis"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c#2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=df7377ca065be66331236e6f57d5810ca6d91f25#df7377ca065be66331236e6f57d5810ca6d91f25"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -3250,7 +3250,7 @@ dependencies = [
 [[package]]
 name = "ruvis-accesskit-windows"
 version = "0.35.3"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c#2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=df7377ca065be66331236e6f57d5810ca6d91f25#df7377ca065be66331236e6f57d5810ca6d91f25"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -3263,7 +3263,7 @@ dependencies = [
 [[package]]
 name = "ruvis-dwrite"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c#2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=df7377ca065be66331236e6f57d5810ca6d91f25#df7377ca065be66331236e6f57d5810ca6d91f25"
 dependencies = [
  "windows",
 ]
@@ -3271,7 +3271,7 @@ dependencies = [
 [[package]]
 name = "ruvis-gles"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c#2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=df7377ca065be66331236e6f57d5810ca6d91f25#df7377ca065be66331236e6f57d5810ca6d91f25"
 dependencies = [
  "glow",
  "libloading",
@@ -3281,7 +3281,7 @@ dependencies = [
 [[package]]
 name = "ruvis-surface-win"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c#2b1cdf327ca8515c5b5d1c6a54160de145c3fd1c"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=df7377ca065be66331236e6f57d5810ca6d91f25#df7377ca065be66331236e6f57d5810ca6d91f25"
 dependencies = [
  "raw-window-handle",
  "windows-sys 0.61.2",

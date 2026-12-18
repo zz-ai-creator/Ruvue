@@ -874,6 +874,14 @@ impl Style {
                 self.transition = self.effects.transition(v, panel)?;
                 return Some(());
             }
+            "mask-image" if node.tag != "window" => {
+                self.effects.mask = if v == "none" {
+                    None
+                } else {
+                    Some(effects::radial_mask(v)?)
+                };
+                return Some(());
+            }
             "opacity" => {
                 let n = if let Some(t) = v.strip_suffix('%') {
                     number(t)? / 100.
@@ -1481,7 +1489,9 @@ impl Style {
         code
     }
     pub fn incompatible_window_effect(&self) -> Option<&'static str> {
-        if self.effects.opacity.is_some_and(|alpha| alpha != 1.) {
+        if self.effects.mask.is_some() {
+            Some("mask-image")
+        } else if self.effects.opacity.is_some_and(|alpha| alpha != 1.) {
             Some("opacity")
         } else if self.effects.transform.is_some() {
             Some("transform")

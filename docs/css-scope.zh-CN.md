@@ -68,6 +68,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.ruvue --backend ruvis --sc
 - `window` 默认纵向排列，普通 Flex 容器默认横排。`flex: 1` 展开为 `1 1 0%`。默认文本大小为 22 逻辑像素，`rem` 使用根字号，初始基准为 16 像素。自定义属性在声明层解析引用后继承。
 - `calc()` 支持同类量加减、标量乘除和括号。宽高、上下限和偏移支持 `vw`、`vh`。百分比与其他长度混算要求可推导父内容尺寸，基于声明值和固定内边距计算，无法跟踪后续 Flex 分配或动态绑定的尺寸变化。
 - 支持最多 32 个不同的整数像素断点，如 `@media (min-width: 600px)` 和 `max-width`，包含边界，不嵌套。
+- 使用 `mask-image: radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)` 遮罩合成后的整个子树。圆心默认为边框盒中心，可指定 `at center` 或按任意顺序指定两条垂直的边及其像素偏移。两个颜色停点的半径须为递增的非负像素值，仅使用颜色的透明度。使用 `none` 清除遮罩。命中测试保持不变。原生子窗口不支持遮罩。
 - 支持分组 `opacity`、兄弟间整数 `z-index`、水平或垂直双色 `linear-gradient()`。变换按 `translateX(8px) rotate(5deg) scale(0.9)` 顺序书写，各项可省略。平移也可用 translate 或 translateY。以中心为原点，命中采用逆变换。
 - `transition` 支持面板背景色、`text` 文字色（均为不透明 RGB）、透明度、变换，以及显式高度与 `auto` 之间的过渡。高度、透明度和变换支持 CSS 缓动关键字以及三次贝塞尔曲线。过渡期间保持内容挂载并裁剪溢出。暂不支持关键帧、外链样式表或浏览器文档流。
 

@@ -2065,3 +2065,57 @@ const open=ref(false)
         ]
     );
 }
+
+#[test]
+fn radial_masks_use_border_box_offsets_and_two_alpha_stops() {
+    let project = Project::new("radial-mask");
+    let path = project.0.join("App.ruvue");
+    for (value, valid) in [
+        (
+            "circle at bottom 6px right 6px, transparent 6.75px, white 7.25px",
+            true,
+        ),
+        (
+            "circle at left 3px bottom 3px, #0000 3.75px, #fff 4.25px",
+            true,
+        ),
+        ("circle, white 0, transparent 1px", true),
+        (
+            "circle at right 6px left 6px, transparent 1px, white 2px",
+            false,
+        ),
+        ("circle, white 2px, transparent 1px", false),
+        ("ellipse, white 0, transparent 2px", false),
+        ("circle, white 0, transparent 2px, white 3px", false),
+    ] {
+        project.write(
+            "App.ruvue",
+            &format!(
+                r#"<template><window><div class="tile"/></window></template>
+<style scoped>.tile {{ mask-image: radial-gradient({value}); }}</style>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(
+            result.is_ok(),
+            valid,
+            "{value}: {:?}",
+            result.as_ref().err()
+        );
+        if value.starts_with("circle at bottom") {
+            let program = result.unwrap();
+            assert!(
+                program
+                    .native_source()
+                    .contains("mask:Some([[1.0, 1.0], [-6.0, -6.0], [6.75, 7.25], [0.0, 1.0]])")
+            );
+            let ir = program
+                .development_ir("quickjs", "software", "test")
+                .unwrap();
+            assert!(
+                ir.to_string()
+                    .contains("[[1.0,1.0],[-6.0,-6.0],[6.75,7.25],[0.0,1.0]]")
+            );
+        }
+    }
+}
