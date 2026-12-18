@@ -398,7 +398,7 @@ struct Template {
     style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Key(usize, String);
+struct Key(usize, String /* @native_epoch_field */);
 
 // Native radio groups carry the lexical depth of the model. Retain only
 // that many length-prefixed segments from the native view's stable row key.
@@ -759,7 +759,7 @@ impl Live {
                             _ => return Err(format!("Expected boolean {condition}")),
                         }
                     }
-                    let key = Key(i, key);
+                    let key = Key(i, key /* @native_epoch */);
                     let sections = shape_content(t.runs, read)?;
                     let text = if sections.is_empty() {
                         t.editor.or(t.text).map(read).transpose()?
@@ -1093,15 +1093,17 @@ impl Live {
         Ok(())
     }
 
+    // @native_order_methods
+
     fn reconcile_order(
         &mut self,
         scene: &mut Scene,
         desired: &[Desired],
         top: Option<usize>,
         branch: bool,
+        _orders: &mut Vec<(Key, Vec<Key>)>,
     ) -> Result<(BTreeSet<Key>, BTreeMap<Key, Mounted>, Option<usize>), String> {
-        // Ruvis appends children. Retain the longest desired prefix that can
-        // stay in order after removals. Preserve logical IDs across moves.
+        // Old positions are shared by the prefix fallback and native reorder preflight.
         let positions: BTreeMap<_, _> = self
             .order
             .iter()
@@ -1127,9 +1129,15 @@ impl Live {
                 profile.moved += order.iter().zip(previous).filter(|(a,b)|**a!=*b).count();
             }
         }
+        let batch = false /* @native_order_plan */;
         let mut cursor = BTreeMap::new();
         let mut keep = BTreeSet::new();
         for d in desired {
+            if batch {
+                if positions.contains_key(&d.key) { keep.insert(d.key.clone()); }
+                continue;
+            }
+            // Prefix fallback for partial branches, scripts and independent floating roots.
             let start = cursor.entry(d.parent.clone()).or_insert(0);
             if d.parent.as_ref().is_none_or(|k| keep.contains(k))
                 && let Some(pos) = positions.get(&d.key).filter(|pos| **pos >= *start)
@@ -1378,6 +1386,7 @@ impl Live {
                 associations.push((d.key.clone(), None));
             }
         }
+        let mut orders = Vec::new();
         let (keep, mut old, opening) = if partial {
             // All ancestor and base nodes are present. Leave unrelated rows,
             // callbacks, navigation order and editor handles in place.
@@ -1388,7 +1397,7 @@ impl Live {
             }
             (old.keys().cloned().collect::<BTreeSet<_>>(), old, None)
         } else {
-            self.reconcile_order(scene, &desired, top, branch)?
+            self.reconcile_order(scene, &desired, top, branch, &mut orders)?
         };
         // Capture before mounting: focus may move while mounting a popup.
         self.interaction = Some(Interaction::read(scene));
@@ -2096,6 +2105,7 @@ impl Live {
             self.watched.sort_by_key(|k| k.0);
             self.layout_keys.sort_by_key(|k| k.0);
         }
+        // @native_order_apply
         // Preserve the original keyed editor notification order, independently of layout order.
         self.editors.sort_unstable();
         if !changes.is_empty() {

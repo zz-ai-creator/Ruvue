@@ -352,6 +352,53 @@ fn deltas_span_a_whole_batch_and_keep_their_base_after_rejected_reload() {
     );
 }
 #[test]
+fn same_batch_reinsertion_is_visible_to_the_native_scene() {
+    use ruvue_runtime::{Behavior, Patch, native_view::lists};
+    fn raw(patch: &Patch) -> &str {
+        match &patch.entries.iter().find(|(i, _)| *i == 3).unwrap().1 {
+            Value::String(value) => value,
+            _ => panic!("Expected a table"),
+        }
+    }
+    let plan = Box::leak(Box::new(plan()));
+    for host in [None, Some(false), Some(true)] {
+        let (mut native, _) = match host {
+            None => NativeView::mount(plan, &[create, create, create]),
+            Some(full) => NativeView::mount_host(plan, &[create, create, create], full),
+        }
+        .unwrap();
+        native.action("remove", &[]).unwrap();
+        native.settle_intermediate().unwrap();
+        native.action("add", &[]).unwrap();
+        let patch = native.settle().unwrap();
+        let mut rows: Vec<std::collections::BTreeMap<String, String>> =
+            serde_json::from_str(raw(&patch)).unwrap();
+        if host.is_none() {
+            assert!(rows.iter().all(|r| !r.contains_key("rvEpoch")));
+            continue;
+        }
+        let epoch = rows.iter().find(|r| r["rvKey"] == "1:a").unwrap()["rvEpoch"].clone();
+        assert!(epoch.parse::<u64>().unwrap() > 0);
+        assert!(
+            rows.iter()
+                .filter(|r| r["rvKey"] != "1:a")
+                .all(|r| !r.contains_key("rvEpoch"))
+        );
+        native.action("reverse", &[]).unwrap();
+        let next = native.settle().unwrap();
+        if raw(&next).starts_with('{') {
+            assert_eq!(lists::apply(raw(&next), &mut 0, &mut rows).unwrap(), None);
+        } else {
+            rows = serde_json::from_str(raw(&next)).unwrap();
+        }
+        assert_eq!(
+            rows.iter().find(|r| r["rvKey"] == "1:a").unwrap()["rvEpoch"],
+            epoch
+        );
+    }
+}
+
+#[test]
 fn reorder_resolves_current_index_but_reinsertion_drops_old_click_edit_and_delivery() {
     let mut w = mount();
     let old = w.instance();

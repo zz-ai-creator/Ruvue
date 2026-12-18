@@ -142,6 +142,13 @@ impl Program {
         }
         if rust {
             code = code.replace("// @native_drafts","drafts: HashMap<Handle,String>,")
+                .replace("/* @native_epoch_field */", ", u64")
+                .replace("/* @native_epoch */", r#", row.and_then(|r| r.get("rvEpoch"))
+                    .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
+                    .transpose()?.unwrap_or_default()"#)
+                .replace("// @native_order_methods",include_str!("native_order.inc"))
+                .replace("false /* @native_order_plan */", "!branch && self.plan_child_order(scene,desired,&positions,_orders)?")
+                .replace("// @native_order_apply","self.apply_child_order(scene, orders)?;")
                 .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
                     d.text=scene.editor(h).map(|e|e.text().to_owned());"#)
                 .replace("// @native_reconcile",r#"

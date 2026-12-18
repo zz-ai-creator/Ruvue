@@ -39,7 +39,7 @@ fn json(v: &impl serde::Serialize) -> Result<String> {
     serde_json::to_string(v).map_err(|e| error(&e.to_string()))
 }
 impl Table {
-    fn difference(&self, old: &Self, revision: u64) -> Delta {
+    fn difference(&self, old: &Self, revision: u64) -> Option<Delta> {
         let mut changes = Delta {
             base: old.revision,
             revision,
@@ -57,6 +57,10 @@ impl Table {
                 changes.insert.push((i, row.cells.clone()));
                 continue;
             };
+            if row.born != previous.born {
+                // Identity changes require a snapshot even if all columns match.
+                return None;
+            }
             if old.order.get(i) != Some(key) {
                 changes.moves.push((i, key.clone()));
             }
@@ -73,7 +77,7 @@ impl Table {
                 changes.columns.push((i, key.clone(), columns));
             }
         }
-        changes
+        Some(changes)
     }
     pub(super) fn encode(
         &mut self,
@@ -88,9 +92,11 @@ impl Table {
         if bytes > crate::MAX_BYTES {
             return Err(Error::Busy);
         }
-        if delta && let Some(old) = old {
+        if delta
+            && let Some(old) = old
+            && let Some(change) = self.difference(old, revision)
+        {
             self.revision = old.revision;
-            let change = self.difference(old, revision);
             if !change.structural() && change.columns.is_empty() {
                 return Ok(None);
             }

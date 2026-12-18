@@ -87,6 +87,86 @@ fn measure_native(dir: &Path, steps: Value) -> Vec<Value> {
 }
 
 #[test]
+#[ignore = "Builds a native host and moves the focused editor on a virtual timer"]
+fn native_list_reorder_keeps_identity() {
+    let dir = Fixture::new();
+    let app = fs::read_to_string(root().join("apps/cli/tests/fixtures/rust/row/App.rv"))
+        .unwrap()
+        .replace("\r\n","\n")
+        .replace("fn reverse(s: &mut State) {\n    s.items.reverse()",
+            "fn reverse(_s: &mut State, tasks: &mut Tasks<State>) {\n    tasks.after(\"swap\", 100, |s| s.items.reverse()).unwrap();");
+    fs::write(dir.0.join("App.rv"), app).unwrap();
+    let rows = measure_native(
+        &dir.0,
+        serde_json::json!([
+            {"click":"Reverse"},{"click":"A"},{"type":"abc"},{"key":"Control+a"},
+            {"advanceMs":100},{"assertFocused":"A"},{"type":"x"},{"assertVisible":"A x false"},
+            {"key":"Control+z"},{"assertVisible":"A abc false"},
+            {"key":"Control+y"},{"assertVisible":"A x false"},
+            {"key":"Tab"},{"assertFocused":"Check A"},{"key":"Shift+Tab"},{"assertFocused":"A"},
+            {"key":"Shift+Tab"},{"assertFocused":"Check B"},{"click":"Check A"},{"assertVisible":"A x true"}
+        ]),
+    );
+    let t = &rows[4]["trace"];
+    assert_eq!(t["moved"], 2);
+    assert_eq!(t["mounted"], 0);
+    assert_eq!(t["disposed"], 0);
+    assert_eq!(t["reorderedParents"], 1);
+}
+
+#[test]
+#[ignore = "Builds a native host with two independently ordered groups"]
+fn native_list_mixed_changes_only_replace_entering_and_exiting_rows() {
+    let dir = Fixture::new();
+    fs::write(
+        dir.0.join("App.rv"),
+        r#"
+<template>
+  <window width="420px" height="550px">
+    <div class="stack">
+      <button @click="mix">Mix</button>
+      <div class="stack">
+        <button>First</button>
+        <button v-for="name in names" :key="name">{{ name }}</button>
+        <button>Last</button>
+      </div>
+      <div class="stack">
+        <button v-for="name in names" :key="name">Other {{ name }}</button>
+      </div>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+struct State { names:Vec<String> }
+fn init()->State { State { names:vec!["A".into(),"B".into(),"C".into()] } }
+fn mix(s:&mut State) {s.names=vec!["D".into(),"C".into(),"A".into()];}
+</script>
+<style scoped>.stack{display:flex;flex-direction:column;}button{height:32px;}</style>
+"#,
+    )
+    .unwrap();
+    let rows = measure_native(
+        &dir.0,
+        serde_json::json!([
+            {"click":"Mix"},{"key":"Tab"},{"assertFocused":"First"},
+            {"key":"Tab"},{"assertFocused":"D"},{"key":"Tab"},{"assertFocused":"C"},
+            {"key":"Tab"},{"assertFocused":"A"},{"key":"Tab"},{"assertFocused":"Last"},
+            {"key":"Tab"},{"assertFocused":"Other D"},{"key":"Tab"},{"assertFocused":"Other C"},
+            {"key":"Tab"},{"assertFocused":"Other A"},{"click":"Mix"}
+        ]),
+    );
+    let t = &rows[0]["trace"];
+    assert_eq!(t["reorderedParents"], 2);
+    assert_eq!(t["moved"], 4);
+    // Each button has exactly one text child.
+    assert_eq!(t["mounted"], 4);
+    assert_eq!(t["disposed"], 4);
+    for k in ["mounted", "disposed", "moved", "reorderedParents"] {
+        assert_eq!(rows.last().unwrap()["trace"][k], 0);
+    }
+}
+
+#[test]
 #[ignore = "Builds and measures a native list host"]
 fn native_list_trace_partitions_work() {
     let dir = Fixture::new();
@@ -128,6 +208,10 @@ fn native_list_trace_partitions_work() {
         assert!(t["layoutPasses"].as_u64().unwrap() > 0);
         assert!(t["collected"].as_u64().unwrap() > 6000);
         assert_eq!(t["moved"], 1000);
+        assert_eq!(t["mounted"], 0);
+        assert_eq!(t["disposed"], 0);
+        assert_eq!(t["reorderedParents"], 1);
+        assert_eq!(rows[2]["trace"]["reorderedParents"], 0);
         assert_eq!(rows[2]["trace"]["moved"], 0);
     }
 }

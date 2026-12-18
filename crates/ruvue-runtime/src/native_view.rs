@@ -138,6 +138,7 @@ struct Level {
 #[derive(Default)]
 struct Row {
     born: u64,
+    recreated: bool,
     levels: Vec<Level>,
     locals: Vec<Scalar>,
     flags: Vec<bool>,
@@ -632,11 +633,20 @@ impl NativeView {
                 if id.is_empty() || table.keyed.contains_key(&key) {
                     return Err(Error::Type(format!("Missing or duplicate key {id}")));
                 }
+                let previous_row = old.keyed.get(&key);
+                let born = previous_row.map_or(self.serial, |prev| prev.born.max(parent.born));
+                // Intermediate projections may retire and recreate a key before
+                // the scene sees a patch. Ordinary rows need no extra wire field.
+                let recreated = previous_row.is_some_and(|r| r.recreated)
+                    || self
+                        .pending
+                        .get(&index)
+                        .and_then(Option::as_ref)
+                        .and_then(|published| published.keyed.get(&key))
+                        .is_some_and(|r| r.born != born);
                 let mut row = Row {
-                    born: old
-                        .keyed
-                        .get(&key)
-                        .map_or(self.serial, |prev| prev.born.max(parent.born)),
+                    born,
+                    recreated,
                     levels: parent.levels.clone(),
                     locals: parent.locals.clone(),
                     flags: Vec::with_capacity(each.columns.len()),
@@ -658,7 +668,7 @@ impl NativeView {
                         || !self.deps[index]
                             .columns
                             .in_row(&self.dirty, self.plan, &row))
-                    && let Some(prev) = old.keyed.get(&key)
+                    && let Some(prev) = previous_row
                     && prev.born == row.born
                     && prev.locals == row.locals
                 {
@@ -670,6 +680,10 @@ impl NativeView {
                 }
                 self.profile.record(|p| p.rows += 1);
                 let mut item = BTreeMap::from([("rvKey".to_owned(), key.clone())]);
+                // Keep NativeView::mount's existing array contract for embedders.
+                if recreated && (self.deltas || self.full) {
+                    item.insert("rvEpoch".to_owned(), born.to_string());
+                }
                 if each.parent.is_some() {
                     item.insert("rvParent".to_owned(), prefix.to_owned());
                 }

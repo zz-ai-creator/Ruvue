@@ -77,10 +77,12 @@ def host(cli, app):
 def probe(cli, app, timeout=120):
     executable, payload, env = host(cli, app)
 
-    def collect(steps, *, full=False, verify=False, theme="light", scale=1):
+    def collect(steps, *, full=False, verify=False, reorder=None, theme="light", scale=1):
         opts = json.dumps(dict(command="measure", theme=theme, scale=scale, verifyFrames=verify))
-        proc = subprocess.run([executable, opts],
-                              env=dict(env, RUVUE_NATIVE_FULL=str(int(full))), capture_output=True,
+        config = dict(env, RUVUE_NATIVE_FULL=str(int(full)))
+        if reorder is not None:
+            config["RUVUE_NATIVE_REORDER"] = str(int(reorder))
+        proc = subprocess.run([executable, opts], env=config, capture_output=True,
                               input=payload + b"\n" + json.dumps(steps).encode() + b"\n", timeout=timeout)
         if proc.returncode:
             raise RuntimeError((proc.stderr[-800:], proc.stdout[-800:]))
@@ -286,7 +288,7 @@ def scaling_steps(n, permutation, verify):
     return steps, names
 
 
-def scaling(cli, repeat, sizes, output):
+def scaling(cli, repeat, sizes, output, paired=False):
     import random
     from collections import defaultdict
     output.mkdir(exist_ok=True, parents=True)
@@ -302,39 +304,115 @@ def scaling(cli, repeat, sizes, output):
                 app = scaling_view(Path(tmp)/"tasks", n, numbered, orders)
                 collect = probe(cli, app, timeout=600)
                 checks, _ = scaling_steps(n, orders[n], True)
-                ref, actual = (collect(checks, full=mode, verify=True) for mode in (True, False))
-                for i, (a,b) in enumerate(zip(ref, actual, strict=True)):
-                    for field in ("elements", "events", "frame"):
-                        if a[field] != b[field]:
-                            for mode in (True, False):
-                                shot = (output / f"{tag}-{i}-{mode}.png").resolve()
-                                collect(checks[:i+1]+[{"screenshot":str(shot)}], full=mode)
-                            raise AssertionError((tag, i, field, checks[i]))
+                # Compare both the upstream full projection and the downstream
+                # append-only control. The full projection alone shares the renderer.
+                actual = collect(checks, verify=True, reorder=True)
+                for full, reorder in [(True, True), (False, False)]:
+                    ref = collect(checks, full=full, verify=True, reorder=reorder)
+                    for i, (a, b) in enumerate(zip(ref, actual, strict=True)):
+                        for field in ("elements", "events", "frame"):
+                            if a[field] != b[field]:
+                                for name, f, r in [("control", full, reorder), ("candidate", False, True)]:
+                                    shot = (output / f"{tag}-{i}-{name}.png").resolve()
+                                    collect(checks[:i+1]+[{"screenshot":str(shot)}], full=f, reorder=r)
+                                raise AssertionError((tag, i, field, checks[i], full, reorder))
                 steps, labels = scaling_steps(n, orders[n], False)
                 record = dict(host=collect.digest, permutation=orders[n], checks=checks,
                               verified=[{k:row[k] for k in ("elements","events","frame")}
                                         for row in actual], steps=steps, operations=labels)
                 (output/f"{tag}.json").write_text(json.dumps(record),encoding="utf8")
-                samples = defaultdict(list)
+                modes = [True, False] if paired else [True]
+                samples = {mode: defaultdict(list) for mode in modes}
                 for turn in range(repeat):
-                    rows = collect(steps)
-                    (output/f"{tag}-{turn}.json").write_text(json.dumps(rows), encoding="utf8")
-                    for label, row in zip(labels, rows, strict=True):
-                        t = row["trace"]
-                        data = {k:v for k,v in t.items() if isinstance(v,(int,float))}
-                        data["stepMs"] = row["ms"]
-                        data["patchBytes"] = t["worker"]["patchBytes"]
-                        samples[label].append(data)
-                table = []
-                for label, data in samples.items():
-                    stats = dict(operation=label, count=len(data))
-                    for k in data[0]:
-                        vs = sorted(s[k] for s in data)
-                        stats[k] = [statistics.median(vs),vs[(95*len(vs)-1)//100]]
-                    table.append(stats)
-                summary.append(dict(tasks=n,numbered=numbered,checks=len(checks),
-                                    host=collect.digest,measurements=table))
+                    for mode in modes[::(-1 if turn % 2 else 1)]:
+                        rows = collect(steps, reorder=mode)
+                        suffix = "" if mode else "-control"
+                        path = output / f"{tag}{suffix}-{turn}.json"
+                        path.write_text(json.dumps(rows), encoding="utf8")
+                        for label, row in zip(labels, rows, strict=True):
+                            t = row["trace"]
+                            data = {k:v for k,v in t.items() if isinstance(v,(int,float))}
+                            data["stepMs"] = row["ms"]
+                            data["damagePixels"] = row["pixels"]
+                            data["patchBytes"] = t["worker"]["patchBytes"]
+                            samples[mode][label].append(data)
+                for mode in modes:
+                    table = []
+                    for label, data in samples[mode].items():
+                        stats = dict(operation=label, count=len(data))
+                        for k in data[0]:
+                            vs = sorted(s[k] for s in data)
+                            stats[k] = [statistics.median(vs),vs[(95*len(vs)-1)//100]]
+                        table.append(stats)
+                    summary.append(dict(tasks=n,numbered=numbered,checks=len(checks),
+                                        reorder=mode,host=collect.digest,measurements=table))
     return summary
+
+
+def list_memory(cli):
+    """Sample the same process after mounting, reordering and emptying a Rust list."""
+    import psutil
+    import random
+    from threading import Timer
+
+    order = list(range(1000))
+    random.Random(22).shuffle(order)
+    report = []
+    for numbered in (True, False):
+        with tempfile.TemporaryDirectory(dir=ROOT / "target") as tmp:
+            app = scaling_view(Path(tmp) / "tasks", 1000, numbered, {1000: order})
+            source = app.read_text(encoding="utf8").replace(
+                "<Entry ", '<button @click="seed(0)">Clear</button><Entry ')
+            app.write_text(source, encoding="utf8")
+            exe, payload, env = host(cli, app)
+            opts = json.dumps(dict(command="measure", theme="light", scale=1))
+            for reorder in (False, True):
+                config = dict(env, RUVUE_NATIVE_FULL="0", RUVUE_NATIVE_REORDER=str(int(reorder)))
+                with subprocess.Popen([exe, opts], env=config, stdout=subprocess.PIPE,
+                                      stdin=subprocess.PIPE) as proc:
+                    process = psutil.Process(proc.pid)
+                    timer = Timer(180, proc.kill)
+                    timer.start()
+                    try:
+                        def exchange(data):
+                            proc.stdin.write(data + b"\n")
+                            proc.stdin.flush()
+                            return json.loads(proc.stdout.readline())
+
+                        assert "readyMs" in exchange(payload)
+                        samples = []
+                        for label, steps in [
+                            ("empty", []), ("mounted", [{"click": "Seed"}]),
+                            ("reverse1", [{"click": "Reverse"}]),
+                            ("reverse10", [{"click": "Reverse"}] * 9),
+                            ("reverse20", [{"click": "Reverse"}] * 10),
+                            ("cleared", [{"click": "Clear"}]),
+                        ]:
+                            if steps:
+                                rows = exchange(json.dumps(steps).encode())
+                                assert len(rows) == len(steps)
+                                if reorder and label.startswith("reverse"):
+                                    for row in rows:
+                                        t = row["trace"]
+                                        assert t["mounted"] == t["disposed"] == 0
+                                        assert t["reorderedParents"] == 1
+                            count = 0 if label in ("empty", "cleared") else 1000
+                            check = [{"assertVisible": f"Tasks ({count})"}]
+                            assert len(exchange(json.dumps(check).encode())) == 1
+                            info = process.memory_info()
+                            samples.append(dict(stage=label, rss=info.rss,
+                                                peakRss=getattr(info, "peak_wset", None),
+                                                private=getattr(info, "private", None)))
+                        proc.stdin.close()
+                        assert json.loads(proc.stdout.readline())["done"]
+                        assert proc.wait(timeout=5) == 0
+                    finally:
+                        timer.cancel()
+                        if proc.poll() is None:
+                            proc.kill()
+                report.append(dict(numbered=numbered, reorder=reorder, samples=samples,
+                                   host=hashlib.sha256(Path(exe).read_bytes()).hexdigest()))
+    return report
 
 
 def stress(cli, repeat):
@@ -449,6 +527,9 @@ if __name__ == "__main__":
     parser.add_argument("--compare", action="store_true",
                         help="Compare full and incremental frames and measure both paths")
     parser.add_argument("--scaling", action="store_true", help="Profile list edits and permutations")
+    parser.add_argument("--list-memory", action="store_true", help="Sample the thousand-row host with psutil")
+    parser.add_argument("--paired-order", action="store_true",
+                        help="Alternate native reorder with the same binary's append-only path")
     parser.add_argument("--sizes", type=int, choices=[1,10,50,100,1000], nargs="+",
                         default=[1,10,50,100,1000])
     parser.add_argument("--output",type=Path, default=ROOT/"target/m22/scaling")
@@ -457,10 +538,17 @@ if __name__ == "__main__":
         parser.error("Use a positive repeat count and a current host for --compare")
     binary = options.cli.resolve()
     (ROOT / "target").mkdir(exist_ok=True)
+    if options.paired_order and not options.scaling:
+        parser.error("--paired-order requires --scaling")
+    if options.list_memory:
+        if options.baseline or options.compare or options.stress or options.lifetime or options.scaling:
+            parser.error("--list-memory is a separate run")
+        print(json.dumps(list_memory(binary), indent=2))
+        raise SystemExit(0)
     if options.scaling:
         if options.baseline or options.compare or options.stress or options.lifetime:
             parser.error("--scaling is a separate run")
-        print(json.dumps(scaling(binary, options.repeat, options.sizes, options.output), indent=2))
+        print(json.dumps(scaling(binary, options.repeat, options.sizes, options.output, options.paired_order), indent=2))
         raise SystemExit(0)
     if options.lifetime:
         if options.baseline or options.compare or options.stress:
