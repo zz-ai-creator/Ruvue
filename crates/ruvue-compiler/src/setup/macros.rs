@@ -208,6 +208,14 @@ impl Setup {
                         .ok_or_else(|| {
                             Error::new(at, format!("Unknown default property {name}"))
                         })?;
+                    // Opt out of the implicit false for an absent Boolean prop.
+                    if !p.required
+                        && p.ty == ValueType::Bool
+                        && matches!(value, Expression::Identifier(id) if id.name == "undefined")
+                    {
+                        self.defaults.insert(name, "undefined".into());
+                        continue;
+                    }
                     if !assignable(&p.ty, &default_type(value, body, at)?) {
                         return Err(Error::new(at, format!("Default type mismatch for {name}")));
                     }

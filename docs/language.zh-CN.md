@@ -65,7 +65,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 ## 属性和模型的边界
 
-- `defineProps` 与 `withDefaults` 可使用自选的局部变量名。缺省的可选属性在脚本中为 `undefined`，布尔属性默认为 `false`，显式标量默认值优先。原生标量通道对缺省值使用空字符串、零或假。需要区分缺省和空值时，在脚本里计算显示值。
+- `defineProps` 与 `withDefaults` 可使用自选的局部变量名。缺省的可选属性在脚本中为 `undefined`，布尔属性默认为 `false`，显式标量默认值优先。可选布尔属性可用 `withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: undefined })` 保留缺省值。脚本中用 `props.disabled ?? inherited` 即可保留显式传入的 `false`。原生标量通道对缺省值使用空字符串、零或假。需要区分缺省和空值时，在脚本里计算显示值。
 - 布尔属性使用裸 `disabled`、`:disabled="false"` 或字段绑定。静态字符串 `disabled="false"` 会报错。组件布尔属性遵循同一规则。
 - 模型默认可省略，未绑定时使用组件本地状态。要求父级提供值时声明 `{ required: true }`。使用 `v-model` 时，子级写入先更新共享值，再通知 `@update:modelValue` 或具名的 `@update:count`。原生编辑在提交后通知。父级直接赋值不会触发子级更新事件。
 - `number` 映射为浮点。允许把 `ref(0)` 绑定到 `defineModel<number>()`。写回整数时只接受有符号 32 位整数，非法值在写入前抛出 TypeError。需要小数时使用 `ref<number>(0)`。
@@ -103,6 +103,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 单行输入框的 `placeholder`、`readonly` 和 `aria-invalid` 支持字面量和绑定。占位符与实际值、剪贴板内容分离。只读状态仍可聚焦、选择和复制。Tab 和 Shift+Tab 进入单行输入框时选中已有文字，鼠标点击定位光标。
 
 输入框可使用 `required` 或 `:required="mandatory"`。原生输入框以及 `combobox`、`checkbox`、`radio`、`radiogroup` 角色支持布尔属性 `aria-required` 和 `aria-invalid`。原生或 ARIA 必填属性任一为真时，字段标记为必填。应用负责判定字段何时无效。
+
+标签的 `for` 指向单选组 ID 时不会激活该组或为其命名。可在组上用 `aria-labelledby` 引用标签，用 `aria-describedby` 引用提示。
 
 为每个已挂载的目标分配唯一的 `id`。`<label for="email">` 将指针激活操作交给关联控件。输入框依次使用 `aria-labelledby`、`aria-label` 和关联标签获取名称。用 `aria-describedby="warning hint"` 单独提供帮助文本。两种引用属性均按阅读顺序用空格分隔多个 ID。文本更新或条件挂载变化时，名称和描述会重新计算。参见[字段示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue)。
 

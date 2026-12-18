@@ -561,6 +561,7 @@ impl Live {
                     if t.label_for.is_some() || names_from_content(t.role) {
                         names.get(&d.key).filter(|s| !s.is_empty()).cloned()
                     } else {
+                        if t.role == Some("radiogroup") { return None; }
                         labels.get(d.semantics.element_id.as_ref()?).map(|parts| parts.join(" "))
                     }
                 });
@@ -958,6 +959,12 @@ impl Live {
                 let target = ids.get(id).cloned();
                 if let Some(k) = &target {
                     let t = &self.specs[k.0];
+                    // A group may be referenced by id, but is not labelable.
+                    // Clear an earlier binding when a dynamic for changes to a group.
+                    if t.role == Some("radiogroup") {
+                        associations.push((d.key.clone(), None));
+                        continue;
+                    }
                     if t.event.is_none() && !t.native_choice && t.role != Some("button") && t.editor.is_none() && t.switch.is_none() {
                         return Err(format!("Label target {id} is not a control"));
                     }

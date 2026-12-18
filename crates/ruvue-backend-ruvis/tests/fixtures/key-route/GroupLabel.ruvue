@@ -1,0 +1,23 @@
+<script setup>
+import OptionalFlag from './OptionalFlag.ruvue'
+const target = ref("entry")
+function move() { target.value = "group" }
+function choose() {}
+</script>
+<template>
+  <window width="320px" height="320px" class="page">
+    <label id="caption" :for="target" class="caption"><text>Format</text></label>
+    <input id="entry" aria-label="Entry"/>
+    <button @click="move">Move</button>
+    <div role="radiogroup" id="group" aria-labelledby="caption" aria-describedby="hint">
+      <div role="radio" aria-label="Plain" aria-checked="true" @click="choose"><text>Plain</text></div>
+    </div>
+    <text id="hint">Choose one</text>
+    <OptionalFlag/>
+    <OptionalFlag :disabled="false"/>
+  </window>
+</template>
+<style scoped>
+.page { display: flex; flex-direction: column; }
+.caption { width: 100px; height: 32px; }
+</style>

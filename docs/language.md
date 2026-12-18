@@ -65,7 +65,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 ## Prop and model boundaries
 
-- Use local aliases for `defineProps` and `withDefaults`. Absent optional props yield `undefined` in script except booleans, which default to false. Explicit scalar defaults take precedence. Native scalar transport uses an empty string, zero or false for absent values. Compute a display value in script when absence matters.
+- Use local aliases for `defineProps` and `withDefaults`. Absent optional props yield `undefined` in script except booleans, which default to false. An optional Boolean can opt out with `withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: undefined })`. In script, `props.disabled ?? inherited` then preserves an explicit false. Explicit scalar defaults take precedence. Native scalar transport uses an empty string, zero or false for absent values. Compute a display value in script when absence matters.
 - Use bare `disabled`, `:disabled="false"` or a field binding. The static string `disabled="false"` produces a diagnostic. Component Boolean props follow the same rule.
 - Models are optional by default and use local state when unbound. Specify `{ required: true }` to require a supplied value. With `v-model`, a child write updates the shared value before notifying `@update:modelValue` or a named listener such as `@update:count`. Native edits notify on commit. Parent assignments do not emit child updates.
 - `number` maps to float. A `defineModel<number>()` can bind to `ref(0)`. Writes to that integer accept only signed 32-bit integers and throw TypeError before mutation on failure. Use `ref<number>(0)` for fractional values.
@@ -103,6 +103,8 @@ For a modeless list, place `<dialog popover="auto" v-model="opened" width="100%"
 Single-line inputs accept `placeholder`, `readonly` and `aria-invalid` as literals or bindings. A hint is separate from the value and clipboard. Read-only fields allow focus, selection and copying. Tab and Shift+Tab select the existing text on entry. A pointer click positions the caret.
 
 Use `required` or `:required="mandatory"` on an input. The roles `combobox`, `checkbox`, `radio`, `radiogroup` and native inputs support boolean `aria-required` and `aria-invalid`. A true native or ARIA requirement marks the field as required. Application code decides when a field is invalid.
+
+A label targeting a radio group by ID does not activate or name it. Use `aria-labelledby` on the group to reference the label and `aria-describedby` for hints.
 
 Give each mounted target a unique `id`. A `<label for="email">` delegates pointer activation to its control. When computing the editor name, `aria-labelledby` takes priority over `aria-label` and then associated labels. Use `aria-describedby="warning hint"` to expose separate help text. Both reference attributes accept space-separated IDs in reading order. Text updates and conditional mounting refresh the resolved name and description. See the [field example](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue).
 

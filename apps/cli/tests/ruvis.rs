@@ -325,6 +325,7 @@ fn web_keyboard_and_pointer_routes() {
             ("App.ruvue", "keys.json"),
             ("Fields.ruvue", "fields.json"),
             ("FieldRefs.ruvue", "field-refs.json"),
+            ("GroupLabel.ruvue", "group-label.json"),
             ("ToggleButton.ruvue", "toggle-button.json"),
             ("Modality.ruvue", "modality.json"),
             ("Alert.ruvue", "alert.json"),
@@ -364,6 +365,15 @@ fn web_keyboard_and_pointer_routes() {
                     ],
                     true,
                 );
+                if app == "GroupLabel.ruvue" {
+                    let group = &data["steps"][7]["semantics"];
+                    assert_eq!(group["role"], "RadioGroup");
+                    assert_eq!(group["name"], "Format");
+                    assert_eq!(group["labelledBy"], "caption");
+                    assert_eq!(group["description"], "Choose one");
+                    assert_eq!(group["focused"], false);
+                    assert!(data["events"].as_array().unwrap().is_empty());
+                }
                 if app == "Typing.ruvue" {
                     assert_eq!(data["steps"][1]["layoutBounds"]["width"], 133.25);
                 }

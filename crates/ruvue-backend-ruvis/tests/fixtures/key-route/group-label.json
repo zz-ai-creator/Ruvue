@@ -1,0 +1,8 @@
+[
+  {"assertVisible":"Inherited"}, {"assertVisible":"Override"},
+  {"clickAt":[8,8]}, {"assertFocused":"Entry"},
+  {"click":"Move"}, {"pointerDown":[8,8]}, {"pointerUp":[8,8]},
+  {"inspect":{"role":"RadioGroup","label":"Format"}},
+  {"assertSemantics":{"label":"Entry","focused":false}},
+  {"assertSemantics":{"label":"Plain","focused":false,"checked":true}}
+]
