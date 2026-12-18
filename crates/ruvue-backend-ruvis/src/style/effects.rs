@@ -2,12 +2,25 @@ use super::ink;
 use cssparser::{ParseError, Parser, Token};
 use serde::Serialize;
 
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub(super) struct Gradient {
+    start: [f32; 2],
+    end: [f32; 2],
+    from: String,
+    to: String,
+}
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub(super) struct Transform {
+    translate: [f32; 2],
+    degrees: f32,
+    scale: [f32; 2],
+}
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(super) struct Effects {
     pub opacity: Option<f32>,
     pub z: i32,
-    pub gradient: Option<String>,
-    pub transform: Option<String>,
+    pub gradient: Option<Gradient>,
+    pub transform: Option<Transform>,
     pub opacity_ms: u32,
     pub transform_ms: u32,
     pub height_ms: u32,
@@ -15,11 +28,21 @@ pub(super) struct Effects {
 }
 impl Effects {
     pub fn emit(&self) -> String {
-        let gradient = self
-            .gradient
-            .as_ref()
-            .map_or("None".into(), |g| format!("Some({g})"));
-        let transform = self.transform.as_deref().unwrap_or("ui::Affine::default()");
+        let gradient = self.gradient.as_ref().map_or("None".into(), |g| {
+            format!(
+                "Some(ui::LinearGradient{{start:{:?},end:{:?},from:{},to:{}}})",
+                g.start, g.end, g.from, g.to
+            )
+        });
+        let transform = self.transform.as_ref().map_or_else(
+            || "ui::Affine::default()".to_string(),
+            |m| {
+                format!(
+                    "ui::Affine{{translate:{:?},degrees:{:?},scale:{:?}}}",
+                    m.translate, m.degrees, m.scale
+                )
+            },
+        );
         let curves = self
             .easing
             .map(|c| match c {
@@ -85,7 +108,7 @@ impl Effects {
         Some(color)
     }
 }
-pub fn gradient(v: &str) -> Option<String> {
+pub(super) fn gradient(v: &str) -> Option<Gradient> {
     let mut parts = v
         .strip_prefix("linear-gradient(")?
         .strip_suffix(')')?
@@ -101,10 +124,12 @@ pub fn gradient(v: &str) -> Option<String> {
     };
     let from = ink(a)?;
     let to = ink(parts.next()?)?;
-    parts
-        .next()
-        .is_none()
-        .then(|| format!("ui::LinearGradient{{start:{start:?},end:{end:?},from:{from},to:{to}}}"))
+    parts.next().is_none().then_some(Gradient {
+        start,
+        end,
+        from,
+        to,
+    })
 }
 fn timing(p: &mut Parser<'_>) -> Result<Option<[f32; 4]>, ParseError<()>> {
     let invalid = ParseError::<()>::unexpected_token;
@@ -143,7 +168,7 @@ fn scalar(p: &mut Parser<'_>, unit: &str) -> Result<f32, ParseError<()>> {
         _ => Err(ParseError::unexpected_token()),
     }
 }
-pub fn transform(v: &str) -> Option<String> {
+pub(super) fn transform(v: &str) -> Option<Transform> {
     let mut p = Parser::new(v);
     let mut order = 0;
     let mut translate = [0., 0.];
@@ -184,8 +209,10 @@ pub fn transform(v: &str) -> Option<String> {
         })
         .ok()?;
     }
-    (order > 0).then(|| {
-        format!("ui::Affine{{translate:{translate:?},degrees:{degrees:?},scale:{scale:?}}}")
+    (order > 0).then_some(Transform {
+        translate,
+        degrees,
+        scale,
     })
 }
 

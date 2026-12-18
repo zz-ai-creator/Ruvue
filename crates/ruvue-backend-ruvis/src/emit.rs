@@ -1,8 +1,8 @@
 use super::*;
 mod live;
 pub use live::{
-    ImageResolver, ImageScope, ImportResolver, Program, compile_live, compile_program,
-    compile_project, compile_resolved, compile_test_program,
+    ImageResolver, ImageScope, ImportResolver, Program, compile_development, compile_live,
+    compile_program, compile_project, compile_resolved, compile_test_program,
 };
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;

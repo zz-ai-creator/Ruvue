@@ -11,6 +11,8 @@ type Error = (usize, String);
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(crate) struct Style {
     layout: BTreeMap<String, String>,
+    #[serde(skip)]
+    viewport: BTreeMap<String, (Length, bool)>,
     rem: Option<f32>,
     basis: [Option<Length>; 2],
     content: [Option<Length>; 2],
@@ -1102,7 +1104,16 @@ impl Style {
                 if let Some(l) = measured
                     && (l.vw != 0. || l.vh != 0. || l.percent != 0. && l.px != 0.)
                 {
-                    let formula = l.definite(self.basis[axis])?.emit();
+                    let length = l.definite(self.basis[axis])?;
+                    let formula = length.emit();
+                    self.viewport.insert(
+                        path.clone(),
+                        (
+                            length,
+                            !(key.starts_with("margin-")
+                                || matches!(key, "top" | "bottom" | "left" | "right")),
+                        ),
+                    );
                     let raw = if key.starts_with("margin-")
                         || matches!(key, "top" | "bottom" | "left" | "right")
                     {
@@ -1133,6 +1144,39 @@ impl Style {
         self.layout
             .get("display")
             .is_some_and(|v| v == "Display::Flex")
+    }
+    pub(crate) fn development_style(&self) -> Option<serde_json::Value> {
+        let mut value = serde_json::to_value(self).ok()?;
+        let map = value.as_object_mut()?;
+        for key in [
+            "basis",
+            "content",
+            "tokens",
+            "rem",
+            "outline_offset",
+            "scheme",
+        ] {
+            map.remove(key);
+        }
+        for (key, formula) in &self.viewport {
+            if self.layout.get(key).is_some_and(|v| v.contains("_vp[")) {
+                value["layout"][key] = serde_json::json!(formula);
+            }
+        }
+        if !self.shadows.is_empty() {
+            let mut layers = vec![];
+            for shadow in &self.shadows {
+                let parts = shadow
+                    .strip_prefix("ui::Shadow{")?
+                    .strip_suffix('}')?
+                    .split(',')
+                    .map(|p| p.split_once(':').map(|(_, v)| v))
+                    .collect::<Option<Vec<_>>>()?;
+                layers.push(parts);
+            }
+            value["shadows"] = serde_json::json!(layers);
+        }
+        Some(value)
     }
     pub fn layout(&self, base: &str) -> String {
         if self.layout.is_empty() && base.is_empty() {

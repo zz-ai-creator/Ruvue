@@ -35,6 +35,7 @@ impl Fixture {
     fn invoke(&self, args: &[&str], success: bool) -> Value {
         let out = Command::new(env!("CARGO_BIN_EXE_ruvue"))
             .current_dir(&self.0)
+            .env("RUVUE_DEV_HOST", "off")
             .env_remove("RUVUE_CACHE_DIR")
             .env_remove("RUVUE_OUTPUT_DIR")
             .env("RUVUE_CONFIG", self.0.join("config.toml"))

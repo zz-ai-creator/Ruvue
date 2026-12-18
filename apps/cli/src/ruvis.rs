@@ -38,7 +38,7 @@ fn capabilities() -> Value {
     } else {
         &["software"]
     };
-    json!({"backend":"ruvis","contract":1,"desktopRenderers":renderers,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectors":["class","descendant"],"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
+    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":1,"selection":["auto","required","off"]},"desktopRenderers":renderers,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectors":["class","descendant"],"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
@@ -92,7 +92,22 @@ pub fn execute(o: &Options) -> Result<Value> {
     } else {
         compile_program
     };
-    let compiled = if let Some(project) = &o.project {
+    let selection = env::var("RUVUE_DEV_HOST").unwrap_or_else(|_| "auto".into());
+    if !matches!(selection.as_str(), "auto" | "required" | "off") {
+        return Err("Expected RUVUE_DEV_HOST=auto, required or off".into());
+    }
+    let eligible = matches!(cmd, "run" | "preview" | "tree" | "render" | "test")
+        && !o.release
+        && env::var_os("RUVUE_OUTPUT_DIR").is_none()
+        && selection != "off";
+    let compiled = if eligible {
+        ruvue_backend_ruvis::compile_development(
+            &o.entry,
+            cmd == "test",
+            o.project.as_ref().map(|p| p.resolver()),
+            o.project.as_ref().map(|p| p.image_resolver()),
+        )
+    } else if let Some(project) = &o.project {
         ruvue_backend_ruvis::compile_project(
             &o.entry,
             cmd == "test",
@@ -115,10 +130,12 @@ pub fn execute(o: &Options) -> Result<Value> {
         if o.engine == "native" {
             return Err("A Ruvis script requires quickjs or v8".into());
         }
-        if matches!(
-            cmd,
-            "check" | "build" | "run" | "preview" | "render" | "tree" | "test"
-        ) {
+        if !eligible
+            && matches!(
+                cmd,
+                "check" | "build" | "run" | "preview" | "render" | "tree" | "test"
+            )
+        {
             dynamic::check(&o.entry, js, &o.engine)?
         }
         &o.engine[..]
@@ -183,8 +200,64 @@ pub fn execute(o: &Options) -> Result<Value> {
                 && cmd == "build"
                 && program.script.is_some()
                 && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("1");
-            let (binary, cached, _lease) =
-                build(o, engine, &generate(probe)?, offline, probe, &assets)?;
+            let mode = if offline { "inspect" } else { "desktop" };
+            let mut document = None;
+            if eligible {
+                let native = o
+                    .project
+                    .as_ref()
+                    .map(|p| p.native())
+                    .transpose()?
+                    .flatten();
+                let ir = if native.is_some() {
+                    Err("Native extensions require a compiled host".to_owned())
+                } else {
+                    program.development_ir(engine, &o.renderer, mode)
+                };
+                match ir {
+                    Ok(value) => {
+                        let bytes = serde_json::to_vec(&value)?;
+                        if bytes.len() <= 128 << 20 {
+                            document = Some(bytes)
+                        } else if selection == "required" {
+                            return Err("Development document exceeds 128 MiB".into());
+                        } else {
+                            result["fallbackReason"] = json!("Document exceeds 128 MiB")
+                        }
+                    }
+                    Err(reason) if selection == "required" => return Err(reason.into()),
+                    Err(reason) => result["fallbackReason"] = json!(reason),
+                }
+            }
+            let shared = document.is_some();
+            if eligible
+                && !shared
+                && let Some(js) = &program.script
+            {
+                dynamic::check(&o.entry, js, engine)?;
+            }
+            let code = if shared {
+                let tail = host_tail(&program, offline, false, true);
+                format!(
+                    "#![allow(dead_code, unused_imports)]\n{}",
+                    program.development_host(engine, &o.renderer, mode, &tail)
+                )
+            } else {
+                generate(probe)?
+            };
+            let (binary, cached, _lease) = build(
+                o,
+                engine,
+                &code,
+                offline,
+                probe,
+                if shared { &[] } else { &assets },
+                shared,
+            )?;
+            result["execution"] = json!(if shared { "shared" } else { "compiled" });
+            if shared {
+                result["irBytes"] = json!(document.as_ref().unwrap().len());
+            }
             if probe {
                 result["desktopProbe"] = true.into();
             }
@@ -194,7 +267,9 @@ pub fn execute(o: &Options) -> Result<Value> {
                 result["requestedRenderer"] = json!(o.renderer);
             }
             if offline {
-                let output = Command::new(&binary).arg(o.preview.to_string()).output()?;
+                let mut command = Command::new(&binary);
+                command.arg(o.preview.to_string());
+                let output = execute_host(&mut command, document.as_deref(), true)?;
                 if !output.status.success() {
                     return Err(String::from_utf8_lossy(&output.stderr)
                         .trim()
@@ -228,7 +303,10 @@ pub fn execute(o: &Options) -> Result<Value> {
                                 .arg((n.round() as u32).to_string());
                         }
                     }
-                    if !child.status()?.success() {
+                    if !execute_host(&mut child, document.as_deref(), false)?
+                        .status
+                        .success()
+                    {
                         return Err("Ruvis window failed".into());
                     }
                 }
@@ -243,11 +321,39 @@ pub fn execute(o: &Options) -> Result<Value> {
 
 fn source(p: &Program, offline: bool, probe: bool) -> String {
     let mut out = String::from("#![allow(dead_code, unused_imports)]\n");
-    out.push_str(&p.rust);
+    out.push_str(&p.native_source());
+    out.push_str(&host_tail(p, offline, probe, false));
+    out
+}
+fn execute_host(
+    cmd: &mut Command,
+    data: Option<&[u8]>,
+    capture: bool,
+) -> Result<std::process::Output> {
+    use std::{io::Write, process::Stdio};
+    if capture {
+        cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    }
+    if data.is_some() {
+        cmd.stdin(Stdio::piped());
+    }
+    let mut child = cmd.spawn()?;
+    if let Some(bytes) = data
+        && let Err(err) = child.stdin.take().unwrap().write_all(bytes)
+    {
+        let _ = child.wait_with_output();
+        return Err(err.into());
+    }
+    Ok(child.wait_with_output()?)
+}
+fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
+    let mut out = String::new();
     out.push_str("fn external_image(_: &str) -> Result<std::borrow::Cow<'static,[u8]>,String>{Err(String::from(\"No external image loader\"))}\n");
     if offline {
-        let tags: Vec<_> = p.ui.nodes().iter().map(|n| n.primitive.as_str()).collect();
-        writeln!(out, "const TAGS:&[&str]=&{tags:?};").unwrap();
+        if !shared {
+            let tags: Vec<_> = p.ui.nodes().iter().map(|n| n.primitive.as_str()).collect();
+            writeln!(out, "const TAGS:&[&str]=&{tags:?};").unwrap();
+        }
         out.push_str(include_str!("ruvis_preview.inc"));
         out.push_str(include_str!("ruvis_events.inc"));
         out.push_str(include_str!("ruvis_inspect.inc"));
@@ -318,6 +424,7 @@ fn build(
     offline: bool,
     probe: bool,
     assets: &[packages::Asset],
+    shared: bool,
 ) -> Result<(PathBuf, bool, fs::File)> {
     let policy = cache::Cache::load()?;
     let stem = o.entry.file_stem().and_then(|s| s.to_str()).ok_or(USAGE)?;
@@ -397,7 +504,10 @@ ruvis={{path={},features=["{api}"]}}
     if offline {
         manifest.push_str("tiny-skia=\"0.12\"\n");
     }
-    if offline || engine != "native" {
+    if shared {
+        manifest.push_str("serde=\"1\"\n");
+    }
+    if shared || offline || engine != "native" {
         manifest.push_str("serde_json=\"1\"\n")
     }
     if engine != "native" {
@@ -486,7 +596,7 @@ ruvis={{path={},features=["{api}"]}}
         stage_angle(Path::new(&dir), &host)?;
     }
     let mut assets_fresh = packages::stage(&host, assets)?;
-    if o.project.is_some() {
+    if !shared && o.project.is_some() {
         let resources = serde_json::to_string_pretty(
             &assets
                 .iter()

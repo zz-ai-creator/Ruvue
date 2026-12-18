@@ -12,7 +12,9 @@ pub type ImageResolver = std::sync::Arc<dyn Fn(&Path) -> Result<ImageScope, Stri
 
 #[derive(Serialize)]
 pub(super) struct Source {
-    literal: Option<String>,
+    pub(super) literal: Option<String>,
+    #[serde(skip)]
+    pub(super) paths: BTreeMap<String, (String, PathBuf)>,
     #[serde(skip)]
     entries: BTreeMap<String, (String, String)>,
 }
@@ -80,6 +82,7 @@ pub(super) fn source(
     let mut result = Source {
         literal: literal.map(str::to_owned),
         entries: BTreeMap::new(),
+        paths: BTreeMap::new(),
     };
     let mut add = |name: String, path: &Path| -> Result<(), String> {
         let path = path
@@ -106,6 +109,11 @@ pub(super) fn source(
         } else {
             format!("Ok(std::borrow::Cow::Borrowed(&include_bytes!({path:?})[..]))")
         };
+        if !expr.starts_with("external_image(") {
+            result
+                .paths
+                .insert(name.clone(), (id.clone(), path.clone()));
+        }
         inputs.insert(path);
         result.entries.insert(name, (id, expr));
         Ok(())

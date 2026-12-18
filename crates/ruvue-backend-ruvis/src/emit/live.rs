@@ -961,7 +961,7 @@ impl Pass<'_> {
 
 /// Generate a Rust module consumed by a native data host.
 pub fn compile_live(path: &Path, switches: &[&str]) -> Result<String, Diagnostic> {
-    Ok(compile_module(path, Some(switches), false, None, None)?.rust)
+    Ok(compile_module(path, Some(switches), false, None, None, false)?.rust)
 }
 
 #[derive(Serialize)]
@@ -970,6 +970,10 @@ pub struct Program {
     pub rust: String,
     #[serde(skip)]
     pub script: Option<String>,
+    #[serde(skip)]
+    script_data: serde_json::Value,
+    #[serde(skip)]
+    deferred: bool,
     pub sources: Vec<PathBuf>,
     pub contracts: BTreeMap<PathBuf, ruvue_compiler::ComponentApi>,
     pub ui: StaticUi,
@@ -977,12 +981,12 @@ pub struct Program {
 }
 
 pub fn compile_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None, false, None, None)
+    compile_module(path, None, false, None, None, false)
 }
 
 /// Add a bounded component emission trace for scenario execution only.
 pub fn compile_test_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None, true, None, None)
+    compile_module(path, None, true, None, None, false)
 }
 
 pub fn compile_resolved(
@@ -990,7 +994,7 @@ pub fn compile_resolved(
     trace: bool,
     resolver: ImportResolver,
 ) -> Result<Program, Diagnostic> {
-    compile_module(path, None, trace, Some(resolver), None)
+    compile_module(path, None, trace, Some(resolver), None, false)
 }
 pub fn compile_project(
     path: &Path,
@@ -998,7 +1002,17 @@ pub fn compile_project(
     resolver: ImportResolver,
     images: ImageResolver,
 ) -> Result<Program, Diagnostic> {
-    compile_module(path, None, trace, Some(resolver), Some(images))
+    compile_module(path, None, trace, Some(resolver), Some(images), false)
+}
+/// Lower a development document without generating specialized Rust factories.
+/// Call Program::native_source for a standalone fallback.
+pub fn compile_development(
+    path: &Path,
+    trace: bool,
+    resolver: Option<ImportResolver>,
+    images: Option<ImageResolver>,
+) -> Result<Program, Diagnostic> {
+    compile_module(path, None, trace, resolver, images, true)
 }
 fn compile_module(
     path: &Path,
@@ -1006,6 +1020,7 @@ fn compile_module(
     trace: bool,
     resolver: Option<ImportResolver>,
     images: Option<ImageResolver>,
+    deferred: bool,
 ) -> Result<Program, Diagnostic> {
     let (src, mut c) = read_with(path, resolver.as_ref())?;
     let graph = components::Graph::expand(path, &src, &mut c, resolver)?;
@@ -1185,7 +1200,12 @@ fn compile_module(
         }
         Diagnostic::new(path, &src, at, message)
     })?;
-    let mut out = generate(&ui, &pass.links);
+    let mut script_data = serde_json::Value::Null;
+    let mut out = if deferred {
+        String::new()
+    } else {
+        generate(&ui, &pass.links)
+    };
     let mut sources = vec![path.to_owned()];
     sources.extend(graph.sources.iter().cloned());
     sources.extend(pass.inputs);
@@ -1193,8 +1213,9 @@ fn compile_module(
     let mut source = None;
     let count = pass.links.len();
     if !c.setup.code.trim().is_empty() {
-        let (script, js) = script_module(&c, &pass.links, switches, &graph, trace)
+        let (script, js, metadata) = script_module(&c, &pass.links, switches, &graph, trace)
             .map_err(|message| Diagnostic::new(path, &src, c.setup_byte, message))?;
+        script_data = metadata;
         source = Some(js);
         out.push_str(&script);
         out.push_str(include_str!("script.inc"));
@@ -1228,6 +1249,8 @@ fn compile_module(
         contracts: graph.contracts,
         links: pass.links,
         script: source,
+        script_data,
+        deferred,
     })
 }
 
@@ -1240,63 +1263,7 @@ pub(super) fn standalone(ui: &StaticUi) -> String {
 }
 fn generate(ui: &StaticUi, links: &[Link]) -> String {
     let root = &ui.nodes[0];
-    let inset = ui
-        .nodes
-        .iter()
-        .flat_map(|node| &node.live_styles)
-        .any(|style| style.inset_outline.is_some());
-    let mut out = include_str!("runtime.inc").replace(
-        "// @apply_inset_outline",
-        if inset {
-            r#"
-            if t.inset_outlines[variant].is_some()
-                || prev
-                    .as_ref()
-                    .is_some_and(|m| t.inset_outlines[m.variant].is_some())
-            {
-                scene
-                    .set_inset_outline(h, t.inset_outlines[variant])
-                    .map_err(|e| format!("Inset outline: {e:?}"))?;
-            }
-"#
-        } else {
-            ""
-        },
-    );
-    if links.iter().any(|l| l.label_for.is_some()) {
-        out=out.replace("// @bind_labels",r#"
-        for (label,target) in associations {
-            scene.set_label_target(self.mounted[&label].handle,target.map(|k|self.mounted[&k].handle)).map_err(|e| format!("Label target: {e:?}"))?;
-        }"#);
-    }
-    if links.iter().any(|l| l.image.is_some()) {
-        out.push_str(include_str!("images.inc"));
-        out = out.replace(
-            "// @image_sync",
-            "self.images.sync(scene, &self.mounted, self.specs)?;",
-        );
-    } else {
-        out.push_str(include_str!("no_images.inc"));
-    }
-    let styles = || ui.nodes.iter().flat_map(|node| &node.live_styles);
-    if styles().any(|style| style.shadows.len() > 1) {
-        out = out.replace(
-            "// @apply_box_shadows",
-            "scene.set_box_shadows(h, _layers).map_err(err)?;",
-        );
-    }
-    if styles().any(|style| style.has_side_colors()) {
-        out = out.replace(
-            "// @apply_border_colors",
-            "scene.set_border_colors(h, _colors).map_err(err)?;",
-        );
-    }
-    if styles().any(|style| style.visible_overflow.contains(&true)) {
-        out = out.replace(
-            "// @apply_overflow_visible",
-            "scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?;",
-        );
-    }
+    let mut out = runtime(ui, links, false);
     let title = root.resource("title").map_or("Ruvue", |i| &ui.resources[i]);
     writeln!(
         out,
@@ -1495,7 +1462,7 @@ fn script_module(
     switches: &[&str],
     graph: &components::Graph,
     trace: bool,
-) -> Result<(String, String), String> {
+) -> Result<(String, String, serde_json::Value), String> {
     let props = &c.setup.interface.properties;
     let lists: BTreeSet<_> = links
         .iter()
@@ -1634,5 +1601,69 @@ fn handler(name:&str)->&'static str{{match name{{{events}_=>unreachable!()}}}}
             kinds.join(",")
         ),
         source,
+        serde_json::json!({"slots":slots,"arrays":arrays,"flags":flags,"kinds":kinds.iter().map(|k|k.trim_start_matches("Kind::")).collect::<Vec<_>>()}),
     ))
+}
+
+#[path = "development.rs"]
+mod development;
+fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
+    let inset = ui
+        .nodes
+        .iter()
+        .flat_map(|node| &node.live_styles)
+        .any(|style| style.inset_outline.is_some());
+    let mut out = include_str!("runtime.inc").replace(
+        "// @apply_inset_outline",
+        if shared || inset {
+            r#"
+            if t.inset_outlines[variant].is_some()
+                || prev
+                    .as_ref()
+                    .is_some_and(|m| t.inset_outlines[m.variant].is_some())
+            {
+                scene
+                    .set_inset_outline(h, t.inset_outlines[variant])
+                    .map_err(|e| format!("Inset outline: {e:?}"))?;
+            }
+"#
+        } else {
+            ""
+        },
+    );
+    if shared || links.iter().any(|l| l.label_for.is_some()) {
+        out=out.replace("// @bind_labels",r#"
+        for (label,target) in associations {
+            scene.set_label_target(self.mounted[&label].handle,target.map(|k|self.mounted[&k].handle)).map_err(|e| format!("Label target: {e:?}"))?;
+        }"#);
+    }
+    if shared || links.iter().any(|l| l.image.is_some()) {
+        out.push_str(include_str!("images.inc"));
+        out = out.replace(
+            "// @image_sync",
+            "self.images.sync(scene, &self.mounted, self.specs)?;",
+        );
+    } else {
+        out.push_str(include_str!("no_images.inc"));
+    }
+    let styles = || ui.nodes.iter().flat_map(|node| &node.live_styles);
+    if shared || styles().any(|style| style.shadows.len() > 1) {
+        out = out.replace(
+            "// @apply_box_shadows",
+            "scene.set_box_shadows(h, _layers).map_err(err)?;",
+        );
+    }
+    if shared || styles().any(|style| style.has_side_colors()) {
+        out = out.replace(
+            "// @apply_border_colors",
+            "scene.set_border_colors(h, _colors).map_err(err)?;",
+        );
+    }
+    if shared || styles().any(|style| style.visible_overflow.contains(&true)) {
+        out = out.replace(
+            "// @apply_overflow_visible",
+            "scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?;",
+        );
+    }
+    out
 }

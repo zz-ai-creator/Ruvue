@@ -500,3 +500,66 @@ fn image_geometry_events_and_recovery() {
         }
     }
 }
+
+#[test]
+#[ignore = "Builds shared and specialized hosts against a development Ruvis checkout"]
+fn development_documents_are_isolated_and_equivalent() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let dir = root();
+    let run = |entry: &str, selection: &str, cmd: &str, options: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_ruvue"))
+            .current_dir(&dir)
+            .env("RUVUE_DEV_HOST", selection)
+            .env("RUVUE_CACHE_DIR", dir.join("target/ruvue"))
+            .env_remove("RUVUE_OUTPUT_DIR")
+            .args([cmd, entry, "--json"])
+            .args(options)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    let counter = "examples/counter/Counter.ruvue";
+    let first = run(counter, "required", "tree", &[]);
+    let edited = run("examples/layouts/LayoutDemo.ruvue", "required", "tree", &[]);
+    assert_eq!(first["execution"], "shared");
+    assert_eq!(first["executable"], edited["executable"]);
+    assert_ne!(first["elements"], edited["elements"]);
+    assert_eq!(edited["cached"], true);
+    for (entry, scenario) in [
+        (counter, "examples/counter/smoke.json"),
+        ("examples/images/App.ruvue", "examples/images/smoke.json"),
+    ] {
+        let shared = run(entry, "required", "test", &["--scenario", scenario]);
+        let compiled = run(entry, "off", "test", &["--scenario", scenario]);
+        assert_eq!(shared["steps"], compiled["steps"]);
+        assert_eq!(shared["events"], compiled["events"]);
+        assert_eq!(shared["executable"], first["executable"]);
+        assert_eq!(compiled["execution"], "compiled");
+    }
+    let again = run(counter, "required", "tree", &[]);
+    assert_eq!(first["elements"], again["elements"]);
+    assert_eq!(
+        first["elements"],
+        run(counter, "off", "tree", &[])["elements"]
+    );
+    let mut child = Command::new(first["executable"].as_str().unwrap())
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(br#"{"version":999}"#)
+        .unwrap();
+    let failed = child.wait_with_output().unwrap();
+    assert!(!failed.status.success());
+    assert!(String::from_utf8_lossy(&failed.stderr).contains("Incompatible development IR"));
+}

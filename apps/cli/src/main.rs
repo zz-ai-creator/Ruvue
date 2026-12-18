@@ -21,6 +21,7 @@ Desktop build/run accept --renderer software|gles (default software, gles requir
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke.
 Tree/render/test accept --width N --height N --scale N --theme light|dark|system.
 render [--output preview.png] | test --scenario FILE.json
+RUVUE_DEV_HOST=auto|required|off selects the development host.
 Default entry: Cargo.toml [package.metadata.ruvue], App.ruvue or App.vue.";
 fn main() -> ExitCode {
     let args = env::args().skip(1).collect::<Vec<_>>();
