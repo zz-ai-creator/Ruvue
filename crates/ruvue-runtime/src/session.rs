@@ -246,3 +246,47 @@ impl Session {
         self.pending.take();
     }
 }
+
+// The legacy entry point is the script adapter to the shared scheduler.
+impl crate::Worker {
+    pub fn spawn(
+        factory: impl FnOnce() -> Result<Box<dyn ScriptEngine>> + Send + 'static,
+        source: &'static str,
+        types: &'static [Kind],
+        initial: Vec<Value>,
+        wake: impl Fn() + Send + 'static,
+    ) -> Result<Self> {
+        Self::mount(
+            move |inputs| {
+                let engine = factory()?;
+                if let Some(f) = engine.interrupt() {
+                    inputs.on_interrupt(f);
+                }
+                if inputs.instance().is_closed() {
+                    return Err(Error::Closed);
+                }
+                Session::mount(engine, source, types, move |i| inputs.get(i))
+            },
+            types,
+            initial,
+            wake,
+        )
+    }
+}
+impl crate::Behavior for Session {
+    fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        self.enqueue(name, args)
+    }
+    fn settle(&mut self) -> Result<Patch> {
+        self.flush_frame()
+    }
+    fn unmount(&mut self) {
+        self.close();
+    }
+    fn begin_profile(&mut self) -> Result<()> {
+        Session::begin_profile(self)
+    }
+    fn end_profile(&mut self) -> Result<(usize, usize)> {
+        Session::end_profile(self)
+    }
+}

@@ -449,6 +449,8 @@ pub struct Link {
 }
 #[derive(Serialize, Clone)]
 pub struct Component {
+    #[serde(skip)]
+    api: ComponentApi,
     pub links: Vec<Link>,
     pub root: UiNode,
     pub styles: Vec<StyleRule>,
@@ -462,7 +464,7 @@ pub struct Component {
     pub handlers: BTreeMap<String, Vec<ValueType>>,
 }
 /// Public source contract. Compiler temporaries and private state are never exported.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct ComponentApi {
     pub props: BTreeMap<String, PublicProperty>,
     pub models: BTreeMap<String, PublicProperty>,
@@ -470,7 +472,7 @@ pub struct ComponentApi {
     pub exposed: BTreeMap<String, ValueType>,
     pub slots: BTreeSet<String>,
 }
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct PublicProperty {
     pub ty: ValueType,
     pub required: bool,
@@ -478,7 +480,11 @@ pub struct PublicProperty {
 }
 impl Component {
     pub fn public_api(&self) -> ComponentApi {
-        let setup = &self.setup;
+        self.api.clone()
+    }
+}
+impl ComponentApi {
+    fn from_setup(setup: &Setup, root: &UiNode) -> Self {
         let field = |k: &String| {
             let p = &setup.interface.properties[k];
             PublicProperty {
@@ -517,8 +523,7 @@ impl Component {
                 .iter()
                 .map(|(k, v)| (k.clone(), setup.interface.properties[v].ty.clone()))
                 .collect(),
-            slots: self
-                .root
+            slots: root
                 .descendants()
                 .into_iter()
                 .filter(|n| n.tag == "slot")
@@ -526,6 +531,8 @@ impl Component {
                 .collect(),
         }
     }
+}
+impl Component {
     /// Bind statically known references. Platform members and scoped expressions
     /// keep their source expression until a backend resolves its component catalog.
     pub fn resolve_links(&mut self) {
@@ -689,6 +696,7 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         .map(|(k, v)| (k.clone(), v.iter().map(|t| t.as_str().into()).collect()))
         .collect();
     let mut component = Component {
+        api: ComponentApi::from_setup(&setup, &root),
         links: vec![],
         root,
         styles,

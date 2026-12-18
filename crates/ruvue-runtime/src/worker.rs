@@ -1,5 +1,5 @@
 //! Single-flight asynchronous transport for one mounted root.
-use crate::{Error, Kind, Patch, Result, ScriptEngine, Session, Value};
+use crate::{Error, Kind, Patch, Result, Value};
 use std::{
     cell::RefCell,
     rc::Rc,
@@ -157,13 +157,72 @@ impl Drop for Executing<'_> {
     }
 }
 
+/// A mount token can outlive a root, but cannot address its replacement.
+#[derive(Clone)]
+pub struct InstanceId(Arc<AtomicBool>);
+impl InstanceId {
+    pub fn is_closed(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+}
+
+/// Worker-local view of the last settled outputs and latest native inputs.
+pub struct Inputs {
+    values: Rc<RefCell<Vec<Value>>>,
+    interrupt: Arc<OnceLock<Interrupt>>,
+    instance: InstanceId,
+}
+impl Inputs {
+    pub fn get(&self, index: usize) -> Result<Value> {
+        self.values
+            .borrow()
+            .get(index)
+            .cloned()
+            .ok_or(Error::Closed)
+    }
+    pub fn instance(&self) -> &InstanceId {
+        &self.instance
+    }
+    pub(crate) fn on_interrupt(&self, f: Interrupt) {
+        let _ = self.interrupt.set(f);
+    }
+}
+
+/// One behavior per root, created and dropped on its worker. Only projected
+/// values cross the boundary. Private state need not implement Send or Clone.
+pub trait Behavior {
+    fn action(&mut self, name: &str, args: &[Value]) -> Result<()>;
+    fn settle(&mut self) -> Result<Patch>;
+    fn unmount(&mut self) {}
+    fn begin_profile(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn end_profile(&mut self) -> Result<(usize, usize)> {
+        Ok((0, 0))
+    }
+}
+
+struct Mounted<B: Behavior>(B);
+impl<B: Behavior> Drop for Mounted<B> {
+    fn drop(&mut self) {
+        self.0.unmount();
+    }
+}
+
 struct Mirror {
+    types: &'static [Kind],
     values: Rc<RefCell<Vec<Value>>>,
     revisions: Vec<u64>,
     changed: Vec<bool>,
 }
 impl Mirror {
-    fn accept(&mut self, patch: Patch, initial: bool) {
+    fn accept(&mut self, patch: Patch, initial: bool) -> Result<()> {
+        for (i, value) in &patch.entries {
+            self.types
+                .get(*i)
+                .ok_or_else(|| Error::Type("Invalid output slot".into()))?
+                .validate(value)?;
+        }
         let mut values = self.values.borrow_mut();
         for (i, v) in patch.entries {
             // Blind writes skip the JS read. Compare on the worker before cloning
@@ -180,6 +239,7 @@ impl Mirror {
             values[i] = v;
             self.changed[i] = true;
         }
+        Ok(())
     }
     fn output(&mut self) -> Reply {
         let values = self.values.borrow();
@@ -202,16 +262,16 @@ impl Mirror {
             })
             .collect())
     }
-    fn flush(&mut self, s: &mut Session, trace: Option<&mut Trace>) -> Result<()> {
+    fn flush(&mut self, s: &mut impl Behavior, trace: Option<&mut Trace>) -> Result<()> {
         let start = trace.as_ref().map(|_| Instant::now());
-        let patch = s.flush_frame()?;
+        let patch = s.settle()?;
         if let (Some(t), Some(start)) = (trace, start) {
             t.stats.execution += start.elapsed();
         }
-        self.accept(patch, false);
+        self.accept(patch, false)?;
         Ok(())
     }
-    fn run(&mut self, s: &mut Session, request: Request, stop: &AtomicBool) -> Response {
+    fn run(&mut self, s: &mut impl Behavior, request: Request, stop: &AtomicBool) -> Response {
         let Request { events, mut trace } = request;
         if let Some(t) = trace.as_mut() {
             t.start();
@@ -234,10 +294,10 @@ impl Mirror {
                 let start = Instant::now();
                 t.executing.store(true, Ordering::Release);
                 let _guard = Executing(&t.executing);
-                s.enqueue(event.name, &event.args)?;
+                s.action(event.name, &event.args)?;
                 t.stats.execution += start.elapsed();
             } else {
-                s.enqueue(event.name, &event.args)?;
+                s.action(event.name, &event.args)?;
             }
         }
         self.flush(s, trace.as_deref_mut())?;
@@ -266,9 +326,8 @@ pub struct Worker {
     busy: bool,
 }
 impl Worker {
-    pub fn spawn(
-        factory: impl FnOnce() -> Result<Box<dyn ScriptEngine>> + Send + 'static,
-        source: &'static str,
+    pub fn mount<B: Behavior + 'static>(
+        factory: impl FnOnce(Inputs) -> Result<(B, Patch)> + Send + 'static,
         types: &'static [Kind],
         initial: Vec<Value>,
         wake: impl Fn() + Send + 'static,
@@ -289,7 +348,7 @@ impl Worker {
         let handle = interrupt.clone();
         let cancelled = stop.clone();
         std::thread::Builder::new()
-            .name("ruvue-script".into())
+            .name("ruvue-component".into())
             .stack_size(4 * 1024 * 1024)
             .spawn(move || {
                 let send = |reply| {
@@ -300,23 +359,22 @@ impl Worker {
                     true
                 };
                 let run = || -> Result<()> {
-                    let engine = factory()?;
-                    if let Some(f) = engine.interrupt() {
-                        let _ = handle.set(f);
-                    }
                     if cancelled.load(Ordering::Acquire) {
                         return Ok(());
                     }
                     let mut mirror = Mirror {
+                        types,
                         values: Rc::new(RefCell::new(initial)),
                         revisions: vec![0; types.len()],
                         changed: vec![false; types.len()],
                     };
-                    let values = mirror.values.clone();
-                    let (mut session, patch) = Session::mount(engine, source, types, move |i| {
-                        Ok(values.borrow()[i].clone())
+                    let (behavior, patch) = factory(Inputs {
+                        values: mirror.values.clone(),
+                        interrupt: handle,
+                        instance: InstanceId(cancelled.clone()),
                     })?;
-                    mirror.accept(patch, true);
+                    let mut root = Mounted(behavior);
+                    mirror.accept(patch, true)?;
                     if !send(Ok((mirror.output()?, None))) {
                         return Ok(());
                     }
@@ -324,16 +382,18 @@ impl Worker {
                         if cancelled.load(Ordering::Acquire) {
                             break;
                         }
-                        let out = mirror.run(&mut session, batch, &cancelled)?;
+                        let out = mirror.run(&mut root.0, batch, &cancelled)?;
                         if !send(Ok(out)) {
                             break;
                         }
                     }
                     Ok(())
                 };
+                let closed = cancelled.clone();
                 if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
-                    .unwrap_or_else(|_| Err(Error::Script("Script worker panicked".into())))
+                    .unwrap_or_else(|_| Err(Error::Script("Component worker panicked".into())))
                 {
+                    closed.store(true, Ordering::Release);
                     send(Err(e));
                 }
             })
@@ -352,6 +412,22 @@ impl Worker {
             bytes: 0,
             busy: true,
         })
+    }
+    pub fn instance(&self) -> InstanceId {
+        InstanceId(self.stop.clone())
+    }
+    /// Deliver delayed work only to the root that requested it.
+    pub fn push_to(
+        &mut self,
+        target: &InstanceId,
+        name: &'static str,
+        args: Vec<Value>,
+        policy: Policy,
+    ) -> Result<()> {
+        if !Arc::ptr_eq(&target.0, &self.stop) {
+            return Err(Error::Closed);
+        }
+        self.push(name, args, policy)
     }
     pub fn edit(&mut self, i: usize, v: Value) -> Result<()> {
         self.types.get(i).ok_or(Error::Closed)?.validate(&v)?;
