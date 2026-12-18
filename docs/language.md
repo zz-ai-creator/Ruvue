@@ -188,6 +188,8 @@ CSS Lite supports `:first-child`, `:last-child`, `:first-of-type`, `:last-of-typ
 
 The child combinator `>` matches only the immediate rendered parent. For example, `.box > :deep(.edge:nth-child(2))` selects the second child when it has class `edge`, including a projected component root. An intervening wrapper prevents the match. A space alone matches descendants at any depth.
 
+A `<div role="group" @click="activate">` handles primary pointer presses released on the same group. Pressing ordinary content clears focus. The group stays outside the Tab order. Provide an independently named keyboard control inside it. Child controls handle their own clicks, and disabled controls block clicks through to the group. Bind `:disabled` to suppress the group handler independently. Use `:focus-within:input-modality(keyboard)` for a keyboard focus ring around the group. Test with `clickAt` or `pointerDown` and `pointerUp`. A named click does not activate a group.
+
 For a toggle button, bind `<button :aria-pressed="pinned" @click="toggle">Pin</button>` and update the boolean in the handler. The role remains `Button`. In `tree`, `inspect` and `assertSemantics`, `ariaPressed` is the persistent value or `null` for an ordinary button. The separate `pressed` field in inspection tracks the active input gesture.
 
 

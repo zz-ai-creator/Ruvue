@@ -1502,7 +1502,8 @@ function toggle() {{ opened.value = !opened.value }}
     }
     for attrs in [
         r#"role="separator" @click="toggle""#,
-        r#"role="group" @click="toggle""#,
+        r#"role="group" @click="toggle" tabindex="0""#,
+        r#"role="group" @click="toggle" @keydown.enter.prevent="toggle""#,
         r#"role="menu" @click="toggle""#,
         r#"role="menuitem""#,
         r#"role="menuitemcheckbox" @click="toggle""#,

@@ -188,6 +188,8 @@ CSS Lite 支持渲染元素上的 `:first-child`、`:last-child`、`:first-of-ty
 
 子组合器 `>` 仅匹配直接父子关系。例如 `.box > :deep(.edge:nth-child(2))` 匹配带 `edge` 类的第二个直接子元素，包括插槽投影后的组件根。增加中间包裹层会阻止匹配。单用空格可匹配任意深度的后代。
 
+`<div role="group" @click="activate">` 在主指针于同组按下并释放时触发。按下普通内容会清焦，组本身不进入 Tab 顺序。请在组内提供有独立名称的键盘控件。子控件自行处理点击，禁用子控件会阻止点击穿透到组。可用 `:disabled` 单独关闭组的点击处理。用 `:focus-within:input-modality(keyboard)` 在键盘操作时为整组绘制焦点环。测试时使用 `clickAt` 或 `pointerDown` 和 `pointerUp`，按名称点击不会激活组。
+
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
 
 

@@ -342,6 +342,7 @@ fn web_keyboard_and_pointer_routes() {
             ("Checked.ruvue", "checked.json"),
             ("Groups.ruvue", "groups.json"),
             ("TabFocus.ruvue", "tab-focus.json"),
+            ("PointerGroup.ruvue", "pointer-group.json"),
             ("Edges.ruvue", "edges.json"),
             ("Breadcrumb.ruvue", "breadcrumb.json"),
             ("../array-model/App.ruvue", "../array-model/arrays.json"),

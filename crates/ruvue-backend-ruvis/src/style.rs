@@ -596,7 +596,7 @@ impl Style {
         for rule in rules {
             if rule
                 .reduced_motion
-                .is_some_and(|v| v != (state & 8192 != 0))
+                .is_some_and(|v| v != (state & 16384 != 0))
             {
                 continue;
             }
@@ -777,7 +777,7 @@ impl Style {
             let use_dark = match style.scheme.as_deref() {
                 Some("dark") => true,
                 Some("light") => false,
-                _ => state & 4096 != 0,
+                _ => state & 8192 != 0,
             };
             let mut v = v.as_str();
             if d.name == "outline" && node.tag != "text" && !matches!(v, "none" | "auto") {
@@ -1836,6 +1836,7 @@ pub fn selector(s: &str) -> (&str, usize) {
             "focus-visible" => 4,
             "disabled" => 8,
             "focus-within" => 16,
+            "focus-within:input-modality(keyboard)" => 4096,
             "focus" => 32,
             // Bit 6 includes focus. The visible variant also needs bit 2.
             "focus:input-modality(keyboard)" => 64,

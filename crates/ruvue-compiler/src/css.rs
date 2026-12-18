@@ -207,7 +207,7 @@ impl Sheet {
                 class.push(':');
                 class.push_str(&state);
                 if self.allow_media
-                    && matches!(&*state, "focus" | "focus-visible")
+                    && matches!(&*state, "focus" | "focus-visible" | "focus-within")
                     && p.try_parse(|p| {
                         p.expect_colon()?;
                         p.expect_function_matching("input-modality")

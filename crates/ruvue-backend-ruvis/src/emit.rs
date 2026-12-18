@@ -491,7 +491,7 @@ impl StaticUi {
                                         &applicable,
                                         inherited.as_ref(),
                                         &selected,
-                                        flags | (theme << 12) | ((index / bands) << 13),
+                                        flags | (theme << 13) | ((index / bands) << 14),
                                         viewport,
                                     )?;
                                     if system {
@@ -508,7 +508,7 @@ impl StaticUi {
                                             ids.push(id);
                                             id
                                         });
-                                    lookup.insert((group, pid, flags | (bits << 12)), id);
+                                    lookup.insert((group, pid, flags | (bits << 13)), id);
                                     if lookup.len() > 8192 {
                                         return Err((
                                             node.byte,
@@ -781,7 +781,7 @@ mod reuse_tests {
         assert_eq!(nodes[1].live_styles.len(), 4);
         assert_eq!(nodes[2].live_styles.len(), 2);
         for bits in 0..4 {
-            let parent = nodes[1].lookup[&(0, 0, bits << 12)];
+            let parent = nodes[1].lookup[&(0, 0, bits << 13)];
             let next =
                 |idx: usize, p: usize| nodes[idx].lookup[&(0, nodes[idx].inherited_ids[p], 0)];
             assert_eq!(
@@ -865,7 +865,7 @@ mod reuse_tests {
                 let mut id = 0;
                 for (i, node) in n.iter().enumerate() {
                     let group = if node.themed { theme } else { 0 };
-                    let flags = if i == 1 { mask << 12 } else { 0 };
+                    let flags = if i == 1 { mask << 13 } else { 0 };
                     id = node.lookup[&(group, node.inherited_ids[id], flags)];
                     if i >= 2 {
                         assert_eq!(

@@ -2,7 +2,7 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-const VERSION: u32 = 15;
+const VERSION: u32 = 16;
 impl Program {
     pub fn native_source(&self) -> std::borrow::Cow<'_, str> {
         if !self.deferred {

@@ -717,7 +717,7 @@ impl Live {
                     let mut classes = 0;
                     for (index, path) in t.class_fields.iter().enumerate() {
                         match read(path)?.as_str() {
-                            "true" => classes |= 1 << (index + 12),
+                            "true" => classes |= 1 << (index + 13),
                             "false" => {}
                             _ => return Err(format!("Expected boolean class field {path}")),
                         }
@@ -898,7 +898,7 @@ impl Live {
                 let state = scene.control_state(m.handle).unwrap_or_default();
                 flags |= 16
                     | 32
-                    | (usize::from(scene.last_input_modality() == Some(ui::InputModality::Keyboard)) << 6)
+                    | (if scene.last_input_modality() == Some(ui::InputModality::Keyboard) { 64 | 4096 } else { 0 })
                     | ((state.focus_visible as usize) << 2)
                     | ((state.pressed as usize) << 1);
             }
@@ -906,7 +906,7 @@ impl Live {
                 continue;
             }
             *states.entry(key.clone()).or_default() |= flags;
-            flags &= 1 | 2 | 16;
+            flags &= 1 | 2 | 16 | 4096;
             let mut parent = m.parent.as_ref();
             while let Some(k) = parent {
                 *states.entry(k.clone()).or_default() |= flags;
@@ -930,7 +930,7 @@ impl Live {
             let t = &self.specs[k.0];
             let flags = states.get(k).copied().unwrap_or_default();
             let flags = if m.disabled {
-                8 | (flags & (4 | 16 | 32 | 64))
+                8 | (flags & (4 | 16 | 32 | 64 | 4096))
             } else {
                 flags
             };
@@ -1096,7 +1096,7 @@ impl Live {
             if t.popup.is_some() {
                 self.popups.push(d.key.clone());
             }
-            if t.mask & 0x77 != 0 {
+            if t.mask & 0x1077 != 0 {
                 self.watched.push(d.key.clone());
             }
             if t.layout_event.is_some() {
@@ -1105,7 +1105,7 @@ impl Live {
             let mut prev = old.remove(&d.key);
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
-                8 | (flags & (4 | 16 | 32 | 64))
+                8 | (flags & (4 | 16 | 32 | 64 | 4096))
             } else {
                 flags
             };
@@ -1553,7 +1553,7 @@ impl Live {
                         h,
                         d.label
                             .clone()
-                            .unwrap_or_else(|| if matches!(t.role,Some("navigation"|"list"|"listitem")) {
+                            .unwrap_or_else(|| if matches!(t.role,Some("navigation"|"list"|"listitem"|"group")) {
                                 String::new()
                             } else { format!("{} {}", event, d.key.1) }),
                         match t.role {
@@ -1583,9 +1583,13 @@ impl Live {
                             _ => Role::Button,
                         },
                     )
-                    .unwrap();
+                    .map_err(|e| format!("Control: {e:?}"))?;
+                if t.role == Some("group") && t.event.is_some() {
+                    scene.set_pointer_click(h, !d.disabled)
+                        .map_err(|e| format!("Group pointer click: {e:?}"))?;
+                }
             }
-            if t.editor.is_some() || t.switch.is_some() || t.event.is_some() || matches!(t.role, Some("button" | "link")) {
+            if t.editor.is_some() || t.switch.is_some() || (t.event.is_some() && t.role != Some("group")) || matches!(t.role, Some("button" | "link")) {
                 scene
                     .set_focus_ring(h, t.outlines[variant])
                     .map_err(|e| format!("Focus outline: {e:?}"))?;

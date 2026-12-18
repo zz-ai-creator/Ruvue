@@ -1301,11 +1301,22 @@ impl Pass<'_> {
                     "Use structural roles on a noninteractive div".into(),
                 ));
             }
-        } else if matches!(role, Some("menu" | "group" | "form" | "separator")) {
+        } else if role == Some("group") {
+            if link.click.is_some()
+                && (n.source_tag != "div"
+                    || link.tab_index.is_some()
+                    || !link.keys.is_empty()
+                    || link.focus.is_some()
+                    || link.blur.is_some()
+                    || link.aria_disabled.is_some())
+            {
+                return Err(error(n.byte, "Use a pointer-only group on a div without focus or keyboard bindings. Use disabled to suppress clicks".into()));
+            }
+        } else if matches!(role, Some("menu" | "form" | "separator")) {
             if link.click.is_some() {
                 return Err(error(
                     n.byte,
-                    "Menu, group and separator are noninteractive roles".into(),
+                    "Menu, form and separator are noninteractive roles".into(),
                 ));
             }
         } else if passive {
