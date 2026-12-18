@@ -316,5 +316,6 @@ fn template(node: Data) -> Template {
         text: read_wire(&b["text"]),
         close: read_wire(&b["close"]),
         blur: read_wire(&b["blur"]),
+        editor_input: read_wire(&b["editor_input"]),
     }
 }

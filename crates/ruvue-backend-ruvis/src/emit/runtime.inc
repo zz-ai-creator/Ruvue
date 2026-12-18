@@ -358,6 +358,7 @@ struct Template {
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
     blur: Option<&'static str>,
+    editor_input: Option<&'static str>,
     switch: Option<(usize, &'static str)>,
     style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
 }
@@ -745,11 +746,12 @@ impl Live {
                     let number = |v: Option<(bool, &str)>| -> Result<Option<f64>, String> {
                         v.map(resolve)
                             .transpose()?
+                            .filter(|s| t.role != Some("spinbutton") || !s.is_empty())
                             .map(|s| {
                                 s.parse::<f64>()
                                     .ok()
                                     .filter(|x| x.is_finite())
-                                    .ok_or_else(|| "Expected finite progress value".to_string())
+                                    .ok_or_else(|| "Expected finite numeric value".to_string())
                             })
                             .transpose()
                     };

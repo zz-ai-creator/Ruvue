@@ -182,6 +182,9 @@ A noninteractive `role="separator"` defaults to horizontal. Set `aria-orientatio
 
 For a toggle button, bind `<button :aria-pressed="pinned" @click="toggle">Pin</button>` and update the boolean in the handler. The role remains `Button`. In `tree`, `inspect` and `assertSemantics`, `ariaPressed` is the persistent value or `null` for an ordinary button. The separate `pressed` field in inspection tracks the active input gesture.
 
+
+For controlled input and textarea edits, pair `:value="display"` with `@input="edit"`. The handler receives the entire proposed string. Update the state that drives the display to accept the edit. Keeping it unchanged restores the old value. Use this pair separately from `v-model`. Optional numeric spinbutton props preserve an absent bound and distinguish it from zero. For fractional steps use `ref<number>(2)` and `defineModel<number>()`. See the [controlled editor](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.ruvue).
+
 A single-line text input can use `role="spinbutton"` with optional finite `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and a formatted `aria-valuetext`. Omitted bounds stay unset. The model holds the editable string. The component handles stepping and validation. Use a zero-argument `@blur` handler on an input or textarea to commit edits when focus moves. Pending model updates precede blur, which precedes the next button click. See the [spin button fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.ruvue).
 
 A labelled `progressbar` supports finite `aria-valuemin` and `aria-valuemax` (defaults 0 and 100), an optional in-range `aria-valuenow` and optional `aria-valuetext`. Omit the current value for indeterminate progress.

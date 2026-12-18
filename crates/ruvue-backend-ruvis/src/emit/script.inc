@@ -339,6 +339,7 @@ impl Bridge {
         let mut slots = self.slots.borrow_mut();
         let mut updates = Vec::new();
         let mut closed = Vec::new();
+        let mut inputs = Vec::new();
         let mut notify = |key: &Key, node: &Mounted, value: Value| {
             if let Some((site, local)) = live.specs[key.0].model_owner
                 && let Some(version) = &node.generation
@@ -389,7 +390,12 @@ impl Bridge {
                 continue;
             }
             let i = SLOTS.iter().position(|&s| s == field).unwrap();
-            notify(key, node, Value::String(text.into()));
+            if let Some(event) = live.specs[key.0].editor_input {
+                inputs.push(vec![Value::String(event.into()),Value::String(key.1.clone()),
+                    Value::String(node.generation.clone().unwrap_or_default()),Value::String(text.into())]);
+            } else {
+                notify(key, node, Value::String(text.into()));
+            }
             slots.values[i] = Value::String(text.into());
             slots.dirty.insert(i);
             self.model.fields.insert(field.into(), text.into());
@@ -416,6 +422,9 @@ impl Bridge {
             self.session
                 .worker
                 .push("__rvNativeModel", args, Policy::Ordered)?;
+        }
+        for args in inputs {
+            self.session.worker.push("__rvEditorInput", args, Policy::Ordered)?;
         }
         for (event, args) in closed {
             self.session

@@ -1,0 +1,11 @@
+<script setup lang="ts">
+const props = defineProps<{ min?: number; max?: number }>()
+const amount = defineModel<number>()
+const display = computed<string>(() => String(amount.value))
+function edit(text: string) { amount.value = Number(text) }
+function increment() { amount.value += 0.25 }
+</script>
+<template>
+  <input role="spinbutton" aria-label="Amount" :aria-valuemin="min" :aria-valuemax="max"
+         :aria-valuenow="amount" :value="display" @input="edit" @keydown.arrow-up="increment"/>
+</template>

@@ -182,6 +182,9 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
 
+
+单行和多行编辑器可用 `:value="display"` 配合 `@input="edit"` 实现受控输入。处理函数收到尝试编辑后的完整字符串，更新显示值对应的状态即可接受编辑，保持原值则恢复先前文本。这组绑定与 `v-model` 互斥。数值编辑器的可选数字属性保留缺省边界与显式零的区别。小数步进请使用 `ref<number>(2)` 和 `defineModel<number>()`。参见[受控编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.ruvue)。
+
 单行文本输入框支持 `role="spinbutton"`，可选填有限数值 `aria-valuemin`、`aria-valuemax`、`aria-valuenow` 和格式化文本 `aria-valuetext`。省略的上下限保持为空。模型保留编辑中的字符串，组件负责步进和校验。输入框或多行编辑器可用零参数 `@blur` 在移焦时提交编辑。模型更新先于失焦回调，失焦回调先于下一按钮的点击回调。参见[数值编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.ruvue)。
 
 带标签的 `progressbar` 支持有限数值 `aria-valuemin`、`aria-valuemax`（默认 0 和 100）、范围内的 `aria-valuenow` 和可选的 `aria-valuetext`。不确定进度时省略当前值。

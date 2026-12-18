@@ -1,0 +1,16 @@
+[
+  {"key":"Tab"},
+  {"assertSemantics":{"label":"Amount","valueMin":0,"valueMax":null,"valueNow":2}},
+  {"key":"ArrowUp"},
+  {"assertSemantics":{"label":"Amount","value":"2.25","valueNow":2.25}},
+  {"key":"Control+a"},
+  {"type":"4.75"},
+  {"assertSemantics":{"label":"Amount","value":"4.75","valueNow":4.75}},
+  {"click":"Restore"},
+  {"assertSemantics":{"label":"Amount","value":"3","valueNow":3}},
+  {"click":"Locked"},
+  {"key":"End"},
+  {"type":"x"},
+  {"assertVisible":"Fixedx"},
+  {"assertSemantics":{"label":"Locked","value":"Fixed"}}
+]

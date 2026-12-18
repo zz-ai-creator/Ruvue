@@ -1,0 +1,18 @@
+<script setup lang="ts">
+import Quantity from "./Quantity.ruvue"
+const amount = ref<number>(2)
+const locked = ref("Fixed")
+const attempt = ref("")
+function reject(text: string) { attempt.value = text }
+function restore() { amount.value = 3 }
+</script>
+<template>
+  <window width="320px" height="240px">
+    <div>
+      <Quantity v-model="amount" :min="0"/>
+      <input aria-label="Locked" :value="locked" @input="reject"/>
+      <button aria-label="Restore" @click="restore">Restore</button>
+      <text>{{ attempt }}</text>
+    </div>
+  </window>
+</template>

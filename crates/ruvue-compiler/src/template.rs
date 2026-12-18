@@ -198,7 +198,7 @@ impl Pass<'_> {
         self.expression(src, at, Some(ValueType::Bool))
     }
     fn expression(&mut self, src: &str, at: usize, kind: Option<ValueType>) -> Result<String> {
-        self.scoped_expression(src, at, kind, None)
+        self.scoped_expression(src, at, kind, None, false)
     }
     fn scoped_expression(
         &mut self,
@@ -206,6 +206,7 @@ impl Pass<'_> {
         at: usize,
         kind: Option<ValueType>,
         row: Option<&RowScope>,
+        editor: bool,
     ) -> Result<String> {
         let src = src.trim();
         if ident(src) && !matches!(src, "true" | "false" | "null" | "undefined") {
@@ -276,7 +277,8 @@ impl Pass<'_> {
             );
             writeln!(
                 self.setup.code,
-                "\n;const {key}=__rv.computed({key:?},()=>{body});"
+                "\n;const {key}=__rv.computed({key:?},()=>{body}{});",
+                if editor { ",false,true" } else { "" }
             )
             .unwrap();
         } else {
@@ -534,6 +536,14 @@ impl Pass<'_> {
         if let Some(Content::Interpolation(value)) = &mut n.content {
             *value = self.expression(value, n.byte, Some(ValueType::String))?;
         }
+        let spin = n.tag == "input"
+            && n.attributes
+                .iter()
+                .any(|a| a.name == "role" && a.value == "spinbutton");
+        let controlled_editor = n
+            .attributes
+            .iter()
+            .any(|a| a.role == Role::Event && a.name == "input");
         let checkbox = n
             .attributes
             .iter()
@@ -644,7 +654,7 @@ impl Pass<'_> {
                             "@layout requires a named script handler",
                         ));
                     }
-                    a.value = self.scoped_expression(&a.value, a.byte, None, row)?;
+                    a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
                 }
                 Role::Condition => {
                     a.value = self.condition(&a.value, a.byte)?;
@@ -666,6 +676,20 @@ impl Pass<'_> {
                     a.role = Role::Literal;
                     a.value = a.value.trim().to_string();
                     a.spelling = a.name.clone();
+                }
+                Role::Binding
+                    if matches!(n.tag.as_str(), "input" | "textarea")
+                        && a.name == "value"
+                        && controlled_editor =>
+                {
+                    // Isolate tentative native edits from the caller's read-only source.
+                    a.value = self.scoped_expression(
+                        &format!("({})", a.value),
+                        a.byte,
+                        Some(ValueType::String),
+                        None,
+                        true,
+                    )?;
                 }
                 Role::Binding if n.tag == "surface" && a.name == "source" => {
                     // Never evaluate a native factory on every layout update.
@@ -728,6 +752,24 @@ impl Pass<'_> {
                         "id" | "for" | "aria-orientation" | "aria-controls" | "aria-labelledby"
                         | "aria-describedby" => Some(ValueType::String),
                         "tabindex" => Some(ValueType::Int),
+                        // A missing numeric prop otherwise becomes zero in the native slot.
+                        // Project it before transport, retaining an explicit zero.
+                        "aria-valuemin" | "aria-valuemax" | "aria-valuenow"
+                            if spin
+                                && self
+                                    .setup
+                                    .interface
+                                    .properties
+                                    .get(a.value.trim())
+                                    .is_some_and(|p| {
+                                        p.access == Access::Input
+                                            && !p.required
+                                            && matches!(p.ty, ValueType::Int | ValueType::Float)
+                                    }) =>
+                        {
+                            a.value = format!("({})", a.value);
+                            Some(ValueType::String)
+                        }
                         "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
                             Some(ValueType::Float)
                         }
@@ -750,7 +792,7 @@ impl Pass<'_> {
                         _ => None,
                     };
                     if let Some(ty) = ty {
-                        a.value = self.scoped_expression(&a.value, a.byte, Some(ty), row)?;
+                        a.value = self.scoped_expression(&a.value, a.byte, Some(ty), row, false)?;
                     }
                 }
                 _ => {}

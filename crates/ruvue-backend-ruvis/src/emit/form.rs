@@ -27,7 +27,12 @@ pub(super) fn normalize(c: &mut Component) -> Result<(), (usize, String)> {
                     ));
                 }
             }
-            if n.attribute("v-model").is_none() {
+            if n.attribute("v-model").is_none()
+                && !n
+                    .attributes
+                    .iter()
+                    .any(|a| a.role == Role::Binding && a.name == "value")
+            {
                 let key = format!("__rvEditor{at}");
                 if setup.functions.contains_key(&key)
                     || setup.interface.properties.contains_key(&key)

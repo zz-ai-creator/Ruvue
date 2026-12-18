@@ -60,6 +60,7 @@ struct Link {
     click: Option<String>,
     close: Option<String>,
     blur: Option<String>,
+    editor_input: Option<String>,
     keys: Vec<KeyBinding>,
     role: Option<String>,
     element_id: Option<(bool, String)>,
@@ -513,6 +514,25 @@ impl Pass<'_> {
         let button = n.tag == "button";
         link.password = n.tag == "input" && n.attribute("type") == Some("password");
         let field = matches!(n.tag.as_str(), "input" | "textarea");
+        if field
+            && n.attributes
+                .iter()
+                .any(|a| a.role == Role::Event && a.name == "input")
+            && (!n
+                .attributes
+                .iter()
+                .any(|a| a.role == Role::Binding && a.name == "value")
+                || n.attributes.iter().any(|a| a.role == Role::Model))
+        {
+            return Err(error(
+                n.byte,
+                "Use @input with :value alone on an editor".into(),
+            ));
+        }
+        let has_bound_value = n
+            .attributes
+            .iter()
+            .any(|a| a.role == Role::Binding && a.name == "value");
         link.multiline = n.tag == "textarea";
         if button {
             let action = n.attribute("type").unwrap_or("submit");
@@ -1059,6 +1079,16 @@ impl Pass<'_> {
                     }
                     link.disabled = Some("true".into())
                 }
+                Role::Binding if field && a.name == "value" && name(&a.value) => {
+                    if link.editor.replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate editor value".into()));
+                    }
+                }
+                Role::Event if field && a.name == "input" && name(&a.value) => {
+                    if link.editor_input.replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate input listener".into()));
+                    }
+                }
                 Role::Model if field && a.name.is_empty() && name(&a.value) => {
                     link.editor = Some(a.value)
                 }
@@ -1363,6 +1393,9 @@ impl Pass<'_> {
                     .into(),
             ));
         }
+        if field && link.editor_input.is_none() && has_bound_value {
+            return Err(error(n.byte, "Editor :value requires @input".into()));
+        }
         if field && (link.editor.is_none() || unnamed && link.element_id.is_none()) {
             return Err(error(
                 n.byte,
@@ -1541,6 +1574,7 @@ fn compile_module(
             .or_else(|| link.form_events.iter().flatten().next())
             .or(link.close.as_ref())
             .or(link.blur.as_ref())
+            .or(link.editor_input.as_ref())
             .or(link.load.as_ref())
             .or(link.error.as_ref())
             .and_then(|e| graph.handlers.get(e))
@@ -1592,6 +1626,10 @@ fn compile_module(
                 && !c.setup.interface.properties.get(source).is_some_and(|p| {
                     p.ty == ty
                         || ty == ValueType::Float && p.ty == ValueType::Int
+                        || matches!(attr, "aria-valuemin" | "aria-valuemax" | "aria-valuenow")
+                            && link.role.as_deref() == Some("spinbutton")
+                            && p.access == Access::Computed
+                            && p.ty == ValueType::String
                         || attr == "tabindex" && p.ty == ValueType::Float
                         || attr == "aria-checked"
                             && link.role.as_deref() == Some("checkbox")
@@ -1662,7 +1700,8 @@ fn compile_module(
         if let Some(field) = &link.editor
             && !c.setup.interface.properties.get(field).is_some_and(|p| {
                 p.ty == ValueType::String
-                    && matches!(p.access, Access::Private | Access::Model | Access::Output)
+                    && (matches!(p.access, Access::Private | Access::Model | Access::Output)
+                        || link.editor_input.is_some() && p.access == Access::Computed)
             })
         {
             return Err(Diagnostic::new(
@@ -1851,8 +1890,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},blur:{:?},",
-            link.model_owner, link.editor, link.label, link.popup, link.close, link.blur
+            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},blur:{:?},editor_input:{:?},",
+            link.model_owner, link.editor, link.label, link.popup, link.close, link.blur, link.editor_input
         )
         .unwrap();
         writeln!(
@@ -2076,6 +2115,23 @@ fn script_module(
         kinds.push(format!("Kind::{kind}"));
     }
     let mut exports = String::new();
+    let inputs = links
+        .iter()
+        .filter_map(|l| l.editor_input.as_ref())
+        .collect::<BTreeSet<_>>();
+    if !inputs.is_empty() {
+        exports.push_str("globalThis.__rvEditorInput=((listeners)=>(name,key,version,text)=>listeners[name](text,key,version))({\n");
+        for name in inputs {
+            if let Some((site, method)) = graph.handlers.get(name) {
+                writeln!(exports, "[{name:?}]:(text,key,version)=>__dispatchComponent({site},{method:?},key,version,undefined,text),").unwrap();
+            } else if c.setup.functions.contains_key(name) {
+                writeln!(exports, "[{name:?}]:(text)=>{name}(text),").unwrap();
+            } else {
+                return Err(format!("Missing input handler {name}"));
+            }
+        }
+        exports.push_str("});\n");
+    }
     let layouts = links
         .iter()
         .filter_map(|l| l.layout_event.as_ref().map(|(name, _)| name))

@@ -119,13 +119,14 @@ function __scope(ids, arrays, supplied, vectors = {}) {
             if (fresh && arguments.length > 1 && !supplied.includes(key)) cell.value = initial;
             return cell;
         },
-        computed(key, fn, history) {
+        computed(key, fn, history, editor) {
             const output = slot(key);
             const cell = __derivedCell(key, fn, history);
             let last;
             __derivations.push(() => {
                 const next = cell.value;
-                if (next === undefined || !Object.is(last, next)) output.value = next;
+                if (next === undefined || !Object.is(last, next) ||
+                    (editor && !Object.is(output.value, next))) output.value = next;
                 last = next;
             });
             return cell;
