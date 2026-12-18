@@ -1,0 +1,15 @@
+[
+  {"assertSemantics":{"label":"Breadcrumb","role":"Navigation"}},
+  {"assertSemantics":{"label":"Page","role":"Button","current":"page"}},
+  {"key":"Tab"},
+  {"assertFocused":"Home"},
+  {"assertSemantics":{"label":"Home","current":"false"}},
+  {"key":"Enter"},
+  {"assertSemantics":{"label":"Page","current":null}},
+  {"key":"Tab"},
+  {"assertFocused":"Page"},
+  {"key":"Tab"},
+  {"assertFocused":"After"},
+  {"click":"Home"},
+  {"assertSemantics":{"label":"Page","current":"page"}}
+]

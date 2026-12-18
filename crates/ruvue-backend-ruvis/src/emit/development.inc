@@ -274,6 +274,7 @@ fn template(node: Data) -> Template {
                 text_style(v),
             )
         }),
+        aria_current: read_wire(&b["aria_current"]),
         aria_pressed: read_wire(&b["aria_pressed"]),
         expanded: read_wire(&b["expanded"]),
         controls: read_wire(&b["controls"]),

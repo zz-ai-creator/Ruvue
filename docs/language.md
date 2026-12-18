@@ -182,6 +182,8 @@ Use zero-argument `@focus` and `@blur` handlers on focusable controls. Moving fo
 
 A noninteractive `role="separator"` defaults to horizontal. Set `aria-orientation` to `horizontal` or `vertical` using a literal or string binding. The desktop accessibility tree and the CLI expose this direction. Use `orientation` in `assertSemantics`.
 
+Use noninteractive `div` elements with `role="navigation"`, `role="list"` and `role="listitem"` to group links or buttons. The containers preserve child semantics and stay out of the Tab order. Give a navigation landmark a name with `aria-label`. For a breadcrumb button, bind `:aria-current="current ? 'page' : undefined"`. The `current` field in `tree`, `inspect` and `assertSemantics` is a string (`page`, `step`, `location`, `date`, `time`, `true` or `false`) or `null` when omitted or cleared. Windows UI Automation omits explicit `false`.
+
 For a toggle button, bind `<button :aria-pressed="pinned" @click="toggle">Pin</button>` and update the boolean in the handler. The role remains `Button`. In `tree`, `inspect` and `assertSemantics`, `ariaPressed` is the persistent value or `null` for an ordinary button. The separate `pressed` field in inspection tracks the active input gesture.
 
 

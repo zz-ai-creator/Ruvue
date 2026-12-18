@@ -66,6 +66,7 @@ struct Link {
     role: Option<String>,
     element_id: Option<(bool, String)>,
     label_for: Option<(bool, String)>,
+    aria_current: Option<(bool, String)>,
     aria_pressed: Option<(bool, String)>,
     expanded: Option<(bool, String)>,
     controls: Option<(bool, String)>,
@@ -949,6 +950,9 @@ impl Pass<'_> {
                                 | "menuitemcheckbox"
                                 | "menuitemradio"
                                 | "group"
+                                | "navigation"
+                                | "list"
+                                | "listitem"
                                 | "img"
                                 | "alert"
                                 | "separator"
@@ -975,6 +979,7 @@ impl Pass<'_> {
                     if matches!(
                         a.name.as_str(),
                         "aria-expanded"
+                            | "aria-current"
                             | "aria-pressed"
                             | "aria-disabled"
                             | "aria-selected"
@@ -997,6 +1002,17 @@ impl Pass<'_> {
                     } else {
                         match a.name.as_str() {
                             "aria-valuetext" | "placeholder" => a.value,
+                            "aria-current"
+                                if matches!(
+                                    a.value.as_str(),
+                                    "page" | "step" | "location" | "date" | "time" | ""
+                                ) =>
+                            {
+                                a.value
+                            }
+                            "aria-current" if !matches!(a.value.as_str(), "true" | "false") => {
+                                return Err(error(a.byte, "Invalid aria-current token".into()));
+                            }
                             "aria-checked" if a.value == "mixed" => a.value,
                             "tabindex" => match a.value.as_str() {
                                 "-1" | "0" => a.value,
@@ -1045,6 +1061,7 @@ impl Pass<'_> {
                         }
                     };
                     let target = match a.name.as_str() {
+                        "aria-current" => &mut link.aria_current,
                         "aria-pressed" => &mut link.aria_pressed,
                         "aria-expanded" => &mut link.expanded,
                         "aria-disabled" => &mut link.aria_disabled,
@@ -1273,6 +1290,17 @@ impl Pass<'_> {
                     "An image needs aria-label, aria-labelledby or aria-hidden".into(),
                 ));
             }
+        } else if matches!(role, Some("navigation" | "list" | "listitem")) {
+            if n.source_tag != "div"
+                || link.click.is_some()
+                || !link.keys.is_empty()
+                || link.tab_index.is_some()
+            {
+                return Err(error(
+                    n.byte,
+                    "Use structural roles on a noninteractive div".into(),
+                ));
+            }
         } else if matches!(role, Some("menu" | "group" | "form" | "separator")) {
             if link.click.is_some() {
                 return Err(error(
@@ -1358,6 +1386,12 @@ impl Pass<'_> {
         }
         if role == Some("tab") && link.selected.is_none() {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
+        }
+        if link.aria_current.is_some() && role.is_none() && !field && link.click.is_none() {
+            return Err(error(
+                n.byte,
+                "aria-current requires a semantic target".into(),
+            ));
         }
         if link.aria_pressed.is_some() && role != Some("button") {
             return Err(error(n.byte, "aria-pressed requires a button".into()));
@@ -1609,6 +1643,7 @@ fn compile_module(
             ("id", &link.element_id, ValueType::String),
             ("height", &link.popup_height, ValueType::Float),
             ("for", &link.label_for, ValueType::String),
+            ("aria-current", &link.aria_current, ValueType::String),
             ("aria-pressed", &link.aria_pressed, ValueType::Bool),
             ("aria-expanded", &link.expanded, ValueType::Bool),
             ("aria-controls", &link.controls, ValueType::String),
@@ -1634,6 +1669,7 @@ fn compile_module(
                 && !source.starts_with('.')
                 && !c.setup.interface.properties.get(source).is_some_and(|p| {
                     p.ty == ty
+                        || attr == "aria-current" && p.ty == ValueType::Bool
                         || ty == ValueType::Float && p.ty == ValueType::Int
                         || matches!(attr, "aria-valuemin" | "aria-valuemax" | "aria-valuenow")
                             && link.role.as_deref() == Some("spinbutton")
@@ -1885,9 +1921,9 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_pressed:{:?},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_pressed, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height
+            link.aria_current, link.aria_pressed, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height
         )
         .unwrap();
         writeln!(

@@ -182,6 +182,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 非交互的 `role="separator"` 默认为水平。可用字面量或字符串绑定将 `aria-orientation` 设为 `horizontal` 或 `vertical`。桌面无障碍树和 CLI 均提供方向信息，可通过 `assertSemantics` 的 `orientation` 字段断言。
 
+用非交互的 `div` 和 `role="navigation"`、`role="list"`、`role="listitem"` 组织链接或按钮。容器保留子项语义，不进入 Tab 顺序。可用 `aria-label` 为导航区域命名。面包屑按钮可绑定 `:aria-current="current ? 'page' : undefined"`。`tree`、`inspect` 和 `assertSemantics` 中的 `current` 为字符串（`page`、`step`、`location`、`date`、`time`、`true` 或 `false`），省略或清除时为 `null`。Windows UI Automation 会省略显式的 `false`。
+
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
 
 

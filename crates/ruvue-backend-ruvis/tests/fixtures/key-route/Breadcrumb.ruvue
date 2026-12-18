@@ -1,0 +1,18 @@
+<script setup lang="ts">
+const current = ref(true)
+function toggle() { current.value = !current.value }
+</script>
+<template>
+  <window width="300px" height="220px">
+    <div>
+      <div role="navigation" aria-label="Breadcrumb">
+        <div role="list">
+          <div role="listitem"><button aria-label="Home" aria-current="false" @click="toggle">Home</button></div>
+          <div role="listitem" aria-hidden="true"><text>/</text></div>
+          <div role="listitem"><button aria-label="Page" aria-disabled="true" :aria-current="current ? 'page' : undefined">Page</button></div>
+        </div>
+      </div>
+      <button aria-label="After">After</button>
+    </div>
+  </window>
+</template>

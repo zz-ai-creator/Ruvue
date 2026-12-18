@@ -192,6 +192,7 @@ struct Semantics {
     labelled_by: Option<String>,
     described_by: Option<String>,
     description: Option<String>,
+    aria_current: Option<String>,
     aria_pressed: Option<bool>,
     expanded: Option<bool>,
     controls: Option<String>,
@@ -292,6 +293,7 @@ struct Template {
     run_styles: &'static [&'static [RunPaint]],
     href: Option<&'static str>,
     image: Option<ImageSpec>,
+    aria_current: Option<(bool, &'static str)>,
     aria_pressed: Option<(bool, &'static str)>,
     expanded: Option<(bool, &'static str)>,
     controls: Option<(bool, &'static str)>,
@@ -800,6 +802,7 @@ impl Live {
                             labelled_by: t.labelled_by.map(resolve).transpose()?,
                             described_by: t.described_by.map(resolve).transpose()?,
                             description: None,
+                            aria_current: t.aria_current.map(resolve).transpose()?.filter(|v| !v.is_empty()),
                             aria_pressed: t.aria_pressed.map(|v| boolean(Some(v))).transpose()?,
                             expanded: t.expanded.map(|v| boolean(Some(v))).transpose()?,
                             controls,
@@ -1522,7 +1525,9 @@ impl Live {
                         h,
                         d.label
                             .clone()
-                            .unwrap_or_else(|| format!("{} {}", event, d.key.1)),
+                            .unwrap_or_else(|| if matches!(t.role,Some("navigation"|"list"|"listitem")) {
+                                String::new()
+                            } else { format!("{} {}", event, d.key.1) }),
                         match t.role {
                             // @form_role
                             Some("combobox") => Role::Select(d.state),
@@ -1531,6 +1536,9 @@ impl Live {
                             Some("menuitem") => Role::MenuItem,
                             Some("menuitemcheckbox") => Role::MenuItemCheckbox(d.state),
                             Some("menuitemradio") => Role::MenuItemRadio(d.state),
+                            Some("navigation") => Role::Navigation,
+                            Some("list") => Role::List,
+                            Some("listitem") => Role::ListItem,
                             Some("group") => Role::Group,
                             // @document_roles
                             Some("alert") => Role::Alert,
@@ -1558,6 +1566,21 @@ impl Live {
                 scene
                     .set_focusable_disabled(h, d.semantics.focusable_disabled)
                     .map_err(|e| format!("Focusable disabled: {e:?}"))?;
+            }
+            if t.aria_current.is_some() {
+                use ui::AriaCurrent as Current;
+                let current = match d.semantics.aria_current.as_deref() {
+                    None => None,
+                    Some("page") => Some(Current::Page),
+                    Some("step") => Some(Current::Step),
+                    Some("location") => Some(Current::Location),
+                    Some("date") => Some(Current::Date),
+                    Some("time") => Some(Current::Time),
+                    Some("true") => Some(Current::True),
+                    Some("false") => Some(Current::False),
+                    _ => return Err("Invalid aria-current token".into()),
+                };
+                scene.set_aria_current(h, current).map_err(|e| format!("Current state: {e:?}"))?;
             }
             if t.aria_pressed.is_some() {
                 scene.set_aria_pressed(h, d.semantics.aria_pressed)

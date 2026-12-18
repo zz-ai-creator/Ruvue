@@ -729,6 +729,7 @@ impl Pass<'_> {
                         "aria-checked"
                             | "aria-selected"
                             | "aria-orientation"
+                            | "aria-current"
                             | "aria-pressed"
                             | "aria-expanded"
                             | "aria-disabled"
@@ -753,8 +754,8 @@ impl Pass<'_> {
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
-                        "id" | "for" | "aria-orientation" | "aria-controls" | "aria-labelledby"
-                        | "aria-describedby" => Some(ValueType::String),
+                        "aria-current" | "id" | "for" | "aria-orientation" | "aria-controls"
+                        | "aria-labelledby" | "aria-describedby" => Some(ValueType::String),
                         "tabindex" => Some(ValueType::Int),
                         // A missing numeric prop otherwise becomes zero in the native slot.
                         // Project it before transport, retaining an explicit zero.

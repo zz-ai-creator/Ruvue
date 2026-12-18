@@ -1,3 +1,10 @@
+fn preview_current(value: Option<ui::AriaCurrent>) -> Option<&'static str> {
+    use ui::AriaCurrent::*;
+    Some(match value? {
+        Page => "page", Step => "step", Location => "location",
+        Date => "date", Time => "time", True => "true", False => "false",
+    })
+}
 fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
     match role {
         Role::Heading(_) => ("Heading",None),
@@ -18,6 +25,9 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::TextInput => ("TextInput", None),
         Role::Button => ("Button", None),
         Role::ScrollArea => ("ScrollArea", None),
+        Role::Navigation => ("Navigation", None),
+        Role::List => ("List", None),
+        Role::ListItem => ("ListItem", None),
         Role::Group => ("Group", None),
         Role::Label => ("Label", None),
         Role::Switch(x) => ("Switch", Some(*x)),
@@ -191,6 +201,7 @@ impl Preview {
             semantics["labelledBy"] = json!(s.labelled_by);
             semantics["describedBy"] = json!(s.described_by);
         }
+        semantics["current"] = json!(preview_current(self.scene.aria_current(h)));
         semantics["ariaPressed"] = json!(self.scene.aria_pressed(h));
         semantics["expanded"] = json!(self.scene.expanded(h));
         if let Some(vertical) = self.scene.orientation_vertical(h) {
