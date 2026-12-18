@@ -1,0 +1,307 @@
+//! Native Rust instances, queued before a UI publication. No VM or renderer.
+use ruvue_runtime::{
+    Error, Kind, MAX_BYTES, Policy, Result, Value, Worker,
+    native_view::{Component, Emissions, NativeView},
+    view::*,
+};
+use std::time::Duration;
+const WAIT: Duration = Duration::from_secs(5);
+
+#[derive(Default)]
+struct State {
+    value: String,
+    items: Vec<String>,
+    hidden: bool,
+}
+impl Component for State {
+    fn is_getter(&self, i: usize) -> bool {
+        i == 0
+    }
+    fn read(&self, i: usize) -> Result<Scalar> {
+        Ok(match i {
+            0 => Scalar::String(self.value.clone()),
+            1 => Scalar::Bool(!self.hidden),
+            2 => Scalar::Rows(
+                self.items
+                    .iter()
+                    .map(|s| vec![Scalar::String(s.clone())])
+                    .collect(),
+            ),
+            _ => return Err(Error::Closed),
+        })
+    }
+    fn update(&mut self, _: &[Scalar]) -> Result<()> {
+        Ok(())
+    }
+    fn write(&mut self, _: usize, v: Scalar) -> Result<()> {
+        self.value = v.text().to_uppercase();
+        Ok(())
+    }
+    fn write_row(&mut self, _: usize, _: &[(usize, usize)], _: Scalar) -> Result<()> {
+        unreachable!()
+    }
+    fn call(&mut self, name: &str, args: &[Scalar]) -> Result<Emissions> {
+        match name {
+            "remove" => self.items.retain(|v| v != "a"),
+            "add" => self.items.push("a".into()),
+            "reverse" => self.items.reverse(),
+            "hide" => self.hidden = true,
+            "show" => self.hidden = false,
+            "inc" => self.value.push('x'),
+            "index" => self.value = args[0].clone().text(),
+            "edit" => self.value = args[0].clone().text(),
+            _ => unreachable!(),
+        }
+        Ok(vec![])
+    }
+}
+fn create(_: &[Scalar]) -> Result<Box<dyn Component>> {
+    Ok(Box::new(State {
+        items: vec!["a".into(), "b".into()],
+        ..State::default()
+    }))
+}
+fn slot(site: usize, ty: Type, expr: Expr) -> Slot {
+    Slot {
+        site,
+        ty,
+        expr,
+        guard: None,
+        mount: None,
+        write: None,
+        each: None,
+    }
+}
+fn plan() -> Plan {
+    let mut p = Plan::default();
+    for (module, name) in [(0, "root"), (1, "root/1:key=fixed"), (2, "root/2:0")] {
+        p.sites.push(Site {
+            module,
+            identity: name.into(),
+            keyed: module != 2,
+            parent: 0,
+            props: vec![],
+            models: Default::default(),
+            listeners: Default::default(),
+            model_events: Default::default(),
+            depth: usize::from(module == 2),
+        });
+    }
+    let mut mount = slot(0, Type::Bool, Expr::Const(Scalar::Bool(true)));
+    mount.mount = Some(1);
+    mount.guard = Some(0);
+    let mut input = slot(1, Type::String, Expr::Read(0));
+    input.guard = Some(0);
+    input.write = Some(Target::Field(0));
+    let mut list = slot(0, Type::String, Expr::Const(Scalar::String(String::new())));
+    let mut cell = mount.clone();
+    cell.mount = Some(2);
+    cell.guard = None;
+    list.each = Some(Each {
+        source: ListSource::Field(2),
+        key: 0,
+        parent: None,
+        parent_guard: None,
+        offset: 0,
+        columns: vec![cell, slot(2, Type::String, Expr::Read(0))],
+    });
+    p.slots = vec![
+        slot(0, Type::Bool, Expr::Read(1)),
+        mount,
+        input,
+        list,
+        slot(0, Type::String, Expr::Read(0)),
+    ];
+    for (name, site, action) in [
+        ("remove", 0, "remove"),
+        ("add", 0, "add"),
+        ("reverse", 0, "reverse"),
+        ("hide", 0, "hide"),
+        ("show", 0, "show"),
+        ("inc", 1, "inc"),
+        ("row", 2, "inc"),
+        ("index", 0, "index"),
+        ("edit", 2, "edit"),
+    ] {
+        let list = matches!(name, "row" | "index" | "edit").then_some(3);
+        let args = match name {
+            "index" => vec![Expr::Local(1, Type::Int)],
+            "edit" => vec![Expr::Local(2, Type::String)],
+            _ => vec![],
+        };
+        p.events.insert(
+            name.into(),
+            Event {
+                site,
+                list,
+                name: action.into(),
+                args,
+                assign: None,
+                next: None,
+            },
+        );
+    }
+    p
+}
+const TYPES: &[Kind] = &[
+    Kind::Bool,
+    Kind::Bool,
+    Kind::String,
+    Kind::String,
+    Kind::String,
+];
+fn mount() -> Worker {
+    let plan = Box::leak(Box::new(plan()));
+    let mut w = Worker::mount(
+        move |_| NativeView::mount(plan, &[create, create, create]),
+        TYPES,
+        vec![
+            Value::Bool(false),
+            Value::Bool(false),
+            text(""),
+            text(""),
+            text(""),
+        ],
+        || {},
+    )
+    .unwrap();
+    w.checkpoint(WAIT).unwrap();
+    w.set_profiling(true);
+    w
+}
+fn text(s: &str) -> Value {
+    Value::String(s.into())
+}
+fn queue(w: &mut Worker, name: &'static str) {
+    w.push(name, vec![text("1:a")], Policy::Ordered).unwrap()
+}
+fn flush(w: &mut Worker) -> Vec<(usize, u64, Value)> {
+    w.submit().unwrap();
+    w.checkpoint(WAIT).unwrap()
+}
+fn entry(output: &[(usize, u64, Value)], index: usize) -> &Value {
+    &output.iter().find(|x| x.0 == index).unwrap().2
+}
+#[test]
+fn reorder_resolves_current_index_but_reinsertion_drops_old_click_edit_and_delivery() {
+    let mut w = mount();
+    let old = w.instance();
+    for name in ["row", "reverse", "row", "index"] {
+        queue(&mut w, name);
+    }
+    let p = flush(&mut w);
+    assert_eq!(entry(&p, 4), &text("1"));
+    assert!(matches!(entry(&p,3),Value::String(s) if s.contains("xx")));
+    assert!(w.take_profile().native.getters > 0);
+    for name in ["remove", "add", "row"] {
+        queue(&mut w, name);
+    }
+    w.push(
+        "__rvEditorInput",
+        vec![text("edit"), text("1:a"), text(""), text("late")],
+        Policy::Ordered,
+    )
+    .unwrap();
+    let p = flush(&mut w);
+    assert!(matches!(entry(&p,3),Value::String(s) if !s.contains("late") && !s.contains('x')));
+    w.push_to(&old, "row", vec![text("1:a")], Policy::Ordered)
+        .unwrap();
+    assert!(flush(&mut w).is_empty());
+    queue(&mut w, "row");
+    assert!(matches!(entry(&flush(&mut w),3),Value::String(s) if s.contains('x')));
+}
+#[test]
+fn remount_in_one_batch_skips_old_scalar_input_and_click() {
+    let mut w = mount();
+    for name in ["inc", "hide", "show", "inc"] {
+        queue(&mut w, name);
+    }
+    w.edit(2, text("late")).unwrap();
+    queue(&mut w, "__rvEdited");
+    assert_eq!(entry(&flush(&mut w), 2), &text(""));
+    queue(&mut w, "inc");
+    assert_eq!(entry(&flush(&mut w), 2), &text("x"));
+}
+#[test]
+fn newer_input_supersedes_an_inflight_correction() {
+    let mut w = mount();
+    w.edit(2, text("a")).unwrap();
+    queue(&mut w, "__rvEdited");
+    w.submit().unwrap();
+    w.edit(2, text("ab")).unwrap();
+    queue(&mut w, "__rvEdited");
+    assert!(w.checkpoint(WAIT).unwrap().is_empty());
+    assert_eq!(flush(&mut w), vec![(2, 2, text("AB"))]);
+}
+
+#[test]
+fn edit_preserves_observed_origin_even_if_publication_arrives_before_push() {
+    let mut w = mount();
+    queue(&mut w, "hide");
+    queue(&mut w, "show");
+    w.submit().unwrap();
+    w.edit(2, text("stale")).unwrap();
+    w.checkpoint(WAIT).unwrap();
+    queue(&mut w, "__rvEdited");
+    assert_eq!(entry(&flush(&mut w), 2), &text(""));
+}
+
+#[test]
+fn unkeyed_ambiguous_siblings_are_staged_until_ui_acceptance() {
+    let mut w = mount();
+    let make = || {
+        let mut next = plan();
+        next.sites[1].keyed = false;
+        let mut extra = next.sites[1].clone();
+        extra.identity = "root/1:1".into();
+        next.sites.push(extra);
+        Box::leak(Box::new(next))
+    };
+    queue(&mut w, "inc");
+    flush(&mut w);
+    w.try_reproject(make(), TYPES, |p| {
+        assert_eq!(entry(p, 2), &text(""));
+        Err(Error::Closed)
+    })
+    .unwrap_err();
+    queue(&mut w, "inc");
+    assert_eq!(entry(&flush(&mut w), 2), &text("xx"));
+    let result = w.reproject(make(), TYPES).unwrap();
+    assert_eq!(entry(&result, 2), &text(""));
+}
+#[test]
+fn failed_output_and_ui_validation_keep_the_old_private_instance_and_handlers() {
+    let mut w = mount();
+    queue(&mut w, "inc");
+    flush(&mut w);
+    let old = w.instance();
+    for size in [MAX_BYTES, 2] {
+        let mut candidate = plan();
+        candidate.slots = vec![slot(
+            0,
+            Type::String,
+            Expr::Const(Scalar::String("a".repeat(size))),
+        )];
+        let e = w
+            .try_reproject(Box::leak(Box::new(candidate)), &[Kind::String], |_| {
+                Err(Error::Closed)
+            })
+            .unwrap_err();
+        assert_eq!(
+            e,
+            if size == MAX_BYTES {
+                Error::Busy
+            } else {
+                Error::Closed
+            }
+        );
+    }
+    w.push_to(&old, "inc", vec![], Policy::Ordered).unwrap();
+    assert_eq!(entry(&flush(&mut w), 2), &text("xx"));
+    let mut changed = plan();
+    changed.events.remove("inc");
+    let p = w.reproject(Box::leak(Box::new(changed)), TYPES).unwrap();
+    assert_eq!(entry(&p, 2), &text("xx"));
+    w.push_to(&old, "inc", vec![], Policy::Ordered).unwrap();
+    assert!(flush(&mut w).is_empty());
+}

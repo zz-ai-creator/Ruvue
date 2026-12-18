@@ -44,6 +44,12 @@ pub(super) fn capabilities() -> Value {
         "directives": ["v-if", "v-else-if", "v-else", "v-show", "v-text", "v-bind", "v-on", "v-model", "v-for", "v-slot"],
         "viewDocument": true,
         "model": true,
+        "controlledModels": {
+            "bindings": ["v-model", "v-model:name", ":model-value + @update:modelValue", ":name + @update:name"],
+            "actions": ["Emit", "Vec<Emit>"],
+            "values": ["String", "bool", "i32"],
+            "editorHistory": "reconcile",
+        },
         "loop": true,
         "eventArguments": true,
         "watch": true,
@@ -79,7 +85,7 @@ pub(super) fn capabilities() -> Value {
         },
         "limits": {
             "componentRefs": false,
-            "automaticUpdateEvents": false,
+            "automaticUpdateEvents": true,
             "modelModifiers": false,
             "dynamicSlotNames": false,
             "slotProps": false,

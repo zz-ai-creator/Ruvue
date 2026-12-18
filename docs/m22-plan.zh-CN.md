@@ -2,11 +2,11 @@
 
 [English summary](m22-plan.md) · [Rust-first 路线图](rust-first.zh-CN.md) · [模板基线](rust-template-review.zh-CN.md)
 
-本轮执行 M22.0～M22.2，结束后暂停并做完整架构复审。M22.3～M22.6 保留为后续计划。
+M22.0～M22.2 已完成本地实施，详见[架构复审](m22-review.zh-CN.md)。当前暂停，M22.3～M22.6 保留为后续计划。
 
 **建议把 M22 定义为「原生 Rust 组件的可靠更新与增量执行」。** 现有模板已经能够描述真实的表单和多层列表。下一阶段要保证用户每次操作都写入正确的实例，编辑历史可用，更新成本尽量随改动范围增长。
 
-本报告依据 [Ruvue d18f4ea](https://github.com/zz-ai-creator/Ruvue/commit/d18f4ea44f15833768bb291142ab4ea6a7968721) 和 Ruvis `9556ea4`。以下里程碑是评估建议，尚未实施。以原生 Rust 父子组件为验收基准，保留 [原路线图](https://github.com/zz-ai-creator/Ruvue/blob/d18f4ea44f15833768bb291142ab4ea6a7968721/docs/rust-first.zh-CN.md) 的阶段边界。
+下文保留实施前的评估和测量，依据 [Ruvue d18f4ea](https://github.com/zz-ai-creator/Ruvue/commit/d18f4ea44f15833768bb291142ab4ea6a7968721) 和 Ruvis `9556ea4`。以原生 Rust 父子组件为验收基准，保留 [原路线图](https://github.com/zz-ai-creator/Ruvue/blob/d18f4ea44f15833768bb291142ab4ea6a7968721/docs/rust-first.zh-CN.md) 的阶段边界。
 
 ## 一、原计划需要调整的地方
 

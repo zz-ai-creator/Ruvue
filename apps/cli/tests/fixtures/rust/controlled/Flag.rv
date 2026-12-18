@@ -1,0 +1,7 @@
+<template><input type="checkbox" aria-label="Locked" v-model="checked" @change="changed"/></template>
+<script lang="rust">
+struct Models { checked: bool }
+enum Emit { Change(bool) }
+fn changed(value: bool) -> Emit { Emit::Change(value) }
+</script>
+<style scoped>input { height: 32px; width: 32px; }</style>

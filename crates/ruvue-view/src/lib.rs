@@ -259,10 +259,16 @@ pub struct Plan {
 pub struct Site {
     pub module: usize,
     pub identity: String,
+    #[serde(default)]
+    pub keyed: bool,
     pub parent: usize,
     pub props: Vec<Expr>,
     pub listeners: std::collections::BTreeMap<String, String>,
     pub models: std::collections::BTreeMap<usize, Target>,
+    /// Maps a typed UpdateFoo emission to its Models field. The field has
+    /// either a direct write target or a parent listener, never both.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub model_events: std::collections::BTreeMap<String, usize>,
     pub depth: usize,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -325,7 +331,20 @@ impl Plan {
             for expr in &s.props {
                 expr.ty(field(s.parent)?)?;
             }
-            field(i)?;
+            let types = field(i)?;
+            for (name, id) in &s.model_events {
+                let direct = s.models.contains_key(id);
+                let observer = s.listeners.get(name);
+                if i == 0
+                    || *id >= types.len()
+                    || direct == observer.is_some()
+                    || observer.is_some_and(|event| {
+                        self.events.get(event).is_none_or(|e| e.site != s.parent)
+                    })
+                {
+                    return Err("Invalid native model binding");
+                }
+            }
         }
         for event in self.events.values() {
             for arg in &event.args {

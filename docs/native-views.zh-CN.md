@@ -36,6 +36,29 @@ ruvue run examples/rust-tasks/App.rv --watch
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
 - 原生组件图目前限同目录 Rust 组件和静态组件。尚无完整 Vue 运行时、跨包 Rust 组件或同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 保留原有脚本默认值。
 
+## 受控模型与编辑历史
+
+子组件在 `Models` 中声明 `model_value: String`。父级可用 `<Field v-model="title" />` 直接写入，也可把决定权留给 Rust 动作。
+
+```vue
+<Field :model-value="title" @update:modelValue="request" @change="changed" />
+```
+
+子组件中的 `<input v-model="model_value" />` 自动提出一次更新请求。需要自行决定事件顺序时，改用 `<input :value="model_value" @input="edit" />` 和普通 Rust 返回值。
+
+```rust
+struct Models { model_value: String }
+enum Emit { UpdateModelValue(String), Change(String) }
+
+fn edit(value: String) -> Vec<Emit> {
+    vec![Emit::UpdateModelValue(value.clone()), Emit::Change(value)]
+}
+```
+
+`request` 可接受、改写或忽略请求。即使父级拒绝，`changed` 仍会收到原请求。同一个字段只能选一种写回方式。命名字段 `checked: bool` 可用 `v-model:checked` 或 `:checked` 加 `@update:checked`。更新事件只接收一个同型的 `String`、`bool` 或 `i32`。
+
+运行中的编辑器原位确认或校正输入。接受保留本次历史，改写按字素边界映射选区，拒绝恢复本批输入前的选区和撤销、重做记录。没有待确认编辑时，父级赋予不同的值会开始新历史。预编辑不写入模型。见[完整示例](../apps/cli/tests/fixtures/rust/controlled/App.rv)。
+
 ## Rust 子组件的根节点
 
 [完整场景](../apps/cli/tests/fixtures/rust/bindings/App.rv) 中父子脚本都使用 Rust。以下是其中的三种绑定。
@@ -90,6 +113,8 @@ ruvue run examples/rust-tasks/App.rv --watch
 开发宿主保留已安装视图的静态表。每次会话最多接受 256 次更新，累计输入上限 128 MiB。达到任一上限后需重启。这是文档输入限制，实际内存占用还包括解析后的数据。
 
 ## 复验
+
+- `python tools/check-rust-updates.py <CLI>` 复验行首插入、撤销、重做、校正次数及列表更新成本。运行 `cargo test -p ruvue-runtime --test native_transactions` 检查同批事件、迟到写入与热更新回滚。
 
 - `ruvue test apps/cli/tests/fixtures/rust/nested/App.rv --scenario apps/cli/tests/fixtures/rust/nested/test.json --engine native --json` 验证同键隔离、重排、事件、插槽、编辑和清空。
 - `ruvue test apps/cli/tests/fixtures/rust/bindings/App.rv --scenario apps/cli/tests/fixtures/rust/bindings/test.json --engine native --json` 验证组件根节点、动态类和单选项。确认 `requiresVm` 为 `false`。

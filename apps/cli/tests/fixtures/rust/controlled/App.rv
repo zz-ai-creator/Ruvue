@@ -1,0 +1,56 @@
+<template>
+  <window title="Rust models" width="460px" height="580px">
+    <div class="stack">
+      <Field :model-value="title" @update:modelValue="request" @change="changed" />
+      <text>Value {{ title }}</text>
+      <text>Log {{ log }}</text>
+      <Flag :checked="locked" @update:checked="deny" @change="flagged" />
+      <text>Requests {{ requests }}</text>
+      <button @click="reset">Reset</button>
+      <div v-for="group in groups" :key="group.id">
+        <Line v-for="entry in group.rows" :key="entry.id" :name="entry.id"
+              :model-value="entry.value" @update:modelValue="reject(entry.id,$event)" />
+      </div>
+      <text>Last {{ last }}</text>
+      <Stepper v-model:count="count" />
+      <text>Count {{ count }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::{Field, Flag, Line, Stepper};
+
+struct Row { id: String, value: String }
+struct Group { id: i32, rows: Vec<Row> }
+#[derive(Default)]
+struct State {
+    title: String,
+    log: String,
+    locked: bool,
+    requests: String,
+    groups: Vec<Group>,
+    last: String,
+    count: i32,
+}
+fn init() -> State {
+    State {
+        groups: vec![Group {id: 1, rows: vec![Row {id: "Row1".into(),value: "OK".into()}]}],
+        ..Default::default()
+    }
+}
+impl State {
+    fn request(&mut self, text: String) {
+        self.log.push('U');
+        if !text.contains('!') { self.title = text.to_uppercase(); }
+    }
+    fn changed(&mut self, _text: String) { self.log.push('C'); }
+    fn deny(&mut self, flag: bool) { assert!(flag); self.requests.push('U'); }
+    fn flagged(&mut self, flag: bool) { assert!(flag); self.requests.push('C'); }
+    fn reject(&mut self, name: String, value: String) { self.last = format!("{name} {value}"); }
+    fn reset(&mut self) { self.title = "New".into(); }
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+button { height: 32px; }
+</style>

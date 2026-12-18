@@ -40,14 +40,35 @@ impl WindowState{
         watch.bytes+=input.len();
         watch.revisions+=1;
         let doc=Box::leak(Box::new(decode_document(serde_json::from_str(&input).map_err(|e|e.to_string())?)?));
-        let patch=self.bridge.session.worker.reproject(&doc.plan,doc.kinds).map_err(|e|e.to_string())?;
+        // Check the same slots, native bindings and layout in an isolated scene.
+        // Keep both the old handles and the worker's old instances until it succeeds.
+        let mut slots=Slots{values:vec![Value::Undefined;doc.kinds.len()],dirty:BTreeSet::new()};
+        let mut model=Model::default();
+        let mut timers=BTreeMap::new();
+        self.bridge.session.worker.try_reproject(&doc.plan,doc.kinds,|patch|{
+            for (i,_,v) in patch {slots.values[*i]=v.clone();}
+            let old=document();
+            *DOCUMENT.get().unwrap().write().unwrap()=doc;
+            let result=(||{
+                Bridge::project(&mut model,&mut timers,&slots,(0..doc.kinds.len()).collect())?;
+                let [w,h]=scene.physical_size();
+                let scale=w as f32/scene.logical_size()[0];
+                let mut probe=Scene::new(w,h,scale).map_err(|e|ScriptError::Script(format!("Candidate scene: {e:?}")))?;
+                probe.set_appearance(scene.appearance());
+                Live::new().sync(&mut probe,&model).map_err(ScriptError::Script)?;
+                probe.render().map_err(|e|ScriptError::Script(format!("Candidate render: {e:?}")))?;
+                Ok(())
+            })();
+            *DOCUMENT.get().unwrap().write().unwrap()=old;
+            result
+        }).map_err(|e|e.to_string())?;
         *DOCUMENT.get().unwrap().write().unwrap()=doc;
-        self.bridge.slots=RefCell::new(Slots{values:vec![Value::Undefined;doc.kinds.len()],dirty:BTreeSet::new()});
-        self.bridge.model=Model::default();
+        self.bridge.slots=RefCell::new(slots);
+        self.bridge.model=model;
+        self.bridge.timers=timers;
         self.bridge.observed_focus=None;
         self.bridge.observed_hover.clear();
-        self.bridge.mounted=false;
-        self.bridge.publish(patch).map_err(|e|e.to_string())?;
+        self.bridge.mounted=true;
         for key in self.live.order.iter().rev(){
             let h=self.live.mounted[key].handle;
             if h!=scene.root() && scene.properties(h).is_ok(){

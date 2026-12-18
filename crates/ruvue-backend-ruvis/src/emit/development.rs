@@ -2,7 +2,7 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-const VERSION: u32 = 20;
+const VERSION: u32 = 21;
 impl Program {
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
 
@@ -141,6 +141,32 @@ impl Program {
             code.push_str(&worker_source(rust));
         }
         if rust {
+            code = code.replace("// @native_drafts","drafts: HashMap<Handle,String>,")
+                .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
+                    d.text=scene.editor(h).map(|e|e.text().to_owned());"#)
+                .replace("// @native_reconcile",r#"
+                if t.editor.is_some() && keep.contains(&d.key) && let Some(p)=&prev {
+                    if let Some(draft)=model.drafts.get(&p.handle) {
+                        d.text=Some(draft.clone());
+                    } else if let Some(value)=&d.text {
+                        let corrected=scene.reconcile_editor(p.handle,value)
+                            .map_err(|e|format!("Reconcile editor: {e:?}"))?;
+                        if corrected && let Some(profile)=&mut self.profile {profile.corrections+=1;}
+                        // A single-line field can share a model with a multiline editor.
+                        // Its normalized display must not echo as another input.
+                        if let Some(editor)=scene.editor(p.handle) && editor.text()!=value {
+                            d.text=Some(editor.text().to_owned());
+                        }
+                    }
+                }"#)
+                .replace("// @native_input",r#"if let Some(previous)=self.model.drafts.get(&node.handle) {
+                    if previous==text {continue;}
+                } else"#)
+                .replace("// @native_draft","self.model.drafts.insert(node.handle,text.to_string());")
+                .replace("// @native_ack",r#"if !self.session.worker.busy() && self.session.worker.queued()==0 && !self.model.drafts.is_empty(){
+                    self.model.drafts.clear();
+                    if patch.is_empty() {return Ok(true);}
+                }"#);
             code.push_str(&tail.replace("Bridge::start(SCRIPT, ", "Bridge::start("));
         } else {
             code.push_str(tail);
@@ -224,9 +250,9 @@ pub(super) fn worker_source(rust: bool) -> String {
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @nested_lists",r#"
-                self.model.nested_lists.remove(name);
+                model.nested_lists.remove(name);
                 if list.first().is_some_and(|row|row.contains_key("rvParent")) {
-                    let groups = self.model.nested_lists.entry(name.into()).or_default();
+                    let groups = model.nested_lists.entry(name.into()).or_default();
                     for mut row in list {
                         let parent = row.remove("rvParent").ok_or_else(||ScriptError::Type("Missing parent key".into()))?;
                         groups.entry(parent).or_default().push(row);
@@ -385,6 +411,7 @@ fn row_bindings(
     )
 }
 fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
+    let mut getters = String::new();
     let mut read = String::new();
     let mut write = String::new();
     let mut rows = String::new();
@@ -392,6 +419,9 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
     let mut fields = String::new();
     let mut params = String::new();
     for (i, (name, (ty, code))) in m.reads.iter().enumerate() {
+        if m.getters.contains(name) {
+            writeln!(getters, "{i},").unwrap();
+        }
         let ty = format!("{ty:?}");
         let value = match ty.as_str() {
             "String" => format!("({code}).to_string()"),
@@ -427,7 +457,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .map(|i| format!("let arg{i}=arg{i}.clone();"))
             .collect::<String>();
         let call = &a.code;
-        if a.emits {
+        if let Some(emission) = a.emits {
             let mut arms = String::new();
             for (event, (variant, types)) in &m.emits {
                 let mut pat = String::new();
@@ -450,9 +480,15 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                 )
                 .unwrap();
             }
+            let result = match emission {
+                ruvue_compiler::rust::Emission::One => format!("vec![match {call}{{{arms}}}]"),
+                ruvue_compiler::rust::Emission::Many => {
+                    format!("({call}).into_iter().map(|event|match event{{{arms}}}).collect()")
+                }
+            };
             writeln!(
                 actions,
-                "({name:?},[{patterns}])=>{{{locals}Ok(vec![match {call}{{{arms}}}])}},"
+                "({name:?},[{patterns}])=>{{{locals}Ok({result})}},"
             )
             .unwrap();
         } else {
@@ -464,6 +500,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         }
     }
     include_str!("rust_behavior.inc")
+        .replace("/* @getters */", &getters)
         .replace("// @read", &read)
         .replace("// @write", &write)
         .replace("// @rows", &rows)

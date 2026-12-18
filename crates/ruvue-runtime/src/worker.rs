@@ -22,6 +22,8 @@ pub enum Policy {
 }
 #[derive(Debug)]
 struct Event {
+    origin: u64,
+    input_origin: u64,
     name: &'static str,
     args: Vec<Value>,
     inputs: Vec<(usize, u64, Value)>,
@@ -77,6 +79,7 @@ pub struct WorkerProfile {
     /// Counts reported by instrumented binding evaluation sites.
     pub evaluated: usize,
     pub reused: usize,
+    pub native: crate::native_view::NativeProfile,
 }
 impl WorkerProfile {
     fn record(&mut self, sample: Self) {
@@ -91,6 +94,7 @@ impl WorkerProfile {
         self.patch_bytes += sample.patch_bytes;
         self.evaluated += sample.evaluated;
         self.reused += sample.reused;
+        self.native += sample.native;
     }
 }
 
@@ -146,13 +150,13 @@ impl Trace {
 
 enum Message {
     Events(Request),
-    Reproject(&'static crate::view::Plan, &'static [Kind]),
+    Reproject(&'static crate::view::Plan, &'static [Kind], Receiver<bool>),
 }
 struct Request {
     events: Vec<Event>,
     trace: Option<Box<Trace>>,
 }
-type Response = Result<(Output, Option<Box<Trace>>)>;
+type Response = Result<(Output, Option<Box<Trace>>, u64)>;
 
 struct Executing<'a>(&'a AtomicBool);
 impl Drop for Executing<'_> {
@@ -163,7 +167,7 @@ impl Drop for Executing<'_> {
 
 /// A mount token can outlive a root, but cannot address its replacement.
 #[derive(Clone)]
-pub struct InstanceId(Arc<AtomicBool>);
+pub struct InstanceId(Arc<AtomicBool>, u64);
 impl InstanceId {
     pub fn is_closed(&self) -> bool {
         self.0.load(Ordering::Acquire)
@@ -195,6 +199,14 @@ impl Inputs {
 /// One behavior per root, created and dropped on its worker. Only projected
 /// values cross the boundary. Private state need not implement Send or Clone.
 pub trait Behavior {
+    /// Native projections publish a monotonic stamp. Zero retains VM batching.
+    fn publication(&self) -> u64 {
+        0
+    }
+    fn set_origin(&mut self, _origin: u64) {}
+    fn finish_reproject(&mut self, _commit: bool) -> Result<()> {
+        Ok(())
+    }
     fn reproject(&mut self, _plan: &'static crate::view::Plan) -> Result<Patch> {
         Err(Error::Unsupported("This behavior cannot replace its view"))
     }
@@ -209,6 +221,9 @@ pub trait Behavior {
     }
     fn end_profile(&mut self) -> Result<(usize, usize)> {
         Ok((0, 0))
+    }
+    fn native_profile(&mut self) -> crate::native_view::NativeProfile {
+        Default::default()
     }
 }
 
@@ -287,12 +302,16 @@ impl Mirror {
             t.start();
             s.begin_profile()?;
         }
-        for event in events {
+        for (index, event) in events.into_iter().enumerate() {
             if stop.load(Ordering::Acquire) {
                 return Err(Error::Closed);
             }
-            if !event.inputs.is_empty() {
+            // Later events in one native batch must see removals and reorders.
+            if (index > 0 && s.publication() != 0) || !event.inputs.is_empty() {
                 self.flush(s, trace.as_deref_mut())?;
+            }
+            if !event.inputs.is_empty() {
+                s.set_origin(event.input_origin);
                 for (i, _, v) in &event.inputs {
                     s.edit(*i, v)?;
                 }
@@ -303,6 +322,7 @@ impl Mirror {
                     self.changed[i] = false;
                 }
             }
+            s.set_origin(event.origin);
             if let Some(t) = trace.as_mut() {
                 let start = Instant::now();
                 t.executing.store(true, Ordering::Release);
@@ -317,14 +337,17 @@ impl Mirror {
         let output = self.output()?;
         if let Some(t) = trace.as_mut() {
             (t.stats.evaluated, t.stats.reused) = s.end_profile()?;
+            t.stats.native = s.native_profile();
             t.ready(&output);
         }
-        Ok((output, trace))
+        Ok((output, trace, s.publication()))
     }
 }
 
 /// UI-owned endpoint. Queue edits before the event that observed them.
 pub struct Worker {
+    publication: u64,
+    input_origin: u64,
     tx: SyncSender<Message>,
     rx: Receiver<Response>,
     executing: Option<Arc<AtomicBool>>,
@@ -384,11 +407,11 @@ impl Worker {
                     let (behavior, patch) = factory(Inputs {
                         values: mirror.values.clone(),
                         interrupt: handle,
-                        instance: InstanceId(cancelled.clone()),
+                        instance: InstanceId(cancelled.clone(), 1),
                     })?;
                     let mut root = Mounted(behavior);
                     mirror.accept(patch, true)?;
-                    if !send(Ok((mirror.output()?, None))) {
+                    if !send(Ok((mirror.output()?, None, root.0.publication()))) {
                         return Ok(());
                     }
                     while let Ok(batch) = requests.recv() {
@@ -397,7 +420,7 @@ impl Worker {
                         }
                         let batch = match batch {
                             Message::Events(batch) => batch,
-                            Message::Reproject(plan, types) => {
+                            Message::Reproject(plan, types, decision) => {
                                 let result = (|| {
                                     let patch = root.0.reproject(plan)?;
                                     let mut next = Mirror {
@@ -411,11 +434,25 @@ impl Worker {
                                     };
                                     next.accept(patch, true)?;
                                     let output = next.output()?;
-                                    mirror = next;
-                                    Ok((output, None))
+                                    Ok((output, next))
                                 })();
-                                if !send(result) {
-                                    break;
+                                match result {
+                                    Ok((output, next)) => {
+                                        if !send(Ok((output, None, root.0.publication()))) {
+                                            break;
+                                        }
+                                        let commit = decision.recv().unwrap_or(false);
+                                        root.0.finish_reproject(commit)?;
+                                        if commit {
+                                            mirror = next;
+                                        }
+                                    }
+                                    Err(e) => {
+                                        root.0.finish_reproject(false)?;
+                                        if !send(Err(e)) {
+                                            break;
+                                        }
+                                    }
                                 }
                                 continue;
                             }
@@ -437,6 +474,8 @@ impl Worker {
             })
             .map_err(|e| Error::Script(e.to_string()))?;
         Ok(Self {
+            publication: 1,
+            input_origin: 1,
             tx,
             rx,
             stop,
@@ -452,7 +491,7 @@ impl Worker {
         })
     }
     pub fn instance(&self) -> InstanceId {
-        InstanceId(self.stop.clone())
+        InstanceId(self.stop.clone(), self.publication)
     }
     /// Deliver delayed work only to the root that requested it.
     pub fn push_to(
@@ -465,7 +504,7 @@ impl Worker {
         if !Arc::ptr_eq(&target.0, &self.stop) {
             return Err(Error::Closed);
         }
-        self.push(name, args, policy)
+        self.enqueue(name, args, policy, target.1)
     }
     pub fn edit(&mut self, i: usize, v: Value) -> Result<()> {
         self.types.get(i).ok_or(Error::Closed)?.validate(&v)?;
@@ -480,10 +519,22 @@ impl Worker {
             return Err(Error::Busy);
         }
         self.bytes += n;
+        if self.inputs.is_empty() {
+            self.input_origin = self.publication;
+        }
         self.inputs.push((i, *revision, v));
         Ok(())
     }
     pub fn push(&mut self, name: &'static str, args: Vec<Value>, policy: Policy) -> Result<()> {
+        self.enqueue(name, args, policy, self.publication)
+    }
+    fn enqueue(
+        &mut self,
+        name: &'static str,
+        args: Vec<Value>,
+        policy: Policy,
+        origin: u64,
+    ) -> Result<()> {
         if self.stop.load(Ordering::Acquire) {
             return Err(Error::Closed);
         }
@@ -493,6 +544,7 @@ impl Worker {
             && let Some(last) = self.events.last_mut()
             && last.name == name
             && last.policy == policy
+            && last.origin == origin
         {
             if policy == Policy::Latest {
                 let bytes = self.bytes - last.args.iter().map(size).sum::<usize>() + cost;
@@ -512,6 +564,8 @@ impl Worker {
         }
         self.bytes += cost;
         self.events.push(Event {
+            origin,
+            input_origin: self.input_origin,
             name,
             args,
             inputs: std::mem::take(&mut self.inputs),
@@ -525,16 +579,31 @@ impl Worker {
         plan: &'static crate::view::Plan,
         types: &'static [Kind],
     ) -> Result<Output> {
+        self.try_reproject(plan, types, |_| Ok(()))
+    }
+    /// Validate the candidate on the UI thread before retiring any old instances.
+    pub fn try_reproject(
+        &mut self,
+        plan: &'static crate::view::Plan,
+        types: &'static [Kind],
+        validate: impl FnOnce(&Output) -> Result<()>,
+    ) -> Result<Output> {
         if self.busy || !self.events.is_empty() || !self.inputs.is_empty() {
             return Err(Error::Busy);
         }
+        let (ack, decision) = mpsc::sync_channel(1);
         self.tx
-            .try_send(Message::Reproject(plan, types))
+            .try_send(Message::Reproject(plan, types, decision))
             .map_err(|_| Error::Closed)?;
-        let (values, _) = self.rx.recv_timeout(Duration::from_secs(2)).map_err(|_| {
-            self.cancel();
-            Error::Closed
-        })??;
+        let (values, _, publication) =
+            self.rx.recv_timeout(Duration::from_secs(2)).map_err(|_| {
+                self.cancel();
+                Error::Closed
+            })??;
+        let checked = validate(&values);
+        ack.send(checked.is_ok()).map_err(|_| Error::Closed)?;
+        checked?;
+        self.publication = publication;
         self.types = types;
         self.revisions = vec![0; types.len()];
         Ok(values)
@@ -607,7 +676,8 @@ impl Worker {
     }
     fn finish(&mut self, r: Response) -> Reply {
         self.busy = false;
-        let (mut values, trace) = r?;
+        let (mut values, trace, publication) = r?;
+        self.publication = publication;
         if let Some(mut t) = trace {
             t.stats.delivery = t.stamp.elapsed();
             self.profile.record(t.stats);

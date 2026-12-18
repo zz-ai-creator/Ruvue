@@ -5,6 +5,7 @@ const _: () = assert!(ui::CONTRACT_VERSION == 1);
 type Row = BTreeMap<String, String>;
 #[derive(Default)]
 struct Model {
+    // @native_drafts
     // @surface_model
     fields: Row,
     lists: BTreeMap<String, Vec<Row>>,
@@ -487,6 +488,7 @@ fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) 
 }
 #[derive(Default)]
 struct SyncProfile {
+    corrections: usize,
     planning: std::time::Duration,
     style: std::time::Duration,
     planned: usize,
@@ -1199,6 +1201,7 @@ impl Live {
                 self.layout_keys.push(d.key.clone());
             }
             let mut prev = old.remove(&d.key);
+            // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
                 8 | (flags & (4 | 16 | 32 | 64 | 4096))
@@ -1615,6 +1618,7 @@ impl Live {
                 let name = d.label.as_deref().ok_or("Missing editor name")?;
                 if scene.editor(h).is_none_or(|e| e.text() != value) {
                     if t.multiline { scene.text_area(h, name, value) } else { scene.text_field(h, name, value) }.map_err(|e| format!("Editor: {e:?}"))?;
+                    // @native_control
                 } else if prev.as_ref().is_some_and(|p| p.label != d.label) {
                     // A name change must not reset selection, history or IME composition.
                     scene.control(h, name, Role::TextInput).map_err(|e| format!("Editor name: {e:?}"))?;

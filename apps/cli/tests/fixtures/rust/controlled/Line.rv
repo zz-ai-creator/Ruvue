@@ -1,0 +1,6 @@
+<template><input :aria-label="name" v-model="model_value"/></template>
+<script lang="rust">
+struct Props { name: String }
+struct Models { model_value: String }
+</script>
+<style scoped>input { height: 32px; width: 170px; }</style>

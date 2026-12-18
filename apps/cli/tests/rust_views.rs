@@ -258,6 +258,52 @@ fn nested_templates_validate_lexical_scopes_and_keys() {
 }
 
 #[test]
+fn explicit_rust_models_require_one_matching_update_route() {
+    let dir = Fixture::new();
+    for name in ["Field", "Line", "Stepper", "Flag"] {
+        let file = format!("{name}.rv");
+        fs::copy(
+            root()
+                .join("apps/cli/tests/fixtures/rust/controlled")
+                .join(&file),
+            dir.0.join(file),
+        )
+        .unwrap();
+    }
+    let app = include_str!("fixtures/rust/controlled/App.rv");
+    dir.emit(app, true);
+    for (before, after) in [
+        ("@update:modelValue=\"request\"", ""),
+        (":model-value=\"title\"", "v-model=\"title\""),
+        (
+            "@update:modelValue=\"request\"",
+            "@update:other=\"request\"",
+        ),
+        ("@update:checked=\"deny\"", "@update:checked=\"request\""),
+        (
+            "@update:modelValue=\"request\"",
+            "@update:modelValue=\"request\" @update:model-value=\"request\"",
+        ),
+    ] {
+        let rejected = dir.emit(&app.replacen(before, after, 1), false);
+        assert_eq!(rejected["diagnostics"][0]["code"], "RV9001");
+    }
+    let child = include_str!("fixtures/rust/controlled/Field.rv");
+    fs::write(
+        dir.0.join("Field.rv"),
+        child.replace("UpdateModelValue(String)", "UpdateModelValue(i32)"),
+    )
+    .unwrap();
+    let err = dir.emit(app, false);
+    assert!(
+        err["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("one matching model value")
+    );
+}
+
+#[test]
 fn native_template_capabilities_match_the_binding_contract() {
     let output = invoke(&root(), &["capabilities"], true);
     let view = &output["rustView"];
@@ -268,7 +314,7 @@ fn native_template_capabilities_match_the_binding_contract() {
         serde_json::json!(["String", "i32"])
     );
     assert_eq!(view["classBindings"]["scopedStringTokens"], true);
-    assert_eq!(view["limits"]["automaticUpdateEvents"], false);
+    assert_eq!(view["limits"]["automaticUpdateEvents"], true);
     assert_eq!(view["viewEdits"]["requiresRegisteredBehavior"], true);
     assert_eq!(view["viewEdits"]["rustCompilation"], false);
     assert_eq!(view["viewEdits"]["linking"], false);
@@ -402,6 +448,7 @@ fn native_task_scenarios() {
         ("apps/cli/tests/fixtures/rust/nested", 42),
         ("apps/cli/tests/fixtures/rust/complex", 26),
         ("apps/cli/tests/fixtures/rust/bindings", 48),
+        ("apps/cli/tests/fixtures/rust/controlled", 58),
     ] {
         let dir = root().join(folder);
         for (theme, scale) in [("light", "1"), ("light", "2"), ("dark", "1"), ("dark", "2")] {

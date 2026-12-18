@@ -120,6 +120,13 @@ try {
         [IO.File]::WriteAllText($source, $init.Replace('Count {{ state }}', 'Broken {{ state / 0 }}'))
         Wait-WatchMessage 'zero divisor'
         $null = Wait-WatchControl 'Count 1'
+        # The projection succeeds. Only native UI reference resolution can
+        # detect that these two independently bound IDs collide at state=1.
+        $bad = $init.Replace('<text>Count', '<text :id="''number'' + state">Count').Replace(
+            '<text>Double', '<text id="number1">Double')
+        [IO.File]::WriteAllText($source, $bad)
+        Wait-WatchMessage 'Invalid or duplicate id number1'
+        $null = Wait-WatchControl 'Count 1'
 
         $changed = $init.Replace('Count {{ state }}', 'Current {{ state }}').Replace(
             '<text>Double', '<text>Extra {{ state + 1 }}</text><text>Double')

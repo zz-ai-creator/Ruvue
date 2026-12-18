@@ -36,6 +36,29 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 - Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
 - Native component graphs currently accept local Rust and static siblings. The full Vue runtime, cross-package Rust components and TS/JS children of native components remain unsupported. Existing TS/JS apps continue to use QuickJS or V8. The default script language in `ruvue new` is unchanged.
 
+## Controlled models and editor history
+
+For a child with `struct Models { model_value: String }`, use `<Field v-model="title" />` for direct assignment. To let a parent action accept, transform or decline each request, bind the value and its update listener together.
+
+```vue
+<Field :model-value="title" @update:modelValue="request" @change="changed" />
+```
+
+A child with `<input v-model="model_value" />` sends an update automatically. To send an ordered sequence, use `<input :value="model_value" @input="edit" />` and return ordinary Rust values.
+
+```rust
+struct Models { model_value: String }
+enum Emit { UpdateModelValue(String), Change(String) }
+
+fn edit(value: String) -> Vec<Emit> {
+    vec![Emit::UpdateModelValue(value.clone()), Emit::Change(value)]
+}
+```
+
+Even if the parent declines the update, `changed` receives the requested value. Choose one write route per model. A named field such as `checked: bool` supports `v-model:checked` or `:checked` with `@update:checked`. An update takes one matching `String`, `bool` or `i32`.
+
+The running editor preserves normal history when confirmed. Corrections map the selection to grapheme boundaries. Rejection restores the selection and both history stacks from before the local batch. A different external value starts a fresh history when there is no pending edit. IME preedit stays local. See the [working fixture](../apps/cli/tests/fixtures/rust/controlled/App.rv).
+
 ## Rust component roots
 
 The [binding fixture](../apps/cli/tests/fixtures/rust/bindings/App.rv) uses Rust for both parent and child scripts. It includes these bindings.
@@ -90,6 +113,8 @@ Re-run the command after changing Rust implementations, signatures or imports. C
 The development host retains static tables of installed views. Restart after 256 updates or 128 MiB of cumulative input, whichever comes first. This limit counts input bytes. Parsed data also occupies memory.
 
 ## Verify
+
+- `python tools/check-rust-updates.py <CLI>` checks insertion, undo, redo, corrections and list costs. `cargo test -p ruvue-runtime --test native_transactions` checks event batches, delayed writes and rejected view changes.
 
 - `ruvue test apps/cli/tests/fixtures/rust/nested/App.rv --scenario apps/cli/tests/fixtures/rust/nested/test.json --engine native --json` checks sibling key isolation, reordering, events, slots, editing and clearing.
 - `ruvue test apps/cli/tests/fixtures/rust/bindings/App.rv --scenario apps/cli/tests/fixtures/rust/bindings/test.json --engine native --json` checks root attributes, dynamic classes and radio options. Confirm `requiresVm` is `false`.

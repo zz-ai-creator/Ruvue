@@ -80,6 +80,7 @@ impl Bridge {
         })
     }
     fn publish(&mut self, patch: Vec<(usize, u64, Value)>) -> ScriptResult<bool> {
+        // @native_ack
         if self.mounted && patch.is_empty() {
             return Ok(false);
         }
@@ -89,13 +90,19 @@ impl Bridge {
         }
         self.session.publish(&self.slots, patch)?;
         let slots = self.slots.borrow();
+        Self::project(&mut self.model,&mut self.timers,&slots,changed)?;
+        // @surface_publish
+        self.mounted = true;
+        Ok(true)
+    }
+    fn project(model:&mut Model,timers:&mut BTreeMap<usize,(u64,bool)>,slots:&Slots,changed:BTreeSet<usize>)->ScriptResult<()> {
         for i in changed {
             let name = SLOTS[i];
             let value = &slots.values[i];
             if let Some(bit) = FLAGS.iter().position(|s| *s == i) {
-                self.model.switches &= !(1 << bit);
+                model.switches &= !(1 << bit);
                 if *value == Value::Bool(true) {
-                    self.model.switches |= 1 << bit;
+                    model.switches |= 1 << bit;
                 }
             }
             let raw = match value {
@@ -105,7 +112,7 @@ impl Bridge {
                 _ => return Err(ScriptError::Type(format!("Invalid value for {name}"))),
             };
             if name == "__rvTimers" {
-                self.timers = serde_json::from_str::<Vec<(usize, u64, bool)>>(&raw)
+                *timers = serde_json::from_str::<Vec<(usize, u64, bool)>>(&raw)
                     .map_err(|e| ScriptError::Type(e.to_string()))?
                     .into_iter()
                     .map(|(id, ms, repeat)| (id, (ms, repeat)))
@@ -135,14 +142,12 @@ impl Bridge {
                     list.push(item);
                 }
                 // @nested_lists
-                self.model.lists.insert(name.into(), list);
+                model.lists.insert(name.into(), list);
             } else {
-                self.model.fields.insert(name.into(), raw);
+                model.fields.insert(name.into(), raw);
             }
         }
-        // @surface_publish
-        self.mounted = true;
-        Ok(true)
+        Ok(())
     }
     fn tick(&mut self, i: usize) -> ScriptResult<()> {
         self.session.worker.push(
@@ -385,9 +390,11 @@ impl Bridge {
                 continue;
             };
             let text = editor.text();
+            // @native_input
             if node.text.as_deref() == Some(text) {
                 continue;
             }
+            // @native_draft
             if let Some(event) = live.specs[key.0].editor_input {
                 inputs.push(vec![Value::String(event.into()),Value::String(key.1.clone()),
                     Value::String(node.generation.clone().unwrap_or_default()),Value::String(text.into())]);

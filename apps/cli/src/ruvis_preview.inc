@@ -123,7 +123,7 @@ impl Preview {
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.;
         let mut data = json!({
             "bridgeMs":ms(t.bridge),"syncMs":ms(t.sync),"renderMs":ms(t.render),
-            "planMs":ms(l.planning),"styleMs":ms(l.style),"planned":l.planned,"styled":l.styled,
+            "planMs":ms(l.planning),"styleMs":ms(l.style),"planned":l.planned,"styled":l.styled,"editorCorrections":l.corrections,
             "layoutMs":ms(t.layout),"paintMs":ms(t.paint),"textLayoutMs":ms(t.text_layout),
             "textPaintMs":ms(t.text_paint),"measurements":t.measurements,"rasterized":t.rasterized,
             "painted":t.painted,"regions":t.regions,"flushes":t.flushes,"syncs":t.syncs
@@ -135,7 +135,7 @@ impl Preview {
                 "queueMs":ms(w.queue),"executionMs":ms(w.execution),"transferMs":ms(w.transfer),
                 "deliveryMs":ms(w.delivery),"events":w.events,"batches":w.batches,
                 "patchEntries":w.patch_entries,"patchBytes":w.patch_bytes,"inputBytes":w.input_bytes,
-                "evaluated":w.evaluated,"reused":w.reused
+                "evaluated":w.evaluated,"reused":w.reused,"native":w.native
             });
         }
         data

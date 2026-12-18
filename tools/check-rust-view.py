@@ -173,6 +173,26 @@ fn doubled(n: &State) -> i32 { n * 2 }
             assert row["steps"] == len(json.loads(steps.read_text())), row
             assert row["host"] == first["host"] and row["cached"], row
             assert not row["units"] and not row["rebuilt"], row
+        controlled = work / "controlled"
+        shutil.copytree(ROOT / "apps/cli/tests/fixtures/rust/controlled", controlled)
+        parent = controlled / "App.rv"
+        steps = controlled / "test.json"
+        child = controlled / "Field.rv"
+        test = [cli, "test", parent, "--scenario", steps, "--engine", "native", "--json"]
+        host = invoke("controlled warm", test)
+        assert host["steps"] == 58
+        for change, path, old, new in [
+            ("model listener", parent, '@update:modelValue="request"', '@update:model-value="request($event)"'),
+            ("nested model", parent, ':model-value="entry.value"', ':model-value="entry.value + \'\'"'),
+            ("controlled child CSS", child, 'gap: 4px', 'gap: 7px'),
+            ("direct model", parent, 'v-model:count="count"', 'v-model:count="count" key="new-stepper"'),
+        ]:
+            source = path.read_text(encoding="utf-8")
+            assert source.count(old) == 1
+            path.write_text(source.replace(old,new),encoding="utf-8")
+            row = invoke(change, test)
+            assert row["host"] == host["host"] and row["cached"] and row["steps"] == 58, row
+            assert not row["units"] and not row["rebuilt"], row
         # Component bindings must remain data even when the edited template
         # introduces a new class candidate, expression or native listener.
         bindings = work / "bindings"

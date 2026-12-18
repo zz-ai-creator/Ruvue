@@ -9,7 +9,28 @@ use syn::Type as SynType;
 pub struct Action {
     pub args: Vec<Type>,
     pub code: String,
-    pub emits: bool,
+    pub emits: Option<Emission>,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum Emission {
+    One,
+    Many,
+}
+impl Emission {
+    fn parse(ty: &SynType) -> Option<Self> {
+        let SynType::Path(path) = ty else { return None };
+        if path.path.is_ident("Emit") {
+            return Some(Self::One);
+        }
+        let vec = path.path.segments.last().filter(|s| s.ident == "Vec")?;
+        let syn::PathArguments::AngleBracketed(args) = &vec.arguments else {
+            return None;
+        };
+        let syn::GenericArgument::Type(SynType::Path(item)) = args.args.first()? else {
+            return None;
+        };
+        (args.args.len() == 1 && item.path.is_ident("Emit")).then_some(Self::Many)
+    }
 }
 #[derive(Clone, Debug)]
 pub struct Column {
@@ -44,6 +65,7 @@ pub struct Module {
     pub offset: usize,
     pub init: bool,
     pub reads: BTreeMap<String, (Type, String)>,
+    pub getters: BTreeSet<String>,
     pub actions: BTreeMap<String, Action>,
     pub writes: BTreeSet<String>,
     pub lists: BTreeMap<String, Vec<Column>>,
@@ -150,9 +172,11 @@ impl Module {
             module: 0,
             parent: 0,
             identity: "root".into(),
+            keyed: true,
             props: vec![],
             listeners: Default::default(),
             models: Default::default(),
+            model_events: Default::default(),
             depth: 0,
         });
         let records: BTreeMap<_, _> = file
@@ -339,11 +363,15 @@ impl Module {
         let code = format!("{prefix}{name}({})", params.join(","));
         match &s.output {
             ReturnType::Type(_, ty) if args.is_empty() && !mutable && scalar(ty).is_some() => {
+                self.getters.insert(name.clone());
                 self.read(name, scalar(ty).unwrap(), code)?;
             }
             out => {
-                let emits = matches!(out,ReturnType::Type(_,ty) if matches!(&**ty,SynType::Path(p) if p.path.is_ident("Emit")));
-                if !emits
+                let emits = match out {
+                    ReturnType::Type(_, ty) => Emission::parse(ty),
+                    _ => None,
+                };
+                if emits.is_none()
                     && !matches!(out, ReturnType::Default)
                     && !matches!(out,ReturnType::Type(_,ty) if matches!(&**ty,SynType::Tuple(t) if t.elems.is_empty()))
                 {

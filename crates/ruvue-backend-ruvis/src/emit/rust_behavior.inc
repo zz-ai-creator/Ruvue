@@ -9,6 +9,7 @@ impl Parameters {
 }
 struct Instance(/* @state */,Parameters);
 impl Component for Instance {
+    fn is_getter(&self,index:usize)->bool { [/* @getters */].contains(&index) }
     fn update(&mut self,props:&[Scalar])->Result<()>{
         self.1=Parameters::from_values(props)?;
         Ok(())

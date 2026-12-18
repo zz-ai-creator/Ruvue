@@ -1,0 +1,18 @@
+<template>
+  <div class="fields">
+    <input :value="model_value" @input="edit" aria-label="Title"/>
+    <textarea v-model="model_value" aria-label="Notes"/>
+  </div>
+</template>
+<script lang="rust">
+struct Models { model_value: String }
+enum Emit { UpdateModelValue(String), Change(String) }
+fn edit(value: String) -> Vec<Emit> {
+    vec![Emit::UpdateModelValue(value.clone()), Emit::Change(value)]
+}
+</script>
+<style scoped>
+.fields { display: flex; flex-direction: column; gap: 4px; }
+input { height: 32px; }
+textarea { height: 64px; }
+</style>

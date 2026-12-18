@@ -428,14 +428,20 @@ impl Module {
             .plan
             .sites
             .iter()
-            .filter(|s| s.parent == parent && s.module == module)
+            .filter(|s| {
+                s.parent == parent
+                    && s.module == module
+                    && !s.keyed
+                    && s.depth == self.scope.rows.len()
+            })
             .count();
         let identity = format!(
-            "{}/{}:{}",
+            "{}/{}:{}:{}",
             self.plan.sites[parent].identity,
             module,
+            self.scope.rows.len(),
             n.attribute("key")
-                .map_or_else(|| occurrence.to_string(), |v| format!("key={v}"))
+                .map_or_else(|| occurrence.to_string(), |v| format!("key{}={v}", v.len()))
         );
         if self.plan.sites.iter().any(|s| s.identity == identity) {
             return Err(Error::new(n.byte, "Duplicate component key"));
@@ -444,8 +450,10 @@ impl Module {
             module,
             parent,
             identity,
+            keyed: n.attribute("key").is_some(),
             props: vec![],
             models: Default::default(),
+            model_events: Default::default(),
             listeners: Default::default(),
             depth: self.scope.rows.len(),
         };
@@ -462,20 +470,31 @@ impl Module {
                 ));
             }
             if a.role == Role::Event {
-                if a.name.starts_with("update:") {
-                    return Err(Error::new(
-                        a.byte,
-                        "Rust Models do not emit automatic @update events. Use v-model or declare an explicit Emit event",
+                if let Some(model) = a.name.strip_prefix("update:") {
+                    let key = kebab(model).replace('-', "_");
+                    if !child.models.contains(&key) {
+                        return Err(Error::new(
+                            a.byte,
+                            "An automatic @update event requires a matching Models field",
+                        ));
+                    }
+                    handlers.push((
+                        a,
+                        format!("update-{}", key.replace('_', "-")),
+                        vec![child.props[&key]],
                     ));
+                    continue;
                 }
                 let (_, args) = child
                     .emits
                     .get(&a.name)
                     .ok_or_else(|| Error::new(a.byte, format!("Unknown event {}", a.name)))?;
-                handlers.push((a, args.clone()));
+                handlers.push((a, a.name.clone(), args.clone()));
                 continue;
             }
-            let key = if a.role == Role::Model && a.name.is_empty() {
+            let key = if (a.role == Role::Model && a.name.is_empty())
+                || (a.name == "modelValue" && child.models.contains("model_value"))
+            {
                 "model_value".to_string()
             } else {
                 a.name.replace('-', "_")
@@ -491,9 +510,7 @@ impl Module {
                     site.models.insert(field, target);
                     self.parse_expr(&a.value, a.byte)?
                 }
-                Role::Binding if !child.models.contains(&key) => {
-                    self.parse_expr(&a.value, a.byte)?
-                }
+                Role::Binding => self.parse_expr(&a.value, a.byte)?,
                 Role::Literal if !child.models.contains(&key) => Expr::Const(match ty {
                     Type::String => Scalar::String(a.value.clone()),
                     Type::Bool if a.value.is_empty() => Scalar::Bool(true),
@@ -527,11 +544,37 @@ impl Module {
                     .ok_or_else(|| Error::new(n.byte, format!("Missing prop {k}")))?,
             );
         }
-        for (a, args) in handlers {
-            site.listeners.insert(
-                a.name.clone(),
-                self.handler(setup, &a.value, &args, a.byte)?,
-            );
+        for key in &child.models {
+            let field = child.reads.keys().position(|k| k == key).unwrap();
+            let event = format!("update-{}", key.replace('_', "-"));
+            if let Some((_, args)) = child.emits.get(&event)
+                && args.as_slice() != [child.props[key]]
+            {
+                return Err(Error::new(
+                    n.byte,
+                    format!("{event} must carry one matching model value"),
+                ));
+            }
+            let listener = handlers.iter().any(|(_, name, _)| name == &event);
+            if listener == site.models.contains_key(&field) {
+                return Err(Error::new(
+                    n.byte,
+                    format!(
+                        "Use v-model or a bound value with @update:{} for Models",
+                        key.replace('_', "-")
+                    ),
+                ));
+            }
+            site.model_events.insert(event, field);
+        }
+        for (a, name, args) in handlers {
+            if site
+                .listeners
+                .insert(name, self.handler(setup, &a.value, &args, a.byte)?)
+                .is_some()
+            {
+                return Err(Error::new(a.byte, "Duplicate Rust component listener"));
+            }
         }
         let id = self.plan.sites.len();
         self.plan.sites.push(site);
