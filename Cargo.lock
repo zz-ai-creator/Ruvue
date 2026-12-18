@@ -3295,6 +3295,7 @@ dependencies = [
  "ruvue-quickjs",
  "ruvue-runtime",
  "ruvue-v8",
+ "serde",
  "serde_json",
 ]
 
@@ -3350,6 +3351,7 @@ dependencies = [
  "quote",
  "roxmltree",
  "ruvue-parser",
+ "ruvue-view",
  "serde",
  "sha2",
  "syn 2.0.119",
@@ -3372,6 +3374,7 @@ name = "ruvue-runtime"
 version = "0.1.1-dev.1"
 dependencies = [
  "reqwest",
+ "ruvue-view",
  "serde",
  "serde_json",
  "tokio",
@@ -3383,6 +3386,13 @@ version = "0.1.1-dev.1"
 dependencies = [
  "ruvue-runtime",
  "v8",
+]
+
+[[package]]
+name = "ruvue-view"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

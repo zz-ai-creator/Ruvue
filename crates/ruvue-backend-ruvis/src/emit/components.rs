@@ -275,6 +275,7 @@ impl Context {
 pub(super) struct Graph {
     resolver: Resolver,
     pub contracts: BTreeMap<PathBuf, ruvue_compiler::ComponentApi>,
+    pub script_chain: Vec<PathBuf>,
     stack: Vec<PathBuf>,
     pub sources: BTreeSet<PathBuf>,
     pub native: ruvue_compiler::native::Imports,
@@ -852,6 +853,21 @@ impl Graph {
             self.modules.insert(file.clone(), module.clone());
             module
         };
+        if child.rust.is_some() {
+            let chain = self
+                .stack
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>()
+                .join(" -> ");
+            return Err(parent.err(
+                at,
+                format!("Rust child components require a mixed behavior host: {chain}"),
+            ));
+        }
+        if self.stack.len() > self.script_chain.len() && !child.setup.code.trim().is_empty() {
+            self.script_chain.clone_from(&self.stack);
+        }
         self.sources.extend(child.setup.files.iter().cloned());
         self.native.extend(child.setup.native.iter().cloned());
         self.contracts

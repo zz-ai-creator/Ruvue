@@ -1,0 +1,40 @@
+<template>
+  <window title="Counter" width="320px" height="340px">
+    <div class="stack">
+      <text v-if="count === 0">Ready</text>
+      <text v-else-if="count === 1">First</text>
+      <text v-else>More</text>
+      <text :class="{ on: count > 0 }" :style="{ color: count > 0 ? '#003366' : '#111111' }">{{ count }} × 2 = {{ count * 2 }}</text>
+      <text v-show="count > 0 && count % 2 === 0">Even</text>
+      <text v-if="has_focus">Focused</text>
+      <text v-if="count > 0">Ratio {{ 10 / count }}</text>
+      <button @focus="focused" @click="increment()">Increment</button>
+      <button :disabled="count === 0" @click="reset">Reset</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    count: i32,
+    has_focus: bool,
+}
+
+impl State {
+    fn focused(&mut self) {
+        self.has_focus = true;
+    }
+
+    fn increment(&mut self) {
+        self.count = self.count.saturating_add(1);
+    }
+
+    fn reset(&mut self) {
+        self.count = 0;
+    }
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.on { font-weight: 600; }
+</style>

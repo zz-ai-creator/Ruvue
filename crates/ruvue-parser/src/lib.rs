@@ -80,6 +80,68 @@ fn split_template(body: &str) -> Option<(&str, &str)> {
     None
 }
 
+// A closing tag inside a Rust comment, string, raw string or character
+// literal is part of the module. Leave all other syntax to syn and rustc.
+fn rust_block(src: &str) -> Option<(&str, &str)> {
+    let b = src.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        let rest = &b[i..];
+        if rest.starts_with(b"</script>") {
+            return Some((&src[..i], &src[i + 9..]));
+        }
+        if rest.starts_with(b"//") {
+            i += rest.iter().position(|&c| c == b'\n')?;
+        } else if rest.starts_with(b"/*") {
+            i += 2;
+            let mut n = 1;
+            while n > 0 {
+                if b.get(i..)?.starts_with(b"/*") {
+                    n += 1;
+                    i += 2;
+                } else if b[i..].starts_with(b"*/") {
+                    n -= 1;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+        } else if b[i] == b'r' {
+            i += 1;
+            let hashes = b[i..].iter().take_while(|&&c| c == b'#').count();
+            if b.get(i + hashes) == Some(&b'"') {
+                i += hashes + 1;
+                loop {
+                    i += b[i..].iter().position(|&c| c == b'"')? + 1;
+                    if b.get(i..i + hashes)?.iter().all(|&c| c == b'#') {
+                        i += hashes;
+                        break;
+                    }
+                }
+            }
+        } else if b[i] == b'"' {
+            i += 1;
+            loop {
+                match b.get(i)? {
+                    b'\\' => i += 2,
+                    b'"' => {
+                        i += 1;
+                        break;
+                    }
+                    _ => i += 1,
+                }
+            }
+        } else if b[i] == b'\'' && b.get(i + 2) == Some(&b'\'') {
+            i += 3;
+        } else if rest.starts_with(b"'\\") && b.get(i + 3) == Some(&b'\'') {
+            i += 4;
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
 /// Split a component into its outer blocks without allocating.
 pub fn parse(source: &str) -> Result<Component<'_>, Error> {
     let mut rest = source;
@@ -132,6 +194,9 @@ pub fn parse(source: &str) -> Result<Component<'_>, Error> {
         let body = &tag[end + 1..];
         let (body, tail) = if close == "</template>" {
             split_template(body)
+        } else if close == "</script>" && attributes.contains("rust") && attributes.contains("lang")
+        {
+            rust_block(body)
         } else {
             body.split_once(close)
         }
@@ -180,4 +245,15 @@ fn nested_templates_keep_borrowed_ranges() {
     let source = format!("<template>{body}</template><style scoped></style>");
     assert_eq!(parse(&source).unwrap().template.body, body);
     assert!(parse("<template><template #icon></template>").is_err());
+}
+
+#[test]
+fn rust_preserves_delimiters() {
+    let src = r###"<script lang="rust">
+// </script>
+/* nested /* </script> */ works */
+const S: &str = r##"literal " </script>"##;
+fn s<'a>(x:&'a str)->&'a str {let _='"';let _="</script>";x}
+</script><template><div/></template>"###;
+    assert!(parse(src).unwrap().script.unwrap().body.ends_with("x}\n"));
 }

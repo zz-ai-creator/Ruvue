@@ -1,5 +1,5 @@
 use ruvue_runtime::{
-    Error as ScriptError, HostSession, Kind, Policy, Result as ScriptResult, ScriptEngine, UiHost,
+    Error as ScriptError, HostSession, Kind, Policy, Result as ScriptResult, UiHost,
     Value, Worker,
 };
 use std::{
@@ -9,16 +9,7 @@ use std::{
     time::Duration,
 };
 
-fn engine() -> ScriptResult<Box<dyn ScriptEngine>> {
-    #[cfg(feature = "v8")]
-    {
-        Ok(Box::new(ruvue_v8::V8::new()?))
-    }
-    #[cfg(not(feature = "v8"))]
-    {
-        Ok(Box::new(ruvue_quickjs::QuickJs::new()?))
-    }
-}
+// @engine
 struct Slots {
     values: Vec<Value>,
     dirty: BTreeSet<usize>,
@@ -60,14 +51,7 @@ struct Bridge {
     deadline: std::time::Instant,
 }
 impl Bridge {
-    fn start(script: &'static str, wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {
-        Self::with_engine(engine, script, wake)
-    }
-    fn with_engine(
-        factory: impl FnOnce() -> ScriptResult<Box<dyn ScriptEngine>> + Send + 'static,
-        script: &'static str,
-        wake: impl Fn() + Send + 'static,
-    ) -> ScriptResult<Self> {
+// @start
         let values = KINDS
             .iter()
             .map(|kind| match kind {
@@ -82,8 +66,7 @@ impl Bridge {
         });
         let native=ruvue_runtime::NativeHub::new(wake);
         let notifier=native.port();
-        let _bindings=native.port();
-        let worker = Worker::spawn(/*ruvue-native-factory*/factory, script, KINDS, Host.snapshot(&slots)?, move || notifier.notify())?;
+// @mount
         Ok(Self {
             native,
             session: HostSession { worker, host: Host },
@@ -330,9 +313,7 @@ impl Bridge {
                 }
             }
             self.session.observe(&self.slots)?;
-            self.session
-                .worker
-                .push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;
+        // @refresh
             Ok(true)
         }
     }
@@ -467,9 +448,7 @@ impl Bridge {
                 .worker
                 .push(handler(event), args, Policy::Ordered)?;
         }
-        self.session
-            .worker
-            .push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;
+        // @refresh
         Ok(true)
     }
     fn native_message(&mut self, wait:Option<Duration>)->ScriptResult<bool>{

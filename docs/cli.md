@@ -2,6 +2,8 @@
 
 English · [Chinese (Simplified)](cli.zh-CN.md)
 
+[M20 Behavior API](m20.md) · [M21 Rust scripts and Vue templates](m21.md) · [Architecture review](m21-review.md)
+
 Use `ruvue new desk --git URL` to source the runtime and build library from a single Git repository without local paths. Commit Cargo.lock to pin the revision.
 
 Configure a [Cargo source package](m11.md). Inspect the program with `ruvue ir FILE --json`.

@@ -2,7 +2,7 @@
 
 [English](rust-first.md) · 简体中文 · [当前设计](design.zh-CN.md) · [现行语言规范](language.zh-CN.md)
 
-**状态为设计草案，尚未实施。** 基线为 Ruvue `96e3f34`、Ruvis `9556ea4`。下文的 Rust 脚本、组件约定、内部接口和 M20–M26 均为提案。本文不改变现有项目的语法、默认引擎或兼容承诺。
+**M20 和 M21 已实现并暂停复审。** 基线为 Ruvue `96e3f34`、Ruvis `9556ea4`。已实现的范围以 [M20](m20.zh-CN.md)、[M21](m21.zh-CN.md) 和[架构复审](m21-review.zh-CN.md)为准。其余语法和 M22–M26 仍为提案，现有默认引擎保持不变。
 
 ## 1. 决策与边界
 

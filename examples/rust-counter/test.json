@@ -1,0 +1,10 @@
+[
+  {"assertVisible":"Count 0"},
+  {"assertVisible":"Double 0"},
+  {"click":"Increment"},
+  {"assertVisible":"Count 1"},
+  {"assertVisible":"Double 2"},
+  {"key":"Space"},
+  {"assertVisible":"Count 2"},
+  {"assertVisible":"Double 4"}
+]

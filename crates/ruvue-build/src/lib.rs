@@ -61,6 +61,9 @@ pub fn compile() -> Result<()> {
     )?;
     let program = ruvue_backend_ruvis::compile_project(&entry, false, project.resolver())
         .map_err(|e| e.to_string())?;
+    if program.behavior.is_some() {
+        return Err("Rust scripts use ruvue prepare and ruvue::prepared!() at crate root instead of a build script".into());
+    }
     for file in program.sources.iter().chain(project.inputs().iter()) {
         watch(file)?;
     }
@@ -103,4 +106,35 @@ pub fn compile() -> Result<()> {
     );
     output("ruvue.rs", module.as_bytes())?;
     Ok(())
+}
+
+/// Generate the Rust module and independent view document before Cargo starts.
+pub fn prepare(
+    root: &Path,
+    entry: &Path,
+    program: &ruvue_backend_ruvis::Program,
+    renderer: &str,
+) -> Result<PathBuf> {
+    let module = program
+        .behavior
+        .as_ref()
+        .ok_or("prepare requires <script lang=\"rust\">")?;
+    let view = serde_json::to_vec(&program.development_ir("native", renderer, "desktop")?)?;
+    if view.len() > 128 << 20 {
+        return Err("Rust view exceeds 128 MiB".into());
+    }
+    let host = program.prepared_host(renderer, &desktop(true, None));
+    let body = format!(
+        "{}#[allow(dead_code,unused_imports,clippy::all)]\nmod ruvue_ui {{\nuse ::ruvue::*;\n{host}\npub(super) fn run() {{ main() }}\n}}\npub fn run() {{ruvue_ui::run()}}\n",
+        module.marker(entry)
+    );
+    let dest = root.join("target/ruvue");
+    fs::create_dir_all(&dest)?;
+    for (name, bytes) in [("app.rs", body.as_bytes()), ("app.rvui", &view)] {
+        let path = dest.join(name);
+        if fs::read(&path).as_deref().ok() != Some(bytes) {
+            fs::write(path, bytes)?;
+        }
+    }
+    Ok(dest.join("app.rs"))
 }

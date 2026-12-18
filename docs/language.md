@@ -2,7 +2,9 @@
 
 English · [简体中文](language.zh-CN.md) · [Element semantics](m15.md)
 
-Import .ruvue or .vue components using the [shared resolver for libraries, components, scripts and styles](m16.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs the script. This example defines an editor for a parent to import.
+[M20 Behavior API](m20.md) · [M21 Rust scripts and Vue templates](m21.md) · [Architecture review](m21-review.md)
+
+Import .ruvue or .vue components using the [shared resolver for libraries, components, scripts and styles](m16.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs TS/JS scripts. This example defines an editor for a parent to import.
 
 ```vue
 <script setup lang="ts">

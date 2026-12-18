@@ -1,0 +1,23 @@
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <div class="stack">
+      <text>Count {{ state }}</text>
+      <text>Double {{ doubled }}</text>
+      <button @click="increment">Increment</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+type State = i32;
+
+fn increment(n: &mut State) {
+    *n = n.saturating_add(1);
+}
+
+fn doubled(n: &State) -> i32 {
+    n.saturating_mul(2)
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+</style>

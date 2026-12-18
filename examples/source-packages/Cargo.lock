@@ -2645,6 +2645,7 @@ dependencies = [
  "ruvis",
  "ruvue-quickjs",
  "ruvue-runtime",
+ "serde",
  "serde_json",
 ]
 
@@ -2686,6 +2687,7 @@ dependencies = [
  "quote",
  "roxmltree",
  "ruvue-parser",
+ "ruvue-view",
  "serde",
  "sha2",
  "syn 2.0.119",
@@ -2707,8 +2709,16 @@ dependencies = [
 name = "ruvue-runtime"
 version = "0.1.1-dev.1"
 dependencies = [
+ "ruvue-view",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "ruvue-view"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

@@ -568,6 +568,7 @@ dependencies = [
 name = "ruvue-runtime"
 version = "0.1.1-dev.1"
 dependencies = [
+ "ruvue-view",
  "serde",
  "serde_json",
 ]
@@ -579,6 +580,13 @@ dependencies = [
  "ruvue-quickjs",
  "ruvue-runtime",
  "v8",
+]
+
+[[package]]
+name = "ruvue-view"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

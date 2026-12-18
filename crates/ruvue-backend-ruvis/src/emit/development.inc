@@ -22,7 +22,7 @@ struct Document {
     nodes: Data,
     styles: Data,
     #[cfg(feature = "script")]
-    script: &'static str,
+    // @behavior_field
     #[cfg(feature = "script")]
     slots: &'static [&'static str],
     #[cfg(feature = "script")]
@@ -44,7 +44,7 @@ fn handler(name: &str) -> &'static str {
 }
 fn install() -> Result<(), String> {
     use std::io::Read;
-    let value: Wire = serde_json::from_reader(std::io::stdin().lock().take(128 << 20))
+    let value: Wire = serde_json::from_reader(/* @document_reader */)
         .map_err(|e| format!("Development IR: {e}"))?;
     let data: Data = Box::leak(Box::new(value));
     if data["version"] != HOST.0
@@ -52,7 +52,7 @@ fn install() -> Result<(), String> {
         || data["engine"] != HOST.1
         || data["renderer"] != HOST.2
         || data["mode"] != HOST.3
-        || data["script"].is_string() != cfg!(feature = "script")
+        || /* @behavior_check */
     {
         return Err("Incompatible development IR version, engine, renderer or mode".into());
     }
@@ -79,7 +79,7 @@ fn install() -> Result<(), String> {
                 .chain(items(&b["keys"]).map(|k| &k["handler"]))
             {
                 if let Some(s) = event.as_str() {
-                    handlers.insert(s, format!("__rvEvent_{s}"));
+                    handlers.insert(s, /* @event_name */);
                 }
             }
         }
@@ -95,7 +95,7 @@ fn install() -> Result<(), String> {
         motion_media: read_wire(&data["motionMedia"]),
         breakpoints: table(items(&data["breakpoints"]).map(read_wire)),
         #[cfg(feature = "script")]
-        script: read_wire(&data["script"]),
+        // @behavior_init
         #[cfg(feature = "script")]
         slots: table(items(&bridge["slots"]).map(read_wire)),
         #[cfg(feature = "script")]
@@ -113,6 +113,7 @@ fn install() -> Result<(), String> {
         #[cfg(feature = "script")]
         handlers,
     };
+    // @validate_plan
     DOCUMENT
         .set(doc)
         .map_err(|_| "Document already loaded".to_string())
@@ -122,17 +123,7 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(2)
     }
-    #[cfg(feature = "script")]
-    {
-        #[cfg(feature = "v8")]
-        let result = ruvue_v8::check(document().script);
-        #[cfg(not(feature = "v8"))]
-        let result = ruvue_quickjs::check(document().script);
-        if let Err(e) = result {
-            eprintln!("Script: {e}");
-            std::process::exit(1);
-        }
-    }
+// @check_engine
     run_document()
 }
 

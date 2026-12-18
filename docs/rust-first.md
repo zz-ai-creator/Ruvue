@@ -2,7 +2,7 @@
 
 English · [简体中文](rust-first.zh-CN.md) · [Current design](design.md) · [Current language](language.md)
 
-**Design proposal, pending implementation.** The baseline is Ruvue `96e3f34` with Ruvis `9556ea4`. Rust scripts, conventions, internal interfaces and M20–M26 below are proposals. This document leaves current syntax, engine defaults and compatibility commitments in place.
+**M20 and M21 implemented, paused for review.** Baseline Ruvue `96e3f34` with Ruvis `9556ea4`. See [M20](m20.md), [M21](m21.md) and the [architecture review](m21-review.md) for the implemented scope. Other syntax and M22–M26 remain proposals. Existing engine defaults stay in place.
 
 ## 1. Decision and scope
 

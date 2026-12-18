@@ -125,7 +125,7 @@ pub fn expand(src: &str) -> Expanded {
                     .count();
                 let key = &src[i..end];
                 if !src[end..].trim_start().starts_with('=')
-                    && (!key.starts_with("v-") || key.starts_with("v-slot:"))
+                    && (!key.starts_with("v-") || key.starts_with("v-slot:") || key == "v-else")
                 {
                     result.xml.push_str(&src[start..end]);
                     result.insert("=\"\"");

@@ -1,6 +1,6 @@
 # Ruvue guide for coding agents
 
-Build the UI in `.ruvue`, script behavior in JS or erasable TypeScript, and styling in CSS Lite. Ruvue compiles the UI into Rust for Ruvis. User scripts run on a worker in QuickJS or V8. Use a small Rust adapter only for native functionality. Cargo owns dependencies, package identities and linking.
+Build the UI in `.ruvue` with CSS Lite. Preserve the project’s script language. For `<script lang="rust">` follow [M21](docs/m21.md) and the `rustView` subset of `ruvue capabilities --json`. Use named Rust actions and getters. Keep the view document separate from compiled behavior. Run `ruvue prepare` before Cargo for projects using `ruvue::prepared!()`. JS and erasable TypeScript run on a worker in QuickJS or V8 and can use a native adapter. Cargo owns dependencies, package identities and linking.
 
 ## Start with the current project
 

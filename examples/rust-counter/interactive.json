@@ -1,0 +1,21 @@
+[
+  {"assertVisible":"Ready"},
+  {"assertHidden":"First"},
+  {"assertHidden":"Even"},
+  {"assertVisible":"0 × 2 = 0"},
+  {"key":"Tab"},
+  {"assertVisible":"Focused"},
+  {"click":"Increment"},
+  {"assertVisible":"First"},
+  {"assertVisible":"Ratio 10"},
+  {"assertHidden":"Ready"},
+  {"assertStyle":{"label":"1 × 2 = 2","color":"#003366","fontWeight":600}},
+  {"click":"Increment"},
+  {"assertVisible":"More"},
+  {"assertVisible":"Ratio 5"},
+  {"assertVisible":"Even"},
+  {"assertVisible":"2 × 2 = 4"},
+  {"click":"Reset"},
+  {"assertVisible":"Ready"},
+  {"assertHidden":"Even"}
+]

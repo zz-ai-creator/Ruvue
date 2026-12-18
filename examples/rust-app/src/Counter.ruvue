@@ -1,0 +1,11 @@
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <div class="stack">
+      <text>Count {{ display }}</text>
+      <text>Double {{ doubled }}</text>
+      <button @click="increment">Increment</button>
+    </div>
+  </window>
+</template>
+<script lang="rust" src="./counter.rs"></script>
+<style scoped src="./counter.css"></style>

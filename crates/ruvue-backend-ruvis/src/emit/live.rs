@@ -172,8 +172,16 @@ pub(super) fn read(path: &Path) -> Result<(String, Component), Diagnostic> {
 fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Diagnostic> {
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
     let dir = path.parent().unwrap_or(Path::new("."));
-    let mut c = ruvue_compiler::compile_with_resolver(&src, dir, resolver)
-        .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+    let diagnostic = |e: ruvue_compiler::Error| match e.file {
+        Some(f) => Diagnostic::new(
+            &f,
+            &fs::read_to_string(&f).unwrap_or_default(),
+            e.offset,
+            e.message,
+        ),
+        None => Diagnostic::new(path, &src, e.offset, e.message),
+    };
+    let mut c = ruvue_compiler::compile_with_resolver(&src, dir, resolver).map_err(diagnostic)?;
     fn mark(node: &mut UiNode, path: &Path) {
         if node.tag == "img" {
             node.origin = Some(path.to_owned());
@@ -245,7 +253,7 @@ fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Di
             .or_else(|| api.models.get(name))
             .map(|p| p.ty.clone())
     })
-    .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+    .map_err(diagnostic)?;
     // A single text run becomes an anonymous text leaf. Preserve the
     // original interpolation and source location through component expansion.
     fn text_runs(n: &mut UiNode) -> Result<(), (usize, &'static str)> {
@@ -1615,6 +1623,10 @@ pub struct Program {
     #[serde(skip)]
     pub script: Option<String>,
     #[serde(skip)]
+    pub behavior: Option<ruvue_compiler::rust::Module>,
+    #[serde(skip)]
+    pub script_chain: Vec<PathBuf>,
+    #[serde(skip)]
     script_data: serde_json::Value,
     #[serde(skip)]
     deferred: bool,
@@ -1661,6 +1673,14 @@ fn compile_module(
     let resolver =
         resolver.unwrap_or_else(|| Resolver::standalone(path.parent().unwrap_or(Path::new("."))));
     let (src, mut c) = read_with(path, &resolver)?;
+    if explicit.is_some() && c.rust.is_some() {
+        return Err(Diagnostic::new(
+            path,
+            &src,
+            c.setup_byte,
+            "Rust scripts require a view document and behavior host".into(),
+        ));
+    }
     let graph = components::Graph::expand(path, &src, &mut c, resolver.clone())?;
     let detected: Vec<String> = c
         .root
@@ -1957,6 +1977,7 @@ fn compile_module(
         }
     }
     let mut script_data = serde_json::Value::Null;
+    let deferred = deferred || c.rust.is_some();
     let mut out = if deferred {
         String::new()
     } else {
@@ -1968,13 +1989,26 @@ fn compile_module(
     sources.extend(c.setup.files.iter().cloned());
     let mut source = None;
     let count = pass.links.len();
-    if !c.setup.code.trim().is_empty() {
+    if let Some(module) = &c.rust {
+        if !c.setup.code.trim().is_empty() || !graph.native.is_empty() || !switches.is_empty() {
+            return Err(Diagnostic::new(
+                path,
+                &src,
+                c.setup_byte,
+                "Native Rust views cannot depend on a script engine or script adapter".into(),
+            ));
+        }
+        let kinds: Vec<_> = module.projections.iter().map(|(t, _)| t).collect();
+        let slots: Vec<_> = (0..kinds.len()).map(|i| format!("rvView{i}")).collect();
+        let plan: Vec<_> = module.projections.iter().map(|(_, expr)| expr).collect();
+        script_data = serde_json::json!({"slots":slots,"arrays":[],"flags":[],"kinds":kinds,"plan":plan,"catalog":module.catalog()});
+    } else if !c.setup.code.trim().is_empty() {
         let (script, js, metadata) = script_module(&c, &pass.links, switches, &graph, trace)
             .map_err(|message| Diagnostic::new(path, &src, c.setup_byte, message))?;
         script_data = metadata;
         source = Some(js);
         out.push_str(&script);
-        out.push_str(include_str!("script.inc"));
+        out.push_str(&development::worker_source(false));
         if pass.links.iter().any(|l| l.surface.is_some()) {
             if c.setup.native.is_empty() && graph.native.is_empty() {
                 return Err(Diagnostic::new(
@@ -1993,6 +2027,7 @@ fn compile_module(
     pass.links.truncate(count);
     if explicit.is_none()
         && source.is_none()
+        && c.rust.is_none()
         && let Some(link) = pass.links.iter().find(|l| {
             !l.keys.is_empty()
                 || !l.inline.is_empty()
@@ -2021,6 +2056,8 @@ fn compile_module(
     Ok(Program {
         layout_warnings,
         rust: out,
+        behavior: c.rust,
+        script_chain: graph.script_chain,
         ui,
         sources,
         native: graph.native.union(&c.setup.native).cloned().collect(),

@@ -1,0 +1,17 @@
+[workspace]
+
+[package]
+name = "rust-counter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.ruvue]
+entry = "src/Counter.ruvue"
+
+[package.metadata.ruvue.runtime]
+engine = "native"
+
+[dependencies]
+ruvue = { path = "../../crates/ruvue", default-features = false }
+itoa = "1"

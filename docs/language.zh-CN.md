@@ -2,7 +2,9 @@
 
 [English](language.md) · 简体中文 · [元素语义](m15.zh-CN.md)
 
-组件使用 .ruvue 或 .vue 文件。库、组件、脚本和样式共用[统一资源解析](m16.zh-CN.md#统一资源解析)。模板和 CSS Lite 静态编译。脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
+[M20 行为接口](m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](m21.zh-CN.md) · [架构复审](m21-review.zh-CN.md)
+
+组件使用 .ruvue 或 .vue 文件。库、组件、脚本和样式共用[统一资源解析](m16.zh-CN.md#统一资源解析)。模板和 CSS Lite 静态编译。TS/JS 脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
 
 ```vue
 <script setup lang="ts">

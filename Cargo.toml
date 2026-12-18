@@ -8,6 +8,7 @@ members = [
     "crates/ruvue-compiler",
     "crates/ruvue-backend-ruvis",
     "crates/ruvue-runtime",
+    "crates/ruvue-view",
     "crates/ruvue-quickjs",
     "apps/cli",
 ]

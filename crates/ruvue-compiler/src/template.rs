@@ -168,6 +168,7 @@ impl<'a> Visit<'a> for Rewrite<'_> {
     }
 }
 struct Pass<'s> {
+    rust: Option<&'s mut rust::Module>,
     setup: &'s mut Setup,
     lookup: &'s mut dyn FnMut(&str, &str) -> Option<ValueType>,
     serial: usize,
@@ -209,6 +210,22 @@ impl Pass<'_> {
         editor: bool,
     ) -> Result<String> {
         let src = src.trim();
+        if let Some(module) = self.rust.as_deref_mut() {
+            let Some(kind) = kind else {
+                let name = src.strip_suffix("()").unwrap_or(src).trim();
+                if module.actions.contains_key(name) {
+                    return Ok(name.to_owned());
+                }
+                return Err(Error::new(
+                    at,
+                    format!("Expected a registered Rust action, found {src}"),
+                ));
+            };
+            let arena = Allocator::default();
+            let expr = parse(&arena, src, at)?;
+            let expr = module.expression(&expr, at, 0)?;
+            return module.project(self.setup, expr, kind, at);
+        }
         if ident(src) && !matches!(src, "true" | "false" | "null" | "undefined") {
             return Ok(src.into());
         }
@@ -523,24 +540,80 @@ impl Pass<'_> {
             _ => None,
         };
         let row = local.as_ref().or(outer);
-        if let Some(text) = n.raw_text.as_deref().map(str::trim)
-            && text.contains("{{")
-            && (!text.starts_with("{{") || !text.ends_with("}}") || text.matches("{{").count() > 1)
-        {
-            let mut tail = text;
-            let mut parts = vec![];
-            while let Some((prefix, rest)) = tail.split_once("{{") {
-                let (expr, after) = rest
-                    .split_once("}}")
-                    .ok_or_else(|| Error::new(n.byte, "Unclosed interpolation"))?;
-                parts.push(format!("{prefix:?}+String(({}) ?? '')", expr.trim()));
-                tail = after;
+        if let Some(module) = self.rust.as_deref_mut() {
+            if let Some(text) = n
+                .raw_text
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| s.contains("{{"))
+            {
+                let mut tail = text;
+                let mut parts = Vec::new();
+                while let Some((prefix, rest)) = tail.split_once("{{") {
+                    let at = n.byte + text.len() - rest.len();
+                    let (expr, next) = rest
+                        .split_once("}}")
+                        .ok_or_else(|| Error::new(at, "Unclosed interpolation"))?;
+                    if !prefix.is_empty() {
+                        parts.push(ruvue_view::Expr::Const(ruvue_view::Scalar::String(
+                            prefix.to_owned(),
+                        )))
+                    }
+                    let arena = Allocator::default();
+                    let expr = parse(&arena, expr, at)?;
+                    parts.push(module.expression(&expr, at, 0)?);
+                    tail = next;
+                }
+                if !tail.is_empty() {
+                    parts.push(ruvue_view::Expr::Const(ruvue_view::Scalar::String(
+                        tail.to_owned(),
+                    )))
+                }
+                n.content = Some(Content::Interpolation(module.project(
+                    self.setup,
+                    ruvue_view::Expr::Text(parts),
+                    ValueType::String,
+                    n.byte,
+                )?));
             }
-            parts.push(format!("{tail:?}"));
-            n.content = Some(Content::Interpolation(parts.join("+")));
+            if n.attributes.iter().any(|a| {
+                matches!(
+                    a.role,
+                    Role::Repeat | Role::Model | Role::Reference | Role::Translation
+                )
+            }) {
+                return Err(Error::new(
+                    n.byte,
+                    "Rust view requires read-only bindings and named actions at this stage",
+                ));
+            }
+        } else {
+            if let Some(text) = n.raw_text.as_deref().map(str::trim)
+                && text.contains("{{")
+                && (!text.starts_with("{{")
+                    || !text.ends_with("}}")
+                    || text.matches("{{").count() > 1)
+            {
+                let mut tail = text;
+                let mut parts = vec![];
+                while let Some((prefix, rest)) = tail.split_once("{{") {
+                    let (expr, after) = rest
+                        .split_once("}}")
+                        .ok_or_else(|| Error::new(n.byte, "Unclosed interpolation"))?;
+                    parts.push(format!("{prefix:?}+String(({}) ?? '')", expr.trim()));
+                    tail = after;
+                }
+                parts.push(format!("{tail:?}"));
+                n.content = Some(Content::Interpolation(parts.join("+")));
+            }
+            if let Some(Content::Interpolation(value)) = &mut n.content {
+                *value = self.expression(value, n.byte, Some(ValueType::String))?;
+            }
         }
-        if let Some(Content::Interpolation(value)) = &mut n.content {
-            *value = self.expression(value, n.byte, Some(ValueType::String))?;
+        let outer_guard = self.rust.as_ref().and_then(|m| m.guard);
+        if self.rust.is_some() {
+            // Lower the condition before all other bindings on this node.
+            n.attributes.sort_by_key(|a| a.role != Role::Condition);
         }
         let spin = n.tag == "input"
             && n.attributes
@@ -655,6 +728,14 @@ impl Pass<'_> {
                     a.value = format!("{{{}}}", fields.join(","));
                 }
                 Role::Event => {
+                    if self.rust.is_some()
+                        && matches!(a.name.as_str(), "layout" | "input" | "change")
+                    {
+                        return Err(Error::new(
+                            a.byte,
+                            "Rust handlers with event payloads are not supported yet",
+                        ));
+                    }
                     if a.name == "layout"
                         && matches!(n.tag.as_str(), "div" | "surface")
                         && !ident(a.value.trim())
@@ -667,7 +748,13 @@ impl Pass<'_> {
                     a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
                 }
                 Role::Condition => {
-                    a.value = self.condition(&a.value, a.byte)?;
+                    if let Some(m) = self.rust.as_deref_mut() {
+                        let index = m.projections.len();
+                        a.value = self.expression(&a.value, a.byte, Some(ValueType::Bool))?;
+                        self.rust.as_deref_mut().unwrap().guard = Some(index);
+                    } else {
+                        a.value = self.condition(&a.value, a.byte)?;
+                    }
                     n.flow = Flow::If(a.value.clone());
                 }
                 Role::Literal if a.name == "v-show" => {
@@ -816,6 +903,9 @@ impl Pass<'_> {
         for child in &mut n.children {
             self.visit(child, row)?
         }
+        if let Some(m) = self.rust.as_deref_mut() {
+            m.guard = outer_guard;
+        }
         if let Some(scope) = local
             && !scope.columns.borrow().is_empty()
             && let Flow::For { source, .. } = &mut n.flow
@@ -850,6 +940,7 @@ pub fn lower_bindings(
     mut lookup: impl FnMut(&str, &str) -> Option<ValueType>,
 ) -> Result<()> {
     Pass {
+        rust: c.rust.as_mut(),
         setup: &mut c.setup,
         lookup: &mut lookup,
         styles: &mut c.styles,

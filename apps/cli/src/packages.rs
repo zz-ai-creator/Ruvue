@@ -458,6 +458,13 @@ pub fn native_dependencies(
         return Ok(toml::Table::new());
     };
     let names = ruvue_build::bindings::dependencies(project, imports)?;
+    direct_dependencies(o, Some(&names))
+}
+
+pub fn direct_dependencies(o: &Options, names: Option<&BTreeSet<String>>) -> Result<toml::Table> {
+    let Some(project) = &o.project else {
+        return Ok(toml::Table::new());
+    };
     let pkg = project.package();
     let data = metadata(&pkg.root.join("Cargo.toml"), true)?;
     let node = data["resolve"]["nodes"]
@@ -478,7 +485,9 @@ pub fn native_dependencies(
         {
             continue;
         }
-        if !names.contains(name) {
+        if names.is_some_and(|set| !set.contains(name))
+            || names.is_none() && matches!(name, "ruvue" | "ruvue_runtime" | "ruvis" | "ruvue_host")
+        {
             continue;
         }
         let target = packages

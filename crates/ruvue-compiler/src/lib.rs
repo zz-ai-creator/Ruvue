@@ -14,6 +14,7 @@ pub use resolver::{PackagePaths, Resolver, ResourceKind};
 pub use sheets::dependencies as stylesheet_dependencies;
 mod normalize;
 mod primitive;
+pub mod rust;
 mod setup;
 mod template;
 pub use primitive::primitive;
@@ -31,6 +32,7 @@ pub use template::slot_condition;
 
 #[derive(Debug)]
 pub struct Error {
+    pub file: Option<std::path::PathBuf>,
     pub offset: usize,
     pub message: String,
 }
@@ -38,6 +40,7 @@ impl Error {
     fn new(offset: usize, message: impl Into<String>) -> Self {
         Self {
             offset,
+            file: None,
             message: message.into(),
         }
     }
@@ -451,6 +454,8 @@ pub struct Link {
 pub struct Component {
     #[serde(skip)]
     api: ComponentApi,
+    #[serde(skip)]
+    pub rust: Option<rust::Module>,
     pub links: Vec<Link>,
     pub root: UiNode,
     pub styles: Vec<StyleRule>,
@@ -608,7 +613,21 @@ pub fn compile(src: &str, dir: &Path) -> Result<Component> {
 pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Result<Component> {
     let file = ruvue_parser::parse(src).map_err(|e| Error::new(e.offset, e.message))?;
     let offset = |s: &str| s.as_ptr() as usize - src.as_ptr() as usize;
-    let (mut setup, declarations, setup_byte) = if let Some(script) = file.script {
+    let mut rust = None;
+    let (mut setup, declarations, setup_byte) = if let Some(script) = file.script
+        && script.attributes.contains("lang")
+        && script.attributes.contains("rust")
+    {
+        let at = offset(script.body);
+        let module = rust::Module::parse(script.attributes, script.body, at, dir, resolver)?;
+        let mut setup = Setup::default();
+        setup.files.extend(module.external.iter().cloned());
+        for key in module.actions.keys() {
+            setup.functions.insert(key.clone(), vec![]);
+        }
+        rust = Some(module);
+        (setup, Default::default(), at)
+    } else if let Some(script) = file.script {
         if !matches!(
             script.attributes,
             "setup"
@@ -687,6 +706,9 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         }
     }
     remap(&mut root, base, &expanded);
+    if rust.is_some() {
+        rust::branches(&mut root)?;
+    }
     sheets::inline(&mut root, &mut styles)?;
     let mut interface = setup.interface.clone();
     interface.slot = root.descendants().iter().any(|n| n.tag == "slot");
@@ -696,6 +718,7 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         .map(|(k, v)| (k.clone(), v.iter().map(|t| t.as_str().into()).collect()))
         .collect();
     let mut component = Component {
+        rust,
         api: ComponentApi::from_setup(&setup, &root),
         links: vec![],
         root,
