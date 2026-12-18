@@ -313,6 +313,7 @@ struct Template {
     language: Option<&'static str>,
     generation: Option<&'static str>,
     label_field: Option<&'static str>,
+    vector: Option<&'static str>,
     inline: &'static [(&'static str, &'static str)],
     disabled: Option<&'static str>,
     mask: usize,
@@ -1091,6 +1092,19 @@ impl Live {
             let (mut layout, mut visual, extra) = (t.style)(variant, scene.logical_size());
             for binding in &d.inline {
                 binding.apply(&mut layout, &mut visual, important)
+            }
+            // Static variants already contain the resolved CSS color. Repaint
+            // only vectors with an effective inline override, including inherited ones.
+            if let Some(svg) = t.vector
+                && let Some((color, alpha)) = d.inline.iter().rev().find_map(|v| match v {
+                    Inline::Paint("color", color, alpha) => Some((*color, *alpha)),
+                    _ => None,
+                })
+            {
+                let fill = if alpha { format!("#{color:08x}") } else { format!("#{color:06x}") };
+                let data = svg.replace("currentColor", &fill);
+                visual = Visual::Picture(ui::Image::svg(data.as_bytes())
+                    .map_err(|e| format!("SVG color: {e:?}"))?);
             }
             if let (Some(start), Some(p)) = (timer, &mut self.profile) {
                 p.style += start.elapsed();

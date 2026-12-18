@@ -1111,6 +1111,31 @@ fn inline_vectors_validate_the_path_before_emission() {
 }
 
 #[test]
+fn vector_templates_retain_current_color_for_inline_updates() {
+    let project = Project::new("vector-ink");
+    let path = project.0.join("App.ruvue");
+    let src = include_str!("fixtures/key-route/Vector.ruvue")
+        .replace(
+            "<template>",
+            r##"<script setup>const ink = ref("#0f6cbd")</script><template>"##,
+        )
+        .replace("<svg ", r#"<div :style="{ color: ink }"><svg "#)
+        .replace("</svg>", "</svg></div>");
+    project.write("App.ruvue", &src);
+    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let ir = program
+        .development_ir("quickjs", "software", "test")
+        .unwrap();
+    let vector = ir["nodes"][2]["bindings"]["vector"].as_str().unwrap();
+    assert!(vector.contains("currentColor"));
+    assert!(
+        program
+            .native_source()
+            .contains(&format!("vector:Some({vector:?})"))
+    );
+}
+
+#[test]
 fn inset_outline_requires_matching_offset_and_preserves_layout() {
     let project = Project::new("outline");
     let path = project.0.join("App.ruvue");

@@ -1695,6 +1695,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         )
         .unwrap();
         inline::emit_runs(&mut out, node, link);
+        writeln!(out, "vector:{:?},", link.vector).unwrap();
         writeln!(out, "aria_hidden:{:?},", link.aria_hidden).unwrap();
         writeln!(out, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();

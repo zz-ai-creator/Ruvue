@@ -281,6 +281,7 @@ fn template(node: Data) -> Template {
         described_by: read_wire(&b["described_by"]),
         placeholder: read_wire(&b["placeholder"]),
         generation: read_wire(&b["generation"]),
+        vector: read_wire(&b["vector"]),
         label_field: read_wire(&b["label_field"]),
         disabled: read_wire(&b["disabled"]),
         label: read_wire(&b["label"]),

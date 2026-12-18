@@ -110,7 +110,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 可用 `<div role="img" aria-label="更多">` 为内联 SVG 等图形提供名称。交互控件应放在图形外。图形可切换为装饰用途时，同时绑定 `:aria-label="title"` 与 `:aria-hidden="decorative"`。隐藏后清除可访问名称，图形不参与 Tab 导航。
 
-装饰性矢量图可使用[单条填充路径 SVG](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue)。指定数值型 `viewBox`、静态 `path d`、`fill="currentColor"` 及 CSS 宽高。路径继承 CSS 颜色，外层控件应提供可访问名称。该子集不支持脚本、外部资源或任意 SVG 标记。
+装饰性矢量图可使用[单条填充路径 SVG](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue)。指定数值型 `viewBox`、静态 `path d`、`fill="currentColor"` 及 CSS 宽高。路径继承 CSS 颜色，包括动态内联颜色。清除内联覆盖后恢复级联颜色。外层控件应提供可访问名称。该子集不支持脚本、外部资源或任意 SVG 标记。
 
 当前宿主为每组开关状态生成样式组合，单个窗口最多绑定四个不同的原生开关模型。普通组件私有布尔状态不占用这些位置。
 
