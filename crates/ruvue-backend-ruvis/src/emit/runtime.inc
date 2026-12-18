@@ -184,6 +184,7 @@ struct KeyBinding {
 type KeyCall = (&'static str, String, Option<String>);
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    popup_height: Option<f32>,
     element_id: Option<String>,
     label_for: Option<String>,
     aria_hidden: bool,
@@ -295,6 +296,7 @@ struct Template {
     aria_disabled: Option<(bool, &'static str)>,
     has_popup: bool,
     popup_gap: Option<u32>,
+    popup_height: Option<(bool,&'static str)>,
     tab_index: Option<(bool, &'static str)>,
     orientation: Option<(bool, &'static str)>,
     value_min: Option<(bool, &'static str)>,
@@ -777,6 +779,9 @@ impl Live {
                     }
                     result.push(Desired {
                         semantics: Semantics {
+                            popup_height: t.popup_height.map(resolve).transpose()?.map(|raw| {
+                                raw.parse::<f32>().ok().filter(|x| x.is_finite() && *x>0.).ok_or("Expected a positive finite popover height")
+                            }).transpose()?,
                             // Optional component IDs project to an empty string when absent.
                             element_id: t.element_id.map(resolve).transpose()?.filter(|id| !id.is_empty()),
                             aria_hidden: boolean(t.aria_hidden)?,
@@ -1192,6 +1197,9 @@ impl Live {
             });
             let h = if keep.contains(&d.key) || d.parent.is_none() {
                 let h = prev.as_ref().map_or(scene.root(), |p| p.handle);
+                if let Some(height) = d.semantics.popup_height {
+                    scene.set_anchored_height(h,height).map_err(|e|format!("Popover height: {e:?}"))?;
+                }
                 let restyle = resized
                     || prev
                         .as_ref()
@@ -1261,6 +1269,7 @@ impl Live {
                 }
                 h
             } else if let Some((_, w, h, anchored)) = t.popup {
+                let height = d.semantics.popup_height.unwrap_or(h as f32);
                 if anchored {
                     let anchor = self
                         .order
@@ -1271,7 +1280,7 @@ impl Live {
                         .ok_or("Popover requires a preceding trigger")?;
                     let side = self.popup_ancestor(d.key.0).is_some();
                     if w == 0 && t.popup_gap.is_none() && !side {
-                        scene.anchored_popup(anchor.handle, h as f32, visual)
+                        scene.anchored_popup(anchor.handle, height, visual)
                     } else {
                         let width = if w == 0 {
                             scene
@@ -1284,7 +1293,7 @@ impl Live {
                         scene.anchored_overlay(
                             anchor.handle,
                             width,
-                            h as f32,
+                            height,
                             t.popup_gap.unwrap_or(4) as f32,
                             visual,
                             false,

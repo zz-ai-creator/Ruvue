@@ -83,6 +83,8 @@ fn surface_value(expr: &Expression<'_>, setup: &Setup, at: usize) -> Result<Stri
 }
 
 struct RowScope {
+    // Row-dependent expressions share one projection for this keyed loop.
+    columns: std::cell::RefCell<Vec<String>>,
     item: String,
     source: String,
     key: String,
@@ -259,6 +261,10 @@ impl Pass<'_> {
             } else {
                 format!("String(({code}) ?? '')")
             };
+            if let Some(row) = row {
+                row.columns.borrow_mut().push(format!("{key}:{body}"));
+                return Ok(format!("{}.{key}", row.item));
+            }
             self.setup.derived.insert(key.clone());
             self.setup.interface.properties.insert(
                 key.clone(),
@@ -278,13 +284,15 @@ impl Pass<'_> {
                 item,
                 source,
                 key: field,
+                ..
             }) = row
             {
                 // Native events carry a string key. Resolve the current object on
                 // the worker so replaced rows retain their original field types.
                 // Declared component events pass their payload separately.
+                let source = self.row_source(source);
                 let body = format!(
-                    "(__rvKey,$event)=>{{for(const __rvRow of {source}.value){{if(String(__rvRow[{field:?}])===__rvKey)return (({item})=>({code}))(__rvRow);}}}}"
+                    "(__rvKey,$event)=>{{for(const __rvRow of {source}){{if(String(__rvRow[{field:?}])===__rvKey)return (({item})=>({code}))(__rvRow);}}}}"
                 );
                 parse(&arena, &body, at)?;
                 writeln!(
@@ -476,6 +484,20 @@ fn pairs(
 }
 
 impl Pass<'_> {
+    fn row_source(&self, source: &str) -> String {
+        if let Some(obj) = &self.setup.props_name
+            && self
+                .setup
+                .interface
+                .properties
+                .get(source)
+                .is_some_and(|p| p.access == Access::Input)
+        {
+            return format!("{obj}.{source}");
+        }
+        format!("{source}.value")
+    }
+
     fn visit(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
         let local = match &n.flow {
             Flow::For { item, source, .. } if ident(item) && ident(source) => n
@@ -485,6 +507,7 @@ impl Pass<'_> {
                 .and_then(|a| a.value.trim().split_once('.'))
                 .filter(|(alias, field)| *alias == item && ident(field))
                 .map(|(_, field)| RowScope {
+                    columns: Default::default(),
                     item: item.clone(),
                     source: source.clone(),
                     key: field.into(),
@@ -727,7 +750,7 @@ impl Pass<'_> {
                         _ => None,
                     };
                     if let Some(ty) = ty {
-                        a.value = self.expression(&a.value, a.byte, Some(ty))?;
+                        a.value = self.scoped_expression(&a.value, a.byte, Some(ty), row)?;
                     }
                 }
                 _ => {}
@@ -738,6 +761,32 @@ impl Pass<'_> {
         n.attributes.extend(extra);
         for child in &mut n.children {
             self.visit(child, row)?
+        }
+        if let Some(scope) = local
+            && !scope.columns.borrow().is_empty()
+            && let Flow::For { source, .. } = &mut n.flow
+        {
+            self.serial += 1;
+            let key = format!("__rvProjectedRows{}", self.serial);
+            if self.setup.interface.properties.contains_key(&key)
+                || self.setup.functions.contains_key(&key)
+            {
+                return Err(Error::new(n.byte, "Reserved row projection name"));
+            }
+            let rows = self.row_source(source);
+            let cols = scope.columns.into_inner().join(",");
+            let item = scope.item;
+            self.setup.derived.insert(key.clone());
+            self.setup.interface.properties.insert(
+                key.clone(),
+                Property {
+                    ty: ValueType::List(Box::new(ValueType::Inferred)),
+                    access: Access::Computed,
+                    required: false,
+                },
+            );
+            writeln!(self.setup.code,"\n;const {key}=__rv.computed({key:?},()=>{rows}.map({item}=>({{...{item},{cols}}})));").unwrap();
+            *source = key;
         }
         Ok(())
     }

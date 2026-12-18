@@ -2335,3 +2335,38 @@ fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
         assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
     }
 }
+
+#[test]
+fn record_inputs_reject_ambiguous_or_nested_fields() {
+    let project = Project::new("record-fields");
+    project.write(
+        "App.ruvue",
+        r#"<script setup lang="ts">
+import Rows from "./Rows.ruvue"
+const items = ref([{id: "a"}])
+</script><template><window><Rows :options="items"/></window></template>"#,
+    );
+    let path = project.0.join("App.ruvue");
+    for fields in [
+        "id: string",
+        "id: string; id: number",
+        "id: { name: string }",
+        "id: string[]",
+    ] {
+        project.write(
+            "Rows.ruvue",
+            &format!(
+                r#"<script setup lang="ts">
+const props = defineProps<{{ options: {{ {fields} }}[] }}>()
+</script><template><div/></template>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(
+            result.is_ok(),
+            fields == "id: string",
+            "{fields}: {:?}",
+            result.err()
+        );
+    }
+}

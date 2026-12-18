@@ -15,7 +15,17 @@ function __checkValue(type, value) {
     if (type.endsWith("[]")) {
         if (!Array.isArray(value)) throw TypeError("Expected " + type + " component value");
         const item = type.slice(0, -2);
-        if (item) for (const v of value) __checkValue(item, v);
+        if (item.startsWith("{")) {
+            const fields = Object.entries(JSON.parse(item));
+            for (const row of value) {
+                if (!row || typeof row !== "object" || Array.isArray(row)) throw TypeError("Expected a record");
+                for (const [name, [kind, optional]] of fields) {
+                    if (optional && !Object.hasOwn(row, name)) continue;
+                    if (!Object.hasOwn(row, name)) throw TypeError("Missing row field " + name);
+                    __checkValue(kind, row[name]);
+                }
+            }
+        } else if (item) for (const v of value) __checkValue(item, v);
     } else if (type === "int" ? (value | 0) !== value :
         type === "float" ? !Number.isFinite(value) :
         typeof value !== (type === "bool" ? "boolean" : type))

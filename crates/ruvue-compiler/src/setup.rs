@@ -412,9 +412,16 @@ impl Setup {
                                 .arguments
                                 .first()
                             {
-                                Some(Argument::ArrayExpression(arr)) => {
-                                    macros::array_type(arr).unwrap_or(ValueType::Inferred)
-                                }
+                                Some(Argument::ArrayExpression(arr)) => macros::array_type(arr)
+                                    .unwrap_or_else(|| {
+                                        if arr.elements.iter().all(|v| {
+                                            matches!(v, ArrayExpressionElement::ObjectExpression(_))
+                                        }) {
+                                            ValueType::List(Box::new(ValueType::Inferred))
+                                        } else {
+                                            ValueType::Inferred
+                                        }
+                                    }),
                                 Some(Argument::NumericLiteral(x))
                                     if x.span.source_text(body).contains(['.', 'e', 'E']) =>
                                 {

@@ -55,6 +55,7 @@ pub enum ValueType {
     Duration,
     Color,
     List(Box<ValueType>),
+    Record(BTreeMap<String, (ValueType, bool)>),
     Named(String),
 }
 impl From<&str> for ValueType {

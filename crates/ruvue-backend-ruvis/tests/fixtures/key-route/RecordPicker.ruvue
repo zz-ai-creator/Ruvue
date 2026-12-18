@@ -1,0 +1,32 @@
+<script setup lang="ts">
+const props = defineProps<{ options: { value: string; label: string; disabled: boolean; ariaLabel?: string }[] }>()
+const model = defineModel<string>()
+const opened = ref(false)
+const height = computed<number>(() => props.options.length * 32)
+const selected = computed<string>(() => props.options.find(o => o.value === model.value)?.label || "")
+const rows = computed(() => props.options.map(item => ({ ...item, name: item.ariaLabel || item.label, selected: item.value === model.value })))
+function toggle() { opened.value = !opened.value }
+function choose(value: string) {
+  const item = props.options.find(o => o.value === value)
+  if (!item || item.disabled) return
+  model.value = value
+  opened.value = false
+}
+</script>
+<template>
+  <div>
+    <div role="combobox" aria-label="Color" :aria-valuetext="selected" :aria-expanded="opened" class="row" @click="toggle">
+      <text>{{ selected }}</text>
+    </div>
+    <dialog popover="auto" width="100%" :height="height" v-model="opened" class="list">
+      <div v-for="item in rows" :key="item.value" role="option" :aria-label="item.name"
+           :disabled="item.disabled" :aria-selected="item.selected" @click="choose(item.value)" class="row">
+        <text>{{ item.label }}</text>
+      </div>
+    </dialog>
+  </div>
+</template>
+<style scoped>
+.list { display: flex; flex-direction: column; background: #ffffff; }
+.row { display: flex; height: 32px; align-items: center; }
+</style>

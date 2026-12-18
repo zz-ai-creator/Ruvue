@@ -21,7 +21,7 @@ fn literal(value: &str, ty: &ValueType) -> bool {
         ValueType::Color => value.strip_prefix('#').is_some_and(|v| {
             matches!(v.len(), 3 | 4 | 6 | 8) && v.bytes().all(|b| b.is_ascii_hexdigit())
         }),
-        ValueType::List(_) => false,
+        ValueType::List(_) | ValueType::Record(_) => false,
         ValueType::String | ValueType::Named(_) | ValueType::Inferred => true,
     }
 }

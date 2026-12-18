@@ -363,11 +363,14 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
     };
     __derivations.push(sync);
     return (site, name, key = "", version, listeners, ...args) => {
-        const instance = live.get(getKey(site, key));
+        // A native loop inside a single component sends a row key, not an instance key.
+        const instance = live.get(getKey(site, key)) ?? live.get(getKey(site, ""));
         if (!instance?.active || String(instance.version) !== version) return;
         if (name.startsWith(":")) {
             const flag = instance.cells[name.slice(1)];
             flag.value = !flag.value;
+        } else if (Object.hasOwn(instance.handlers[name], "__rvRow")) {
+            instance.handlers[name].__rvRow(key,...args);
         } else instance.handlers[name](...args);
         // A live child and its lexical ancestors share the same mount lifetime.
         // Non-repeated owners of a repeated child have the empty row key.

@@ -279,6 +279,7 @@ fn template(node: Data) -> Template {
         controls: read_wire(&b["controls"]),
         aria_disabled: read_wire(&b["aria_disabled"]),
         has_popup: read_wire(&b["has_popup"]),
+        popup_height: read_wire(&b["popup_height"]),
         popup_gap: read_wire(&b["popup_gap"]),
         tab_index: read_wire(&b["tab_index"]),
         orientation: read_wire(&b["orientation"]),

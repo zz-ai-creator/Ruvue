@@ -100,6 +100,8 @@ Use `window` and `text` for windows and text. Use `div` with CSS flex or grid fo
 
 For a modeless list, place `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">` immediately after a focusable trigger in the same container. The overlay follows the trigger width without affecting layout. Use a writable boolean initially set to false. Native dismissal writes false before calling the optional zero-argument close handler. A script write does not emit close. Only one overlay can be active.
 
+Declare flat record inputs with `defineProps<{ options: { value: string; label: string; ariaLabel?: string }[] }>()`. Use a stable, unique field as the key in `v-for="item in options" :key="item.value"`. Fields must be scalars. A computed array can supply derived columns such as `name: item.ariaLabel || item.label`. Replace the array when options change. An anchored dialog accepts `:height="height"` with a finite positive number of logical pixels while open. See the [keyed picker](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/RecordPicker.ruvue).
+
 Single-line inputs accept `placeholder`, `readonly` and `aria-invalid` as literals or bindings. A hint is separate from the value and clipboard. Read-only fields allow focus, selection and copying. Tab and Shift+Tab select the existing text on entry. A pointer click positions the caret.
 
 Use `required` or `:required="mandatory"` on an input. The roles `combobox`, `checkbox`, `radio`, `radiogroup` and native inputs support boolean `aria-required` and `aria-invalid`. A true native or ARIA requirement marks the field as required. Application code decides when a field is invalid.

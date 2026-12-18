@@ -1,0 +1,94 @@
+[
+  {
+    "assertSemantics": {
+      "label": "Color",
+      "role": "Select",
+      "value": "Blue",
+      "expanded": false
+    }
+  },
+  {
+    "click": "Color"
+  },
+  {
+    "assertSemantics": {
+      "label": "Color",
+      "role": "Select",
+      "value": "Blue",
+      "expanded": true
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Ocean",
+      "role": "Option",
+      "selected": true
+    }
+  },
+  {
+    "inspect": "Green"
+  },
+  {
+    "assertSemantics": {
+      "label": "Green",
+      "role": "Option",
+      "disabled": true
+    }
+  },
+  {
+    "click": "Red"
+  },
+  {
+    "assertSemantics": {
+      "label": "Color",
+      "role": "Select",
+      "value": "Red",
+      "expanded": false
+    }
+  },
+  {
+    "click": "Replace"
+  },
+  {
+    "assertSemantics": {
+      "label": "Color",
+      "role": "Select",
+      "value": "Crimson",
+      "expanded": false
+    }
+  },
+  {
+    "click": "Color"
+  },
+  {
+    "assertSemantics": {
+      "label": "Crimson",
+      "role": "Option",
+      "selected": true
+    }
+  },
+  {
+    "assertHidden": "Ocean"
+  },
+  {
+    "assertSemantics": {
+      "label": "Green",
+      "role": "Option",
+      "disabled": false
+    }
+  },
+  {
+    "inspect": "Green"
+  },
+  {
+    "click": "Green"
+  },
+  {
+    "assertSemantics": {
+      "label": "Color",
+      "role": "Select",
+      "value": "Green",
+      "expanded": false
+    }
+  }
+]

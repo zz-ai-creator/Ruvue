@@ -145,7 +145,47 @@ impl Setup {
                 let annotation = p.type_annotation.as_ref().ok_or_else(invalid)?;
                 add(
                     key.name.as_str(),
-                    field_type(annotation.type_annotation.span().source_text(body), at)?,
+                    match &annotation.type_annotation {
+                        TSType::TSArrayType(array)
+                            if matches!(array.element_type, TSType::TSTypeLiteral(_)) =>
+                        {
+                            let TSType::TSTypeLiteral(row) = &array.element_type else {
+                                unreachable!()
+                            };
+                            let mut fields = BTreeMap::new();
+                            for member in &row.members {
+                                let TSSignature::TSPropertySignature(prop) = member else {
+                                    return Err(invalid());
+                                };
+                                let PropertyKey::StaticIdentifier(field) = &prop.key else {
+                                    return Err(invalid());
+                                };
+                                let ty = &prop
+                                    .type_annotation
+                                    .as_ref()
+                                    .ok_or_else(invalid)?
+                                    .type_annotation;
+                                if !valid(field.name.as_str())
+                                    || fields
+                                        .insert(
+                                            field.name.to_string(),
+                                            (
+                                                scalar(ty.span().source_text(body), at)?,
+                                                prop.optional,
+                                            ),
+                                        )
+                                        .is_some()
+                                {
+                                    return Err(invalid());
+                                }
+                            }
+                            if fields.is_empty() {
+                                return Err(invalid());
+                            }
+                            ValueType::List(Box::new(ValueType::Record(fields)))
+                        }
+                        ty => field_type(ty.span().source_text(body), at)?,
+                    },
                     !p.optional,
                 )?;
             }

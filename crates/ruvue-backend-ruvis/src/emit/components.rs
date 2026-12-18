@@ -8,7 +8,16 @@ type Map<T> = BTreeMap<String, T>;
 type Slots = Map<Vec<UiNode>>;
 const SITE_MARKER: &str = "#component-site";
 
-pub(super) fn binding_type(ty: &ValueType) -> Option<&'static str> {
+pub(super) fn binding_type(ty: &ValueType) -> Option<String> {
+    if let ValueType::List(item) = ty
+        && let ValueType::Record(fields) = &**item
+    {
+        let schema = fields
+            .iter()
+            .map(|(name, (ty, optional))| Some((name, (binding_type(ty)?, optional))))
+            .collect::<Option<BTreeMap<_, _>>>()?;
+        return Some(format!("{}[]", json!(schema)));
+    }
     match ty {
         ValueType::String => Some("string"),
         ValueType::Bool => Some("bool"),
@@ -24,6 +33,7 @@ pub(super) fn binding_type(ty: &ValueType) -> Option<&'static str> {
         },
         _ => None,
     }
+    .map(str::to_owned)
 }
 fn literal(s: &str, t: &ValueType) -> Option<Value> {
     match t {
@@ -478,6 +488,7 @@ impl Graph {
                     .filter(|(a, b)| *a == item && name(b))
                     .map(|(_, b)| b.to_owned())
                     .ok_or_else(|| scope.err(n.byte, "v-for requires :key bound to a row field"))?;
+                *source = scope.resolve(source, n.byte)?;
                 self.serial += 1;
                 next.list = Some((item.clone(), format!("__rvRows{}", self.serial), key));
                 if !name(source) {
@@ -749,6 +760,15 @@ impl Graph {
         self.contracts
             .entry(path.into())
             .or_insert_with(|| child.public_api());
+        for node in child.root.descendants() {
+            if let Flow::For { source, .. } = &node.flow
+                && let Some(p) = child.setup.interface.properties.get_mut(source)
+                && p.access == Access::Computed
+                && p.ty == ValueType::Inferred
+            {
+                p.ty = ValueType::List(Box::new(ValueType::Inferred));
+            }
+        }
         let contract = &child.setup.interface;
         self.serial += 1;
         let id = self.serial;
@@ -984,7 +1004,10 @@ impl Graph {
                         } else if !path.starts_with('.') || a.role == Role::Model {
                             return Err(err(format!("Unknown or read-only binding {source}")));
                         }
-                        if !supplied_model {
+                        // Record inputs need the component getter to validate each row.
+                        if !supplied_model
+                            && !matches!(&p.ty, ValueType::List(item) if matches!(**item, ValueType::Record(_)))
+                        {
                             scope.bindings.insert(key.clone(), source);
                         }
                         let mut arg = json!({"path":path});

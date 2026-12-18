@@ -69,6 +69,7 @@ struct Link {
     aria_disabled: Option<(bool, String)>,
     has_popup: bool,
     popup_gap: Option<u32>,
+    popup_height: Option<(bool, String)>,
     selected: Option<(bool, String)>,
     checked: Option<(bool, String)>,
     radio_group: Option<String>,
@@ -617,11 +618,24 @@ impl Pass<'_> {
                         })?,
                 );
             }
-            link.popup = Some((id.into(), width, px("height")?, anchored));
+            let height = if let Some(a) = n
+                .attributes
+                .iter()
+                .find(|a| a.name == "height" && a.role == Role::Binding)
+            {
+                if !anchored || !name(&a.value) || get("height").is_ok() {
+                    return Err(invalid());
+                }
+                link.popup_height = Some((true, a.value.clone()));
+                0
+            } else {
+                px("height")?
+            };
+            link.popup = Some((id.into(), width, height, anchored));
             n.attributes.retain(|a| {
                 !matches!(
                     a.spelling.as_str(),
-                    "v-model" | "width" | "height" | "popover" | "gap"
+                    "v-model" | "width" | "height" | ":height" | "popover" | "gap"
                 )
             });
             n.tag = "div".into();
@@ -1521,6 +1535,7 @@ fn compile_module(
     for link in &pass.links {
         for (attr, binding, ty) in [
             ("id", &link.element_id, ValueType::String),
+            ("height", &link.popup_height, ValueType::Float),
             ("for", &link.label_for, ValueType::String),
             ("aria-pressed", &link.aria_pressed, ValueType::Bool),
             ("aria-expanded", &link.expanded, ValueType::Bool),
@@ -1787,9 +1802,9 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_pressed:{:?},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_pressed:{:?},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_pressed, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap
+            link.aria_pressed, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height
         )
         .unwrap();
         writeln!(
@@ -2014,7 +2029,7 @@ fn script_module(
                 vectors.insert(key, ty);
                 continue;
             }
-            if **item != ValueType::Inferred {
+            if !matches!(**item, ValueType::Inferred | ValueType::Record(_)) {
                 return Err(format!("A keyed list requires object rows for {key}"));
             }
         }

@@ -100,6 +100,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 非模态列表使用 `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">`，紧跟同一容器内可聚焦的触发控件。弹层跟随触发器宽度，不参与文档流。绑定初值为 false 的可写布尔值。原生关闭时先回写 false，再调用可选的无参关闭处理函数。脚本主动关闭不触发该回调。同一时间仅支持一个弹层。
 
+使用 `defineProps<{ options: { value: string; label: string; ariaLabel?: string }[] }>()` 声明扁平记录数组。字段只接受标量，列表用 `v-for="item in options" :key="item.value"` 指定稳定且唯一的键。可用计算数组派生 `name: item.ariaLabel || item.label` 等字段。更新选项时替换整个数组。锚定弹层支持 `:height="height"`，打开时高度必须是有限正数，单位为逻辑像素。参见[列表选择示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/RecordPicker.ruvue)。
+
 单行输入框的 `placeholder`、`readonly` 和 `aria-invalid` 支持字面量和绑定。占位符与实际值、剪贴板内容分离。只读状态仍可聚焦、选择和复制。Tab 和 Shift+Tab 进入单行输入框时选中已有文字，鼠标点击定位光标。
 
 输入框可使用 `required` 或 `:required="mandatory"`。原生输入框以及 `combobox`、`checkbox`、`radio`、`radiogroup` 角色支持布尔属性 `aria-required` 和 `aria-invalid`。原生或 ARIA 必填属性任一为真时，字段标记为必填。应用负责判定字段何时无效。
