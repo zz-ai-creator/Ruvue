@@ -225,30 +225,35 @@ fn expand(
     }
     Ok(out)
 }
+fn edges(p: &mut Parser<'_>, names: &mut Vec<String>, depth: usize) -> Parsed<()> {
+    if depth > 64 {
+        return Err(ParseError::unexpected_token());
+    }
+    while let Ok(t) = p.next() {
+        if matches!(
+            t,
+            Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock
+        ) {
+            let var = matches!(t,Token::Function(k) if k.eq_ignore_ascii_case("var"));
+            p.parse_nested_block(|q| {
+                if var {
+                    names.push(q.expect_ident_cloned()?.to_string());
+                }
+                edges(q, names, depth + 1)
+            })?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn token_reads(value: &str, names: &mut Vec<String>) -> bool {
+    !value.contains('(') || edges(&mut Parser::new(value), names, 0).is_ok()
+}
+
 // References in an unused fallback also participate in CSS cycle detection.
 // Resolve dependencies first so a dependent can fall back from an invalid token.
 pub(super) fn compute_tokens(tokens: &mut BTreeMap<String, String>, locals: &[&str]) {
     use std::collections::BTreeSet;
-    fn edges(p: &mut Parser<'_>, names: &mut Vec<String>, depth: usize) -> Parsed<()> {
-        if depth > 64 {
-            return Err(ParseError::unexpected_token());
-        }
-        while let Ok(t) = p.next() {
-            if matches!(
-                t,
-                Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock
-            ) {
-                let var = matches!(t,Token::Function(k) if k.eq_ignore_ascii_case("var"));
-                p.parse_nested_block(|q| {
-                    if var {
-                        names.push(q.expect_ident_cloned()?.to_string());
-                    }
-                    edges(q, names, depth + 1)
-                })?;
-            }
-        }
-        Ok(())
-    }
     fn visit(
         name: &str,
         tokens: &mut BTreeMap<String, String>,

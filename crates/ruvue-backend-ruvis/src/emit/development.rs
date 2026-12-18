@@ -2,7 +2,7 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 impl Program {
     pub fn native_source(&self) -> std::borrow::Cow<'_, str> {
         if !self.deferred {
@@ -19,8 +19,19 @@ impl Program {
         let mut dictionary = BTreeMap::new();
         let mut pool = Vec::new();
         for (node, link) in ui.nodes.iter().zip(&self.links) {
+            // Reuse only immutable tables. Literals and script bindings remain
+            // instance-local. Images can override dimensions during encoding.
+            let owner = node.style_owner;
+            let shared = owner != node.id
+                && node.primitive != "img"
+                && link.vector == self.links[owner].vector;
             let mut styles = Vec::new();
-            for s in node.live_styles.iter() {
+            let variants = if shared {
+                &[][..]
+            } else {
+                &node.live_styles[..]
+            };
+            for s in variants {
                 let mut style = s
                     .development_style()
                     .ok_or("Unsupported development effect or viewport formula")?;
@@ -76,20 +87,32 @@ impl Program {
             if let Some(image) = &link.image {
                 data["image"]["paths"] = json!(image.paths);
             }
-            nodes.push(json!({
+            let mut record = json!({
                 "tag":node.primitive,"parent":node.parent,"literal":node.resource("text"),
                 "classes":node.class_fields,"mask":node.state_mask,"switch":switch,
-                "inherited":node.inherited_ids,"lookup":node.lookup.iter().collect::<Vec<_>>(),
-                "bindings":data,"styles":styles
-            }));
+                "bindings":data
+            });
+            if shared {
+                record["styleOwner"] = json!(owner);
+            } else {
+                record["inherited"] = json!(node.inherited_ids);
+                record["lookup"] = json!(node.lookup.iter().collect::<Vec<_>>());
+                record["styles"] = json!(styles);
+            }
+            nodes.push(record);
         }
-        Ok(json!({
+        drop(dictionary);
+        let mut document = json!({
             "version":VERSION,"contract":1,"engine":engine,"renderer":renderer,"mode":mode,
             "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
             "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
-            "styles":pool,"strings":ui.resources,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
-            "script":self.script,"bridge":self.script_data,"nodes":nodes
-        }))
+            "strings":ui.resources,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
+            "script":self.script,"bridge":self.script_data
+        });
+        // Move the two largest tables instead of serializing their JSON trees again.
+        document["styles"] = Json::Array(pool);
+        document["nodes"] = Json::Array(nodes);
+        Ok(document)
     }
 
     pub fn development_host(&self, engine: &str, renderer: &str, mode: &str, tail: &str) -> String {

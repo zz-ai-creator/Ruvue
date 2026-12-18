@@ -13,6 +13,7 @@ use std::sync::Arc;
 struct StyleInputs<'a> {
     parent: Option<usize>,
     inherited: Vec<usize>,
+    reads: Option<Vec<String>>,
     tag: &'a str,
     source: &'a str,
     root: bool,
@@ -359,8 +360,9 @@ impl StaticUi {
                 matched || !node.inline_children.is_empty()
             })
             .collect();
+        let reads = crate::style::subtree_tokens(node, rules);
         let inherited_ids = if let Some(i) = parent {
-            crate::style::inherited_ids(node, rules, &self.nodes[i].live_styles)
+            crate::style::inherited_ids(node, rules, &self.nodes[i].live_styles, reads.as_deref())
         } else {
             vec![0]
         };
@@ -370,6 +372,7 @@ impl StaticUi {
             let key = StyleInputs {
                 parent: parent.map(|i| self.nodes[i].style_owner),
                 inherited: inherited_ids.clone(),
+                reads: reads.clone(),
                 tag: &node.tag,
                 source: &node.source_tag,
                 root: node.root,
@@ -437,6 +440,11 @@ impl StaticUi {
                         let group = (band * (1 << self.switches.len()) + state) * 2 + theme;
                         let parents = parent_ids(group);
                         for pid in parents {
+                            let inherited = parent.map(|i| {
+                                let mut style = self.nodes[i].live_styles[pid].clone();
+                                style.retain_tokens(reads.as_deref());
+                                style
+                            });
                             for bits in 0..(1usize << local.len()) {
                                 let mut selected = active.clone();
                                 selected.extend(local.iter().enumerate().filter_map(
@@ -448,7 +456,7 @@ impl StaticUi {
                                     let mut style = crate::style::Style::lower(
                                         node,
                                         &applicable,
-                                        parent.map(|i| &self.nodes[i].live_styles[pid]),
+                                        inherited.as_ref(),
                                         &selected,
                                         flags | (theme << 6),
                                         viewport,
@@ -710,6 +718,43 @@ mod reuse_tests {
         assert_eq!(n[4].class_fields, [".second"]);
         assert_ne!(n[2].live_styles, n[6].live_styles);
         assert_ne!(n[2].live_styles, n[8].live_styles);
+    }
+
+    #[test]
+    fn descendant_tokens_retain_nested_fallbacks_but_ignore_unrelated_branches() {
+        let src = r#"<template><window>
+          <div :class="{ hot: .hot, extra: .extra }">
+            <div><div class="leaf"/></div><div class="other"/>
+          </div>
+        </window></template>
+        <style>
+        .hot { --tone: #ff0000; }
+        .extra { --other: #00ff00; }
+        .leaf { --alias: var(--missing, var(--tone, #0000ff)); color: var(--alias); }
+        .other { color: var(--other, black); }
+        </style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| {
+            Diagnostic::new(Path::new("Example.ruvue"), src, at, m)
+        })
+        .unwrap();
+        let nodes = &ui.nodes;
+        assert_eq!(nodes[1].live_styles.len(), 4);
+        assert_eq!(nodes[2].live_styles.len(), 2);
+        for bits in 0..4 {
+            let parent = nodes[1].lookup[&(0, 0, bits << 6)];
+            let next =
+                |idx: usize, p: usize| nodes[idx].lookup[&(0, nodes[idx].inherited_ids[p], 0)];
+            assert_eq!(
+                nodes[3].live_styles[next(3, next(2, parent))].svg_color(),
+                if bits & 1 != 0 { "#ff0000" } else { "#0000ff" }
+            );
+            assert_eq!(
+                nodes[4].live_styles[next(4, parent)].svg_color(),
+                if bits & 2 != 0 { "#00ff00" } else { "#000000" }
+            );
+        }
     }
 
     #[test]

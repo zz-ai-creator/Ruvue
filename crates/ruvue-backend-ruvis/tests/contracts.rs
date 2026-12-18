@@ -2136,3 +2136,26 @@ fn radial_masks_use_border_box_offsets_and_two_alpha_stops() {
         }
     }
 }
+
+#[test]
+fn development_tables_share_styles_without_sharing_bindings() {
+    let project = Project::new("style-owner");
+    project.write(
+        "App.ruvue",
+        r#"<script setup>
+const first = ref(false)
+const second = ref(true)
+</script>
+<template><window><div :class="{hot:first}"/><div :class="{hot:second}"/></window></template>
+<style scoped>.hot {color:red;}</style>"#,
+    );
+    let program = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue")).unwrap();
+    let ir = program
+        .development_ir("quickjs", "software", "inspect")
+        .unwrap();
+    let nodes = &ir["nodes"];
+    assert_eq!(nodes[2]["styleOwner"], 1);
+    assert!(nodes[2]["lookup"].is_null());
+    assert!(nodes[1]["lookup"].is_array());
+    assert_ne!(nodes[1]["classes"], nodes[2]["classes"]);
+}

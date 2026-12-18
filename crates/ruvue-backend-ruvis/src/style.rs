@@ -56,6 +56,8 @@ pub(crate) struct Style {
     weight: Option<u16>,
     #[serde(skip)]
     paths: std::collections::BTreeSet<String>,
+    #[serde(skip)]
+    token_hash: u64,
     tokens: Arc<BTreeMap<String, String>>,
 }
 
@@ -278,10 +280,36 @@ fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
             .any(|child| can_continue(child, compound, scope))
 }
 
+pub(super) fn subtree_tokens(node: &UiNode, rules: &[StyleRule]) -> Option<Vec<String>> {
+    // Custom properties are computed where declared. Only references in
+    // reachable declarations (including fallbacks) can distinguish parents.
+    // On an unrecognized token stream keep the full inherited environment.
+    let mut reads = Vec::new();
+    let project = rules.iter().all(|rule| {
+        let Some(last) = rule.class.split_whitespace().next_back() else {
+            return false;
+        };
+        !rule.values.iter().any(|d| d.source.contains('('))
+            || !can_continue(node, last, None)
+            || rule
+                .values
+                .iter()
+                .all(|d| values::token_reads(&d.source, &mut reads))
+    });
+    reads.sort_unstable();
+    reads.dedup();
+    project.then_some(reads)
+}
+
 // A parent's paint and selectors that cannot continue anywhere in this
 // subtree have no effect on the child's inherited style. Keep the original
 // variant index as the representative so the runtime needs only one lookup.
-pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style]) -> Vec<usize> {
+pub(super) fn inherited_ids(
+    node: &UiNode,
+    rules: &[StyleRule],
+    parents: &[Style],
+    reads: Option<&[String]>,
+) -> Vec<usize> {
     if parents.len() < 2 {
         return vec![0];
     }
@@ -309,6 +337,7 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
         .enumerate()
         .map(|(id, style)| {
             let mut key = Style::inherited(Some(style));
+            key.retain_tokens(reads);
             key.paths.retain(|p| paths.contains(p.as_str()));
             // A block parent changes the formatting context of wrapping text.
             let line_context =
@@ -325,6 +354,35 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
 }
 
 impl Style {
+    pub(super) fn retain_tokens(&mut self, reads: Option<&[String]>) {
+        let Some(reads) = reads else {
+            return;
+        };
+        if self.tokens.is_empty() {
+            return;
+        }
+        let tokens = reads
+            .iter()
+            .filter_map(|name| {
+                self.tokens
+                    .get_key_value(name)
+                    .map(|(k, v)| (k.clone(), v.clone()))
+            })
+            .collect();
+        self.tokens = Arc::new(tokens);
+        self.hash_tokens();
+    }
+
+    fn hash_tokens(&mut self) {
+        let mut hash = DefaultHasher::new();
+        self.tokens.hash(&mut hash);
+        self.token_hash = if self.tokens.is_empty() {
+            0
+        } else {
+            hash.finish()
+        };
+    }
+
     // Narrow candidate sets without hashing floating-point lengths. Both
     // interning passes still compare complete styles before reusing an ID.
     pub(super) fn bucket(&self) -> u64 {
@@ -337,7 +395,7 @@ impl Style {
             self.background,
             &self.border,
             self.weight,
-            self.tokens.len(),
+            self.token_hash,
             self.local_color,
             &self.families,
         )
@@ -366,6 +424,7 @@ impl Style {
             style.rem = p.rem;
             style.basis = p.content;
             style.tokens.clone_from(&p.tokens);
+            style.token_hash = p.token_hash;
             style.language.clone_from(&p.language);
             if let Some(dir) = p.layout.get("direction") {
                 style.layout.insert("direction".into(), dir.clone());
@@ -594,6 +653,7 @@ impl Style {
             .collect();
         if !locals.is_empty() {
             values::compute_tokens(Arc::make_mut(&mut style.tokens), &locals);
+            style.hash_tokens();
         }
         for d in &declarations {
             if d.name == "color-scheme" {

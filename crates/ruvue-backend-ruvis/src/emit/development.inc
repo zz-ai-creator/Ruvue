@@ -139,7 +139,9 @@ fn templates() -> &'static [Template] {
 }
 fn template(node: Data) -> Template {
     let b = &node["bindings"];
-    let ids: Vec<usize> = read_wire(&node["styles"]);
+    let source = node["styleOwner"].as_u64()
+        .map_or(node, |id| &document().nodes[id as usize]);
+    let ids: Vec<usize> = read_wire(&source["styles"]);
     let data = table(ids.iter().map(|i| &document().styles[*i]));
     let variants = data.iter().copied();
     let literal: Option<usize> = read_wire(&node["literal"]);
@@ -160,8 +162,8 @@ fn template(node: Data) -> Template {
                 .any(Wire::is_array)
         })
         .collect();
-    let inherited: Vec<usize> = read_wire(&node["inherited"]);
-    let lookup: Vec<((usize, usize, usize), usize)> = read_wire(&node["lookup"]);
+    let inherited: Vec<usize> = read_wire(&source["inherited"]);
+    let lookup: Vec<((usize, usize, usize), usize)> = read_wire(&source["lookup"]);
     let role: Option<&'static str> = read_wire(&b["role"]);
     let state = if role == Some("combobox") && !b["expanded"].is_null() {
         &b["expanded"]
