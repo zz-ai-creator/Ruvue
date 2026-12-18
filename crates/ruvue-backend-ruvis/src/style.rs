@@ -1695,7 +1695,7 @@ impl Style {
         )
     }
     pub fn effects(&self) -> String {
-        self.effects.emit()
+        self.effects.emit(&self.text_ink())
     }
     pub fn needs_scene_style(&self) -> bool {
         self.effects != effects::Effects::default()

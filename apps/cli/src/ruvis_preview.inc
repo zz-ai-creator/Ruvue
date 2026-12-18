@@ -80,14 +80,17 @@ impl Preview {
             p.live.reduce_motion = mode == "reduce";
         }
         p.scene.set_clock_time(Some(p.input.origin));
-        p.flush()?;
-        if let Some(theme) = opts["theme"].as_str().filter(|s| *s != "system") {
+        // Resolve the initial theme before mounting to avoid a spurious transition.
+        let theme = opts["theme"].as_str().filter(|s| *s != "system");
+        if let Some(theme) = theme {
             p.scene.set_appearance(if theme == "dark" {
                 ui::Appearance::Dark
             } else {
                 ui::Appearance::Light
             });
-            p.flush()?;
+        }
+        p.flush()?;
+        if let Some(theme) = theme {
             let Some(h) = p.live.listeners.iter().find_map(|(h, k)| {
                 p.live.specs[k.0]
                     .switch

@@ -51,7 +51,7 @@ fn image_style(v: Data) -> (ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>) 
 }
 fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effects) {
     let fx = &v["effects"];
-    let easing: [Option<[f32; 4]>; 4] = read_wire(&fx["easing"]);
+    let easing: [Option<[f32; 4]>; 7] = read_wire(&fx["easing"]);
     let g = &fx["gradient"];
     let m = &fx["transform"];
     let gradient = (!g.is_null()).then(|| ui::LinearGradient {
@@ -77,6 +77,9 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
         z: read_wire(&fx["z"]),
         opacity: read_wire::<Option<_>>(&fx["opacity"]).unwrap_or(1.),
         transform,
+        ink: text_ink(v),
+        border_ns: read_wire(&fx["border_ns"]),
+        color_ns: read_wire(&fx["color_ns"]),
         opacity_ns: read_wire(&fx["opacity_ns"]),
         transform_ns: read_wire(&fx["transform_ns"]),
         width_ns: read_wire(&fx["width_ns"]),

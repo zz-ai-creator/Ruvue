@@ -168,14 +168,12 @@ struct Effects {
     transform_ns: u64,
     height_ns: u64,
     width_ns: u64,
-    easing: [ui::Easing; 4],
+    ink: ui::Ink,
+    color_ns: u64,
+    border_ns: u64,
+    easing: [ui::Easing; 7],
 }
-fn solid(v: &Visual) -> Option<u32> {
-    match v {
-        Visual::Panel(ui::Ink::Rgb(c), _) | Visual::Text(_, _, _, ui::Ink::Rgb(c)) => Some(*c),
-        _ => None,
-    }
-}
+// @paint_clock
 struct KeyBinding {
     key: &'static str,
     pressed: bool,
@@ -395,6 +393,8 @@ struct Desired {
     label: Option<String>,
 }
 struct Mounted {
+    paint_targets: [Option<ui::Ink>; 2],
+    color_motion: (u64, ui::Easing),
     observation: Option<Box<LayoutObservation>>,
     // Keep the declared target separate from Ruvis's sampled dimensions.
     width: Dimension,
@@ -479,7 +479,7 @@ struct Live {
     keys: std::rc::Rc<std::cell::RefCell<Vec<KeyCall>>>,
     serial: u64,
     motion: HashMap<(Handle, usize), ui::ClockId>,
-    animations: HashMap<Handle, ui::ClockId>,
+    animations: HashMap<(Handle,u8), PaintClock>,
 }
 impl Live {
     fn present_bitmaps(&self, _scene: &mut Scene) -> Result<(), String> {
@@ -1022,7 +1022,7 @@ impl Live {
             Self::style_states(scene, &old)
         };
         self.motion.retain(|(h, _), _| scene.properties(*h).is_ok());
-        self.animations.retain(|h, _| scene.properties(*h).is_ok());
+        self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
         self.listeners.clear();
         self.order.clear();
         self.editors.clear();
@@ -1168,6 +1168,22 @@ impl Live {
             let width = layout.size.width;
             let height = layout.size.height;
             let fx = (t.effects)(variant);
+            let color_motion = if fx.color_ns == 0 && !t.local_colors[variant] {
+                d.parent.as_ref().map(|k|self.mounted[k].color_motion)
+            } else {None}.unwrap_or((fx.color_ns,fx.easing[6]));
+            let vector_ink = d.inline.iter().rev().find_map(|v| match v {
+                Inline::Paint("color", c, alpha) => Some(if *alpha {ui::Ink::Rgba(*c)} else {ui::Ink::Rgb(*c)}),
+                _ => None,
+            }).unwrap_or(fx.ink);
+            let paint_targets = [
+                match &visual {
+                    Visual::Panel(c,_) | Visual::Text(_,_,_,c) => Some(*c),
+                    Visual::Picture(_) if t.vector.is_some() => Some(vector_ink),
+                    Visual::Empty if t.transition[variant]>0 => Some(ui::Ink::Rgba(0)),
+                    _ => None,
+                },
+                match &extra { Extras::Panel(dec,_,_,None,_) => dec.border, _=>None },
+            ];
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
             let hidden = layout.display == ui::taffy::Display::None;
             let instance = prev.as_ref().map(|m| m.instance).unwrap_or_else(|| {
@@ -1221,49 +1237,27 @@ impl Live {
                     changes.push(Change::Layout(h, Box::new(layout)))
                 }
                 if restyle || prev.as_ref().is_some_and(|p| p.text != d.text) {
-                    if let Some(id) = self.animations.remove(&h) {
-                        scene.stop(id);
-                    }
-                    let ns = t.transition[variant];
-                    if ns > 0
-                        && prev.is_some()
-                        && let Some(to) = solid(&visual)
-                        && let Ok((old, _)) = scene.properties(h)
-                        && let Some(from) = solid(old)
-                        && from != to
+                    let target = || match &visual {
+                        Visual::Text(s,size,w,_)=> PaintTarget::Text(s.clone(),*size,*w),
+                        Visual::Picture(_) => PaintTarget::Vector(t.vector.expect("SVG template")),
+                        Visual::Panel(_,r) => PaintTarget::Panel(*r),
+                        _ => PaintTarget::Panel(0.),
+                    };
+                    let motion = if matches!(visual, Visual::Text(..)|Visual::Picture(_)) {
+                        color_motion
+                    } else {(t.transition[variant],fx.easing[4])};
+                    if let Some(ink) = paint_clock(&mut self.animations,scene,(h,0),
+                        prev.as_ref().and_then(|p|p.paint_targets[0]),paint_targets[0],motion,target)?
                     {
-                        let target = visual.clone();
-                        let clock = scene
-                            .animate(
-                                h,
-                                std::time::Duration::from_nanos(ns),
-                                move |s, h, p| {
-                                    let channel = |shift: u32| {
-                                        let a = ((from >> shift) & 255) as f32;
-                                        let b = ((to >> shift) & 255) as f32;
-                                        ((a + (b - a) * p).round() as u32) << shift
-                                    };
-                                    let color = channel(16) | channel(8) | channel(0);
-                                    s.apply(vec![Change::Visual(
-                                        h,
-                                        match target.clone() {
-                                            Visual::Panel(_, radius) => {
-                                                Visual::Panel(ui::Ink::Rgb(color), radius)
-                                            }
-                                            Visual::Text(s, size, w, _) => {
-                                                Visual::Text(s, size, w, ui::Ink::Rgb(color))
-                                            }
-                                            _ => unreachable!(),
-                                        },
-                                    )])
-                                    .unwrap();
-                                },
-                            )
-                            .unwrap();
-                        self.animations.insert(h, clock);
-                    } else {
-                        changes.push(Change::Visual(h, visual))
+                        visual=target().visual(ink).ok_or("Invalid transition visual")?;
                     }
+                    changes.push(Change::Visual(h, visual));
+                }
+                if let Extras::Panel(dec,..) = &mut extra {
+                    if let Some(ink) = paint_clock(&mut self.animations,scene,(h,1),
+                        prev.as_ref().and_then(|p|p.paint_targets[1]),paint_targets[1],
+                        (fx.border_ns,fx.easing[5]),||PaintTarget::Border(dec.clone()))?
+                    {dec.border=Some(ink);}
                 }
                 h
             } else if let Some((_, w, h, anchored)) = t.popup {
@@ -1596,6 +1590,8 @@ impl Live {
             self.mounted.insert(
                 d.key,
                 Mounted {
+                    paint_targets,
+                    color_motion,
                     observation: t.layout_event.map(|_| {
                         prev.as_mut().and_then(|p| p.observation.take())
                             .filter(|o| o.version == d.layout_version)

@@ -2226,6 +2226,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
             ""
         },
     );
+    out = out.replace("// @paint_clock", include_str!("paint_clock.inc"));
     inline::install(&mut out, links, shared);
     if shared || links.iter().any(|l| l.password) {
         out = out.replace(

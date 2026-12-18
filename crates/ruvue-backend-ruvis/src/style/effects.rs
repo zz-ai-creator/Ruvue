@@ -28,10 +28,12 @@ pub(super) struct Effects {
     pub transform_ns: u64,
     pub height_ns: u64,
     pub width_ns: u64,
-    easing: [Option<[f32; 4]>; 4],
+    border_ns: u64,
+    color_ns: u64,
+    easing: [Option<[f32; 4]>; 7],
 }
 impl Effects {
-    pub fn emit(&self) -> String {
+    pub fn emit(&self, ink: &str) -> String {
         let gradient = self.gradient.as_ref().map_or("None".into(), |g| {
             format!(
                 "Some(ui::LinearGradient{{start:{:?},end:{:?},from:{},to:{}}})",
@@ -55,7 +57,9 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{ink:{ink},border_ns:{},color_ns:{},animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            self.border_ns,
+            self.color_ns,
             self.animation,
             self.overlay,
             self.mask,
@@ -72,7 +76,9 @@ impl Effects {
         self.transform_ns = 0;
         self.height_ns = 0;
         self.width_ns = 0;
-        self.easing = [None; 4];
+        self.border_ns = 0;
+        self.color_ns = 0;
+        self.easing = [None; 7];
         let mut color = 0;
         if v == "none" {
             return Some(0);
@@ -104,8 +110,9 @@ impl Effects {
                     "height" if panel => (&mut self.height_ns, Some(2)),
                     "opacity" => (&mut self.opacity_ns, Some(0)),
                     "transform" => (&mut self.transform_ns, Some(1)),
-                    "background-color" if panel && curve.is_none() => (&mut color, None),
-                    "color" if !panel && curve.is_none() => (&mut color, None),
+                    "background-color" if panel => (&mut color, Some(4)),
+                    "border-color" if panel => (&mut self.border_ns, Some(5)),
+                    "color" => (&mut self.color_ns, Some(6)),
                     _ => return Err(invalid()),
                 };
                 // A positive submillisecond transition still has an initial frame.
@@ -360,6 +367,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn independent_color_tracks() {
+        let mut fx = Effects::default();
+        let css = "color 0.2s ease, border-color 50ms linear, background-color 100ms cubic-bezier(.33,0,.67,1)";
+        assert_eq!(fx.transition(css, true), Some(100_000_000));
+        assert_eq!((fx.border_ns, fx.color_ns), (50_000_000, 200_000_000));
+        assert_eq!(fx.easing[4], Some([0.33, 0., 0.67, 1.]));
+        assert_eq!(fx.easing[5], None);
+        assert_eq!(fx.easing[6], Some([0.25, 0.1, 0.25, 1.]));
+        assert_eq!(fx.transition("none", true), Some(0));
+        assert_eq!(fx, Effects::default());
+    }
+
+    #[test]
     fn preserve_fractional_transition_durations() {
         let mut effects = Effects::default();
         assert_eq!(effects.transition("transform 0.01ms, opacity 0ms, height 0.00001s, width 1.5ms, background-color 0.01ms", true), Some(10_000));
@@ -386,7 +406,10 @@ mod tests {
                 None,
                 Some([0., 0., 0.58, 1.]),
                 Some([0.8, 0., 0.2, 1.]),
-                Some([0.25, 0.1, 0.25, 1.])
+                Some([0.25, 0.1, 0.25, 1.]),
+                None,
+                None,
+                None
             ]
         );
         assert_eq!(effects.width_ns, 300_000_000);
