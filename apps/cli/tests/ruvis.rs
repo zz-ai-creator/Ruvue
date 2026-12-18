@@ -326,6 +326,7 @@ fn web_keyboard_and_pointer_routes() {
             ("Fields.ruvue", "fields.json"),
             ("FieldRefs.ruvue", "field-refs.json"),
             ("ToggleButton.ruvue", "toggle-button.json"),
+            ("Modality.ruvue", "modality.json"),
             ("Checked.ruvue", "checked.json"),
             ("Groups.ruvue", "groups.json"),
             ("../array-model/App.ruvue", "../array-model/arrays.json"),

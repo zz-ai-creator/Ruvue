@@ -1,0 +1,17 @@
+[
+  {"key":"Tab"},
+  {"assertStyle":{"label":"First","background":"#123456"}},
+  {"hover":"First"},
+  {"assertStyle":{"label":"First","background":"#123456"}},
+  {"press":"First"},
+  {"assertStyle":{"label":"First","background":"#ababab"}},
+  {"release":"First"},
+  {"assertStyle":{"label":"First","background":"#ababab"}},
+  {"assertSemantics":{"label":"First","ariaPressed":true,"focusVisible":true,"pressed":false}},
+  {"key":"ArrowRight"},
+  {"assertStyle":{"label":"First","background":"#123456"}},
+  {"key":"Tab"},
+  {"assertStyle":{"label":"First","background":"#ffffff"}},
+  {"key":"Shift+Tab"},
+  {"assertStyle":{"label":"First","background":"#123456"}}
+]

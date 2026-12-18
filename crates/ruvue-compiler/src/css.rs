@@ -189,6 +189,20 @@ impl Sheet {
                 }
                 class.push(':');
                 class.push_str(&state);
+                if self.allow_media
+                    && matches!(&*state, "focus" | "focus-visible")
+                    && p.try_parse(|p| {
+                        p.expect_colon()?;
+                        p.expect_function_matching("input-modality")
+                    })
+                    .is_ok()
+                {
+                    p.parse_nested_block(|arg| {
+                        arg.expect_ident_matching("keyboard")?;
+                        Ok(())
+                    })?;
+                    class.push_str(":input-modality(keyboard)");
+                }
             }
             if p.try_parse(|p| {
                 p.expect_colon()?;

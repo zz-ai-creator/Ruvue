@@ -78,3 +78,7 @@ The [responsive example](../crates/ruvue-backend-ruvis/examples/Responsive.ruvue
 ## Acceptance
 
 For each addition, test valid and invalid source, inspect `tree` at widths 640 and 840, compare `render` at 1× and 2× and replay relevant `test` interactions. For dynamic values compare QuickJS and V8 final states. Reject unsupported combinations explicitly.
+
+### Keyboard navigation
+
+Use `.action:focus:input-modality(keyboard)` to style the focused element while the window is in keyboard navigation mode. The Ruvue extension `.action:focus-visible:input-modality(keyboard)` also requires `:focus-visible`. A pointer press exits keyboard mode even if the focused element keeps matching `:focus-visible`. Hover and explicit focus alone do not switch modes. A navigation key can restore the style without moving focus. Keep a visible focus indicator for keyboard users.

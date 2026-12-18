@@ -440,6 +440,7 @@ struct Interaction {
     focus: Option<Handle>,
     hover: Option<Handle>,
     press: Option<Handle>,
+    keyboard_navigation: bool,
     focus_visible: bool,
     pressed: bool,
 }
@@ -449,6 +450,7 @@ impl Interaction {
         let state = focus.and_then(|h| scene.control_state(h).ok()).unwrap_or_default();
         Self {
             focus, hover: scene.hovered_node(), press: scene.pressed_node(),
+            keyboard_navigation: scene.last_input_modality() == Some(ui::InputModality::Keyboard),
             focus_visible: state.focus_visible, pressed: state.pressed,
         }
     }
@@ -694,7 +696,7 @@ impl Live {
                     let mut classes = 0;
                     for (index, path) in t.class_fields.iter().enumerate() {
                         match read(path)?.as_str() {
-                            "true" => classes |= 1 << (index + 6),
+                            "true" => classes |= 1 << (index + 7),
                             "false" => {}
                             _ => return Err(format!("Expected boolean class field {path}")),
                         }
@@ -837,6 +839,7 @@ impl Live {
                 let state = scene.control_state(m.handle).unwrap_or_default();
                 flags |= 16
                     | 32
+                    | (usize::from(scene.last_input_modality() == Some(ui::InputModality::Keyboard)) << 6)
                     | ((state.focus_visible as usize) << 2)
                     | ((state.pressed as usize) << 1);
             }
@@ -868,7 +871,7 @@ impl Live {
             let t = &self.specs[k.0];
             let flags = states.get(k).copied().unwrap_or_default();
             let flags = if m.disabled {
-                8 | (flags & (4 | 16 | 32))
+                8 | (flags & (4 | 16 | 32 | 64))
             } else {
                 flags
             };
@@ -1036,7 +1039,7 @@ impl Live {
             let mut prev = old.remove(&d.key);
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
-                8 | (flags & (4 | 16 | 32))
+                8 | (flags & (4 | 16 | 32 | 64))
             } else {
                 flags
             };

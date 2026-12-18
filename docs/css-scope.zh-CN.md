@@ -75,3 +75,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.ruvue --backend ruvis --sc
 ## 验收
 
 每项新增能力都要覆盖正反编译用例，在 640 和 840 两种宽度检查 `tree`，在 1× 和 2× 对比 `render`，通过 `test` 回放相关交互。动态值比较 QuickJS 和 V8 的最终状态。明确诊断不支持的组合。
+
+### 键盘导航
+
+使用 `.action:focus:input-modality(keyboard)` 在窗口处于键盘导航模式时设置焦点元素的样式。Ruvue 扩展选择器 `.action:focus-visible:input-modality(keyboard)` 还要求匹配 `:focus-visible`。按下指针会退出键盘模式，即使同一元素仍匹配 `:focus-visible`。悬停和显式聚焦本身不改变导航模式。导航键可在焦点不变时恢复样式。请保留清晰可见的键盘焦点提示。

@@ -590,7 +590,7 @@ impl Style {
         // Each prefix must end on a strict ancestor of the next compound.
         let mut matched = Vec::new();
         for rule in rules {
-            if rule.reduced_motion.is_some_and(|v| v != (state & 128 != 0)) {
+            if rule.reduced_motion.is_some_and(|v| v != (state & 256 != 0)) {
                 continue;
             }
             if !rule.media.is_none_or(|(min, x)| {
@@ -617,7 +617,7 @@ impl Style {
                     && class
                         .split('.')
                         .all(|atom| matches_atom(node, atom, |v| classes.contains(&v)))
-                    && (flag == 0 || state & flag != 0)
+                    && (state & flag == flag)
                 {
                     if prefix == rule.class {
                         matched.push(rule);
@@ -645,7 +645,7 @@ impl Style {
                     tags += 1;
                 }
                 if selector(part).1 != 0 {
-                    classes += 1;
+                    classes += 1 + usize::from(part.contains(":input-modality("));
                 }
             }
             for d in &r.values {
@@ -770,7 +770,7 @@ impl Style {
             let use_dark = match style.scheme.as_deref() {
                 Some("dark") => true,
                 Some("light") => false,
-                _ => state & 64 != 0,
+                _ => state & 128 != 0,
             };
             let mut v = v.as_str();
             if d.name == "outline" && node.tag != "text" && !matches!(v, "none" | "auto") {
@@ -1814,6 +1814,9 @@ pub fn selector(s: &str) -> (&str, usize) {
             "disabled" => 8,
             "focus-within" => 16,
             "focus" => 32,
+            // Bit 6 includes focus. The visible variant also needs bit 2.
+            "focus:input-modality(keyboard)" => 64,
+            "focus-visible:input-modality(keyboard)" => 64 | 4,
             _ => 0,
         },
     )

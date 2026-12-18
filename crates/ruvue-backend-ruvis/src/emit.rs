@@ -473,7 +473,7 @@ impl StaticUi {
                                 selected.extend(local.iter().enumerate().filter_map(
                                     |(i, (class, _))| (bits & (1 << i) != 0).then_some(*class),
                                 ));
-                                for flags in (0..64)
+                                for flags in (0..=state_mask)
                                     .filter(|f| f & state_mask == *f && (f & 8 == 0 || f & 3 == 0))
                                 {
                                     let mut style = crate::style::Style::lower(
@@ -481,7 +481,7 @@ impl StaticUi {
                                         &applicable,
                                         inherited.as_ref(),
                                         &selected,
-                                        flags | (theme << 6) | ((index / bands) << 7),
+                                        flags | (theme << 7) | ((index / bands) << 8),
                                         viewport,
                                     )?;
                                     if system {
@@ -498,7 +498,7 @@ impl StaticUi {
                                             ids.push(id);
                                             id
                                         });
-                                    lookup.insert((group, pid, flags | (bits << 6)), id);
+                                    lookup.insert((group, pid, flags | (bits << 7)), id);
                                     if lookup.len() > 8192 {
                                         return Err((
                                             node.byte,
@@ -770,7 +770,7 @@ mod reuse_tests {
         assert_eq!(nodes[1].live_styles.len(), 4);
         assert_eq!(nodes[2].live_styles.len(), 2);
         for bits in 0..4 {
-            let parent = nodes[1].lookup[&(0, 0, bits << 6)];
+            let parent = nodes[1].lookup[&(0, 0, bits << 7)];
             let next =
                 |idx: usize, p: usize| nodes[idx].lookup[&(0, nodes[idx].inherited_ids[p], 0)];
             assert_eq!(
@@ -854,7 +854,7 @@ mod reuse_tests {
                 let mut id = 0;
                 for (i, node) in n.iter().enumerate() {
                     let group = if node.themed { theme } else { 0 };
-                    let flags = if i == 1 { mask << 6 } else { 0 };
+                    let flags = if i == 1 { mask << 7 } else { 0 };
                     id = node.lookup[&(group, node.inherited_ids[id], flags)];
                     if i >= 2 {
                         assert_eq!(
