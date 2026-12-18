@@ -1148,10 +1148,12 @@ impl Pass<'_> {
                 "tabindex requires a focusable control".into(),
             ));
         }
-        if link.orientation.is_some() && !matches!(role, Some("tablist" | "radiogroup")) {
+        if link.orientation.is_some()
+            && !matches!(role, Some("tablist" | "radiogroup" | "separator"))
+        {
             return Err(error(
                 n.byte,
-                "aria-orientation requires tablist or radiogroup".into(),
+                "aria-orientation requires tablist, radiogroup or separator".into(),
             ));
         }
         if role == Some("progressbar") {

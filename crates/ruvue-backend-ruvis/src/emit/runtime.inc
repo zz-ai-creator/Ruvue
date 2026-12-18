@@ -1440,6 +1440,10 @@ impl Live {
                     .set_expanded(h, d.semantics.expanded)
                     .map_err(|e| format!("Expanded: {e:?}"))?;
             }
+            if t.orientation.is_some() {
+                scene.set_orientation_vertical(h, d.semantics.vertical)
+                    .map_err(|e| format!("Orientation: {e:?}"))?;
+            }
             if t.has_popup {
                 scene
                     .set_has_popup(h, true)

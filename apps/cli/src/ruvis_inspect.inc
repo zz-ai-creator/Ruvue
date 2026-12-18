@@ -176,6 +176,9 @@ impl Preview {
             semantics["describedBy"] = json!(s.described_by);
         }
         semantics["expanded"] = json!(self.scene.expanded(h));
+        if let Some(vertical) = self.scene.orientation_vertical(h) {
+            semantics["orientation"] = json!(if vertical { "vertical" } else { "horizontal" });
+        }
         semantics["hasPopup"] = json!(self.scene.has_popup(h));
         semantics["controls"] = json!(self.controlled_id(h));
         if let Some((min,max,now))=self.live.mounted.values().find(|m|m.handle==h).and_then(|m|m.semantics.range) {

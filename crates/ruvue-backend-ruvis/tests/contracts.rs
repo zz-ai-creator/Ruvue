@@ -1259,6 +1259,8 @@ function select() {{}}
         <div role="progressbar" aria-label="Progress" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="value"/>
         <div role="progressbar" aria-label="Pending" aria-valuetext="Starting"/>
         <div role="progressbar" aria-label="Offset" aria-valuemin="-10" :aria-valuemax="value" aria-valuenow="0.5"/>
+        <div role="separator" aria-orientation="horizontal"/>
+        <div role="separator" :aria-orientation="direction"/>
     "#).unwrap();
     let model = serde_json::to_value(&program).unwrap();
     let links = model["links"].as_array().unwrap();
@@ -1272,9 +1274,20 @@ function select() {{}}
     assert_eq!(links[9]["value_min"], serde_json::json!([false, "0"]));
     assert_eq!(links[9]["value_max"], serde_json::json!([false, "100"]));
     assert_eq!(links[9]["value_now"], serde_json::json!([true, "value"]));
+    assert_eq!(
+        links[12]["orientation"],
+        serde_json::json!([false, "horizontal"])
+    );
+    assert_eq!(
+        links[13]["orientation"],
+        serde_json::json!([true, "direction"])
+    );
     for attrs in [
         r#"role="tab" @click="select""#,
         r#"role="tablist" aria-orientation="diagonal""#,
+        r#"role="separator" aria-orientation="diagonal""#,
+        r#"role="separator" :aria-orientation="active""#,
+        r#"role="separator" @click="select""#,
         r#"role="radiogroup" :aria-orientation="active""#,
         r#"role="radiogroup" aria-checked="true""#,
         r#"role="radio" :aria-checked="checked" @click="select""#,
