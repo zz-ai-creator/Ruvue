@@ -1774,15 +1774,22 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             .map(|s| !s.hide_outline)
             .collect::<Vec<_>>();
         writeln!(out, "outlines:&{outlines:?},").unwrap();
-        out.push_str("inset_outlines:&[");
-        for style in node.live_styles.iter() {
-            if let Some((width, color)) = &style.inset_outline {
-                write!(out, "Some(({width:?},{color})),").unwrap();
-            } else {
-                out.push_str("None,");
+        for field in ["inset_outlines", "inset_shadows"] {
+            write!(out, "{field}:&[").unwrap();
+            for style in node.live_styles.iter() {
+                let stroke = if field == "inset_outlines" {
+                    &style.inset_outline
+                } else {
+                    &style.inset_shadow
+                };
+                if let Some((width, color)) = stroke {
+                    write!(out, "Some(({width:?},{color})),").unwrap();
+                } else {
+                    out.push_str("None,");
+                }
             }
+            out.push_str("],");
         }
-        out.push_str("],");
         out.push_str("important:&[");
         for style in node.live_styles.iter() {
             write!(out, "&{:?},", style.important).unwrap();

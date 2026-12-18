@@ -523,6 +523,14 @@ fn style_profile_expands_shorthands_and_validates_states() {
     );
     let layered = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
     assert!(layered.contains("set_box_shadows"));
+    for rule in [
+        "box-shadow: 0 0 0 1px #000 inset",
+        "box-shadow: inset 0 0 0 1px light-dark(#000, #fff), 0 2px #000",
+    ] {
+        project.write("App.ruvue", &view(rule));
+        let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
+        assert!(code.contains("inset_shadows:&[Some((1.0,ui::Ink::Rgb(0)))"));
+    }
     assert!(layered.contains("ui::Shadow{x:0.0,y:8.0,blur:16.0,spread:0.0,color:ui::Ink::Rgba(36)},ui::Shadow{x:0.0,y:0.0,blur:2.0,spread:-1.0,color:ui::Ink::Rgba(31)}"));
     project.write("App.ruvue",&view("--shade: light-dark(#00000024, #00000047); box-shadow: 0 0 2px light-dark(#0000001f, #0000003d), 0 8px 16px var(--shade)"));
     let themed = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
@@ -557,6 +565,9 @@ fn style_profile_expands_shorthands_and_validates_states() {
         "grid-template-columns: repeat(257, 1fr)",
         "grid-template-columns: repeat(0, 1fr)",
         "box-shadow: 0 0 -1px #000",
+        "box-shadow: inset 0 0 1px 1px #000",
+        "box-shadow: inset 0 0 0 1px #000 inset",
+        "box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #fff",
         "box-shadow: 0 1px #000,",
         "box-shadow: 0 1px #000, inset 0 2px #fff",
         "border: 1px dashed #fff",

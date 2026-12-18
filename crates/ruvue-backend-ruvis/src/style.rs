@@ -25,6 +25,7 @@ pub(crate) struct Style {
     pub(crate) transition: u32,
     pub(crate) hide_outline: bool,
     pub(crate) inset_outline: Option<(f32, String)>,
+    pub(crate) inset_shadow: Option<(f32, String)>,
     outline_offset: Option<f32>,
     radii: [f32; 4],
     image_radius: Option<f32>,
@@ -103,19 +104,40 @@ fn track(s: &str, allow_fr: bool) -> Option<String> {
     length(s, true)
 }
 mod grid;
-fn outer_shadows(s: &str, dark: bool) -> Option<Vec<String>> {
+#[derive(Default)]
+struct Shadows {
+    outer: Vec<String>,
+    inset: Option<(f32, String)>,
+}
+
+fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
     if s == "none" {
-        return Some(Vec::new());
+        return Some(Shadows::default());
     }
     let mut input = cssparser::Parser::new(s);
+    let mut result = Shadows::default();
     input
         .parse_comma_separated(|layer| {
             let error = cssparser::ParseError::<()>::unexpected_token;
+            let mut inset = layer
+                .try_parse(|p| p.expect_ident_matching("inset"))
+                .is_ok();
             let mut lengths = Vec::new();
             let mut color = None;
+            let mut color_after_lengths = false;
             while !layer.is_exhausted() {
                 layer.skip_whitespace();
                 let start = layer.position();
+                if layer
+                    .try_parse(|p| p.expect_ident_matching("inset"))
+                    .is_ok()
+                {
+                    if inset || !layer.is_exhausted() {
+                        return Err(error());
+                    }
+                    inset = true;
+                    break;
+                }
                 if layer
                     .try_parse(|p| p.expect_function_matching("light-dark"))
                     .is_ok()
@@ -127,19 +149,21 @@ fn outer_shadows(s: &str, dark: bool) -> Option<Vec<String>> {
                             ink(v.slice_from(start).trim()).ok_or_else(error)
                         })
                     })?;
-                    if pair.len() != 2
-                        || color.is_some()
-                        || (!lengths.is_empty() && !layer.is_exhausted())
-                    {
+                    if pair.len() != 2 || color.is_some() {
                         return Err(error());
                     }
+                    color_after_lengths = !lengths.is_empty();
                     color = Some(pair[usize::from(dark)].clone());
                 } else if layer.try_parse(cssparser_color::Color::parse).is_ok() {
-                    if color.is_some() || (!lengths.is_empty() && !layer.is_exhausted()) {
+                    if color.is_some() {
                         return Err(error());
                     }
+                    color_after_lengths = !lengths.is_empty();
                     color = Some(ink(layer.slice_from(start).trim()).ok_or_else(error)?);
                 } else {
+                    if color_after_lengths {
+                        return Err(error());
+                    }
                     layer.next()?;
                     let raw = layer.slice_from(start);
                     let n = if let Some(v) = raw.strip_prefix('-') {
@@ -157,16 +181,25 @@ fn outer_shadows(s: &str, dark: bool) -> Option<Vec<String>> {
                 return Err(error());
             }
             lengths.resize(4, 0.);
-            Ok(format!(
+            if inset {
+                if result.inset.is_some() || lengths[..3] != [0.; 3] || lengths[3] <= 0. {
+                    return Err(error());
+                }
+                result.inset = Some((lengths[3], color.ok_or_else(error)?));
+                return Ok(());
+            }
+            result.outer.push(format!(
                 "ui::Shadow{{x:{:?},y:{:?},blur:{:?},spread:{:?},color:{}}}",
                 lengths[0],
                 lengths[1],
                 lengths[2],
                 lengths[3],
                 color.ok_or_else(error)?
-            ))
+            ));
+            Ok(())
         })
-        .ok()
+        .ok()?;
+    Some(result)
 }
 
 fn ink(s: &str) -> Option<String> {
@@ -1206,7 +1239,9 @@ impl Style {
                 return Some(());
             }
             "box-shadow" if panel => {
-                self.shadows = outer_shadows(v, dark)?;
+                let parsed = box_shadows(v, dark)?;
+                self.shadows = parsed.outer;
+                self.inset_shadow = parsed.inset;
                 return Some(());
             }
             "font-family" => {
@@ -1612,6 +1647,7 @@ impl Style {
             || self.effects.overlay.is_some()
             || self.alpha.is_some()
             || self.inset_outline.is_some()
+            || self.inset_shadow.is_some()
             || self.border.is_some()
             || self.has_side_colors()
             || !self.shadows.is_empty()
@@ -1657,6 +1693,7 @@ impl Style {
             || self.visible_overflow.contains(&true)
             || self.scroll.iter().any(|v| *v)
             || self.inset_outline.is_some()
+            || self.inset_shadow.is_some()
             || self.border.is_some()
             || self.has_side_colors()
             || !self.shadows.is_empty()
