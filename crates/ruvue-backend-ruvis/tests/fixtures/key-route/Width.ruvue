@@ -1,0 +1,24 @@
+<script setup>
+const fill = ref("20%")
+const reset = ref(false)
+const large = ref(false)
+function grow() { fill.value = "80%" }
+function resize() { large.value = true }
+function reverse() { fill.value = "30%" }
+function cancel() { reset.value = true; fill.value = "10%" }
+</script>
+<template><window width="420px" height="300px">
+<div class="rail" :class="{ large: large }">
+<div role="progressbar" aria-label="Fill" class="fill" :class="{ reset: reset }" :style="{width:fill}"/>
+</div>
+<button @click="grow">Grow</button>
+<button @click="resize">Resize</button>
+<button @click="reverse">Reverse</button>
+<button @click="cancel">Cancel</button>
+</window></template>
+<style scoped>
+.rail { width:200px; height:20px; }
+.large { width:400px; }
+.fill { height:20px; background:#123456; transition: width 300ms linear; }
+.reset { transition:none; }
+</style>

@@ -162,7 +162,8 @@ struct Effects {
     opacity_ms: u32,
     transform_ms: u32,
     height_ms: u32,
-    easing: [ui::Easing; 3],
+    width_ms: u32,
+    easing: [ui::Easing; 4],
 }
 fn solid(v: &Visual) -> Option<u32> {
     match v {
@@ -385,7 +386,8 @@ struct Desired {
 }
 struct Mounted {
     observation: Option<Box<LayoutObservation>>,
-    // Keep the declared target separate from Ruvis's sampled height.
+    // Keep the declared target separate from Ruvis's sampled dimensions.
+    width: Dimension,
     height: Dimension,
     rtl: bool,
     hidden: bool,
@@ -1003,6 +1005,7 @@ impl Live {
         self.viewport = scene.logical_size();
         self.appearance = scene.appearance();
         let mut changes = vec![];
+        let mut widths = vec![];
         let mut heights = vec![];
         let mut extras = vec![];
         let mut styled_text = vec![];
@@ -1114,6 +1117,7 @@ impl Live {
             if let (Some(text), Visual::Text(value, ..)) = (&d.text, &mut visual) {
                 value.clone_from(text);
             }
+            let width = layout.size.width;
             let height = layout.size.height;
             let fx = (t.effects)(variant);
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
@@ -1130,6 +1134,24 @@ impl Live {
                         .is_none_or(|p| p.variant != variant || p.inline != d.inline);
                 if restyle && t.popup.is_none() {
                     if let Some(p) = &prev {
+                        let animate = fx.width_ms > 0 && !hidden && !p.hidden && !resized;
+                        if !animate || width != p.width {
+                            // Read the live ratio before cancelling the previous clock.
+                            let start = if animate {
+                                let percent = width.into_raw().tag() == Dimension::percent(0.).into_raw().tag();
+                                let ratio = percent.then(|| scene.sampled_width_percent(h)).flatten();
+                                ratio.map(|v| (v, true)).or_else(|| scene.sampled_width(h).map(|v| (v, false)))
+                            } else { None };
+                            if let Some(id) = self.motion.remove(&(h, 3)) {
+                                scene.stop(id);
+                            }
+                            if let Some((from, percent)) = start {
+                                widths.push((h, from, percent, fx.width_ms, fx.easing[3]));
+                            }
+                        } else if self.motion.contains_key(&(h, 3)) {
+                            layout.size.width = scene.properties(h)
+                                .map_err(|e| format!("Width sample: {e:?}"))?.1.size.width;
+                        }
                         let animate = fx.height_ms > 0 && !hidden && !p.hidden && !resized;
                         if !animate || height != p.height {
                             if let Some(id) = self.motion.remove(&(h, 2)) {
@@ -1506,6 +1528,7 @@ impl Live {
                     classes: d.classes,
                     generation: d.generation,
                     versions: d.versions,
+                    width,
                     height,
                     rtl,
                     hidden,
@@ -1562,6 +1585,15 @@ impl Live {
             }
         }
         // Measure intrinsic targets after all children and text styles are in place.
+        for (h, from, percent, ms, easing) in widths {
+            let duration = std::time::Duration::from_millis(ms.into());
+            let id = if percent {
+                scene.transition_width_percent(h, from, duration, easing)
+            } else {
+                scene.transition_width(h, from, duration, easing)
+            }.map_err(|e| format!("Width transition: {e:?}"))?;
+            self.motion.insert((h, 3), id);
+        }
         for (h, from, ms, easing) in heights {
             let duration = std::time::Duration::from_millis(ms.into());
             let id = scene

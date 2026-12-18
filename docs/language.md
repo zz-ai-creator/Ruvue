@@ -144,11 +144,18 @@ Use `aria-disabled="true"` for a command that should remain focusable without ac
 
 For a list of selected keys, pair a parent `ref<string[]>([])` with a child `defineModel<string[]>({ default: [] })`. Assign a new array, for example `selected.value = [...selected.value, key]`. Scalar arrays of strings, numbers or booleans can travel through named models and typed events. Keep them in script and derive scalar view properties with `computed`. See the [array model](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue).
 
-Keep the panel and its children mounted and toggle the open class. A height transition can target intrinsic content. Height, opacity and transform accept `linear` (the default here), `ease`, `ease-in`, `ease-out`, `ease-in-out` or `cubic-bezier(x1,y1,x2,y2)`. Both x coordinates must be in [0, 1]. Changing direction starts from the sampled height and completion restores the target sizing mode. A resize or `display: none` ends the transition. Use `advanceMs` for deterministic intermediate assertions. See the [disclosure fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue).
+Keep the panel and its children mounted and toggle the open class. A height transition can target intrinsic content. Width, height, opacity and transform accept `linear` (the default here), `ease`, `ease-in`, `ease-out`, `ease-in-out` or `cubic-bezier(x1,y1,x2,y2)`. Both x coordinates must be in [0, 1]. Changing direction starts from the sampled height and completion restores the target sizing mode. A resize or `display: none` ends the transition. Use `advanceMs` for deterministic intermediate assertions. See the [disclosure fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue).
 
 ```css
 .panel { height: 0px; min-height: 0px; overflow: hidden; transition: height 180ms linear; }
 .open { height: auto; }
+```
+
+Panel width transitions support dynamic percentages. For two percentage endpoints the ratio follows the containing block. Use `transition: none` to cancel immediately.
+
+```css
+.fill { width: 0%; transition: width 300ms ease; }
+.reset { transition: none; }
 ```
 
 ## Keyboard and accessible state

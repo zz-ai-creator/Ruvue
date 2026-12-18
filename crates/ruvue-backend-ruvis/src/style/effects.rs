@@ -25,7 +25,8 @@ pub(super) struct Effects {
     pub opacity_ms: u32,
     pub transform_ms: u32,
     pub height_ms: u32,
-    easing: [Option<[f32; 4]>; 3],
+    pub width_ms: u32,
+    easing: [Option<[f32; 4]>; 4],
 }
 impl Effects {
     pub fn emit(&self) -> String {
@@ -52,20 +53,22 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{},height_ms:{}}}",
+            "Effects{{mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{},height_ms:{},width_ms:{}}}",
             self.mask,
             self.opacity.unwrap_or(1.),
             self.z,
             self.opacity_ms,
             self.transform_ms,
-            self.height_ms
+            self.height_ms,
+            self.width_ms
         )
     }
     pub fn transition(&mut self, v: &str, panel: bool) -> Option<u32> {
         self.opacity_ms = 0;
         self.transform_ms = 0;
         self.height_ms = 0;
-        self.easing = [None; 3];
+        self.width_ms = 0;
+        self.easing = [None; 4];
         let mut color = 0;
         if v == "none" {
             return Some(0);
@@ -93,6 +96,7 @@ impl Effects {
                     timing(item)?
                 };
                 let (dest, track) = match key.as_ref() {
+                    "width" if panel => (&mut self.width_ms, Some(3)),
                     "height" if panel => (&mut self.height_ms, Some(2)),
                     "opacity" => (&mut self.opacity_ms, Some(0)),
                     "transform" => (&mut self.transform_ms, Some(1)),
@@ -283,11 +287,17 @@ mod tests {
         assert_eq!(effects.height_ms, 200);
         assert_eq!(effects.opacity_ms, 60);
         assert_eq!(effects.transform_ms, 150);
-        assert_eq!(effects.transition("height 200ms cubic-bezier(.8, 0, .2, 1), transform 0.2s ease-out, opacity 100ms linear",true),Some(0));
+        assert_eq!(effects.transition("width 300ms ease, height 200ms cubic-bezier(.8, 0, .2, 1), transform 0.2s ease-out, opacity 100ms linear",true),Some(0));
         assert_eq!(
             effects.easing,
-            [None, Some([0., 0., 0.58, 1.]), Some([0.8, 0., 0.2, 1.])]
+            [
+                None,
+                Some([0., 0., 0.58, 1.]),
+                Some([0.8, 0., 0.2, 1.]),
+                Some([0.25, 0.1, 0.25, 1.])
+            ]
         );
+        assert_eq!(effects.width_ms, 300);
         assert_eq!(effects.transition("none", true), Some(0));
         assert_eq!(effects, Effects::default());
         for invalid in [

@@ -144,11 +144,18 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 父组件用 `ref<string[]>([])`，子组件用 `defineModel<string[]>({ default: [] })`。用新数组替换选中值，例如 `selected.value = [...selected.value, key]`。字符串、数值和布尔值数组可通过具名模型和类型化事件传递。数组由脚本维护，通过 `computed` 派生标量视图属性。见[数组模型](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue)。
 
-保持面板及子树挂载，切换展开类。高度过渡支持内容固有尺寸。高度、透明度和变换允许 `linear`（这里的默认值）、`ease`、`ease-in`、`ease-out`、`ease-in-out` 或 `cubic-bezier(x1,y1,x2,y2)`，两个 x 坐标必须在 [0, 1] 内。中途反向时从当前高度开始，结束后恢复目标尺寸模式。视口变更或 `display: none` 会结束过渡。使用 `advanceMs` 验证中间帧。见[展开示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue)。
+保持面板及子树挂载，切换展开类。高度过渡支持内容固有尺寸。宽度、高度、透明度和变换允许 `linear`（这里的默认值）、`ease`、`ease-in`、`ease-out`、`ease-in-out` 或 `cubic-bezier(x1,y1,x2,y2)`，两个 x 坐标必须在 [0, 1] 内。中途反向时从当前高度开始，结束后恢复目标尺寸模式。视口变更或 `display: none` 会结束过渡。使用 `advanceMs` 验证中间帧。见[展开示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue)。
 
 ```css
 .panel { height: 0px; min-height: 0px; overflow: hidden; transition: height 180ms linear; }
 .open { height: auto; }
+```
+
+面板宽度过渡支持动态百分比。当两个端点均为百分比时，宽度按当前包含块尺寸计算。使用 `transition: none` 可立即取消。
+
+```css
+.fill { width: 0%; transition: width 300ms ease; }
+.reset { transition: none; }
 ```
 
 ## 键盘与可访问状态

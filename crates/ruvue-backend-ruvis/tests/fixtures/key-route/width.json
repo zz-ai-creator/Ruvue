@@ -1,0 +1,15 @@
+[
+  {"assertBounds": {"label": "Fill", "width": 40, "tolerance": 0}},
+  {"click": "Grow"},
+  {"advanceMs": 150},
+  {"assertBounds": {"label": "Fill", "width": 100, "tolerance": 0}},
+  {"click": "Resize"},
+  {"assertBounds": {"label": "Fill", "width": 200, "tolerance": 0}},
+  {"click": "Reverse"},
+  {"advanceMs": 150},
+  {"assertBounds": {"label": "Fill", "width": 160, "tolerance": 0}},
+  {"click": "Cancel"},
+  {"assertBounds": {"label": "Fill", "width": 40, "tolerance": 0}},
+  {"advanceMs": 300},
+  {"assertBounds": {"label": "Fill", "width": 40, "tolerance": 0}}
+]
