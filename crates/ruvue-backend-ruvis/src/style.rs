@@ -22,7 +22,7 @@ pub(crate) struct Style {
     content: [Option<Length>; 2],
     effects: effects::Effects,
     background: Option<u32>,
-    pub(crate) transition: u32,
+    pub(crate) transition: u64,
     pub(crate) hide_outline: bool,
     pub(crate) inset_outline: Option<(f32, String)>,
     pub(crate) outer_outline: Option<(f32, String)>,

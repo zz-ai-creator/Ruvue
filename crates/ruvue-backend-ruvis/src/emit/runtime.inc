@@ -164,10 +164,10 @@ struct Effects {
     z: i32,
     opacity: f32,
     transform: ui::Affine,
-    opacity_ms: u32,
-    transform_ms: u32,
-    height_ms: u32,
-    width_ms: u32,
+    opacity_ns: u64,
+    transform_ns: u64,
+    height_ns: u64,
+    width_ns: u64,
     easing: [ui::Easing; 4],
 }
 fn solid(v: &Visual) -> Option<u32> {
@@ -332,7 +332,7 @@ struct Template {
     select: fn(usize, usize, usize) -> usize,
     parent: Option<usize>,
     label: Option<&'static str>,
-    transition: &'static [u32],
+    transition: &'static [u64],
     editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
     editor_inks: &'static [ui::Ink],
     outlines: &'static [bool],
@@ -1182,7 +1182,7 @@ impl Live {
                         .is_none_or(|p| p.variant != variant || p.inline != d.inline);
                 if restyle && t.popup.is_none() {
                     if let Some(p) = &prev {
-                        let animate = fx.width_ms > 0 && !hidden && !p.hidden && !resized;
+                        let animate = fx.width_ns > 0 && !hidden && !p.hidden && !resized;
                         if !animate || width != p.width {
                             // Read the live ratio before cancelling the previous clock.
                             let start = if animate {
@@ -1194,19 +1194,19 @@ impl Live {
                                 scene.stop(id);
                             }
                             if let Some((from, percent)) = start {
-                                widths.push((h, from, percent, fx.width_ms, fx.easing[3]));
+                                widths.push((h, from, percent, fx.width_ns, fx.easing[3]));
                             }
                         } else if self.motion.contains_key(&(h, 3)) {
                             layout.size.width = scene.properties(h)
                                 .map_err(|e| format!("Width sample: {e:?}"))?.1.size.width;
                         }
-                        let animate = fx.height_ms > 0 && !hidden && !p.hidden && !resized;
+                        let animate = fx.height_ns > 0 && !hidden && !p.hidden && !resized;
                         if !animate || height != p.height {
                             if let Some(id) = self.motion.remove(&(h, 2)) {
                                 scene.stop(id);
                             }
                             if animate && let Some(from) = scene.sampled_height(h) {
-                                heights.push((h, from, fx.height_ms, fx.easing[2]));
+                                heights.push((h, from, fx.height_ns, fx.easing[2]));
                             }
                         } else if self.motion.contains_key(&(h, 2)) {
                             // A hover or paint change must not jump to the endpoint.
@@ -1224,8 +1224,8 @@ impl Live {
                     if let Some(id) = self.animations.remove(&h) {
                         scene.stop(id);
                     }
-                    let ms = t.transition[variant];
-                    if ms > 0
+                    let ns = t.transition[variant];
+                    if ns > 0
                         && prev.is_some()
                         && let Some(to) = solid(&visual)
                         && let Ok((old, _)) = scene.properties(h)
@@ -1236,7 +1236,7 @@ impl Live {
                         let clock = scene
                             .animate(
                                 h,
-                                std::time::Duration::from_millis(ms.into()),
+                                std::time::Duration::from_nanos(ns),
                                 move |s, h, p| {
                                     let channel = |shift: u32| {
                                         let a = ((from >> shift) & 255) as f32;
@@ -1329,17 +1329,17 @@ impl Live {
                     .set_gradient(h, fx.gradient)
                     .map_err(|e| format!("Gradient: {e:?}"))?;
             }
-            for (index, changed, ms, target) in [
+            for (index, changed, ns, target) in [
                 (
                     0,
                     old.map_or(1., |o| o.opacity) != fx.opacity,
-                    fx.opacity_ms,
+                    fx.opacity_ns,
                     ui::Transition::Opacity(fx.opacity),
                 ),
                 (
                     1,
                     old.map_or_else(ui::Affine::default, |o| o.transform) != fx.transform,
-                    fx.transform_ms,
+                    fx.transform_ns,
                     ui::Transition::Transform(fx.transform),
                 ),
             ] {
@@ -1349,12 +1349,12 @@ impl Live {
                 if let Some(id) = self.motion.remove(&(h, index)) {
                     scene.stop(id);
                 }
-                if old.is_some() && ms > 0 {
+                if old.is_some() && ns > 0 {
                     let id = scene
                         .transition_eased(
                             h,
                             target,
-                            std::time::Duration::from_millis(ms.into()),
+                            std::time::Duration::from_nanos(ns),
                             fx.easing[index],
                         )
                         .map_err(|e| format!("Transition: {e:?}"))?;
@@ -1673,8 +1673,8 @@ impl Live {
             }
         }
         // Measure intrinsic targets after all children and text styles are in place.
-        for (h, from, percent, ms, easing) in widths {
-            let duration = std::time::Duration::from_millis(ms.into());
+        for (h, from, percent, ns, easing) in widths {
+            let duration = std::time::Duration::from_nanos(ns);
             let id = if percent {
                 scene.transition_width_percent(h, from, duration, easing)
             } else {
@@ -1682,8 +1682,8 @@ impl Live {
             }.map_err(|e| format!("Width transition: {e:?}"))?;
             self.motion.insert((h, 3), id);
         }
-        for (h, from, ms, easing) in heights {
-            let duration = std::time::Duration::from_millis(ms.into());
+        for (h, from, ns, easing) in heights {
+            let duration = std::time::Duration::from_nanos(ns);
             let id = scene
                 .transition_height(h, from, duration, easing)
                 .map_err(|e| format!("Height transition: {e:?}"))?;

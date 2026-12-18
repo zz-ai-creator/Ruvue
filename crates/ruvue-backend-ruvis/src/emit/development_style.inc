@@ -77,10 +77,10 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
         z: read_wire(&fx["z"]),
         opacity: read_wire::<Option<_>>(&fx["opacity"]).unwrap_or(1.),
         transform,
-        opacity_ms: read_wire(&fx["opacity_ms"]),
-        transform_ms: read_wire(&fx["transform_ms"]),
-        width_ms: read_wire(&fx["width_ms"]),
-        height_ms: read_wire(&fx["height_ms"]),
+        opacity_ns: read_wire(&fx["opacity_ns"]),
+        transform_ns: read_wire(&fx["transform_ns"]),
+        width_ns: read_wire(&fx["width_ns"]),
+        height_ns: read_wire(&fx["height_ns"]),
         easing: easing.map(|x| {
             x.map_or(ui::Easing::Linear, |[a, b, c, d]| {
                 ui::Easing::CubicBezier(a, b, c, d)

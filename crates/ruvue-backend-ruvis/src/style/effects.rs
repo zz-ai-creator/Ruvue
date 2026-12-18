@@ -24,10 +24,10 @@ pub(super) struct Effects {
     pub z: i32,
     pub gradient: Option<Gradient>,
     pub transform: Option<Transform>,
-    pub opacity_ms: u32,
-    pub transform_ms: u32,
-    pub height_ms: u32,
-    pub width_ms: u32,
+    pub opacity_ns: u64,
+    pub transform_ns: u64,
+    pub height_ns: u64,
+    pub width_ns: u64,
     easing: [Option<[f32; 4]>; 4],
 }
 impl Effects {
@@ -55,23 +55,23 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ms:{},transform_ms:{},height_ms:{},width_ms:{}}}",
+            "Effects{{animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
             self.animation,
             self.overlay,
             self.mask,
             self.opacity.unwrap_or(1.),
             self.z,
-            self.opacity_ms,
-            self.transform_ms,
-            self.height_ms,
-            self.width_ms
+            self.opacity_ns,
+            self.transform_ns,
+            self.height_ns,
+            self.width_ns
         )
     }
-    pub fn transition(&mut self, v: &str, panel: bool) -> Option<u32> {
-        self.opacity_ms = 0;
-        self.transform_ms = 0;
-        self.height_ms = 0;
-        self.width_ms = 0;
+    pub fn transition(&mut self, v: &str, panel: bool) -> Option<u64> {
+        self.opacity_ns = 0;
+        self.transform_ns = 0;
+        self.height_ns = 0;
+        self.width_ns = 0;
         self.easing = [None; 4];
         let mut color = 0;
         if v == "none" {
@@ -100,15 +100,20 @@ impl Effects {
                     timing(item)?
                 };
                 let (dest, track) = match key.as_ref() {
-                    "width" if panel => (&mut self.width_ms, Some(3)),
-                    "height" if panel => (&mut self.height_ms, Some(2)),
-                    "opacity" => (&mut self.opacity_ms, Some(0)),
-                    "transform" => (&mut self.transform_ms, Some(1)),
+                    "width" if panel => (&mut self.width_ns, Some(3)),
+                    "height" if panel => (&mut self.height_ns, Some(2)),
+                    "opacity" => (&mut self.opacity_ns, Some(0)),
+                    "transform" => (&mut self.transform_ns, Some(1)),
                     "background-color" if panel && curve.is_none() => (&mut color, None),
                     "color" if !panel && curve.is_none() => (&mut color, None),
                     _ => return Err(invalid()),
                 };
-                *dest = ms.round() as u32;
+                // A positive submillisecond transition still has an initial frame.
+                *dest = if ms == 0.0 {
+                    0
+                } else {
+                    (f64::from(ms) * 1_000_000.0).round().max(1.0) as u64
+                };
                 if let Some(i) = track {
                     self.easing[i] = curve;
                 }
@@ -355,15 +360,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn preserve_fractional_transition_durations() {
+        let mut effects = Effects::default();
+        assert_eq!(effects.transition("transform 0.01ms, opacity 0ms, height 0.00001s, width 1.5ms, background-color 0.01ms", true), Some(10_000));
+        assert_eq!(effects.transform_ns, 10_000);
+        assert_eq!(effects.opacity_ns, 0);
+        assert_eq!(effects.height_ns, 10_000);
+        assert_eq!(effects.width_ns, 1_500_000);
+    }
+
+    #[test]
     fn height_transition_tracks_are_independent_and_reset() {
         let mut effects = Effects::default();
         assert_eq!(
             effects.transition("height 0.2s linear, opacity 60ms, transform 150ms", true),
             Some(0)
         );
-        assert_eq!(effects.height_ms, 200);
-        assert_eq!(effects.opacity_ms, 60);
-        assert_eq!(effects.transform_ms, 150);
+        assert_eq!(effects.height_ns, 200_000_000);
+        assert_eq!(effects.opacity_ns, 60_000_000);
+        assert_eq!(effects.transform_ns, 150_000_000);
         assert_eq!(effects.transition("width 300ms ease, height 200ms cubic-bezier(.8, 0, .2, 1), transform 0.2s ease-out, opacity 100ms linear",true),Some(0));
         assert_eq!(
             effects.easing,
@@ -374,7 +389,7 @@ mod tests {
                 Some([0.25, 0.1, 0.25, 1.])
             ]
         );
-        assert_eq!(effects.width_ms, 300);
+        assert_eq!(effects.width_ns, 300_000_000);
         assert_eq!(effects.transition("none", true), Some(0));
         assert_eq!(effects, Effects::default());
         for invalid in [
