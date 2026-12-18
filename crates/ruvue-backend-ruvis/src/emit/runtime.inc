@@ -197,6 +197,7 @@ struct Semantics {
     controls: Option<String>,
     focusable_disabled: bool,
     mixed: bool,
+    tab_unspecified: bool,
     index: Option<i8>,
     vertical: bool,
     range: Option<(f64, f64, Option<f64>)>,
@@ -357,6 +358,7 @@ struct Template {
     event: Option<&'static str>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
+    focus: Option<&'static str>,
     blur: Option<&'static str>,
     editor_input: Option<&'static str>,
     switch: Option<(usize, &'static str)>,
@@ -479,6 +481,7 @@ struct Live {
     specs: &'static [Template],
     order: Vec<Key>,
     mounted: BTreeMap<Key, Mounted>,
+    focus_listeners: HashMap<Handle, Key>,
     listeners: HashMap<Handle, Key>,
     navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
     keys: std::rc::Rc<std::cell::RefCell<Vec<KeyCall>>>,
@@ -600,6 +603,7 @@ impl Live {
             layout_keys: vec![],
             order: vec![],
             mounted: BTreeMap::new(),
+            focus_listeners: HashMap::new(),
             listeners: HashMap::new(),
             navigation: Default::default(),
             keys: Default::default(),
@@ -730,6 +734,8 @@ impl Live {
                             _ => Err("Expected boolean semantic state".into()),
                         }
                     };
+                    let tab_unspecified = t.role == Some("tab")
+                        && t.state.map(resolve).transpose()?.is_none_or(|s| s.is_empty());
                     let mixed = t.role == Some("checkbox")
                         && t.state.map(resolve).transpose()?.as_deref() == Some("mixed");
                     let index = match t.tab_index.map(resolve).transpose()?.as_deref() {
@@ -799,6 +805,7 @@ impl Live {
                             controls,
                             focusable_disabled,
                             mixed,
+                            tab_unspecified,
                             index,
                             vertical,
                             range,
@@ -806,7 +813,7 @@ impl Live {
                                 Some((number(t.value_min)?, number(t.value_max)?, number(t.value_now)?))
                             } else { None },
                         },
-                        state: !mixed && boolean(t.state)?,
+                        state: !mixed && !tab_unspecified && boolean(t.state)?,
                         readonly: boolean(t.readonly)?,
                         invalid: boolean(t.invalid)?,
                         placeholder: t.placeholder.map(resolve).transpose()?,
@@ -1036,6 +1043,7 @@ impl Live {
         self.motion.retain(|(h, _), _| scene.properties(*h).is_ok());
         self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
         self.listeners.clear();
+        self.focus_listeners.clear();
         self.order.clear();
         self.editors.clear();
         self.popups.clear();
@@ -1130,6 +1138,9 @@ impl Live {
                 }
                 if t.event.is_some() || t.button_action.is_some() {
                     self.listeners.insert(p.handle, d.key.clone());
+                }
+                if t.focus.is_some() || t.blur.is_some() {
+                    self.focus_listeners.insert(p.handle, d.key.clone());
                 }
                 self.order.push(d.key.clone());
                 self.mounted.insert(d.key, prev.unwrap());
@@ -1524,6 +1535,7 @@ impl Live {
                             // @document_roles
                             Some("alert") => Role::Alert,
                             Some("separator") => Role::Separator,
+                            Some("tab") if d.semantics.tab_unspecified => Role::TabUnspecified,
                             Some("tab") => Role::Tab(d.state),
                             Some("tablist") => Role::TabList,
                             Some("radiogroup") => Role::RadioGroup,
@@ -1605,6 +1617,9 @@ impl Live {
             }
             if t.switch.is_some() || t.event.is_some() || t.button_action.is_some() {
                 self.listeners.insert(h, d.key.clone());
+            }
+            if t.focus.is_some() || t.blur.is_some() {
+                self.focus_listeners.insert(h, d.key.clone());
             }
             self.order.push(d.key.clone());
             self.mounted.insert(

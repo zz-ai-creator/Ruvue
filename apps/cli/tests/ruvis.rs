@@ -341,6 +341,7 @@ fn web_keyboard_and_pointer_routes() {
             ("SlotChain.ruvue", "slot-chain.json"),
             ("Checked.ruvue", "checked.json"),
             ("Groups.ruvue", "groups.json"),
+            ("TabFocus.ruvue", "tab-focus.json"),
             ("../array-model/App.ruvue", "../array-model/arrays.json"),
             ("../controlled/Locked.ruvue", "../controlled/locked.json"),
             ("../controlled/App.ruvue", "../controlled/states.json"),

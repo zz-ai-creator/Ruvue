@@ -9,7 +9,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::MenuItemRadio(x) => ("MenuItemRadio", Some(*x)),
         Role::Alert => ("Alert", None),
         Role::Separator => ("Separator", None),
-        Role::Tab(_)=>("Tab",None),
+        Role::Tab(_)|Role::TabUnspecified=>("Tab",None),
         Role::TabList=>("TabList",None),
         Role::RadioGroup=>("RadioGroup",None),
         Role::CheckboxMixed=>("Checkbox",None),
@@ -220,6 +220,7 @@ impl Preview {
             match role {
                 Role::Select(expanded) => semantics["expanded"] = json!(expanded),
                 Role::CheckboxMixed=>semantics["checked"]=json!("mixed"),
+                Role::TabUnspecified=>semantics["selected"]=Json::Null,
                 Role::Tab(selected)|Role::Option(selected) => semantics["selected"] = json!(selected),
                 _ => {}
             }

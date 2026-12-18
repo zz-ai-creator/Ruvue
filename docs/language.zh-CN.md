@@ -178,6 +178,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 组容器声明 `aria-label` 和 `role="tablist"` 或 `role="radiogroup"`。组内默认共享一个 Tab 停靠点。方向键跳过禁用项，首尾循环，标签页组内 Home 和 End 到达首尾可用项。左右方向跟随文字方向。标签页默认用左右键，设置 `aria-orientation="vertical"` 后用上下键。Enter 或 Space 激活焦点标签页，点击处理器更新 `aria-selected`。单选组移动时立即激活目标，组件维护互斥状态。用 `tabindex="-1"` 排除顺序入口并保留显式聚焦，`0` 允许顺序进入。见[组导航示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.ruvue)。
 
+可聚焦控件支持零参数 `@focus` 和 `@blur`。移焦时先触发原目标的失焦事件，再触发新目标的聚焦事件。重复点击已聚焦目标不会再次触发聚焦事件。标签组内方向键默认只移动焦点。如需跟随焦点选中，请在聚焦处理函数中更新选择。标签需要声明选中状态。可绑定 `:aria-selected="disabled ? undefined : selected"`，使禁用时的未指定状态显示为 `null`，与显式 `false` 区分。参见 [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.ruvue)。
+
 非交互的 `role="separator"` 默认为水平。可用字面量或字符串绑定将 `aria-orientation` 设为 `horizontal` 或 `vertical`。桌面无障碍树和 CLI 均提供方向信息，可通过 `assertSemantics` 的 `orientation` 字段断言。
 
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。

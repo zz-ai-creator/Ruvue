@@ -59,6 +59,7 @@ struct Link {
     text: Option<String>,
     click: Option<String>,
     close: Option<String>,
+    focus: Option<String>,
     blur: Option<String>,
     editor_input: Option<String>,
     keys: Vec<KeyBinding>,
@@ -1124,7 +1125,12 @@ impl Pass<'_> {
                     }
                     link.keys.push(b);
                 }
-                Role::Event if a.name == "blur" && field && name(&a.value) => {
+                Role::Event if a.name == "focus" && name(&a.value) => {
+                    if link.focus.replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate focus listener".into()));
+                    }
+                }
+                Role::Event if a.name == "blur" && name(&a.value) => {
                     if link.blur.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate blur listener".into()));
                     }
@@ -1542,14 +1548,16 @@ fn compile_module(
                 *generation = graph.generations.get(site).cloned();
             }
         }
-        if let Some(event) = &link.blur
-            && !c.setup.functions.get(event).is_some_and(Vec::is_empty)
-        {
+        for (kind, listener) in [("focus", &link.focus), ("blur", &link.blur)] {
+            let Some(event) = listener else { continue };
+            if c.setup.functions.get(event).is_some_and(Vec::is_empty) {
+                continue;
+            }
             return Err(Diagnostic::new(
                 path,
                 &src,
                 link.byte,
-                format!("@blur requires a zero-argument handler: {event}"),
+                format!("@{kind} requires a zero-argument handler: {event}"),
             ));
         }
         for b in &mut link.keys {
@@ -1573,6 +1581,7 @@ fn compile_module(
             .as_ref()
             .or_else(|| link.form_events.iter().flatten().next())
             .or(link.close.as_ref())
+            .or(link.focus.as_ref())
             .or(link.blur.as_ref())
             .or(link.editor_input.as_ref())
             .or(link.load.as_ref())
@@ -1631,6 +1640,10 @@ fn compile_module(
                             && p.access == Access::Computed
                             && p.ty == ValueType::String
                         || attr == "tabindex" && p.ty == ValueType::Float
+                        || attr == "aria-selected"
+                            && link.role.as_deref() == Some("tab")
+                            && p.access == Access::Computed
+                            && p.ty == ValueType::String
                         || attr == "aria-checked"
                             && link.role.as_deref() == Some("checkbox")
                             && p.ty == ValueType::String
@@ -1797,6 +1810,7 @@ fn compile_module(
                 || l.condition.is_some()
                 || l.form_events.iter().any(Option::is_some)
                 || l.close.is_some()
+                || l.focus.is_some()
                 || l.blur.is_some()
                 || l.load.is_some()
                 || l.error.is_some()
@@ -1890,8 +1904,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},blur:{:?},editor_input:{:?},",
-            link.model_owner, link.editor, link.label, link.popup, link.close, link.blur, link.editor_input
+            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
         )
         .unwrap();
         writeln!(
@@ -2173,6 +2187,7 @@ fn script_module(
             .iter()
             .chain(l.form_events.iter().flatten())
             .chain(l.close.iter())
+            .chain(l.focus.iter())
             .chain(l.blur.iter())
             .chain(l.load.iter())
             .chain(l.error.iter())
@@ -2267,6 +2282,7 @@ fn script_module(
                 .into_iter()
                 .chain(l.form_events.iter().flatten().map(String::as_str))
                 .chain(l.close.as_deref())
+                .chain(l.focus.as_deref())
                 .chain(l.blur.as_deref())
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())

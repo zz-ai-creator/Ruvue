@@ -1,0 +1,27 @@
+<script setup lang="ts">
+const value = ref("First")
+const first = computed<boolean>(() => value.value === "First")
+const second = computed<boolean>(() => value.value === "Second")
+const locked = ref(true)
+function toggle() { locked.value = !locked.value }
+const trace = ref("")
+function enterFirst() { trace.value += "A"; pickFirst() }
+function leaveFirst() { trace.value += "-" }
+function enterSecond() { trace.value += "B"; pickSecond() }
+function pickFirst() { value.value = "First" }
+function pickSecond() { value.value = "Second" }
+</script>
+<template>
+  <window width="240px" height="160px">
+    <div class="tabs" role="tablist" aria-label="Tabs" aria-orientation="horizontal">
+      <div role="tab" aria-label="First" :aria-selected="first" @focus="enterFirst" @blur="leaveFirst" @click="pickFirst"><text>First</text></div>
+      <div role="tab" aria-label="Second" :aria-selected="second" @focus="enterSecond" @click="pickSecond"><text>Second</text></div>
+      <div role="tab" aria-label="Third" :disabled="locked" :aria-selected="locked ? undefined : false" @click="pickFirst"><text>Third</text></div>
+    </div>
+    <button aria-label="Toggle" @click="toggle">Toggle</button>
+    <text>{{ trace }}</text>
+  </window>
+</template>
+<style scoped>
+.tabs { display: flex; gap: 12px; }
+</style>

@@ -1,0 +1,20 @@
+[
+  {"key":"Tab"},
+  {"assertFocused":"First"},
+  {"assertVisible":"A"},
+  {"key":"ArrowRight"},
+  {"assertFocused":"Second"},
+  {"assertSemantics":{"label":"Second","selected":true}},
+  {"assertVisible":"A-B"},
+  {"click":"Second"},
+  {"assertVisible":"A-B"},
+  {"key":"ArrowLeft"},
+  {"assertFocused":"First"},
+  {"assertSemantics":{"label":"First","selected":true}},
+  {"assertVisible":"A-BA"},
+  {"assertSemantics":{"label":"Third","selected":null,"disabled":true}},
+  {"click":"Toggle"},
+  {"assertSemantics":{"label":"Third","selected":false,"disabled":false}},
+  {"click":"Toggle"},
+  {"assertSemantics":{"label":"Third","selected":null,"disabled":true}}
+]

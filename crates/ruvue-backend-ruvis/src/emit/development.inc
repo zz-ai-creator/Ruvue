@@ -73,7 +73,7 @@ fn install() -> Result<(), String> {
         #[cfg(feature = "script")]
         {
             let b = &n["bindings"];
-            for event in [&b["click"], &b["close"], &b["blur"], &b["load"], &b["error"]]
+            for event in [&b["click"], &b["close"], &b["focus"], &b["blur"], &b["load"], &b["error"]]
                 .into_iter()
                 .chain(items(&b["form_events"]))
                 .chain(items(&b["keys"]).map(|k| &k["handler"]))
@@ -315,6 +315,7 @@ fn template(node: Data) -> Template {
         condition: read_wire(&b["condition"]),
         text: read_wire(&b["text"]),
         close: read_wire(&b["close"]),
+        focus: read_wire(&b["focus"]),
         blur: read_wire(&b["blur"]),
         editor_input: read_wire(&b["editor_input"]),
     }

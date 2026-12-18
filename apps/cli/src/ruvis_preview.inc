@@ -222,8 +222,8 @@ impl Preview {
                 self.bridge
                     .keyboard(&self.live, &mut self.scene)
                     .map_err(|e| e.to_string())?;
-                // Match desktop dispatch: commit a departing editor before click.
-                if self.bridge.focused_editor.is_some() && self.bridge.focused_editor != self.scene.focused() {
+                // Match desktop dispatch: publish blur and focus before click.
+                if self.bridge.observed_focus != self.scene.focused().filter(|h| self.live.focus_listeners.contains_key(h)) {
                     self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
                 }
                 self.bridge

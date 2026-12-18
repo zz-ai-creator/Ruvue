@@ -544,6 +544,10 @@ impl Pass<'_> {
             .attributes
             .iter()
             .any(|a| a.role == Role::Event && a.name == "input");
+        let tab = n
+            .attributes
+            .iter()
+            .any(|a| a.name == "role" && a.value == "tab");
         let checkbox = n
             .attributes
             .iter()
@@ -774,6 +778,7 @@ impl Pass<'_> {
                             Some(ValueType::Float)
                         }
                         // A boolean coercion would silently convert "mixed" to true.
+                        "aria-selected" if tab => Some(ValueType::String),
                         "aria-checked" if checkbox => Some(ValueType::String),
                         "disabled" | "aria-disabled" | "aria-pressed" | "aria-expanded"
                         | "aria-selected" | "aria-checked" | "aria-invalid" | "readonly"
