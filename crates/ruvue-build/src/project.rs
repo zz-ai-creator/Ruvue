@@ -92,7 +92,7 @@ pub fn view(root: &Path, file: &Path) -> Result<PathBuf> {
     if !path.is_file()
         || !matches!(
             path.extension().and_then(|x| x.to_str()),
-            Some("ruvue" | "vue")
+            Some("rv" | "vue" | "ruvue")
         )
     {
         return Err(format!("Expected a component file at {}", path.display()).into());
@@ -125,8 +125,11 @@ pub fn load_package(p: &Value) -> Result<Package> {
     if config.exports.is_none() && root.join("src/index.ts").is_file() {
         config.exports = Some("src/index.ts".into())
     }
-    if config.entry.is_none() && config.exports.is_none() && root.join("src/App.ruvue").is_file() {
-        config.entry = Some("src/App.ruvue".into())
+    if config.entry.is_none() && config.exports.is_none() {
+        config.entry = ["src/App.rv", "src/App.vue", "src/App.ruvue"]
+            .into_iter()
+            .find(|p| root.join(p).is_file())
+            .map(str::to_owned);
     }
     if config.entry.is_none()
         && config.modules.is_empty()

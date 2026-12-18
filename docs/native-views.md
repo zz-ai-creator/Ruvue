@@ -1,0 +1,98 @@
+# Native Rust views
+
+[简体中文](native-views.zh-CN.md) · [Counter and Cargo applications](m21.md) · [Architecture](rust-first.md)
+
+Use `.rv` for new components. The same parser reads `.vue` and existing `.ruvue` files. Within a directory, automatic entry and sibling Rust component lookup tries `.rv`, `.vue`, then `.ruvue`. Explicit paths must match the actual file. Update paths in imports, manifests and export tables when renaming. Keep `[package.metadata.ruvue]`, `ruvue.json`, the `ruvue` command and generated `.rvui` view documents.
+
+## Run the example
+
+Use a matching CLI and configure Ruvis as described in the [CLI guide](cli.md). Run these commands at the repository root.
+
+```sh
+ruvue check examples/rust-tasks/App.rv --json
+ruvue test examples/rust-tasks/App.rv --scenario examples/rust-tasks/test.json --json
+ruvue run examples/rust-tasks/App.rv --watch
+```
+
+Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv), then edit the gap in [Entry.rv](../examples/rust-tasks/Entry.rv). Saving updates the text and spacing while retaining both tasks. Reverse the list and finish or remove a task by its original identity.
+
+## Templates and behavior
+
+```vue
+<Entry v-model="draft" :label="form.label" @submit="add">
+  <template #heading><text>{{ form.label }} ({{ tasks.length }})</text></template>
+  <text v-if="draft !== ''">Draft {{ draft }}</text>
+</Entry>
+<div v-for="(task, index) in tasks" :key="task.id">
+  <text>{{ index + 1 }}. {{ task.title }}</text>
+  <button @click="remove(task.id)">Remove {{ task.title }}</button>
+</div>
+```
+
+- Write ordinary Rust in `<script lang="rust">` or use `src="./state.rs"`. Initialize state with `fn init() -> State` or `Default`. Bind `i32`, `bool`, `String`, fields of local structs and read-only getters. Keep complex logic in Rust.
+- Templates support a subset of Vue expressions. Use interpolation, attribute bindings, object class and style bindings, conditional branches, `v-show`, boolean short-circuiting, same-type comparisons, integer operations, string concatenation and ternaries. Conditions require booleans. Integer division truncates towards zero. Arbitrary JS, assignments and function calls in display expressions are unsupported. Event handlers can call registered actions with typed arguments and use `$event` for a payload.
+- Nest `v-for` over scalar or record vectors, vector fields on a row, or integer ranges. Use a stable nonempty string or integer key unique among siblings. Index keys are rejected. Guard `tasks[0].title` with `v-if="tasks.length > 0"`. Child state and writes follow keys on reorder. Key fields cannot be edited via two-way bindings.
+- Bind text inputs and textareas to strings, checkboxes and switches to booleans. Radios accept a literal string `value` or a dynamic `:value` of type `String` or `i32` matching the writable model. For controlled text, use `:value="label" @input="edit($event)"`. The argument is the submitted value.
+- Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
+- Native component graphs currently accept local Rust and static siblings. The full Vue runtime, cross-package Rust components and TS/JS children of native components remain unsupported. Existing TS/JS apps continue to use QuickJS or V8. The default script language in `ruvue new` is unchanged.
+
+## Rust component roots
+
+The [binding fixture](../apps/cli/tests/fixtures/rust/bindings/App.rv) uses Rust for both parent and child scripts. It includes these bindings.
+
+```vue
+<Panel :hidden="locked" v-show="visible" class="outer" :class="{ large: wide }"
+       :style="{ color: wide ? '#316293' : '#26384a' }" />
+<Action :aria-label="status + ' button'" :disabled="locked" id="trigger"
+        style="height: 36px" :style="{ width: width + 'px' }" @click="resize" />
+<input v-for="item in options" :key="item.id" type="radio" :aria-label="item.name"
+       v-model="selected" :value="item.id" :disabled="item.locked" @change="record" />
+```
+
+- Expressions on the component use the caller's scope, including the current row. Declared inputs, models and events go to `Props`, `Models` and `Emit` first. Remaining supported attributes reach the single root element. Check `rustView.componentRoot` in `ruvue capabilities --json` for the allowlist. Each attribute or listener must still be valid on the underlying element.
+- Classes and styles combine with the root's own styles. The caller can override ordinary attributes and add inline styles. When both sides have `v-show`, both conditions must hold. Hiding keeps the instance and its local state. Use `v-if` to unmount it.
+- If the root already handles the same native event, declare an explicit `Emit` event and subscribe to it on the parent. Duplicate native handlers, unknown attributes, wrong types and unsupported `@update:*` listeners produce diagnostics during view compilation.
+- Radios group by model owner. A loop can create the options for one model. In nested lists each outer row can own its own `group.picked`. Keyboard navigation and writes stay within that group even when several groups use the same values. A selection writes the model before calling `@change` with the typed value.
+
+## Nested loops and template limits
+
+Place the fragment below inside a layout container. The [working fixture](../apps/cli/tests/fixtures/rust/nested/App.rv) declares `Vec<Group>` and `Group.items: Vec<Item>`. Both aliases and indices are available in the inner loop. Item IDs can repeat across groups. Edits resolve the current record using its ancestor keys, including after a reorder.
+
+```vue
+<template v-for="(group, g) of groups" :key="group.id">
+  <text v-text="group.id + ' (' + group.items.length + ')'" />
+  <template v-if="group.open">
+    <div v-for="(item, i) in group.items" :key="item.id">
+      <input :aria-label="'Edit ' + group.id + item.id" v-model="item.title" />
+      <button @click="pick(group.id, item.id, g, i)">Pick {{ item.title }}</button>
+    </div>
+  </template>
+</template>
+```
+
+| Syntax | Rust template support |
+| --- | --- |
+| `<template v-if>`, `v-else-if`, `v-else`, `<template v-for>` | Multiple element children appear in iteration order directly under their physical parent. The fragment creates no layout box. Nest branches and loops to combine them. |
+| `v-for="(n, i) in count"` | Accepts `in` or `of`. Ranges start at 1 and indices start at 0. Use `:key="n"`. To bound allocations, each numeric range declaration allows up to 65,536 rows in total per update. Negative counts fail. |
+| `v-text` and interpolation | Use `v-text` on an empty text-bearing element. Supports template literals, concatenating strings with integers and booleans, UTF-16 string `.length` and nested vector indexing. Guard indices that may be out of bounds. |
+| `:disabled`, `v-bind="{ disabled }"`, `v-on="{ click: save }"` | Same-name shorthand and static-key object literals. |
+| `:class="[tone, { bold: wide }]"` | Strings, boolean objects, arrays and conditionals can be combined. A string field selects whitespace-separated tokens among applicable classes in scope. Explicit classes still undergo style validation. Use explicit objects to stay within eight local class conditions per node. |
+| `<template #hint>`, `<template v-slot:hint>`, `$slots.hint` | Static slot presence at the call site, with named and default content. Dynamic slot names and slot props are unsupported. |
+
+Remaining gaps include unkeyed loops, object iteration, destructuring, dynamic directive arguments, model modifiers, general click modifiers, `v-once`, `v-pre`, `v-memo`, `ref`, dynamic components and built-in transition components. The native renderer has no HTML target for `v-html`. Expressions exclude optional chaining, nullish coalescing, arbitrary method calls and inline assignment. Use Rust getters, named actions, or `:value` with `@input` for application logic.
+
+## What happens on save
+
+Development `run --watch` and `preview --watch` monitor the discovered source files. With the same build configuration and registered scripts, edits to templates, expressions, event bindings, uses of existing components and CSS regenerate the view document only. Syntax and binding failures report diagnostics and keep the previous view. The host retains the window and Rust state. It recreates native widgets, so focus, selection and scroll offsets can be lost. Give repeated occurrences of the same component distinct static `key` values to distinguish them across structural edits.
+
+Re-run the command after changing Rust implementations, signatures or imports. Cargo rebuilds affected compilation units and may relink the application. For projects using `ruvue::prepared!()`, run `ruvue prepare` after each edit before running Cargo. Cargo alone uses the previous preparation.
+
+The development host retains static tables of installed views. Restart after 256 updates or 128 MiB of cumulative input, whichever comes first. This limit counts input bytes. Parsed data also occupies memory.
+
+## Verify
+
+- `ruvue test apps/cli/tests/fixtures/rust/nested/App.rv --scenario apps/cli/tests/fixtures/rust/nested/test.json --engine native --json` checks sibling key isolation, reordering, events, slots, editing and clearing.
+- `ruvue test apps/cli/tests/fixtures/rust/bindings/App.rv --scenario apps/cli/tests/fixtures/rust/bindings/test.json --engine native --json` checks root attributes, dynamic classes and radio options. Confirm `requiresVm` is `false`.
+- `python tools/check-rust-view.py <CLI> --cargo` records compilation units, links, hashes and file times. It compares rendered images before a color edit, after it and after restoring the source, and exercises a separate Cargo application via `prepare`.
+- On Windows, `powershell -NoProfile -File tools/check-rust-watch.ps1 <CLI>` verifies the window, state, error recovery and CSS layout through UI Automation. Add `-Components` to verify that inserting and removing nested loops preserves keyed `.vue` child state. It also checks the restart notice after editing Rust code.
+- `node tools/check-vue-templates.cjs <Vue installation directory>` compiles fixed templates with Vue 3.5.22 and checks nested sibling order and event arguments using equivalent data. Vue is used only in this compatibility check.

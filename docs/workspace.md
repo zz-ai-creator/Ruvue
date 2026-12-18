@@ -24,7 +24,7 @@ Run from the repository root. Use `crates/ruvue-parser` as the local dependency 
 ```sh
 cargo metadata --locked --no-deps --format-version 1
 cargo build --locked --bin ruvue
-cargo run --locked -p ruvue-cli -- check examples/settings/Settings.ruvue
+cargo run --locked -p ruvue-cli -- check examples/settings/Settings.rv
 cargo test --workspace --locked
 cargo package --locked -p ruvue-parser
 ```

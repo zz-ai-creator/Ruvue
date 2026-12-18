@@ -2,7 +2,7 @@
 
 [English](rust-first.md) · 简体中文 · [当前设计](design.zh-CN.md) · [现行语言规范](language.zh-CN.md)
 
-**M20 和 M21 已实现并暂停复审。** 基线为 Ruvue `96e3f34`、Ruvis `9556ea4`。已实现的范围以 [M20](m20.zh-CN.md)、[M21](m21.zh-CN.md) 和[架构复审](m21-review.zh-CN.md)为准。其余语法和 M22–M26 仍为提案，现有默认引擎保持不变。
+M20 和 M21 已完成。复审后已实现部分表单、列表、同目录组件和视图热更新，详见[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)和 [T1～T4 模板复评](rust-template-review.zh-CN.md)。后续里程碑以实际验收范围为准，默认脚本引擎保持不变。
 
 ## 1. 决策与边界
 
@@ -188,7 +188,7 @@ Rust 模板不能识别的表达式在原位置报错并建议提取函数。禁
 ## 4. 编译和运行架构
 
 ```text
-.ruvue / .vue
+.rv / .vue
     ├─ template + CSS Lite ────────────┐
     ├─ Rust module → typed bindings ───┤
     └─ JS / erasable TS → VM actions ──┘
@@ -338,7 +338,7 @@ function advance() {
 
 ```toml
 [package.metadata.ruvue.components]
-ClearField = "src/ClearField.ruvue"
+ClearField = "src/ClearField.rv"
 ```
 
 提议在 crate 根生成真实的 `views` 模块和组件标记类型。应用侧写 `use kit::views::ClearField;` 或 `use kit::views::ClearField as EditorField;`，模板使用 `<ClearField label="Name"/>` 或 `<EditorField label="Name"/>`。TS 消费者继续写 `import { ClearField } from "kit"`。本包用 `crate::views`，本地私有组件在包内注册且不进入公开导出。M21 必须验证生成模块确实能由普通 Rust `use` 解析，M23 再开放跨包。crate 根已有 `views` 时先诊断冲突。组件引用使用明确路径，首版不推断通配导入。私有传递依赖不能绕过公开接口。

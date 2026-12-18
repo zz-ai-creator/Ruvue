@@ -1,0 +1,9 @@
+<script setup>
+import Greeting from "@/Greeting.rv"
+</script>
+
+<template>
+  <window title="Kit" width="320px" height="180px">
+    <Greeting />
+  </window>
+</template>

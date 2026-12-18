@@ -24,8 +24,8 @@ impl Fixture {
         Self(dir)
     }
     fn emit(&self, source: &str, success: bool) -> Value {
-        fs::write(self.0.join("Counter.ruvue"), source).unwrap();
-        invoke(&self.0, &["emit", "Counter.ruvue"], success)
+        fs::write(self.0.join("Counter.rv"), source).unwrap();
+        invoke(&self.0, &["emit", "Counter.rv"], success)
     }
 }
 impl Drop for Fixture {
@@ -55,7 +55,7 @@ fn invoke(dir: &Path, args: &[&str], success: bool) -> Value {
 #[test]
 fn same_rust_changes_only_the_view_document() {
     let dir = Fixture::new();
-    let sample = include_str!("../../../examples/rust-counter/Counter.ruvue");
+    let sample = include_str!("../../../examples/rust-counter/Counter.rv");
     let first = dir.emit(&sample.replace("{{ doubled }}", "{{ state }}"), true);
     let second = dir.emit(
         &sample
@@ -86,7 +86,7 @@ fn same_rust_changes_only_the_view_document() {
 #[test]
 fn invalid_expressions_do_not_fall_back_to_a_vm() {
     let dir = Fixture::new();
-    let sample = include_str!("../../../examples/rust-counter/Counter.ruvue");
+    let sample = include_str!("../../../examples/rust-counter/Counter.rv");
     for (from, to) in [
         ("{{ state }}", "{{ absent }}"),
         ("{{ state }}", "{{ state = 4 }}"),
@@ -128,13 +128,13 @@ fn native_rejection_includes_the_import_chain() {
         &root(),
         &[
             "check",
-            "crates/ruvue-backend-ruvis/tests/fixtures/controlled/Locked.ruvue",
+            "crates/ruvue-backend-ruvis/tests/fixtures/controlled/Locked.rv",
         ],
         false,
     );
     let msg = value["diagnostics"][0]["message"].as_str().unwrap();
     assert!(
-        msg.contains("Locked.ruvue -> ") && msg.ends_with("LockedField.ruvue"),
+        msg.contains("Locked.rv -> ") && msg.ends_with("LockedField.rv"),
         "{msg}"
     );
 }
@@ -143,9 +143,9 @@ fn native_rejection_includes_the_import_chain() {
 #[ignore = "Builds real Rust behavior hosts"]
 fn rust_counter_real_hosts() {
     for (file, scenario) in [
-        ("Counter.ruvue", "test.json"),
-        ("Struct.ruvue", "test.json"),
-        ("Interactive.ruvue", "interactive.json"),
+        ("Counter.rv", "test.json"),
+        ("Struct.rv", "test.json"),
+        ("Interactive.rv", "interactive.json"),
     ] {
         let value = invoke(
             &root().join("examples/rust-counter"),
@@ -167,4 +167,317 @@ fn rust_counter_real_hosts() {
         true,
     );
     assert_eq!(value["steps"].as_array().unwrap().len(), 8);
+}
+
+#[test]
+fn native_components_and_lists_are_checked_before_building() {
+    let dir = Fixture::new();
+    let app = include_str!("../../../examples/rust-tasks/App.rv");
+    let child = include_str!("../../../examples/rust-tasks/Entry.rv");
+    fs::write(dir.0.join("Entry.vue"), child).unwrap();
+    let base = dir.emit(app, true);
+    for (before, after) in [
+        (":key=\"task.id\"", ""),
+        (":key=\"task.id\"", ":key=\"index\""),
+        (":key=\"task.id\"", ":key=\"(index)\""),
+        ("toggle(task.id)", "toggle(task.title)"),
+        ("remove(task.id)", "remove()"),
+        ("v-model=\"draft\"", "v-model=\"form\""),
+        (":label=\"form.label\"", ":label=\"tasks.length\""),
+        ("@submit=\"add\"", "@submit=\"reverse($event)\""),
+        ("{{ tasks[0].title }}", "{{ tasks[0].other }}"),
+        ("#heading", "#missing"),
+    ] {
+        let changed = app.replace(before, after);
+        assert_ne!(changed, app);
+        let rejected = dir.emit(&changed, false);
+        assert_eq!(rejected["diagnostics"][0]["code"], "RV9001", "{after}");
+    }
+    fs::write(
+        dir.0.join("Entry.vue"),
+        child
+            .replace("gap: 6px", "gap: 12px")
+            .replace("Add</button>", "Save</button>")
+            .replace("\r\n", "\n")
+            .replace('\n', "\r\n"),
+    )
+    .unwrap();
+    let changed = dir.emit(
+        &app.replace("@click=\"reverse\"", "@click=\"reverse()\"")
+            .replace("toggle(task.id)", "remove(task.id)"),
+        true,
+    );
+    assert_eq!(base["rust"], changed["rust"]);
+    assert_ne!(base["view"], changed["view"]);
+}
+
+#[test]
+fn nested_templates_validate_lexical_scopes_and_keys() {
+    let dir = Fixture::new();
+    fs::write(
+        dir.0.join("Tally.vue"),
+        include_str!("fixtures/rust/nested/Tally.vue"),
+    )
+    .unwrap();
+    let sample = include_str!("fixtures/rust/nested/App.rv");
+    let emitted = dir.emit(sample, true);
+    for (before, after) in [
+        (":key=\"item.id\"", ":key=\"group.id\""),
+        (":key=\"item.id\"", ":key=\"i\""),
+        ("item.id, g, i", "item.id, g, unknown"),
+        ("v-model=\"item.title\"", "v-model=\"group.id\""),
+        ("i) in group.items", "i) in group.open"),
+        ("i) in group.items", ") in group.items"),
+        ("v-model=\"item.title\"", "v-model.trim=\"item.title\""),
+        ("#hint", "#hint=\"{ label }\""),
+        ("groups[0].items[0].tags[0]", "groups[0].items[0].missing"),
+        (
+            "{{ group.id }} {{ suffix }}",
+            "{{ item.title }} {{ suffix }}",
+        ),
+        ("v-on=\"{click: reverse}\"", "v-on=\"{[last]: reverse}\""),
+        (
+            "<template v-if=\"group.open\"",
+            "<template class=\"stack\" v-if=\"group.open\"",
+        ),
+    ] {
+        let input = sample.replace(before, after);
+        assert_ne!(input, sample);
+        let result = dir.emit(&input, false);
+        assert_eq!(result["diagnostics"][0]["code"], "RV9001", "{before}");
+    }
+    let changed = dir.emit(
+        &sample.replace(
+            "{{ group.id }} {{ suffix }}",
+            "{{ group.id.length }} {{ suffix }}",
+        ),
+        true,
+    );
+    assert_eq!(emitted["rust"], changed["rust"]);
+    assert_ne!(emitted["view"], changed["view"]);
+}
+
+#[test]
+fn native_template_capabilities_match_the_binding_contract() {
+    let output = invoke(&root(), &["capabilities"], true);
+    let view = &output["rustView"];
+    assert_eq!(view["componentRoot"]["vShow"], true);
+    assert_eq!(view["componentRoot"]["declaredPropsAndEventsFirst"], true);
+    assert_eq!(
+        view["radio"]["binding"],
+        serde_json::json!(["String", "i32"])
+    );
+    assert_eq!(view["classBindings"]["scopedStringTokens"], true);
+    assert_eq!(view["limits"]["automaticUpdateEvents"], false);
+    assert_eq!(view["viewEdits"]["requiresRegisteredBehavior"], true);
+    assert_eq!(view["viewEdits"]["rustCompilation"], false);
+    assert_eq!(view["viewEdits"]["linking"], false);
+}
+
+#[test]
+fn rust_component_root_bindings_and_radio_values_are_checked() {
+    let dir = Fixture::new();
+    let app = include_str!("fixtures/rust/bindings/App.rv");
+    let action = include_str!("fixtures/rust/bindings/Action.rv");
+    fs::write(dir.0.join("Action.rv"), action).unwrap();
+    fs::write(
+        dir.0.join("Panel.rv"),
+        include_str!("fixtures/rust/bindings/Panel.rv"),
+    )
+    .unwrap();
+    let base = dir.emit(app, true);
+    for (from, to, expected) in [
+        (":value=\"item.id\"", "", "exactly one radio"),
+        (
+            ":value=\"item.id\"",
+            ":value=\"item.locked\"",
+            "string or i32",
+        ),
+        (
+            ":value=\"item.id\"",
+            ":value=\"item.name\"",
+            "writable String",
+        ),
+        (
+            ":value=\"item.id\"",
+            "value=\"A\" :value=\"item.id\"",
+            "already defined",
+        ),
+        (
+            ":value=\"item.id\"",
+            ":value=\"item.id\" v-bind=\"{value: item.id}\"",
+            "exactly one radio",
+        ),
+        (
+            "type=\"radio\" :aria-label=\"item.name\"",
+            "type=\"checkbox\" :aria-label=\"item.name\"",
+            "boolean v-model",
+        ),
+        ("v-show=\"visible\"", "v-show=\"count\"", "count"),
+        ("v-show=\"visible\"", "v-show=\"status\"", "Bool"),
+        ("id=\"trigger\"", "ref=\"trigger\"", "component refs"),
+        ("id=\"trigger\"", "typo=\"trigger\"", "Unknown prop typo"),
+        (
+            "id=\"trigger\"",
+            "@update:modelValue=\"toggle\"",
+            "automatic @update",
+        ),
+        ("[tone, wide", "[visible, wide", "String"),
+        (
+            ":class=\"[tone, wide ? { bold: true } : 'bold']\"",
+            ":class=\"{stack: visible}\"",
+            "flex-direction",
+        ),
+    ] {
+        let source = app.replace(from, to);
+        assert_ne!(source, app);
+        let result = dir.emit(&source, false);
+        let diagnostic = &result["diagnostics"][0];
+        assert_eq!(diagnostic["code"], "RV9001", "{from} {to}");
+        assert!(
+            diagnostic["message"].as_str().unwrap().contains(expected),
+            "{to} {diagnostic}"
+        );
+    }
+    let changed = dir.emit(
+        &app.replace("width + 'px'", "(width + 10) + 'px'")
+            .replace("item.id\" :disabled", "item.id + 1\" :disabled")
+            .replace("v-show=\"visible\"", "v-show=\"visible && !locked\""),
+        true,
+    );
+    assert_eq!(base["rust"], changed["rust"]);
+    assert_ne!(base["view"], changed["view"]);
+    let conflict = action
+        .replace("<button ", "<button @click=\"tap\" ")
+        .replace(
+            "</script>",
+            "impl State { fn tap(&mut self) {} }\n</script>",
+        );
+    fs::write(dir.0.join("Action.rv"), &conflict).unwrap();
+    let duplicate = dir.emit(app, false);
+    assert!(
+        duplicate["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("already handles @click")
+    );
+    // The same names are valid as a declared input and output. They must
+    // stay on the component rather than overwriting the native listener.
+    fs::write(
+        dir.0.join("Action.rv"),
+        conflict
+            .replace(
+                "fn tap(&mut self) {}",
+                "fn tap(&mut self) -> Emit { Emit::Click }",
+            )
+            .replace(
+                "</script>",
+                "struct Props { disabled: bool }\nenum Emit { Click }\n</script>",
+            ),
+    )
+    .unwrap();
+    assert_eq!(dir.emit(app, true)["requiresVm"], false);
+    fs::write(dir.0.join("Inner.rv"), action).unwrap();
+    fs::write(dir.0.join("Action.rv"),
+        "<template><Inner/></template><script lang=\"rust\">use crate::views::Inner; type State=i32;</script>").unwrap();
+    assert_eq!(dir.emit(app, true)["requiresVm"], false);
+}
+
+#[test]
+fn default_entry_prefers_rv_and_keeps_both_older_extensions() {
+    let dir = Fixture::new();
+    for file in ["App.ruvue", "App.vue", "App.rv"] {
+        fs::write(dir.0.join(file), format!("<template><window title=\"{file}\"/></template><script lang=\"rust\">type State=i32;</script>")).unwrap();
+        let v = invoke(&dir.0, &["emit"], true);
+        assert_eq!(v["view"]["title"], file);
+    }
+}
+
+#[test]
+#[ignore = "Builds native list, component, controlled and keyed editor hosts"]
+fn native_task_scenarios() {
+    for (folder, count) in [
+        ("examples/rust-tasks", 21),
+        ("apps/cli/tests/fixtures/rust/row", 10),
+        ("apps/cli/tests/fixtures/rust/nested", 42),
+        ("apps/cli/tests/fixtures/rust/complex", 26),
+        ("apps/cli/tests/fixtures/rust/bindings", 48),
+    ] {
+        let dir = root().join(folder);
+        for (theme, scale) in [("light", "1"), ("light", "2"), ("dark", "1"), ("dark", "2")] {
+            let v = invoke(
+                &dir,
+                &[
+                    "test",
+                    "App.rv",
+                    "--scenario",
+                    "test.json",
+                    "--theme",
+                    theme,
+                    "--scale",
+                    scale,
+                ],
+                true,
+            );
+            let case = format!("{folder} {theme} {scale}x");
+            assert_eq!(v["steps"].as_array().unwrap().len(), count, "{case}");
+            assert_eq!(v["behavior"], "rust", "{case}");
+            assert_eq!(v["engine"], "native", "{case}");
+            assert_eq!(v["requiresVm"], false, "{case}");
+            assert_eq!(v["diagnostics"], serde_json::json!([]), "{case}");
+        }
+    }
+    let tree = invoke(
+        &root().join("apps/cli/tests/fixtures/rust/nested"),
+        &["tree", "App.rv"],
+        true,
+    );
+    let rows = tree["elements"].as_array().unwrap();
+    let y = |name: &str| {
+        rows.iter().find(|e| e["label"] == name).unwrap()["bounds"]["y"]
+            .as_f64()
+            .unwrap()
+    };
+    let labels = [
+        "A has 2", "Edit A1", "A1 tag", "Edit A2", "A2 tag", "A end", "B has 2", "Edit B1", "B end",
+    ];
+    assert!(labels.windows(2).all(|pair| y(pair[0]) < y(pair[1])));
+    assert!(
+        tree["structure"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|node| node["type"] != "template")
+    );
+    let dir = Fixture::new();
+    fs::write(
+        dir.0.join("Tally.vue"),
+        include_str!("fixtures/rust/nested/Tally.vue"),
+    )
+    .unwrap();
+    let duplicate = include_str!("fixtures/rust/nested/App.rv").replace(
+        "vec![\"tag\".into()]",
+        "vec![\"tag\".into(),\"tag\".into()]",
+    );
+    fs::write(dir.0.join("App.rv"), duplicate).unwrap();
+    let error = invoke(&dir.0, &["tree", "App.rv"], false);
+    assert!(
+        error["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("duplicate key tag")
+    );
+    let bad = r#"<template><window><text v-for="item in items" :key="item">{{item}}</text></window></template>
+<script lang="rust">
+struct State {items:Vec<String>}
+fn init()->State{ State{items:vec!["x".into(),"x".into()]} }
+</script>"#;
+    fs::write(dir.0.join("App.rv"), bad).unwrap();
+    let v = invoke(&dir.0, &["tree", "App.rv"], false);
+    assert!(
+        v["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("duplicate key")
+    );
 }

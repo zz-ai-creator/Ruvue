@@ -18,7 +18,7 @@ def generate(entry, out, rows, changed):
             relative = "./" + relative
         return f"from '{relative}'"
 
-    source = re.sub(r"from '([^']+\.ruvue)'", relative_import, source)
+    source = re.sub(r"from '([^']+\.(?:rv|vue|ruvue))'", relative_import, source)
     start = source.index("const rows = ref([") + len("const rows = ref([")
     end = source.index("\n])", start)
     labels = ",\n".join(f'  {{ id: "{i}", title: "Row {i:03}" }}' for i in range(1, rows + 1))
@@ -38,7 +38,7 @@ def generate(entry, out, rows, changed):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--entry", type=Path, default=Path(__file__).with_name("App.ruvue"))
+    parser.add_argument("--entry", type=Path, default=Path(__file__).with_name("App.rv"))
     parser.add_argument("--rows", type=int, choices=[100, 1000], required=True)
     parser.add_argument("--changed", type=int, choices=[1, 10, 100], required=True)
     parser.add_argument("--out", type=Path, required=True)

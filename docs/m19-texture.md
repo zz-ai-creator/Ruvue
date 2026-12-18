@@ -6,14 +6,14 @@ P2-1 passed on Intel and NVIDIA with a single-slot offscreen D3D11 prototype. P2
 
 ## Using a texture
 
-See [the view](../examples/texture/App.ruvue) and [its Rust producer](../examples/texture/preview.rs). The example uploads a small CPU pattern to exercise sharing. For content already in CPU memory, prefer bitmap. A GPU renderer should export its existing compatible allocation.
+See [the view](../examples/texture/App.rv) and [its Rust producer](../examples/texture/preview.rs). The example uploads a small CPU pattern to exercise sharing. For content already in CPU memory, prefer bitmap. A GPU renderer should export its existing compatible allocation.
 
 Point `RUVIS_PATH` to a checkout supporting `texture-d3d11` and `RUVUE_ANGLE_DIR` to a trusted directory containing matching libEGL.dll and libGLESv2.dll. The shared development host is ineligible. The compiled host cache distinguishes opt-in, renderer and geometry-only builds.
 
 ```sh
-ruvue build examples/texture/App.ruvue --renderer gles --texture-d3d11 --engine quickjs
-ruvue run examples/texture/App.ruvue --renderer gles --texture-d3d11 --engine v8
-ruvue tree examples/texture/App.ruvue --texture-d3d11 --json
+ruvue build examples/texture/App.rv --renderer gles --texture-d3d11 --engine quickjs
+ruvue run examples/texture/App.rv --renderer gles --texture-d3d11 --engine v8
+ruvue tree examples/texture/App.rv --texture-d3d11 --json
 ```
 
 The tree reports `texture.pixelsAvailable=false`. It does not create the device. Render and screenshot tests reject bound textures instead of saving blank frames. Check live registration and receipt outcomes separately from build success.

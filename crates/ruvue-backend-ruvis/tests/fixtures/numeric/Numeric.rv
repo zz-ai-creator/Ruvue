@@ -1,0 +1,4 @@
+<script setup>
+import NumericChild from './NumericChild.rv'
+const n = ref(0)
+</script><template><window><NumericChild v-model="n"/><text>{{ n }}</text></window></template>

@@ -1,7 +1,0 @@
-<script setup>
-import TypeLine from './TypeLine.ruvue'
-</script>
-<template>
-  <TypeLine class="Title3"><slot /></TypeLine>
-</template>
-<style src="./presets.css"></style>

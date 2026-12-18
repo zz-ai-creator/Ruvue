@@ -1,10 +1,12 @@
 # Ruvue language and components
 
+Use `.rv` for new components. Existing `.vue` and `.ruvue` files remain supported. See [Native Rust views, components and live updates](native-views.md) or run `ruvue run examples/rust-tasks/App.rv --watch`.
+
 English · [简体中文](language.zh-CN.md) · [Element semantics](m15.md)
 
 [M20 Behavior API](m20.md) · [M21 Rust scripts and Vue templates](m21.md) · [Architecture review](m21-review.md)
 
-Import .ruvue or .vue components using the [shared resolver for libraries, components, scripts and styles](m16.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs TS/JS scripts. This example defines an editor for a parent to import.
+Import .rv or .vue components using the [shared resolver for libraries, components, scripts and styles](m16.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs TS/JS scripts. This example defines an editor for a parent to import.
 
 ```vue
 <script setup lang="ts">
@@ -37,7 +39,7 @@ function clear() {
 - Bind `defineModel<T>()` with `v-model`. Pair `const count = defineModel<int>('count', { default: 0 })` with `v-model:count` for a named model. Supply a compatible writable field.
 - Declare event payload tuples with `defineEmits`. Listen with `@clear="onClear"`. A parent can read explicitly exposed values with `ref="editor"` and `{{ editor.length }}`. Exposed values cannot be model targets.
 - Use `<slot/>` and `<slot name="icon"/>` with optional fallback content. Project children with `<template #icon>`. Projected expressions and scoped classes belong to the caller. Theme tokens, fonts, language metadata and direction inherit through the view tree with local overrides.
-- Use one keyed `v-for` level. Reordering preserves instances. Removing a key or a `v-if` branch runs `onUnmounted`.
+- JS/TS templates support one keyed `v-for` level. [Native Rust views](native-views.md) also support nested iteration. Reordering preserves instances. Removing a key or a `v-if` branch runs `onUnmounted`.
 
 ## Template bindings and component references
 
@@ -45,7 +47,7 @@ Use `v-bind:prop` or `:prop`, and `v-on:click` or `@click`. Use field names in t
 
 ```vue
 <script setup>
-import CountButton from './parts/CountButton.ruvue'
+import CountButton from './parts/CountButton.rv'
 const visible = ref(true)
 const counter = useTemplateRef('counter')
 const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
@@ -60,10 +62,10 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 ```
 
 - `v-show` hides a view while retaining the instance, state and timers. `v-if` unmounts the instance. `window` and dialog roots do not accept `v-show`.
-- During setup, call `provide('group', { model, select })` and read it from a descendant with `const group = inject('group', fallback)`. A string or symbol selects the nearest rendered ancestor, including a slot host. Slot expressions retain their lexical owner. Values preserve identity in the script worker. Read refs via `.value`. A provided `undefined` shadows the fallback. Use `inject(key, factory, true)` for a lazy default. Keyed instances retain their context on reorder. Dispose registrations in `onUnmounted`. See the [context example](../crates/ruvue-backend-ruvis/tests/fixtures/context/App.ruvue).
+- During setup, call `provide('group', { model, select })` and read it from a descendant with `const group = inject('group', fallback)`. A string or symbol selects the nearest rendered ancestor, including a slot host. Slot expressions retain their lexical owner. Values preserve identity in the script worker. Read refs via `.value`. A provided `undefined` shadows the fallback. Use `inject(key, factory, true)` for a lazy default. Keyed instances retain their context on reorder. Dispose registrations in `onUnmounted`. See the [context example](../crates/ruvue-backend-ruvis/tests/fixtures/context/App.rv).
 - The value of `useTemplateRef('counter')` is null before mount and after unmount. It provides read-only access to fields declared by `defineExpose`. One keyed list level provides a read-only array in current row order. Removed instances no longer expose values. These references provide no native handles or DOM.
 - `aria-label` and `accessible-label` map to the same native accessible name. Choose one. Dynamic names must be nonempty. Only the name is mapped.
-- [Bindings example](../crates/ruvue-backend-ruvis/examples/Bindings.ruvue) · [Scenario](../crates/ruvue-backend-ruvis/examples/bindings.json) · [Dynamic styles](css-scope.md)
+- [Bindings example](../crates/ruvue-backend-ruvis/examples/Bindings.rv) · [Scenario](../crates/ruvue-backend-ruvis/examples/bindings.json) · [Dynamic styles](css-scope.md)
 
 ## Prop and model boundaries
 
@@ -73,7 +75,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 - `number` maps to float. A `defineModel<number>()` can bind to `ref(0)`. Writes to that integer accept only signed 32-bit integers and throw TypeError before mutation on failure. Use `ref<number>(0)` for fractional values.
 - `<template #icon>` and `<template v-slot:icon>` accept multiple children. Slot parameters remain unsupported. Legacy `slot="icon"` still parses.
 - In an imported component, use `v-if="$slots.before"` on a wrapper or `:class="{ leading: !!$slots.before, empty: !$slots.default }"`. Each call site resolves these tests before projection. A supplied template counts even when empty. Fallback content alone leaves the slot absent. Use a declared outlet name. In `v-if` and object-style `:class` bindings, chain slot tests with either `||` or `&&` and at most one live boolean or truthiness check, as in `v-if="!!label || !!$slots.default || !$slots.icon"`. Mixed operators, slot calls and dynamic names are unsupported. A blank bound `aria-label` on a button falls back to its content, including nested projected text and excluding `aria-hidden` descendants. An unnamed button still raises an error.
-- [Runnable example](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [Child](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
+- [Runnable example](../crates/ruvue-backend-ruvis/examples/Contracts.rv) · [Child](../crates/ruvue-backend-ruvis/examples/parts/Stepper.rv)
 
 ### Controlled and local state
 
@@ -86,11 +88,11 @@ Use one of these forms for a child declaring `const keys = defineModel<string[]>
 | `<Pick :checkedItems="selection" @update:checkedItems="decide"/>` | The child proposes a selection. The parent handler can assign it, transform it or leave the current selection unchanged. A read-only computed source is valid here. |
 | `<Pick v-model:checkedItems="selection"/>` | The child writes through to a writable parent field. |
 
-Use `:modelValue` and `@update:modelValue` for the default model. Supply each model once. Replace arrays instead of mutating their shared contents in place. See the [controlled model example](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue).
+Use `:modelValue` and `@update:modelValue` for the default model. Supply each model once. Replace arrays instead of mutating their shared contents in place. See the [controlled model example](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.rv).
 
 Inside a component, `defineModel()` exposes a read-only `isBound` flag. It is true when the parent supplies a model binding or its value prop, including a seed without an update listener. It does not indicate whether the parent accepts updates.
 
-An inline getter such as `computed<string[]>((previous = []) => [...previous, String(props.step)])` receives its last successful result. The first evaluation receives `undefined`. Each mounted instance keeps its own result. Repeated reads with unchanged dependencies reuse it. Treat previous values as immutable, replace arrays on update, and keep the getter free of side effects. Only evaluated results are retained. See the [history fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Previous.ruvue).
+An inline getter such as `computed<string[]>((previous = []) => [...previous, String(props.step)])` receives its last successful result. The first evaluation receives `undefined`. Each mounted instance keeps its own result. Repeated reads with unchanged dependencies reuse it. Treat previous values as immutable, replace arrays on update, and keep the getter free of side effects. Only evaluated results are retained. See the [history fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Previous.rv).
 
 ### Root attributes and listeners
 
@@ -106,7 +108,7 @@ Use `window` and `text` for windows and text. Use `div` with CSS flex or grid fo
 
 For a modeless list, place `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">` immediately after a focusable trigger in the same container. The overlay follows the trigger width without affecting layout. Use a writable boolean initially set to false. Native dismissal writes false before calling the optional zero-argument close handler. A script write does not emit close. Only one overlay can be active.
 
-Declare flat record inputs with `defineProps<{ options: { value: string; label: string; ariaLabel?: string }[] }>()`. Use a stable, unique field as the key in `v-for="item in options" :key="item.value"`. Fields must be scalars. A computed array can supply derived columns such as `name: item.ariaLabel || item.label`. Replace the array when options change. An anchored dialog accepts `:height="height"` with a finite positive number of logical pixels while open. See the [keyed picker](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/RecordPicker.ruvue).
+Declare flat record inputs with `defineProps<{ options: { value: string; label: string; ariaLabel?: string }[] }>()`. Use a stable, unique field as the key in `v-for="item in options" :key="item.value"`. Fields must be scalars. A computed array can supply derived columns such as `name: item.ariaLabel || item.label`. Replace the array when options change. An anchored dialog accepts `:height="height"` with a finite positive number of logical pixels while open. See the [keyed picker](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/RecordPicker.rv).
 
 Single-line inputs accept `placeholder`, `readonly` and `aria-invalid` as literals or bindings. A hint is separate from the value and clipboard. Read-only fields allow focus, selection and copying. Tab and Shift+Tab select the existing text on entry. A pointer click positions the caret.
 
@@ -114,7 +116,7 @@ Use `required` or `:required="mandatory"` on an input. The roles `combobox`, `ch
 
 A label targeting a radio group by ID does not activate or name it. Use `aria-labelledby` on the group to reference the label and `aria-describedby` for hints.
 
-Give each mounted target a unique `id`. A `<label for="email">` delegates pointer activation to its control. When computing the editor name, `aria-labelledby` takes priority over `aria-label` and then associated labels. Use `aria-describedby="warning hint"` to expose separate help text. Both reference attributes accept space-separated IDs in reading order. Text updates and conditional mounting refresh the resolved name and description. See the [field example](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue).
+Give each mounted target a unique `id`. A `<label for="email">` delegates pointer activation to its control. When computing the editor name, `aria-labelledby` takes priority over `aria-label` and then associated labels. Use `aria-describedby="warning hint"` to expose separate help text. Both reference attributes accept space-separated IDs in reading order. Text updates and conditional mounting refresh the resolved name and description. See the [field example](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.rv).
 
 A label may stand alone. An empty dynamic `:for` removes an existing association. A blank dynamic `:aria-label` on a label falls back to its visible text. Use `aria-hidden="true"` on decorative subtrees to exclude their text from the enclosing accessible name while keeping it visible. The CLI exposes inherited visibility as `accessibilityHidden`. Avoid hiding focusable content.
 
@@ -122,13 +124,13 @@ A noninteractive `<div role="alert">` exposes its visible text as an assertive a
 
 Use `<div role="img" aria-label="More">` for a named graphic such as an inline SVG. Keep controls outside the graphic. Bind `:aria-label="title"` and `:aria-hidden="decorative"` together when a graphic can become decorative. A hidden image drops its accessible name and stays out of the Tab order.
 
-Use [a single filled SVG path](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue) for a decorative vector. Set a numeric `viewBox`, static `path d`, `fill="currentColor"`, and explicit CSS width and height. The path inherits CSS color, including dynamic inline color changes. Clearing an inline override restores the cascaded color. Give the enclosing control an accessible name. Scripts, external resources and arbitrary SVG markup are outside this subset.
+Use [a single filled SVG path](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.rv) for a decorative vector. Set a numeric `viewBox`, static `path d`, `fill="currentColor"`, and explicit CSS width and height. The path inherits CSS color, including dynamic inline color changes. Clearing an inline override restores the cascaded color. Give the enclosing control an accessible name. Scripts, external resources and arbitrary SVG markup are outside this subset.
 
 The host currently generates style combinations for up to four distinct native switch models per window. Private component booleans do not use those slots.
 
 Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name from `ruvue/timers`. Supply a callback and a positive integer delay in milliseconds up to 2147483647. Cancel by ID within the owning instance. Unmount cancels outstanding tasks. Use `advanceMs` in scenarios.
 
-[Components](../crates/ruvue-backend-ruvis/examples/Components.ruvue) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.ruvue) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.ruvue) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.ruvue)
+[Components](../crates/ruvue-backend-ruvis/examples/Components.rv) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.rv) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.rv) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.rv)
 
 
 
@@ -168,9 +170,9 @@ Use `aria-disabled="true"` for a command that should remain focusable without ac
 
 ### Multi-selection and disclosure
 
-For a list of selected keys, pair a parent `ref<string[]>([])` with a child `defineModel<string[]>({ default: [] })`. Assign a new array, for example `selected.value = [...selected.value, key]`. Scalar arrays of strings, numbers or booleans can travel through named models and typed events. Keep them in script and derive scalar view properties with `computed`. See the [array model](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue).
+For a list of selected keys, pair a parent `ref<string[]>([])` with a child `defineModel<string[]>({ default: [] })`. Assign a new array, for example `selected.value = [...selected.value, key]`. Scalar arrays of strings, numbers or booleans can travel through named models and typed events. Keep them in script and derive scalar view properties with `computed`. See the [array model](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.rv).
 
-Keep the panel and its children mounted and toggle the open class. A height transition can target intrinsic content. Width, height, opacity and transform accept `linear` (the default here), `ease`, `ease-in`, `ease-out`, `ease-in-out` or `cubic-bezier(x1,y1,x2,y2)`. Both x coordinates must be in [0, 1]. Changing direction starts from the sampled height and completion restores the target sizing mode. A resize or `display: none` ends the transition. Use `advanceMs` for deterministic intermediate assertions. See the [disclosure fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue).
+Keep the panel and its children mounted and toggle the open class. A height transition can target intrinsic content. Width, height, opacity and transform accept `linear` (the default here), `ease`, `ease-in`, `ease-out`, `ease-in-out` or `cubic-bezier(x1,y1,x2,y2)`. Both x coordinates must be in [0, 1]. Changing direction starts from the sampled height and completion restores the target sizing mode. A resize or `display: none` ends the transition. Use `advanceMs` for deterministic intermediate assertions. See the [disclosure fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.rv).
 
 ```css
 .panel { height: 0px; min-height: 0px; overflow: hidden; transition: height 180ms linear; }
@@ -192,9 +194,9 @@ Associate `<label for="read"><text>Allow access</text></label>` with a control c
 
 Clickable labelled divs support button, combobox, option, tab, checkbox, radio and switch roles. Bind checkbox, radio and switch state to boolean `aria-checked`. A checkbox also accepts `mixed`. Space activates on release. Enter has no effect on these three roles.
 
-Label a group with `aria-label` and give it `role="tablist"` or `role="radiogroup"`. Group members share one sequential stop by default. Arrow keys skip disabled items and wrap. In a tablist, Home and End reach the first and last available items. Horizontal movement follows direction. Tabs use left/right by default or up/down with `aria-orientation="vertical"`. Enter or Space activates a focused tab. Bind `aria-selected` and update it on click. Radio navigation activates the destination immediately. Components own the selection model. Use `tabindex="-1"` to omit an item from sequential entry while retaining explicit focus, or `0` for sequential entry. See [Groups](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.ruvue).
+Label a group with `aria-label` and give it `role="tablist"` or `role="radiogroup"`. Group members share one sequential stop by default. Arrow keys skip disabled items and wrap. In a tablist, Home and End reach the first and last available items. Horizontal movement follows direction. Tabs use left/right by default or up/down with `aria-orientation="vertical"`. Enter or Space activates a focused tab. Bind `aria-selected` and update it on click. Radio navigation activates the destination immediately. Components own the selection model. Use `tabindex="-1"` to omit an item from sequential entry while retaining explicit focus, or `0` for sequential entry. See [Groups](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.rv).
 
-Use zero-argument `@focus` and `@blur` handlers on focusable controls. Moving focus fires blur on the old target before focus on the new one. Clicking the focused target again does not repeat focus. Arrow navigation in a tablist only moves focus by default. To select on focus, update the selection in the focus handler. Tabs require a selection binding. Use `:aria-selected="disabled ? undefined : selected"` to expose an unspecified state as `null` while disabled. Explicit `false` remains distinct. See [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.ruvue).
+Use zero-argument `@focus` and `@blur` handlers on focusable controls. Moving focus fires blur on the old target before focus on the new one. Clicking the focused target again does not repeat focus. Arrow navigation in a tablist only moves focus by default. To select on focus, update the selection in the focus handler. Tabs require a selection binding. Use `:aria-selected="disabled ? undefined : selected"` to expose an unspecified state as `null` while disabled. Explicit `false` remains distinct. See [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.rv).
 
 A noninteractive `role="separator"` defaults to horizontal. Set `aria-orientation` to `horizontal` or `vertical` using a literal or string binding. The desktop accessibility tree and the CLI expose this direction. Use `orientation` in `assertSemantics`.
 
@@ -209,12 +211,12 @@ A `<div role="group" @click="activate">` handles primary pointer presses release
 For a toggle button, bind `<button :aria-pressed="pinned" @click="toggle">Pin</button>` and update the boolean in the handler. The role remains `Button`. In `tree`, `inspect` and `assertSemantics`, `ariaPressed` is the persistent value or `null` for an ordinary button. The separate `pressed` field in inspection tracks the active input gesture.
 
 
-For controlled input and textarea edits, pair `:value="display"` with `@input="edit"`. The handler receives the entire proposed string. Update the state that drives the display to accept the edit. Keeping it unchanged restores the old value. Use this pair separately from `v-model`. Optional numeric spinbutton props preserve an absent bound and distinguish it from zero. For fractional steps use `ref<number>(2)` and `defineModel<number>()`. See the [controlled editor](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.ruvue).
+For controlled input and textarea edits, pair `:value="display"` with `@input="edit"`. The handler receives the entire proposed string. Update the state that drives the display to accept the edit. Keeping it unchanged restores the old value. Use this pair separately from `v-model`. Optional numeric spinbutton props preserve an absent bound and distinguish it from zero. For fractional steps use `ref<number>(2)` and `defineModel<number>()`. See the [controlled editor](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv).
 
-A single-line text input can use `role="spinbutton"` with optional finite `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and a formatted `aria-valuetext`. Omitted bounds stay unset. The model holds the editable string. The component handles stepping and validation. Use a zero-argument `@blur` handler on an input or textarea to commit edits when focus moves. Pending model updates precede blur, which precedes the next button click. See the [spin button fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.ruvue).
+A single-line text input can use `role="spinbutton"` with optional finite `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and a formatted `aria-valuetext`. Omitted bounds stay unset. The model holds the editable string. The component handles stepping and validation. Use a zero-argument `@blur` handler on an input or textarea to commit edits when focus moves. Pending model updates precede blur, which precedes the next button click. See the [spin button fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.rv).
 
 A labelled `progressbar` supports finite `aria-valuemin` and `aria-valuemax` (defaults 0 and 100), an optional in-range `aria-valuenow` and optional `aria-valuetext`. Omit the current value for indeterminate progress.
 
-A combobox accepts boolean aria-expanded and string aria-valuetext. Options accept boolean aria-selected. Colon bindings update these properties. When an expanded single selector explicitly handles Tab, the first Tab or Shift+Tab runs the close handler and preserves focus. After collapse, traversal resumes. The component commits the highlighted value and updates state. See the [key fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue). CSS color applies to editor text and caret without discarding history when the color changes.
+A combobox accepts boolean aria-expanded and string aria-valuetext. Options accept boolean aria-selected. Colon bindings update these properties. When an expanded single selector explicitly handles Tab, the first Tab or Shift+Tab runs the close handler and preserves focus. After collapse, traversal resumes. The component commits the highlighted value and updates state. See the [key fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.rv). CSS color applies to editor text and caret without discarding history when the color changes.
 
 [M13 Images](m13.md)

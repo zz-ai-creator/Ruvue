@@ -1,4 +1,0 @@
-<script setup>
-import Frame from './Frame.ruvue'
-</script>
-<template><Frame><slot/></Frame></template>

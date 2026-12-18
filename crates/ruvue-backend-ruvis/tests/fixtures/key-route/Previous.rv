@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import History from "./History.rv"
+const step = ref(1)
+const choice = ref("x")
+const title = computed<string>((previous = "") => previous + String(step.value))
+function advance() { step.value++ }
+function reject(next: string) {}
+</script>
+<template>
+  <window width="300px" height="260px">
+    <div>
+      <text>{{ title }}</text>
+      <History :step="step" label="Local"/>
+      <History :step="step" label="Shared" v-model="choice"/>
+      <History :step="step" label="Rejected" :modelValue="choice" @update:modelValue="reject"/>
+      <button aria-label="Next" @click="advance">Next</button>
+    </div>
+  </window>
+</template>

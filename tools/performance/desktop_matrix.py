@@ -29,7 +29,7 @@ def main():
     root.mkdir(parents=True, exist_ok=False)
     env = dict(os.environ, RUVUE_DESKTOP_PROBE="1", RUVUE_OUTPUT_DIR=str(root / "hosts"))
     hosts = []
-    for workload, entry in [("fluent", args.library.resolve()), ("base", HERE / "App.ruvue")]:
+    for workload, entry in [("fluent", args.library.resolve()), ("base", HERE / "App.rv")]:
         for engine in ("quickjs", "v8"):
             for renderer in ("software", "gles"):
                 name = f"{workload}-{engine}-{renderer}"

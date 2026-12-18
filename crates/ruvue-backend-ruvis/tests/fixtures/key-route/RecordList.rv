@@ -1,0 +1,27 @@
+<script setup lang="ts">
+import RecordPicker from "./RecordPicker.rv"
+const items = ref([
+  { value: "a", label: "Blue", ariaLabel: "Ocean", disabled: false },
+  { value: "b", label: "Green", disabled: true },
+  { value: "c", label: "Red", disabled: false }
+])
+const selected = ref("a")
+function replace() {
+  items.value = [
+    { value: "c", label: "Crimson", disabled: false },
+    { value: "b", label: "Green", disabled: false }
+  ]
+}
+</script>
+<template>
+  <window width="320px" height="264px">
+    <div class="page">
+      <RecordPicker :options="items" v-model="selected"/>
+      <button aria-label="Replace" @click="replace"><text>Replace</text></button>
+      <text>{{ selected }}</text>
+    </div>
+  </window>
+</template>
+<style scoped>
+.page { display: flex; flex-direction: column; padding: 16px; gap: 12px; }
+</style>

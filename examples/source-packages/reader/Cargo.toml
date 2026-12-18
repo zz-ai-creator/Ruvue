@@ -13,7 +13,7 @@ ruvue = { path = "../../../crates/ruvue" }
 kit = { package = "sample-kit", path = "../kit" }
 
 [package.metadata.ruvue]
-entry = "src/App.ruvue"
+entry = "src/App.rv"
 scenario = "smoke.json"
 
 [package.metadata.ruvue.tasks]

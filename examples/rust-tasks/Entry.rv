@@ -1,0 +1,35 @@
+<template>
+  <div class="entry">
+    <slot name="heading" />
+    <input placeholder="Task title" v-model="model_value" :aria-label="label" />
+    <slot />
+    <button :disabled="model_value === ''" @click="submit(model_value)">Add</button>
+  </div>
+</template>
+
+<script lang="rust">
+struct Props {
+    label: String,
+}
+
+struct Models {
+    model_value: String,
+}
+
+enum Emit {
+    Submit(String),
+}
+
+fn submit(title: String) -> Emit {
+    Emit::Submit(title)
+}
+</script>
+
+<style scoped>
+.entry { display: flex; flex-direction: column; gap: 6px; }
+input { width: 100%; height: 36px; background: #fff; border: 1px solid #aabbd1; border-radius: 6px; padding: 6px 10px; }
+input:focus { border-color: #245ea4; }
+button { background: #175ea9; color: #fff; height: 34px; border-radius: 6px; font-weight: 600; }
+button:hover { background: #154d8d; }
+button:disabled { background: #dee6f0; color: #536982; }
+</style>

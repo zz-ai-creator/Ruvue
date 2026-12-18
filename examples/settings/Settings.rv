@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import Section from './components/Section.rv'
+import OptionRow from './components/OptionRow.rv'
+import Profile from './components/Profile.rv'
+const username = ref('Alex')
+const email = ref('lin@example.com')
+const autosave = ref(true)
+const formatCode = ref(false)
+const notify = ref(true)
+const dirty = computed<boolean>(() => username.value !== 'Alex' || email.value !== 'lin@example.com' || !autosave.value || formatCode.value || !notify.value)
+const status = computed<string>(() => dirty.value ? 'Unsaved changes' : 'Default settings')
+const last = ref('')
+function remember(name: string) {
+  last.value = 'Last change · ' + name
+}
+function reset() {
+  last.value = ''
+  username.value = 'Alex'
+  email.value = 'lin@example.com'
+  autosave.value = true
+  formatCode.value = false
+  notify.value = true
+}
+</script>
+<template>
+  <window title="Workspace settings" width="520px" height="640px" class="app">
+    <div class="page">
+      <text class="title">Workspace settings</text>
+      <Section heading="Profile">
+        <Profile v-model:username="username" v-model:email="email" />
+      </Section>
+      <Section heading="Editor">
+        <OptionRow caption="Autosave" note="Save when switching windows" @changed="remember" v-model:enabled="autosave" />
+        <OptionRow caption="Format on save" note="Use the project's formatting rules" @changed="remember" v-model:enabled="formatCode" />
+      </Section>
+      <Section heading="Notifications">
+        <OptionRow caption="Build alerts" note="Show a notification when a build ends" @changed="remember" v-model:enabled="notify" />
+      </Section>
+      <text>{{ status }}</text>
+      <text>{{ last }}</text>
+      <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { gap: 12px; align-items: center; }
+.action { display: flex; background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
+</style>

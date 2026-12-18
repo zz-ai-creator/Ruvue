@@ -1,5 +1,7 @@
 # Ruvue
 
+Use `.rv` for new components. Existing `.vue` and `.ruvue` files remain supported. See [Native Rust views, components and live updates](docs/native-views.md) or run `ruvue run examples/rust-tasks/App.rv --watch`.
+
 English · [Chinese (Simplified)](README.zh-CN.md)
 
 [M20 Behavior API](docs/m20.md) · [M21 Rust scripts and Vue templates](docs/m21.md) · [Architecture review](docs/m21-review.md)
@@ -19,8 +21,8 @@ cargo run --locked --manifest-path examples/source-packages/Cargo.toml -p sample
 The optional CLI supports standalone files. Its preview host still needs a sibling Ruvis checkout or `RUVIS_PATH`.
 
 ```sh
-cargo run --locked -p ruvue-cli --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.ruvue
-cargo run --locked -p ruvue-cli --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.ruvue
+cargo run --locked -p ruvue-cli --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.rv
+cargo run --locked -p ruvue-cli --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.rv
 ```
 
 ## Current parser API
@@ -39,10 +41,11 @@ assert_eq!(file.style.unwrap().attributes, "scoped");
 assert!(file.script.is_none());
 ```
 
-Use lowercase paired tags. Only whitespace may separate blocks. Each block
-ends at the first literal matching closing tag, including inside strings.
-Nested template blocks and self-closing outer blocks are unsupported.
-Offsets in errors are UTF-8 byte offsets.
+Use lowercase paired outer tags with only whitespace between blocks.
+Inside the single outer template, Rust views can group elements with
+`<template v-if>`, `<template v-for>` and static slot templates.
+Script and style blocks end at the first literal matching closing tag,
+including inside strings. Errors use UTF-8 byte offsets.
 
 ## License
 

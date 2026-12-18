@@ -39,8 +39,8 @@ def main():
         for file in base.glob("*/Cargo.toml"):
             text = file.read_text(encoding="utf-8")
             file.write_text(text.replace("../../../crates/", ROOT.as_posix() + "/crates/"), encoding="utf-8")
-        leaf = base / "base/src/Caption.ruvue"
-        app = base / "reader/src/App.ruvue"
+        leaf = base / "base/src/Caption.rv"
+        app = base / "reader/src/App.rv"
         original = app.read_text(encoding="utf-8")
         asset = base / "base/assets/sample.txt"
         asset.parent.mkdir(exist_ok=True)

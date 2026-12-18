@@ -11,7 +11,8 @@ const { parse, compileTemplate, version } = from('@vue/compiler-sfc')
 const vue = from('vue')
 // Run DOM directives in the renderer with a minimal in-memory host.
 const renderer = vue.createRenderer({
-  createElement: tag => ({tag, style: {}, children: []}),
+  createElement: tag => ({tag, style: {}, children: [], addEventListener() {}}),
+  createText: text => ({text}),
   createComment: text => ({text}),
   setElementText(el, text) { el.text = text },
   patchProp(el, key, old, value) { el[key] = value },
@@ -20,7 +21,7 @@ const renderer = vue.createRenderer({
 })
 const fixtures = ['rust-counter/Counter', 'rust-counter/Struct', 'rust-app/src/Counter', 'rust-counter/Interactive']
 for (const file of fixtures) {
-  const filename = path.join(root, 'examples', file + '.ruvue')
+  const filename = path.join(root, 'examples', file + '.rv')
   const { descriptor, errors } = parse(fs.readFileSync(filename, 'utf8'), { filename })
   assert.deepEqual(errors, [])
   assert.equal(descriptor.script.lang, 'rust')
@@ -65,3 +66,55 @@ for (const file of fixtures) {
   }
   console.log('Vue', version, file, 'ok')
 }
+
+// Cross-check actual component slots, v-model and keyed lists as Vue templates.
+const nested = {}
+for (const file of [
+  'examples/rust-tasks/App', 'examples/rust-tasks/Entry',
+  'apps/cli/tests/fixtures/rust/nested/App', 'apps/cli/tests/fixtures/rust/nested/Tally.vue',
+  'apps/cli/tests/fixtures/rust/bindings/App', 'apps/cli/tests/fixtures/rust/bindings/Action',
+  'apps/cli/tests/fixtures/rust/bindings/Panel',
+]) {
+  const filename = path.join(root, file.endsWith('.vue') ? file : file + '.rv')
+  const { descriptor, errors } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+  assert.deepEqual(errors, [])
+  assert.equal(descriptor.script.lang, 'rust')
+  const compilerOptions = { isCustomElement: tag => ['window', 'text'].includes(tag) }
+  const result = compileTemplate({ source: descriptor.template.content, filename, id: 'tasks', compilerOptions })
+  assert.deepEqual(result.errors, [])
+  if (file.includes('/nested/')) {
+    nested[path.parse(filename).name] = vue.compile(descriptor.template.content, compilerOptions)
+  }
+  console.log('Vue', version, file, 'template ok')
+}
+
+// Run the nested templates with equivalent data on Vue. Inspect only rendered
+// sibling order and bound action arguments, independent of DOM input behavior.
+for (const reversed of [false, true]) {
+  const groups = (reversed ? ['B', 'A'] : ['A', 'B']).map(id => ({
+    id, open: true, items: (reversed ? [2, 1] : [1, 2]).map(id => ({
+      id, title: 'start', done: false, tags: ['tag'],
+    })),
+  }))
+  let picked
+  const ctx = {
+    groups, suffixes: ['end'], disabled: false, tone: 'highlight quiet', last: '-',
+    pick(...args) { picked = args }, count() {}, fold() {}, reverse() {}, clear() {},
+  }
+  const app = renderer.createApp({render: () => nested.App(ctx, [])})
+  app.component('Tally', {
+    props: ['label'], emits: ['notify'], data: () => ({count: 0}), methods: {increment() {}},
+    render: nested.Tally,
+  })
+  const tree = {children: []}
+  app.mount(tree)
+  const nodes = tree.children[0].children[0].children
+  const picks = nodes.filter(n => n.tag === 'button' && n.text.startsWith('Pick '))
+  assert.deepEqual(picks.map(n => n.text), reversed
+    ? ['Pick B2', 'Pick B1', 'Pick A2', 'Pick A1']
+    : ['Pick A1', 'Pick A2', 'Pick B1', 'Pick B2'])
+  picks.find(n => n.text === 'Pick A1').onClick()
+  assert.deepEqual(picked, reversed ? ['A', 1, 1, 1] : ['A', 1, 0, 0])
+  app.unmount()
+}
+console.log('Vue', version, 'nested order and arguments ok')

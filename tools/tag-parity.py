@@ -209,10 +209,10 @@ def main():
         save()
         # Keep the browser's default textarea resize grip in Fields. Compare
         # an explicit author opt-out separately, with identical CSS in both UIs.
-        fixed = output / "FieldsFixed.ruvue"
-        fields = (SOURCE / "Fields.ruvue").read_text(encoding="utf8")
+        fixed = output / "FieldsFixed.rv"
+        fields = (SOURCE / "Fields.rv").read_text(encoding="utf8")
         fixed.write_text(fields.replace("</style>", ".notes { resize: none; }\n</style>"), encoding="utf8")
-        fixtures = [SOURCE / (name + ".ruvue") for name in ("Blocks", "Content", "Buttons", "Fields", "Activation")]
+        fixtures = [SOURCE / (name + ".rv") for name in ("Blocks", "Content", "Buttons", "Fields", "Activation")]
         fixtures.append(fixed)
         for scale in (1, 2):
             for case in fixtures:

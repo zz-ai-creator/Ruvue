@@ -1,0 +1,17 @@
+<template>
+  <div v-show="!hidden" class="panel">
+    <text>Local {{ count }}</text>
+    <button @click="increment">Increment</button>
+  </div>
+</template>
+<script lang="rust">
+struct Props { hidden: bool }
+#[derive(Default)]
+struct State { count: i32 }
+impl State {
+    fn increment(&mut self) { self.count += 1; }
+}
+</script>
+<style scoped>
+.panel { display: flex; flex-direction: column; color: #777777; }
+</style>

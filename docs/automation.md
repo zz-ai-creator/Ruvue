@@ -2,11 +2,11 @@
 
 English · [中文版](automation.zh-CN.md) · [CLI](cli.md)
 
-Run from the repository root with a current Ruvis development checkout with key routing, accessible values, focus rings, editor fonts, editor layout padding, hovered targets and anchored popups. Replace quickjs with v8 for the second engine. The [example](../crates/ruvue-backend-ruvis/examples/Automation.ruvue) exercises native input, component emissions and assertions in one preview process.
+Run from the repository root with a current Ruvis development checkout with key routing, accessible values, focus rings, editor fonts, editor layout padding, hovered targets and anchored popups. Replace quickjs with v8 for the second engine. The [example](../crates/ruvue-backend-ruvis/examples/Automation.rv) exercises native input, component emissions and assertions in one preview process.
 
 ```sh
 ruvue capabilities --backend ruvis --json
-ruvue test crates/ruvue-backend-ruvis/examples/Automation.ruvue --backend ruvis --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/automation.json --json
+ruvue test crates/ruvue-backend-ruvis/examples/Automation.rv --backend ruvis --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/automation.json --json
 ```
 
 ```json

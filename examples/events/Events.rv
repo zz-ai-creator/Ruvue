@@ -1,0 +1,36 @@
+<script setup lang="ts">
+import Draft from './Draft.rv'
+const name = ref('No submission yet')
+const amount = ref(0)
+const total = ref(0)
+const preview = ref('Press Enter in the name field or click Submit')
+function show(text: string) {
+  preview.value = 'Confirmed · ' + text
+}
+function save(label: string, quantity: number) {
+  name.value = label
+  amount.value = quantity
+  total.value++
+}
+</script>
+<template>
+  <window title="Print preset" width="520px" height="410px" class="app">
+    <div class="page">
+      <text class="title">Print preset</text>
+      <Draft @confirmed="show" @submitted="save"/>
+      <text>{{ preview }}</text>
+      <text>{{ name }}</text>
+      <div class="row"><text>Copies</text><text>{{ amount }}</text><text>Submissions</text><text>{{ total }}</text></div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { display: flex; gap: 12px; align-items: center; }
+.action { background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
+</style>

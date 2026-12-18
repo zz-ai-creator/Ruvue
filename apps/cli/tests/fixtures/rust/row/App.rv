@@ -1,0 +1,41 @@
+<template>
+  <window width="380px" height="340px">
+    <div class="stack">
+      <button @click="reverse">Reverse</button>
+      <div v-for="item in items" :key="item.id" class="stack">
+        <input v-model="item.title" :aria-label="item.label" />
+        <input type="checkbox" v-model="item.done" :aria-label="'Check ' + item.label" />
+        <text>{{ item.label }} {{ item.title }} {{ item.done }}</text>
+      </div>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+struct Item {
+    id: i32,
+    label: String,
+    title: String,
+    done: bool,
+}
+struct State {
+    items: Vec<Item>,
+}
+fn init() -> State {
+    State {
+        items: ["A", "B"]
+            .iter()
+            .enumerate()
+            .map(|(i, n)| Item {
+                id: i as i32,
+                label: n.to_string(),
+                title: String::new(),
+                done: false,
+            })
+            .collect(),
+    }
+}
+fn reverse(s: &mut State) {
+    s.items.reverse()
+}
+</script>
+<style scoped>.stack{display:flex;flex-direction:column;gap:5px;}input{height:28px;}</style>

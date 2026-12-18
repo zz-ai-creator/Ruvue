@@ -6,14 +6,14 @@ P2-1 已在 Intel 和 NVIDIA 上通过单槽离屏 D3D11 原型验证。P2-2 已
 
 ## 使用纹理
 
-参见[视图](../examples/texture/App.ruvue)和 [Rust 生产者](../examples/texture/preview.rs)。示例上传一张 CPU 测试图来演示共享。已经在 CPU 内存中的内容通常适合位图。GPU 渲染器应直接导出已有的兼容资源。
+参见[视图](../examples/texture/App.rv)和 [Rust 生产者](../examples/texture/preview.rs)。示例上传一张 CPU 测试图来演示共享。已经在 CPU 内存中的内容通常适合位图。GPU 渲染器应直接导出已有的兼容资源。
 
 将 `RUVIS_PATH` 指向支持 `texture-d3d11` 的源码目录，`RUVUE_ANGLE_DIR` 指向包含配套 libEGL.dll 和 libGLESv2.dll 的可信目录。该模式使用编译宿主。缓存区分特性、渲染器和仅检查几何的构建。
 
 ```sh
-ruvue build examples/texture/App.ruvue --renderer gles --texture-d3d11 --engine quickjs
-ruvue run examples/texture/App.ruvue --renderer gles --texture-d3d11 --engine v8
-ruvue tree examples/texture/App.ruvue --texture-d3d11 --json
+ruvue build examples/texture/App.rv --renderer gles --texture-d3d11 --engine quickjs
+ruvue run examples/texture/App.rv --renderer gles --texture-d3d11 --engine v8
+ruvue tree examples/texture/App.rv --texture-d3d11 --json
 ```
 
 离线树报告 `texture.pixelsAvailable=false`，不创建设备。渲染和截图测试遇到绑定的纹理会明确失败，避免保存空白画面。构建成功后仍需检查实际注册结果和回执。

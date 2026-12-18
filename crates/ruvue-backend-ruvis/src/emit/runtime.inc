@@ -8,7 +8,18 @@ struct Model {
     // @surface_model
     fields: Row,
     lists: BTreeMap<String, Vec<Row>>,
+    nested_lists: BTreeMap<String, BTreeMap<String, Vec<Row>>>,
     switches: usize,
+}
+impl Model {
+    fn rows(&self, name: &str, parent: Option<&Row>) -> Result<&[Row], String> {
+        if let Some(groups) = self.nested_lists.get(name) {
+            let key = parent.and_then(|p| p.get("rvKey")).ok_or("Missing list parent")?;
+            Ok(groups.get(key).map(Vec::as_slice).unwrap_or_default())
+        } else {
+            self.lists.get(name).map(Vec::as_slice).ok_or_else(|| format!("Missing list {name}"))
+        }
+    }
 }
 enum Extras {
     Panel(
@@ -362,6 +373,7 @@ struct Template {
     form_events: [Option<&'static str>; 3],
     resize: &'static [u8],
     popup: Option<(&'static str, u32, u32, bool)>,
+    fragments: &'static [(usize, bool, &'static str)],
     list: Option<&'static str>,
     key: Option<&'static str>,
     condition: Option<&'static str>,
@@ -384,6 +396,20 @@ struct Template {
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Key(usize, String);
+
+// Native radio groups carry the lexical depth of the model. Retain only
+// that many length-prefixed segments from the native view's stable row key.
+// Script groups use identifiers and retain the original whole-row scope.
+fn radio_owner<'a>(group: &str, row: &'a str) -> Result<&'a str, String> {
+    let Some((depth, _)) = group.split_once(':') else { return Ok(row) };
+    let mut rest = row;
+    for _ in 0..depth.parse::<usize>().map_err(|_| "Invalid radio scope")? {
+        let (size, tail) = rest.split_once(':').ok_or("Missing radio owner")?;
+        rest = tail.get(size.parse::<usize>().map_err(|_| "Invalid radio key")?..)
+            .ok_or("Invalid radio owner")?;
+    }
+    Ok(&row[..row.len()-rest.len()])
+}
 impl Template {
     fn editor_ink(&self, variant: usize, inline: &[Inline]) -> ui::Ink {
         inline
@@ -636,6 +662,10 @@ impl Live {
     // Resolve and validate all links before touching the scene.
     fn plan<'m>(&self, model: &'m Model) -> Result<Vec<Desired>, String> {
         let mut result = vec![];
+        // A multi-root v-for emits siblings in iteration order, even though
+        // the binding table visits one physical element at a time.
+        let grouped = self.specs.iter().any(|t| t.fragments.iter().any(|f| f.1));
+        let mut order: BTreeMap<Key, Vec<usize>> = BTreeMap::new();
         let mut scopes: Vec<Vec<(Key, Option<&'m Row>)>> = vec![vec![]; self.specs.len()];
         for (i, t) in self.specs.iter().enumerate() {
             if let Some((id, ..)) = t.popup
@@ -643,14 +673,32 @@ impl Live {
             {
                 continue;
             }
-            let parents = match t.parent {
-                None => vec![(None, None)],
+            let mut parents = match t.parent {
+                None => vec![(None, None, Vec::new())],
                 Some(p) => scopes[p]
                     .iter()
-                    .map(|(k, r)| (Some(k.clone()), *r))
+                    .map(|(k, r)| (Some(k.clone()), *r, Vec::new()))
                     .collect(),
             };
-            for (parent, inherited) in parents {
+            for &(start, repeat, field) in t.fragments {
+                if repeat {
+                    let mut next = vec![];
+                    for (parent, row, path) in parents {
+                        for (index, item) in model.rows(field, row)?.iter().enumerate() {
+                            let mut position = path.clone();
+                            position.extend([start, index]);
+                            next.push((parent.clone(), Some(item), position));
+                        }
+                    }
+                    parents = next;
+                } else {
+                    parents.retain(|(_, row, _)| match field.strip_prefix('.') {
+                        Some(col) => row.and_then(|r| r.get(col)),
+                        None => model.fields.get(field),
+                    }.is_some_and(|v| v == "true"));
+                }
+            }
+            for (parent, inherited, fragment) in parents {
                 let mut keys = BTreeSet::new();
                 let mut visit = |row: Option<&'m Row>| -> Result<(), String> {
                     let key = if let Some(field) = t.key {
@@ -662,6 +710,8 @@ impl Live {
                             return Err(format!("Duplicate key {id}"));
                         }
                         id.clone()
+                    } else if !fragment.is_empty() {
+                        row.and_then(|r| r.get("rvKey")).cloned().ok_or("Missing fragment key")?
                     } else {
                         parent.as_ref().map(|p| p.1.clone()).unwrap_or_default()
                     };
@@ -742,6 +792,12 @@ impl Live {
                             "false" => {}
                             _ => return Err(format!("Expected boolean class field {path}")),
                         }
+                    }
+                    if grouped {
+                        let mut path = parent.as_ref().map(|k| order[k].clone()).unwrap_or_default();
+                        path.extend_from_slice(&fragment);
+                        path.extend([i, scopes[i].len()]);
+                        order.insert(key.clone(), path);
                     }
                     scopes[i].push((key.clone(), row));
                     let resolve = |(dynamic, raw): (bool, &str)| {
@@ -880,17 +936,16 @@ impl Live {
                     Ok(())
                 };
                 if let Some(list) = t.list {
-                    for row in model
-                        .lists
-                        .get(list)
-                        .ok_or_else(|| format!("Missing list {list}"))?
-                    {
+                    for row in model.rows(list, inherited)? {
                         visit(Some(row))?;
                     }
                 } else {
                     visit(inherited)?
                 }
             }
+        }
+        if grouped {
+            result.sort_by_cached_key(|d| order.remove(&d.key));
         }
         // Projection and row expansion are complete. Group by actual parent
         // key, not template index. Hidden elements still occupy their slot.
@@ -1891,7 +1946,7 @@ impl Live {
                     active &= !p.hidden && !p.disabled;
                     owner = p.parent.as_ref();
                 }
-                if active { radios.entry((name, &k.1, form)).or_default().push(item); }
+                if active { radios.entry((name, radio_owner(name, &k.1)?, form)).or_default().push(item); }
                 else { stop(scene,item.handle,false)?; }
                 continue;
             }

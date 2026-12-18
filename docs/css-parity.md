@@ -9,7 +9,7 @@ python -m pip install playwright==1.66.0 Pillow==12.2.0
 python tools/css-parity.py --cli ruvue --channel chrome
 ```
 
-For Microsoft Edge use `--channel msedge`. For Playwright Chromium run `python -m playwright install chromium` and use `--channel chromium`. The browser loads only inline fixture content. The [runner](../tools/css-parity.py) renders [Boxes.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Boxes.ruvue) twice. Chromium receives the same element tree and scoped rules with `window` mapped to main, viewport dimensions, zero body margin and border-box sizing. Both hosts receive the same direction, theme and viewport. This fixture covers explicit flex and grid geometry, padding, borders, rem, calc, tokens, media queries and solid colors. It excludes fonts, controls and input behavior.
+For Microsoft Edge use `--channel msedge`. For Playwright Chromium run `python -m playwright install chromium` and use `--channel chromium`. The browser loads only inline fixture content. The [runner](../tools/css-parity.py) renders [Boxes.rv](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Boxes.rv) twice. Chromium receives the same element tree and scoped rules with `window` mapped to main, viewport dimensions, zero body margin and border-box sizing. Both hosts receive the same direction, theme and viewport. This fixture covers explicit flex and grid geometry, padding, borders, rem, calc, tokens, media queries and solid colors. It excludes fonts, controls and input behavior.
 
 Use `pwsh -File tools/verify.ps1 -WebParity` with PowerShell 7 to run workspace checks, native CLI integration tests and Web comparisons together. This requires QuickJS, V8 and a desktop session.
 
@@ -25,7 +25,7 @@ All 176 boxes across 16 cases passed against Chrome 159.0.8154.59. Maximum geome
 
 ## Controls and editors
 
-[Editor.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Editor.ruvue) supplies the CSS for both renderers at 240 × 120 with Segoe UI 14px/20px, weight 600 and 8px horizontal padding. Compare keyboard focus, pressing the already focused target, and pressing from a different target separately. The test supplies its own visible focus border. Platform outlines are independent.
+[Editor.rv](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Editor.rv) supplies the CSS for both renderers at 240 × 120 with Segoe UI 14px/20px, weight 600 and 8px horizontal padding. Compare keyboard focus, pressing the already focused target, and pressing from a different target separately. The test supplies its own visible focus border. Platform outlines are independent.
 
 - All eight cases across rest and interaction states passed at 1× and 2×. Require exact fill and border samples for the field and button. Check that editing remains undoable after a color change.
 - Compare HHHH at both scales in both directions. Threshold luminance at 128 and allow one logical pixel per ink edge. All four cases passed. Chrome and the native field both painted rows [28, 38). RTL horizontal ink bounds match at [179, 218) at both scales. These are editor ink bounds, distinct from a baseline metric.
@@ -34,7 +34,7 @@ The report includes controls and editors. These tests cover explicit CSS subsets
 
 ## Ancestor interaction and opacity
 
-[Within.ruvue](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Within.ruvue) checks rest, hover, press, focus with hover, focus alone and blur at 1× and 2×. The input is nested two levels below the group. An unrelated sibling sharing the bar class stays unchanged during group interaction. Directly hover, press and release that non-interactive sibling to verify independent CSS hit testing. Every sample must equal Chromium exactly.
+[Within.rv](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Within.rv) checks rest, hover, press, focus with hover, focus alone and blur at 1× and 2×. The input is nested two levels below the group. An unrelated sibling sharing the bar class stays unchanged during group interaction. Directly hover, press and release that non-interactive sibling to verify independent CSS hit testing. Every sample must equal Chromium exactly.
 
 The same fixture samples 0.7 opacity over light, dark and high-contrast surfaces. The first column uses a single fill and the second combines a fill and a border. Chrome produces #e9e9e9 and #3a3a3a in both columns. Over black, #3ff23f produces #2ca92c for a single fill and #2caa2c for the composite. A one-level difference fails this check.
 
@@ -44,11 +44,11 @@ Wait for loaded fonts, idle animations and stable layout over consecutive animat
 
 Each run records frame hashes, images, changed bounds and differences under `target/css-parity/references/`. The top-level report starts as incomplete. Only a completed comparison may report success. The [negative test](../tools/test_css_parity.py) changes the background continuously and requires rejection.
 
-The matrix contains 60 references and 300 captures. It includes 16 layouts, eight control states, four editor ink samples, 18 ancestor or ordinary element interactions and four [vector](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue) cases. Vector checks compare ink bounds and the inherited or hover color.
+The matrix contains 60 references and 300 captures. It includes 16 layouts, eight control states, four editor ink samples, 18 ancestor or ordinary element interactions and four [vector](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.rv) cases. Vector checks compare ink bounds and the inherited or hover color.
 
 The controls fixture checks both rows of a two-pixel inset focus outline and the adjacent fill on all four sides at 1× and 2×. A visible custom outline replaces the system ring. The same label remains centered in the same box.
 
-Eight [Edges](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Edges.ruvue) references check individual border colors, single-axis overflow and pointer hits. Two [Baseline](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Baseline.ruvue) references compare the exact bottom ink edges of H at 14px and 32px in the same row.
+Eight [Edges](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Edges.rv) references check individual border colors, single-axis overflow and pointer hits. Two [Baseline](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Baseline.rv) references compare the exact bottom ink edges of H at 14px and 32px in the same row.
 
 Edges also compares full RGB frames exactly and saves difference images. One pixel at 1× and two at 2× differ by one blue level at a border join in each state. This check fails even when all point samples match.
 
@@ -76,4 +76,4 @@ CDP and native glyph records both identify SegoeUI at weight 400. Baseline ink b
 
 All 14 Chrome 159 GaneshGL references had five stable frames each. With DirectWrite and premultiplied coverage, Baseline and Rounded reached zero full-frame RGB differences at both scales. Edges retained 1 / 2 differing pixels. FloatText fell to 3451 / 11684 differing pixels starting at physical row 45 / 89. The full-frame gate remains open. Earlier software diagnostics apply to the earlier native build only.
 
-With per-line layout, [FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue) occupies a 200×100 text box at (0, 0). All five full frames at each scale match Chrome. Rounded and Baseline remain exact. Each of the four Edges states still differs by 1 / 2 pixels.
+With per-line layout, [FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.rv) occupies a 200×100 text box at (0, 0). All five full frames at each scale match Chrome. Rounded and Baseline remain exact. Each of the four Edges states still differs by 1 / 2 pixels.

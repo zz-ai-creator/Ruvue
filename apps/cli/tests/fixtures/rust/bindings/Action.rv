@@ -1,0 +1,7 @@
+<template>
+  <button :aria-label="label" style="height: 28px">Resize</button>
+</template>
+<script lang="rust">
+struct State { label: String }
+fn init() -> State { State { label: "Original".into() } }
+</script>

@@ -1,0 +1,17 @@
+<script setup lang="ts">
+import Surface from './Surface.rv'
+const props = withDefaults(defineProps<{ label: string; locked?: boolean }>(), { locked: false })
+const count = ref(0)
+defineExpose({ count })
+const emit = defineEmits<{ pressed: [label: string, count: int] }>()
+function press() {
+    count.value++
+    emit('pressed', props.label, count.value)
+}
+</script>
+<template>
+  <Surface @click="press" :locked="locked">
+    <slot name="icon"/>
+    <slot><text>{{ label }}</text></slot>
+  </Surface>
+</template>

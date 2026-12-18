@@ -37,7 +37,63 @@ pub(super) fn capabilities() -> Value {
     } else {
         &["software"]
     };
-    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":4,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":{"lang":"rust","state":["alias","struct","enum"],"scalars":["i32","bool","String"],"directives":["v-if","v-else-if","v-else","v-show","v-bind","v-on"],"viewDocument":true,"model":false,"loop":false},"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".ruvue",".vue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
+    let rust_view = json!({
+        "lang": "rust",
+        "state": ["alias", "struct", "enum"],
+        "scalars": ["i32", "bool", "String"],
+        "directives": ["v-if", "v-else-if", "v-else", "v-show", "v-text", "v-bind", "v-on", "v-model", "v-for", "v-slot"],
+        "viewDocument": true,
+        "model": true,
+        "loop": true,
+        "eventArguments": true,
+        "watch": true,
+        "components": ["Props", "Models", "Emit", "slot"],
+        "listSources": ["Vec<scalar>", "Vec<record>", "row.vector", "i32 range"],
+        "nestedLoops": true,
+        "loopSeparators": ["in", "of"],
+        "stableKeysRequired": true,
+        "rangeRowLimit": 65536,
+        "fragments": ["v-if", "v-else-if", "v-else", "v-for"],
+        "slotPresence": true,
+        "bindingShorthand": true,
+        "staticObjectBindings": ["v-bind", "v-on"],
+        "templateLiterals": true,
+        "componentRoot": {
+            "class": true,
+            "style": true,
+            "attributes": ["id", "lang", "dir", "role", "tabindex", "for", "accessible-label", "aria-*", "disabled", "readonly", "required", "placeholder"],
+            "listeners": ["click", "focus", "blur", "pointerenter", "pointerleave", "keydown.*", "keyup.*"],
+            "declaredPropsAndEventsFirst": true,
+            "duplicateRootListeners": false,
+            "vShow": true,
+        },
+        "radio": {
+            "literal": "String",
+            "binding": ["String", "i32"],
+            "groupBy": "model owner",
+        },
+        "classBindings": {
+            "scopedStringTokens": true,
+            "localConditionLimit": 8,
+            "forms": ["string", "object", "array", "conditional"],
+        },
+        "limits": {
+            "componentRefs": false,
+            "automaticUpdateEvents": false,
+            "modelModifiers": false,
+            "dynamicSlotNames": false,
+            "slotProps": false,
+            "crossPackageRust": false,
+            "mixedScripts": false,
+        },
+        "viewEdits": {
+            "requiresSameBuildConfiguration": true,
+            "requiresRegisteredBehavior": true,
+            "rustCompilation": false,
+            "linking": false,
+        },
+    });
+    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
@@ -119,6 +175,9 @@ pub fn execute(o: &Options) -> Result<Value> {
         Err(e) => return Err(e.to_string().into()),
     };
     let rust = program.behavior.is_some();
+    if o.watch && (!rust || o.release) {
+        return Err("--watch requires a development Rust view".into());
+    }
     let has_rs = !program.native.is_empty();
     if has_rs && eligible && selection == "required" {
         return Err("Rust modules require a compiled host".into());
@@ -402,10 +461,12 @@ pub fn execute(o: &Options) -> Result<Value> {
                                 .arg((n.round() as u32).to_string());
                         }
                     }
-                    if !execute_host(&mut child, document.as_deref(), false)?
-                        .status
-                        .success()
-                    {
+                    let status = if o.watch {
+                        watch(o, &mut child, &program, &code, document.as_ref().unwrap())?
+                    } else {
+                        execute_host(&mut child, document.as_deref(), false)?.status
+                    };
+                    if !status.success() {
                         return Err("Ruvis window failed".into());
                     }
                 }
@@ -435,6 +496,88 @@ fn source(p: &Program, offline: bool, probe: bool, renderer: &str) -> String {
     out.push_str(&p.native_source());
     out.push_str(&host_tail(p, offline, probe, false));
     out
+}
+fn watch(
+    o: &Options,
+    cmd: &mut Command,
+    program: &Program,
+    code: &str,
+    initial: &[u8],
+) -> Result<std::process::ExitStatus> {
+    use std::{io::Write, process::Stdio, time::Duration};
+    let snapshot = |paths: &[PathBuf]| {
+        paths
+            .iter()
+            .map(|p| fs::read(p).ok().map(Sha256::digest))
+            .collect::<Vec<_>>()
+    };
+    let mut paths = program.sources.clone();
+    // Check once after the initial build too. A save during a cold Cargo
+    // build might otherwise be missed until the next edit.
+    let mut previous = Vec::new();
+    let mut last_sent = initial.to_vec();
+    let mut child = cmd
+        .env("RUVUE_VIEW_WATCH", "1")
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let result = (|| {
+        let mut input = child.stdin.take().unwrap();
+        input.write_all(initial)?;
+        input.write_all(b"\n")?;
+        loop {
+            std::thread::sleep(Duration::from_millis(175));
+            if let Some(status) = child.try_wait()? {
+                return Ok(status);
+            }
+            let now = snapshot(&paths);
+            if previous == now {
+                continue;
+            }
+            previous = now;
+            let p = match ruvue_backend_ruvis::compile_development(
+                &o.entry,
+                false,
+                o.project.as_ref().map(|p| p.resolver()),
+            ) {
+                Ok(program) => program,
+                Err(e) => {
+                    eprintln!("{e}");
+                    continue;
+                }
+            };
+            if paths != p.sources {
+                paths = p.sources.clone();
+                previous.clear();
+            }
+            if p.behavior.is_none() || source(&p, false, false, &o.renderer) != code {
+                eprintln!(
+                    "Rust declarations or implementation changed. Restart to rebuild the application."
+                );
+                continue;
+            }
+            let data = match p.development_ir("native", &o.renderer, "desktop") {
+                Ok(view) => serde_json::to_vec(&view)?,
+                Err(e) => {
+                    eprintln!("{e}");
+                    continue;
+                }
+            };
+            if data.len() > 128 << 20 {
+                eprintln!("Rust view exceeds 128 MiB");
+                continue;
+            }
+            if data != last_sent {
+                input.write_all(&data)?;
+                input.write_all(b"\n")?;
+                last_sent = data;
+            }
+        }
+    })();
+    if result.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    result
 }
 fn execute_host(
     cmd: &mut Command,
@@ -559,16 +702,38 @@ fn rust_diagnostic(
         .as_array()?
         .iter()
         .find(|s| s["is_primary"] == true && s["file_name"] == "main.rs")?;
-    let prefix = "\nmod rv_component {\n";
-    let start = host.find(prefix)? + prefix.len();
-    let relative = (span["byte_start"].as_u64()? as usize).checked_sub(start)?;
-    if relative > module.source.len() {
-        return None;
-    }
-    let (path, byte) = if let Some(path) = &module.external {
-        (path, relative)
-    } else {
-        (&o.entry, module.offset + relative)
+    let start = span["byte_start"].as_u64()? as usize;
+    let (module, relative) = module.declarations().enumerate().find_map(|(i, m)| {
+        let suffix = if i == 0 {
+            String::new()
+        } else {
+            format!("_{i}")
+        };
+        let prefix = format!("\nmod rv_component{suffix} {{\n");
+        let relative = start.checked_sub(host.find(&prefix)? + prefix.len())?;
+        // The generated host uses LF so changing an editor's line endings
+        // doesn't rebuild the script. Diagnostics still use original bytes.
+        let normalized = m.source.replace("\r\n", "\n");
+        let before = normalized.get(..relative)?;
+        let lines = before.bytes().filter(|b| *b == b'\n').count();
+        let extra = m
+            .source
+            .split_inclusive('\n')
+            .take(lines)
+            .filter(|line| line.ends_with("\r\n"))
+            .count();
+        Some((m, relative + extra))
+    })?;
+    let (path, byte) = match &module.external {
+        Some(path) => (path, relative),
+        None => (
+            if module.path.as_os_str().is_empty() {
+                &o.entry
+            } else {
+                &module.path
+            },
+            module.offset + relative,
+        ),
     };
     let input = fs::read_to_string(path).ok()?;
     let before = input.get(..byte)?;

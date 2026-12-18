@@ -28,14 +28,14 @@ def main():
     env = dict(os.environ, RUVUE_CACHE_DIR=str(cache))
     for k in ("RUVUE_OUTPUT_DIR", "RUVUE_V8_TARGET_DIR", "RUVUE_CONFIG"):
         env.pop(k, None)
-    source = (Path(__file__).resolve().parents[1]/"examples/counter/Counter.ruvue").read_text(encoding="utf8")
+    source = (Path(__file__).resolve().parents[1]/"examples/counter/Counter.rv").read_text(encoding="utf8")
     if args.engine == "v8" and os.name == "nt":
         env["RUVUE_V8_TARGET_DIR"] = str(cache / "v8-cargo")
     if args.label == "p2":
         env["RUVUE_DEV_HOST"] = "required"
     else:
         env.pop("RUVUE_DEV_HOST", None)
-    app = root/"Counter.ruvue"
+    app = root/"Counter.rv"
     rows = []
     def run(label, code):
         if label in {"template", "css", "script"} and source == code:

@@ -30,7 +30,7 @@ def save(name, data):
 
 
 def cli(command, app, *args):
-    data = json.loads(run(CLI, command, EXAMPLES / (app + ".ruvue"), "--backend", "ruvis", "--json", *args))
+    data = json.loads(run(CLI, command, EXAMPLES / (app + ".rv"), "--backend", "ruvis", "--json", *args))
     assert data["ok"] and data["backend"] == "ruvis", data
     return data
 

@@ -52,7 +52,7 @@ def main():
         subprocess.run(["rustc", "--edition=2024", rs, "-o", wrapper], check=True)
         log = work / "units.log"
         env = dict(os.environ, RUSTC_WRAPPER=str(wrapper), TRACE_FILE=str(log))
-        entry = work / "Counter.ruvue"
+        entry = work / "Counter.rv"
         scenario = work / "steps.json"
         style = work / "counter.css"
         results = []
@@ -72,9 +72,10 @@ def main():
                 data = json.loads(p.stdout)
                 record["rebuilt"] = data.get("rebuilt", [])
                 if "executable" in data:
+                    assert data["requiresVm"] is False, name
                     record["host"] = fingerprint(Path(data["executable"]))
                     record["cached"] = data["cached"]
-                    record["steps"] = len(data["steps"])
+                    record["steps"] = len(data.get("steps", []))
                 if not check:
                     record["error"] = data["diagnostics"][0]
             return record
@@ -120,6 +121,11 @@ fn doubled(n: &State) -> i32 { n * 2 }
         run("expression", template, module, "Total", 7, 18)
         run("unknown field", template.replace("doubled", "missing"), module, "", 0, error="missing")
         run("unknown handler", template.replace('"jump"', '"missing"'), module, "", 0, error="missing")
+        entry.write_text(template + module + '<style scoped src="./counter.css"></style>', encoding="utf-8")
+        style.write_text(".row { invalid-template-property: 18px; }", encoding="utf-8")
+        bad_css = invoke("invalid CSS", [cli, "test", entry, "--scenario", scenario,
+                                        "--engine", "native", "--json"], False)
+        assert "invalid-template-property" in bad_css["error"]["message"], bad_css
         run("restore", template, module, "Total", 7, 18)
         assert all(not r["units"] and not r["rebuilt"] for r in results[1:]), results
         assert all(r["host"] == base["host"] and r["cached"] for r in results[1:] if "host" in r)
@@ -133,6 +139,86 @@ fn doubled(n: &State) -> i32 { n * 2 }
         row = run("rustc", template, api.replace("n * 2", "n * unknown"), "", 0, error="unknown")
         assert row["error"]["code"] == "RV9002"
         assert row["error"]["byte"] == entry.read_bytes().index(b"unknown"), row
+        tasks = work / "tasks"
+        shutil.copytree(ROOT / "examples/rust-tasks", tasks)
+        child = tasks / "Entry.rv"
+        parent = tasks / "App.rv"
+        steps = tasks / "test.json"
+        test = [cli, "test", parent, "--scenario", steps, "--engine", "native", "--json"]
+        first = invoke("component warm", test)
+        assert first["steps"] == 21
+        child.write_text(child.read_text().replace("gap: 6px", "gap: 7px").replace(">Add<", ">Create<"))
+        steps.write_text(steps.read_text().replace('"Add"', '"Create"'))
+        for change in ("child template and css", "nested template", "new component site"):
+            if change == "nested template":
+                fragment = ('<template v-for="peer in tasks" :key="peer.id">'
+                            '<text v-if="peer.id !== task.id">{{ task.title }} with {{ peer.title }}</text>'
+                            '</template>')
+                source = parent.read_text().replace('height="440px"', 'height="720px"')
+                parent.write_text(source.replace('</div>', fragment + '</div>', 1))
+                scenario_steps = json.loads(steps.read_text())
+                i = scenario_steps.index({"click": "Reverse"})
+                scenario_steps[i:i] = [{"assertVisible": "Alpha with Bravo"}, {"assertVisible": "Bravo with Alpha"}]
+                scenario_steps.append({"assertHidden": "Alpha with Bravo"})
+                steps.write_text(json.dumps(scenario_steps))
+            if change == "new component site":
+                extra = ('<Entry v-if="tasks.length === 2" v-model="draft" label="Extra" @submit="add">'
+                         '<template #heading><text>Extra section</text></template></Entry>')
+                parent.write_text(parent.read_text().replace("</Entry>", "</Entry>" + extra))
+                scenario_steps = json.loads(steps.read_text())
+                scenario_steps.insert(scenario_steps.index({"click": "Reverse"}), {"assertVisible": "Extra section"})
+                scenario_steps.append({"assertHidden": "Extra section"})
+                steps.write_text(json.dumps(scenario_steps))
+            row = invoke(change, test)
+            assert row["steps"] == len(json.loads(steps.read_text())), row
+            assert row["host"] == first["host"] and row["cached"], row
+            assert not row["units"] and not row["rebuilt"], row
+        # Component bindings must remain data even when the edited template
+        # introduces a new class candidate, expression or native listener.
+        bindings = work / "bindings"
+        shutil.copytree(ROOT / "apps/cli/tests/fixtures/rust/bindings", bindings)
+        parent = bindings / "App.rv"
+        steps = bindings / "test.json"
+        test = [cli, "test", parent, "--scenario", steps, "--engine", "native", "--json"]
+        host = invoke("bindings warm", test)
+        assert host["steps"] == len(json.loads(steps.read_text()))
+        for change, old, new, expected in [
+            ("root visibility", 'v-show="visible"', 'v-show="visible && !locked"', None),
+            ("root attributes", 'id="trigger"', ':id="\'trigger\'"', None),
+            ("root style", "width + 'px'", "(width + 5) + 'px'", [(140, 145), (210, 215)]),
+            ("radio value", ':value="item.id"', ':value="item.id === 1 ? 11 : item.id"',
+             [("Selected 1 1", "Selected 11 11")]),
+            ("class array", "[tone, wide ? { bold: true } : 'bold']", "[{ bold: true }, tone]", None),
+            ("inline CSS", "height: 36px", "height: 39px", [(36, 39)]),
+            ("scoped CSS", "#234567", "#234566", [("#234567", "#234566")]),
+            ("class candidate", "</style>", ".extra { font-size: 16px; }\n</style>", None),
+            ("root listener", '@click="resize"', '@click="resize()"', None),
+        ]:
+            source = parent.read_text()
+            assert source.count(old) == 1, (change, old)
+            parent.write_text(source.replace(old, new))
+            for before, after in expected or []:
+                text = steps.read_text()
+                assert str(before) in text
+                steps.write_text(text.replace(str(before), str(after)))
+            row = invoke(change, test)
+            assert row["host"] == host["host"] and row["cached"] and row["steps"] == host["steps"], row
+            assert not row["units"] and not row["rebuilt"], row
+        # A cache hit alone doesn't prove the host consumed the changed view.
+        # Check A -> B -> A using the same script and actual rendered pixels.
+        image = bindings / "screen.png"
+        original = parent.read_text()
+        colors = []
+        for state, color in [("A", "#38516a"), ("B", "#aa2200"), ("restored", "#38516a")]:
+            parent.write_text(original.replace("#38516a", color))
+            check = invoke("check " + state, [cli, "check", parent, "--engine", "native", "--json"])
+            assert not check["units"] and not check["rebuilt"], check
+            row = invoke("render " + state, [cli, "render", parent, "--output", image, "--engine", "native", "--json"])
+            assert row["host"] == host["host"] and row["cached"], row
+            assert not row["units"] and not row["rebuilt"], row
+            row["screen"] = fingerprint(image)[0]
+            colors.append(row["screen"])
+        assert colors[0] == colors[2] and colors[0] != colors[1], colors
         if args.cargo:
             app = work / "app"
             src = ROOT / "examples/rust-app"
@@ -144,7 +230,7 @@ fn doubled(n: &State) -> i32 { n * 2 }
             # names. Never publish this temporary app into its target directory.
             cargo_target = work / "cargo"
             for name in ("warm", "template", "css", "body"):
-                file = app / "src" / {"css": "counter.css", "body": "counter.rs"}.get(name, "Counter.ruvue")
+                file = app / "src" / {"css": "counter.css", "body": "counter.rs"}.get(name, "Counter.rv")
                 if name != "warm":
                     code = file.read_text().replace("Count {{", "Total {{").replace("8px;", "4px;").replace("add(1)", "add(2)")
                     assert code != file.read_text()
@@ -160,9 +246,12 @@ fn doubled(n: &State) -> i32 { n * 2 }
                     initial = row
                 elif name == "body":
                     assert row["units"] == [["rust_counter", "true"]], row
+                    assert row["view"][0] == previous["view"][0], row
                 else:
-                    assert not row["units"] and row["source"] == initial["source"] and row["view"] != initial["view"], row
+                    assert not row["units"] and row["source"] == initial["source"], row
+                    assert row["view"][0] != previous["view"][0], row
                     assert row["host"] == initial["host"], row
+                previous = row
         print(json.dumps(results, ensure_ascii=False, indent=2))
 
 

@@ -1,9 +1,0 @@
-<script setup>
-import Section from './Section.ruvue'
-const last = ref('none')
-</script><template>
-<window width="700px" height="300px">
-<Section heading="A" @changed="last = $event"/>
-<Section heading="B" @changed="last = $event"/>
-<text>Last {{ last }}</text>
-</window></template>

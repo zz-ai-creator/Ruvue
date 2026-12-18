@@ -1,0 +1,84 @@
+<template>
+  <window width="480px" height="1500px">
+    <div class="stack">
+      <button :disabled v-on="{click: reverse}">Reverse</button>
+      <button @click="fold">Fold</button>
+      <button @click="clear">Clear</button>
+      <text :class="tone" v-text="'Last ' + last" />
+      <text v-if="groups.length > 0 && groups[0].items.length > 0">Top {{ groups[0].items[0].tags[0] }}</text>
+      <text v-for="(n, idx) in groups.length" :key="n">{{ n }} of {{ groups.length }} at {{ idx }}</text>
+      <template v-for="(group, g) of groups" :key="group.id">
+        <text v-text="`${group.id} has ${group.items.length}`" />
+        <template v-if="group.open">
+          <text v-if="group.items.length > 0">First {{ group.id }} {{ group.items[0].id }}</text>
+          <template v-for="(item, i) in group.items" :key="item.id">
+            <input v-model="item.title" v-bind="{ 'aria-label': 'Edit ' + group.id + item.id }" />
+            <input type="checkbox" v-model="item.done" :aria-label="'Check ' + group.id + item.id" />
+            <text>{{ group.id }}{{ item.id }}={{ item.title }}:{{ item.done }}</text>
+            <button @click="pick(group.id, item.id, g, i)">Pick {{ group.id }}{{ item.id }}</button>
+            <Tally :label="'Count ' + group.id + item.id" @notify="count(group.id, item.id, $event)">
+              <template #hint><text>Hint {{ group.id }}{{ item.id }}</text></template>
+            </Tally>
+            <text v-for="tag in item.tags" :key="tag">{{ group.id }}{{ item.id }} {{ tag }}</text>
+          </template>
+          <text v-for="suffix in suffixes" :key="suffix">{{ group.id }} {{ suffix }}</text>
+        </template>
+        <template v-else>
+          <text>Hidden {{ group.id }}</text>
+        </template>
+      </template>
+      <Tally label="Extra" />
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Tally;
+struct Item {
+    id: i32,
+    title: String,
+    done: bool,
+    tags: Vec<String>,
+}
+struct Group {
+    id: String,
+    open: bool,
+    items: Vec<Item>,
+}
+struct State {
+    tone: String,
+    disabled: bool,
+    groups: Vec<Group>,
+    suffixes: Vec<String>,
+    last: String,
+}
+fn init() -> State {
+    let groups = ["A", "B"].into_iter().map(|id| Group {
+        id: id.into(),
+        open: true,
+        items: (1..=2).map(|id| Item {
+            id, title: "start".into(), done: false, tags: vec!["tag".into()],
+        }).collect(),
+    }).collect();
+    State { groups, tone: "highlight quiet".into(), disabled: false, suffixes: vec!["end".into()], last: "-".into() }
+}
+impl State {
+    fn pick(&mut self, group: String, id: i32, g: i32, i: i32) {
+        self.last = format!("{group}{id} at {g},{i}");
+    }
+    fn count(&mut self, group: String, id: i32, count: i32) {
+        self.last = format!("{group}{id} count {count}");
+    }
+    fn reverse(&mut self) {
+        self.groups.reverse();
+        for group in &mut self.groups { group.items.reverse(); }
+    }
+    fn fold(&mut self) { self.groups[0].open = !self.groups[0].open; }
+    fn clear(&mut self) { for group in &mut self.groups { group.items.clear(); } }
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 3px; }
+input { height: 20px; }
+.highlight { color: #123456; }
+.quiet { font-size: 15px; }
+</style>

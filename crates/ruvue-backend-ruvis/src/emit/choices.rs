@@ -505,6 +505,24 @@ fn walk(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups, used: &mut bool)
     n.children = out;
     Ok(())
 }
+pub(super) fn native_styles(c: &mut Component) {
+    if c.root
+        .descendants()
+        .iter()
+        .any(|n| matches!(n.attribute("type"), Some("checkbox" | "radio")))
+        || c.rust.as_ref().is_some_and(|m| !m.modules.is_empty())
+    {
+        let defaults = ruvue_compiler::parse_stylesheet(include_str!("choices.css"), 0).unwrap();
+        c.styles.splice(
+            0..0,
+            defaults.into_iter().map(|mut rule| {
+                rule.scope = None;
+                rule.default_rule = true;
+                rule
+            }),
+        );
+    }
+}
 pub(super) fn normalize(c: &mut Component) -> ResultAt<()> {
     let mut used = false;
     walk(&mut c.root, &mut c.setup, &mut Groups::default(), &mut used)?;

@@ -1,0 +1,83 @@
+<template>
+  <window class="app" title="Tasks" width="440px" height="440px">
+    <div class="stack">
+      <Entry v-model="draft" :label="form.label" @submit="add">
+        <template #heading><text class="title">{{ form.label }} ({{ tasks.length }})</text></template>
+        <text v-if="draft !== ''">Draft {{ draft }}</text>
+      </Entry>
+      <button class="reverse" :disabled="2 > tasks.length" @click="reverse">Reverse</button>
+      <text class="first" v-if="tasks.length > 0">First {{ tasks[0].title }}</text>
+      <div class="row" v-for="(task, index) in tasks" :key="task.id">
+        <text class="label" :class="{ done: task.done }">{{ index + 1 }}. {{ task.title }}</text>
+        <button @click="toggle(task.id)">{{ task.done ? 'Undo ' : 'Finish ' }}{{ task.title }}</button>
+        <button @click="remove(task.id)">Remove {{ task.title }}</button>
+      </div>
+    </div>
+  </window>
+</template>
+
+<script lang="rust">
+use crate::views::Entry;
+
+struct Form {
+    label: String,
+}
+
+struct Task {
+    id: i32,
+    title: String,
+    done: bool,
+}
+
+struct State {
+    form: Form,
+    draft: String,
+    tasks: Vec<Task>,
+    serial: i32,
+}
+
+fn init() -> State {
+    State {
+        form: Form { label: "Tasks".into() },
+        draft: String::new(),
+        tasks: vec![],
+        serial: 0,
+    }
+}
+
+impl State {
+    fn add(&mut self, title: String) {
+        self.serial += 1;
+        self.tasks.push(Task { id: self.serial, title, done: false });
+        self.draft.clear();
+    }
+
+    fn reverse(&mut self) {
+        self.tasks.reverse();
+    }
+
+    fn toggle(&mut self, id: i32) {
+        if let Some(task) = self.tasks.iter_mut().find(|t| t.id == id) {
+            task.done = !task.done;
+        }
+    }
+
+    fn remove(&mut self, id: i32) {
+        self.tasks.retain(|task| task.id != id);
+    }
+}
+</script>
+
+<style scoped>
+.app { background: #f3f6fa; padding: 20px; color: #1c3049; font-size: 14px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.title { font-size: 22px; font-weight: 600; line-height: 32px; }
+button { padding: 7px 10px; color: #174678; background: #e2edf9; border-radius: 6px; }
+button:hover { background: #ccdef2; }
+.reverse { align-self: flex-end; }
+.reverse:disabled { color: #627187; background: #e9edf3; }
+.first { font-weight: 600; }
+.row { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 8px; padding: 10px; }
+.label { flex: 1; }
+.done { color: #14723a; }
+</style>

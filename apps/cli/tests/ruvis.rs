@@ -53,12 +53,12 @@ fn ruvis_selection_diagnostics_and_template() {
     );
     cli(&dir, &["check", "--engine", "native"], false);
     fs::write(
-        dir.join("src/App.ruvue"),
+        dir.join("src/App.rv"),
         "<template><window>\n<Bad/></window></template>",
     )
     .unwrap();
     assert_eq!(cli(&dir, &["check"], false)["diagnostics"][0]["line"], 2);
-    fs::write(dir.join("src/App.ruvue"), "<template><window/></template>").unwrap();
+    fs::write(dir.join("src/App.rv"), "<template><window/></template>").unwrap();
     assert_eq!(cli(&dir, &["ir"], true)["engine"], "native");
     cli(&dir, &["check", "--backend", "bad"], false);
     fs::remove_dir_all(dir).unwrap();
@@ -85,7 +85,7 @@ fn shared_cache_and_scenarios() {
             &examples,
             &[
                 "test",
-                &format!("{entry}.ruvue"),
+                &format!("{entry}.rv"),
                 "--backend",
                 "ruvis",
                 "--scenario",
@@ -99,7 +99,7 @@ fn shared_cache_and_scenarios() {
         &examples,
         &[
             "test",
-            "Layout.ruvue",
+            "Layout.rv",
             "--backend",
             "ruvis",
             "--scenario",
@@ -118,7 +118,7 @@ fn shared_cache_and_scenarios() {
         &examples,
         &[
             "render",
-            "Layout.ruvue",
+            "Layout.rv",
             "--backend",
             "ruvis",
             "--scale",
@@ -132,7 +132,7 @@ fn shared_cache_and_scenarios() {
     assert_eq!(&fs::read(png).unwrap()[..8], b"\x89PNG\r\n\x1a\n");
     let tree = cli(
         &examples,
-        &["tree", "Settings.ruvue", "--backend", "ruvis"],
+        &["tree", "Settings.rv", "--backend", "ruvis"],
         true,
     );
     assert!(
@@ -145,7 +145,7 @@ fn shared_cache_and_scenarios() {
     for cmd in ["run", "preview"] {
         cli(
             &examples,
-            &[cmd, "Hello.ruvue", "--backend", "ruvis", "--smoke"],
+            &[cmd, "Hello.rv", "--backend", "ruvis", "--smoke"],
             true,
         );
     }
@@ -160,7 +160,7 @@ fn integer_models_reject_invalid_writes_before_mutation() {
             &fixture,
             &[
                 "test",
-                "Numeric.ruvue",
+                "Numeric.rv",
                 "--backend",
                 "ruvis",
                 "--engine",
@@ -183,7 +183,7 @@ fn nested_refs_are_scoped_to_the_owner() {
             &dir,
             &[
                 "test",
-                "Nested.ruvue",
+                "Nested.rv",
                 "--backend",
                 "ruvis",
                 "--scenario",
@@ -232,7 +232,7 @@ fn automation_reports_events_and_first_failure() {
             &dir,
             &[
                 "test",
-                "Automation.ruvue",
+                "Automation.rv",
                 "--backend",
                 "ruvis",
                 "--engine",
@@ -269,7 +269,7 @@ fn automation_reports_events_and_first_failure() {
         )
     };
     replay(
-        "Recorder.ruvue",
+        "Recorder.rv",
         json!([
             {"focus":"Session details"},{"key":"Enter"},{"assertVisible":"Close"},
             {"key":"Escape"},{"assertHidden":"Close"},{"assertFocused":"Session details"}
@@ -277,7 +277,7 @@ fn automation_reports_events_and_first_failure() {
         true,
     );
     replay(
-        "Contracts.ruvue",
+        "Contracts.rv",
         json!([
             {"click":"Step"},
             {"assertEvents":[{"name":"update:count","args":[1]}, {"name":"update:modelValue","args":["Changed"]}]}
@@ -285,7 +285,7 @@ fn automation_reports_events_and_first_failure() {
         true,
     );
     replay(
-        "Contracts.ruvue",
+        "Contracts.rv",
         json!([
             {"click":"Step"},{"assertEvents":["update:modelValue","update:count"]}
         ]),
@@ -322,43 +322,43 @@ fn web_keyboard_and_pointer_routes() {
     let dir = backend.join("tests/fixtures/key-route");
     for engine in ["quickjs", "v8"] {
         for (app, file) in [
-            ("App.ruvue", "keys.json"),
-            ("Fields.ruvue", "fields.json"),
-            ("FieldRefs.ruvue", "field-refs.json"),
-            ("SwitchChange.ruvue", "switch-change.json"),
-            ("GroupLabel.ruvue", "group-label.json"),
-            ("RecordList.ruvue", "record-list.json"),
-            ("Previous.ruvue", "previous.json"),
-            ("Spin.ruvue", "spin.json"),
-            ("ControlledEditor.ruvue", "controlled-editor.json"),
-            ("ToggleButton.ruvue", "toggle-button.json"),
-            ("Modality.ruvue", "modality.json"),
-            ("Alert.ruvue", "alert.json"),
-            ("Typing.ruvue", "typing.json"),
-            ("RoleLookup.ruvue", "role-lookup.json"),
-            ("HiddenLabel.ruvue", "hidden-label.json"),
-            ("HiddenName.ruvue", "hidden-name.json"),
-            ("SlotChain.ruvue", "slot-chain.json"),
-            ("Checked.ruvue", "checked.json"),
-            ("Groups.ruvue", "groups.json"),
-            ("TabFocus.ruvue", "tab-focus.json"),
-            ("AutoPopover.ruvue", "auto-popover.json"),
-            ("Hint.ruvue", "hint.json"),
-            ("Modal.ruvue", "modal.json"),
-            ("PointerGroup.ruvue", "pointer-group.json"),
-            ("Edges.ruvue", "edges.json"),
-            ("Breadcrumb.ruvue", "breadcrumb.json"),
-            ("../array-model/App.ruvue", "../array-model/arrays.json"),
-            ("../controlled/Locked.ruvue", "../controlled/locked.json"),
-            ("../controlled/App.ruvue", "../controlled/states.json"),
-            ("Menu.ruvue", "menu.json"),
-            ("Submenu.ruvue", "submenu.json"),
-            ("Disclosure.ruvue", "disclosure.json"),
-            ("Width.ruvue", "width.json"),
-            ("RoundedClip.ruvue", "rounded-clip.json"),
-            ("../context/App.ruvue", "../context/context.json"),
-            ("Overlay.ruvue", "overlay.json"),
-            ("../../../examples/Automation.ruvue", "button.json"),
+            ("App.rv", "keys.json"),
+            ("Fields.rv", "fields.json"),
+            ("FieldRefs.rv", "field-refs.json"),
+            ("SwitchChange.rv", "switch-change.json"),
+            ("GroupLabel.rv", "group-label.json"),
+            ("RecordList.rv", "record-list.json"),
+            ("Previous.rv", "previous.json"),
+            ("Spin.rv", "spin.json"),
+            ("ControlledEditor.rv", "controlled-editor.json"),
+            ("ToggleButton.rv", "toggle-button.json"),
+            ("Modality.rv", "modality.json"),
+            ("Alert.rv", "alert.json"),
+            ("Typing.rv", "typing.json"),
+            ("RoleLookup.rv", "role-lookup.json"),
+            ("HiddenLabel.rv", "hidden-label.json"),
+            ("HiddenName.rv", "hidden-name.json"),
+            ("SlotChain.rv", "slot-chain.json"),
+            ("Checked.rv", "checked.json"),
+            ("Groups.rv", "groups.json"),
+            ("TabFocus.rv", "tab-focus.json"),
+            ("AutoPopover.rv", "auto-popover.json"),
+            ("Hint.rv", "hint.json"),
+            ("Modal.rv", "modal.json"),
+            ("PointerGroup.rv", "pointer-group.json"),
+            ("Edges.rv", "edges.json"),
+            ("Breadcrumb.rv", "breadcrumb.json"),
+            ("../array-model/App.rv", "../array-model/arrays.json"),
+            ("../controlled/Locked.rv", "../controlled/locked.json"),
+            ("../controlled/App.rv", "../controlled/states.json"),
+            ("Menu.rv", "menu.json"),
+            ("Submenu.rv", "submenu.json"),
+            ("Disclosure.rv", "disclosure.json"),
+            ("Width.rv", "width.json"),
+            ("RoundedClip.rv", "rounded-clip.json"),
+            ("../context/App.rv", "../context/context.json"),
+            ("Overlay.rv", "overlay.json"),
+            ("../../../examples/Automation.rv", "button.json"),
         ] {
             for scale in ["1", "2"] {
                 let data = cli(
@@ -377,7 +377,7 @@ fn web_keyboard_and_pointer_routes() {
                     ],
                     true,
                 );
-                if app == "SwitchChange.ruvue" {
+                if app == "SwitchChange.rv" {
                     let events = data["events"].as_array().unwrap();
                     assert_eq!(events.len(), 4);
                     for pair in events.as_chunks::<2>().0 {
@@ -388,7 +388,7 @@ fn web_keyboard_and_pointer_routes() {
                         }
                     }
                 }
-                if app == "GroupLabel.ruvue" {
+                if app == "GroupLabel.rv" {
                     let group = &data["steps"][7]["semantics"];
                     assert_eq!(group["role"], "RadioGroup");
                     assert_eq!(group["name"], "Format");
@@ -397,7 +397,7 @@ fn web_keyboard_and_pointer_routes() {
                     assert_eq!(group["focused"], false);
                     assert!(data["events"].as_array().unwrap().is_empty());
                 }
-                if app == "Typing.ruvue" {
+                if app == "Typing.rv" {
                     assert_eq!(data["steps"][1]["layoutBounds"]["width"], 133.25);
                 }
                 assert!(
@@ -415,7 +415,7 @@ fn web_keyboard_and_pointer_routes() {
 #[test]
 #[ignore = "Builds and runs a generated Ruvis application"]
 fn taffy_layout_geometry() {
-    let source = "crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.ruvue";
+    let source = "crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.rv";
     let tree = cli(&root(), &["tree", source, "--backend", "ruvis"], true);
     let nodes = tree["elements"].as_array().unwrap();
     for (index, expected) in [
@@ -440,7 +440,7 @@ fn taffy_layout_geometry() {
 #[test]
 #[ignore = "Builds and runs a generated Ruvis application"]
 fn float_clear_legacy_alignment_and_balanced_lines() {
-    let source = "crates/ruvue-backend-ruvis/tests/fixtures/parity/Flow.ruvue";
+    let source = "crates/ruvue-backend-ruvis/tests/fixtures/parity/Flow.rv";
     let tree = cli(&root(), &["tree", source, "--backend", "ruvis"], true);
     let nodes = tree["elements"].as_array().unwrap();
     let position = |index: usize| {
@@ -469,7 +469,7 @@ fn float_clear_legacy_alignment_and_balanced_lines() {
 #[test]
 #[ignore = "Builds and runs a generated Ruvis application"]
 fn wrapping_text_uses_the_full_block_width_beside_a_float() {
-    let entry = "crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue";
+    let entry = "crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.rv";
     for scale in ["1", "2"] {
         let tree = cli(
             &root(),
@@ -496,7 +496,7 @@ fn a_heading_does_not_hide_an_action_with_the_same_label() {
     ));
     fs::create_dir(&dir).unwrap();
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("App.rv"),
         r#"<script setup>
 const count = ref(0)
 function open(){ count.value++ }
@@ -528,7 +528,7 @@ fn layout_events_follow_visibility_and_mount_lifetime() {
                 &dir,
                 &[
                     "test",
-                    "App.ruvue",
+                    "App.rv",
                     "--engine",
                     engine,
                     "--scale",
@@ -550,7 +550,7 @@ fn image_geometry_events_and_recovery() {
     for engine in ["quickjs", "v8"] {
         for scale in ["1", "2"] {
             let options = ["--engine", engine, "--scale", scale];
-            let mut tree = vec!["tree", "App.ruvue"];
+            let mut tree = vec!["tree", "App.rv"];
             tree.extend(options);
             let output = cli(&dir, &tree, true);
             let nodes = output["elements"].as_array().unwrap();
@@ -560,7 +560,7 @@ fn image_geometry_events_and_recovery() {
                 assert_eq!(image["layoutBounds"]["width"], width);
                 assert_eq!(image["layoutBounds"]["height"], width / 2.);
             }
-            let mut scenario = vec!["test", "App.ruvue", "--scenario", "smoke.json"];
+            let mut scenario = vec!["test", "App.rv", "--scenario", "smoke.json"];
             scenario.extend(options);
             assert_eq!(
                 cli(&dir, &scenario, true)["steps"]
@@ -596,16 +596,16 @@ fn development_documents_are_isolated_and_equivalent() {
         );
         serde_json::from_slice::<Value>(&out.stdout).unwrap()
     };
-    let counter = "examples/counter/Counter.ruvue";
+    let counter = "examples/counter/Counter.rv";
     let first = run(counter, "required", "tree", &[]);
-    let edited = run("examples/layouts/LayoutDemo.ruvue", "required", "tree", &[]);
+    let edited = run("examples/layouts/LayoutDemo.rv", "required", "tree", &[]);
     assert_eq!(first["execution"], "shared");
     assert_eq!(first["executable"], edited["executable"]);
     assert_ne!(first["elements"], edited["elements"]);
     assert_eq!(edited["cached"], true);
     for (entry, scenario) in [
         (counter, "examples/counter/smoke.json"),
-        ("examples/images/App.ruvue", "examples/images/smoke.json"),
+        ("examples/images/App.rv", "examples/images/smoke.json"),
     ] {
         let shared = run(entry, "required", "test", &["--scenario", scenario]);
         let compiled = run(entry, "off", "test", &["--scenario", scenario]);
@@ -645,7 +645,7 @@ fn keyed_clicks_and_component_events_follow_current_rows() {
             &dir,
             &[
                 "test",
-                "Rows.ruvue",
+                "Rows.rv",
                 "--backend",
                 "ruvis",
                 "--scenario",
@@ -667,7 +667,7 @@ fn surface_layout_follows_css_without_native_window() {
         for scale in ["1", "2"] {
             let tree = cli(
                 &dir,
-                &["tree", "App.ruvue", "--engine", engine, "--scale", scale],
+                &["tree", "App.rv", "--engine", engine, "--scale", scale],
                 true,
             );
             let node = tree["elements"]
@@ -694,7 +694,7 @@ fn bitmap_surface_diagnostics_and_rebinding() {
         for scale in ["1", "2"] {
             let tree = cli(
                 &dir,
-                &["tree", "App.ruvue", "--engine", engine, "--scale", scale],
+                &["tree", "App.rv", "--engine", engine, "--scale", scale],
                 true,
             );
             let surface = tree["elements"]
@@ -720,7 +720,7 @@ fn bitmap_surface_diagnostics_and_rebinding() {
                 &dir,
                 &[
                     "test",
-                    "App.ruvue",
+                    "App.rv",
                     "--engine",
                     engine,
                     "--scale",
@@ -743,8 +743,8 @@ fn window_surface_rejects_ancestor_composition() {
         .join(format!("window-ancestor-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     fs::write(
-        dir.join("App.ruvue"),
-        include_str!("../../../examples/surface/App.ruvue")
+        dir.join("App.rv"),
+        include_str!("../../../examples/surface/App.rv")
             .replace(".page {", ".page { opacity: 0.5;"),
     )
     .unwrap();
@@ -753,7 +753,7 @@ fn window_surface_rejects_ancestor_composition() {
         include_str!("../../../examples/surface/preview.rs"),
     )
     .unwrap();
-    let result = cli(&dir, &["tree", "App.ruvue", "--engine", "quickjs"], false);
+    let result = cli(&dir, &["tree", "App.rv", "--engine", "quickjs"], false);
     assert!(
         result
             .to_string()
@@ -771,7 +771,7 @@ fn texture_selection_is_explicit() {
         &dir,
         &[
             "build",
-            "App.ruvue",
+            "App.rv",
             "--texture-d3d11",
             "--renderer",
             "software",
@@ -786,7 +786,7 @@ fn texture_selection_is_explicit() {
 #[ignore = "Requires the texture-enabled Ruvis checkout"]
 fn texture_offline_reports_geometry_and_refuses_blank_capture() {
     let dir = root().join("examples/texture");
-    let tree = cli(&dir, &["tree", "App.ruvue", "--texture-d3d11"], true);
+    let tree = cli(&dir, &["tree", "App.rv", "--texture-d3d11"], true);
     let surface = tree["elements"]
         .as_array()
         .unwrap()
@@ -803,7 +803,7 @@ fn texture_offline_reports_geometry_and_refuses_blank_capture() {
         &dir,
         &[
             "render",
-            "App.ruvue",
+            "App.rv",
             "--texture-d3d11",
             "--output",
             file.to_str().unwrap(),
@@ -820,7 +820,7 @@ fn motion_preference_and_sampling_time() {
     let dir = std::env::temp_dir().join(format!("ruvue-motion-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("App.rv"),
         r#"<template><window width="200px" height="80px">
         <div class="rail"><div class="tile" role="separator" aria-label="Moving"/></div>
     </window></template>
@@ -835,7 +835,7 @@ fn motion_preference_and_sampling_time() {
     let sample = |mode: &str, time: &str| {
         let data = cli(
             &dir,
-            &["tree", "App.ruvue", "--motion", mode, "--advance-ms", time],
+            &["tree", "App.rv", "--motion", mode, "--advance-ms", time],
             true,
         );
         data["elements"]

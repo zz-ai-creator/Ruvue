@@ -55,6 +55,7 @@ fn discover(o: &Options) -> Result<Option<PathBuf>> {
                 || (data.get("workspace").is_some()
                     && o.entry.as_os_str().is_empty()
                     && !dir.join("App.ruvue").exists()
+                    && !dir.join("App.rv").exists()
                     && !dir.join("App.vue").exists())
             {
                 return Ok(Some(path.canonicalize()?));
@@ -415,7 +416,7 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
         return Err("Expected [package.metadata.ruvue] in Cargo.toml".into());
     }
     if o.entry.as_os_str().is_empty() {
-        o.entry = ["App.ruvue", "App.vue"]
+        o.entry = ["App.rv", "App.vue", "App.ruvue"]
             .iter()
             .map(PathBuf::from)
             .find(|p| p.is_file())

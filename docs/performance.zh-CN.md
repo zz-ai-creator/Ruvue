@@ -6,7 +6,7 @@
 
 ## 运行
 
-使用[基础样例](../tools/performance/App.ruvue)，组件库入口由 `COMPONENT_ENTRY` 指定。安装 Python 3.10 以上版本与 psutil，按[验收说明](m10-acceptance.zh-CN.md)配置 Ruvis 源码。先用 `tree --release` 预编译两套应用。保持构建、电源策略、缩放和后台负载一致，逐个运行。
+使用[基础样例](../tools/performance/App.rv)，组件库入口由 `COMPONENT_ENTRY` 指定。安装 Python 3.10 以上版本与 psutil，按[验收说明](m10-acceptance.zh-CN.md)配置 Ruvis 源码。先用 `tree --release` 预编译两套应用。保持构建、电源策略、缩放和后台负载一致，逐个运行。
 
 ```sh
 cargo build --locked -p ruvue-cli
@@ -39,8 +39,8 @@ python tools/performance/measure.py --baseline "$BEFORE" --candidate "$AFTER" --
 python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --trace --out target/profile.json
 python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --stall-probe --out target/stall.json
 python tools/performance/check_sync.py "$AFTER" tools/performance/interaction.json
-python tools/performance/fixture.py --entry "$COMPONENT_ENTRY" --rows 1000 --changed 10 --out target/scale/App.ruvue
-python tools/performance/measure.py --cli "$CLI" --engine quickjs --entry target/scale/App.ruvue --rows 1000 --changed 10 --trace --out target/scale/trace.json
+python tools/performance/fixture.py --entry "$COMPONENT_ENTRY" --rows 1000 --changed 10 --out target/scale/App.rv
+python tools/performance/measure.py --cli "$CLI" --engine quickjs --entry target/scale/App.rv --rows 1000 --changed 10 --trace --out target/scale/trace.json
 ```
 
 - 测量模式下，`RUVUE_TRACE=1` 启用逐步计数。一个动作内累计所有 flush 的桥接、同步和渲染时间。同步包含规划、样式选择、比较与构建。布局和绘制分别包含文字布局和文字绘制。工作线程排队、执行、传输和交付可能与 UI 阶段重叠，不能直接相加。工作线程计数排除首次挂载。重挂载耗时包含销毁和新建。

@@ -1,72 +1,45 @@
-// Generated in a child module so private component declarations stay private.
-use super::super::ruvue_runtime::{self,Behavior,Patch,Value,view::{Scalar,Type}};
-type Result<T> = ruvue_runtime::Result<T>;
-use ruvue_runtime::Error;
-
-pub(in super::super) fn validate(doc:&super::super::Document)->std::result::Result<(),String>{
-    use ruvue_runtime::Kind;
-    if doc.plan.len()!=doc.kinds.len() || doc.plan.len()!=doc.slots.len(){
-        return Err("Invalid Rust plan length".into());
-    }
-    for (i,(projection,kind)) in doc.plan.iter().zip(doc.kinds).enumerate(){
-        if projection.guard.is_some_and(|g|g>=i || !matches!(doc.kinds[g],Kind::Bool)){
-            return Err("Invalid Rust view guard".into());
-        }
-        if !matches!((projection.expr.ty(FIELDS)?, kind),
-            (Type::String, Kind::String) | (Type::Int, Kind::Int | Kind::Float) | (Type::Bool, Kind::Bool)){
-            return Err("View expression type mismatch".into());
-        }
-    }
-    Ok(())
-}
-
-pub(super) struct Root(pub(super) super::State);
-impl Root {
-    fn get(&self, index:usize)->std::result::Result<Scalar,&'static str>{
-        Ok(match index{
-            // @read
-            _=>return Err("Unregistered Rust projection"),
-        })
+// Each binding owns ordinary Rust values, including non-Send state.
+use super::super::ruvue_runtime::{Error,Result,view::Scalar,native_view::{Component,Emissions}};
+fn invalid()->Error { Error::Type("Invalid native component binding".into()) }
+struct Parameters { /* @fields */ }
+impl Parameters {
+    fn from_values(values:&[Scalar])->Result<Self>{
+        Ok(Self{ /* @params */ })
     }
 }
-impl Behavior for Root {
-    fn action(&mut self,key:&str,_:&[Value])->Result<()> {
-        match key {
-            // @actions
-            _=>return Err(Error::Type(format!("Unknown Rust action {key}"))),
-        }
+struct Instance(/* @state */,Parameters);
+impl Component for Instance {
+    fn update(&mut self,props:&[Scalar])->Result<()>{
+        self.1=Parameters::from_values(props)?;
         Ok(())
     }
-    fn settle(&mut self)->Result<Patch>{
-        let mut cache=vec![None;FIELDS.len()];
-        let mut patch=Patch::default();
-        for (i,projection) in super::super::document().plan.iter().enumerate(){
-            if projection.guard.is_some_and(|g| !matches!(patch.entries[g].1,Value::Bool(true))){
-                let value=match super::super::document().kinds[i] {
-                    ruvue_runtime::Kind::Bool=>Value::Bool(false),
-                    ruvue_runtime::Kind::String=>Value::String(String::new()),
-                    _=>Value::Number(0.0),
-                };
-                patch.entries.push((i,value));
-                continue;
-            }
-            let value=projection.expr.evaluate(&mut |index|{
-                let slot=cache.get_mut(index).ok_or("Invalid field index")?;
-                if slot.is_none(){*slot=Some(self.get(index)?);}
-                Ok(slot.as_ref().unwrap().clone())
-            }).map_err(|e|Error::Type(e.into()))?;
-            let value=match value{
-                Scalar::Bool(x)=>Value::Bool(x),
-                Scalar::Int(x)=>Value::Number(x.into()),
-                Scalar::String(x)=>Value::String(x),
-            };
-            patch.entries.push((i,value));
+    fn read(&self,index:usize)->Result<Scalar>{
+        match index {
+            // @read
+            _=>Err(invalid())
         }
-        Ok(patch)
+    }
+    fn write(&mut self,index:usize,value:Scalar)->Result<()>{
+        match (index,value) {
+            // @write
+            _=>Err(invalid())
+        }
+    }
+    fn write_row(&mut self,source:usize,path:&[(usize,usize)],value:Scalar)->Result<()>{
+        match (source,path,value){
+            // @rows
+            _=>Err(invalid())
+        }
+    }
+    fn call(&mut self,name:&str,args:&[Scalar])->Result<Emissions>{
+        match (name,args){
+            // @actions
+            _=>Err(invalid())
+        }
     }
 }
-pub(in super::super) fn mount(_:ruvue_runtime::Inputs)->Result<(impl Behavior,Patch)>{
-    let mut root=Root(/* @init */);
-    let initial=root.settle()?;
-    Ok((root,initial))
+pub(in super::super) fn create(values:&[Scalar])->Result<Box<dyn Component>>{
+    let params=Parameters::from_values(values)?;
+    let state=/* @init */;
+    Ok(Box::new(Instance(state,params)))
 }

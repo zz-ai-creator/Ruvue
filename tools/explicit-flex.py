@@ -105,7 +105,7 @@ def files(path):
         dirs[:] = [d for d in dirs if d not in {"target", "node_modules", "vendor", "dist"}
                    and not d.startswith(".")]
         for name in names:
-            if name.endswith((".ruvue", ".vue")):
+            if name.endswith((".rv", ".vue", ".ruvue")):
                 yield Path(folder) / name
 
 
@@ -119,7 +119,7 @@ def main():
         if not root.exists():
             parser.error(f"Missing path: {root}")
         for path in files(root):
-            if path.is_symlink() or path.suffix not in (".ruvue", ".vue"):
+            if path.is_symlink() or path.suffix not in (".rv", ".vue", ".ruvue"):
                 continue
             before = path.read_bytes().decode("utf-8")
             try:

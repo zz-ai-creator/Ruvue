@@ -3,7 +3,7 @@ use std::{env, fs, path::Path, process::ExitCode};
 fn run() -> Result<serde_json::Value, String> {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
     let [catalog, entry] = args.as_slice() else {
-        return Err("Usage: ruvue-ruvis-check CAPABILITIES.json ENTRY.ruvue".into());
+        return Err("Usage: ruvue-ruvis-check CAPABILITIES.json ENTRY.rv".into());
     };
     let bytes = fs::read(catalog).map_err(|e| e.to_string())?;
     let adapter = Adapter::from_json(&bytes)?;

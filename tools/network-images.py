@@ -64,7 +64,7 @@ def verify(folder):
                             IMAGE_TEST_URL=f"https://127.0.0.1:{tls.server_port}/ok"))
     assert hits["/ok"] == hits["/okdowngrade"] == 1
     hits.clear()
-    entry = folder / "App.ruvue"
+    entry = folder / "App.rv"
     cases = dict(forward=None, invalid="Invalid image", html="Unsupported image content type",
                  large="Image too large", loop="Too many image redirects")
     images = "".join(f'<img src="{http}/{key}" alt="{key}" width="24px" height="24px" />' for key in cases)
@@ -77,7 +77,7 @@ def verify(folder):
     assert actual == cases, actual
     assert hits["/ok"] == 1
     example = Path("examples/images")
-    template = (example / "App.ruvue").read_text().replace("./mark.svg", http + "/fixed")
+    template = (example / "App.rv").read_text().replace("./mark.svg", http + "/fixed")
     template = template.replace("@assets/missing.png", http + "/missing")
     for engine in ("quickjs", "v8"):
         for path, expected in (("/cached", 1), ("/fresh", 2)):

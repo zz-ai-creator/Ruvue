@@ -1,5 +1,7 @@
 # 命令行工作流
 
+新组件使用 `.rv`，兼容 `.vue` 与旧版 `.ruvue`。参阅[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)，或运行 `ruvue run examples/rust-tasks/App.rv --watch`。
+
 [English](cli.md) · 简体中文
 
 [M20 行为接口](m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](m21.zh-CN.md) · [架构复审](m21-review.zh-CN.md)
@@ -15,7 +17,7 @@
 用场景测试核对动态名称、隐藏、卸载、列表引用与样式。
 
 ```sh
-ruvue test crates/ruvue-backend-ruvis/examples/Bindings.ruvue --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/bindings.json --json
+ruvue test crates/ruvue-backend-ruvis/examples/Bindings.rv --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/bindings.json --json
 ```
 
 [Ruvue 语言与组件](language.zh-CN.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
@@ -41,11 +43,11 @@ ruvue test --scenario smoke.json --json
 `tree`、`render` 和 `test` 无需打开窗口。用 `--motion reduce|no-preference|system` 指定运动偏好。`tree` 和 `render` 支持 `--advance-ms 750`，在采样前推进虚拟时钟，包含脚本定时器。默认值为零，上限为 3600000 毫秒。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。用 `{"clickAt":[150,200]}` 按窗口逻辑坐标点击。所有场景动作及参数示例见 capabilities 的 scenario.examples。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
 
 ```sh
-ruvue test crates/ruvue-backend-ruvis/examples/Recorder.ruvue --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json
+ruvue test crates/ruvue-backend-ruvis/examples/Recorder.rv --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json
 ```
 
 ## 项目与诊断
 
-从入口或工作目录向上查找 Cargo.toml，读取 `[package.metadata.ruvue]`。无项目时可直接运行 App.ruvue 或 App.vue。使用 `ruvue metadata --json` 查看依赖、导出和资源。
+从入口或工作目录向上查找 Cargo.toml，读取 `[package.metadata.ruvue]`。无项目时可直接运行 App.rv 或 App.vue。使用 `ruvue metadata --json` 查看依赖、导出和资源。
 
 使用 `ruvue inspect kit::Greeting --json` 按直接依赖键检查公开组件。返回来源、版本、属性、默认值、事件、模型、插槽与公开接口。名称唯一时可省略包名。未限定的内建名称始终查看内建元素。

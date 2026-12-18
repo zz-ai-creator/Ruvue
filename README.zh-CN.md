@@ -1,5 +1,7 @@
 # Ruvue
 
+新组件使用 `.rv`，兼容 `.vue` 与旧版 `.ruvue`。参阅[原生 Rust 视图、组件与热更新](docs/native-views.zh-CN.md)，或运行 `ruvue run examples/rust-tasks/App.rv --watch`。
+
 [English](README.md) · 简体中文
 
 [M20 行为接口](docs/m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](docs/m21.zh-CN.md) · [架构复审](docs/m21-review.zh-CN.md)
@@ -19,8 +21,8 @@ cargo run --locked --manifest-path examples/source-packages/Cargo.toml -p sample
 可选 CLI 提供单文件预览。其独立宿主构建仍需相邻的 Ruvis 源码或 `RUVIS_PATH`。
 
 ```sh
-cargo run --locked -p ruvue-cli --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.ruvue
-cargo run --locked -p ruvue-cli --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.ruvue
+cargo run --locked -p ruvue-cli --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.rv
+cargo run --locked -p ruvue-cli --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.rv
 ```
 
 ## 解析器 API
@@ -36,7 +38,7 @@ assert_eq!(file.style.unwrap().attributes, "scoped");
 assert!(file.script.is_none());
 ```
 
-使用小写成对标签，块之间只能出现空白字符。遇到第一个匹配的结束标签即结束当前块，包括字符串中的标签。不支持嵌套 template 和自闭合外层块。错误位置使用 UTF-8 字节偏移。
+外层块使用小写成对标签，块之间只能出现空白字符。在唯一的外层模板内，Rust 组件可嵌套 `<template v-if>`、`<template v-for>` 和静态插槽模板。脚本和样式块遇到第一个匹配的结束标签即结束，包括字符串中的标签。错误位置使用 UTF-8 字节偏移。参阅 [Rust 组件模板复评](docs/rust-template-review.zh-CN.md)。
 
 ## 许可
 

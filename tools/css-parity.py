@@ -12,7 +12,7 @@ from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "crates/ruvue-backend-ruvis/tests/fixtures/parity/Boxes.ruvue"
+SOURCE = ROOT / "crates/ruvue-backend-ruvis/tests/fixtures/parity/Boxes.rv"
 OUTPUT = ROOT / "target/css-parity"
 HEIGHT = 280
 
@@ -111,7 +111,7 @@ def native(cli, path, width, scale, theme, expected, image):
 def run(browser, cli, source, width, scale, theme, direction):
     case = f"{width}-{scale}-{theme}-{direction}"
     sample = source.replace("direction: ltr", f"direction: {direction}")
-    path = OUTPUT / f"{direction}.ruvue"
+    path = OUTPUT / f"{direction}.rv"
     path.write_text(sample, encoding="utf-8")
     ref, actual = (OUTPUT / f"{case}-{kind}.png" for kind in ("web", "native"))
     baseline = web(browser, sample, width, scale, theme, ref)
@@ -170,7 +170,7 @@ def run(browser, cli, source, width, scale, theme, direction):
 
 
 def controls(browser, cli, scale):
-    entry = SOURCE.with_name("Editor.ruvue")
+    entry = SOURCE.with_name("Editor.rv")
     source = entry.read_text(encoding="utf-8")
     css = source.split("<style scoped>")[1].split("</style>")[0]
     states = ("rest", "focus", "press", "pointer")
@@ -237,12 +237,12 @@ def controls(browser, cli, scale):
 
 
 def text_direction(browser, cli, scale, direction):
-    entry = SOURCE.with_name("Editor.ruvue")
+    entry = SOURCE.with_name("Editor.rv")
     sample = entry.read_text(encoding="utf-8").replace('ref("MMMM")', 'ref("HHHH")')
     sample = sample.replace(".page {", ".page { direction: " + direction + ";")
     css = sample.split("<style scoped>")[1].split("</style>")[0]
     stem = f"editor-{scale}-{direction}"
-    path = OUTPUT / (stem + ".ruvue")
+    path = OUTPUT / (stem + ".rv")
     path.write_text(sample, encoding="utf-8")
     web_path = OUTPUT / (stem + "-web.png")
     native_path = OUTPUT / (stem + "-native.png")
@@ -271,7 +271,7 @@ def text_direction(browser, cli, scale, direction):
 
 
 def within(browser, cli, scale):
-    entry = SOURCE.with_name("Within.ruvue")
+    entry = SOURCE.with_name("Within.rv")
     css = entry.read_text(encoding="utf-8").split("<style scoped>")[1].split("</style>")[0]
     page = browser.new_page(viewport={"width": 240, "height": 120}, device_scale_factor=scale)
     steps = []
@@ -332,7 +332,7 @@ def within(browser, cli, scale):
 
 
 def vector(browser, cli, scale):
-    entry = SOURCE.parent.parent / "key-route/Vector.ruvue"
+    entry = SOURCE.parent.parent / "key-route/Vector.rv"
     src = entry.read_text(encoding="utf-8")
     css = src.split("<style scoped>")[1].split("</style>")[0]
     markup = src[src.index("<svg "):src.index("</svg>") + 6]
@@ -415,7 +415,7 @@ def inline_widths(browser, cli, scale, entry, source):
 
 
 def baseline(browser, cli, scale):
-    entry = SOURCE.with_name("Baseline.ruvue")
+    entry = SOURCE.with_name("Baseline.rv")
     doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
     window = doc.find("template/window")
     window.tag = "main"
@@ -444,7 +444,7 @@ def baseline(browser, cli, scale):
 
 
 def edges(browser, cli, scale):
-    entry = SOURCE.with_name("Edges.ruvue")
+    entry = SOURCE.with_name("Edges.rv")
     doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
     window = doc.find("template/window")
     window.tag = "main"
@@ -501,7 +501,7 @@ def main():
     parser.add_argument("--inline-widths", action="store_true", help="Run the intrinsic text layout suite alone")
     options = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    fixture = SOURCE.with_name("InlineWidths.ruvue") if options.inline_widths else SOURCE
+    fixture = SOURCE.with_name("InlineWidths.rv") if options.inline_widths else SOURCE
     source = fixture.read_text(encoding="utf-8")
     report_file = OUTPUT / ("inline-widths.json" if options.inline_widths else "report.json")
     report_file.write_text(json.dumps({"status": "incomplete", "evidence": EVIDENCE.relative_to(OUTPUT).as_posix()}),

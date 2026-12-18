@@ -1,5 +1,6 @@
 use ruvis::desktop;
 struct WindowState {
+    // @watch_state
     bridge: Bridge,
     live: Live,
     armed: bool,
@@ -41,6 +42,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     if !view.bridge.mounted || view.failure.is_some() {
         return;
     }
+    // @watch_update
     if view.live.needs_refresh(scene, &view.bridge.model) {
         view.sync(scene);
     }
@@ -152,6 +154,7 @@ fn run_desktop_with(
     let state = Rc::new(RefCell::new(WindowState {
         bridge,
         live: Live::new(),
+        // @watch_init
         armed: false,
         clocks: BTreeMap::new(),
         failure: None,

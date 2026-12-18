@@ -50,7 +50,7 @@ CSS | [同源测量](css-parity.zh-CN.md)覆盖 16 组布局、8 组交互和 4 
 
 Chrome 159 默认 GaneshGL 路径的 14 组参考各有 5 帧稳定图像。启用 DirectWrite 和预乘覆盖后，Baseline 和 Rounded 的 1×、2× 整图 RGB 差异均降至 0。Edges 仍为 1 / 2 个像素，FloatText 降至 3451 / 11684 个像素，首个差异出现在物理行 45 / 89。整图验收仍未通过。此前软件诊断数据仅适用于当时的原生版本。
 
-行段接入后，[FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue) 的文字盒为 200×100，起点为 (0, 0)。1× 和 2× 各 5 帧均与 Chrome 整图一致，Rounded 与 Baseline 也保持零差异。Edges 的四种状态仍各有 1 / 2 个像素不同。
+行段接入后，[FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.rv) 的文字盒为 200×100，起点为 (0, 0)。1× 和 2× 各 5 帧均与 Chrome 整图一致，Rounded 与 Baseline 也保持零差异。Edges 的四种状态仍各有 1 / 2 个像素不同。
 
 Ruvis `a72852e` 支持标签转焦、独立轴溢出和四边颜色，能够构建 Checked 和 FloatText 示例。复现上述完整结果还需要后续的 Switch 键盘处理、Windows DirectWrite、圆角覆盖和浮动文字行段实现。
 
@@ -64,7 +64,7 @@ cargo test --locked -p ruvue-cli --test ruvis web_keyboard_and_pointer_routes --
 
 [上下文场景](../crates/ruvue-backend-ruvis/tests/fixtures/context/context.json) 检查注册与清理、最近祖先覆盖及带键复用。[分组场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/groups.json) 检查顺序入口、焦点与选中状态、禁用项、混合态和进度数值。两组均在 QuickJS 和 V8 下覆盖 1× 和 2×。
 
-[文本行](../crates/ruvue-backend-ruvis/tests/fixtures/parity/InlineWidths.ruvue) 两档缩放共八个逻辑框与 Chrome 一致，每档五帧参考稳定。末端右缘为 138.796875 CSS px。绘制边界依旧对齐设备像素。
+[文本行](../crates/ruvue-backend-ruvis/tests/fixtures/parity/InlineWidths.rv) 两档缩放共八个逻辑框与 Chrome 一致，每档五帧参考稳定。末端右缘为 138.796875 CSS px。绘制边界依旧对齐设备像素。
 
 ### 菜单和展开收起验收
 
@@ -72,9 +72,9 @@ cargo test --locked -p ruvue-cli --test ruvis web_keyboard_and_pointer_routes --
 
 | 入口 | 场景 | 验证内容 |
 |---|---|---|
-| [菜单](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Menu.ruvue) | [menu.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/menu.json) | 触发状态、挂载关系、独立宽度、零间距、键鼠焦点、禁用命令、可勾选项、退出和恢复 |
-| [数组模型](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue) | [arrays.json](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/arrays.json) | 父子写入、具名模型、缺省值、默认值、有序事件快照 |
-| [展开收起](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue) | [disclosure.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/disclosure.json) | 固有高度、中间尺寸、反转、焦点、动态内容与延迟启动 |
+| [菜单](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Menu.rv) | [menu.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/menu.json) | 触发状态、挂载关系、独立宽度、零间距、键鼠焦点、禁用命令、可勾选项、退出和恢复 |
+| [数组模型](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.rv) | [arrays.json](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/arrays.json) | 父子写入、具名模型、缺省值、默认值、有序事件快照 |
+| [展开收起](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.rv) | [disclosure.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/disclosure.json) | 固有高度、中间尺寸、反转、焦点、动态内容与延迟启动 |
 
 对照 React 时分别保留菜单表面与阴影采样、按钮文字边界、状态变化和事件顺序。单选和多选手风琴均检查启用和禁用标题。交互通过不能消除图像差异。
 
@@ -90,9 +90,9 @@ cargo test --locked -p ruvue-cli --test ruvis web_keyboard_and_pointer_routes --
 
 | 入口 | 场景 | 核验内容 |
 |---|---|---|
-| [受控模型](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue) | `states.json` | 接受和拒绝更新、本地状态、表单编辑、属性与事件顺序 |
-| [嵌套菜单](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Submenu.ruvue) | `submenu.json` | 锚点、逐层返回、整链退出、焦点与关闭顺序 |
-| [字段](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue) | `field-refs.json` | 名称、描述顺序、卸载、必填与无效状态 |
+| [受控模型](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.rv) | `states.json` | 接受和拒绝更新、本地状态、表单编辑、属性与事件顺序 |
+| [嵌套菜单](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Submenu.rv) | `submenu.json` | 锚点、逐层返回、整链退出、焦点与关闭顺序 |
+| [字段](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.rv) | `field-refs.json` | 名称、描述顺序、卸载、必填与无效状态 |
 
 子菜单的触发项声明 `aria-haspopup="menu"`，同层紧跟 `dialog popover="auto"`。左右键按文本方向解释，侧向布局优先向右并在视口边缘翻转。脚本主动关闭父级时应一并清空嵌套模型。通过原生 Tab 和外点关闭时，关闭事件从内向外发送。另行核对组件库自定义图标的着色范围、父级拒绝更新后的勾选状态和事件参数。语义树不能替代真实读屏器验证。
 

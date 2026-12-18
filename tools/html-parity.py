@@ -381,8 +381,8 @@ def main():
     output.mkdir(parents=True)
     raster.css.EVIDENCE = output
     print(output, flush=True)
-    defaults = output / "Defaults.ruvue"
-    checked = (SOURCE / "Checked.ruvue").read_text(encoding="utf8")
+    defaults = output / "Defaults.rv"
+    checked = (SOURCE / "Checked.rv").read_text(encoding="utf8")
     defaults.write_text(checked.replace(' class="control"', ''), encoding="utf8")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=args.channel)
@@ -390,7 +390,7 @@ def main():
                     cliSha256=hashlib.sha256(cli.read_bytes()).hexdigest() if cli else None, cases=[])
         for scale in (1, 2):
             for name in args.only:
-                case = defaults if name == "Defaults" else SOURCE / f"{name}.ruvue"
+                case = defaults if name == "Defaults" else SOURCE / f"{name}.rv"
                 folder = output / f"{name}-{scale}"
                 result = dict(case=folder.name, status="failed",
                               sourceSha256=hashlib.sha256(case.read_bytes()).hexdigest())

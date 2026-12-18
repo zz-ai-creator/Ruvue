@@ -270,6 +270,11 @@ impl StaticUi {
                 for pair in body.split(',') {
                     let (key, flag) = pair.split_once(':').ok_or_else(bad)?;
                     let class = key.trim();
+                    if attr.spelling == "$classTokens"
+                        && !crate::style::class_candidate(node, rules, class)
+                    {
+                        continue;
+                    }
                     if !rules.iter().any(|r| {
                         r.class
                             .split_whitespace()
@@ -746,7 +751,7 @@ mod reuse_tests {
         let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| {
-            Diagnostic::new(Path::new("Example.ruvue"), src, at, m)
+            Diagnostic::new(Path::new("Example.rv"), src, at, m)
         })
         .unwrap();
         let n = &ui.nodes;
@@ -774,7 +779,7 @@ mod reuse_tests {
         let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| {
-            Diagnostic::new(Path::new("Example.ruvue"), src, at, m)
+            Diagnostic::new(Path::new("Example.rv"), src, at, m)
         })
         .unwrap();
         let nodes = &ui.nodes;
@@ -809,7 +814,7 @@ mod reuse_tests {
         let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| {
-            Diagnostic::new(Path::new("Example.ruvue"), src, at, m)
+            Diagnostic::new(Path::new("Example.rv"), src, at, m)
         })
         .unwrap();
         let n = &ui.nodes;
@@ -852,7 +857,7 @@ mod reuse_tests {
         let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| {
-            Diagnostic::new(Path::new("Example.ruvue"), src, at, m)
+            Diagnostic::new(Path::new("Example.rv"), src, at, m)
         })
         .unwrap();
         let n = &ui.nodes;

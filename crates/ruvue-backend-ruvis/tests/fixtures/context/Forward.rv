@@ -1,0 +1,12 @@
+<script setup>
+import Provider from './Provider.rv'
+</script>
+<template>
+  <div class="flexLayout">
+    <Provider name="Inner"><slot/></Provider>
+  </div>
+</template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

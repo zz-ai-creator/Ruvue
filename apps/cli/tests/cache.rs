@@ -175,8 +175,8 @@ fn shared_host_and_invalidation() {
     let f = Fixture::new();
     f.config("1GiB", "7d");
     let build = |file: &Path| f.invoke(&["tree", file.to_str().unwrap()], true);
-    let a = f.0.join("one/App.ruvue");
-    let b = f.0.join("two/App.ruvue");
+    let a = f.0.join("one/App.rv");
+    let b = f.0.join("two/App.rv");
     let source =
         r#"<template><window width="160px" height="80px"><text>Alpha</text></window></template>"#;
     for file in [&a, &b] {

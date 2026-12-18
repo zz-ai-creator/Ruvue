@@ -622,6 +622,26 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         let module = rust::Module::parse(script.attributes, script.body, at, dir, resolver)?;
         let mut setup = Setup::default();
         setup.files.extend(module.external.iter().cloned());
+        for (key, t) in &module.props {
+            let model = module.models.contains(key);
+            if model {
+                setup.models.insert(key.clone(), key.clone());
+            }
+            setup.interface.properties.insert(
+                key.clone(),
+                Property {
+                    ty: rust::value_type(*t),
+                    access: if model { Access::Model } else { Access::Input },
+                    required: true,
+                },
+            );
+        }
+        for (name, (_, args)) in &module.emits {
+            setup.interface.events.insert(
+                name.clone(),
+                args.iter().copied().map(rust::value_type).collect(),
+            );
+        }
         for key in module.actions.keys() {
             setup.functions.insert(key.clone(), vec![]);
         }

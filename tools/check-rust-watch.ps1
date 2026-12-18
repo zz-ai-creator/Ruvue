@@ -1,0 +1,157 @@
+# Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+
+$root = Split-Path -Parent $PSScriptRoot
+$folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
+New-Item -Path $folder -ItemType Directory -Force | Out-Null
+$log = Join-Path $folder 'watch.log'
+if ($Components) {
+    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/complex'
+    $source = Join-Path $folder 'App.rv'
+    $component = Join-Path $folder 'Counter.vue'
+    Copy-Item -LiteralPath (Join-Path $fixture 'App.rv') -Destination $source
+    Copy-Item -LiteralPath (Join-Path $fixture 'Counter.vue') -Destination $component
+} else {
+    $source = Join-Path $folder 'Counter.rv'
+    $init = Get-Content -LiteralPath (Join-Path $root 'examples/rust-counter/Counter.rv') -Raw -Encoding utf8
+    [IO.File]::WriteAllText($source, $init)
+}
+
+function Wait-WatchControl([string]$Name) {
+    $timeout = [Diagnostics.Stopwatch]::StartNew()
+    while ($timeout.ElapsedMilliseconds -lt 8000) {
+        $process.Refresh()
+        if ($process.HasExited) { throw "Watch application exited early. See $log" }
+        if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+            $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+            $condition = [Windows.Automation.PropertyCondition]::new(
+                [Windows.Automation.AutomationElement]::NameProperty, $Name)
+            $node = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($node -and $node.Current.ProcessId -eq $process.Id) { return $node }
+        }
+        Start-Sleep -Milliseconds 25
+    }
+    throw "Timed out waiting for $Name"
+}
+function Invoke-WatchAction($Node) {
+    $pattern = $Node.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+    $pattern.Invoke()
+}
+function Wait-WatchMessage([string]$Pattern) {
+    $limit = [Diagnostics.Stopwatch]::StartNew()
+    while ($limit.ElapsedMilliseconds -lt 8000) {
+        if (Select-String -LiteralPath $log -Pattern $Pattern -Quiet) { return }
+        Start-Sleep -Milliseconds 50
+    }
+    throw "Missing $Pattern in $log"
+}
+
+$cliProcess = Start-Process -FilePath (Resolve-Path -LiteralPath $Binary).Path -WindowStyle Hidden `
+    -ArgumentList ('run "' + $source + '" --watch') -PassThru -RedirectStandardError $log
+$process = $null
+try {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        Start-Sleep -Milliseconds 180
+        $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($cliProcess.Id)" |
+            Where-Object { $_.Name -eq "app.exe" } | Select-Object -First 1
+    } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
+    if (!$child) { throw "Missing host. See $log" }
+    $process = Get-Process -Id $child.ProcessId
+    if ($Components) {
+        $button = Wait-WatchControl 'One 0'
+        $before = $process.MainWindowHandle
+        Invoke-WatchAction $button
+        $null = Wait-WatchControl 'Parent One 1'
+        Invoke-WatchAction (Wait-WatchControl 'Reverse')
+        $null = Wait-WatchControl 'One 1'
+        $init = Get-Content -LiteralPath $component -Raw -Encoding utf8
+        $changed = $init.Replace('{{ label }}', 'Row {{ label }}')
+        [IO.File]::WriteAllText($component, $changed)
+        $null = Wait-WatchControl 'Row Two 0'
+        $null = Wait-WatchControl 'Row One 1'
+        # Change the caller's bindings on a repeated Rust child without touching
+        # its script. Hide one instance, rename the other and restore both.
+        $app = Get-Content -LiteralPath $source -Raw -Encoding utf8
+        $forward = '<Counter v-show="name !== ''One''" :aria-label="''Shown '' + name" v-for='
+        [IO.File]::WriteAllText($source, $app.Replace('<Counter v-for=', $forward))
+        $null = Wait-WatchControl 'Shown Two'
+        $window = [Windows.Automation.AutomationElement]::FromHandle($before)
+        $condition = [Windows.Automation.PropertyCondition]::new(
+            [Windows.Automation.AutomationElement]::NameProperty, 'Shown One')
+        if ($window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)) {
+            throw 'v-show left the hidden Rust component in the accessibility tree'
+        }
+        [IO.File]::WriteAllText($source, $app)
+        $null = Wait-WatchControl 'Row One 1'
+        # Insert a second keyed loop via the view document, then remove it.
+        # The reversed list, original counter and event scopes must survive.
+        $pairs = '<template v-for="person in names" :key="person">' +
+            '<template v-for="(peer, i) of names" :key="peer">' +
+            '<button v-if="person !== peer" @click="update(person + peer, i)">{{ person }} with {{ peer }}</button>' +
+            '</template></template>'
+        [IO.File]::WriteAllText($source, $app.Replace('<input type="radio" aria-label="Red"', $pairs + '<input type="radio" aria-label="Red"'))
+        $null = Wait-WatchControl 'One with Two'
+        Invoke-WatchAction (Wait-WatchControl 'Two with One')
+        $null = Wait-WatchControl 'Parent TwoOne 1'
+        [IO.File]::WriteAllText($source, $app.Replace('>Reverse<', '>Reverse again<'))
+        $null = Wait-WatchControl 'Reverse again'
+        $button = Wait-WatchControl 'Row One 1'
+        [IO.File]::WriteAllText($component, $changed.Replace('+= 1', '+= 2'))
+        Wait-WatchMessage 'Restart to rebuild'
+        Invoke-WatchAction $button
+        $null = Wait-WatchControl 'Parent One 2'
+        $null = Wait-WatchControl 'Row One 2'
+        $final = 'Parent One 2, Row One 2'
+    } else {
+        $button = Wait-WatchControl 'Increment'
+        $before = $process.MainWindowHandle
+        $null = Wait-WatchControl 'Count 0'
+        Invoke-WatchAction $button
+        $null = Wait-WatchControl 'Count 1'
+        $null = Wait-WatchControl 'Double 2'
+
+        # Check both compiler diagnostics and a rejected projection on the worker.
+        [IO.File]::WriteAllText($source, $init.Replace('Count {{ state }}', 'Broken {{ missing }}'))
+        Wait-WatchMessage 'Unknown Rust view field or getter missing'
+        [IO.File]::WriteAllText($source, $init.Replace('Count {{ state }}', 'Broken {{ state / 0 }}'))
+        Wait-WatchMessage 'zero divisor'
+        $null = Wait-WatchControl 'Count 1'
+
+        $changed = $init.Replace('Count {{ state }}', 'Current {{ state }}').Replace(
+            '<text>Double', '<text>Extra {{ state + 1 }}</text><text>Double')
+        [IO.File]::WriteAllText($source, $changed)
+        $null = Wait-WatchControl 'Current 1'
+        $null = Wait-WatchControl 'Extra 2'
+        $top = (Wait-WatchControl 'Increment').Current.BoundingRectangle.Top
+        [IO.File]::WriteAllText($source, $changed.Replace('gap: 8px', 'gap: 14px'))
+        $timer.Restart()
+        do {
+            Start-Sleep -Milliseconds 80
+            $button = Wait-WatchControl 'Increment'
+            $newTop = $button.Current.BoundingRectangle.Top
+        } until ($newTop -gt $top -or $timer.ElapsedMilliseconds -gt 8000)
+        if ($newTop -le $top) { throw 'CSS not applied' }
+        Invoke-WatchAction $button
+        $null = Wait-WatchControl 'Current 2'
+        $null = Wait-WatchControl 'Double 4'
+        $final = 'Current 2, Double 4'
+    }
+    $process.Refresh()
+    if ($before -ne $process.MainWindowHandle) { throw 'Window replaced' }
+    [pscustomobject]@{ ok = $true; handle = $before.ToInt64(); final = $final; log = $log } |
+        ConvertTo-Json -Compress
+} finally {
+    if ($process) {
+        if (!$process.HasExited) {
+            $null = $process.CloseMainWindow()
+            if (!$process.WaitForExit(3000)) { $process.Kill() }
+        }
+        $process.Dispose()
+    }
+    if (!$cliProcess.WaitForExit(3000)) { $cliProcess.Kill() }
+    $cliProcess.Dispose()
+}

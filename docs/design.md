@@ -49,7 +49,7 @@ Portable UI expressions follow Ruvue rules. Script code follows the selected eng
 ## Build and runtime roles
 
 ```text
-.ruvue
+.rv
   template -> component tree, directives, events
   style    -> selectors, layout, theme tokens
   script   -> declarations, types, permissions, dependencies
@@ -77,7 +77,7 @@ QuickJS or V8 runs user logic on a worker. Script-free applications run natively
 
 [Implementation and acceptance for M3-1 through M3-9](cli.md)
 
-Optimize for correct first edits by AI coding tools. Measure first-pass correctness, elapsed time, context size and rework. Default to .ruvue and accept .vue with the same grammar and diagnostics. Expose entry points, component contracts, themes, language limits and verification commands through a compact CLI with versioned JSON. Keep details available on demand. Verify layouts, screenshots and interactions without opening desktop windows. No platform skills, editor plugins or model-specific adapters are required.
+Optimize for correct first edits by AI coding tools. Measure first-pass correctness, elapsed time, context size and rework. Default to .rv and accept .vue with the same grammar and diagnostics. Expose entry points, component contracts, themes, language limits and verification commands through a compact CLI with versioned JSON. Keep details available on demand. Verify layouts, screenshots and interactions without opening desktop windows. No platform skills, editor plugins or model-specific adapters are required.
 
 ## Native concepts and library boundaries
 

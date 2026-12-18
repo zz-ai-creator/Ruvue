@@ -80,10 +80,47 @@ fn defaults_and_explicit_selection_share_one_backend() {
     fs::remove_dir_all(dir).unwrap();
 }
 #[test]
+fn ts_components_can_import_all_three_extensions() {
+    let dir = fixture("suffixes");
+    fs::write(
+        dir.join("App.rv"),
+        r#"<script setup lang="ts">
+import First from './First.rv'
+import Second from './Second.vue'
+import Third from './Third.ruvue'
+const label = ref('Mixed')
+</script>
+<template><window><div><First :label="label"/><Second/><Third/></div></window></template>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("First.rv"),
+        r#"<script setup lang="ts">
+defineProps<{label: string}>()
+</script>
+<template><text>{{ label }}</text></template>"#,
+    )
+    .unwrap();
+    for file in ["Second.vue", "Third.ruvue"] {
+        fs::write(
+            dir.join(file),
+            format!("<template><text>{file}</text></template>"),
+        )
+        .unwrap();
+    }
+    for engine in ["quickjs", "v8"] {
+        let data = cli(&dir, &["check", "--engine", engine], true);
+        assert_eq!(data["engine"], engine);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn new_application_uses_default_commands() {
     let root = fixture("new");
     cli(&root, &["new", "sample"], true);
     let dir = root.join("sample");
+    assert!(dir.join("src/App.rv").is_file());
     let data = cli(&dir, &["context"], true);
     assert_eq!(data["backend"], "ruvis");
     assert_eq!(data["engine"], "quickjs");
@@ -121,7 +158,7 @@ fn desktop_renderer_selection_is_explicit() {
             "--renderer requires build or run"
         );
     }
-    fs::write(dir.join("App.ruvue"), "<template><window/></template>").unwrap();
+    fs::write(dir.join("App.rv"), "<template><window/></template>").unwrap();
     for command in ["build", "run"] {
         let result = cli(&dir, &[command, "--renderer", "auto"], false);
         assert_eq!(
@@ -153,7 +190,7 @@ fn package(root: &Path, name: &str, metadata: &str, body: &str) {
     fs::create_dir_all(dir.join("src")).unwrap();
     fs::write(dir.join("src/lib.rs"), "").unwrap();
     fs::write(dir.join("Cargo.toml"),format!("[package]\nname='{name}'\nversion='0.1.0'\nedition='2024'\n[package.metadata.ruvue]\n{metadata}\n")).unwrap();
-    fs::write(dir.join("src/App.ruvue"), body).unwrap();
+    fs::write(dir.join("src/App.rv"), body).unwrap();
 }
 
 #[test]
@@ -167,18 +204,18 @@ fn workspace_resolves_only_public_components_and_tracks_resources() {
     package(
         &root,
         "kit",
-        "entry='src/App.ruvue'\nexports='src/index.ts'",
+        "entry='src/App.rv'\nexports='src/index.ts'",
         "<template><window><text>Independent</text></window></template>",
     );
     let kit = root.join("kit/src");
     fs::write(
         kit.join("index.ts"),
-        "export { default as Card } from './Card.ruvue'",
+        "export { default as Card } from './Card.rv'",
     )
     .unwrap();
-    fs::write(kit.join("Card.ruvue"),"<script setup>\nimport Label from '@/Label.ruvue'\n</script><template><div><Label/></div></template>").unwrap();
+    fs::write(kit.join("Card.rv"),"<script setup>\nimport Label from '@/Label.rv'\n</script><template><div><Label/></div></template>").unwrap();
     fs::write(
-        kit.join("Label.ruvue"),
+        kit.join("Label.rv"),
         "<template><text>FromKit</text></template>",
     )
     .unwrap();
@@ -186,7 +223,7 @@ fn workspace_resolves_only_public_components_and_tracks_resources() {
     package(
         &root,
         "client",
-        "entry='src/App.ruvue'\n[package.metadata.ruvue.assets]\nroot='media'\n[dependencies]\nmy-kit={package='kit',path='../kit'}",
+        "entry='src/App.rv'\n[package.metadata.ruvue.assets]\nroot='media'\n[dependencies]\nmy-kit={package='kit',path='../kit'}",
         body,
     );
     let dir = root.join("client");
@@ -201,7 +238,7 @@ fn workspace_resolves_only_public_components_and_tracks_resources() {
     fs::write(dir.join("media/a.txt"), "two").unwrap();
     assert_ne!(assets, cli(&dir, &["inspect", "assets"], true));
     fs::write(
-        dir.join("src/App.ruvue"),
+        dir.join("src/App.rv"),
         body.replace("Card as", "Private as"),
     )
     .unwrap();
@@ -260,20 +297,20 @@ fn export_only_package_checks_nested_imports_and_rejects_bad_metadata() {
     let kit = root.join("kit");
     fs::write(
         kit.join("src/index.ts"),
-        "export { default as View } from './View.ruvue'",
+        "export { default as View } from './View.rv'",
     )
     .unwrap();
-    let file = kit.join("src/View.ruvue");
+    let file = kit.join("src/View.rv");
     fs::write(&file, "<template><text>Hello</text></template>").unwrap();
     assert_eq!(cli(&kit, &["check"], true)["library"], true);
     cli(&kit, &["run"], false);
     fs::write(
         &file,
-        "<script setup>import Child from './View.ruvue'</script><template><Child/></template>",
+        "<script setup>import Child from './View.rv'</script><template><Child/></template>",
     )
     .unwrap();
     assert!(cli(&kit, &["check"], false).to_string().contains("cycle"));
-    fs::write(kit.join("src/index.ts"), "export * from './View.ruvue'").unwrap();
+    fs::write(kit.join("src/index.ts"), "export * from './View.rv'").unwrap();
     cli(&kit, &["metadata"], false);
     let manifest = kit.join("Cargo.toml");
     let text = fs::read_to_string(&manifest).unwrap();
@@ -297,7 +334,7 @@ fn packaged_sources_are_consumable_without_the_original_project() {
     package(
         &root,
         "widgets",
-        "entry='src/App.ruvue'\nexports='src/index.ts'",
+        "entry='src/App.rv'\nexports='src/index.ts'",
         "<template><window><text>DemoOnly</text></window></template>",
     );
     let kit = root.join("widgets");
@@ -305,11 +342,11 @@ fn packaged_sources_are_consumable_without_the_original_project() {
     fs::write(kit.join("assets/logo.txt"), "example").unwrap();
     fs::write(
         kit.join("src/index.ts"),
-        "export { default as Notice } from './Notice.ruvue'",
+        "export { default as Notice } from './Notice.rv'",
     )
     .unwrap();
     fs::write(
-        kit.join("src/Notice.ruvue"),
+        kit.join("src/Notice.rv"),
         "<template><text>PackagedNotice</text></template>",
     )
     .unwrap();
@@ -328,7 +365,7 @@ fn packaged_sources_are_consumable_without_the_original_project() {
     package(
         &root,
         "reader",
-        "entry='src/App.ruvue'\n[dependencies]\nwidgets={path='../output/package/widgets-0.1.0'}",
+        "entry='src/App.rv'\n[dependencies]\nwidgets={path='../output/package/widgets-0.1.0'}",
         "<script setup>\nimport { Notice } from 'widgets'\n</script><template><window><Notice/></window></template>",
     );
     let result = cli(&root.join("reader"), &["emit"], true);
@@ -349,11 +386,11 @@ fn named_text_export_projects_text_and_preserves_primitive_scope() {
     );
     fs::write(
         root.join("kit/src/index.ts"),
-        "export { default as Text } from './Body.ruvue'",
+        "export { default as Text } from './Body.rv'",
     )
     .unwrap();
     fs::write(
-        root.join("kit/src/Body.ruvue"),
+        root.join("kit/src/Body.rv"),
         r#"<script setup lang="ts">
 const props=defineProps<{ tone?: string }>()
 </script><template><div><text>Local primitive</text><slot/></div></template>"#,
@@ -362,7 +399,7 @@ const props=defineProps<{ tone?: string }>()
     package(
         &root,
         "consumer",
-        "entry='src/App.ruvue'\n[dependencies]\nkit={path='../kit'}",
+        "entry='src/App.rv'\n[dependencies]\nkit={path='../kit'}",
         r#"<script setup>
 import { Text } from 'kit'
 const count = ref(0)
@@ -386,11 +423,11 @@ fn builtin_tags_are_case_sensitive() {
     package(
         &root,
         "app",
-        "entry='src/App.ruvue'",
+        "entry='src/App.rv'",
         "<template><Window/></template>",
     );
     let dir = root.join("app");
-    let app = dir.join("src/App.ruvue");
+    let app = dir.join("src/App.rv");
     assert!(
         cli(&dir, &["check"], false)
             .to_string()
@@ -407,11 +444,11 @@ fn builtin_tags_are_case_sensitive() {
             .contains("built-in <text>")
     );
     fs::write(
-        dir.join("src/Frame.ruvue"),
+        dir.join("src/Frame.rv"),
         "<template><div><slot/></div></template>",
     )
     .unwrap();
-    fs::write(&app,"<script setup>import Window from './Frame.ruvue'</script><template><window><Window><text>Hello</text></Window></window></template>").unwrap();
+    fs::write(&app,"<script setup>import Window from './Frame.rv'</script><template><window><Window><text>Hello</text></Window></window></template>").unwrap();
     cli(&dir, &["emit"], true);
     fs::remove_dir_all(root).unwrap();
 }
@@ -478,14 +515,14 @@ root="art""#,
     package(
         &root,
         "app",
-        r#"entry="src/App.ruvue"
+        r#"entry="src/App.rv"
 [package.metadata.ruvue.alias]
 ui="shared"
 [dependencies]
 tools={package="kit",path="../kit"}"#,
         r#"<script setup>
 import {Tile} from 'tools'
-import Local from 'ui/Local.ruvue'
+import Local from 'ui/Local.rv'
 import {label as describe} from 'tools/labels.ts'
 import start from '@/start.ts'
 import 'tools/theme.css'
@@ -502,7 +539,7 @@ function change(){caption.value=describe(3);icon.value='ui/local.svg'}
     fs::create_dir(&shared).unwrap();
     fs::copy(root.join("kit/art/mark.svg"), shared.join("local.svg")).unwrap();
     fs::write(
-        shared.join("Local.ruvue"),
+        shared.join("Local.rv"),
         r#"<template><img src="ui/local.svg" alt="Local" width="16px" height="16px"/></template>"#,
     )
     .unwrap();
@@ -528,7 +565,7 @@ fn resolver_preserves_owners_and_guards_public_exports() {
     let files = context["files"].as_array().unwrap();
     for name in [
         "Tile.vue",
-        "Local.ruvue",
+        "Local.rv",
         "labels.ts",
         "twice.js",
         "theme.css",
@@ -544,13 +581,13 @@ fn resolver_preserves_owners_and_guards_public_exports() {
             "{name}: {files:?}"
         );
     }
-    let path = app.join("src/App.ruvue");
+    let path = app.join("src/App.rv");
     let original = fs::read_to_string(&path).unwrap();
     for (from, to) in [
         ("tools/labels.ts", "tools/twice.js"),
         ("tools/mark.svg", "tools/art/mark.svg"),
         ("tools/theme.css", "tools/tokens.css"),
-        ("ui/Local.ruvue", "tools/Tile.vue"),
+        ("ui/Local.rv", "tools/Tile.vue"),
         ("ui/layout.css", "ui/../src/theme.css"),
         ("@/start.ts", "unknown/start.ts"),
     ] {
@@ -622,7 +659,7 @@ fn package_index_is_a_symbol_boundary() {
     for name in ["debugDump", "private.ts", "native.rs", "publicName"] {
         assert!(!result.to_string().contains(name))
     }
-    let entry = app.join("src/App.ruvue");
+    let entry = app.join("src/App.rv");
     let source = fs::read_to_string(&entry)
         .unwrap()
         .replace("{Tile}", "{Tile,format as convert}")
@@ -678,7 +715,7 @@ fn local_rust_module_handles_errors_and_cache_invalidation() {
     fs::write(&file, code).unwrap();
     fs::write(dir.join("main.ts"),"import {pair,seed} from './math.rs'; export function message(){try{pair(-1)}catch(e){return e.message+' '+pair(seed()).join('/')} return 'failed'}").unwrap();
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("App.rv"),
         r#"<script setup>
 import { message } from "./main.ts"
 const status=ref<string>(message())
@@ -761,7 +798,7 @@ pub fn window_ready(ctx:&Context)->bool{ctx.window().is_ok()}
 "#,
     )
     .unwrap();
-    fs::write(dir.join("App.ruvue"),r#"<script setup lang="ts">
+    fs::write(dir.join("App.rv"),r#"<script setup lang="ts">
 import { on } from "ruvue/bridge"
 import { create, read, add, fail, ping, window_ready, wrong } from "./adapter.rs"
 const status = ref("Ready")

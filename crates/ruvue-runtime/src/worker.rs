@@ -144,6 +144,10 @@ impl Trace {
     }
 }
 
+enum Message {
+    Events(Request),
+    Reproject(&'static crate::view::Plan, &'static [Kind]),
+}
 struct Request {
     events: Vec<Event>,
     trace: Option<Box<Trace>>,
@@ -191,6 +195,12 @@ impl Inputs {
 /// One behavior per root, created and dropped on its worker. Only projected
 /// values cross the boundary. Private state need not implement Send or Clone.
 pub trait Behavior {
+    fn reproject(&mut self, _plan: &'static crate::view::Plan) -> Result<Patch> {
+        Err(Error::Unsupported("This behavior cannot replace its view"))
+    }
+    fn edit(&mut self, _index: usize, _value: &Value) -> Result<()> {
+        Ok(())
+    }
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()>;
     fn settle(&mut self) -> Result<Patch>;
     fn unmount(&mut self) {}
@@ -283,6 +293,9 @@ impl Mirror {
             }
             if !event.inputs.is_empty() {
                 self.flush(s, trace.as_deref_mut())?;
+                for (i, _, v) in &event.inputs {
+                    s.edit(*i, v)?;
+                }
                 let mut values = self.values.borrow_mut();
                 for (i, revision, v) in event.inputs {
                     values[i] = v;
@@ -312,7 +325,7 @@ impl Mirror {
 
 /// UI-owned endpoint. Queue edits before the event that observed them.
 pub struct Worker {
-    tx: SyncSender<Request>,
+    tx: SyncSender<Message>,
     rx: Receiver<Response>,
     executing: Option<Arc<AtomicBool>>,
     profile: WorkerProfile,
@@ -382,6 +395,31 @@ impl Worker {
                         if cancelled.load(Ordering::Acquire) {
                             break;
                         }
+                        let batch = match batch {
+                            Message::Events(batch) => batch,
+                            Message::Reproject(plan, types) => {
+                                let result = (|| {
+                                    let patch = root.0.reproject(plan)?;
+                                    let mut next = Mirror {
+                                        types,
+                                        values: Rc::new(RefCell::new(vec![
+                                            Value::Undefined;
+                                            types.len()
+                                        ])),
+                                        revisions: vec![0; types.len()],
+                                        changed: vec![false; types.len()],
+                                    };
+                                    next.accept(patch, true)?;
+                                    let output = next.output()?;
+                                    mirror = next;
+                                    Ok((output, None))
+                                })();
+                                if !send(result) {
+                                    break;
+                                }
+                                continue;
+                            }
+                        };
                         let out = mirror.run(&mut root.0, batch, &cancelled)?;
                         if !send(Ok(out)) {
                             break;
@@ -481,6 +519,26 @@ impl Worker {
         });
         Ok(())
     }
+    /// Development only. Rebind between batches on the original component worker.
+    pub fn reproject(
+        &mut self,
+        plan: &'static crate::view::Plan,
+        types: &'static [Kind],
+    ) -> Result<Output> {
+        if self.busy || !self.events.is_empty() || !self.inputs.is_empty() {
+            return Err(Error::Busy);
+        }
+        self.tx
+            .try_send(Message::Reproject(plan, types))
+            .map_err(|_| Error::Closed)?;
+        let (values, _) = self.rx.recv_timeout(Duration::from_secs(2)).map_err(|_| {
+            self.cancel();
+            Error::Closed
+        })??;
+        self.types = types;
+        self.revisions = vec![0; types.len()];
+        Ok(values)
+    }
     pub fn submit(&mut self) -> Result<()> {
         if self.stop.load(Ordering::Acquire) {
             return Err(Error::Closed);
@@ -492,7 +550,7 @@ impl Worker {
                 .as_ref()
                 .map(|flag| Trace::new(&events, flag));
             self.tx
-                .try_send(Request { events, trace })
+                .try_send(Message::Events(Request { events, trace }))
                 .map_err(|_| Error::Closed)?;
             self.bytes = self.inputs.iter().map(|(_, _, v)| size(v) + 16).sum();
             self.busy = true;
@@ -561,10 +619,10 @@ impl Worker {
         if self.stop.swap(true, Ordering::AcqRel) {
             return;
         }
-        let _ = self.tx.try_send(Request {
+        let _ = self.tx.try_send(Message::Events(Request {
             events: Vec::new(),
             trace: None,
-        });
+        }));
         if let Some(stop) = self.interrupt.get() {
             stop()
         }

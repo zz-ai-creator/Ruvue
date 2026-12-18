@@ -21,11 +21,11 @@ ruvue ir|check|emit|prepare|build|run|preview|tree|render|test [FILE] [--json]
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run and Ruvis tree accept --release.
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE). Add --texture-d3d11 for shared textures.
 Use --network-images for HTTP/HTTPS images in build, run, preview, tree, render or test.
-Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke.
+Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke and native Rust --watch.
 Tree/render/test accept --width N --height N --scale N --theme light|dark|system --motion system|reduce|no-preference. Tree and render also accept --advance-ms N.
 render [--output preview.png] | test --scenario FILE.json
 RUVUE_DEV_HOST=auto|required|off selects the development host.
-Default entry: Cargo.toml [package.metadata.ruvue], App.ruvue or App.vue.";
+Default entry: Cargo.toml [package.metadata.ruvue], App.rv or App.vue.";
 fn main() -> ExitCode {
     let args = env::args().skip(1).collect::<Vec<_>>();
     if args.iter().any(|x| matches!(x.as_str(), "--help" | "-h")) {

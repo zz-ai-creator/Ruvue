@@ -52,5 +52,5 @@ function measure(box) {
 The [layout scenario](../crates/ruvue-backend-ruvis/tests/fixtures/layout-events/layout.json)
 checks initial delivery, unchanged geometry, resizing, visibility, component
 routing and remounting. Run it from its directory with
-`ruvue test App.ruvue --scenario layout.json --engine quickjs --scale 1 --json`.
+`ruvue test App.rv --scenario layout.json --engine quickjs --scale 1 --json`.
 Repeat with `--engine v8` and `--scale 2` to verify logical coordinates.

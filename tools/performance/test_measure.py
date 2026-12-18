@@ -36,18 +36,18 @@ class PerformanceTests(unittest.TestCase):
 
     def test_size_variants_preserve_the_original(self):
         with TemporaryDirectory() as directory:
-            entry = Path(directory) / "App.ruvue"
-            original = Path(__file__).with_name("App.ruvue").read_bytes()
+            entry = Path(directory) / "App.rv"
+            original = Path(__file__).with_name("App.rv").read_bytes()
             entry.write_bytes(original)
-            (entry.parent / "Row.ruvue").touch()
-            out = entry.parent / "variant" / "App.ruvue"
+            (entry.parent / "Row.rv").touch()
+            out = entry.parent / "variant" / "App.rv"
             for count in (1, 10, 100):
                 generate(entry, out, 1000, count)
                 source = out.read_text(encoding="utf8")
                 self.assertEqual(source.count('title: "Row '), 1000)
                 self.assertIn(f"index >= {count} ", source)
                 self.assertIn("label.endsWith('1000')", source)
-                self.assertIn("from '../Row.ruvue'", source)
+                self.assertIn("from '../Row.rv'", source)
             self.assertEqual(entry.read_bytes(), original)
 
 

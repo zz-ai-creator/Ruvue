@@ -1,0 +1,4 @@
+<script setup>
+import Frame from './Frame.rv'
+</script>
+<template><Frame><slot/></Frame></template>

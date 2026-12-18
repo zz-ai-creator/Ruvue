@@ -1,0 +1,17 @@
+<script setup lang="ts">
+import Entry from './parts/Entry.rv'
+import Action from './parts/Action.rv'
+const name = ref("")
+const result = ref("Ready")
+function saved(label: string, count: int) { result.value = label + " " + count }
+</script>
+<template>
+  <window width="400px" height="220px" class="page">
+    <Entry v-model="name" />
+    <Action aria-label="Save" label="Save" @pressed="saved" />
+    <text>{{ result }}</text>
+  </window>
+</template>
+<style scoped>
+.page { --accent: #124567; padding: 16px; gap: 12px; background: white; }
+</style>

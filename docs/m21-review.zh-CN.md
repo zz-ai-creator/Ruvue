@@ -1,5 +1,7 @@
 # M20–M21 架构复审
 
+本文记录 M21 验收时的范围。后续支持情况见[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)。
+
 [English](m21-review.md) · [用法与复跑](m21.zh-CN.md) · [路线图](rust-first.zh-CN.md)
 
 ## 结论
@@ -33,7 +35,7 @@ Windows x64，Ruvis `9556ea4`。以下为单次本机记录，构建、场景和
 首帧专项在临时 Cargo 工程用 `Instant` 记录进入 `main` 到首次呈现回调的时间。文案、CSS、函数体、契约变更的 Cargo 构建分别为 392 / 338 / 2458 / 2876 ms，对应首帧 97.4 / 88.9 / 90.9 / 90.6 ms。该探针单独编译，不计入正式程序哈希，未测进程创建到屏幕扫描输出。
 
 - 别名、结构体和外部模块各通过 `check`、8 步场景、`tree` 和 `render`。三张图 SHA-256 前缀均为 `69e256a16ab3716`。交互示例 19 步覆盖焦点、分支惰性、按键、动态 CSS 与重置。CLI 和普通 Cargo 窗口均由 Windows UI Automation 连续激活两次，同一窗口从 Count 0 更新到 Count 2 与 Double 4。
-- JS/TS 的 Counter、受控拒绝、列表和键盘路由在 QuickJS/V8 共 120 步，`steps/events/ok/diagnostics` 与 `96e3f34` 一致。原生模式报告 `Locked.ruvue → LockedField.ruvue`。外部脚本语法错误映射到 `counter.rs:2:8`，内联 `rustc E0425` 映射到变更模板后的 `Counter.ruvue:12:36`。
+- JS/TS 的 Counter、受控拒绝、列表和键盘路由在 QuickJS/V8 共 120 步，`steps/events/ok/diagnostics` 与 `96e3f34` 一致。原生模式报告 `Locked.rv → LockedField.rv`。外部脚本语法错误映射到 `counter.rs:2:8`，内联 `rustc E0425` 映射到变更模板后的 `Counter.rv:12:36`。
 
 最终工作区测试 136 项通过，另行执行的 CLI 真实宿主测试 31 项通过。格式检查和工作区严格 Clippy 通过。用法文档中的示例另跑 4 步通过。
 

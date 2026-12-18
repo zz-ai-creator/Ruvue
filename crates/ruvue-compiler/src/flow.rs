@@ -34,7 +34,10 @@ impl Flow {
                 "v-for expects item in items or (item, index) in items with a model",
             )
         };
-        let (lhs, rhs) = expr.split_once(" in ").ok_or_else(bad)?;
+        let (lhs, rhs) = expr
+            .split_once(" in ")
+            .or_else(|| expr.split_once(" of "))
+            .ok_or_else(bad)?;
         let source = rhs.trim();
         let lhs = lhs.trim();
         let (item, index) =

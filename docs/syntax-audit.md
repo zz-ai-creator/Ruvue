@@ -28,10 +28,10 @@ The tables preserve the pre-implementation findings. P0 through P2 are implement
 
 ## Keep native boundaries explicit
 
-Keep `.ruvue`, `window`, `text`, `switch` and boolean dialog models as native conventions. Keep `.value` in script. Document automatic availability of `ref`, `computed` and child `onUnmounted` as a Ruvue convention. Vue normally imports these APIs. Keep `ruvue/timers` explicit and test disposal on both JS engines. [Reactivity](https://vuejs.org/api/reactivity-core.html) · [Lifecycle](https://vuejs.org/api/composition-api-lifecycle.html)
+Keep `.rv`, `window`, `text`, `switch` and boolean dialog models as native conventions. Keep `.value` in script. Document automatic availability of `ref`, `computed` and child `onUnmounted` as a Ruvue convention. Vue normally imports these APIs. Keep `ruvue/timers` explicit and test disposal on both JS engines. [Reactivity](https://vuejs.org/api/reactivity-core.html) · [Lifecycle](https://vuejs.org/api/composition-api-lifecycle.html)
 
 ## Reproduce
 
-Run `ruvue check App.ruvue --backend ruvis --json` on one variant at a time. For the numeric case, import a child with `const count = defineModel<number>()` and bind it with `<Counter v-model="n"/>`. Change only the parent initializer. For CSS, attach the rule to a rendered div. Verify accepted changes with `tree`, `render` and scenario tests on QuickJS and V8. Update CLI capabilities, examples and diagnostics in the same change.
+Run `ruvue check App.rv --backend ruvis --json` on one variant at a time. For the numeric case, import a child with `const count = defineModel<number>()` and bind it with `<Counter v-model="n"/>`. Change only the parent initializer. For CSS, attach the rule to a rendered div. Verify accepted changes with `tree`, `render` and scenario tests on QuickJS and V8. Update CLI capabilities, examples and diagnostics in the same change.
 
 Implementation references include [setup parsing](../crates/ruvue-compiler/src/setup.rs), [component macros](../crates/ruvue-compiler/src/setup/macros.rs), [instance resolution](../crates/ruvue-backend-ruvis/src/emit/components.rs), [native bindings](../crates/ruvue-backend-ruvis/src/emit/live.rs) and [CSS lowering](../crates/ruvue-backend-ruvis/src/style.rs).

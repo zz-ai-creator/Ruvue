@@ -16,6 +16,7 @@ pub struct Options {
     pub entry: PathBuf,
     pub tag: Option<String>,
     pub release: bool,
+    pub watch: bool,
     pub json: bool,
     pub manifest: Option<PathBuf>,
     pub preview: Value,
@@ -87,6 +88,7 @@ impl Options {
                 "--release" if matches!(command.as_str(), "build" | "run" | "tree") => {
                     opts.release = true
                 }
+                "--watch" if matches!(command.as_str(), "run" | "preview") => opts.watch = true,
                 "--smoke" if matches!(command.as_str(), "preview" | "run") => {
                     opts.preview["smoke"] = true.into()
                 }
@@ -217,10 +219,17 @@ pub fn create_ruvis(dir: &Path, init: bool, git: Option<&str>) -> Result<Value> 
         }
         format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n")
     };
-    let entry = ["src/App.ruvue", "src/App.vue", "App.ruvue", "App.vue"]
-        .into_iter()
-        .find(|p| dir.join(p).is_file());
-    let app = entry.unwrap_or("src/App.ruvue").to_owned();
+    let entry = [
+        "src/App.rv",
+        "src/App.vue",
+        "src/App.ruvue",
+        "App.rv",
+        "App.vue",
+        "App.ruvue",
+    ]
+    .into_iter()
+    .find(|p| dir.join(p).is_file());
+    let app = entry.unwrap_or("src/App.rv").to_owned();
     text.push_str(&format!("\n[package.metadata.ruvue]\nentry = {app:?}\n"));
     if entry.is_none() && !dir.join("smoke.json").exists() {
         text.push_str("scenario = \"smoke.json\"\n")

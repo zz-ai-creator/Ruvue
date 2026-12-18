@@ -57,7 +57,7 @@ def compare(folder, native):
 
 
 def capture(browser, cli, name, scale):
-    source = css.SOURCE.with_name(name + ".ruvue")
+    source = css.SOURCE.with_name(name + ".rv")
     root = ET.fromstring("<root>" + source.read_text(encoding="utf8").replace("<style scoped>", "<style>") + "</root>")
     window = root.find("template/window")
     viewport = {k: int(window.attrib.pop(k).removesuffix("px")) for k in ("width", "height")}

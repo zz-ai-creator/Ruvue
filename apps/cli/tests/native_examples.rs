@@ -20,7 +20,7 @@ fn public_examples() {
         "registry/RegistryDemo",
         "settings/Settings",
     ] {
-        let file = root.join("examples").join(entry).with_extension("ruvue");
+        let file = root.join("examples").join(entry).with_extension("rv");
         for engine in ["quickjs", "v8"] {
             let result = Command::new(env!("CARGO_BIN_EXE_ruvue"))
                 .current_dir(root)

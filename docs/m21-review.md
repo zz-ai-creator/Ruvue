@@ -1,5 +1,7 @@
 # M20–M21 architecture review
 
+This document records the M21 milestone. For subsequent changes see [Native Rust views, components and live updates](native-views.md).
+
 [简体中文](m21-review.zh-CN.md) · [Usage and reproduction](m21.md) · [Roadmap](rust-first.md)
 
 ## Decision
@@ -33,7 +35,7 @@ Windows x64 with Ruvis `9556ea4`. Single samples taken during other regression w
 An instrumented temporary Cargo project measured `Instant` from `main` to the first presentation callback. Text, CSS, body and contract changes took 392 / 338 / 2458 / 2876 ms to build. First presentation took 97.4 / 88.9 / 90.9 / 90.6 ms respectively. The separate probe was excluded from production hashes and did not measure process creation or display scanout.
 
 - Alias, struct and external module variants passed `check`, eight scenario steps, `tree` and `render`. All three PNG hashes start with `69e256a16ab3716`. The 19-step interactive example covers focus, lazy branches, keyboard input, dynamic CSS and reset. Windows UI Automation invoked the CLI and Cargo desktop buttons twice, observing Count 0 then Count 2 and Double 4 on the same window for each build.
-- Counter, controlled rejection, list events and keyboard routing produced 120 matching steps across QuickJS and V8. The `steps/events/ok/diagnostics` fields matched `96e3f34`. Native rejection includes `Locked.ruvue → LockedField.ruvue`. The external parse error mapped to `counter.rs:2:8`. Inline `rustc E0425` mapped to `Counter.ruvue:12:36` after template changes.
+- Counter, controlled rejection, list events and keyboard routing produced 120 matching steps across QuickJS and V8. The `steps/events/ok/diagnostics` fields matched `96e3f34`. Native rejection includes `Locked.rv → LockedField.rv`. The external parse error mapped to `counter.rs:2:8`. Inline `rustc E0425` mapped to `Counter.rv:12:36` after template changes.
 
 The final workspace run passed 136 tests. Running the ignored CLI host suite separately passed 31 tests. Formatting and workspace Clippy with warnings denied passed. The example in the usage guide passed a four-step scenario.
 

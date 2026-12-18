@@ -1,19 +1,65 @@
 //! Rust scripts are ordinary modules. The catalog depends only on declarations.
 use super::*;
-use ruvue_view::{Expr, Projection, Type};
+use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot, Type};
+mod composition;
+pub use composition::load_children;
+pub(crate) use composition::value_type;
+use syn::Type as SynType;
+#[derive(Clone, Debug)]
+pub struct Action {
+    pub args: Vec<Type>,
+    pub code: String,
+    pub emits: bool,
+}
+#[derive(Clone, Debug)]
+pub struct Column {
+    pub children: Vec<Column>,
+    pub name: String,
+    pub ty: Type,
+}
+#[derive(Clone, Debug)]
+pub(crate) struct Loop {
+    pub offset: usize,
+    pub alias: String,
+    pub index: Option<String>,
+    pub fields: Vec<Column>,
+    pub slot: usize,
+    pub site: usize,
+}
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Scope {
+    pub site: usize,
+    pub rows: Vec<Loop>,
+    pub guard: Option<usize>,
+    pub payload: Option<Type>,
+}
+
 use std::path::PathBuf;
 use syn::{FnArg, Item, ReturnType, Signature};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Module {
     pub source: String,
     pub external: Option<PathBuf>,
     pub offset: usize,
     pub init: bool,
     pub reads: BTreeMap<String, (Type, String)>,
-    pub actions: BTreeMap<String, String>,
-    pub projections: Vec<(ValueType, Projection)>,
-    pub(crate) guard: Option<usize>,
+    pub actions: BTreeMap<String, Action>,
+    pub writes: BTreeSet<String>,
+    pub lists: BTreeMap<String, Vec<Column>>,
+    pub props: BTreeMap<String, Type>,
+    pub models: BTreeSet<String>,
+    pub emits: BTreeMap<String, (String, Vec<Type>)>,
+    pub init_props: bool,
+    pub has_state: bool,
+    pub imports: BTreeMap<String, String>,
+    pub modules: Vec<Module>,
+    pub module_ids: BTreeMap<String, usize>,
+    pub template: Option<UiNode>,
+    pub path: PathBuf,
+    pub plan: Plan,
+    pub(crate) scope: Scope,
+    pub(crate) supplied: BTreeMap<usize, BTreeSet<String>>,
 }
 fn scalar(t: &syn::Type) -> Option<Type> {
     match t {
@@ -98,25 +144,73 @@ impl Module {
             init: false,
             reads: BTreeMap::new(),
             actions: BTreeMap::new(),
-            projections: vec![],
-            guard: None,
+            ..Self::default()
         };
+        m.plan.sites.push(Site {
+            module: 0,
+            parent: 0,
+            identity: "root".into(),
+            props: vec![],
+            listeners: Default::default(),
+            models: Default::default(),
+            depth: 0,
+        });
+        let records: BTreeMap<_, _> = file
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Struct(s) if !conditional(&s.attrs) => Some((s.ident.to_string(), s)),
+                _ => None,
+            })
+            .collect();
         let mut found = false;
         for item in &file.items {
             match item {
+                Item::Use(u) if !conditional(&u.attrs) => m.import(&u.tree)?,
                 Item::Struct(s) if s.ident == "State" && !conditional(&s.attrs) => {
                     found = true;
+                    m.collect(s, "", "self.0", &records, 0)?;
+                }
+                Item::Struct(s)
+                    if (s.ident == "Props" || s.ident == "Models") && !conditional(&s.attrs) =>
+                {
+                    let model = s.ident == "Models";
                     for f in &s.fields {
-                        if let (Some(name), Some(ty)) = (&f.ident, scalar(&f.ty))
-                            && !conditional(&f.attrs)
-                        {
-                            m.read(name.to_string(), ty, format!("self.0.{name}"))?;
+                        let Some((id, ty)) = f.ident.as_ref().zip(owned(&f.ty)) else {
+                            return Err(err("Expected named scalar props and models"));
+                        };
+                        let key = id.to_string();
+                        m.props.insert(key.clone(), ty);
+                        if model {
+                            m.models.insert(key.clone());
+                            m.writes.insert(key.clone());
+                        }
+                        let owner = if model { "models" } else { "props" };
+                        m.read(key, ty, format!("self.1.{owner}.{id}"))?;
+                    }
+                }
+                Item::Enum(e) if e.ident == "Emit" => {
+                    for variant in &e.variants {
+                        if matches!(variant.fields, syn::Fields::Named(_)) {
+                            return Err(err("Use unit or tuple Emit variants"));
+                        }
+                        let args = variant
+                            .fields
+                            .iter()
+                            .map(|f| owned(&f.ty))
+                            .collect::<Option<Vec<_>>>()
+                            .ok_or_else(|| err("Expected scalar event parameters"))?;
+                        let name = variant.ident.to_string();
+                        let public = kebab(&name);
+                        if m.emits.insert(public, (name, args)).is_some() {
+                            return Err(err("Duplicate Emit name"));
                         }
                     }
                 }
                 Item::Type(t) if t.ident == "State" && !conditional(&t.attrs) => {
                     found = true;
-                    if let Some(ty) = scalar(&t.ty) {
+                    if let Some(ty) = owned(&t.ty) {
+                        m.writes.insert("state".into());
                         m.read("state".into(), ty, "self.0".into())?
                     }
                 }
@@ -136,7 +230,8 @@ impl Module {
                 _ => {}
             }
         }
-        if !found {
+        m.has_state = found;
+        if !found && m.props.is_empty() {
             return Err(err(
                 "Declare type State, struct State or enum State in the Rust module",
             ));
@@ -152,55 +247,295 @@ impl Module {
         }
         Ok(())
     }
+    fn collect(
+        &mut self,
+        s: &syn::ItemStruct,
+        prefix: &str,
+        base: &str,
+        records: &BTreeMap<String, &syn::ItemStruct>,
+        depth: usize,
+    ) -> Result<()> {
+        if depth > 12 {
+            return Err(Error::new(self.offset, "Excessive record nesting"));
+        }
+        for field in &s.fields {
+            if conditional(&field.attrs) {
+                continue;
+            }
+            let Some(name) = &field.ident else { continue };
+            let path = format!("{prefix}{name}");
+            let code = format!("{base}.{name}");
+            if let Some(ty) = owned(&field.ty) {
+                self.writes.insert(path.clone());
+                self.read(path, ty, code)?;
+            } else if let SynType::Path(t) = &field.ty {
+                if let Some(ident) = t.path.get_ident().map(ToString::to_string)
+                    && let Some(inner) = records.get(&ident)
+                {
+                    self.collect(inner, &format!("{path}."), &code, records, depth + 1)?;
+                } else {
+                    let fields = list_columns(&field.ty, records, &mut Vec::new());
+                    if !fields.is_empty() {
+                        self.lists.insert(path.clone(), fields);
+                        self.read(path, Type::Rows, code)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
     fn function(&mut self, s: &Signature, method: bool) -> Result<()> {
         let name = s.ident.to_string();
         if !method && name == "init" {
             self.init = true;
+            self.init_props = !s.inputs.is_empty();
             return Ok(());
         }
         if !s.generics.params.is_empty() || s.asyncness.is_some() || s.unsafety.is_some() {
             return Ok(());
         }
-        let mutable = match s.inputs.iter().collect::<Vec<_>>().as_slice() {
-            [FnArg::Receiver(r)] if method && r.reference.is_some() => r.mutability.is_some(),
-            [FnArg::Typed(p)] if !method => match &*p.ty {
-                syn::Type::Reference(r) if state(&r.elem) => r.mutability.is_some(),
+        let mut args = vec![];
+        let mut params = vec![];
+        let mut mutable = false;
+        for (i, param) in s.inputs.iter().enumerate() {
+            match param {
+                FnArg::Receiver(r) if method && r.reference.is_some() => {
+                    mutable = r.mutability.is_some()
+                }
+                FnArg::Typed(p) => {
+                    if let SynType::Reference(r) = &*p.ty {
+                        if !method && i == 0 && state(&r.elem) {
+                            mutable = r.mutability.is_some();
+                            params.push(if mutable {
+                                "&mut self.0".to_string()
+                            } else {
+                                "&self.0".into()
+                            });
+                            continue;
+                        }
+                        if r.mutability.is_none()
+                            && let SynType::Path(t) = &*r.elem
+                        {
+                            if t.path.is_ident("Props") {
+                                params.push("&self.1.props".into());
+                                continue;
+                            }
+                            if t.path.is_ident("Models") {
+                                params.push("&self.1.models".into());
+                                continue;
+                            }
+                        }
+                    }
+                    let Some(ty) = owned(&p.ty) else {
+                        return Ok(());
+                    };
+                    params.push(format!("arg{}", args.len()));
+                    args.push(ty)
+                }
                 _ => return Ok(()),
-            },
-            [] if !method && matches!(s.output, ReturnType::Default) => false,
-            _ => return Ok(()),
-        };
-        let call = if method {
-            format!("self.0.{name}()")
-        } else if s.inputs.is_empty() {
-            format!("{name}()")
-        } else if mutable {
-            format!("{name}(&mut self.0)")
-        } else {
-            format!("{name}(&self.0)")
-        };
-        match &s.output {
-            ReturnType::Type(_, ty) if !mutable && scalar(ty).is_some() => {
-                self.read(name, scalar(ty).unwrap(), call)?
             }
-            out if matches!(out, ReturnType::Default)
-                || matches!(out,ReturnType::Type(_,ty) if matches!(&**ty,syn::Type::Tuple(t) if t.elems.is_empty())) =>
-            {
-                let existing = self.actions.insert(name.clone(), call);
-                if existing.is_some() {
+        }
+        let prefix = if method { "self.0." } else { "super::" };
+        let code = format!("{prefix}{name}({})", params.join(","));
+        match &s.output {
+            ReturnType::Type(_, ty) if args.is_empty() && !mutable && scalar(ty).is_some() => {
+                self.read(name, scalar(ty).unwrap(), code)?;
+            }
+            out => {
+                let emits = matches!(out,ReturnType::Type(_,ty) if matches!(&**ty,SynType::Path(p) if p.path.is_ident("Emit")));
+                if !emits
+                    && !matches!(out, ReturnType::Default)
+                    && !matches!(out,ReturnType::Type(_,ty) if matches!(&**ty,SynType::Tuple(t) if t.elems.is_empty()))
+                {
+                    return Ok(());
+                }
+                if self
+                    .actions
+                    .insert(name.clone(), Action { args, code, emits })
+                    .is_some()
+                {
                     return Err(Error::new(
                         self.offset,
                         format!("Ambiguous Rust action {name}"),
                     ));
                 }
             }
-            _ => {}
         }
         Ok(())
     }
 }
-
+fn kebab(name: &str) -> String {
+    let mut out = String::new();
+    for ch in name.chars() {
+        if ch.is_uppercase() && !out.is_empty() {
+            out.push('-')
+        }
+        out.push(ch.to_ascii_lowercase());
+    }
+    out
+}
+// Walk declaration types only. Recursive record edges are opaque, just like
+// unsupported field types, so the binding catalog stays finite.
+fn list_columns(
+    ty: &SynType,
+    records: &BTreeMap<String, &syn::ItemStruct>,
+    stack: &mut Vec<String>,
+) -> Vec<Column> {
+    let SynType::Path(t) = ty else { return vec![] };
+    let Some(seg) = t.path.segments.last().filter(|s| s.ident == "Vec") else {
+        return vec![];
+    };
+    let syn::PathArguments::AngleBracketed(a) = &seg.arguments else {
+        return vec![];
+    };
+    let Some(syn::GenericArgument::Type(item)) = a.args.first() else {
+        return vec![];
+    };
+    fn column(
+        name: String,
+        t: &SynType,
+        records: &BTreeMap<String, &syn::ItemStruct>,
+        stack: &mut Vec<String>,
+    ) -> Option<Column> {
+        let children = list_columns(t, records, stack);
+        let ty = if children.is_empty() {
+            owned(t)?
+        } else {
+            Type::Rows
+        };
+        Some(Column { name, ty, children })
+    }
+    if let SynType::Path(p) = item
+        && let Some(id) = p.path.get_ident().map(ToString::to_string)
+        && let Some(st) = records.get(&id)
+    {
+        if stack.contains(&id) {
+            return vec![];
+        }
+        stack.push(id);
+        let fields = st
+            .fields
+            .iter()
+            .filter(|f| !conditional(&f.attrs))
+            .filter_map(|f| column(f.ident.as_ref()?.to_string(), &f.ty, records, stack))
+            .collect();
+        stack.pop();
+        fields
+    } else {
+        column(String::new(), item, records, stack)
+            .into_iter()
+            .collect()
+    }
+}
+fn owned(t: &SynType) -> Option<Type> {
+    match t {
+        SynType::Path(p) if !p.path.is_ident("str") => scalar(t),
+        _ => None,
+    }
+}
+fn path(e: &oxc_ast::ast::Expression<'_>) -> Option<String> {
+    use oxc_ast::ast::Expression as E;
+    match e {
+        E::Identifier(id) => Some(id.name.to_string()),
+        E::StaticMemberExpression(m) if !m.optional => {
+            Some(format!("{}.{}", path(&m.object)?, m.property.name))
+        }
+        _ => None,
+    }
+}
 impl Module {
+    pub fn declarations(&self) -> impl Iterator<Item = &Module> {
+        std::iter::once(self).chain(&self.modules)
+    }
+    pub(crate) fn current(&self) -> &Module {
+        let i = self.plan.sites[self.scope.site].module;
+        if i == 0 { self } else { &self.modules[i - 1] }
+    }
+    fn field(&self, name: &str, at: usize) -> Result<(usize, Type)> {
+        self.current()
+            .reads
+            .iter()
+            .enumerate()
+            .find_map(|(i, (n, (t, _)))| (n == name).then_some((i, *t)))
+            .ok_or_else(|| Error::new(at, format!("Unknown Rust view field or getter {name}")))
+    }
+    fn types(&self) -> Vec<Type> {
+        self.current().reads.values().map(|x| x.0).collect()
+    }
+    fn local_count(&self) -> usize {
+        self.scope
+            .rows
+            .last()
+            .map_or(0, |r| r.offset + r.fields.len() + 1)
+    }
+    fn local(&self, name: &str) -> Option<Expr> {
+        if name == "$event" {
+            return self
+                .scope
+                .payload
+                .map(|ty| Expr::Local(self.local_count(), ty));
+        }
+        for row in self
+            .scope
+            .rows
+            .iter()
+            .rev()
+            .filter(|r| r.site == self.scope.site)
+        {
+            if row.index.as_deref() == Some(name) {
+                return Some(Expr::Local(row.offset + row.fields.len(), Type::Int));
+            }
+            let (alias, key) = name.split_once('.').unwrap_or((name, ""));
+            if alias == row.alias {
+                return row.fields.iter().enumerate().find_map(|(i, c)| {
+                    (c.name == key).then_some(Expr::Local(row.offset + i, c.ty))
+                });
+            }
+        }
+        None
+    }
+    fn row_at(&self, index: usize) -> Option<&Loop> {
+        self.scope.rows.iter().rev().find(|row| row.offset <= index)
+    }
+    fn list(&self, name: &str) -> Option<(ListSource, &[Column])> {
+        if let Some(expr) = self.local(name) {
+            let Expr::Local(i, Type::Rows) = expr else {
+                return None;
+            };
+            let row = self.row_at(i)?;
+            let column = i - row.offset;
+            Some((
+                ListSource::Column {
+                    list: row.slot,
+                    column,
+                },
+                &row.fields.get(column)?.children,
+            ))
+        } else {
+            let name = unqualify(name);
+            Some((
+                ListSource::Field(self.field(name, 0).ok()?.0),
+                self.current().lists.get(name)?,
+            ))
+        }
+    }
+    fn columns(&self, source: &Expr) -> Option<&[Column]> {
+        match source {
+            Expr::Read(i) => self
+                .current()
+                .lists
+                .get(self.current().reads.keys().nth(*i)?)
+                .map(Vec::as_slice),
+            Expr::Local(i, Type::Rows) => {
+                let row = self.row_at(*i)?;
+                Some(&row.fields.get(*i - row.offset)?.children)
+            }
+            Expr::Index(list, _, column, Type::Rows) => {
+                Some(&self.columns(list)?.get(*column)?.children)
+            }
+            _ => None,
+        }
+    }
     pub(crate) fn expression(
         &self,
         e: &oxc_ast::ast::Expression<'_>,
@@ -221,13 +556,50 @@ impl Module {
             return Err(unsupported());
         }
         let sub = |x| self.expression(x, at, depth + 1).map(Box::new);
-        let read = |name: &str| {
-            self.reads
-                .keys()
-                .position(|k| k == name)
-                .map(Expr::Read)
-                .ok_or_else(|| Error::new(pos, format!("Unknown Rust view field or getter {name}")))
+        if let Some(key) = path(e) {
+            if let Some(slot) = key
+                .strip_prefix("$slots.")
+                .filter(|name| !name.contains('.'))
+            {
+                return Ok(Expr::Const(Scalar::Bool(
+                    self.supplied
+                        .get(&self.scope.site)
+                        .is_some_and(|names| names.contains(slot)),
+                )));
+            }
+            if let Some(local) = self.local(&key) {
+                return Ok(local);
+            }
+            let name = unqualify(&key);
+            if !name.ends_with(".length") || self.current().reads.contains_key(name) {
+                return self.field(name, pos).map(|(i, _)| Expr::Read(i));
+            }
+        }
+        if let E::StaticMemberExpression(m) = e
+            && !m.optional
+            && m.property.name == "length"
+            && let Ok(source) = sub(&m.object)
+        {
+            return Ok(Expr::Length(source));
+        }
+        let indexed = match e {
+            E::StaticMemberExpression(m) if !m.optional => match &m.object {
+                E::ComputedMemberExpression(x) => Some((x, m.property.name.as_str())),
+                _ => None,
+            },
+            E::ComputedMemberExpression(x) => Some((x, "")),
+            _ => None,
         };
+        if let Some((index, key)) = indexed {
+            let source = sub(&index.object)?;
+            let fields = self.columns(&source).ok_or_else(unsupported)?;
+            let (col, field) = fields
+                .iter()
+                .enumerate()
+                .find(|(_, c)| c.name == key)
+                .ok_or_else(unsupported)?;
+            return Ok(Expr::Index(source, sub(&index.expression)?, col, field.ty));
+        }
         let op = |key: &str| {
             Ok(match key {
                 "+" => Op::Add,
@@ -248,10 +620,6 @@ impl Module {
         };
         Ok(match e {
             E::ParenthesizedExpression(x) => *sub(&x.expression)?,
-            E::Identifier(i) => read(i.name.as_str())?,
-            E::StaticMemberExpression(m) if matches!(&m.object,E::Identifier(id) if id.name=="state") => {
-                read(m.property.name.as_str())?
-            }
             E::BooleanLiteral(x) => Expr::Const(Scalar::Bool(x.value)),
             E::NumericLiteral(x) if (x.value as i32) as f64 == x.value => {
                 Expr::Const(Scalar::Int(x.value as i32))
@@ -259,6 +627,24 @@ impl Module {
             E::StringLiteral(x) => Expr::Const(Scalar::String(
                 x.value.as_str().ok_or_else(unsupported)?.into(),
             )),
+            E::TemplateLiteral(t) => {
+                let mut parts = Vec::new();
+                for (i, chunk) in t.quasis.iter().enumerate() {
+                    let value = chunk
+                        .value
+                        .cooked
+                        .as_ref()
+                        .and_then(|s| s.as_str())
+                        .ok_or_else(unsupported)?;
+                    if !value.is_empty() {
+                        parts.push(Expr::Const(Scalar::String(value.to_owned())))
+                    }
+                    if let Some(part) = t.expressions.get(i) {
+                        parts.push(*sub(part)?)
+                    }
+                }
+                Expr::Text(parts)
+            }
             E::UnaryExpression(x) if x.operator.as_str() == "!" => Expr::Not(sub(&x.argument)?),
             E::UnaryExpression(x) if x.operator.as_str() == "-" => Expr::Binary(
                 Op::Sub,
@@ -284,38 +670,77 @@ impl Module {
         kind: ValueType,
         at: usize,
     ) -> Result<String> {
-        let fields = self.reads.values().map(|(ty, _)| *ty).collect::<Vec<_>>();
-        let ty = expr.ty(&fields).map_err(|e| Error::new(at, e))?;
-        match (&kind, ty) {
+        let ty = expr.ty(&self.types()).map_err(|e| Error::new(at, e))?;
+        let ty = match (&kind, ty) {
             (ValueType::String, Type::String)
             | (ValueType::Bool, Type::Bool)
-            | (ValueType::Int | ValueType::Float, Type::Int) => {}
-            (ValueType::String, _) => expr = Expr::Text(vec![expr]),
+            | (ValueType::Int | ValueType::Float, Type::Int) => ty,
+            (ValueType::String, Type::Int | Type::Bool) => {
+                expr = Expr::Text(vec![expr]);
+                Type::String
+            }
             _ => {
                 return Err(Error::new(
                     at,
                     format!("Expected {kind:?} but found {ty:?}"),
                 ));
             }
-        }
-        let slot = format!("rvView{}", self.projections.len());
-        self.projections.push((
-            kind.clone(),
-            Projection {
-                guard: self.guard,
+        };
+        Ok(self.push(
+            setup,
+            Slot {
+                site: self.scope.site,
+                guard: self.scope.guard,
                 expr,
+                ty,
+                write: None,
+                mount: None,
+                each: None,
             },
-        ));
+            kind,
+        ))
+    }
+    fn push(&mut self, setup: &mut Setup, slot: Slot, kind: ValueType) -> String {
+        if slot.each.is_none()
+            && let Some(row) = self.scope.rows.last()
+        {
+            let columns = &mut self.plan.slots[row.slot].each.as_mut().unwrap().columns;
+            let id = columns.len();
+            columns.push(slot);
+            return format!("{}.v{id}", row.alias);
+        }
+        let key = format!("rvView{}", self.plan.slots.len());
         setup.interface.properties.insert(
-            slot.clone(),
+            key.clone(),
             Property {
                 ty: kind,
-                access: Access::Computed,
+                access: if slot.write.is_some() {
+                    Access::Private
+                } else {
+                    Access::Computed
+                },
                 required: false,
             },
         );
-        Ok(slot)
+        self.plan.slots.push(slot);
+        key
     }
+    pub(crate) fn cursor(&self) -> usize {
+        self.scope.rows.last().map_or(self.plan.slots.len(), |row| {
+            self.plan.slots[row.slot]
+                .each
+                .as_ref()
+                .unwrap()
+                .columns
+                .len()
+        })
+    }
+}
+fn unqualify(key: &str) -> &str {
+    key.strip_prefix("state.")
+        .or_else(|| key.strip_prefix("props."))
+        .or_else(|| key.strip_prefix("models."))
+        .unwrap_or(key)
 }
 
 // Vue-style conditional siblings share a chain. Keep tests short-circuited
@@ -377,15 +802,35 @@ impl Module {
             .and_then(|s| s.to_str())
             .filter(|s| syn::parse_str::<syn::Ident>(s).is_ok())
             .unwrap_or("Root");
-        format!("#[allow(non_camel_case_types)] pub mod views {{ pub struct {name}; }}\n")
+        let mut names = self.module_ids.keys().cloned().collect::<BTreeSet<_>>();
+        names.insert(name.into());
+        format!(
+            "#[allow(non_camel_case_types)] pub mod views {{ {} }}\n",
+            names
+                .iter()
+                .map(|n| format!("pub struct {n};"))
+                .collect::<String>()
+        )
     }
     pub fn catalog(&self) -> String {
-        let fields = self
-            .reads
-            .iter()
-            .map(|(name, (ty, _))| format!("{name}:{ty:?}"))
-            .collect::<Vec<_>>();
-        let actions = self.actions.keys().collect::<Vec<_>>();
-        format!("{fields:?}/{actions:?}")
+        self.declarations()
+            .map(|m| {
+                let fields = m
+                    .reads
+                    .iter()
+                    .map(|(k, (ty, _))| (k, ty))
+                    .collect::<Vec<_>>();
+                let actions = m
+                    .actions
+                    .iter()
+                    .map(|(k, a)| (k, &a.args))
+                    .collect::<Vec<_>>();
+                format!(
+                    "{fields:?}/{actions:?}/{:?}/{:?}/{:?}/{:?}",
+                    m.lists, m.writes, m.props, m.emits
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(";")
     }
 }

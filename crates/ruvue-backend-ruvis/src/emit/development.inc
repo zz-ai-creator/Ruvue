@@ -1,5 +1,5 @@
-// A process accepts exactly one document. Borrowed strings and tables live
-// for the life of that process, including outstanding script and image jobs.
+// Borrowed tables live for the process lifetime. The dev watcher limits
+// retained revisions and total input bytes, including outstanding image jobs.
 type Wire = serde_json::Value;
 type Data = &'static Wire;
 fn read_wire<T: serde::Deserialize<'static>>(v: Data) -> T {
@@ -34,10 +34,7 @@ struct Document {
     #[cfg(feature = "script")]
     handlers: HashMap<&'static str, String>,
 }
-static DOCUMENT: std::sync::OnceLock<Document> = std::sync::OnceLock::new();
-fn document() -> &'static Document {
-    DOCUMENT.get().unwrap()
-}
+// @document_store
 #[cfg(feature = "script")]
 fn handler(name: &str) -> &'static str {
     &document().handlers[name]
@@ -46,6 +43,11 @@ fn install() -> Result<(), String> {
     use std::io::Read;
     let value: Wire = serde_json::from_reader(/* @document_reader */)
         .map_err(|e| format!("Development IR: {e}"))?;
+    let doc=decode_document(value)?;
+    store_document(doc)
+        .map_err(|_| "Document already loaded".to_string())
+}
+fn decode_document(value:Wire)->Result<Document,String>{
     let data: Data = Box::leak(Box::new(value));
     if data["version"] != HOST.0
         || data["contract"] != ui::CONTRACT_VERSION
@@ -114,9 +116,7 @@ fn install() -> Result<(), String> {
         handlers,
     };
     // @validate_plan
-    DOCUMENT
-        .set(doc)
-        .map_err(|_| "Document already loaded".to_string())
+    Ok(doc)
 }
 fn main() {
     if let Err(e) = install() {
@@ -309,6 +309,7 @@ fn template(node: Data) -> Template {
         button_action: read_wire(&b["button_action"]),
         resize: table(data.iter().copied().map(|v| read_wire(&v["resize"]))),
         popup: read_wire(&b["popup"]),
+        fragments: table(items(&b["fragments"]).map(read_wire)),
         list: read_wire(&b["list"]),
         key: read_wire(&b["key"]),
         condition: read_wire(&b["condition"]),

@@ -1,9 +1,0 @@
-<script setup>
-import Greeting from "@/Greeting.ruvue"
-</script>
-
-<template>
-  <window title="Kit" width="320px" height="180px">
-    <Greeting />
-  </window>
-</template>

@@ -4,12 +4,12 @@ use std::path::Path;
 
 #[test]
 fn array_models_and_typed_tuple_events_preserve_item_types() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/array-model/App.ruvue");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/array-model/App.rv");
     let program = compile_program(&path).unwrap();
     let picker = program
         .contracts
         .iter()
-        .find(|(file, _)| file.ends_with("Picker.ruvue"))
+        .find(|(file, _)| file.ends_with("Picker.rv"))
         .unwrap()
         .1;
     let strings = ValueType::List(Box::new(ValueType::String));

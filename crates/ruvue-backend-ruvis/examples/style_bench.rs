@@ -57,7 +57,7 @@ fn edits() {
     let source = dir.join("presets.css");
     let original = fs::read_to_string(&source).unwrap();
     let compile = || {
-        let doc = ruvue_backend_ruvis::compile_development(&dir.join("App.ruvue"), false, None)
+        let doc = ruvue_backend_ruvis::compile_development(&dir.join("App.rv"), false, None)
             .unwrap()
             .development_ir("quickjs", "software", "embed")
             .unwrap();

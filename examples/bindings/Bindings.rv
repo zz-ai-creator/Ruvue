@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import Snapshot from './Snapshot.rv'
+const title = ref('Ruvue')
+const level = ref(40.0)
+const copies = ref(2)
+function reset() {
+  title.value = 'Ruvue'
+  level.value = 40.0
+  copies.value = 2
+}
+function raise() { level.value = Math.min(100, level.value + 10) }
+function add() { copies.value++ }
+</script>
+<template>
+  <window title="Preview settings" width="520px" height="370px" class="app">
+    <div class="page">
+      <text class="title">Preview settings</text>
+      <text>Edit either name field</text>
+      <input class="field" aria-label="Name" v-model="title"/>
+      <input class="field" aria-label="Mirror" v-model="title"/>
+      <Snapshot :title="title" :level="level" :copies="copies"/>
+      <div class="row">
+        <div class="action" aria-label="Raise level" @click="raise"><text>Raise level</text></div>
+        <div class="action" aria-label="Add copy" @click="add"><text>Add copy</text></div>
+        <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
+      </div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { display: flex; gap: 12px; align-items: center; }
+.action { display: flex; background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
+</style>

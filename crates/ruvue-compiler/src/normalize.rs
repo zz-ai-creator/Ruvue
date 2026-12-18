@@ -117,19 +117,42 @@ pub fn expand(src: &str) -> Expanded {
                 quote = Some(c)
             } else if tag
                 && bytes[i - 1].is_ascii_whitespace()
-                && (c.is_ascii_alphabetic() || c == b'#')
+                && (c.is_ascii_alphabetic() || matches!(c, b'#' | b':'))
             {
                 let end = i + bytes[i..]
                     .iter()
                     .take_while(|b| !b.is_ascii_whitespace() && !matches!(b, b'=' | b'/' | b'>'))
                     .count();
                 let key = &src[i..end];
-                if !src[end..].trim_start().starts_with('=')
-                    && (!key.starts_with("v-") || key.starts_with("v-slot:") || key == "v-else")
-                {
-                    result.xml.push_str(&src[start..end]);
-                    result.insert("=\"\"");
-                    start = end;
+                if !src[end..].trim_start().starts_with('=') {
+                    if let Some(binding) = key
+                        .strip_prefix(':')
+                        .or_else(|| key.strip_prefix("v-bind:"))
+                        && !binding.is_empty()
+                        && binding
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+                    {
+                        let mut name = String::new();
+                        for part in binding.split('-') {
+                            if name.is_empty() {
+                                name.push_str(part)
+                            } else if let Some((first, rest)) = part.split_at_checked(1) {
+                                name.push_str(&first.to_ascii_uppercase());
+                                name.push_str(rest);
+                            }
+                        }
+                        result.xml.push_str(&src[start..end]);
+                        result.insert(&format!("=\"{name}\""));
+                        start = end;
+                    } else if !key.starts_with("v-") && !key.starts_with(':')
+                        || key.starts_with("v-slot:")
+                        || key == "v-else"
+                    {
+                        result.xml.push_str(&src[start..end]);
+                        result.insert("=\"\"");
+                        start = end;
+                    }
                 }
                 i = end;
                 continue;

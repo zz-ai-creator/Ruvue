@@ -71,17 +71,17 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
             .iter()
             .any(|attr| attr == "type")
     );
-    fs::write(dir.join("App.ruvue"), APP).unwrap();
+    fs::write(dir.join("App.rv"), APP).unwrap();
     assert_eq!(
-        &cli(&["context", "App.ruvue"])["capabilities"]["elementContracts"],
+        &cli(&["context", "App.rv"])["capabilities"]["elementContracts"],
         contracts
     );
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("App.rv"),
         APP.replace("<textarea ", r#"<textarea type="text" "#),
     )
     .unwrap();
-    let failed = invoke(&dir, &["context", "App.ruvue"], "auto", false);
+    let failed = invoke(&dir, &["context", "App.rv"], "auto", false);
     assert_eq!(&failed["capabilities"]["elementContracts"], contracts);
     assert!(failed["diagnostics"][0]["line"].as_u64().is_some());
     fs::remove_dir_all(dir).unwrap();
@@ -92,7 +92,7 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
 fn tree_and_automation_preserve_editor_and_button_types() {
     let dir = std::env::temp_dir().join(format!("ruvue-tag-scenarios-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("App.ruvue"), APP).unwrap();
+    fs::write(dir.join("App.rv"), APP).unwrap();
     fs::write(dir.join("test.json"),r#"[
         {"inspect":"Title"},{"inspect":"Notes"},{"inspect":"Save"},
         {"assertSemantics":{"label":"Title","role":"TextInput","multiline":false}},
@@ -103,10 +103,10 @@ fn tree_and_automation_preserve_editor_and_button_types() {
         {"focus":"Save"},{"key":"Enter"},{"assertVisible":"1"},{"key":"Space"},{"assertVisible":"2"}
     ]"#).unwrap();
     for host in ["required", "off"] {
-        let tree = invoke(&dir, &["tree", "App.ruvue"], host, true);
+        let tree = invoke(&dir, &["tree", "App.rv"], host, true);
         let steps = invoke(
             &dir,
-            &["test", "App.ruvue", "--scenario", "test.json"],
+            &["test", "App.rv", "--scenario", "test.json"],
             host,
             true,
         );
@@ -138,8 +138,8 @@ fn block_diagnostics_and_unsupported_markup() {
     let dir = std::env::temp_dir().join(format!("ruvue-tag-check-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let check = |template: &str, css: &str, ok| {
-        fs::write(dir.join("App.ruvue"), format!("<template><window>{template}</window></template>\n<style scoped>\n.row {{ {css} }}\n</style>")).unwrap();
-        invoke(&dir, &["check", "App.ruvue"], "auto", ok)
+        fs::write(dir.join("App.rv"), format!("<template><window>{template}</window></template>\n<style scoped>\n.row {{ {css} }}\n</style>")).unwrap();
+        invoke(&dir, &["check", "App.rv"], "auto", ok)
     };
     let block = r#"<div class="row">First</div>"#;
     let d = check(block, "flex-direction: column;", true);
@@ -180,7 +180,7 @@ fn block_diagnostics_and_unsupported_markup() {
 fn rich_text_updates_across_sections_and_links() {
     let dir = std::env::temp_dir().join(format!("ruvue-inline-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("App.ruvue"), r##"<script setup>
+    fs::write(dir.join("App.rv"), r##"<script setup>
 const title = ref("World")
 function update() { title.value = "Hello" }
 </script>
@@ -211,13 +211,13 @@ function update() { title.value = "Hello" }
     )
     .unwrap();
     for host in ["required", "off"] {
-        let tree = invoke(&dir, &["tree", "App.ruvue"], host, true);
+        let tree = invoke(&dir, &["tree", "App.rv"], host, true);
         let elements = tree["elements"].as_array().unwrap();
         let link = elements.iter().find(|n| n["type"] == "a").unwrap();
         assert_eq!(link["href"], "#section");
         let steps = invoke(
             &dir,
-            &["test", "App.ruvue", "--scenario", "test.json"],
+            &["test", "App.rv", "--scenario", "test.json"],
             host,
             true,
         );
@@ -232,7 +232,7 @@ fn implicit_choice_models_commit_changes_once() {
     let dir = std::env::temp_dir().join(format!("ruvue-choices-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("App.rv"),
         r#"<script setup>
 const status = ref(2)
 const updates = ref(0)
@@ -266,13 +266,13 @@ function changed() { updates.value++ }
     )
     .unwrap();
     for host in ["required", "off"] {
-        let tree = invoke(&dir, &["tree", "App.ruvue"], host, true);
+        let tree = invoke(&dir, &["tree", "App.rv"], host, true);
         let elements = tree["elements"].as_array().unwrap();
         let progress = elements.iter().find(|n| n["type"] == "progress").unwrap();
         assert_eq!(progress["valueNow"], 1.0);
         let result = invoke(
             &dir,
-            &["test", "App.ruvue", "--scenario", "test.json"],
+            &["test", "App.rv", "--scenario", "test.json"],
             host,
             true,
         );
@@ -294,7 +294,7 @@ fn required_form_and_masked_value() {
     let dir = std::env::temp_dir().join(format!("ruvue-secret-form-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("App.rv"),
         r#"<script setup>
 const sent = ref(0)
 function send() { sent.value++ }
@@ -322,11 +322,11 @@ function send() { sent.value++ }
     )
     .unwrap();
     for host in ["required", "off"] {
-        let tree = invoke(&dir, &["tree", "App.ruvue"], host, true);
+        let tree = invoke(&dir, &["tree", "App.rv"], host, true);
         assert!(!tree.to_string().contains("sample-secret"));
         let result = invoke(
             &dir,
-            &["test", "App.ruvue", "--scenario", "test.json"],
+            &["test", "App.rv", "--scenario", "test.json"],
             host,
             true,
         );
@@ -341,7 +341,7 @@ fn css_file_edits_reuse_the_host_and_restore_local_styles() {
     let dir = std::env::temp_dir().join(format!("ruvue-cascade-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("App.rv"),
         r#"<script setup>
 const className=ref('small')
 const layout=ref('width: 108px')
@@ -373,7 +373,7 @@ function toggle(){className.value='large';layout.value=''}
         fs::write(dir.join("test.json"), steps.to_string()).unwrap();
         let report = invoke(
             &dir,
-            &["test", "App.ruvue", "--scenario", "test.json"],
+            &["test", "App.rv", "--scenario", "test.json"],
             host,
             true,
         );
@@ -393,7 +393,7 @@ fn caller_inline_priority_over_live_component_defaults() {
     let dir = std::env::temp_dir().join(format!("ruvue-bound-root-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     fs::write(
-        dir.join("Item.ruvue"),
+        dir.join("Item.rv"),
         r#"<script setup>
 const width=ref('80px')
 </script>
@@ -401,9 +401,9 @@ const width=ref('80px')
     )
     .unwrap();
     fs::write(
-        dir.join("App.ruvue"),
+        dir.join("App.rv"),
         r#"<script setup>
-import Item from './Item.ruvue'
+import Item from './Item.rv'
 const big=ref(false)
 function flip(){big.value=!big.value}
 </script>
@@ -424,7 +424,7 @@ function flip(){big.value=!big.value}
     for host in ["required", "off"] {
         invoke(
             &dir,
-            &["test", "App.ruvue", "--scenario", "test.json"],
+            &["test", "App.rv", "--scenario", "test.json"],
             host,
             true,
         );

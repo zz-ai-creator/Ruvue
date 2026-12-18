@@ -67,7 +67,7 @@ def check(browser, out, cli, engine, theme, scale):
     scenario.write_text(json.dumps(steps), encoding="utf8")
 
     def invoke(cmd, *args):
-        proc = subprocess.run([cli,cmd,SOURCE/"App.ruvue","--engine",engine,
+        proc = subprocess.run([cli,cmd,SOURCE/"App.rv","--engine",engine,
                                "--scale",str(scale),"--theme",theme,"--json",*args],
                               capture_output=True,encoding="utf8",timeout=300)
         (directory / (cmd + ".json")).write_text(proc.stdout,encoding="utf8")

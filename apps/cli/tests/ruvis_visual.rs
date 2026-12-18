@@ -32,7 +32,7 @@ fn native_image_comparison_preserves_baselines_and_reports_thresholds() {
             .env("RUVUE_CACHE_DIR", root.join("target/ruvue"))
             .args([
                 "test",
-                "Hello.ruvue",
+                "Hello.rv",
                 "--backend",
                 "ruvis",
                 "--json",

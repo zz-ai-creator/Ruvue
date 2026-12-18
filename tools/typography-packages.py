@@ -22,7 +22,7 @@ def run(*args, cwd=lib, **env):
     return p.stdout
 
 
-shutil.copytree(fixture, lib / "src", ignore=shutil.ignore_patterns("App.ruvue", "One.ruvue", "*.json"))
+shutil.copytree(fixture, lib / "src", ignore=shutil.ignore_patterns("App.rv", "One.rv", "*.json"))
 (lib / "src/lib.rs").write_text("")
 (lib / "Cargo.toml").write_text("""[workspace]
 [package]
@@ -45,7 +45,7 @@ for mode, dep in (("path", f'path="{lib.as_posix()}"'),
     app = work / mode
     (app / "src").mkdir(parents=True)
     (app / "src/lib.rs").write_text("")
-    source = (fixture / "App.ruvue").read_text()
+    source = (fixture / "App.rv").read_text()
     names = re.findall(r"import (\w+) from", source)
     source = re.sub(r"import .*?\n", "", source)
     source = source.replace("<script setup>", "<script setup>\nimport { " + ", ".join(names) + " } from 'kit'")
@@ -58,7 +58,7 @@ for mode, dep in (("path", f'path="{lib.as_posix()}"'),
     checks.insert(3, {"assertStyle":{"label":"Preview Caption2","width":400}})
     checks.append({"assertStyle":{"label":"Preview Caption2","width":320}})
     (app / "test.json").write_text(json.dumps(checks))
-    (app / "src/App.ruvue").write_text(source.replace("./overrides.css", "kit/overrides.css"))
+    (app / "src/App.rv").write_text(source.replace("./overrides.css", "kit/overrides.css"))
     (app / "Cargo.toml").write_text(f"""[workspace]
 [package]
 name="gallery"
@@ -67,7 +67,7 @@ edition="2024"
 [dependencies]
 kit={{package="type-kit",{dep}}}
 [package.metadata.ruvue]
-entry="src/App.ruvue"
+entry="src/App.rv"
 """)
     run("cargo", "metadata", "--format-version", "1", cwd=app, CARGO_NET_OFFLINE="false")
     for host in ("required", "off"):

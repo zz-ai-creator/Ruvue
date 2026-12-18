@@ -2,11 +2,11 @@
 
 [English](automation.md) · 简体中文 · [命令行](cli.zh-CN.md)
 
-在仓库根目录运行，Ruvis 开发版需提供按键路由、可访问值、焦点环、编辑器字体、布局内边距、悬停目标与锚定弹层接口。将 quickjs 换成 v8 可验证另一引擎。[示例](../crates/ruvue-backend-ruvis/examples/Automation.ruvue) 在同一个预览进程内执行输入、组件事件跟踪和断言。
+在仓库根目录运行，Ruvis 开发版需提供按键路由、可访问值、焦点环、编辑器字体、布局内边距、悬停目标与锚定弹层接口。将 quickjs 换成 v8 可验证另一引擎。[示例](../crates/ruvue-backend-ruvis/examples/Automation.rv) 在同一个预览进程内执行输入、组件事件跟踪和断言。
 
 ```sh
 ruvue capabilities --backend ruvis --json
-ruvue test crates/ruvue-backend-ruvis/examples/Automation.ruvue --backend ruvis --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/automation.json --json
+ruvue test crates/ruvue-backend-ruvis/examples/Automation.rv --backend ruvis --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/automation.json --json
 ```
 
 ```json

@@ -1,0 +1,55 @@
+<template>
+  <window title="test" width="420px" height="560px">
+    <div class="stack">
+      <input type="checkbox" aria-label="Check" v-model="flag" @change="change" />
+      <switch aria-label="Enable" v-model="flag"/>
+      <text>Check {{flag}} {{ changes }}</text>
+      <textarea aria-label="Notes" v-model="notes"/>
+      <text>Notes {{notes}}</text>
+      <input aria-label="Controlled" :value="label" @input="edit($event)" />
+      <text>Edited {{label}}</text>
+      <button @click="reverse">Reverse</button>
+      <Counter v-for="name in names" :key="name" :label="name" @notify="update(name,$event)"/>
+      <text>Parent {{ notice }}</text>
+      <Counter label="Other" v-if="flag"/>
+      <input type="radio" aria-label="Red" value="red" v-model="color"/>
+      <input type="radio" aria-label="Blue" value="blue" v-model="color"/>
+      <text>Color {{ color }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Counter;
+#[derive(Default)]
+struct State {
+    flag: bool,
+    color: String,
+    changes: i32,
+    notes: String,
+    label: String,
+    names: Vec<String>,
+    notice: String,
+}
+fn init() -> State {
+    State {
+        names: vec!["One".into(), "Two".into()],
+        ..Default::default()
+    }
+}
+impl State {
+    fn change(&mut self, flag: bool) {
+        assert_eq!(self.flag, flag);
+        self.changes += 1;
+    }
+    fn edit(&mut self, label: String) {
+        self.label = label.to_uppercase();
+    }
+    fn reverse(&mut self) {
+        self.names.reverse();
+    }
+    fn update(&mut self, name: String, n: i32) {
+        self.notice = format!("{name} {n}");
+    }
+}
+</script>
+<style scoped>.stack{display:flex;flex-direction:column;gap:6px;padding:8px;}textarea{height:60px;}input{height:30px;}switch{height:26px;}</style>

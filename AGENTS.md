@@ -1,6 +1,6 @@
 # Ruvue guide for coding agents
 
-Build the UI in `.ruvue` with CSS Lite. Preserve the project’s script language. For `<script lang="rust">` follow [M21](docs/m21.md) and the `rustView` subset of `ruvue capabilities --json`. Use named Rust actions and getters. Keep the view document separate from compiled behavior. Run `ruvue prepare` before Cargo for projects using `ruvue::prepared!()`. JS and erasable TypeScript run on a worker in QuickJS or V8 and can use a native adapter. Cargo owns dependencies, package identities and linking.
+Build the UI in `.rv` with CSS Lite. Preserve the project’s script language. For `<script lang="rust">` follow [Native Rust views](docs/native-views.md) and the `rustView` subset of `ruvue capabilities --json`. Use named Rust actions and getters. Keep the view document separate from compiled behavior. Run `ruvue prepare` before Cargo for projects using `ruvue::prepared!()`. JS and erasable TypeScript run on a worker in QuickJS or V8 and can use a native adapter. Cargo owns dependencies, package identities and linking.
 
 ## Start with the current project
 
@@ -13,7 +13,7 @@ Build the UI in `.ruvue` with CSS Lite. Preserve the project’s script language
 | Supported tags, directives, CSS and scenario operations | `ruvue capabilities --json` |
 | Built-in element contract | `ruvue inspect button --json` |
 | Project graph and actual entry | `ruvue metadata --json` |
-| Source files and component contracts | `ruvue context src/App.ruvue --json` |
+| Source files and component contracts | `ruvue context src/App.rv --json` |
 | Public library API, substituting its Cargo alias | `ruvue exports kit --json` |
 | Props, slots and events of one library component | `ruvue inspect kit::Card --json` |
 | Native calling convention and limits | `ruvue exports ruvue/bridge --json` |
@@ -21,20 +21,21 @@ Build the UI in `.ruvue` with CSS Lite. Preserve the project’s script language
 
 In this repository build the CLI with `cargo build --locked -p ruvue-cli`. Use `target/debug/ruvue` (Windows `ruvue.exe`) if PATH points to another version. CLI host builds use `--ruvis-path`, manifest `ruvis-path`, `RUVIS_PATH` or a sibling Ruvis checkout. Cargo desktop builds use the Cargo dependency graph. For a new app run `ruvue new desk` and enter the generated directory. Use `--git URL` for a portable Git source. Keep the generated main.rs and build.rs hooks.
 
-## Minimal working application
+## Minimal Rust application
 
 ```vue
-<script setup lang="ts">
-const count = ref(0)
-function increment() {
-    count.value++
+<script lang="rust">
+type State = i32;
+
+fn increment(n: &mut State) {
+    *n = n.saturating_add(1);
 }
 </script>
 
 <template>
     <window title="Counter" width="320px" height="180px">
         <div class="stack">
-            <text>Count {{ count }}</text>
+            <text>Count {{ state }}</text>
             <button @click="increment">Increment</button>
         </div>
     </window>
@@ -45,7 +46,7 @@ function increment() {
 </style>
 ```
 
-Save as `src/App.ruvue`. For this example use the following `smoke.json` in the project root.
+Save as `App.rv`. Run `ruvue test App.rv --engine native --scenario smoke.json --json` with the following `smoke.json` in the same directory.
 
 ```json
 [{"assertVisible":"Count 0"},{"click":"Increment"},{"assertVisible":"Count 1"}]
@@ -53,19 +54,19 @@ Save as `src/App.ruvue`. For this example use the following `smoke.json` in the 
 
 ## Authoring rules
 
-- Prefer `.ruvue`. A `.vue` file uses the same supported subset. Keep one template. Use a window at the app root and a reusable element at a component root. Built-ins are lowercase. Import library components explicitly.
-- Use setup primitives directly. Read and write refs with `.value` in script and use field names in templates. Use `computed<T>` for derived values. Keep complex calculations and multi-step handlers in script. Avoid DOM globals, npm resolution and assumptions about a browser event object.
-- Declare inputs with `defineProps`, defaults with `withDefaults`, writable bindings with `defineModel`, events with `defineEmits` and public instance members with `defineExpose`. Use slots for content. Read `props.label` in script and `label` in templates. Bind `v-model` to a writable field.
-- Use `v-if` for mounting and `v-show` for visibility where supported. Give lists stable keys. Extract a child component for nested repetition. Dispose subscriptions and long-lived resources on unmount.
+- Prefer `.rv`. The same subset works in `.vue` and legacy `.ruvue` files. Keep one template. Use a window at the app root and a reusable element at a component root. Built-ins are lowercase. Import library components explicitly.
+- In Rust components use `State`, declared `Props`, writable `Models`, `Emit` events and local imports such as `use crate::views::Entry;`. Keep complex calculations and multi-step handlers in Rust. Prefer named actions and typed event arguments.
+- In JS/TS components use setup primitives, `.value` in script and field names in templates. Declare inputs with `defineProps`, defaults with `withDefaults`, writable bindings with `defineModel`, events with `defineEmits` and public instance members with `defineExpose`. Use `computed<T>` for derived values. Avoid DOM globals, npm resolution and assumptions about a browser event object.
+- Use `v-if` for mounting and `v-show` for visibility where supported. Give lists stable keys. Rust views support nested keyed loops, including `<template v-for>` with multiple element children. In JS/TS views, extract a child component for nested repetition. Dispose subscriptions and long-lived resources on unmount.
 - A built-in button uses `@click`. Verify a library button independently. For example, Rufluent RButton uses `label` and `@pressed`. Rufluent is optional. Respect the UI library selected by the application.
 - A div defaults to block layout. Set `display: flex` before using flex container properties, or `display: grid` for grid. Fix RV9101 at the owning declaration. Use explicit dimensions with units. Prefer tokens and shared rules to cloned components.
-- Use `import "./theme.css"` for global rules, `<style scoped>` for local rules and `@import` before ordinary CSS rules. Check the computed effect in both themes when overriding shared styles. Use a terminal `:deep()` for child internals or a whole `:global()` selector in scoped CSS. Declare named layers before importing them. See [M16](docs/m16.md) and the [typography example](examples/typography/App.ruvue) for reusable presets.
+- Use `import "./theme.css"` for global rules, `<style scoped>` for local rules and `@import` before ordinary CSS rules. Check the computed effect in both themes when overriding shared styles. Use a terminal `:deep()` for child internals or a whole `:global()` selector in scoped CSS. Declare named layers before importing them. See [M16](docs/m16.md) and the [typography example](examples/typography/App.rv) for reusable presets.
 
 ## Imports and package boundaries
 
 | Use | Example |
 | --- | --- |
-| Local component | `import Card from "./Card.ruvue"` |
+| Local component | `import Card from "./Card.rv"` |
 | Local helper | `import { format } from "@/format.ts"` |
 | Local native function | `import { rename } from "./window.rs"` |
 | Public symbols | `import { Card, format } from "kit"` |
@@ -75,7 +76,7 @@ Save as `src/App.ruvue`. For this example use the following `smoke.json` in the 
 
 Resolve paths from the declaring file. `@/` defaults to src and `@assets/` to assets. Respect package-specific aliases. Use forward slashes and explicit local extensions. For dependencies use the direct Cargo alias and published names. Never guess a dependency source path or import its private transitive dependencies.
 
-For library authors, use explicit named re-exports in `src/index.ts`. Example: `export { default as Card } from "./Card.ruvue"`. Declare public submodules with `modules`. Expose whole scripts, styles and images only intentionally. Retain the Cargo links and build-script forwarding setup. Verify the consuming application as well as the library.
+For library authors, use explicit named re-exports in `src/index.ts`. Example: `export { default as Card } from "./Card.rv"`. Declare public submodules with `modules`. Expose whole scripts, styles and images only intentionally. Retain the Cargo links and build-script forwarding setup. Verify the consuming application as well as the library.
 
 ## Native extensions
 
@@ -89,7 +90,7 @@ For library authors, use explicit named re-exports in `src/index.ts`. Example: `
 
 ```sh
 ruvue check --json
-ruvue test --engine quickjs --scenario smoke.json --json
+ruvue test --engine native --scenario smoke.json --json
 ruvue tree --json
 ruvue render --output preview.png --scale 2 --json
 ```
@@ -97,6 +98,8 @@ ruvue render --output preview.png --scale 2 --json
 Adapt filenames and engine to the project. Inspect diagnostics even when the command succeeds. Fix the first source error and rerun the failing command. Include negative cases for private exports and invalid inputs. For engine-independent bridge changes repeat the scenario with `--engine v8`. Verify native behavior in a real window with `ruvue run` or `cargo run --locked`. Confirm the same OS window before and after the action. Report actual observations, untested paths and remaining warnings.
 
 ## When changing Ruvue itself
+
+Use Rust components as the baseline for every template evaluation. Verify the native host with `--engine native`, check `requiresVm: false`, and use Rust parents and children when testing composition. Consult `ruvue capabilities --json` under `rustView`. JS/TS scenarios and Vue syntax comparisons provide extra compatibility coverage only. For view-only changes run `python tools/check-rust-view.py <CLI> --cargo` to verify changed output and zero Rust compilation or linking after warm-up. Include a Rust script edit as a positive control. See the [native binding fixture](apps/cli/tests/fixtures/rust/bindings/App.rv).
 
 Keep syntax and resolution in ruvue-compiler, UI lowering in ruvue-backend-ruvis, Cargo integration in ruvue-build, session behavior in ruvue-runtime and CLI behavior in apps/cli. Keep engine-specific code in the engine adapters. Update capability discovery, documentation and focused tests with behavior changes. Run `cargo fmt --all --check`, `cargo test --workspace --locked` and `cargo clippy --workspace --all-targets --locked -- -D warnings`. Real host tests are separate: `cargo test -p ruvue-cli --locked -- --ignored --test-threads=1`.
 

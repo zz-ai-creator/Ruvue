@@ -2,7 +2,7 @@
 
 English · [简体中文](rust-first.zh-CN.md) · [Current design](design.md) · [Current language](language.md)
 
-**M20 and M21 implemented, paused for review.** Baseline Ruvue `96e3f34` with Ruvis `9556ea4`. See [M20](m20.md), [M21](m21.md) and the [architecture review](m21-review.md) for the implemented scope. Other syntax and M22–M26 remain proposals. Existing engine defaults stay in place.
+M20 and M21 are implemented. For forms, lists, sibling components and live updates delivered after review, see [Native Rust views, components and live updates](native-views.md). The remaining milestones describe planned work. Engine defaults are unchanged.
 
 ## 1. Decision and scope
 
@@ -188,7 +188,7 @@ Slot expressions, event capture and scoped selectors belong to the declaring com
 ## 4. Compiler and runtime architecture
 
 ```text
-.ruvue / .vue
+.rv / .vue
     ├─ template + CSS Lite ────────────┐
     ├─ Rust module → typed bindings ───┤
     └─ JS / erasable TS → VM actions ──┘
@@ -338,7 +338,7 @@ Provide a static component table for pure Rust packages alongside existing stati
 
 ```toml
 [package.metadata.ruvue.components]
-ClearField = "src/ClearField.ruvue"
+ClearField = "src/ClearField.rv"
 ```
 
 Generate a real `views` module and component marker types at the crate root. Applications write `use kit::views::ClearField;` or `use kit::views::ClearField as EditorField;` and use `<ClearField label="Name"/>` or `<EditorField label="Name"/>` in the template. TS consumers continue to use `import { ClearField } from "kit"`. Local imports use `crate::views`. Register private components locally without exporting them. Prove ordinary Rust import resolution in M21 and open cross-package use in M23. Diagnose conflicts with existing `views` modules. Initially require explicit paths and avoid glob inference. Keep transitive dependencies private.

@@ -28,10 +28,10 @@
 
 ## 保留原生约定
 
-保留 `.ruvue`、`window`、`text`、`switch` 和布尔弹层模型。脚本保留 `.value`。`ref`、`computed` 和子组件的 `onUnmounted` 在 Ruvue 中自动可用，Vue 项目通常显式导入。保留显式导入的 `ruvue/timers`，在两种脚本引擎上验证卸载清理。[响应式](https://vuejs.org/api/reactivity-core.html) · [生命周期](https://vuejs.org/api/composition-api-lifecycle.html)
+保留 `.rv`、`window`、`text`、`switch` 和布尔弹层模型。脚本保留 `.value`。`ref`、`computed` 和子组件的 `onUnmounted` 在 Ruvue 中自动可用，Vue 项目通常显式导入。保留显式导入的 `ruvue/timers`，在两种脚本引擎上验证卸载清理。[响应式](https://vuejs.org/api/reactivity-core.html) · [生命周期](https://vuejs.org/api/composition-api-lifecycle.html)
 
 ## 复核方法
 
-每次只改一个条件，运行 `ruvue check App.ruvue --backend ruvis --json`。数值用例在子组件声明 `const count = defineModel<number>()`，父级导入后使用 `<Counter v-model="n"/>`，仅替换父级初始化表达式。CSS 用例将规则应用到实际渲染的 div。编译通过后，用 `tree`、`render` 和 QuickJS、V8 场景测试验证行为。实施时同步更新 CLI 能力、示例和诊断。
+每次只改一个条件，运行 `ruvue check App.rv --backend ruvis --json`。数值用例在子组件声明 `const count = defineModel<number>()`，父级导入后使用 `<Counter v-model="n"/>`，仅替换父级初始化表达式。CSS 用例将规则应用到实际渲染的 div。编译通过后，用 `tree`、`render` 和 QuickJS、V8 场景测试验证行为。实施时同步更新 CLI 能力、示例和诊断。
 
 对应实现见[脚本解析](../crates/ruvue-compiler/src/setup.rs)、[组件宏](../crates/ruvue-compiler/src/setup/macros.rs)、[实例解析](../crates/ruvue-backend-ruvis/src/emit/components.rs)、[原生绑定](../crates/ruvue-backend-ruvis/src/emit/live.rs)和[样式编译](../crates/ruvue-backend-ruvis/src/style.rs)。

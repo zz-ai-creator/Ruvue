@@ -6,7 +6,7 @@ try {
     $scenario=(Resolve-Path "$PSScriptRoot/smoke.json").Path
     $options=@{command='test';scenario=$scenario} | ConvertTo-Json -Compress
     foreach($engine in 'quickjs','v8'){
-        $build=& ./target/debug/ruvue test examples/recorder-js/Recorder.ruvue --engine $engine --scenario $scenario --json | ConvertFrom-Json
+        $build=& ./target/debug/ruvue test examples/recorder-js/Recorder.rv --engine $engine --scenario $scenario --json | ConvertFrom-Json
         if($LASTEXITCODE -or !$build.ok){throw "Build failed for $engine"}
         foreach($i in 1..$Samples){
             $timer=[Diagnostics.Stopwatch]::StartNew()

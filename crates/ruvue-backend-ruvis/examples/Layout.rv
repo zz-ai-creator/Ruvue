@@ -1,0 +1,134 @@
+<script setup>
+import Person from './Person.rv'
+
+const dark = ref(false)
+const compact = ref(false)
+const details = ref(true)
+const count = ref(0)
+const people = ref([
+    { id: "0", name: "Ada   ·   #0" },
+    { id: "1", name: "Lin   ·   #1" }
+])
+const summary = computed<string>(() => "Count " + count.value + "     /     People " + people.value.length + " of 4")
+const names = ["Ada", "Lin", "Kai", "Mira", "Noah", "Yuki"]
+let serial = 2
+
+function increment() { count.value++ }
+function toggle() { details.value = !details.value }
+function add() {
+    if (people.value.length >= 4) return
+    const id = String(serial)
+    const name = names[serial++ % names.length] + "   ·   #" + id
+    people.value = [...people.value, { id, name }]
+}
+function reverse() { people.value = [...people.value].reverse() }
+function remove(key) { people.value = people.value.filter(person => person.id !== key) }
+</script>
+<template>
+  <window title="Ruvue Layout" width="740px" height="460px" class="theme" :class="{ dark: dark, compact: compact }">
+    <div class="grid">
+      <div class="sidebar">
+        <text class="brand">Ruvue</text>
+        <switch v-model="dark" class="switch" :class="{ enabled: dark }"><text>Dark mode</text></switch>
+        <switch v-model="compact" class="switch" :class="{ enabled: compact }"><text>Compact</text></switch>
+      </div>
+      <div class="main">
+        <text class="title">Native layout</text>
+        <text :text="summary"/>
+        <div class="accent flexLayout"/>
+        <div class="toolbar">
+          <div class="action flexLayout" @click="increment"><text>Count +1</text></div>
+          <div class="action flexLayout" @click="add"><text>Add</text></div>
+          <div class="action flexLayout" @click="reverse"><text>Reverse</text></div>
+          <div class="action flexLayout" @click="toggle"><text>Details</text></div>
+        </div>
+        <text v-if="details" class="hint">Select a person to remove them.</text>
+        <Person v-for="person in people" :key="person.id" :label="person.name" @click="remove"/>
+      </div>
+    </div>
+  </window>
+</template>
+
+<style scoped>
+.flexLayout { display: flex; }
+.theme {
+    --accent: #5346bd;
+    --paper: #ffffff;
+    --canvas: #eef0f7;
+    --ink: #252746;
+    --tile: #edf0fc;
+    --rail: #42379c;
+    --button: #594eba;
+    --space: 24px;
+    --gap: 12px;
+    --headline: 26px;
+    --bar: 60%;
+    background: var(--canvas);
+    font-size: 16px;
+    color: var(--ink);
+}
+.dark {
+    --accent: #9aebcb;
+    --paper: #242942;
+    --canvas: #101427;
+    --ink: #e5e8ff;
+    --tile: #353e60;
+    --rail: #313852;
+    --button: #414966;
+}
+.compact {
+    --space: 14px;
+    --gap: 6px;
+    --headline: 21px;
+    --bar: 38%;
+}
+.switch {
+    padding: 10px;
+    width: 100%;
+    background: var(--button);
+    border-radius: 7px;
+    color: #ffffff;
+    font-size: 15px;
+}
+.enabled {
+    background: #baf4df;
+    color: #16392f;
+    font-weight: 700;
+}
+.grid {
+    display: grid;
+    grid-template-columns: 160px minmax(0px, 1fr);
+    grid-template-rows: 1fr;
+    gap: 16px;
+    padding: 20px;
+    height: 100%;
+}
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 18px;
+    border-radius: 12px;
+    background: var(--rail);
+    color: #ffffff;
+}
+.brand { font-size: 22px; font-weight: 700; }
+.main {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    padding: var(--space);
+    gap: var(--gap);
+    background: var(--paper);
+    border-radius: 12px;
+}
+.title { font-size: var(--headline); font-weight: 700; color: var(--accent); }
+.accent { width: var(--bar); height: 6px; background: var(--accent); border-radius: 3px; }
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+.action { background: var(--rail); color: #fff; padding: 8px 10px; border-radius: 7px; font-size: 14px; }
+.hint { font-size: 14px; color: var(--accent); }
+</style>

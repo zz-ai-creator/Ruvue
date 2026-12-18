@@ -66,9 +66,13 @@ fn directives_and_errors() {
     assert!(
         matches!(&ir.root.children[0].flow,Flow::For{item,index:Some(i),source} if item=="x" && i=="i" && source=="items")
     );
+    let of = compile(&src.replace(" in ", " of "), Path::new(".")).unwrap();
+    assert!(
+        matches!(&of.root.children[0].flow,Flow::For{item,index:Some(i),source} if item=="x" && i=="i" && source=="items")
+    );
     for bad in [
         src.replace("v-for", "v-if='ok' v-for"),
-        src.replace(" in ", " of "),
+        src.replace(" in ", " from "),
         src.replace("x, i", "x, x"),
     ] {
         assert!(compile(&bad, Path::new(".")).is_err());
@@ -86,7 +90,7 @@ fn examples_without_backend() {
         "Components",
         "Instances",
     ] {
-        let path = dir.join(format!("{file}.ruvue"));
+        let path = dir.join(format!("{file}.rv"));
         let ui = compile(
             &std::fs::read_to_string(&path).unwrap(),
             path.parent().unwrap(),

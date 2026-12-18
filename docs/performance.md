@@ -6,7 +6,7 @@
 
 ## Scope
 
-Use the [reference workload](../tools/performance/App.ruvue) or supply an equivalent component library entry. Install Python 3.10+ and psutil. Build the CLI with the Ruvis source available as documented in the [acceptance guide](m10-acceptance.md). Prebuild both entries with `tree --release` before a quiet measurement run. Run one host at a time. Keep builds, power policy, display scale and background load fixed.
+Use the [reference workload](../tools/performance/App.rv) or supply an equivalent component library entry. Install Python 3.10+ and psutil. Build the CLI with the Ruvis source available as documented in the [acceptance guide](m10-acceptance.md). Prebuild both entries with `tree --release` before a quiet measurement run. Run one host at a time. Keep builds, power policy, display scale and background load fixed.
 
 ```sh
 cargo build --locked -p ruvue-cli
@@ -39,8 +39,8 @@ python tools/performance/measure.py --baseline "$BEFORE" --candidate "$AFTER" --
 python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --trace --out target/profile.json
 python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --stall-probe --out target/stall.json
 python tools/performance/check_sync.py "$AFTER" tools/performance/interaction.json
-python tools/performance/fixture.py --entry "$COMPONENT_ENTRY" --rows 1000 --changed 10 --out target/scale/App.ruvue
-python tools/performance/measure.py --cli "$CLI" --engine quickjs --entry target/scale/App.ruvue --rows 1000 --changed 10 --trace --out target/scale/trace.json
+python tools/performance/fixture.py --entry "$COMPONENT_ENTRY" --rows 1000 --changed 10 --out target/scale/App.rv
+python tools/performance/measure.py --cli "$CLI" --engine quickjs --entry target/scale/App.rv --rows 1000 --changed 10 --trace --out target/scale/trace.json
 ```
 
 - In measurement mode, `RUVUE_TRACE=1` enables per-step counters. Each flush accumulates bridge, synchronization and render time. Planning and style selection, comparison and construction are inside synchronization. Layout and paint include text layout and text paint respectively. Worker queue, execution, transfer and delivery may overlap UI phases. Do not add these columns. Initial worker mount is excluded. Remount includes teardown and creation.

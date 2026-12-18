@@ -200,7 +200,7 @@ def main():
     source.add_argument("--cli", help="Build a Release preview from --entry")
     source.add_argument("--candidate", type=Path, help="Prebuilt Release preview")
     parser.add_argument("--baseline", type=Path, help="Alternate with a prebuilt baseline")
-    parser.add_argument("--entry", type=Path, default=Path(__file__).with_name("App.ruvue"))
+    parser.add_argument("--entry", type=Path, default=Path(__file__).with_name("App.rv"))
     parser.add_argument("--engine", choices=["quickjs", "v8"], required=True)
     parser.add_argument("--workload", choices=["base", "fluent"])
     parser.add_argument("--runs", type=int, help="Fresh processes per binary")

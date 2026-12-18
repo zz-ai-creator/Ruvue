@@ -4,7 +4,7 @@ fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let live = args.first().is_some_and(|a| a == "--live");
     let [entry, switches @ ..] = &args[usize::from(live)..] else {
-        eprintln!("Usage: ruvue-ruvis-emit [--live] ENTRY.ruvue [SWITCH_REF ...]");
+        eprintln!("Usage: ruvue-ruvis-emit [--live] ENTRY.rv [SWITCH_REF ...]");
         return ExitCode::FAILURE;
     };
     let switches = switches

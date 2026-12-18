@@ -1,0 +1,98 @@
+# 原生 Rust 视图
+
+[English](native-views.md) · [计数器和 Cargo 工程](m21.zh-CN.md) · [脚本架构](rust-first.zh-CN.md) · [模板复评](rust-template-review.zh-CN.md)
+
+新组件统一使用 `.rv`。同一份模板解析器也接受 `.vue`，旧项目仍可以显式引用 `.ruvue`。同一目录自动查找入口或 Rust 同目录组件时，依次尝试 `.rv`、`.vue`、`.ruvue`。显式入口和导入以实际路径为准。迁移时同步修改路径、清单和导出表。保留 `[package.metadata.ruvue]`、`ruvue.json`、`ruvue` 命令及生成的 `.rvui` 视图文档名称。
+
+## 运行示例
+
+安装匹配版本的 CLI，按 [CLI 说明](cli.zh-CN.md) 配好 Ruvis 源码路径。在仓库根目录执行以下命令。
+
+```sh
+ruvue check examples/rust-tasks/App.rv --json
+ruvue test examples/rust-tasks/App.rv --scenario examples/rust-tasks/test.json --json
+ruvue run examples/rust-tasks/App.rv --watch
+```
+
+在窗口中添加两条任务。把 [App.rv](../examples/rust-tasks/App.rv) 中的 `First` 改成 `Top`，再修改 [Entry.rv](../examples/rust-tasks/Entry.rv) 中的 `gap`。保存后，文本与间距应更新，两条任务仍在。反转列表后可以按原任务标识完成或删除任务。
+
+## 模板与脚本分工
+
+```vue
+<Entry v-model="draft" :label="form.label" @submit="add">
+  <template #heading><text>{{ form.label }} ({{ tasks.length }})</text></template>
+  <text v-if="draft !== ''">Draft {{ draft }}</text>
+</Entry>
+<div v-for="(task, index) in tasks" :key="task.id">
+  <text>{{ index + 1 }}. {{ task.title }}</text>
+  <button @click="remove(task.id)">Remove {{ task.title }}</button>
+</div>
+```
+
+- 在 `<script lang="rust">` 中写普通 Rust 模块，或用 `src="./state.rs"` 指向外部文件。用 `fn init() -> State` 或 `Default` 创建状态。模板读取 `i32`、`bool`、`String`、本地结构体字段和只读 getter。复杂逻辑留在 Rust。
+- 原生模板采用 Vue 表达式的一个子集。支持插值、属性绑定、对象形式的 class 和 style、条件分支、`v-show`、布尔短路、同类型比较、整数运算、字符串相加和三元表达式。条件必须是布尔值，整数除法向零截断。表达式不能执行任意 JS、赋值或调用 Rust 函数。事件处理器允许具名调用、类型匹配的参数和相应事件的 `$event`。
+- `v-for` 可以嵌套，数据源可用 `Vec` 标量列表、记录列表、记录中的列表或整数范围。键在同一父项内必须是唯一的非空字符串或整数，不能使用位置索引。先用 `v-if="tasks.length > 0"` 保护 `tasks[0].title`。列表重排时，子实例和表单写回跟随键。不要通过双向绑定改键。
+- `input` 与 `textarea` 绑定字符串，复选框与 `switch` 绑定布尔值。单选框的静态 `value` 为字符串，动态 `:value` 支持 `String` 或 `i32`，必须与可写模型同型。受控文本输入用 `:value="label" @input="edit($event)"`。事件参数是传入的值。
+- 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
+- 原生组件图目前限同目录 Rust 组件和静态组件。尚无完整 Vue 运行时、跨包 Rust 组件或同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 保留原有脚本默认值。
+
+## Rust 子组件的根节点
+
+[完整场景](../apps/cli/tests/fixtures/rust/bindings/App.rv) 中父子脚本都使用 Rust。以下是其中的三种绑定。
+
+```vue
+<Panel :hidden="locked" v-show="visible" class="outer" :class="{ large: wide }"
+       :style="{ color: wide ? '#316293' : '#26384a' }" />
+<Action :aria-label="status + ' button'" :disabled="locked" id="trigger"
+        style="height: 36px" :style="{ width: width + 'px' }" @click="resize" />
+<input v-for="item in options" :key="item.id" type="radio" :aria-label="item.name"
+       v-model="selected" :value="item.id" :disabled="item.locked" @change="record" />
+```
+
+- 调用方的表达式读取父组件和当前行。声明过的普通属性、双向绑定和事件由 `Props`、`Models` 和 `Emit` 接收。其余支持的属性传给单一根元素。可用的 `id`、`aria-*`、`disabled`、焦点与键盘事件等仍须符合该元素的约束。用 `ruvue capabilities --json` 中的 `rustView.componentRoot` 查名单。
+- 根节点的类和样式保留，调用方可追加类及行内样式，覆盖同名普通属性。父子两侧的 `v-show` 都为真才显示。隐藏保留实例及本地状态。需要卸载时用 `v-if`。
+- 子组件已经处理同一原生事件时，重复监听会报错。可以在子组件中显式返回 `Emit` 事件，由父组件订阅。未知属性、错误的值类型和未支持的 `@update:*` 会在编译视图时报告。
+- 单选项按模型归属分组。同一模型的选项可由循环生成。不同组各自绑定 `group.picked` 时，内层选项值即使相同，方向键和写回仍按组隔离。选中后先写入模型，再向 `@change` 传递同型新值。
+
+## 嵌套循环与模板边界
+
+以下片段可放在布局容器内。[完整示例](../apps/cli/tests/fixtures/rust/nested/App.rv) 使用普通 Rust 的 `Vec<Group>` 和 `Group.items: Vec<Item>`。内层可以读两级行和索引。不同组可以有相同的 `item.id`。更新输入框时按各层行键查找当前记录，重排不会把写入转到另一组。
+
+```vue
+<template v-for="(group, g) of groups" :key="group.id">
+  <text v-text="group.id + ' (' + group.items.length + ')'" />
+  <template v-if="group.open">
+    <div v-for="(item, i) in group.items" :key="item.id">
+      <input :aria-label="'Edit ' + group.id + item.id" v-model="item.title" />
+      <button @click="pick(group.id, item.id, g, i)">Pick {{ item.title }}</button>
+    </div>
+  </template>
+</template>
+```
+
+| 写法 | Rust 模板支持范围 |
+| --- | --- |
+| `<template v-if>`、`v-else-if`、`v-else`、`<template v-for>` | 多个元素直接加入真实父节点，保持迭代顺序。分组不创建布局盒。需要同时筛选和遍历时嵌套两层。 |
+| `v-for="(n, i) in count"` | `in` 与 `of` 均可。整数范围从 1 开始，索引从 0 开始，使用 `:key="n"`。为限制大整数产生的分配，每个范围声明一次刷新累计最多 65,536 行，负值报错。 |
+| `v-text`、插值 | 空文字元素支持 `v-text`。支持模板字符串、字符串与整数或布尔值拼接、按 UTF-16 码元计数的字符串 `.length`、多级列表下标。访问可能越界的元素前先检查长度。 |
+| `:disabled`、`v-bind="{ disabled }"`、`v-on="{ click: save }"` | 支持同名属性简写和键名静态的对象字面量。 |
+| `:class="[tone, { bold: wide }]"` | 支持字符串、布尔条件对象、数组与三元组合。字符串字段按空白分词，在当前样式作用域中筛选适用的类。显式类仍校验样式。每个节点最多 8 个局部类条件，类很多时优先用显式对象。 |
+| `<template #hint>`、`<template v-slot:hint>`、`$slots.hint` | 在调用点判断是否传入静态插槽，支持默认和具名内容。暂不支持动态插槽名、插槽参数。 |
+
+目前不支持无键循环、对象枚举和解构、动态指令参数、`v-model` 修饰符、通用点击修饰符、`v-once`、`v-pre`、`v-memo`、`ref`、动态组件和内置过渡组件。`v-html` 没有原生 HTML 渲染目标。表达式仍是类型检查过的子集，暂无可选链、空值合并、任意方法调用和内联赋值。可用 Rust getter、具名动作或 `:value` 搭配 `@input` 表达业务逻辑。
+
+## 保存后的行为
+
+开发模式的 `run --watch` 和 `preview --watch` 监看已发现的源文件。在相同构建配置和已登记脚本集合下，模板、表达式、已有事件绑定、子组件使用位置和 CSS 更新只重新生成视图文档。语法与绑定错误会输出诊断，窗口继续使用上一次可用视图。宿主保留窗口和 Rust 状态，重新创建原生控件。焦点、选区、滚动位置和已移除组件的状态不保证保留。重复的同类组件可加静态 `key` 区分实例。
+
+改动 Rust 实现、签名或组件导入时需要重新运行命令。Cargo 按编译单元增量构建，应用单元可能重新链接。使用 `ruvue::prepared!()` 的工程每次编辑后先运行 `ruvue prepare`，再执行 Cargo。只运行 Cargo 会沿用上次生成的视图。
+
+开发宿主保留已安装视图的静态表。每次会话最多接受 256 次更新，累计输入上限 128 MiB。达到任一上限后需重启。这是文档输入限制，实际内存占用还包括解析后的数据。
+
+## 复验
+
+- `ruvue test apps/cli/tests/fixtures/rust/nested/App.rv --scenario apps/cli/tests/fixtures/rust/nested/test.json --engine native --json` 验证同键隔离、重排、事件、插槽、编辑和清空。
+- `ruvue test apps/cli/tests/fixtures/rust/bindings/App.rv --scenario apps/cli/tests/fixtures/rust/bindings/test.json --engine native --json` 验证组件根节点、动态类和单选项。确认 `requiresVm` 为 `false`。
+- `python tools/check-rust-view.py <CLI> --cargo` 记录实际编译单元、链接、宿主哈希和修改时间，比较换色前、换色后与恢复后的渲染结果，另经 `prepare` 检查 Cargo 工程。
+- Windows 上执行 `powershell -NoProfile -File tools/check-rust-watch.ps1 <CLI>`，用 UI Automation 验证窗口、状态、错误恢复与 CSS 布局。追加 `-Components` 可核验在同一窗口增删嵌套循环、保留键控 `.vue` 子组件的状态及修改脚本时的重启提示。
+- `node tools/check-vue-templates.cjs <Vue 安装目录>` 用 Vue 3.5.22 编译固定模板，并用等价数据检查嵌套循环顺序和点击参数。Vue 仅用于兼容性测试。

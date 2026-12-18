@@ -1,0 +1,36 @@
+<script setup>
+import EdgeBox from './EdgeBox.rv'
+const rows = ref([{ id: 'a', title: 'Alpha' }, { id: 'b', title: 'Beta' }])
+const extra = ref(false)
+function toggle() { extra.value = !extra.value; rows.value = [...rows.value].reverse() }
+</script>
+<template>
+  <window width="300px" height="300px">
+    <div>
+      <EdgeBox>
+        <div v-if="extra"/>
+        <button class="edge" aria-label="Preview" @click="toggle">Preview</button>
+        <button v-if="extra" aria-label="Tail">Tail</button>
+      </EdgeBox>
+      <EdgeBox>
+        <div><button class="nested" aria-label="Nested">Nested</button></div>
+      </EdgeBox>
+      <div>
+        <div v-show="extra"/>
+        <button v-for="row in rows" :key="row.id" class="row" :aria-label="row.title">{{ row.title }}</button>
+      </div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.nested { width: 42px; }
+.row { height: 24px; }
+.row:nth-child(2) { width: 75px; }
+.row:last-child { width: 60px; }
+.edge { width: 50px; height: 24px; }
+.edge:first-child { width: 80px; }
+.edge:nth-child(2) { width: 90px; }
+.edge:first-of-type { margin-left: var(--inset, 0px); }
+.edge:last-of-type { height: 32px; }
+.edge:last-child { margin-top: -12px; }
+</style>

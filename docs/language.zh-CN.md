@@ -1,10 +1,12 @@
 # Ruvue 语言与组件
 
+新组件使用 `.rv`，兼容 `.vue` 与旧版 `.ruvue`。参阅[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)，或运行 `ruvue run examples/rust-tasks/App.rv --watch`。
+
 [English](language.md) · 简体中文 · [元素语义](m15.zh-CN.md)
 
 [M20 行为接口](m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](m21.zh-CN.md) · [架构复审](m21-review.zh-CN.md)
 
-组件使用 .ruvue 或 .vue 文件。库、组件、脚本和样式共用[统一资源解析](m16.zh-CN.md#统一资源解析)。模板和 CSS Lite 静态编译。TS/JS 脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
+组件使用 .rv 或 .vue 文件。库、组件、脚本和样式共用[统一资源解析](m16.zh-CN.md#统一资源解析)。模板和 CSS Lite 静态编译。TS/JS 脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
 
 ```vue
 <script setup lang="ts">
@@ -37,7 +39,7 @@ function clear() {
 - `defineModel<T>()` 对应父级 `v-model`。具名模型使用 `const count = defineModel<int>('count', { default: 0 })` 和 `v-model:count`。父级提供类型兼容的可写字段。
 - `defineEmits` 声明事件参数元组，父级用 `@clear="onClear"` 接收。父级通过 `ref="editor"` 和 `{{ editor.length }}` 读取显式公开的值。公开值不能用作模型。
 - `<slot/>` 和 `<slot name="icon"/>` 支持回退内容。父级用 `<template #icon>` 投影内容，保留父级绑定和样式作用域。主题变量、字体、语言元数据和排版方向沿视图树继承，可局部覆盖。
-- 使用单层带行键的 `v-for`。重排保留实例，删除行或关闭 `v-if` 时调用 `onUnmounted`。
+- JS/TS 模板使用单层带行键的 `v-for`。[原生 Rust 视图](native-views.zh-CN.md) 还支持嵌套循环。重排保留实例，删除行或关闭 `v-if` 时调用 `onUnmounted`。
 
 ## 模板绑定和组件引用
 
@@ -45,7 +47,7 @@ function clear() {
 
 ```vue
 <script setup>
-import CountButton from './parts/CountButton.ruvue'
+import CountButton from './parts/CountButton.rv'
 const visible = ref(true)
 const counter = useTemplateRef('counter')
 const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
@@ -60,10 +62,10 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 ```
 
 - `v-show` 隐藏视图并保留实例、状态和计时任务。`v-if` 卸载实例。不可把 `v-show` 用在窗口或弹层根上。
-- 在 setup 中使用 `provide('group', { model, select })`，后代用 `const group = inject('group', fallback)` 读取。字符串或 Symbol 键从最近的渲染祖先查找，包括插槽宿主。插槽表达式仍由声明方持有。引用和回调在脚本工作线程中保留原对象，读写 ref 使用 `.value`。显式提供的 `undefined` 会遮蔽默认值。用 `inject(key, factory, true)` 延迟创建默认值。带键重排保留上下文，在 `onUnmounted` 中注销注册项。见[上下文示例](../crates/ruvue-backend-ruvis/tests/fixtures/context/App.ruvue)。
+- 在 setup 中使用 `provide('group', { model, select })`，后代用 `const group = inject('group', fallback)` 读取。字符串或 Symbol 键从最近的渲染祖先查找，包括插槽宿主。插槽表达式仍由声明方持有。引用和回调在脚本工作线程中保留原对象，读写 ref 使用 `.value`。显式提供的 `undefined` 会遮蔽默认值。用 `inject(key, factory, true)` 延迟创建默认值。带键重排保留上下文，在 `onUnmounted` 中注销注册项。见[上下文示例](../crates/ruvue-backend-ruvis/tests/fixtures/context/App.rv)。
 - `useTemplateRef('counter')` 在组件挂载前及卸载后返回的引用值为 `null`。挂载后只读访问 `defineExpose` 公开的字段。单层带键列表提供按当前行序排列的只读数组，移除的实例不再可读。引用不提供原生句柄或 DOM。
 - `aria-label` 与 `accessible-label` 映射到同一原生无障碍名称。只选一个。动态名称必须非空。此支持范围仅含名称。
-- [绑定示例](../crates/ruvue-backend-ruvis/examples/Bindings.ruvue) · [场景测试](../crates/ruvue-backend-ruvis/examples/bindings.json) · [动态样式](css-scope.zh-CN.md)
+- [绑定示例](../crates/ruvue-backend-ruvis/examples/Bindings.rv) · [场景测试](../crates/ruvue-backend-ruvis/examples/bindings.json) · [动态样式](css-scope.zh-CN.md)
 
 ## 属性和模型的边界
 
@@ -73,7 +75,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 - `number` 映射为浮点。允许把 `ref(0)` 绑定到 `defineModel<number>()`。写回整数时只接受有符号 32 位整数，非法值在写入前抛出 TypeError。需要小数时使用 `ref<number>(0)`。
 - `<template #icon>` 与 `<template v-slot:icon>` 支持多个子节点。暂不支持插槽参数。旧的 `slot="icon"` 仍可读取。
 - 在导入的组件中，可在包裹元素上使用 `v-if="$slots.before"`，也可使用 `:class="{ leading: !!$slots.before, empty: !$slots.default }"`。每个调用点在投影前判断插槽是否传入。显式传入空模板算存在，只有回退内容算缺省。名称须与已声明的插槽出口一致。在 `v-if` 和对象形式的 `:class` 中，可用同一种运算符 `||` 或 `&&` 串联多个插槽判断，最多包含一个动态布尔字段或真值判断，例如 `v-if="!!label || !!$slots.default || !$slots.icon"`。暂不支持混用运算符、调用插槽函数或动态名称。按钮绑定的 `aria-label` 为空时，从内容中提取名称，包括嵌套插槽文字，并排除 `aria-hidden` 子树。仍无名称时会报错。
-- [可运行示例](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [子组件](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
+- [可运行示例](../crates/ruvue-backend-ruvis/examples/Contracts.rv) · [子组件](../crates/ruvue-backend-ruvis/examples/parts/Stepper.rv)
 
 ### 受控状态和本地状态
 
@@ -86,11 +88,11 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 | `<Pick :checkedItems="selection" @update:checkedItems="decide"/>` | 子级提出新选中项，父级处理函数决定接受、转换或维持原值。此处也可使用只读计算属性。 |
 | `<Pick v-model:checkedItems="selection"/>` | 子级直接写入父级的可写字段。 |
 
-默认模型使用 `:modelValue` 和 `@update:modelValue`。每个模型只提供一次值。更新时替换整个数组，避免原地修改共享数组。参见[受控模型示例](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue)。
+默认模型使用 `:modelValue` 和 `@update:modelValue`。每个模型只提供一次值。更新时替换整个数组，避免原地修改共享数组。参见[受控模型示例](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.rv)。
 
 组件内的 `defineModel()` 提供只读属性 `isBound`。父级提供双向绑定或传入模型值时为真，包括只传初值且未监听更新的情形。该属性无法判断父级是否接受更新。
 
-内联计算函数如 `computed<string[]>((previous = []) => [...previous, String(props.step)])` 可以读取上一次成功求值的结果。首次参数为 `undefined`。每个挂载实例独立保存结果，依赖不变时重复读取复用结果。请保持计算函数无副作用，将前值视为只读，更新时替换数组。仅实际求值的结果会被保留。参见[前值示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Previous.ruvue)。
+内联计算函数如 `computed<string[]>((previous = []) => [...previous, String(props.step)])` 可以读取上一次成功求值的结果。首次参数为 `undefined`。每个挂载实例独立保存结果，依赖不变时重复读取复用结果。请保持计算函数无副作用，将前值视为只读，更新时替换数组。仅实际求值的结果会被保留。参见[前值示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Previous.rv)。
 
 ### 根节点属性与事件监听器
 
@@ -106,7 +108,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 非模态列表使用 `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">`，紧跟同一容器内可聚焦的触发控件。弹层跟随触发器宽度，不参与文档流。绑定初值为 false 的可写布尔值。原生关闭时先回写 false，再调用可选的无参关闭处理函数。脚本主动关闭不触发该回调。同一时间仅支持一个弹层。
 
-使用 `defineProps<{ options: { value: string; label: string; ariaLabel?: string }[] }>()` 声明扁平记录数组。字段只接受标量，列表用 `v-for="item in options" :key="item.value"` 指定稳定且唯一的键。可用计算数组派生 `name: item.ariaLabel || item.label` 等字段。更新选项时替换整个数组。锚定弹层支持 `:height="height"`，打开时高度必须是有限正数，单位为逻辑像素。参见[列表选择示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/RecordPicker.ruvue)。
+使用 `defineProps<{ options: { value: string; label: string; ariaLabel?: string }[] }>()` 声明扁平记录数组。字段只接受标量，列表用 `v-for="item in options" :key="item.value"` 指定稳定且唯一的键。可用计算数组派生 `name: item.ariaLabel || item.label` 等字段。更新选项时替换整个数组。锚定弹层支持 `:height="height"`，打开时高度必须是有限正数，单位为逻辑像素。参见[列表选择示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/RecordPicker.rv)。
 
 单行输入框的 `placeholder`、`readonly` 和 `aria-invalid` 支持字面量和绑定。占位符与实际值、剪贴板内容分离。只读状态仍可聚焦、选择和复制。Tab 和 Shift+Tab 进入单行输入框时选中已有文字，鼠标点击定位光标。
 
@@ -114,7 +116,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 标签的 `for` 指向单选组 ID 时不会激活该组或为其命名。可在组上用 `aria-labelledby` 引用标签，用 `aria-describedby` 引用提示。
 
-为每个已挂载的目标分配唯一的 `id`。`<label for="email">` 将指针激活操作交给关联控件。输入框依次使用 `aria-labelledby`、`aria-label` 和关联标签获取名称。用 `aria-describedby="warning hint"` 单独提供帮助文本。两种引用属性均按阅读顺序用空格分隔多个 ID。文本更新或条件挂载变化时，名称和描述会重新计算。参见[字段示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue)。
+为每个已挂载的目标分配唯一的 `id`。`<label for="email">` 将指针激活操作交给关联控件。输入框依次使用 `aria-labelledby`、`aria-label` 和关联标签获取名称。用 `aria-describedby="warning hint"` 单独提供帮助文本。两种引用属性均按阅读顺序用空格分隔多个 ID。文本更新或条件挂载变化时，名称和描述会重新计算。参见[字段示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.rv)。
 
 标签可独立展示。动态 `:for` 为空字符串时解除关联。标签的动态 `:aria-label` 为空时使用可见文本作为名称。装饰子树可用 `aria-hidden="true"` 保留画面并从外层可访问名称中排除。CLI 的 `accessibilityHidden` 包含祖先传递的隐藏状态。避免隐藏可聚焦的内容。
 
@@ -122,13 +124,13 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 可用 `<div role="img" aria-label="更多">` 为内联 SVG 等图形提供名称。交互控件应放在图形外。图形可切换为装饰用途时，同时绑定 `:aria-label="title"` 与 `:aria-hidden="decorative"`。隐藏后清除可访问名称，图形不参与 Tab 导航。
 
-装饰性矢量图可使用[单条填充路径 SVG](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue)。指定数值型 `viewBox`、静态 `path d`、`fill="currentColor"` 及 CSS 宽高。路径继承 CSS 颜色，包括动态内联颜色。清除内联覆盖后恢复级联颜色。外层控件应提供可访问名称。该子集不支持脚本、外部资源或任意 SVG 标记。
+装饰性矢量图可使用[单条填充路径 SVG](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.rv)。指定数值型 `viewBox`、静态 `path d`、`fill="currentColor"` 及 CSS 宽高。路径继承 CSS 颜色，包括动态内联颜色。清除内联覆盖后恢复级联颜色。外层控件应提供可访问名称。该子集不支持脚本、外部资源或任意 SVG 标记。
 
 当前宿主为每组开关状态生成样式组合，单个窗口最多绑定四个不同的原生开关模型。普通组件私有布尔状态不占用这些位置。
 
 从 `ruvue/timers` 按名导入 `setInterval`、`clearInterval`、`setTimeout`、`clearTimeout`。传入回调和正整数毫秒数，最大 2147483647。返回的编号仅在所属实例内用于取消。组件卸载自动取消任务。场景测试使用 `advanceMs` 推进时钟。
 
-[Components](../crates/ruvue-backend-ruvis/examples/Components.ruvue) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.ruvue) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.ruvue) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.ruvue)
+[Components](../crates/ruvue-backend-ruvis/examples/Components.rv) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.rv) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.rv) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.rv)
 
 
 
@@ -168,9 +170,9 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 ### 多选与展开收起
 
-父组件用 `ref<string[]>([])`，子组件用 `defineModel<string[]>({ default: [] })`。用新数组替换选中值，例如 `selected.value = [...selected.value, key]`。字符串、数值和布尔值数组可通过具名模型和类型化事件传递。数组由脚本维护，通过 `computed` 派生标量视图属性。见[数组模型](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue)。
+父组件用 `ref<string[]>([])`，子组件用 `defineModel<string[]>({ default: [] })`。用新数组替换选中值，例如 `selected.value = [...selected.value, key]`。字符串、数值和布尔值数组可通过具名模型和类型化事件传递。数组由脚本维护，通过 `computed` 派生标量视图属性。见[数组模型](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.rv)。
 
-保持面板及子树挂载，切换展开类。高度过渡支持内容固有尺寸。宽度、高度、透明度和变换允许 `linear`（这里的默认值）、`ease`、`ease-in`、`ease-out`、`ease-in-out` 或 `cubic-bezier(x1,y1,x2,y2)`，两个 x 坐标必须在 [0, 1] 内。中途反向时从当前高度开始，结束后恢复目标尺寸模式。视口变更或 `display: none` 会结束过渡。使用 `advanceMs` 验证中间帧。见[展开示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue)。
+保持面板及子树挂载，切换展开类。高度过渡支持内容固有尺寸。宽度、高度、透明度和变换允许 `linear`（这里的默认值）、`ease`、`ease-in`、`ease-out`、`ease-in-out` 或 `cubic-bezier(x1,y1,x2,y2)`，两个 x 坐标必须在 [0, 1] 内。中途反向时从当前高度开始，结束后恢复目标尺寸模式。视口变更或 `display: none` 会结束过渡。使用 `advanceMs` 验证中间帧。见[展开示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.rv)。
 
 ```css
 .panel { height: 0px; min-height: 0px; overflow: hidden; transition: height 180ms linear; }
@@ -192,9 +194,9 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 可点击且带标签的 div 支持 button、combobox、option、tab、checkbox、radio 和 switch。后三者使用布尔 `aria-checked`，checkbox 也接受 `mixed`。Space 抬起触发，Enter 无效。
 
-组容器声明 `aria-label` 和 `role="tablist"` 或 `role="radiogroup"`。组内默认共享一个 Tab 停靠点。方向键跳过禁用项，首尾循环，标签页组内 Home 和 End 到达首尾可用项。左右方向跟随文字方向。标签页默认用左右键，设置 `aria-orientation="vertical"` 后用上下键。Enter 或 Space 激活焦点标签页，点击处理器更新 `aria-selected`。单选组移动时立即激活目标，组件维护互斥状态。用 `tabindex="-1"` 排除顺序入口并保留显式聚焦，`0` 允许顺序进入。见[组导航示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.ruvue)。
+组容器声明 `aria-label` 和 `role="tablist"` 或 `role="radiogroup"`。组内默认共享一个 Tab 停靠点。方向键跳过禁用项，首尾循环，标签页组内 Home 和 End 到达首尾可用项。左右方向跟随文字方向。标签页默认用左右键，设置 `aria-orientation="vertical"` 后用上下键。Enter 或 Space 激活焦点标签页，点击处理器更新 `aria-selected`。单选组移动时立即激活目标，组件维护互斥状态。用 `tabindex="-1"` 排除顺序入口并保留显式聚焦，`0` 允许顺序进入。见[组导航示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.rv)。
 
-可聚焦控件支持零参数 `@focus` 和 `@blur`。移焦时先触发原目标的失焦事件，再触发新目标的聚焦事件。重复点击已聚焦目标不会再次触发聚焦事件。标签组内方向键默认只移动焦点。如需跟随焦点选中，请在聚焦处理函数中更新选择。标签需要声明选中状态。可绑定 `:aria-selected="disabled ? undefined : selected"`，使禁用时的未指定状态显示为 `null`，与显式 `false` 区分。参见 [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.ruvue)。
+可聚焦控件支持零参数 `@focus` 和 `@blur`。移焦时先触发原目标的失焦事件，再触发新目标的聚焦事件。重复点击已聚焦目标不会再次触发聚焦事件。标签组内方向键默认只移动焦点。如需跟随焦点选中，请在聚焦处理函数中更新选择。标签需要声明选中状态。可绑定 `:aria-selected="disabled ? undefined : selected"`，使禁用时的未指定状态显示为 `null`，与显式 `false` 区分。参见 [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.rv)。
 
 非交互的 `role="separator"` 默认为水平。可用字面量或字符串绑定将 `aria-orientation` 设为 `horizontal` 或 `vertical`。桌面无障碍树和 CLI 均提供方向信息，可通过 `assertSemantics` 的 `orientation` 字段断言。
 
@@ -209,12 +211,12 @@ CSS Lite 支持渲染元素上的 `:first-child`、`:last-child`、`:first-of-ty
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
 
 
-单行和多行编辑器可用 `:value="display"` 配合 `@input="edit"` 实现受控输入。处理函数收到尝试编辑后的完整字符串，更新显示值对应的状态即可接受编辑，保持原值则恢复先前文本。这组绑定与 `v-model` 互斥。数值编辑器的可选数字属性保留缺省边界与显式零的区别。小数步进请使用 `ref<number>(2)` 和 `defineModel<number>()`。参见[受控编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.ruvue)。
+单行和多行编辑器可用 `:value="display"` 配合 `@input="edit"` 实现受控输入。处理函数收到尝试编辑后的完整字符串，更新显示值对应的状态即可接受编辑，保持原值则恢复先前文本。这组绑定与 `v-model` 互斥。数值编辑器的可选数字属性保留缺省边界与显式零的区别。小数步进请使用 `ref<number>(2)` 和 `defineModel<number>()`。参见[受控编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv)。
 
-单行文本输入框支持 `role="spinbutton"`，可选填有限数值 `aria-valuemin`、`aria-valuemax`、`aria-valuenow` 和格式化文本 `aria-valuetext`。省略的上下限保持为空。模型保留编辑中的字符串，组件负责步进和校验。输入框或多行编辑器可用零参数 `@blur` 在移焦时提交编辑。模型更新先于失焦回调，失焦回调先于下一按钮的点击回调。参见[数值编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.ruvue)。
+单行文本输入框支持 `role="spinbutton"`，可选填有限数值 `aria-valuemin`、`aria-valuemax`、`aria-valuenow` 和格式化文本 `aria-valuetext`。省略的上下限保持为空。模型保留编辑中的字符串，组件负责步进和校验。输入框或多行编辑器可用零参数 `@blur` 在移焦时提交编辑。模型更新先于失焦回调，失焦回调先于下一按钮的点击回调。参见[数值编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.rv)。
 
 带标签的 `progressbar` 支持有限数值 `aria-valuemin`、`aria-valuemax`（默认 0 和 100）、范围内的 `aria-valuenow` 和可选的 `aria-valuetext`。不确定进度时省略当前值。
 
-combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。
+combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.rv)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。
 
 [M13 图片与资源加载](m13.zh-CN.md)

@@ -1,0 +1,32 @@
+<script setup lang="ts">
+import Editor from "./Editor.rv"
+import Pick from "./Pick.rv"
+const initial = ref<string[]>(["A"])
+const accepted = ref<string[]>(["B"])
+const status = ref("Start")
+const id = useId()
+const term = ref("")
+function edit(next: string) { term.value = next.toUpperCase() }
+const result = computed<string>(() => "Owner " + initial.value.join() + "/" + accepted.value.join())
+function decline(values: string[]) { status.value = "Declined " + values.join() }
+function accept(values: string[]) { accepted.value = values }
+function after() { status.value = status.value + " after" }
+function reset() { initial.value = ["C"] }
+</script>
+<template>
+  <window width="380px" height="340px">
+    <Pick :id="id" aria-label="Controlled" :checkedItems="initial" @update:checkedItems="decline"
+          @click="after" @keydown.arrow-down="after"/>
+    <Pick aria-label="Accepted" :checkedItems="accepted" @update:checkedItems="accept"/>
+    <Pick aria-label="Seeded" :checkedItems="initial"/>
+    <Pick aria-label="Local"/>
+    <div class="flexLayout" @click="reset"><text>Reset</text></div>
+    <text>{{ status }}</text>
+    <text>{{ result }}</text>
+    <Editor :modelValue="term" @update:modelValue="edit" aria-label="Edit"/>
+  </window>
+</template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

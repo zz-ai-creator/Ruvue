@@ -1,0 +1,90 @@
+<template>
+  <window title="Rust bindings" width="420px" height="540px">
+    <div class="stack">
+      <text :class="[tone, wide ? { bold: true } : 'bold']">{{ status }}</text>
+      <input v-for="item in options" :key="item.id" type="radio" :aria-label="item.name"
+             v-model="selected" :value="item.id" :disabled="item.locked" @change="record"/>
+      <text>Selected {{ selected }} {{ last }}</text>
+      <template v-for="group in groups" :key="group.id">
+        <input v-for="name in group.names" :key="name" type="radio" v-model="group.picked"
+               :value="name" :aria-label="group.id + name" />
+        <text>{{ group.id }} chose {{ group.picked }}</text>
+      </template>
+      <button @click="reverse">Reverse</button>
+      <button @click="toggle">Show or hide</button>
+      <button @click="lock">Lock</button>
+      <Panel :hidden="locked" v-show="visible" class="outer" :class="{large: wide}"
+             :style="{ color: wide ? '#316293' : '#26384a' }" />
+      <Action :aria-label="status + ' button'" :disabled="locked" id="trigger"
+              style="height: 36px" :style="{ width: width + 'px' }" @click="resize" />
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::{Action, Panel};
+struct OptionRow {
+    id: i32,
+    name: String,
+    locked: bool,
+}
+struct Group {
+    id: String,
+    picked: String,
+    names: Vec<String>,
+}
+struct State {
+    selected: i32,
+    last: i32,
+    options: Vec<OptionRow>,
+    groups: Vec<Group>,
+    visible: bool,
+    locked: bool,
+    wide: bool,
+    width: i32,
+    tone: String,
+    status: String,
+}
+fn init() -> State {
+    let group = |id: &str| Group {
+        id: id.into(), picked: "X".into(), names: vec!["X".into(), "Y".into()],
+    };
+    State {
+        selected: 2,
+        last: 0,
+        options: vec![
+            OptionRow { id: 1, name: "First".into(), locked: false },
+            OptionRow { id: 2, name: "Second".into(), locked: false },
+            OptionRow { id: 3, name: "Third".into(), locked: true },
+        ],
+        groups: vec![group("A:"), group("B")],
+        visible: true, locked: false, wide: false, width: 140,
+        tone: "calm".into(), status: "Grow".into(),
+    }
+}
+impl State {
+    fn record(&mut self, value: i32) {
+        assert_eq!(value, self.selected);
+        self.last = value;
+    }
+    fn reverse(&mut self) {
+        self.options.reverse();
+        self.groups.reverse();
+    }
+    fn toggle(&mut self) { self.visible = !self.visible; }
+    fn lock(&mut self) { self.locked = !self.locked; }
+    fn resize(&mut self) {
+        self.wide = true;
+        self.width = 210;
+        self.tone = "strong".into();
+        self.status = "Grown".into();
+    }
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 4px; }
+.calm { color: #38516a; }
+.bold { font-weight: 600; }
+.strong { color: #234567; }
+.outer { font-size: 14px; }
+.large { font-size: 19px; }
+</style>

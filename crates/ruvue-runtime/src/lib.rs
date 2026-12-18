@@ -26,6 +26,7 @@ pub type HostFunction = Box<dyn Fn(&[Value]) -> Result<Value>>;
 mod host;
 pub use host::{HostSession, UiHost};
 pub use ruvue_view as view;
+pub mod native_view;
 mod worker;
 pub use worker::{
     Behavior, Inputs, InstanceId, Interrupt, MAX_BYTES, MAX_EVENTS, Policy, Worker, WorkerProfile,

@@ -6,7 +6,7 @@ use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType};
 use std::fmt::Write;
 
-fn ident(s: &str) -> bool {
+pub(super) fn ident(s: &str) -> bool {
     s.starts_with(|c: char| c == '_' || c.is_ascii_alphabetic())
         && s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
 }
@@ -45,7 +45,7 @@ pub fn slot_condition(src: &str) -> Option<(Option<&str>, &'static str, Vec<&str
     (!slots.is_empty()).then_some((field, op, slots))
 }
 
-fn parse<'a>(arena: &'a Allocator, src: &'a str, at: usize) -> Result<Expression<'a>> {
+pub(super) fn parse<'a>(arena: &'a Allocator, src: &'a str, at: usize) -> Result<Expression<'a>> {
     oxc_parser::Parser::new(arena, src, SourceType::mjs())
         .parse_expression()
         .map_err(|_| Error::new(at, "Expected one JavaScript expression"))
@@ -172,6 +172,7 @@ struct Pass<'s> {
     setup: &'s mut Setup,
     lookup: &'s mut dyn FnMut(&str, &str) -> Option<ValueType>,
     serial: usize,
+    outlets: Vec<BTreeMap<String, Vec<UiNode>>>,
     styles: &'s mut Vec<StyleRule>,
 }
 impl Pass<'_> {
@@ -179,6 +180,9 @@ impl Pass<'_> {
     // component expansion instead of emitting a worker-side JS expression.
     fn condition(&mut self, src: &str, at: usize) -> Result<String> {
         let src = src.trim();
+        if self.rust.is_some() {
+            return self.expression(src, at, Some(ValueType::Bool));
+        }
         if let Some((field, op, slots)) = slot_condition(src) {
             let tests = slots.join(&format!(" {op} "));
             return match field {
@@ -212,14 +216,7 @@ impl Pass<'_> {
         let src = src.trim();
         if let Some(module) = self.rust.as_deref_mut() {
             let Some(kind) = kind else {
-                let name = src.strip_suffix("()").unwrap_or(src).trim();
-                if module.actions.contains_key(name) {
-                    return Ok(name.to_owned());
-                }
-                return Err(Error::new(
-                    at,
-                    format!("Expected a registered Rust action, found {src}"),
-                ));
+                return module.handler(self.setup, src, &[], at);
             };
             let arena = Allocator::default();
             let expr = parse(&arena, src, at)?;
@@ -369,6 +366,24 @@ fn literal_options(expr: &Expression<'_>, src: &str, guard: &str) -> Option<Vec<
         _ => None,
     }
 }
+fn class_atoms<'a>(styles: &'a [StyleRule], scopes: Option<&[usize]>) -> BTreeSet<&'a str> {
+    styles
+        .iter()
+        .filter(|r| {
+            !r.default_rule
+                && scopes.is_none_or(|scope| r.scope.is_none_or(|id| scope.contains(&id)))
+        })
+        .flat_map(|r| r.class.split_whitespace())
+        .flat_map(|v| {
+            v.trim_end_matches('>')
+                .split(':')
+                .next()
+                .unwrap()
+                .split('.')
+        })
+        .filter(|s| !s.starts_with(['!', '@']))
+        .collect::<BTreeSet<_>>()
+}
 fn pairs(
     expr: &Expression<'_>,
     src: &str,
@@ -421,20 +436,7 @@ fn pairs(
         Expression::Identifier(_) | Expression::StaticMemberExpression(_) => {
             let path = expr.span().source_text(src);
             if class {
-                let names = styles
-                    .iter()
-                    .filter(|r| !r.default_rule)
-                    .flat_map(|r| r.class.split_whitespace())
-                    .flat_map(|v| {
-                        v.trim_end_matches('>')
-                            .split(':')
-                            .next()
-                            .unwrap()
-                            .split('.')
-                    })
-                    .filter(|s| !s.starts_with(['!', '@']))
-                    .collect::<BTreeSet<_>>();
-                for atom in names {
+                for atom in class_atoms(styles, None) {
                     let previous = items.remove(atom).unwrap_or_else(|| "false".into());
                     items.insert(atom.into(),format!("({previous}) || String(({path}) ?? '').split(/\\s+/).includes({atom:?})"));
                 }
@@ -508,6 +510,199 @@ fn pairs(
     Ok(())
 }
 
+// Keep Rust class membership in the typed view plan, including when a
+// string field occurs inside a class array or conditional branch.
+struct NativeClasses<'a> {
+    module: &'a rust::Module,
+    styles: &'a [StyleRule],
+    scopes: &'a [usize],
+    attr: &'a Attribute,
+    entries: BTreeMap<String, (ruvue_view::Expr, bool)>,
+}
+
+impl NativeClasses<'_> {
+    fn collect(
+        &mut self,
+        expr: &Expression<'_>,
+        guard: Option<ruvue_view::Expr>,
+        depth: u8,
+    ) -> Result<()> {
+        use ruvue_view::{Expr, Op, Type};
+        let at = self.attr.byte;
+        if depth > 36 {
+            return Err(Error::new(at, "Class expression nested too deeply"));
+        }
+        let guarded = |test: Expr| match &guard {
+            Some(g) => Expr::Binary(Op::And, Box::new(g.clone()), Box::new(test)),
+            None => test,
+        };
+        let mut add = |name: String, value: Expr, inferred: bool| {
+            let value = guarded(value);
+            let next = match self.entries.remove(&name) {
+                Some((prev, implicit)) => (
+                    Expr::Binary(Op::Or, Box::new(prev), Box::new(value)),
+                    implicit && inferred,
+                ),
+                None => (value, inferred),
+            };
+            self.entries.insert(name, next);
+        };
+        match expr {
+            Expression::ParenthesizedExpression(p) => {
+                self.collect(&p.expression, guard, depth + 1)?
+            }
+            Expression::ArrayExpression(a) => {
+                for item in &a.elements {
+                    let child = item
+                        .as_expression()
+                        .ok_or_else(|| Error::new(at, "Expected a class array element"))?;
+                    self.collect(child, guard.clone(), depth + 1)?;
+                }
+            }
+            Expression::ConditionalExpression(c) => {
+                let test = self.module.expression(&c.test, at, depth)?;
+                self.module.check(&test, Type::Bool, at)?;
+                self.collect(&c.consequent, Some(guarded(test.clone())), depth + 1)?;
+                self.collect(
+                    &c.alternate,
+                    Some(guarded(Expr::Not(Box::new(test)))),
+                    depth + 1,
+                )?;
+            }
+            Expression::NullLiteral(_) => {}
+            Expression::StringLiteral(_) | Expression::ObjectExpression(_) => {
+                let mut pairs_map = BTreeMap::new();
+                pairs(
+                    expr,
+                    &self.attr.value,
+                    at,
+                    true,
+                    self.styles,
+                    &mut pairs_map,
+                )?;
+                for (name, code) in pairs_map {
+                    let test = self.module.parse_expr(&code, at)?;
+                    self.module.check(&test, Type::Bool, at)?;
+                    add(name, test, false);
+                }
+            }
+            _ => {
+                let value = self.module.expression(expr, at, depth)?;
+                self.module.check(&value, Type::String, at)?;
+                for atom in class_atoms(self.styles, Some(self.scopes)) {
+                    add(
+                        atom.into(),
+                        Expr::HasClass(Box::new(value.clone()), atom.into()),
+                        true,
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+// Object keys are known at compile time, so the normal prop, event and
+// class/style checks also apply to the object forms of v-bind and v-on.
+fn native_attributes(n: &mut UiNode) -> Result<()> {
+    if !n
+        .attributes
+        .iter()
+        .any(|a| matches!(a.spelling.as_str(), "v-bind" | "v-on" | "v-text"))
+    {
+        return Ok(());
+    }
+    for a in std::mem::take(&mut n.attributes) {
+        if a.spelling == "v-text" {
+            if !matches!(
+                n.tag.as_str(),
+                "text"
+                    | "button"
+                    | "label"
+                    | "span"
+                    | "div"
+                    | "h1"
+                    | "h2"
+                    | "h3"
+                    | "h4"
+                    | "h5"
+                    | "h6"
+            ) || n.children.iter().any(|child| {
+                child
+                    .raw_text
+                    .as_ref()
+                    .is_none_or(|text| !text.trim().is_empty())
+            }) {
+                return Err(Error::new(
+                    a.byte,
+                    "v-text requires an empty text-bearing element",
+                ));
+            }
+            let mut text = n.clone();
+            text.tag.clear();
+            text.source_tag.clear();
+            text.attributes.clear();
+            text.children.clear();
+            text.root = false;
+            text.flow = Flow::Always;
+            text.byte = a.byte;
+            text.raw_text = Some(format!("{{{{ {} }}}}", a.value));
+            text.content = Some(Content::Interpolation(a.value));
+            n.children = vec![text];
+            continue;
+        }
+        if !matches!(a.spelling.as_str(), "v-bind" | "v-on") {
+            n.attributes.push(a);
+            continue;
+        }
+        let bad = || {
+            Error::new(
+                a.byte,
+                "Expected an object literal with static property names",
+            )
+        };
+        let arena = Allocator::default();
+        let Expression::ObjectExpression(obj) = parse(&arena, &a.value, a.byte)? else {
+            return Err(bad());
+        };
+        let events = a.spelling == "v-on";
+        for property in &obj.properties {
+            let ObjectPropertyKind::ObjectProperty(p) = property else {
+                return Err(bad());
+            };
+            let name = match &p.key {
+                PropertyKey::StaticIdentifier(id) => id.name.as_str(),
+                PropertyKey::StaticStringLiteral(s) => s.value.as_str().ok_or_else(bad)?,
+                _ => return Err(bad()),
+            };
+            if name.is_empty()
+                || !name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            {
+                return Err(bad());
+            }
+            let role = if events {
+                Role::Event
+            } else {
+                match name {
+                    "class" => Role::Class,
+                    "style" => Role::Style,
+                    _ => Role::Binding,
+                }
+            };
+            n.attributes.push(Attribute {
+                name: name.into(),
+                role,
+                spelling: format!("{}{name}", if events { '@' } else { ':' }),
+                value: p.value.span().source_text(&a.value).into(),
+                byte: a.byte,
+            });
+        }
+    }
+    Ok(())
+}
+
 impl Pass<'_> {
     fn row_source(&self, source: &str) -> String {
         if let Some(obj) = &self.setup.props_name
@@ -524,6 +719,201 @@ impl Pass<'_> {
     }
 
     fn visit(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
+        let Some(m) = self.rust.as_deref_mut() else {
+            return self.visit_inner(n, outer);
+        };
+        if let Some(attr) = n.attributes.iter().find(|a| {
+            a.role == Role::Model && a.spelling.contains('.') || a.spelling.starts_with("v-model.")
+        }) {
+            return Err(Error::new(
+                attr.byte,
+                "Rust v-model modifiers are not supported. Use :value and @input on an editor",
+            ));
+        }
+        native_attributes(n)?;
+        let before = m.scope.clone();
+        m.begin_loop(n, self.setup)?;
+        if let Some(name) = m.current().imports.get(&n.tag) {
+            let module = *m
+                .module_ids
+                .get(name)
+                .ok_or_else(|| Error::new(n.byte, "Recursive component import"))?;
+            self.component(n, module)?;
+        } else {
+            m.choice(n, self.setup)?;
+            self.visit_inner(n, outer)?;
+        }
+        self.rust.as_deref_mut().unwrap().scope = before;
+        Ok(())
+    }
+    fn component(&mut self, n: &mut UiNode, module: usize) -> Result<()> {
+        let m = self.rust.as_deref_mut().unwrap();
+        let parent = m.scope.site;
+        let mut ancestor = parent;
+        while ancestor != 0 {
+            if m.plan.sites[ancestor].module == module {
+                return Err(Error::new(n.byte, "Recursive component template"));
+            }
+            ancestor = m.plan.sites[ancestor].parent;
+        }
+        if let Flow::If(condition) = &mut n.flow {
+            let expr = m.parse_expr(condition, n.byte)?;
+            let i = m.cursor();
+            *condition = m.project(self.setup, expr, ValueType::Bool, n.byte)?;
+            m.scope.guard = Some(i);
+        }
+        let forward = m.modules[module - 1].root_attributes(n);
+        let site = m.site(n, self.setup, module)?;
+        let mut slots = BTreeMap::<String, Vec<UiNode>>::new();
+        for node in std::mem::take(&mut n.children) {
+            if node
+                .raw_text
+                .as_deref()
+                .is_some_and(|s| s.trim().is_empty())
+            {
+                continue;
+            }
+            if node.tag == "template" && matches!(node.flow, Flow::Always) {
+                if node.attributes.len() != 1 || !node.attributes[0].value.is_empty() {
+                    return Err(Error::new(
+                        node.byte,
+                        "Use a static slot name without slot props",
+                    ));
+                }
+                let name = node
+                    .attributes
+                    .iter()
+                    .find_map(|a| {
+                        a.spelling
+                            .strip_prefix('#')
+                            .or_else(|| a.spelling.strip_prefix("v-slot:"))
+                    })
+                    .ok_or_else(|| Error::new(node.byte, "Expected #name on slot template"))?;
+                if slots.insert(name.into(), node.children).is_some() {
+                    return Err(Error::new(node.byte, "Duplicate named slot"));
+                }
+            } else {
+                slots.entry("default".into()).or_default().push(node);
+            }
+        }
+        m.supplied.insert(site, slots.keys().cloned().collect());
+        self.outlets.push(slots);
+        m.scope.site = site;
+        let child = &m.modules[module - 1];
+        let file = child.path.clone();
+        let mut root = child.template.clone().unwrap();
+        if root.tag == "window" || root.tag == "slot" {
+            return Err(Error::new(n.byte, "Expected an element at component root"));
+        }
+        root.scopes.extend(n.scopes.iter().copied());
+        self.visit(&mut root, None).map_err(|mut e| {
+            if e.file.is_none() {
+                e.file = Some(file)
+            }
+            e
+        })?;
+        if let Some(name) = self.outlets[site].keys().next() {
+            return Err(Error::new(n.byte, format!("Unknown slot {name}")));
+        }
+        if !matches!(n.flow, Flow::Always) {
+            if !matches!(root.flow, Flow::Always) {
+                return Err(Error::new(
+                    n.byte,
+                    "Wrap a conditional or repeated component root in a container",
+                ));
+            }
+            root.flow = n.flow.clone();
+        }
+        root.attributes.extend(
+            n.attributes
+                .iter()
+                .filter(|a| a.spelling == ":key" && matches!(n.flow, Flow::For { .. }))
+                .cloned(),
+        );
+        if !forward.is_empty() {
+            // The root is now a concrete element, even for a chain of wrappers.
+            // Lower only the caller's attributes, in its lexical and row scope.
+            self.rust.as_deref_mut().unwrap().scope.site = parent;
+            n.tag.clone_from(&root.tag);
+            n.flow = Flow::Always;
+            n.attributes = forward;
+            self.visit_inner(n, None)?;
+            for mut a in std::mem::take(&mut n.attributes) {
+                if a.spelling.starts_with("$inline") {
+                    // The caller's inline declarations follow the child's.
+                    let mut rule = self
+                        .styles
+                        .iter()
+                        .find(|r| r.class == a.value)
+                        .ok_or_else(|| Error::new(a.byte, "Missing inline style"))?
+                        .clone();
+                    a.value = format!("!rvBound{}", self.styles.len());
+                    rule.class.clone_from(&a.value);
+                    self.styles.push(rule);
+                } else if a.role == Role::Event {
+                    if root
+                        .attributes
+                        .iter()
+                        .any(|inner| inner.role == Role::Event && inner.name == a.name)
+                    {
+                        return Err(Error::new(
+                            a.byte,
+                            format!(
+                                "Root already handles @{}. Declare an Emit event on the component",
+                                a.name
+                            ),
+                        ));
+                    }
+                } else if matches!(a.role, Role::Literal | Role::Binding)
+                    && !matches!(a.name.as_str(), "class" | "v-show")
+                {
+                    root.attributes.retain(|inner| {
+                        !matches!(inner.role, Role::Literal | Role::Binding) || inner.name != a.name
+                    });
+                }
+                root.attributes.push(a);
+            }
+        }
+        *n = root;
+        Ok(())
+    }
+    fn children(&mut self, n: &mut UiNode, row: Option<&RowScope>) -> Result<()> {
+        let mut children = vec![];
+        for mut child in std::mem::take(&mut n.children) {
+            if child.tag == "slot"
+                && let Some(m) = self.rust.as_deref_mut()
+            {
+                let site = m.scope.site;
+                if site == 0 {
+                    return Err(Error::new(child.byte, "No parent to supply slot"));
+                }
+                if child.attributes.iter().any(|a| a.spelling != "name") {
+                    return Err(Error::new(
+                        child.byte,
+                        "Dynamic slots and slot props are not supported",
+                    ));
+                }
+                let key = child.attribute("name").unwrap_or("default");
+                let mut content = if let Some(supplied) = self.outlets[site].remove(key) {
+                    m.scope.site = m.plan.sites[site].parent;
+                    supplied
+                } else {
+                    child.children
+                };
+                for slot in &mut content {
+                    self.visit(slot, row)?;
+                }
+                self.rust.as_deref_mut().unwrap().scope.site = site;
+                children.extend(content);
+            } else {
+                self.visit(&mut child, row)?;
+                children.push(child);
+            }
+        }
+        n.children = children;
+        Ok(())
+    }
+    fn visit_inner(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
         let local = match &n.flow {
             Flow::For { item, source, .. } if ident(item) && ident(source) => n
                 .attributes
@@ -576,15 +966,13 @@ impl Pass<'_> {
                     n.byte,
                 )?));
             }
-            if n.attributes.iter().any(|a| {
-                matches!(
-                    a.role,
-                    Role::Repeat | Role::Model | Role::Reference | Role::Translation
-                )
-            }) {
+            if n.attributes
+                .iter()
+                .any(|a| matches!(a.role, Role::Reference | Role::Translation))
+            {
                 return Err(Error::new(
                     n.byte,
-                    "Rust view requires read-only bindings and named actions at this stage",
+                    "Unsupported Rust ref or translation directive",
                 ));
             }
         } else {
@@ -610,7 +998,7 @@ impl Pass<'_> {
                 *value = self.expression(value, n.byte, Some(ValueType::String))?;
             }
         }
-        let outer_guard = self.rust.as_ref().and_then(|m| m.guard);
+        let outer_guard = self.rust.as_ref().and_then(|m| m.scope.guard);
         if self.rust.is_some() {
             // Lower the condition before all other bindings on this node.
             n.attributes.sort_by_key(|a| a.role != Role::Condition);
@@ -657,6 +1045,45 @@ impl Pass<'_> {
                     let mut entries = BTreeMap::new();
                     let arena = Allocator::default();
                     let expr = parse(&arena, &a.value, a.byte)?;
+                    if class && let Some(m) = self.rust.as_deref_mut() {
+                        let mut classes = NativeClasses {
+                            module: m,
+                            styles: self.styles,
+                            scopes: &n.scopes,
+                            attr: a,
+                            entries: BTreeMap::new(),
+                        };
+                        classes.collect(&expr, None, 0)?;
+                        let mut explicit = Vec::new();
+                        let mut inferred = Vec::new();
+                        for (atom, (test, implicit)) in classes.entries {
+                            if matches!(
+                                test,
+                                ruvue_view::Expr::Const(ruvue_view::Scalar::Bool(true))
+                            ) {
+                                let mut literal = a.clone();
+                                literal.role = Role::Literal;
+                                literal.value = atom;
+                                extra.push(literal);
+                                continue;
+                            }
+                            let field = m.project(self.setup, test, ValueType::Bool, a.byte)?;
+                            let bindings = if implicit {
+                                &mut inferred
+                            } else {
+                                &mut explicit
+                            };
+                            bindings.push(format!("{atom}:{field}"));
+                        }
+                        if !inferred.is_empty() {
+                            let mut tokens = a.clone();
+                            tokens.spelling = "$classTokens".into();
+                            tokens.value = format!("{{{}}}", inferred.join(","));
+                            extra.push(tokens);
+                        }
+                        a.value = format!("{{{}}}", explicit.join(","));
+                        continue;
+                    }
                     pairs(&expr, &a.value, a.byte, class, self.styles, &mut entries)?;
                     let mut fields = Vec::new();
                     for (key, src) in entries {
@@ -727,10 +1154,35 @@ impl Pass<'_> {
                     }
                     a.value = format!("{{{}}}", fields.join(","));
                 }
+                Role::Model if self.rust.is_some() => {
+                    let ty = match n.tag.as_str() {
+                        "input" | "textarea" => ruvue_view::Type::String,
+                        "dialog" => ruvue_view::Type::Bool,
+                        _ => return Err(Error::new(a.byte, "Unsupported Rust model target")),
+                    };
+                    a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
+                }
                 Role::Event => {
-                    if self.rust.is_some()
-                        && matches!(a.name.as_str(), "layout" | "input" | "change")
-                    {
+                    if let Some(m) = self.rust.as_deref_mut() {
+                        if matches!(a.name.as_str(), "click" | "input")
+                            && m.plan
+                                .events
+                                .get(&a.value)
+                                .is_some_and(|e| e.assign.is_some())
+                        {
+                            continue;
+                        }
+                        if a.name == "input" {
+                            a.value = m.handler(
+                                self.setup,
+                                &a.value,
+                                &[ruvue_view::Type::String],
+                                a.byte,
+                            )?;
+                            continue;
+                        }
+                    }
+                    if self.rust.is_some() && matches!(a.name.as_str(), "layout" | "change") {
                         return Err(Error::new(
                             a.byte,
                             "Rust handlers with event payloads are not supported yet",
@@ -749,9 +1201,9 @@ impl Pass<'_> {
                 }
                 Role::Condition => {
                     if let Some(m) = self.rust.as_deref_mut() {
-                        let index = m.projections.len();
+                        let index = m.cursor();
                         a.value = self.expression(&a.value, a.byte, Some(ValueType::Bool))?;
-                        self.rust.as_deref_mut().unwrap().guard = Some(index);
+                        self.rust.as_deref_mut().unwrap().scope.guard = Some(index);
                     } else {
                         a.value = self.condition(&a.value, a.byte)?;
                     }
@@ -824,6 +1276,7 @@ impl Pass<'_> {
                             | "aria-orientation"
                             | "aria-current"
                             | "aria-pressed"
+                            | "aria-modal"
                             | "aria-expanded"
                             | "aria-disabled"
                             | "aria-controls"
@@ -844,6 +1297,7 @@ impl Pass<'_> {
                         continue;
                     }
                     let ty = match a.name.as_str() {
+                        "src" if self.rust.is_some() => Some(ValueType::String),
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
@@ -874,9 +1328,9 @@ impl Pass<'_> {
                         // A boolean coercion would silently convert "mixed" to true.
                         "aria-selected" if tab => Some(ValueType::String),
                         "aria-checked" if checkbox => Some(ValueType::String),
-                        "disabled" | "aria-disabled" | "aria-pressed" | "aria-expanded"
-                        | "aria-selected" | "aria-checked" | "aria-invalid" | "readonly"
-                        | "aria-hidden" | "aria-required" => Some(ValueType::Bool),
+                        "disabled" | "aria-disabled" | "aria-pressed" | "aria-modal"
+                        | "aria-expanded" | "aria-selected" | "aria-checked" | "aria-invalid"
+                        | "readonly" | "aria-hidden" | "aria-required" => Some(ValueType::Bool),
                         "required" if matches!(n.tag.as_str(), "input" | "textarea") => {
                             Some(ValueType::Bool)
                         }
@@ -900,11 +1354,9 @@ impl Pass<'_> {
         n.attributes
             .retain(|a| !matches!(a.role, Role::Class | Role::Style) || a.value != "{}");
         n.attributes.extend(extra);
-        for child in &mut n.children {
-            self.visit(child, row)?
-        }
+        self.children(n, row)?;
         if let Some(m) = self.rust.as_deref_mut() {
-            m.guard = outer_guard;
+            m.scope.guard = outer_guard;
         }
         if let Some(scope) = local
             && !scope.columns.borrow().is_empty()
@@ -945,6 +1397,7 @@ pub fn lower_bindings(
         lookup: &mut lookup,
         styles: &mut c.styles,
         serial: 0,
+        outlets: vec![BTreeMap::new()],
     }
     .visit(&mut c.root, None)
 }

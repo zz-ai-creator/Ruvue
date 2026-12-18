@@ -10,11 +10,12 @@ from PIL import Image, ImageChops
 
 
 def fingerprint(source, watched):
-    paths = set(source.parent.glob("*.ruvue"))
+    suffixes = ("*.rv", "*.vue", "*.ruvue")
+    paths = {p for pattern in suffixes for p in source.parent.glob(pattern)}
     for directory in watched:
         if not directory.is_dir():
             raise ValueError(f"Missing source directory {directory}")
-        paths.update(directory.rglob("*.ruvue"))
+        paths.update(p for pattern in suffixes for p in directory.rglob(pattern))
     return {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 

@@ -2,8 +2,10 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-const VERSION: u32 = 19;
+const VERSION: u32 = 20;
 impl Program {
+    pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
+
     pub fn native_source(&self) -> std::borrow::Cow<'_, str> {
         if !self.deferred {
             return std::borrow::Cow::Borrowed(&self.rust);
@@ -186,7 +188,8 @@ impl Program {
             "const HOST:(u32,&str,&str,&str)=({VERSION},{engine:?},{renderer:?},{mode:?});"
         )
         .unwrap();
-        host.push_str(&loader(rust, prepared));
+        let can_watch = rust && mode == "desktop" && !prepared;
+        host.push_str(&loader(rust, prepared, can_watch));
         host.push_str(include_str!("development_style.inc"));
         if prepared {
             for (name, enabled) in [
@@ -202,6 +205,12 @@ impl Program {
             }
         }
         if let Some(module) = &self.behavior {
+            if can_watch {
+                host=host.replace("// @watch_state","watch:Option<ViewUpdates>,")
+                    .replace("// @watch_init","watch:ViewUpdates::new(wake.clone()),")
+                    .replace("// @watch_update",r#"if let Err(e)=view.reload(scene){eprintln!("Ruvue view rejected: {e}");}"#);
+                host.push_str(include_str!("watch.inc"));
+            }
             host.push_str(&rust_module(module));
         }
         host
@@ -211,9 +220,21 @@ impl Program {
 pub(super) fn worker_source(rust: bool) -> String {
     let shared = include_str!("script.inc").replace("\r\n", "\n");
     if rust {
-        shared.replace("// @refresh","").replace("// @engine\n","")
+        shared.replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
-        .replace("// @mount\n","let worker=Worker::mount(rv_component::binding::mount,KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;\n")
+        .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
+        .replace("// @nested_lists",r#"
+                self.model.nested_lists.remove(name);
+                if list.first().is_some_and(|row|row.contains_key("rvParent")) {
+                    let groups = self.model.nested_lists.entry(name.into()).or_default();
+                    for mut row in list {
+                        let parent = row.remove("rvParent").ok_or_else(||ScriptError::Type("Missing parent key".into()))?;
+                        groups.entry(parent).or_default().push(row);
+                    }
+                    continue;
+                }"#)
+        .replace("// @row_edge","if !key.1.is_empty(){args.push(Value::String(key.1.clone()));}")
+        .replace("// @mount\n","let worker=Worker::mount(|_|ruvue_runtime::native_view::NativeView::mount(&document().plan,FACTORIES),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;\n")
     } else {
         shared
             .replace("// @refresh",r#"self.session.worker.push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;"#)
@@ -224,15 +245,15 @@ pub(super) fn worker_source(rust: bool) -> String {
     }
 }
 
-fn loader(rust: bool, prepared: bool) -> String {
+fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
     let loader = include_str!("development.inc").replace("\r\n", "\n");
     let loader = if rust {
-        loader.replace("// @behavior_field","plan: Vec<ruvue_runtime::view::Projection>,")
+        loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan,")
         .replace("// @behavior_init","plan: serde_json::from_value(bridge[\"plan\"].clone()).map_err(|e|e.to_string())?,")
-        .replace("/* @behavior_check */","!data[\"script\"].is_null() || data[\"bridge\"][\"catalog\"]!=rv_component::binding::CATALOG")
-        .replace("/* @event_name */",r#"{if !rv_component::binding::ACTIONS.contains(&s){return Err(format!("Unknown Rust action {s}"))} s.to_string()}"#)
+        .replace("/* @behavior_check */","!data[\"script\"].is_null() || data[\"bridge\"][\"catalog\"]!=CATALOG")
+        .replace("/* @event_name */",r#"{if bridge["plan"]["events"].get(s).is_none(){return Err(format!("Unknown Rust action {s}"))} s.to_string()}"#)
         .replace("// @check_engine\n","")
-        .replace("// @validate_plan","rv_component::binding::validate(&doc)?;")
+        .replace("// @validate_plan","doc.plan.validate(FIELDS,doc.kinds.len())?;")
     } else {
         loader
             .replace("// @validate_plan", "")
@@ -247,7 +268,11 @@ fn loader(rust: bool, prepared: bool) -> String {
     };
     let reader = if rust {
         r#"{
-        let input: Box<dyn Read>=if std::env::var_os("RUVUE_VIEW_STDIN").is_some(){
+        let input: Box<dyn Read>=if std::env::var_os("RUVUE_VIEW_WATCH").is_some(){
+            let mut line=String::new();
+            std::io::stdin().read_line(&mut line).map_err(|e|e.to_string())?;
+            Box::new(std::io::Cursor::new(line.into_bytes()))
+        }else if std::env::var_os("RUVUE_VIEW_STDIN").is_some(){
             Box::new(std::io::stdin())
         }else{
             let path=/* @view_path */;
@@ -263,55 +288,200 @@ fn loader(rust: bool, prepared: bool) -> String {
     } else {
         r#"std::env::current_exe().map_err(|e|e.to_string())?.with_extension("rvui")"#
     };
+    // Non-watching hosts only install once and keep lock-free document reads.
+    let store = if can_watch {
+        ""
+    } else {
+        r#"static DOCUMENT: std::sync::OnceLock<Document> = std::sync::OnceLock::new();
+fn document() -> &'static Document { DOCUMENT.get().unwrap() }
+fn store_document(doc: Document) -> Result<(), Document> { DOCUMENT.set(doc) }"#
+    };
     loader
+        .replace("// @document_store", store)
         .replace("/* @document_reader */", reader)
         .replace("/* @view_path */", path)
 }
 
-fn rust_module(m: &ruvue_compiler::rust::Module) -> String {
+fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
+    let mut code = String::new();
+    let mut factories = vec![];
+    let mut fields = vec![];
+    for (i, m) in root.declarations().enumerate() {
+        let name = if i == 0 {
+            "rv_component".to_owned()
+        } else {
+            format!("rv_component_{i}")
+        };
+        let types = m
+            .reads
+            .values()
+            .map(|(ty, _)| format!("ruvue_runtime::view::Type::{ty:?}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        fields.push(format!("&[{types}]"));
+        factories.push(format!("{name}::binding::create"));
+        let glue = component_binding(m);
+        writeln!(
+            code,
+            "\nmod {name} {{\n{}\npub(super) mod binding {{\n{glue}\n}}\n}}",
+            m.source.replace("\r\n", "\n")
+        )
+        .unwrap();
+    }
+    writeln!(code,"const CATALOG:&str={:?};\nconst FIELDS:&[&[ruvue_runtime::view::Type]]=&[{}];\nconst FACTORIES:&[ruvue_runtime::native_view::Factory]=&[{}];",root.catalog(),fields.join(","),factories.join(",")).unwrap();
+    code
+}
+// Generate one read/write bridge per declared vector, independent of how
+// often (or at what nesting depth) the template iterates over it.
+fn row_bindings(
+    columns: &[ruvue_compiler::rust::Column],
+    source: usize,
+    read: &str,
+    write: &str,
+    path: &str,
+    depth: usize,
+    arms: &mut String,
+) -> String {
+    let mut values = Vec::new();
+    for (column, field) in columns.iter().enumerate() {
+        let suffix = if field.name.is_empty() {
+            String::new()
+        } else {
+            format!(".{}", field.name)
+        };
+        let access = if suffix.is_empty() {
+            "(*item)".to_string()
+        } else {
+            format!("item{suffix}")
+        };
+        let next = format!("{write}.get_mut(*i{depth}).ok_or_else(invalid)?{suffix}");
+        let route = format!("{path}(i{depth},{column})");
+        let value = if !field.children.is_empty() {
+            row_bindings(
+                &field.children,
+                source,
+                &access,
+                &next,
+                &format!("{route},"),
+                depth + 1,
+                arms,
+            )
+        } else {
+            if !suffix.is_empty() {
+                writeln!(
+                    arms,
+                    "({source},[{route}],Scalar::{:?}(v))=>{{{next}=v;Ok(())}},",
+                    field.ty
+                )
+                .unwrap();
+            }
+            format!("{access}.clone()")
+        };
+        values.push(format!("Scalar::{:?}({value})", field.ty));
+    }
+    format!(
+        "{read}.iter().map(|item|vec![{}]).collect()",
+        values.join(",")
+    )
+}
+fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
     let mut read = String::new();
+    let mut write = String::new();
+    let mut rows = String::new();
     let mut actions = String::new();
-    let mut fields = Vec::new();
-    for (i, (ty, code)) in m.reads.values().enumerate() {
+    let mut fields = String::new();
+    let mut params = String::new();
+    for (i, (name, (ty, code))) in m.reads.iter().enumerate() {
         let ty = format!("{ty:?}");
-        let code = code.clone();
-        let code = if code.starts_with("self.") {
-            code
-        } else {
-            format!("super::{code}")
+        let value = match ty.as_str() {
+            "String" => format!("({code}).to_string()"),
+            "Rows" => row_bindings(&m.lists[name], i, code, code, "", 0, &mut rows),
+            _ => code.to_owned(),
         };
-        let code = if ty == "String" {
-            format!("({code}).to_string()")
-        } else {
-            code
-        };
-        writeln!(read, "{i}=>Scalar::{ty}({code}),").unwrap();
-        fields.push(format!("Type::{ty}"));
+        writeln!(read, "{i}=>Ok(Scalar::{ty}({value})),").unwrap();
+        if m.writes.contains(name) {
+            writeln!(write, "({i},Scalar::{ty}(v))=>{{{code}=v;Ok(())}},").unwrap();
+        }
     }
-    for (name, code) in &m.actions {
-        let prefix = if code.starts_with("self.") {
-            ""
-        } else {
-            "super::"
-        };
-        writeln!(actions, "{name:?}=>{{{prefix}{code};}},").unwrap();
+    for (model, key, tag) in [(false, "props", "Props"), (true, "models", "Models")] {
+        let mut init = String::new();
+        for (i, (name, ty)) in m.props.iter().enumerate() {
+            if m.models.contains(name) == model {
+                writeln!(init,"{name}:match values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
+            }
+        }
+        if !init.is_empty() {
+            writeln!(fields, "{key}:super::{tag},").unwrap();
+            writeln!(params, "{key}:super::{tag}{{{init}}},").unwrap();
+        }
     }
-    let glue = include_str!("rust_behavior.inc")
+    for (name, a) in &m.actions {
+        let patterns = a
+            .args
+            .iter()
+            .enumerate()
+            .map(|(i, t)| format!("Scalar::{t:?}(arg{i})"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let locals = (0..a.args.len())
+            .map(|i| format!("let arg{i}=arg{i}.clone();"))
+            .collect::<String>();
+        let call = &a.code;
+        if a.emits {
+            let mut arms = String::new();
+            for (event, (variant, types)) in &m.emits {
+                let mut pat = String::new();
+                if !types.is_empty() {
+                    let args = (0..types.len())
+                        .map(|i| format!("x{i}"))
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    pat = format!("({args})");
+                }
+                let values = types
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| format!("Scalar::{t:?}(x{i})"))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                writeln!(
+                    arms,
+                    "super::Emit::{variant}{pat}=>({event:?},vec![{values}]),"
+                )
+                .unwrap();
+            }
+            writeln!(
+                actions,
+                "({name:?},[{patterns}])=>{{{locals}Ok(vec![match {call}{{{arms}}}])}},"
+            )
+            .unwrap();
+        } else {
+            writeln!(
+                actions,
+                "({name:?},[{patterns}])=>{{{locals}{call};Ok(vec![])}},"
+            )
+            .unwrap();
+        }
+    }
+    include_str!("rust_behavior.inc")
         .replace("// @read", &read)
+        .replace("// @write", &write)
+        .replace("// @rows", &rows)
         .replace("// @actions", &actions)
+        .replace("/* @fields */", &fields)
+        .replace("/* @params */", &params)
+        .replace(
+            "/* @state */",
+            if m.has_state { "super::State" } else { "()" },
+        )
         .replace(
             "/* @init */",
-            if m.init {
+            if m.init_props {
+                "super::init(&params.props)"
+            } else if m.init {
                 "super::init()"
             } else {
                 "Default::default()"
             },
-        );
-    let types = fields.join(",");
-    let names = m.actions.keys().collect::<Vec<_>>();
-    let catalog = m.catalog();
-    format!(
-        "\nmod rv_component {{\n{}\npub(super) mod binding {{\npub(in super::super) const ACTIONS:&[&str]=&{names:?};\npub(in super::super) const FIELDS:&[Type]=&[{types}];\npub(in super::super) const CATALOG:&str={catalog:?};\n{glue}\n}}\n}}\n",
-        m.source
-    )
+        )
 }

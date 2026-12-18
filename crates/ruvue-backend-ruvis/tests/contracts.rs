@@ -55,10 +55,10 @@ impl Project {
         fs::write(self.0.join(file), src).unwrap()
     }
     fn error(&self, src: &str) -> Diagnostic {
-        self.write("App.ruvue", src);
+        self.write("App.rv", src);
         Adapter::new(catalog())
             .unwrap()
-            .resolve(&self.0.join("App.ruvue"))
+            .resolve(&self.0.join("App.rv"))
             .err()
             .expect("expected failure")
     }
@@ -87,18 +87,18 @@ fn version_and_catalog_validation() {
 fn resolves_diamond_and_mixed_extensions() {
     let p = Project::new("graph");
     p.write(
-        "App.ruvue",
+        "App.rv",
         r#"<script setup>
 import Left from './nested/Left.vue'
-import Right from "./Right.ruvue"
+import Right from "./Right.rv"
 </script><template><window><Left/><Right/></window></template>"#,
     );
-    p.write("nested/Left.vue","<script setup>import  Shared  from  '../Shared.ruvue';</script><template><Shared label='left'/></template>");
-    p.write("Right.ruvue","<script setup>import Other from './Shared.ruvue'</script><template><Other label='right'/></template>");
-    p.write("Shared.ruvue","<script setup>defineProps({label:String})</script><template><Label :text='label'/></template>");
+    p.write("nested/Left.vue","<script setup>import  Shared  from  '../Shared.rv';</script><template><Shared label='left'/></template>");
+    p.write("Right.rv","<script setup>import Other from './Shared.rv'</script><template><Other label='right'/></template>");
+    p.write("Shared.rv","<script setup>defineProps({label:String})</script><template><Label :text='label'/></template>");
     let graph = Adapter::new(catalog())
         .unwrap()
-        .resolve(&p.0.join("App.ruvue"))
+        .resolve(&p.0.join("App.rv"))
         .unwrap();
     assert_eq!(graph.modules.len(), 4);
     let imports = &graph.modules[&graph.entry].imports;
@@ -129,7 +129,7 @@ fn errors_belong_to_the_declaring_file() {
             "import X",
         ),
         (
-            "<script setup>\nimport X from '../App.ruvue'</script><template><Box/></template>",
+            "<script setup>\nimport X from '../App.rv'</script><template><Box/></template>",
             "cycle",
             "import X",
         ),
@@ -165,10 +165,10 @@ import Row from './Row.vue'
 const flag=ref(true)
 function save(s:string){}
 </script><template><window><Row label="hello" v-model:enabled="flag" @saved="save"><Box/></Row></window></template>"#;
-    p.write("App.ruvue", src);
+    p.write("App.rv", src);
     Adapter::new(catalog())
         .unwrap()
-        .resolve(&p.0.join("App.ruvue"))
+        .resolve(&p.0.join("App.rv"))
         .unwrap();
     for (from, to, why) in [
         ("label=\"hello\"", "", "Missing property"),
@@ -193,7 +193,7 @@ fn check_command_reports_version_and_hello() {
     use std::process::Command;
     let exe = env!("CARGO_BIN_EXE_ruvue-ruvis-check");
     let output = Command::new(exe)
-        .args(["tests/fixtures/capabilities.json", "examples/Hello.ruvue"])
+        .args(["tests/fixtures/capabilities.json", "examples/Hello.rv"])
         .output()
         .unwrap();
     assert!(
@@ -207,7 +207,7 @@ fn check_command_reports_version_and_hello() {
     p.write("other.json", r#"{"version":99,"future":true}"#);
     let output = Command::new(exe)
         .arg(p.0.join("other.json"))
-        .arg("missing.ruvue")
+        .arg("missing.rv")
         .output()
         .unwrap();
     assert!(!output.status.success());
@@ -232,8 +232,8 @@ fn rejects_unresolved_types_inside_contracts() {
 #[test]
 fn static_tree_is_deterministic_and_interns_resources() {
     let project = Project::new("static");
-    project.write("App.ruvue",r#"<template><window title="Hello"><div><text>Hello</text><text>你好 "Rust"</text></div><text text="Hello"/></window></template>"#);
-    let path = project.0.join("App.ruvue");
+    project.write("App.rv",r#"<template><window title="Hello"><div><text>Hello</text><text>你好 "Rust"</text></div><text text="Hello"/></window></template>"#);
+    let path = project.0.join("App.rv");
     let ui = ruvue_backend_ruvis::compile_static(&path).unwrap();
     assert_eq!(ui.resources(), &["Hello", "你好 \"Rust\""]);
     assert_eq!(
@@ -276,8 +276,8 @@ fn unsupported_static_inputs_fail_before_generation() {
             "CSS",
         ),
     ] {
-        project.write("App.ruvue", src);
-        let e = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue")).unwrap_err();
+        project.write("App.rv", src);
+        let e = ruvue_backend_ruvis::compile_static(&project.0.join("App.rv")).unwrap_err();
         assert!(e.message.contains(expected), "{e}");
     }
 }
@@ -298,8 +298,8 @@ fn css_grid_keeps_css_line_numbers_and_resolves_scoped_styles() {
         decl.value,
         ruvue_compiler::Measure::GridPlacement { start: 2, span: 3 }
     );
-    project.write("App.ruvue", src);
-    let code = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue"))
+    project.write("App.rv", src);
+    let code = ruvue_backend_ruvis::compile_static(&project.0.join("App.rv"))
         .unwrap()
         .rust();
     for fragment in [
@@ -315,12 +315,12 @@ fn css_grid_keeps_css_line_numbers_and_resolves_scoped_styles() {
 #[test]
 fn grid_lines_and_scroll_axes_follow_the_cascade() {
     let project = Project::new("named-lines");
-    project.write("App.ruvue",r#"<template><window class="grid"><div class="item" /></window></template>
+    project.write("App.rv",r#"<template><window class="grid"><div class="item" /></window></template>
 <style scoped>
 .grid { display: grid; grid-template-columns: repeat(2, [slot] minmax(20px, 1fr) [end]); grid-auto-flow: dense row; }
 .item { grid-column: slot 2 / span end; grid-row-start: -2; overflow: auto scroll; overflow-y: clip; scrollbar-width: thin; align-self: baseline; }
 </style>"#);
-    let code = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue"))
+    let code = ruvue_backend_ruvis::compile_static(&project.0.join("App.rv"))
         .unwrap()
         .rust();
     for fragment in [
@@ -360,8 +360,8 @@ fn style_diagnostics_are_local_and_fail_closed() {
         let src = format!(
             "<template><window><div class=\"x\"/></window></template>\n<style scoped>\n.x {{ {decl}; }}\n</style>"
         );
-        project.write("App.ruvue", &src);
-        let error = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue")).unwrap_err();
+        project.write("App.rv", &src);
+        let error = ruvue_backend_ruvis::compile_static(&project.0.join("App.rv")).unwrap_err();
         assert_eq!(error.line, 3, "{error}");
     }
 }
@@ -370,12 +370,12 @@ fn style_diagnostics_are_local_and_fail_closed() {
 fn host_styles_validate_inactive_variants_and_bindings() {
     use ruvue_backend_ruvis::compile_with_switches;
     let project = Project::new("switches");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let src = r#"<template><window><switch v-model="dark" :class="{ enabled: dark }"/></window></template>
 <style scoped>.enabled { background: var(--missing); }</style>"#;
-    project.write("App.ruvue", src);
+    project.write("App.rv", src);
     assert_eq!(compile_with_switches(&path, &["dark"]).unwrap_err().line, 2);
-    project.write("App.ruvue", &src.replace("var(--missing)", "#123"));
+    project.write("App.rv", &src.replace("var(--missing)", "#123"));
     assert!(compile_with_switches(&path, &[]).is_err());
     assert!(compile_with_switches(&path, &["dark", "dark"]).is_err());
     assert!(compile_with_switches(&path, &["dark", "extra"]).is_err());
@@ -387,7 +387,7 @@ fn host_styles_validate_inactive_variants_and_bindings() {
 #[test]
 fn live_bindings_report_invalid_lifetimes() {
     let project = Project::new("live");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for (body, expected) in [
         (
             r#"<text v-for="p in people">{{ p.name }}</text>"#,
@@ -404,7 +404,7 @@ fn live_bindings_report_invalid_lifetimes() {
         (r#"<switch v-model="dark" @click="go"/>"#, "switch cannot"),
     ] {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!("<template><window>\n{body}\n</window></template>"),
         );
         let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
@@ -416,11 +416,11 @@ fn live_bindings_report_invalid_lifetimes() {
 #[test]
 fn layout_observers_require_an_eligible_node_and_script_handler() {
     let project = Project::new("layout-event");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let app = r#"<script setup>
 function measured(box) {}
 </script><template><window><div @layout="measured"/></window></template>"#;
-    project.write("App.ruvue", app);
+    project.write("App.rv", app);
     let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
     assert!(
         program
@@ -439,7 +439,7 @@ function measured(box) {}
         app.replace("function measured(box) {}", "const other = ref(0)"),
         app[app.find("<template>").unwrap()..].to_owned(),
     ] {
-        project.write("App.ruvue", &bad);
+        project.write("App.rv", &bad);
         let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
         assert!(error.message.contains("@layout"), "{error}");
     }
@@ -447,7 +447,7 @@ function measured(box) {}
 
 #[test]
 fn layout_emits_live_component_links() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/Layout.ruvue");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/Layout.rv");
     let src = ruvue_backend_ruvis::compile_live(&path, &["dark", "compact"]).unwrap();
     for fragment in [
         "Some(\"people\")",
@@ -463,7 +463,7 @@ fn layout_emits_live_component_links() {
 #[test]
 fn native_contracts_fail_at_the_element() {
     let project = Project::new("native");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for (tag, msg) in [
         (
             r#"<input v-model="active" accessible-label="Name"/>"#,
@@ -483,7 +483,7 @@ fn native_contracts_fail_at_the_element() {
             "width and height",
         ),
     ] {
-        project.write("App.ruvue",&format!("<script setup>\nconst active = ref(false)\nconst name = ref('')\nfunction tick() {{}}\n</script>\n<template><window>\n{tag}\n</window></template>"));
+        project.write("App.rv",&format!("<script setup>\nconst active = ref(false)\nconst name = ref('')\nfunction tick() {{}}\n</script>\n<template><window>\n{tag}\n</window></template>"));
         let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
         assert!(error.message.contains(msg), "{error}");
         assert_eq!(error.line, 7);
@@ -493,7 +493,7 @@ fn native_contracts_fail_at_the_element() {
 #[test]
 fn style_profile_expands_shorthands_and_validates_states() {
     let project = Project::new("style-profile");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let view = |css: &str| {
         format!(
             r#"<template><window><div class="x"><text>Sample</text></div></window></template>
@@ -502,7 +502,7 @@ fn style_profile_expands_shorthands_and_validates_states() {
 </style>"#
         )
     };
-    project.write("App.ruvue",&view("margin: -1px 4%; inset: -5px 2px; left: 7px; gap: 4px 8px; flex: 2 1 20%; justify-items: center; justify-self: end; border: 1px solid #abcdef80; overflow: hidden; font-family: sans-serif; text-align: right; white-space: normal; background: var(--missing, #abc)"));
+    project.write("App.rv",&view("margin: -1px 4%; inset: -5px 2px; left: 7px; gap: 4px 8px; flex: 2 1 20%; justify-items: center; justify-self: end; border: 1px solid #abcdef80; overflow: hidden; font-family: sans-serif; text-align: right; white-space: normal; background: var(--missing, #abc)"));
     let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
     for value in [
         "inset.left = length(7.0)",
@@ -518,12 +518,12 @@ fn style_profile_expands_shorthands_and_validates_states() {
         assert!(code.contains(value), "{value}");
     }
     project.write(
-        "App.ruvue",
+        "App.rv",
         &view("box-shadow: rgba(0, 0, 0, 0.14) 0 8px 16px, 0 0 2px -1px #0000001f"),
     );
     let layered = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
     project.write(
-        "App.ruvue",
+        "App.rv",
         &view("box-shadow: inset 0 0 0 1px #000, 0 1px #abc, 0 0 0 2px #fff inset"),
     );
     let mixed = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
@@ -533,12 +533,12 @@ fn style_profile_expands_shorthands_and_validates_states() {
         "box-shadow: 0 0 0 1px #000 inset",
         "box-shadow: inset 0 0 0 1px light-dark(#000, #fff), 0 2px #000",
     ] {
-        project.write("App.ruvue", &view(rule));
+        project.write("App.rv", &view(rule));
         let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
         assert!(code.contains("inset_shadows:&[&[(1.0,ui::Ink::Rgb(0))"));
     }
     assert!(layered.contains("ui::Shadow{x:0.0,y:8.0,blur:16.0,spread:0.0,color:ui::Ink::Rgba(36)},ui::Shadow{x:0.0,y:0.0,blur:2.0,spread:-1.0,color:ui::Ink::Rgba(31)}"));
-    project.write("App.ruvue",&view("--shade: light-dark(#00000024, #00000047); box-shadow: 0 0 2px light-dark(#0000001f, #0000003d), 0 8px 16px var(--shade)"));
+    project.write("App.rv",&view("--shade: light-dark(#00000024, #00000047); box-shadow: 0 0 2px light-dark(#0000001f, #0000003d), 0 8px 16px var(--shade)"));
     let themed = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
     for alpha in [31, 61, 36, 71] {
         assert!(themed.contains(&format!("ui::Ink::Rgba({alpha})")));
@@ -582,19 +582,19 @@ fn style_profile_expands_shorthands_and_validates_states() {
         "flex: 1 -2 auto",
         "--a: var(--b); --b: var(--a); color: var(--a)",
     ] {
-        project.write("App.ruvue", &view(decl));
+        project.write("App.rv", &view(decl));
         let err = ruvue_backend_ruvis::compile_program(&path)
             .err()
             .expect(decl);
         assert_eq!(err.line, 3, "{decl}");
     }
     project.write(
-        "App.ruvue",
+        "App.rv",
         &view("--a: var(--b); --b: var(--a); color: var(--a, #fff)"),
     );
     ruvue_backend_ruvis::compile_program(&path).unwrap();
     project.write(
-        "App.ruvue",
+        "App.rv",
         &view("background: #fff").replace("</style>", ".x:hover { color: broken; }</style>"),
     );
     assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
@@ -603,7 +603,7 @@ fn style_profile_expands_shorthands_and_validates_states() {
 #[test]
 fn inline_style_requires_known_scalar_slots() {
     let project = Project::new("style-bindings");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for expr in [
         "width: missing",
         "width: enabled",
@@ -612,7 +612,7 @@ fn inline_style_requires_known_scalar_slots() {
         "width: size +",
     ] {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!(
                 r#"<script setup>
 const enabled = ref(true)
@@ -631,7 +631,7 @@ const size = ref(20)
 #[test]
 fn component_boundaries_are_checked_before_emission() {
     let p = Project::new("components");
-    let entry = p.0.join("App.ruvue");
+    let entry = p.0.join("App.rv");
     for (child, usage, why) in [
         (
             "<template><div>{{ secret }}</div></template>",
@@ -654,7 +654,7 @@ fn component_boundaries_are_checked_before_emission() {
             "unique scalar",
         ),
         (
-            "<script setup>import App from './App.ruvue'</script><template><App/></template>",
+            "<script setup>import App from './App.rv'</script><template><App/></template>",
             "<Item/>",
             "cycle",
         ),
@@ -674,12 +674,12 @@ fn component_boundaries_are_checked_before_emission() {
             "argument type",
         ),
     ] {
-        p.write("Item.ruvue", child);
+        p.write("Item.rv", child);
         p.write(
-            "App.ruvue",
+            "App.rv",
             &format!(
                 r#"<script setup>
- import Item from './Item.ruvue'
+ import Item from './Item.rv'
  const secret=ref("parent")
  const fixed=computed<string>(()=>secret.value)
  function receive(value:boolean){{}}
@@ -703,11 +703,11 @@ fn require_explicit_component_and_clock_apis() {
         "import { sleep } from 'ruvue/timers'",
     ] {
         p.write(
-            "App.ruvue",
+            "App.rv",
             &format!("<script setup>{decl}</script><template><window/></template>"),
         );
         assert!(
-            ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue")).is_err(),
+            ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).is_err(),
             "{decl}"
         );
     }
@@ -716,9 +716,9 @@ fn require_explicit_component_and_clock_apis() {
 #[test]
 fn vue_binding_forms_and_source_offsets() {
     let project = Project::new("vue-forms");
-    let entry = project.0.join("App.ruvue");
+    let entry = project.0.join("App.rv");
     project.write(
-        "Field.ruvue",
+        "Field.rv",
         r#"<script setup lang="ts">
 const options=withDefaults(defineProps< {
     label?: string
@@ -730,14 +730,14 @@ const text = defineModel<string>()
 </script><template><div :disabled="options.inactive"><slot name="detail"/></div></template>"#,
     );
     let app = r#"<script setup>
-import Field from './Field.ruvue'
+import Field from './Field.rv'
 const n=ref(0)
 function changed(value:number){}
 </script><template><window>
 <Field inactive v-model:count="n" @update:count="changed">
 <template #detail><text>Detail</text></template>
 </Field></window></template>"#;
-    project.write("App.ruvue", app);
+    project.write("App.rv", app);
     let program = ruvue_backend_ruvis::compile_program(&entry).unwrap();
     let contract = program.contracts.values().next().unwrap();
     assert!(contract.models["count"].required);
@@ -759,14 +759,14 @@ function changed(value:number){}
         ("value:number", "value:boolean", "argument type"),
         ("#detail", "#typo", "Unknown slot"),
     ] {
-        project.write("App.ruvue", &app.replace(from, to));
+        project.write("App.rv", &app.replace(from, to));
         let err = ruvue_backend_ruvis::compile_program(&entry)
             .err()
             .expect(msg);
         assert!(err.message.contains(msg), "{err}");
     }
     let src = "<template><window><div disabled/><div disabled/><Unknown/></window></template>";
-    project.write("App.ruvue", src);
+    project.write("App.rv", src);
     let err = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
     assert_eq!(err.byte, src.find("<Unknown").unwrap());
 }
@@ -774,7 +774,7 @@ function changed(value:number){}
 #[test]
 fn binding_errors_use_the_original_template() {
     let project = Project::new("dynamic-errors");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for (body, why) in [
         (
             r#"<div aria-label="First" accessible-label="Other"/>"#,
@@ -804,14 +804,14 @@ const count=ref(1)
 <template><window><div disabled v-show="count < 3 && count > 0"/>
 {body}</window></template>"#
         );
-        project.write("App.ruvue", &src);
+        project.write("App.rv", &src);
         let err = ruvue_backend_ruvis::compile_program(&path)
             .err()
             .expect(why);
         assert!(err.message.contains(why), "{why}: {err}");
         assert_eq!(err.line, 6, "{err}");
     }
-    project.write("App.ruvue",r#"<script setup>const field=useTemplateRef('absent')</script><template><window/></template>"#);
+    project.write("App.rv",r#"<script setup>const field=useTemplateRef('absent')</script><template><window/></template>"#);
     assert!(
         ruvue_backend_ruvis::compile_program(&path)
             .err()
@@ -824,7 +824,7 @@ const count=ref(1)
 #[test]
 fn keyboard_and_semantic_bindings_validate_their_contracts() {
     let p = Project::new("keyboard");
-    let path = p.0.join("App.ruvue");
+    let path = p.0.join("App.rv");
     let source = |attrs: &str| {
         format!(
             r#"<script setup>
@@ -836,7 +836,7 @@ const n = ref(1)
         )
     };
     p.write(
-        "App.ruvue",
+        "App.rv",
         &source(r#"role="option" aria-selected="true" v-on:keydown.down.prevent="run""#),
     );
     ruvue_backend_ruvis::compile_program(&path).unwrap();
@@ -852,7 +852,7 @@ const n = ref(1)
         r#"role="combobox" aria-expanded="yes""#,
         r#"role="combobox" :aria-valuetext="n""#,
     ] {
-        p.write("App.ruvue", &source(bad));
+        p.write("App.rv", &source(bad));
         assert!(
             ruvue_backend_ruvis::compile_program(&path).is_err(),
             "{bad}"
@@ -863,25 +863,25 @@ const n = ref(1)
 #[test]
 fn bound_corner_radius_uses_a_runtime_value_without_class_variants() {
     let project = Project::new("bound-radius");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let source = r#"<script setup>const radius = ref("4px")</script>
         <template><window><button :style="{ borderRadius: radius }">Apply</button>
         <div :style="{ 'border-radius': radius }"/></window></template>"#;
-    project.write("App.ruvue", source);
+    project.write("App.rv", source);
     let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
     let ui = serde_json::to_value(app.ui).unwrap();
     for node in &ui["nodes"].as_array().unwrap()[1..3] {
         assert!(node["class_fields"].as_array().unwrap().is_empty());
     }
     assert!(app.rust.contains("\"border-radius\""));
-    project.write("App.ruvue", &source.replace("<div ", "<text "));
+    project.write("App.rv", &source.replace("<div ", "<text "));
     assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
 }
 
 #[test]
 fn slot_presence_is_resolved_per_instance_before_projection() {
     let project = Project::new("slot-presence");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let field = r#"<template>
         <div class="row" :class="{ leading: !!$slots.before }">
             <slot name="before"><text>Fallback</text></slot>
@@ -894,11 +894,11 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
         .leading { font-size: 16px; }
         .body { font-size: 20px; }
     </style>"#;
-    project.write("Field.ruvue", field);
+    project.write("Field.rv", field);
     project.write(
-        "App.ruvue",
+        "App.rv",
         r#"<script setup>
-        import Field from './Field.ruvue'
+        import Field from './Field.rv'
     </script><template><window>
         <Field/>
         <Field><template #before><text>$</text></template><text>42</text></Field>
@@ -921,7 +921,7 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
             )
             .replace("</style>", ".live { font-size: 22px; }</style>")
     );
-    project.write("Field.ruvue", &mixed);
+    project.write("Field.rv", &mixed);
     let mixed_ui =
         serde_json::to_value(ruvue_backend_ruvis::compile_program(&path).unwrap().ui).unwrap();
     for i in [1, 6] {
@@ -941,7 +941,7 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
         ("!$slots.default && !$slots.before && active", 1),
     ] {
         project.write(
-            "Field.ruvue",
+            "Field.rv",
             &mixed.replace("!!$slots.before, live: active", predicate),
         );
         let ui =
@@ -953,10 +953,7 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
             );
         }
     }
-    project.write(
-        "Field.ruvue",
-        &field.replace("$slots.before", "$slots.typo"),
-    );
+    project.write("Field.rv", &field.replace("$slots.before", "$slots.typo"));
     let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
     assert!(error.message.contains("Unknown slot typo"), "{error}");
 }
@@ -964,10 +961,10 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
 #[test]
 fn image_roles_allow_nested_image_lifecycle_events_only() {
     let project = Project::new("image-role-events");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for event in ["", r#"@click="loaded""#] {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!(
                 r#"<script setup>
 function loaded() {{}}
@@ -990,7 +987,7 @@ function failed() {{}}
 #[test]
 fn only_statically_hidden_image_roles_may_decorate_an_image() {
     let project = Project::new("decorative-image");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for (wrapper, attrs, body, valid) in [
         (r#"aria-hidden="true""#, "", "", true),
         ("", r#"aria-hidden="true""#, "", true),
@@ -1002,7 +999,7 @@ fn only_statically_hidden_image_roles_may_decorate_an_image() {
         (r#"aria-hidden="true""#, "", "<button>Open</button>", false),
     ] {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!(
                 r#"<script setup>
 const hidden = ref(true)
@@ -1026,7 +1023,7 @@ function activate() {{}}
 #[test]
 fn image_roles_require_a_name_or_decorative_state() {
     let project = Project::new("image-role");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for (attributes, content, valid) in [
         (r#"aria-label="More""#, "<div/>", true),
         (r#"aria-hidden="true""#, "", true),
@@ -1034,7 +1031,7 @@ fn image_roles_require_a_name_or_decorative_state() {
         ("", "", false),
         (r#"aria-label="More""#, "<button>Open</button>", false),
     ] {
-        project.write("App.ruvue", &format!(r#"<template><window><div role="img" {attributes}>{content}</div></window></template>"#));
+        project.write("App.rv", &format!(r#"<template><window><div role="img" {attributes}>{content}</div></window></template>"#));
         let result = ruvue_backend_ruvis::compile_program(&path);
         assert_eq!(result.is_ok(), valid, "{attributes} {content}");
         if let Ok(program) = result {
@@ -1054,7 +1051,7 @@ fn image_roles_require_a_name_or_decorative_state() {
 #[test]
 fn label_slots_fold_per_call_and_preserve_hidden_markers() {
     let project = Project::new("label-slots");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let component = r#"<script setup>
         const required = ref(false)
         const target = ref("")
@@ -1067,11 +1064,11 @@ fn label_slots_fold_per_call_and_preserve_hidden_markers() {
             </div>
         </label>
     </template>"#;
-    project.write("Caption.ruvue", component);
+    project.write("Caption.rv", component);
     project.write(
-        "App.ruvue",
+        "App.rv",
         r#"<script setup>
-        import Caption from './Caption.ruvue'
+        import Caption from './Caption.rv'
     </script><template><window>
         <Caption>First</Caption>
         <Caption>Second<template #marker><text>!</text></template></Caption>
@@ -1098,7 +1095,7 @@ fn label_slots_fold_per_call_and_preserve_hidden_markers() {
         assert!(ir["strings"].as_array().unwrap().iter().any(|s| s == text));
     }
     project.write(
-        "Caption.ruvue",
+        "Caption.rv",
         &component.replace("required || !!$slots.marker", "$slots.marker && required"),
     );
     let ir = load();
@@ -1112,7 +1109,7 @@ fn label_slots_fold_per_call_and_preserve_hidden_markers() {
         1
     );
     project.write(
-        "Caption.ruvue",
+        "Caption.rv",
         &component.replace("$slots.marker", "$slots.missing"),
     );
     assert!(
@@ -1127,7 +1124,7 @@ fn label_slots_fold_per_call_and_preserve_hidden_markers() {
 #[test]
 fn paint_variants_share_inherited_style_keys() {
     let project = Project::new("inherited");
-    project.write("App.ruvue", r#"<script setup>
+    project.write("App.rv", r#"<script setup>
 const enabled = ref(true)
 </script>
 <template>
@@ -1147,20 +1144,20 @@ const enabled = ref(true)
 .g { height: 5px; }
 .h { width: 6px; }
 </style>"#);
-    ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue")).unwrap();
+    ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
 }
 
 #[test]
 fn native_form_metadata_is_typed_and_scoped_to_fields() {
     let example =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/key-route/Fields.ruvue");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/key-route/Fields.rv");
     let program = ruvue_backend_ruvis::compile_program(&example).unwrap();
     let links = &serde_json::to_value(&program).unwrap()["links"];
     assert_eq!(links[1]["placeholder"], serde_json::json!([true, "hint"]));
     assert_eq!(links[2]["readonly"], serde_json::json!([false, "true"]));
     assert_eq!(links[3]["invalid"], serde_json::json!([true, "locked"]));
     let project = Project::new("field-metadata");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let source = fs::read_to_string(example).unwrap();
     for (from, to, expected) in [
         (
@@ -1195,7 +1192,7 @@ fn native_form_metadata_is_typed_and_scoped_to_fields() {
             "Duplicate readonly",
         ),
     ] {
-        project.write("App.ruvue", &source.replace(from, to));
+        project.write("App.rv", &source.replace(from, to));
         let error = ruvue_backend_ruvis::compile_program(&path)
             .err()
             .expect(expected);
@@ -1206,9 +1203,9 @@ fn native_form_metadata_is_typed_and_scoped_to_fields() {
 #[test]
 fn inline_vectors_validate_the_path_before_emission() {
     let project = Project::new("vectors");
-    let path = project.0.join("App.ruvue");
-    let src = include_str!("fixtures/key-route/Vector.ruvue");
-    project.write("App.ruvue", src);
+    let path = project.0.join("App.rv");
+    let src = include_str!("fixtures/key-route/Vector.rv");
+    project.write("App.rv", src);
     assert!(
         ruvue_backend_ruvis::compile_program(&path)
             .unwrap()
@@ -1222,7 +1219,7 @@ fn inline_vectors_validate_the_path_before_emission() {
         src.replace("<path", "<path onload=\"action()\""),
         src.replace("</svg>", "<script/></svg>"),
     ] {
-        project.write("App.ruvue", &bad);
+        project.write("App.rv", &bad);
         assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
     }
 }
@@ -1230,15 +1227,15 @@ fn inline_vectors_validate_the_path_before_emission() {
 #[test]
 fn vector_templates_retain_current_color_for_inline_updates() {
     let project = Project::new("vector-ink");
-    let path = project.0.join("App.ruvue");
-    let src = include_str!("fixtures/key-route/Vector.ruvue")
+    let path = project.0.join("App.rv");
+    let src = include_str!("fixtures/key-route/Vector.rv")
         .replace(
             "<template>",
             r##"<script setup>const ink = ref("#0f6cbd")</script><template>"##,
         )
         .replace("<svg ", r#"<div :style="{ color: ink }"><svg "#)
         .replace("</svg>", "</svg></div>");
-    project.write("App.ruvue", &src);
+    project.write("App.rv", &src);
     let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
     let ir = program
         .development_ir("quickjs", "software", "test")
@@ -1255,13 +1252,13 @@ fn vector_templates_retain_current_color_for_inline_updates() {
 #[test]
 fn switch_change_validates_listener_and_model() {
     let project = Project::new("switch-change");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let src = r#"<script setup lang="ts">
 const flag = ref(false)
 function changed(value: boolean) {}
 </script>
 <template><window><switch v-model="flag" @change="changed"/></window></template>"#;
-    project.write("App.ruvue", src);
+    project.write("App.rv", src);
     ruvue_backend_ruvis::compile_program(&path).unwrap();
     for bad in [
         src.replace("boolean", "string"),
@@ -1269,7 +1266,7 @@ function changed(value: boolean) {}
         src.replace("@change", "@click=\"changed\" @change"),
         src.replace("@change=\"changed\"", "@change=\"missing\""),
     ] {
-        project.write("App.ruvue", &bad);
+        project.write("App.rv", &bad);
         assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
     }
 }
@@ -1277,18 +1274,18 @@ function changed(value: boolean) {}
 #[test]
 fn inset_outline_requires_matching_offset_and_preserves_layout() {
     let project = Project::new("outline");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let src = r#"<template><window><div class="target"/></window></template>
 <style scoped>
 .target { --ink: light-dark(#000, #fff); width: 80px; }
 .target:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 </style>"#;
-    project.write("App.ruvue", src);
+    project.write("App.rv", src);
     let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
     assert!(code.contains("Some((2.0,ui::Ink::Rgb(16777215)))"));
     assert!(code.contains("Some((2.0,ui::Ink::Rgb(0)))"));
     for offset in ["", "outline-offset: 0px;", "outline-offset: 0;"] {
-        project.write("App.ruvue", &src.replace("outline-offset: -2px;", offset));
+        project.write("App.rv", &src.replace("outline-offset: -2px;", offset));
         let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
         assert!(code.contains("outer_outlines:&[None,Some((2.0,"));
     }
@@ -1297,7 +1294,7 @@ fn inset_outline_requires_matching_offset_and_preserves_layout() {
         src.replace("-2px", "-1px"),
         src.replace("solid", "double"),
     ] {
-        project.write("App.ruvue", &bad);
+        project.write("App.rv", &bad);
         assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
     }
 }
@@ -1317,9 +1314,9 @@ fn wrapping_text_shares_only_an_in_flow_block_context() {
         ("flex", "", None),
         ("grid", "", None),
     ] {
-        project.write("App.ruvue",&format!(r#"<template><window class="page"><text class="copy">Content</text></window></template>
+        project.write("App.rv",&format!(r#"<template><window class="page"><text class="copy">Content</text></window></template>
 <style scoped>.page {{ display: {parent}; white-space: normal; }} .copy {{ color: #222; {rule} }}</style>"#));
-        let ui = ruvue_backend_ruvis::compile_static(&project.0.join("App.ruvue")).unwrap();
+        let ui = ruvue_backend_ruvis::compile_static(&project.0.join("App.rv")).unwrap();
         let data = serde_json::to_value(ui).unwrap();
         let layout = &data["nodes"][1]["styles"][0]["layout"];
         assert_eq!(
@@ -1333,10 +1330,10 @@ fn wrapping_text_shares_only_an_in_flow_block_context() {
 #[test]
 fn grouped_roles_tab_stops_and_progress_validate_semantic_bindings() {
     let project = Project::new("group-roles");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let compile = |content: &str| {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!(
                 r#"<script setup>
 const checked = ref("mixed")
@@ -1421,10 +1418,10 @@ function select() {{}}
 #[test]
 fn anchored_popovers_and_disclosure_semantics_compile_without_conflating_state() {
     let project = Project::new("disclosure-menu");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let compile = |body: &str| {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!(
                 r#"
 <script setup>
@@ -1535,10 +1532,10 @@ function toggle() {{ opened.value = !opened.value }}
 #[test]
 fn field_id_references_and_required_state_are_typed() {
     let project = Project::new("field-refs");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let compile = |attrs: &str| {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!(
                 r#"<script setup>
 const value = ref("")
@@ -1582,21 +1579,21 @@ const mandatory = ref(true)
 fn supplied_models_accept_read_only_values_without_aliasing_them() {
     let t = Project::new("controlled");
     t.write(
-        "Edit.ruvue",
+        "Edit.rv",
         r#"<script setup lang="ts">
 const text = defineModel<string>({ required: true })
 const id = useId()
 </script><template><input :id="id" v-model="text" aria-label="Text"/></template>"#,
     );
     let app = r#"<script setup lang="ts">
-import Edit from './Edit.ruvue'
+import Edit from './Edit.rv'
 const name = ref("test")
 const id = useId()
 const value = computed<string>(() => name.value)
 function update(next: string) { name.value = next }
 </script><template><window><Edit :id="id" :modelValue="value" @update:modelValue="update"/></window></template>"#;
-    let entry = t.0.join("App.ruvue");
-    t.write("App.ruvue", app);
+    let entry = t.0.join("App.rv");
+    t.write("App.rv", app);
     ruvue_backend_ruvis::compile_program(&entry).unwrap();
     for (from, to, why) in [
         ("useId()", "useId(1)", "Expected const id"),
@@ -1608,7 +1605,7 @@ function update(next: string) { name.value = next }
         ),
         ("next: string", "next: boolean", "argument type"),
     ] {
-        t.write("App.ruvue", &app.replace(from, to));
+        t.write("App.rv", &app.replace(from, to));
         let err = ruvue_backend_ruvis::compile_program(&entry)
             .err()
             .expect(why);
@@ -1620,9 +1617,9 @@ function update(next: string) { name.value = next }
 fn only_scalar_prop_expressions_reuse_keyed_projections() {
     let p = Project::new("row-dependencies");
     p.write(
-        "App.ruvue",
+        "App.rv",
         r#"<script setup>
-        import Item from './Item.ruvue'
+        import Item from './Item.rv'
         const rows = ref([{ id: "a", title: "First" }])
         </script><template><window>
         <div v-for="row in rows" :key="row.id"><Item :label="row.title"/></div>
@@ -1639,7 +1636,7 @@ fn only_scalar_prop_expressions_reuse_keyed_projections() {
         ("() => props.label", false),
     ] {
         p.write(
-            "Item.ruvue",
+            "Item.rv",
             &format!(
                 r#"<script setup lang="ts">
             const props = defineProps<{{ label: string }}>()
@@ -1647,7 +1644,7 @@ fn only_scalar_prop_expressions_reuse_keyed_projections() {
             </script><template><text>{{{{ caption }}}}</text></template>"#
             ),
         );
-        let js = ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue"))
+        let js = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
             .unwrap()
             .script
             .unwrap();
@@ -1671,9 +1668,9 @@ fn only_scalar_prop_expressions_reuse_keyed_projections() {
 #[test]
 fn image_sources_are_package_scoped_and_checked_before_generation() {
     let project = Project::new("image-scope");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let compile = |attrs: &str| {
-        project.write("App.ruvue", &format!(r#"<template><window width="100px" height="100px"><img {attrs}/></window></template>"#));
+        project.write("App.rv", &format!(r#"<template><window width="100px" height="100px"><img {attrs}/></window></template>"#));
         ruvue_backend_ruvis::compile_program(&path)
     };
     project.write(
@@ -1702,9 +1699,9 @@ fn image_sources_are_package_scoped_and_checked_before_generation() {
 fn image_styles_validate_fit_and_position() {
     let project = Project::new("image-style");
     for fit in ["fill", "contain", "cover", "none", "scale-down", "crop"] {
-        project.write("App.ruvue", &format!(r#"<template><window width="100px" height="100px"><img src="demo://mark" class="photo"/></window></template>
+        project.write("App.rv", &format!(r#"<template><window width="100px" height="100px"><img src="demo://mark" class="photo"/></window></template>
 <style scoped>.photo {{ object-fit: {fit}; object-position: bottom right; border-radius: 50%; }}</style>"#));
-        let result = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue"));
+        let result = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"));
         assert_eq!(result.is_ok(), fit != "crop", "{fit}: {:?}", result.err());
     }
 }
@@ -1712,8 +1709,8 @@ fn image_styles_validate_fit_and_position() {
 #[test]
 fn inline_fragments_share_one_text_leaf_and_keep_role_and_style_metadata() {
     let project = Project::new("phrasing");
-    let path = project.0.join("App.ruvue");
-    project.write("App.ruvue",r##"<script setup>
+    let path = project.0.join("App.rv");
+    project.write("App.rv",r##"<script setup>
 const title = ref("world")
 function open() {}
 </script>
@@ -1773,10 +1770,10 @@ fn invalid_phrasing_fails_before_layout() {
         ("<p><span id=\"bad\">Bad</span></p>", "static classes"),
     ] {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!("<template><window>{content}</window></template>"),
         );
-        let diagnostic = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue"))
+        let diagnostic = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"))
             .err()
             .unwrap();
         assert!(diagnostic.message.contains(why), "{diagnostic}");
@@ -1792,7 +1789,7 @@ fn css_dependencies_expand_in_place_and_keep_diagnostic_origins() {
     let src = r#"<template><window><div class="item"/></window></template>
 <style src="left.css"></style>
 <style scoped>@import "./nested/right.css";</style>"#;
-    p.write("App.ruvue", src);
+    p.write("App.rv", src);
     let c = ruvue_compiler::compile(src, &p.0).unwrap();
     assert_eq!(
         c.styles
@@ -1807,7 +1804,7 @@ fn css_dependencies_expand_in_place_and_keep_diagnostic_origins() {
     );
     assert_eq!(c.setup.files.len(), 3);
     p.write("leaf.css", "\n.item {\n bad-key: 7px;\n}");
-    let err = ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue"))
+    let err = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
         .err()
         .unwrap();
     assert_eq!(err.line, 3);
@@ -1851,6 +1848,7 @@ fn resolver_applies_the_same_boundaries_to_every_file_kind() {
     scope.aliases.insert("ui".into(), root.join("shared"));
     let resolver = Resolver::packages(BTreeMap::from([("local".into(), scope)]));
     for (kind, ext) in [
+        (ResourceKind::Component, "rv"),
         (ResourceKind::Component, "vue"),
         (ResourceKind::Component, "ruvue"),
         (ResourceKind::Script, "ts"),
@@ -1918,7 +1916,7 @@ fn resolver_applies_the_same_boundaries_to_every_file_kind() {
 #[test]
 fn keyed_event_alias_is_local_to_its_subtree() {
     let project = Project::new("loop-scope");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let src = r#"<script setup>
 const scenes = ref([{ id: 4, label: 'Lake' }])
 const result = ref(0)
@@ -1926,11 +1924,11 @@ const result = ref(0)
 <template><window>
 <div v-for="scene in scenes" :key="scene.id" @click="result = scene.id" :aria-label="scene.label"/>
 </window></template>"#;
-    project.write("App.ruvue", src);
+    project.write("App.rv", src);
     ruvue_backend_ruvis::compile_live(&path, &[]).unwrap();
     let outside = r#"<div aria-label="Other" @click="result = scene.id"/>"#;
     project.write(
-        "App.ruvue",
+        "App.rv",
         &src.replace("</window>", &format!("{outside}</window>")),
     );
     let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
@@ -1944,13 +1942,13 @@ const result = ref(0)
 fn surface_contract_and_deferred_host() {
     use ruvue_backend_ruvis::{compile_development, compile_program};
     let dir = Project::new("surface");
-    let file = dir.0.join("App.ruvue");
-    let app = include_str!("../../../examples/surface/App.ruvue");
+    let file = dir.0.join("App.rv");
+    let app = include_str!("../../../examples/surface/App.rv");
     dir.write(
         "preview.rs",
         include_str!("../../../examples/surface/preview.rs"),
     );
-    dir.write("App.ruvue", app);
+    dir.write("App.rv", app);
     let host = compile_program(&file).unwrap();
     assert!(host.rust.contains("set_surface_intrinsic"));
     assert!(host.rust.contains("ImageFit::Contain"));
@@ -1970,7 +1968,7 @@ fn surface_contract_and_deferred_host() {
         (".page", "transform: translateX(1px)", "transform"),
     ] {
         let style = format!("{selector} {{ {declaration}; }}</style>");
-        dir.write("App.ruvue", &app.replace("</style>", &style));
+        dir.write("App.rv", &app.replace("</style>", &style));
         let generated = compile_program(&file).unwrap().rust;
         assert!(generated.contains("validate_window_surface"));
         assert!(generated.contains(&format!("=> Some({property:?})")));
@@ -1980,7 +1978,7 @@ fn surface_contract_and_deferred_host() {
         (":height=", "data-other=", "intrinsic"),
         ("preview\"", "create_preview()\"", "SurfaceSource"),
     ] {
-        dir.write("App.ruvue", &app.replace(old, new));
+        dir.write("App.rv", &app.replace(old, new));
         let err = compile_program(&file)
             .err()
             .expect("invalid surface accepted");
@@ -1992,12 +1990,12 @@ fn surface_contract_and_deferred_host() {
 fn scope_escapes_require_a_local_anchor_or_a_whole_global_selector() {
     let p = Project::new("scope-escape");
     p.write(
-        "Widget.ruvue",
+        "Widget.rv",
         r#"<template><div><div class="inside"><div class="leaf"/></div></div></template>"#,
     );
     p.write(
-        "App.ruvue",
-        r#"<script setup>import Widget from './Widget.ruvue'</script>
+        "App.rv",
+        r#"<script setup>import Widget from './Widget.rv'</script>
     <template><window><div class="anchor"><Widget/></div><Widget/></window></template>
     <style scoped>
       .leaf { width: 91px }
@@ -2005,7 +2003,7 @@ fn scope_escapes_require_a_local_anchor_or_a_whole_global_selector() {
       :global(.leaf) { height: 42px }
     </style>"#,
     );
-    let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue")).unwrap();
+    let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
     let ir = program
         .development_ir("quickjs", "software", "embed")
         .unwrap();
@@ -2055,9 +2053,9 @@ fn named_layers_reverse_important_order_and_preserve_inline_priority() {
       .x { height: 93px !important; min-width: 30px; }
     "#,
     );
-    p.write("App.ruvue",r#"<template><window><div class="x" style="height: 96px; padding-left: 16px !important"/></window></template>
+    p.write("App.rv",r#"<template><window><div class="x" style="height: 96px; padding-left: 16px !important"/></window></template>
       <style src="./theme.css"></style><style>@layer theme { .x.x { min-width: 88px; } }</style>"#);
-    let code = ruvue_backend_ruvis::compile_static(&p.0.join("App.ruvue"))
+    let code = ruvue_backend_ruvis::compile_static(&p.0.join("App.rv"))
         .unwrap()
         .rust();
     for part in [
@@ -2077,12 +2075,12 @@ fn repeated_imports_keep_last_winner_and_same_length_edits_invalidate_only_chang
     p.write("a.css", ".x{width:41px}");
     p.write("b.css", ".x{width:12px}");
     p.write(
-        "App.ruvue",
+        "App.rv",
         r#"<template><window><div class="x"/></window></template>
         <style>@import "a.css"; @import "b.css"; @import "a.css";</style>"#,
     );
     let compile = || {
-        ruvue_backend_ruvis::compile_static(&p.0.join("App.ruvue"))
+        ruvue_backend_ruvis::compile_static(&p.0.join("App.rv"))
             .unwrap()
             .rust()
     };
@@ -2100,12 +2098,12 @@ fn layer_order_can_precede_an_import_and_each_import_keeps_its_layer() {
     let p = Project::new("import-layers");
     p.write("x.css", ".x { width: 61px; height: 42px !important; }");
     p.write(
-        "App.ruvue",
+        "App.rv",
         r#"<template><window><div class="x"/></window></template>
         <style>@layer a, b, c; @import "x.css" layer(a); @import "x.css" layer(c);
         @layer b { .x.x { width: 91px; height: 99px !important } }</style>"#,
     );
-    let code = ruvue_backend_ruvis::compile_static(&p.0.join("App.ruvue"))
+    let code = ruvue_backend_ruvis::compile_static(&p.0.join("App.rv"))
         .unwrap()
         .rust();
     assert!(code.contains("size.width = length(61.0)"));
@@ -2115,7 +2113,7 @@ fn layer_order_can_precede_an_import_and_each_import_keeps_its_layer() {
 #[test]
 fn ancestor_paths_only_expand_in_branches_that_can_consume_them() {
     let p = Project::new("selector-branches");
-    p.write("App.ruvue",r#"<script setup>
+    p.write("App.rv",r#"<script setup>
 const enabled = ref(false)
 </script>
 <template><window>
@@ -2134,7 +2132,7 @@ const enabled = ref(false)
 .g,.h,.i,.j,.k,.l,.m,.n { width: 20px }
 </style>"#);
     let program =
-        ruvue_backend_ruvis::compile_development(&p.0.join("App.ruvue"), false, None).unwrap();
+        ruvue_backend_ruvis::compile_development(&p.0.join("App.rv"), false, None).unwrap();
     let ir = program
         .development_ir("quickjs", "software", "embed")
         .unwrap();
@@ -2162,9 +2160,9 @@ fn logical_alignment_resolves_after_inheritance_for_both_hosts() {
         ("left", "Left", "Left"),
         ("right", "Right", "Right"),
     ] {
-        p.write("App.ruvue",&format!(r#"<template><window class="root"><div dir="ltr">One</div><div dir="rtl">Two</div></window></template><style>.root {{ text-align: {align} }}</style>"#));
+        p.write("App.rv",&format!(r#"<template><window class="root"><div dir="ltr">One</div><div dir="rtl">Two</div></window></template><style>.root {{ text-align: {align} }}</style>"#));
         let program =
-            ruvue_backend_ruvis::compile_development(&p.0.join("App.ruvue"), false, None).unwrap();
+            ruvue_backend_ruvis::compile_development(&p.0.join("App.rv"), false, None).unwrap();
         let ir = program
             .development_ir("quickjs", "software", "embed")
             .unwrap();
@@ -2191,7 +2189,7 @@ fn logical_alignment_resolves_after_inheritance_for_both_hosts() {
 fn text_ink_follows_the_line_box_across_overflow_variants() {
     let p = Project::new("line-box-ink");
     p.write(
-        "App.ruvue",
+        "App.rv",
         r#"<script setup>
 const open=ref(false)
 </script>
@@ -2202,7 +2200,7 @@ const open=ref(false)
 </style>"#,
     );
     let program =
-        ruvue_backend_ruvis::compile_development(&p.0.join("App.ruvue"), false, None).unwrap();
+        ruvue_backend_ruvis::compile_development(&p.0.join("App.rv"), false, None).unwrap();
     let ir = program
         .development_ir("quickjs", "software", "embed")
         .unwrap();
@@ -2224,7 +2222,7 @@ const open=ref(false)
 #[test]
 fn radial_masks_use_border_box_offsets_and_two_alpha_stops() {
     let project = Project::new("radial-mask");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for (value, valid) in [
         (
             "circle at bottom 6px right 6px, transparent 6.75px, white 7.25px",
@@ -2244,7 +2242,7 @@ fn radial_masks_use_border_box_offsets_and_two_alpha_stops() {
         ("circle, white 0, transparent 2px, white 3px", false),
     ] {
         project.write(
-            "App.ruvue",
+            "App.rv",
             &format!(
                 r#"<template><window><div class="tile"/></window></template>
 <style scoped>.tile {{ mask-image: radial-gradient({value}); }}</style>"#
@@ -2279,7 +2277,7 @@ fn radial_masks_use_border_box_offsets_and_two_alpha_stops() {
 fn development_tables_share_styles_without_sharing_bindings() {
     let project = Project::new("style-owner");
     project.write(
-        "App.ruvue",
+        "App.rv",
         r#"<script setup>
 const first = ref(false)
 const second = ref(true)
@@ -2287,7 +2285,7 @@ const second = ref(true)
 <template><window><div :class="{hot:first}"/><div :class="{hot:second}"/></window></template>
 <style scoped>.hot {color:red;}</style>"#,
     );
-    let program = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue")).unwrap();
+    let program = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
     let ir = program
         .development_ir("quickjs", "software", "inspect")
         .unwrap();
@@ -2301,7 +2299,7 @@ const second = ref(true)
 #[test]
 fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
     let project = Project::new("motion");
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     let src = r#"<template><window><div class="indicator"/></window></template>
 <style scoped>
 .indicator {
@@ -2314,7 +2312,7 @@ fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
 @media (prefers-reduced-motion: reduce) { .indicator { animation: fade 900ms linear infinite; } }
 @keyframes fade { 0% { opacity: .25; } 50% { opacity: 1; } 100% { opacity: .25; } }
 </style>"#;
-    project.write("App.ruvue", src);
+    project.write("App.rv", src);
     let p = ruvue_backend_ruvis::compile_program(&path).unwrap();
     let ir = p.development_ir("quickjs", "software", "test").unwrap();
     assert_eq!(ir["motionMedia"], true);
@@ -2348,7 +2346,7 @@ fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
         src.replace("50% { opacity", "25% { opacity"),
         src.replace("transparent 50%", "transparent 100%"),
     ] {
-        project.write("App.ruvue", &invalid);
+        project.write("App.rv", &invalid);
         assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
     }
 }
@@ -2357,13 +2355,13 @@ fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
 fn record_inputs_reject_ambiguous_or_nested_fields() {
     let project = Project::new("record-fields");
     project.write(
-        "App.ruvue",
+        "App.rv",
         r#"<script setup lang="ts">
-import Rows from "./Rows.ruvue"
+import Rows from "./Rows.rv"
 const items = ref([{id: "a"}])
 </script><template><window><Rows :options="items"/></window></template>"#,
     );
-    let path = project.0.join("App.ruvue");
+    let path = project.0.join("App.rv");
     for fields in [
         "id: string",
         "id: string; id: number",
@@ -2371,7 +2369,7 @@ const items = ref([{id: "a"}])
         "id: string[]",
     ] {
         project.write(
-            "Rows.ruvue",
+            "Rows.rv",
             &format!(
                 r#"<script setup lang="ts">
 const props = defineProps<{{ options: {{ {fields} }}[] }}>()
@@ -2392,17 +2390,17 @@ const props = defineProps<{{ options: {{ {fields} }}[] }}>()
 fn scoped_focus_rules_do_not_expand_unrelated_state_masks() {
     let project = Project::new("scope-mask");
     project.write(
-        "App.ruvue",
+        "App.rv",
         r#"<script setup lang="ts">
-import Child from "./Child.ruvue"
+import Child from "./Child.rv"
 </script><template><window><div class="outline"/><Child/></window></template>"#,
     );
     project.write(
-        "Child.ruvue",
+        "Child.rv",
         r#"<template><div><div class="outline"/></div></template>
 <style scoped>.outline:focus { color: #ff0000; }</style>"#,
     );
-    let code = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue"))
+    let code = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"))
         .unwrap()
         .rust;
     assert_eq!(code.matches("mask:32,system:").count(), 1);

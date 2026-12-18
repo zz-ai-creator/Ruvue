@@ -134,6 +134,7 @@ impl Bridge {
                     }
                     list.push(item);
                 }
+                // @nested_lists
                 self.model.lists.insert(name.into(), list);
             } else {
                 self.model.fields.insert(name.into(), raw);
@@ -387,13 +388,15 @@ impl Bridge {
             if node.text.as_deref() == Some(text) {
                 continue;
             }
-            let i = SLOTS.iter().position(|&s| s == field).unwrap();
             if let Some(event) = live.specs[key.0].editor_input {
                 inputs.push(vec![Value::String(event.into()),Value::String(key.1.clone()),
                     Value::String(node.generation.clone().unwrap_or_default()),Value::String(text.into())]);
             } else {
                 notify(key, node, Value::String(text.into()));
             }
+            // A row edit travels with its stable key, never a scalar mirror slot.
+            if field.starts_with('.') {continue}
+            let i = SLOTS.iter().position(|&s| s == field).unwrap();
             slots.values[i] = Value::String(text.into());
             slots.dirty.insert(i);
             self.model.fields.insert(field.into(), text.into());
@@ -419,6 +422,7 @@ impl Bridge {
             if let Some(Some(version))=live.mounted[key].edge_versions.get(index) {
                 args.extend([Value::String(key.1.clone()),Value::String(version.clone())]);
             }
+            // @row_edge
             if matches!(index,0|2){args.push(Value::Bool(scene.active_hint().is_some()));}
             closed.push((event,args));
         };
@@ -430,7 +434,7 @@ impl Bridge {
             if let Some(h)=focus {edge(h,0);}
             self.observed_focus=focus;
         }
-        if slots.dirty.is_empty() && closed.is_empty() {
+        if slots.dirty.is_empty() && closed.is_empty() && inputs.is_empty() {
             return Ok(false);
         }
         drop(slots);
@@ -478,7 +482,11 @@ impl Bridge {
         let mut changed = false;
         let deadline=std::time::Instant::now()+Duration::from_secs(5);
         loop {
-            self.session.worker.submit()?;
+            // A rejected mount can already have stopped the worker. Consume
+            // its pending projection diagnostic before submitting more work.
+            if !self.session.worker.busy() {
+                self.session.worker.submit()?;
+            }
             if !self.session.worker.busy() {
                 let remaining=deadline.saturating_duration_since(std::time::Instant::now());
                 if remaining.is_zero(){return Err(ScriptError::Script("Native settlement timed out".into()))}

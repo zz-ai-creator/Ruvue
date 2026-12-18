@@ -6,12 +6,17 @@ pub enum Type {
     Bool,
     Int,
     String,
+    Rows,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Scalar {
     Bool(bool),
     Int(i32),
     String(String),
+    // Row data lives in the worker. Repeated .length and indexed reads
+    // share the cached projection instead of cloning the entire vector.
+    #[serde(skip)]
+    Rows(std::sync::Arc<[Vec<Scalar>]>),
 }
 impl Scalar {
     pub fn ty(&self) -> Type {
@@ -19,13 +24,15 @@ impl Scalar {
             Self::Bool(_) => Type::Bool,
             Self::Int(_) => Type::Int,
             Self::String(_) => Type::String,
+            Self::Rows(_) => Type::Rows,
         }
     }
-    fn text(self) -> String {
+    pub fn text(self) -> String {
         match self {
             Self::Bool(b) => b.to_string(),
             Self::Int(i) => i.to_string(),
             Self::String(s) => s,
+            Self::Rows(_) => unreachable!("list is not scalar text"),
         }
     }
 }
@@ -48,6 +55,12 @@ pub enum Op {
 impl Op {
     pub fn result(self, a: Type, b: Type) -> Option<Type> {
         use Op::*;
+        if a == Type::Rows || b == Type::Rows {
+            return None;
+        }
+        if matches!(self, Add) && (a == Type::String || b == Type::String) {
+            return Some(Type::String);
+        }
         if a != b {
             return None;
         }
@@ -55,7 +68,6 @@ impl Op {
             Eq | Ne => Some(Type::Bool),
             Lt | Le | Gt | Ge if a == Type::Int => Some(Type::Bool),
             And | Or if a == Type::Bool => Some(Type::Bool),
-            Add if a == Type::String => Some(Type::String),
             Add | Sub | Mul | Div | Rem if a == Type::Int => Some(Type::Int),
             _ => None,
         }
@@ -64,8 +76,12 @@ impl Op {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Expr {
     Read(usize),
+    Local(usize, Type),
+    Length(Box<Expr>),
+    Index(Box<Expr>, Box<Expr>, usize, Type),
     Const(Scalar),
     Text(Vec<Expr>),
+    HasClass(Box<Expr>, String),
     Not(Box<Expr>),
     Binary(Op, Box<Expr>, Box<Expr>),
     Choose(Box<Expr>, Box<Expr>, Box<Expr>),
@@ -82,14 +98,24 @@ impl Expr {
     pub fn ty(&self, fields: &[Type]) -> Result<Type> {
         use Type::*;
         match self {
+            Self::Local(_, ty) => Ok(*ty),
+            Self::Length(source) if matches!(source.ty(fields)?, Rows | String) => Ok(Int),
+            Self::Index(source, key, _, ty)
+                if source.ty(fields)? == Rows && key.ty(fields)? == Int =>
+            {
+                Ok(*ty)
+            }
             Self::Read(i) => fields.get(*i).copied().ok_or("Invalid view field"),
             Self::Const(v) => Ok(v.ty()),
             Self::Text(parts) => {
                 for x in parts {
-                    x.ty(fields)?;
+                    if x.ty(fields)? == Rows {
+                        return Err("Select an item or .length before interpolation");
+                    }
                 }
                 Ok(String)
             }
+            Self::HasClass(x, _) if x.ty(fields)? == String => Ok(Bool),
             Self::Not(x) if x.ty(fields)? == Bool => Ok(Bool),
             Self::Binary(op, a, b) => op
                 .result(a.ty(fields)?, b.ty(fields)?)
@@ -110,6 +136,23 @@ impl Expr {
         use Scalar::*;
         match self {
             Self::Read(i) => read(*i),
+            Self::Local(i, _) => read(LOCAL + *i),
+            Self::Length(source) => match source.evaluate(read)? {
+                String(s) => Ok(Int(
+                    i32::try_from(s.encode_utf16().count()).map_err(|_| "String too long")?
+                )),
+                Rows(rows) => Ok(Int(i32::try_from(rows.len()).map_err(|_| "Too many rows")?)),
+                _ => Err("Expected a list"),
+            },
+            Self::Index(source, key, col, _) => match (source.evaluate(read)?, key.evaluate(read)?)
+            {
+                (Rows(rows), Int(n)) => rows
+                    .get(n as usize)
+                    .and_then(|row| row.get(*col))
+                    .cloned()
+                    .ok_or("Index outside Rust list"),
+                _ => Err("Expected list and integer index"),
+            },
             Self::Const(v) => Ok(v.clone()),
             Self::Text(parts) => {
                 let mut text = std::string::String::new();
@@ -118,6 +161,10 @@ impl Expr {
                 }
                 Ok(String(text))
             }
+            Self::HasClass(x, atom) => match x.evaluate(read)? {
+                String(s) => Ok(Bool(s.split_whitespace().any(|name| name == atom))),
+                _ => Err("Expected class string"),
+            },
             Self::Not(x) => match x.evaluate(read)? {
                 Bool(b) => Ok(Bool(!b)),
                 _ => Err("Expected bool"),
@@ -137,10 +184,11 @@ impl Expr {
                     (Eq, a, b) => Ok(Bool(a == b)),
                     (Ne, a, b) => Ok(Bool(a != b)),
                     (And | Or, Bool(_), Bool(b)) => Ok(Bool(b)),
-                    (Add, String(mut a), String(b)) => {
-                        a.push_str(&b);
+                    (Add, String(mut a), b) => {
+                        a.push_str(&b.text());
                         Ok(String(a))
                     }
+                    (Add, a, String(b)) => Ok(String(a.text() + &b)),
                     (op, Int(a), Int(b)) => match op {
                         Lt => return Ok(Bool(a < b)),
                         Le => return Ok(Bool(a <= b)),
@@ -190,5 +238,156 @@ mod tests {
             Box::new(Const(Scalar::Int(1))),
         );
         assert!(overflow.evaluate(&mut |_| unreachable!()).is_err());
+    }
+}
+
+/// Local operands follow the component field address space.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub enum Target {
+    Field(usize),
+    Column { list: usize, column: usize },
+}
+pub const LOCAL: usize = 1 << 24;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Plan {
+    pub slots: Vec<Slot>,
+    pub events: std::collections::BTreeMap<String, Event>,
+    pub sites: Vec<Site>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Site {
+    pub module: usize,
+    pub identity: String,
+    pub parent: usize,
+    pub props: Vec<Expr>,
+    pub listeners: std::collections::BTreeMap<String, String>,
+    pub models: std::collections::BTreeMap<usize, Target>,
+    pub depth: usize,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Slot {
+    pub site: usize,
+    pub guard: Option<usize>,
+    pub ty: Type,
+    pub expr: Expr,
+    pub write: Option<Target>,
+    pub mount: Option<usize>,
+    pub each: Option<Each>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum ListSource {
+    Field(usize),
+    /// Data owner may differ from the immediately enclosing rendering loop.
+    Column {
+        list: usize,
+        column: usize,
+    },
+    Range(Expr),
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Each {
+    pub source: ListSource,
+    /// Column within a row, excluding the enclosing row bindings.
+    pub key: usize,
+    pub offset: usize,
+    /// Rendering parent and optional local condition under that parent.
+    pub parent: Option<usize>,
+    pub parent_guard: Option<usize>,
+    pub columns: Vec<Slot>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Event {
+    pub site: usize,
+    pub list: Option<usize>,
+    pub name: String,
+    pub args: Vec<Expr>,
+    pub assign: Option<Target>,
+    pub next: Option<String>,
+}
+
+impl Plan {
+    pub fn validate(&self, fields: &[&[Type]], count: usize) -> Result<()> {
+        if self.slots.len() != count || self.sites.first().is_none_or(|s| s.module != 0) {
+            return Err("Invalid native view layout");
+        }
+        let field = |i: usize| {
+            self.sites
+                .get(i)
+                .and_then(|s| fields.get(s.module))
+                .copied()
+                .ok_or("Unknown component site")
+        };
+        for (i, s) in self.sites.iter().enumerate() {
+            if i > 0 && s.parent >= i {
+                return Err("Invalid component parent");
+            }
+            for expr in &s.props {
+                expr.ty(field(s.parent)?)?;
+            }
+            field(i)?;
+        }
+        for event in self.events.values() {
+            for arg in &event.args {
+                arg.ty(field(event.site)?)?;
+            }
+        }
+        for group in std::iter::once(&self.slots).chain(
+            self.slots
+                .iter()
+                .filter_map(|s| s.each.as_ref().map(|e| &e.columns)),
+        ) {
+            for (i, slot) in group.iter().enumerate() {
+                if slot
+                    .guard
+                    .is_some_and(|g| g >= i || group[g].ty != Type::Bool)
+                {
+                    return Err("Invalid projection guard");
+                }
+                if slot.expr.ty(field(slot.site)?)? != slot.ty {
+                    return Err("View expression type mismatch");
+                }
+                if let Some(each) = &slot.each {
+                    let earlier = |id: usize| self.slots.get(..i)?.get(id)?.each.as_ref();
+                    if let Some(id) = each.parent {
+                        let parent = earlier(id).ok_or("Invalid loop parent")?;
+                        if each.offset <= parent.offset
+                            || each.parent_guard.is_some_and(|g| {
+                                parent.columns.get(g).is_none_or(|c| c.ty != Type::Bool)
+                            })
+                        {
+                            return Err("Invalid loop scope");
+                        }
+                    } else if each.offset != 0 || each.parent_guard.is_some() {
+                        return Err("Unexpected loop scope");
+                    }
+                    match &each.source {
+                        ListSource::Column { list, column } => {
+                            let owner = earlier(*list).ok_or("Invalid list owner")?;
+                            let mut cursor = each.parent;
+                            while let Some(id) = cursor {
+                                if id == *list {
+                                    break;
+                                }
+                                cursor = earlier(id).ok_or("Invalid loop parent")?.parent;
+                            }
+                            if cursor.is_none()
+                                || owner
+                                    .offset
+                                    .checked_add(*column)
+                                    .is_none_or(|i| i >= each.offset)
+                            {
+                                return Err("Invalid list column");
+                            }
+                        }
+                        ListSource::Field(id)
+                            if field(slot.site)?.get(*id) == Some(&Type::Rows) => {}
+                        ListSource::Range(expr) if expr.ty(field(slot.site)?)? == Type::Int => {}
+                        _ => return Err("Invalid list source"),
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 }

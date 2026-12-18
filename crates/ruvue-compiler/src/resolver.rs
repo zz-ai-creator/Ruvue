@@ -21,7 +21,7 @@ impl ResourceKind {
             .and_then(|v| v.to_str())
             .unwrap_or_default();
         match self {
-            Self::Component => matches!(ext, "vue" | "ruvue"),
+            Self::Component => matches!(ext, "rv" | "vue" | "ruvue"),
             Self::Script => matches!(ext, "js" | "ts"),
             Self::Native => ext == "rs",
             Self::Style => ext == "css",

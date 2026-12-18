@@ -283,6 +283,85 @@ fn path_key(rule: &StyleRule, prefix: &str) -> String {
     format!("{:?}/{:?}:{prefix}", rule.scope, rule.local_prefix)
 }
 
+// A string binding may name any scoped class, including unrelated layout
+// containers. Only enumerate classes usable on this kind of primitive.
+pub(crate) fn class_candidate(node: &UiNode, rules: &[StyleRule], class: &str) -> bool {
+    let mut found = false;
+    for rule in rules {
+        let mut parts = rule.class.split_whitespace().enumerate().peekable();
+        while let Some((index, part)) = parts.next() {
+            if rule.scope.is_some_and(|id| !node.scopes.contains(&id))
+                && rule.local_prefix.is_none_or(|count| index < count)
+            {
+                continue;
+            }
+            let name = selector(part).0;
+            if !name.split('.').any(|atom| atom == class)
+                || !name
+                    .split('.')
+                    .all(|atom| matches_atom(node, atom, |_| true))
+            {
+                continue;
+            }
+            if parts.peek().is_some() {
+                found |= !node.children.is_empty() || !node.inline_children.is_empty();
+                continue;
+            }
+            if rule
+                .values
+                .iter()
+                .any(|d| !candidate_property(&node.tag, &d.name))
+            {
+                return false;
+            }
+            found = true;
+        }
+    }
+    found
+}
+
+fn candidate_property(tag: &str, name: &str) -> bool {
+    if name.starts_with("--") {
+        return true;
+    }
+    match tag {
+        "span" => matches!(
+            name,
+            "color"
+                | "font-size"
+                | "font-weight"
+                | "font-style"
+                | "text-decoration"
+                | "text-decoration-line"
+        ),
+        "text" => {
+            !matches!(
+                name,
+                "flex-direction"
+                    | "flex-wrap"
+                    | "flex-flow"
+                    | "flex-line-count"
+                    | "gap"
+                    | "row-gap"
+                    | "column-gap"
+                    | "box-shadow"
+                    | "animation"
+                    | "scrollbar-width"
+            ) && ![
+                "background",
+                "border",
+                "overflow",
+                "outline",
+                "grid-template",
+                "grid-auto",
+            ]
+            .iter()
+            .any(|key| name == *key || name.strip_prefix(key).is_some_and(|s| s.starts_with('-')))
+        }
+        _ => name != "text-overflow",
+    }
+}
+
 // A selector prefix can only affect this branch if its next compound
 // can occur here. Include every dynamic class candidate, even when inactive.
 fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {

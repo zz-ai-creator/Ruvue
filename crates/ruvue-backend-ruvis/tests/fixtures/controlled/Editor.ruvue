@@ -1,5 +1,0 @@
-<script setup lang="ts">
-import Entry from "./Entry.ruvue"
-const text = defineModel<string>({ required: true })
-</script>
-<template><Entry v-model="text"/></template>

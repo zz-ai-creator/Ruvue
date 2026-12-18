@@ -21,7 +21,7 @@ spec.loader.exec_module(css)
 css.EVIDENCE = OUT / "references"
 
 
-def run(command, *args, entry="App.ruvue"):
+def run(command, *args, entry="App.rv"):
     result = subprocess.run([CLI, command, EXAMPLE / entry, "--json", *args],
                             capture_output=True, timeout=300)
     if result.returncode:
@@ -32,10 +32,10 @@ def run(command, *args, entry="App.ruvue"):
 def instance_overrides(engine, scale):
     path = OUT / f"alignment-{engine}-{scale}.png"
     args = ["--theme", "light", "--scale", str(scale), "--engine", engine]
-    tree = run("tree", *args, entry="Overrides.ruvue")
+    tree = run("tree", *args, entry="Overrides.rv")
     heights = [n["layoutBounds"]["height"] for n in tree["elements"] if n["type"] == "div"]
     assert heights == [40, 20, 20, 20], heights
-    run("render", *args, "--output", path, entry="Overrides.ruvue")
+    run("render", *args, "--output", path, entry="Overrides.rv")
     image = Image.open(path).convert("RGB")
     diff = ImageChops.difference(image, Image.new("RGB", image.size, "white"))
     right = diff.crop((0, 60 * scale, image.width, 80 * scale)).getbbox()
@@ -46,7 +46,7 @@ def instance_overrides(engine, scale):
 def capture(browser, theme, scale):
     page = browser.new_page(viewport={"width": 480, "height": 540}, device_scale_factor=scale,
                             color_scheme=theme)
-    names = re.findall(r'import (\w+) from', (EXAMPLE / "App.ruvue").read_text())
+    names = re.findall(r'import (\w+) from', (EXAMPLE / "App.rv").read_text())
     assert len(names) == len(set(names)) == 17
     presets = (EXAMPLE / "presets.css").read_text().replace(
         '@import "./tokens.css";', (EXAMPLE / "tokens.css").read_text())
@@ -82,7 +82,7 @@ def plain_control(theme, scale, boxes):
         ink = "#" + "".join(f"{int(v):02x}" for v in rgb)
         rows.append(f"""<div style="font-family: 'Segoe UI'; font-size: {b['fontSize']}px;
             line-height: {b['lineHeight']}px; font-weight: {b['fontWeight']}; color: {ink}">{b['label']}</div>""")
-    entry = directory / "Plain.ruvue"
+    entry = directory / "Plain.rv"
     entry.write_text(f'<template><window width="480px" height="540px" style="background:{background}">'
                      + "".join(rows) + "</window></template>")
     subprocess.run([CLI, "render", entry, "--theme", theme, "--scale", str(scale),

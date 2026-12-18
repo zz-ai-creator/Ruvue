@@ -53,6 +53,7 @@ struct Link {
     inline: Vec<(String, String)>,
     disabled: Option<String>,
     byte: usize,
+    fragments: Vec<(usize, bool, String)>,
     list: Option<String>,
     key: Option<String>,
     condition: Option<String>,
@@ -232,9 +233,15 @@ fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Di
             }
         }
     }
-    choices::prepare_models(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
-    form::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
-    choices::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+    if c.rust.is_some() {
+        ruvue_compiler::rust::load_children(&mut c, path, resolver).map_err(diagnostic)?;
+        choices::native_styles(&mut c);
+    } else {
+        choices::prepare_models(&mut c)
+            .map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+        form::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+        choices::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+    }
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
     ruvue_compiler::lower_bindings(&mut c, |tag, name| {
@@ -405,6 +412,7 @@ fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Di
 }
 
 struct Pass<'a> {
+    native: bool,
     path: &'a Path,
     src: &'a str,
 
@@ -482,7 +490,11 @@ impl Pass<'_> {
                 index,
                 source,
             } => {
-                if outer.is_some() || index.is_some() || !name(alias) || !name(source) {
+                if (outer.is_some() && !self.native)
+                    || index.is_some()
+                    || !name(alias)
+                    || !name(source)
+                {
                     return Err(error(
                         n.byte,
                         "Expected one keyed list: item in items".into(),
@@ -752,7 +764,7 @@ impl Pass<'_> {
             n.tag = "div".into();
         }
         if field {
-            if item.is_some() || !n.children.is_empty() {
+            if item.is_some() && !(self.native && has_bound_value) || !n.children.is_empty() {
                 return Err(error(
                     n.byte,
                     "input requires a scalar root binding and no children".into(),
@@ -1063,7 +1075,11 @@ impl Pass<'_> {
                     link.choice_model = Some(binding(&a.value, a.byte)?);
                 }
                 Role::Binding if a.name == "$radio" && n.source_tag == "input" => {
-                    link.radio_group = Some(binding(&a.value, a.byte)?);
+                    link.radio_group = Some(if self.native {
+                        a.value
+                    } else {
+                        binding(&a.value, a.byte)?
+                    });
                 }
                 Role::Literal if a.name == "dismiss-focus" && a.value == "clear" => {
                     link.dismiss_clear = true;
@@ -1198,8 +1214,8 @@ impl Pass<'_> {
                     }
                     link.disabled = Some("true".into())
                 }
-                Role::Binding if field && a.name == "value" && name(&a.value) => {
-                    if link.editor.replace(a.value).is_some() {
+                Role::Binding if field && a.name == "value" && (name(&a.value) || self.native) => {
+                    if link.editor.replace(binding(&a.value, a.byte)?).is_some() {
                         return Err(error(a.byte, "Duplicate editor value".into()));
                     }
                 }
@@ -1602,10 +1618,83 @@ impl Pass<'_> {
         self.links.push(link);
         let owned = item.map(str::to_owned);
         n.flow = Flow::Always;
-        for child in n.children.iter_mut().filter(|c| c.content.is_none()) {
-            self.visit(child, owned.as_deref(), props, Link::default())?;
+        if self.native && n.children.iter().any(|child| child.tag == "template") {
+            n.children = self.fragment_children(
+                std::mem::take(&mut n.children),
+                owned.as_deref(),
+                props,
+                &[],
+            )?;
+        } else {
+            for child in n.children.iter_mut().filter(|c| c.content.is_none()) {
+                self.visit(child, owned.as_deref(), props, Link::default())?;
+            }
         }
         Ok(())
+    }
+}
+
+// Strip structural templates before layout and CSS matching. Each promoted
+// child retains the sequence of row and condition scopes it must expand.
+impl Pass<'_> {
+    fn fragment_children(
+        &mut self,
+        children: Vec<UiNode>,
+        outer: Option<&str>,
+        props: &BTreeMap<String, String>,
+        scopes: &[(usize, bool, String)],
+    ) -> Result<Vec<UiNode>, Diagnostic> {
+        let mut flat = Vec::new();
+        for mut child in children {
+            if child.tag == "template" {
+                let fail = || {
+                    Diagnostic::new(self.path,self.src,child.byte,"Expected a structural template with v-if or keyed v-for and element children".into())
+                };
+                if child.attributes.iter().any(|a| {
+                    !matches!(a.role, Role::Condition | Role::Repeat) && a.spelling != ":key"
+                }) || child
+                    .children
+                    .iter()
+                    .any(|n| n.raw_text.as_ref().is_some_and(|s| !s.trim().is_empty()))
+                {
+                    return Err(fail());
+                }
+                let (alias, repeat, source) = match child.flow {
+                    Flow::If(ref value) => {
+                        let field = if let Some((alias, col)) = value.split_once('.') {
+                            if Some(alias) != outer || !name(col) {
+                                return Err(fail());
+                            }
+                            format!(".{col}")
+                        } else {
+                            value.clone()
+                        };
+                        (outer, false, field)
+                    }
+                    Flow::For {
+                        ref item, source, ..
+                    } if name(item) => (Some(item.as_str()), true, source),
+                    _ => return Err(fail()),
+                };
+                let mut path = scopes.to_vec();
+                path.push((self.links.len(), repeat, source));
+                flat.extend(self.fragment_children(child.children, alias, props, &path)?);
+            } else if child.content.is_none() {
+                self.visit(
+                    &mut child,
+                    outer,
+                    props,
+                    Link {
+                        fragments: scopes.to_vec(),
+                        ..Link::default()
+                    },
+                )?;
+                flat.push(child);
+            } else if scopes.is_empty() {
+                flat.push(child);
+            }
+        }
+        Ok(flat)
     }
 }
 
@@ -1694,6 +1783,7 @@ fn compile_module(
     let names: Vec<_> = detected.iter().map(String::as_str).collect();
     let switches = explicit.unwrap_or(&names);
     let mut pass = Pass {
+        native: c.rust.is_some(),
         path,
         src: &src,
         inline_rules: c
@@ -1923,6 +2013,7 @@ fn compile_module(
             ));
         }
         if let Some(field) = &link.editor
+            && !(c.rust.is_some() && field.starts_with('.') && link.editor_input.is_some())
             && !c.setup.interface.properties.get(field).is_some_and(|p| {
                 p.ty == ValueType::String
                     && (matches!(p.access, Access::Private | Access::Model | Access::Output)
@@ -1998,10 +2089,16 @@ fn compile_module(
                 "Native Rust views cannot depend on a script engine or script adapter".into(),
             ));
         }
-        let kinds: Vec<_> = module.projections.iter().map(|(t, _)| t).collect();
+        let plan = &module.plan;
+        let kinds: Vec<_> = plan.slots.iter().map(|s| s.ty).collect();
         let slots: Vec<_> = (0..kinds.len()).map(|i| format!("rvView{i}")).collect();
-        let plan: Vec<_> = module.projections.iter().map(|(_, expr)| expr).collect();
-        script_data = serde_json::json!({"slots":slots,"arrays":[],"flags":[],"kinds":kinds,"plan":plan,"catalog":module.catalog()});
+        let arrays: Vec<_> = plan
+            .slots
+            .iter()
+            .zip(&slots)
+            .filter_map(|(s, n)| s.each.as_ref().map(|_| n))
+            .collect();
+        script_data = serde_json::json!({"slots":slots,"arrays":arrays,"flags":[],"kinds":kinds,"plan":plan,"catalog":module.catalog()});
     } else if !c.setup.code.trim().is_empty() {
         let (script, js, metadata) = script_module(&c, &pass.links, switches, &graph, trace)
             .map_err(|message| Diagnostic::new(path, &src, c.setup_byte, message))?;
@@ -2130,8 +2227,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "image:{},parent:{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",
-            images::spec(link,node),node.parent, link.list, link.key, link.condition, link.text, link.click
+            "image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",
+            images::spec(link,node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click
         )
         .unwrap();
         writeln!(

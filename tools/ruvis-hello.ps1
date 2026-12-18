@@ -13,7 +13,7 @@ try {
     if ($Example -ne 'Hello') { $mode = @('--live') }
     if ($Example -eq 'Layout') { $switches = @('dark','compact') }
     if ($Example -eq 'Settings') { $switches = @('autosave') }
-    $code = cargo run --quiet --locked -p ruvue-backend-ruvis --features json --bin ruvue-ruvis-emit -- @mode "crates/ruvue-backend-ruvis/examples/$Example.ruvue" @switches
+    $code = cargo run --quiet --locked -p ruvue-backend-ruvis --features json --bin ruvue-ruvis-emit -- @mode "crates/ruvue-backend-ruvis/examples/$Example.rv" @switches
     if ($LASTEXITCODE) { throw 'Static emission failed' }
     $code | Set-Content "$app/src/main.rs" -Encoding utf8NoBOM
     if ($Example -ne 'Hello') {

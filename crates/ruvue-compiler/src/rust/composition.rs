@@ -1,0 +1,662 @@
+use super::*;
+use oxc_allocator::Allocator;
+use oxc_ast::ast::Expression as E;
+use ruvue_view::Target;
+use syn::UseTree;
+
+impl Module {
+    /// Split the call before resolving bindings. Explicit component contracts
+    /// take precedence. Only native root attributes may cross the boundary.
+    pub(crate) fn root_attributes(&self, n: &mut UiNode) -> Vec<Attribute> {
+        let (forward, local) = std::mem::take(&mut n.attributes)
+            .into_iter()
+            .partition(|a| match a.role {
+                Role::Class | Role::Style => true,
+                Role::Event => {
+                    !self.emits.contains_key(&a.name)
+                        && (matches!(
+                            a.name.as_str(),
+                            "click" | "focus" | "blur" | "pointerenter" | "pointerleave"
+                        ) || a.name.starts_with("keydown.")
+                            || a.name.starts_with("keyup."))
+                }
+                Role::Literal | Role::Binding => {
+                    matches!(a.name.as_str(), "class" | "v-show")
+                        || (!self.props.contains_key(&a.name.replace('-', "_"))
+                            && (matches!(
+                                a.name.as_str(),
+                                "id" | "role"
+                                    | "tabindex"
+                                    | "lang"
+                                    | "dir"
+                                    | "for"
+                                    | "accessible-label"
+                                    | "disabled"
+                                    | "readonly"
+                                    | "required"
+                                    | "placeholder"
+                            ) || a.name.starts_with("aria-")))
+                }
+                _ => false,
+            });
+        n.attributes = local;
+        forward
+    }
+
+    pub(super) fn import(&mut self, tree: &UseTree) -> Result<()> {
+        let UseTree::Path(root) = tree else {
+            return Ok(());
+        };
+        let UseTree::Path(views) = &*root.tree else {
+            return Ok(());
+        };
+        if root.ident != "crate" || views.ident != "views" {
+            return Ok(());
+        }
+        fn collect(m: &mut Module, t: &UseTree) -> Result<()> {
+            let (name, alias) = match t {
+                UseTree::Name(n) => (n.ident.to_string(), n.ident.to_string()),
+                UseTree::Rename(n) => (n.ident.to_string(), n.rename.to_string()),
+                UseTree::Group(g) => {
+                    for i in &g.items {
+                        collect(m, i)?;
+                    }
+                    return Ok(());
+                }
+                _ => {
+                    return Err(Error::new(
+                        m.offset,
+                        "Import explicit sibling component names",
+                    ));
+                }
+            };
+            if m.imports.insert(alias, name).is_some() {
+                return Err(Error::new(m.offset, "Duplicate component alias"));
+            }
+            Ok(())
+        }
+        collect(self, &views.tree)
+    }
+    pub(crate) fn parse_expr(&self, s: &str, at: usize) -> Result<Expr> {
+        let arena = Allocator::default();
+        self.expression(&template::parse(&arena, s.trim(), at)?, at, 0)
+    }
+    pub(crate) fn check(&self, expr: &Expr, ty: Type, at: usize) -> Result<()> {
+        let found = expr.ty(&self.types()).map_err(|e| Error::new(at, e))?;
+        if found != ty {
+            return Err(Error::new(at, format!("Expected {ty:?}, got {found:?}")));
+        }
+        Ok(())
+    }
+    fn writable(&self, name: &str, ty: Type, at: usize) -> Result<Target> {
+        if let Some(Expr::Local(column, found)) = self.local(name.trim())
+            && let Some(row) = self.row_at(column)
+        {
+            let column = column - row.offset;
+            let each = self.plan.slots[row.slot].each.as_ref().unwrap();
+            if column >= row.fields.len() || each.key == column || found != ty {
+                return Err(Error::new(
+                    at,
+                    "A row model requires a writable non-key field of matching type",
+                ));
+            }
+            return Ok(Target::Column {
+                list: row.slot,
+                column,
+            });
+        }
+        let key = unqualify(name.trim());
+        if !self.current().writes.contains(key) || self.field(key, at)?.1 != ty {
+            return Err(Error::new(
+                at,
+                format!("v-model requires a writable {ty:?} field: {name}"),
+            ));
+        }
+        Ok(Target::Field(self.field(key, at)?.0))
+    }
+    pub(crate) fn model(&mut self, setup: &mut Setup, a: &Attribute, ty: Type) -> Result<String> {
+        if !self.scope.rows.is_empty() {
+            return Err(Error::new(a.byte, "Use a row action for repeated input"));
+        }
+        let i = self.writable(&a.value, ty, a.byte)?;
+        Ok(self.push(
+            setup,
+            Slot {
+                site: self.scope.site,
+                guard: self.scope.guard,
+                expr: self.parse_expr(&a.value, a.byte)?,
+                ty,
+                write: Some(i),
+                mount: None,
+                each: None,
+            },
+            value_type(ty),
+        ))
+    }
+    fn register(
+        &mut self,
+        setup: &mut Setup,
+        name: String,
+        args: Vec<Expr>,
+        assign: Option<Target>,
+        next: Option<String>,
+    ) -> String {
+        let key = format!("rvOn{}", self.plan.events.len());
+        self.plan.events.insert(
+            key.clone(),
+            Event {
+                site: self.scope.site,
+                list: self.scope.rows.last().map(|r| r.slot),
+                name,
+                args,
+                assign,
+                next,
+            },
+        );
+        setup.functions.insert(key.clone(), vec![]);
+        key
+    }
+    pub(crate) fn handler(
+        &mut self,
+        setup: &mut Setup,
+        src: &str,
+        payload: &[Type],
+        at: usize,
+    ) -> Result<String> {
+        let arena = Allocator::default();
+        let expr = template::parse(&arena, src.trim(), at)?;
+        let bad = || {
+            Error::new(
+                at,
+                format!("Expected a registered Rust action, found {src}"),
+            )
+        };
+        let (name, arguments) = match &expr {
+            E::Identifier(id) => (id.name.as_str(), None),
+            E::CallExpression(call) if !call.optional && call.type_arguments.is_none() => {
+                let E::Identifier(id) = &call.callee else {
+                    return Err(bad());
+                };
+                (id.name.as_str(), Some(&call.arguments))
+            }
+            _ => return Err(bad()),
+        };
+        let expected = self
+            .current()
+            .actions
+            .get(name)
+            .ok_or_else(bad)?
+            .args
+            .clone();
+        let args = if let Some(args) = arguments {
+            self.scope.payload = payload.first().copied();
+            let args = args
+                .iter()
+                .map(|a| self.expression(a.as_expression().ok_or_else(bad)?, at, 0))
+                .collect::<Result<Vec<_>>>()?;
+            self.scope.payload = None;
+            args
+        } else {
+            payload
+                .iter()
+                .enumerate()
+                .take(expected.len())
+                .map(|(i, t)| Expr::Local(self.local_count() + i, *t))
+                .collect()
+        };
+        if expected.len() != args.len() {
+            return Err(Error::new(
+                at,
+                format!("{name} requires {} arguments", expected.len()),
+            ));
+        }
+        for (expr, ty) in args.iter().zip(expected) {
+            self.check(expr, ty, at)?;
+        }
+        Ok(self.register(setup, name.into(), args, None, None))
+    }
+    pub(crate) fn choice(&mut self, n: &mut UiNode, setup: &mut Setup) -> Result<()> {
+        if !self.scope.rows.is_empty()
+            && matches!(n.tag.as_str(), "input" | "textarea")
+            && !matches!(n.attribute("type"), Some("checkbox" | "radio"))
+            && let Some(a) = n.attribute_node("v-model")
+        {
+            let target = self.writable(&a.value, Type::String, a.byte)?;
+            let value = a.value.clone();
+            let event = self.register(
+                setup,
+                String::new(),
+                vec![Expr::Local(self.local_count(), Type::String)],
+                Some(target),
+                None,
+            );
+            n.attributes.retain(|a| a.spelling != "v-model");
+            n.attributes.extend([
+                attr(":value", &value, n.byte),
+                attr("@input", &event, n.byte),
+            ]);
+            return Ok(());
+        }
+        let Some(role) = n
+            .attribute("type")
+            .filter(|_| n.tag == "input")
+            .filter(|t| matches!(*t, "checkbox" | "radio"))
+            .or_else(|| (n.tag == "switch").then_some("switch"))
+            .map(str::to_owned)
+        else {
+            return Ok(());
+        };
+        let radio = role == "radio";
+        let a = n
+            .attribute_node("v-model")
+            .ok_or_else(|| Error::new(n.byte, "Expected v-model on choice"))?;
+        let (t, expr, assign) = if radio {
+            // Object v-bind is expanded after parsing, so a second :value can
+            // come from a different spelling on the original element.
+            let mut values = n
+                .attributes
+                .iter()
+                .filter(|attr| matches!(attr.spelling.as_str(), "value" | ":value"));
+            let expected = "Expected exactly one radio value or :value";
+            let v = values.next().ok_or_else(|| Error::new(n.byte, expected))?;
+            if let Some(duplicate) = values.next() {
+                return Err(Error::new(duplicate.byte, expected));
+            }
+            let (value, source) = if v.role == Role::Literal {
+                (
+                    Expr::Const(Scalar::String(v.value.clone())),
+                    format!("{:?}", v.value),
+                )
+            } else {
+                (self.parse_expr(&v.value, v.byte)?, v.value.clone())
+            };
+            let ty = value.ty(&self.types()).map_err(|e| Error::new(v.byte, e))?;
+            if !matches!(ty, Type::String | Type::Int) {
+                return Err(Error::new(v.byte, "Radio :value requires a string or i32"));
+            }
+            (ty, format!("{} === ({source})", a.value), value)
+        } else {
+            if let Some(v) = n.attribute_node(":value") {
+                return Err(Error::new(
+                    v.byte,
+                    "Checkbox and switch use a boolean v-model. Only radio accepts a bound choice value",
+                ));
+            }
+            (
+                Type::Bool,
+                a.value.clone(),
+                Expr::Not(Box::new(self.parse_expr(&a.value, a.byte)?)),
+            )
+        };
+        let i = self.writable(&a.value, t, a.byte)?;
+        let next = n
+            .attribute_node("@change")
+            .map(|a| self.handler(setup, &a.value, &[t], a.byte))
+            .transpose()?;
+        let handler = self.register(setup, String::new(), vec![assign], Some(i), next);
+        if radio {
+            // Group by the model owner, not by the individual option's loop.
+            let site = self.scope.site;
+            let group = match i {
+                Target::Field(field) => format!("{}:{site}:f{field}", self.plan.sites[site].depth),
+                Target::Column { list, column } => {
+                    let depth = self
+                        .scope
+                        .rows
+                        .iter()
+                        .position(|row| row.slot == list)
+                        .ok_or_else(|| Error::new(a.byte, "Missing radio row owner"))?
+                        + 1;
+                    format!("{depth}:{site}:r{list}x{column}")
+                }
+            };
+            n.attributes.push(attr(":$radio", &group, n.byte));
+        }
+        n.attributes.retain(|a| {
+            !matches!(
+                a.spelling.as_str(),
+                "v-model" | "type" | "value" | ":value" | "name" | "@change"
+            )
+        });
+        n.tag = "div".into();
+        if role != "switch" {
+            let class = if radio {
+                "rvRadioDefault"
+            } else {
+                "rvCheckboxDefault"
+            };
+            if let Some(a) = n.attributes.iter_mut().find(|a| a.spelling == "class") {
+                a.value = format!("{class} {}", a.value)
+            } else {
+                n.attributes.push(attr("class", class, n.byte));
+            }
+        }
+        n.attributes.extend([
+            attr("role", &role, n.byte),
+            attr(":aria-checked", &expr, n.byte),
+            attr("@click", &handler, n.byte),
+        ]);
+        Ok(())
+    }
+    pub(crate) fn begin_loop(&mut self, n: &mut UiNode, setup: &mut Setup) -> Result<()> {
+        let Flow::For {
+            item,
+            index,
+            source,
+        } = &mut n.flow
+        else {
+            return Ok(());
+        };
+        if !template::ident(item) || index.as_ref().is_some_and(|i| !template::ident(i)) {
+            return Err(Error::new(n.byte, "Expected row and index identifiers"));
+        }
+        let (field, fields) = if let Some((field, fields)) = self.list(source) {
+            (field, fields.to_vec())
+        } else {
+            let count = self.parse_expr(source, n.byte)?;
+            self.check(&count, Type::Int, n.byte)?;
+            (
+                ListSource::Range(count),
+                vec![Column {
+                    name: String::new(),
+                    ty: Type::Int,
+                    children: vec![],
+                }],
+            )
+        };
+        let parent = self.scope.rows.last().map(|r| r.slot);
+        let offset = self.local_count();
+        let a = n
+            .attributes
+            .iter_mut()
+            .find(|a| a.spelling == ":key")
+            .ok_or_else(|| Error::new(n.byte, "v-for requires :key"))?;
+        if index.as_deref() == Some(a.value.trim()) {
+            return Err(Error::new(
+                a.byte,
+                "Use a stable row key instead of the index",
+            ));
+        }
+        let field_count = fields.len();
+        let slot = self.plan.slots.len();
+        let row = Loop {
+            offset,
+            slot,
+            fields,
+            alias: item.clone(),
+            site: self.scope.site,
+            index: index.take(),
+        };
+        self.scope.rows.push(row);
+        let key = self.parse_expr(&a.value, a.byte)?;
+        let key = match key {
+            Expr::Local(column, Type::String | Type::Int)
+                if (offset..offset + field_count).contains(&column) =>
+            {
+                column - offset
+            }
+            _ => return Err(Error::new(a.byte, "Key must be a string or i32 row field")),
+        };
+        let guard = self.scope.guard.take();
+        *source = self.push(
+            setup,
+            Slot {
+                site: self.scope.site,
+                guard: guard.filter(|_| parent.is_none()),
+                expr: Expr::Const(Scalar::String(String::new())),
+                ty: Type::String,
+                write: None,
+                mount: None,
+                each: Some(Each {
+                    source: field,
+                    parent,
+                    offset,
+                    parent_guard: guard.filter(|_| parent.is_some()),
+                    key,
+                    columns: vec![],
+                }),
+            },
+            ValueType::String,
+        );
+        a.value = format!("{item}.rvKey");
+        Ok(())
+    }
+    pub(crate) fn site(&mut self, n: &UiNode, setup: &mut Setup, module: usize) -> Result<usize> {
+        let parent = self.scope.site;
+        let child = &self.modules[module - 1];
+        let occurrence = self
+            .plan
+            .sites
+            .iter()
+            .filter(|s| s.parent == parent && s.module == module)
+            .count();
+        let identity = format!(
+            "{}/{}:{}",
+            self.plan.sites[parent].identity,
+            module,
+            n.attribute("key")
+                .map_or_else(|| occurrence.to_string(), |v| format!("key={v}"))
+        );
+        if self.plan.sites.iter().any(|s| s.identity == identity) {
+            return Err(Error::new(n.byte, "Duplicate component key"));
+        }
+        let mut site = Site {
+            module,
+            parent,
+            identity,
+            props: vec![],
+            models: Default::default(),
+            listeners: Default::default(),
+            depth: self.scope.rows.len(),
+        };
+        let mut props = BTreeMap::new();
+        let mut handlers = vec![];
+        for a in &n.attributes {
+            if a.name == "key" || matches!(a.role, Role::Condition | Role::Repeat) {
+                continue;
+            }
+            if a.role == Role::Reference {
+                return Err(Error::new(
+                    a.byte,
+                    "Rust component refs are not supported. Use Props and Emit",
+                ));
+            }
+            if a.role == Role::Event {
+                if a.name.starts_with("update:") {
+                    return Err(Error::new(
+                        a.byte,
+                        "Rust Models do not emit automatic @update events. Use v-model or declare an explicit Emit event",
+                    ));
+                }
+                let (_, args) = child
+                    .emits
+                    .get(&a.name)
+                    .ok_or_else(|| Error::new(a.byte, format!("Unknown event {}", a.name)))?;
+                handlers.push((a, args.clone()));
+                continue;
+            }
+            let key = if a.role == Role::Model && a.name.is_empty() {
+                "model_value".to_string()
+            } else {
+                a.name.replace('-', "_")
+            };
+            let ty = *child
+                .props
+                .get(&key)
+                .ok_or_else(|| Error::new(a.byte, format!("Unknown prop {key} on {}. Declare a scalar Props field or use a supported root attribute", n.tag)))?;
+            let value = match a.role {
+                Role::Model if child.models.contains(&key) => {
+                    let target = self.writable(&a.value, ty, a.byte)?;
+                    let field = child.reads.keys().position(|k| k == &key).unwrap();
+                    site.models.insert(field, target);
+                    self.parse_expr(&a.value, a.byte)?
+                }
+                Role::Binding if !child.models.contains(&key) => {
+                    self.parse_expr(&a.value, a.byte)?
+                }
+                Role::Literal if !child.models.contains(&key) => Expr::Const(match ty {
+                    Type::String => Scalar::String(a.value.clone()),
+                    Type::Bool if a.value.is_empty() => Scalar::Bool(true),
+                    Type::Bool => Scalar::Bool(
+                        a.value
+                            .parse()
+                            .map_err(|_| Error::new(a.byte, "Expected boolean"))?,
+                    ),
+                    _ => Scalar::Int(
+                        a.value
+                            .parse()
+                            .map_err(|_| Error::new(a.byte, "Expected i32"))?,
+                    ),
+                }),
+                _ => {
+                    return Err(Error::new(
+                        a.byte,
+                        "Use v-model for Models and attributes for Props",
+                    ));
+                }
+            };
+            self.check(&value, ty, a.byte)?;
+            if props.insert(key, value).is_some() {
+                return Err(Error::new(a.byte, "Duplicate prop"));
+            }
+        }
+        for k in child.props.keys() {
+            site.props.push(
+                props
+                    .remove(k)
+                    .ok_or_else(|| Error::new(n.byte, format!("Missing prop {k}")))?,
+            );
+        }
+        for (a, args) in handlers {
+            site.listeners.insert(
+                a.name.clone(),
+                self.handler(setup, &a.value, &args, a.byte)?,
+            );
+        }
+        let id = self.plan.sites.len();
+        self.plan.sites.push(site);
+        self.push(
+            setup,
+            Slot {
+                site: parent,
+                guard: self.scope.guard,
+                expr: Expr::Const(Scalar::Bool(true)),
+                ty: Type::Bool,
+                write: None,
+                mount: Some(id),
+                each: None,
+            },
+            ValueType::Bool,
+        );
+        Ok(id)
+    }
+}
+fn attr(key: &str, value: &str, byte: usize) -> Attribute {
+    let (role, name) = match key.as_bytes()[0] {
+        b'@' => (Role::Event, &key[1..]),
+        b':' => (Role::Binding, &key[1..]),
+        _ => (Role::Literal, key),
+    };
+    Attribute {
+        role,
+        name: name.into(),
+        value: value.into(),
+        spelling: key.into(),
+        byte,
+    }
+}
+pub(crate) fn value_type(t: Type) -> ValueType {
+    match t {
+        Type::String => ValueType::String,
+        Type::Bool => ValueType::Bool,
+        Type::Int => ValueType::Int,
+        Type::Rows => ValueType::List(Box::new(ValueType::Inferred)),
+    }
+}
+/// Register the entire import graph independently of which tags are mounted.
+pub fn load_children(c: &mut Component, path: &Path, resolver: &Resolver) -> Result<()> {
+    let Some(root) = &mut c.rust else {
+        return Ok(());
+    };
+    root.path = path.to_owned();
+    if !root.props.is_empty() {
+        return Err(Error::new(
+            root.offset,
+            "An application root cannot require Props or Models",
+        ));
+    }
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let mut pending = root.imports.values().cloned().collect::<BTreeSet<_>>();
+    while let Some(name) = pending.pop_first() {
+        if root.module_ids.contains_key(&name)
+            || Some(name.as_str()) == path.file_stem().and_then(|s| s.to_str())
+        {
+            continue;
+        }
+        let child = ["rv", "vue", "ruvue"]
+            .into_iter()
+            .map(|ext| format!("./{name}.{ext}"))
+            .find(|file| dir.join(file).is_file())
+            .ok_or_else(|| Error::new(root.offset, format!("Missing sibling component {name}")))?;
+        let file = resolver
+            .resolve(dir, ResourceKind::Component, &child)
+            .map_err(|e| Error::new(root.offset, e))?;
+        let src =
+            std::fs::read_to_string(&file).map_err(|e| Error::new(root.offset, e.to_string()))?;
+        let mut component = compile_with_resolver(&src, dir, resolver).map_err(|mut e| {
+            if e.file.is_none() {
+                e.file = Some(file.clone())
+            }
+            e
+        })?;
+        let mut m = match component.rust.take() {
+            Some(m) => m,
+            None if component.setup.code.trim().is_empty()
+                && component.setup.component_imports.is_empty() =>
+            {
+                Module::default()
+            }
+            _ => {
+                return Err(Error::new(
+                    root.offset,
+                    format!("Expected a Rust or static child: {}", file.display()),
+                ));
+            }
+        };
+        pending.extend(m.imports.values().cloned());
+        c.setup.files.extend(component.setup.files);
+        c.setup.files.push(file.clone());
+        let id = root.modules.len() + 1;
+        root.module_ids.insert(name, id);
+        m.path = file;
+        component.root.root = false;
+        fn mark(node: &mut UiNode, id: usize, path: &Path) {
+            node.scopes = vec![id];
+            // Byte offsets of inline styles are unique only within one file.
+            for a in &mut node.attributes {
+                if a.spelling.starts_with("$inline") {
+                    a.value.push_str(&format!("x{id}"));
+                }
+            }
+            if node.tag == "img" {
+                node.origin = Some(path.into());
+            }
+            for child in &mut node.children {
+                mark(child, id, path);
+            }
+        }
+        mark(&mut component.root, id, &m.path);
+        m.template = Some(component.root);
+        for mut rule in component.styles {
+            if rule.class.starts_with("!rvInline") {
+                rule.class.push_str(&format!("x{id}"));
+            }
+            if rule.scope.is_some() {
+                rule.scope = Some(id);
+            }
+            c.styles.push(rule);
+        }
+        root.modules.push(m);
+    }
+    Ok(())
+}

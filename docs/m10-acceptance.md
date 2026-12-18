@@ -50,7 +50,7 @@ The grid and scrolling fixture requires Ruvis `7c8fade` or later. Inset outlines
 
 All 14 Chrome 159 GaneshGL references had five stable frames each. With DirectWrite and premultiplied coverage, Baseline and Rounded reached zero full-frame RGB differences at both scales. Edges retained 1 / 2 differing pixels. FloatText fell to 3451 / 11684 differing pixels starting at physical row 45 / 89. The full-frame gate remains open. Earlier software diagnostics apply to the earlier native build only.
 
-With per-line layout, [FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.ruvue) occupies a 200×100 text box at (0, 0). All five full frames at each scale match Chrome. Rounded and Baseline remain exact. Each of the four Edges states still differs by 1 / 2 pixels.
+With per-line layout, [FloatText](../crates/ruvue-backend-ruvis/tests/fixtures/parity/FloatText.rv) occupies a 200×100 text box at (0, 0). All five full frames at each scale match Chrome. Rounded and Baseline remain exact. Each of the four Edges states still differs by 1 / 2 pixels.
 
 Ruvis `a72852e` provides label forwarding, per-axis overflow and per-edge colors. It builds the Checked and FloatText fixtures. Reproducing the full results above also requires subsequent changes to Switch keyboard handling, Windows DirectWrite rendering, rounded corner coverage and per-line float layout.
 
@@ -64,7 +64,7 @@ cargo test --locked -p ruvue-cli --test ruvis web_keyboard_and_pointer_routes --
 
 The [context scenario](../crates/ruvue-backend-ruvis/tests/fixtures/context/context.json) checks registration and cleanup, provider shadowing and keyed reuse. The [group scenario](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/groups.json) checks sequential entry, focus versus selection, disabled items, mixed state and progress values. Both run on QuickJS and V8 at 1× and 2×.
 
-The [text row](../crates/ruvue-backend-ruvis/tests/fixtures/parity/InlineWidths.ruvue) matched Chrome on all eight logical boxes across the two scales. Five independent frames were stable per scale. The final right edge was 138.796875 CSS px. Painted bounds remain device-pixel aligned.
+The [text row](../crates/ruvue-backend-ruvis/tests/fixtures/parity/InlineWidths.rv) matched Chrome on all eight logical boxes across the two scales. Five independent frames were stable per scale. The final right edge was 138.796875 CSS px. Painted bounds remain device-pixel aligned.
 
 ### Menu and disclosure acceptance
 
@@ -72,9 +72,9 @@ Use a Ruvis checkout with independent anchored overlays, modality-preserving foc
 
 | Entry | Scenario | Required evidence |
 |---|---|---|
-| [Menu](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Menu.ruvue) | [menu.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/menu.json) | Trigger state, live ID relation, independent width, zero gap, keyboard and pointer focus, disabled commands, checkable items, exit and restoration |
-| [Array model](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.ruvue) | [arrays.json](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/arrays.json) | Child and parent writes, named models, absence, defaults, ordered event snapshots |
-| [Disclosure](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.ruvue) | [disclosure.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/disclosure.json) | Intrinsic target, intermediate sizes, reversal, focus, late content and delayed start |
+| [Menu](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Menu.rv) | [menu.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/menu.json) | Trigger state, live ID relation, independent width, zero gap, keyboard and pointer focus, disabled commands, checkable items, exit and restoration |
+| [Array model](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/App.rv) | [arrays.json](../crates/ruvue-backend-ruvis/tests/fixtures/array-model/arrays.json) | Child and parent writes, named models, absence, defaults, ordered event snapshots |
+| [Disclosure](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Disclosure.rv) | [disclosure.json](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/disclosure.json) | Intrinsic target, intermediate sizes, reversal, focus, late content and delayed start |
 
 For the React comparison retain menu surface and shadow samples, button ink bounds, state transitions and emitted events separately. Evaluate single and multiple accordion headers in both enabled and disabled states. A successful interaction trace cannot clear an image difference.
 
@@ -90,9 +90,9 @@ Run the earlier `ruvue test` command from `crates/ruvue-backend-ruvis/tests/fixt
 
 | Entry | Scenario | Evidence |
 |---|---|---|
-| [Controlled models](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue) | `states.json` | Accepted and rejected proposals, local state, edits, attributes and event order |
-| [Submenus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Submenu.ruvue) | `submenu.json` | Anchor placement, single-level return, chain exit, focus and close order |
-| [Fields](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue) | `field-refs.json` | Names, description order, unmounts, required and invalid states |
+| [Controlled models](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.rv) | `states.json` | Accepted and rejected proposals, local state, edits, attributes and event order |
+| [Submenus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Submenu.rv) | `submenu.json` | Anchor placement, single-level return, chain exit, focus and close order |
+| [Fields](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.rv) | `field-refs.json` | Names, description order, unmounts, required and invalid states |
 
 Place a `dialog popover="auto"` immediately after its `aria-haspopup="menu"` item. Arrow keys follow text direction. Side placement prefers the right and flips at viewport edges. Clear nested models when closing the parent from script. Native Tab and outside dismissal send close events from inner to outer. Check custom icon ink bounds, checked states after declined proposals and event payloads independently in the component library. Verify screen readers separately from semantic snapshots.
 

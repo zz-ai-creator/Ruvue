@@ -12,7 +12,7 @@ ruvue-build = { path = "../../../crates/ruvue-build" }
 base = { package = "sample-base", path = "../base" }
 
 [package.metadata.ruvue]
-entry = "src/App.ruvue"
+entry = "src/App.rv"
 modules = { options = "src/options.ts" }
 scenario = "smoke.json"
 

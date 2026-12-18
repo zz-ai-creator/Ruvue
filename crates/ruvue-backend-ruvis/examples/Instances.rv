@@ -1,0 +1,32 @@
+<script setup lang="ts">
+import Counter from './parts/Counter.rv'
+const items = ref([{ id: "a", name: "Alpha" }, { id: "b", name: "Beta" }])
+const visible = ref(true)
+const disposals = ref(0)
+const loaded = ref(0)
+function ready() { loaded.value++ }
+const summary = computed<string>(() => "Disposed " + disposals.value + " ready " + loaded.value)
+function reverse() { items.value = [...items.value].reverse() }
+function remove() { items.value = items.value.filter(row => row.id !== "a") }
+function restore() { items.value = [...items.value, { id: "a", name: "Alpha" }] }
+function toggle() { visible.value = !visible.value }
+function disposed() { disposals.value++ }
+</script>
+<template>
+  <window title="Instance lifetime" width="540px" height="400px" class="page">
+    <div class="tools">
+      <div class="flexLayout" @click="reverse"><text>Reverse</text></div>
+      <div class="flexLayout" @click="remove"><text>Remove</text></div>
+      <div class="flexLayout" @click="restore"><text>Restore</text></div>
+      <div class="flexLayout" @click="toggle"><text>Toggle</text></div>
+    </div>
+    <Counter v-for="row in items" :key="row.id" :caption="row.name" @disposed="disposed" @ready="ready"/>
+    <Counter v-if="visible" caption="Other" @disposed="disposed" @ready="ready"/>
+    <text :text="summary"/>
+  </window>
+</template>
+<style scoped>
+.flexLayout { display: flex; }
+.page { padding: 22px; gap: 14px; font-size: 16px; background: #edf3f6; }
+.tools { display: flex; gap: 20px; }
+</style>

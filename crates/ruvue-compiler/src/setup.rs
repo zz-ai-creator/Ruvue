@@ -567,7 +567,7 @@ pub fn public_exports(
         for spec in &export.specifiers {
             let name = spec.exported.span().source_text(source);
             let local = spec.local.span().source_text(source);
-            let component = path.ends_with(".vue") || path.ends_with(".ruvue");
+            let component = ResourceKind::Component.accepts(Path::new(&path));
             if (component
                 && (local != "default" || !name.starts_with(|c: char| c.is_ascii_uppercase())))
                 || spec.export_kind.is_type()

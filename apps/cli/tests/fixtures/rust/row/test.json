@@ -1,0 +1,12 @@
+[
+    {"click":"A"},
+    {"type":"foo"},
+    {"assertVisible":"A foo false"},
+    {"click":"Reverse"},
+    {"click":"Check A"},
+    {"assertVisible":"A foo true"},
+    {"click":"B"},
+    {"type":"bar"},
+    {"assertVisible":"B bar false"},
+    {"assertVisible":"A foo true"}
+]

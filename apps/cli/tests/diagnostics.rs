@@ -4,7 +4,7 @@ use std::{fs, process::Command};
 fn errors_retain_child_source_locations() {
     let dir = std::env::temp_dir().join(format!("ruvue-child-errors-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
-    fs::write(dir.join("App.ruvue"), "<script setup>import Child from './Child.vue'</script><template><window><Child/></window></template>").unwrap();
+    fs::write(dir.join("App.rv"), "<script setup>import Child from './Child.vue'</script><template><window><Child/></window></template>").unwrap();
     for child in [
         "<template>\n<Unknown/>\n</template>",
         "<template>\n<text>Bad</text>\n</template>\n<style scoped>\n.unused { bad-property: value; }\n</style>",

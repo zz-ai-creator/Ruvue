@@ -1,0 +1,23 @@
+[
+    {"assertVisible":"Tasks (0)"},
+    {"key":"Tab"},
+    {"assertFocused":"Tasks"},
+    {"type":"Alpha"},
+    {"assertVisible":"Draft Alpha"},
+    {"click":"Add"},
+    {"assertVisible":"First Alpha"},
+    {"click":"Tasks"},
+    {"type":"Bravo"},
+    {"click":"Add"},
+    {"assertVisible":"Tasks (2)"},
+    {"assertVisible":"2. Bravo"},
+    {"click":"Reverse"},
+    {"assertVisible":"First Bravo"},
+    {"assertVisible":"2. Alpha"},
+    {"click":"Finish Alpha"},
+    {"assertVisible":"Undo Alpha"},
+    {"click":"Remove Bravo"},
+    {"assertVisible":"1. Alpha"},
+    {"click":"Remove Alpha"},
+    {"assertVisible":"Tasks (0)"}
+]
