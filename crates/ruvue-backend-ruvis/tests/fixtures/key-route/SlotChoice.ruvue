@@ -1,0 +1,10 @@
+<script setup lang="ts">
+const props = withDefaults(defineProps<{ label?: string; marker: string; name?: string }>(), { label: "", name: "" })
+</script>
+<template>
+  <button :aria-label="name">
+    <div aria-hidden="true"><slot name="icon"/></div>
+    <div><slot><text>Fallback</text></slot></div>
+    <text aria-hidden="true" v-if="!!label || !!$slots.default || !$slots.icon">{{ marker }}</text>
+  </button>
+</template>

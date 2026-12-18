@@ -656,7 +656,7 @@ impl Live {
                         .map(read)
                         .transpose()?
                         .or_else(|| t.label.map(str::to_owned))
-                        .filter(|s| (t.label_for.is_none() && t.role != Some("img")) || t.label_field.is_none() || !s.trim().is_empty());
+                        .filter(|s| (t.label_for.is_none() && !matches!(t.role, Some("img" | "button"))) || t.label_field.is_none() || !s.trim().is_empty());
                     if t.image.is_none() && label.as_ref().is_some_and(|s| s.trim().is_empty()) {
                         return Err("Expected a nonempty accessible label".into());
                     }

@@ -918,6 +918,9 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
     for (predicate, dynamic) in [
         ("!!active || !!$slots.before", 1),
         ("$slots.before && active", 6),
+        ("!!active || !!$slots.default || !!$slots.before", 1),
+        ("$slots.before && active && $slots.default", 6),
+        ("!$slots.default && !$slots.before && active", 1),
     ] {
         project.write(
             "Field.ruvue",

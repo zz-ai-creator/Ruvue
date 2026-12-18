@@ -1,0 +1,20 @@
+[
+  {"assertSemantics":{"label":"Neither","role":"Button","name":"Neither"}},
+  {"assertSemantics":{"label":"Icon","role":"Button","name":"Icon"}},
+  {"assertSemantics":{"label":"Caption","role":"Button","name":"Caption"}},
+  {"assertSemantics":{"label":"Nested caption","role":"Button","name":"Nested caption"}},
+  {"assertVisible":"A"},
+  {"assertHidden":"B"},
+  {"assertVisible":"C"},
+  {"assertVisible":"D"},
+  {"click":"Toggle"},
+  {"assertVisible":"A"},
+  {"assertVisible":"B"},
+  {"assertVisible":"C"},
+  {"assertVisible":"D"},
+  {"click":"Toggle"},
+  {"assertVisible":"A"},
+  {"assertHidden":"B"},
+  {"assertVisible":"C"},
+  {"assertVisible":"D"}
+]

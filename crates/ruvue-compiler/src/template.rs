@@ -11,27 +11,38 @@ fn ident(s: &str) -> bool {
         && s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
 }
 
-/// Split a single slot predicate from its companion boolean binding.
-pub fn slot_condition(src: &str) -> Option<(&str, &str, &str)> {
-    for op in ["||", "&&"] {
-        if let Some((a, b)) = src.split_once(op) {
-            for (field, slot) in [(a.trim(), b.trim()), (b.trim(), a.trim())] {
-                let name = slot
-                    .strip_prefix("!!")
-                    .or_else(|| slot.strip_prefix('!'))
-                    .unwrap_or(slot)
-                    .trim();
-                let bare = field.strip_prefix("!!").unwrap_or(field);
-                if ident(bare)
-                    && !matches!(bare, "true" | "false" | "null" | "undefined")
-                    && name.strip_prefix("$slots.").is_some_and(ident)
-                {
-                    return Some((field, op, slot));
-                }
-            }
+/// A homogeneous boolean chain with static slot tests and at most one live field.
+pub fn slot_condition(src: &str) -> Option<(Option<&str>, &'static str, Vec<&str>)> {
+    if !src.contains("$slots.") {
+        return None;
+    }
+    let op = if src.contains("||") {
+        "||"
+    } else if src.contains("&&") {
+        "&&"
+    } else {
+        return None;
+    };
+    let mut field = None;
+    let mut slots = Vec::new();
+    for term in src.split(op).map(str::trim) {
+        let bare = term
+            .strip_prefix("!!")
+            .or_else(|| term.strip_prefix('!'))
+            .unwrap_or(term)
+            .trim_start();
+        if bare.strip_prefix("$slots.").is_some_and(ident) {
+            slots.push(term);
+        } else if ident(bare)
+            && !matches!(bare, "true" | "false" | "null" | "undefined")
+            && field.is_none()
+        {
+            field = Some(term);
+        } else {
+            return None;
         }
     }
-    None
+    (!slots.is_empty()).then_some((field, op, slots))
 }
 
 fn parse<'a>(arena: &'a Allocator, src: &'a str, at: usize) -> Result<Expression<'a>> {
@@ -165,9 +176,15 @@ impl Pass<'_> {
     // component expansion instead of emitting a worker-side JS expression.
     fn condition(&mut self, src: &str, at: usize) -> Result<String> {
         let src = src.trim();
-        if let Some((field, op, slot)) = slot_condition(src) {
-            let binding = self.expression(field, at, Some(ValueType::Bool))?;
-            return Ok(format!("{binding} {op} {slot}"));
+        if let Some((field, op, slots)) = slot_condition(src) {
+            let tests = slots.join(&format!(" {op} "));
+            return match field {
+                Some(field) => {
+                    let binding = self.expression(field, at, Some(ValueType::Bool))?;
+                    Ok(format!("{binding} {op} {tests}"))
+                }
+                None => Ok(tests),
+            };
         }
         let test = src
             .strip_prefix("!!")

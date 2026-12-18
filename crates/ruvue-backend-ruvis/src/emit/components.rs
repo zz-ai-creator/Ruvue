@@ -110,6 +110,19 @@ impl Scope<'_> {
             }
             Ok(Some(self.slots.contains_key(key) != invert))
         };
+        // Validate every outlet, including those behind a decisive constant.
+        let simplify = |expr: &str, at| -> ResultAt<String> {
+            let Some((field, op, slots)) = ruvue_compiler::slot_condition(expr) else {
+                return Ok(expr.to_owned());
+            };
+            let mut result = field.unwrap_or(slots[0]);
+            for slot in slots {
+                if presence(slot, at)? == Some(op == "||") {
+                    result = slot;
+                }
+            }
+            Ok(result.to_owned())
+        };
         if let Some(i) = n
             .attributes
             .iter()
@@ -127,20 +140,11 @@ impl Scope<'_> {
             let mut dynamic = Vec::new();
             for pair in pairs.split(',') {
                 let (class, expr) = pair.split_once(':').ok_or_else(bad)?;
-                if let Some((field, op, slot)) = ruvue_compiler::slot_condition(expr)
-                    && let Some(present) = presence(slot, a.byte)?
-                {
-                    if present != (op == "||") {
-                        dynamic.push(format!("{class}:{field}"));
-                    } else if present {
-                        fixed.push(class.trim());
-                    }
-                    continue;
-                }
-                match presence(expr, a.byte)? {
+                let folded = simplify(expr, a.byte)?;
+                match presence(&folded, a.byte)? {
                     Some(true) => fixed.push(class.trim()),
                     Some(false) => {}
-                    None => dynamic.push(pair.to_owned()),
+                    None => dynamic.push(format!("{class}:{folded}")),
                 }
             }
             let fixed = fixed.join(" ");
@@ -171,14 +175,9 @@ impl Scope<'_> {
         }
         for mut child in std::mem::take(&mut n.children) {
             if let Flow::If(expr) = &mut child.flow
-                && let Some((field, op, slot)) = ruvue_compiler::slot_condition(expr)
-                && let Some(present) = presence(slot, child.byte)?
+                && expr.contains("$slots.")
             {
-                if present == (op == "||") {
-                    *expr = slot.into();
-                } else {
-                    *expr = field.into();
-                }
+                *expr = simplify(expr, child.byte)?;
                 for a in child
                     .attributes
                     .iter_mut()
