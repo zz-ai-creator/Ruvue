@@ -4,7 +4,7 @@
 
 M20 和 M21 已完成。复审后已实现部分表单、列表、同目录组件和视图热更新，详见[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)和 [T1～T4 模板复评](rust-template-review.zh-CN.md)。后续里程碑以实际验收范围为准，默认脚本引擎保持不变。
 
-[M22 实施进度](m22-plan.zh-CN.md)已到 M22.6，见[增量更新复审](m22-incremental-review.zh-CN.md)和[任务、资源与性能复审](m22-final-review.zh-CN.md)。[M22.7～M22.12 长列表优化方案](m22-scaling.zh-CN.md)待评审。[可选国际化模块](i18n-plan.zh-CN.md)单独排期。
+[M22 实施进度](m22-plan.zh-CN.md)已到 M22.8 并暂停，见[批量重排复审](m22-reorder-review.zh-CN.md)、[增量更新复审](m22-incremental-review.zh-CN.md)和[任务、资源与性能复审](m22-final-review.zh-CN.md)。[M22.7～M22.12 长列表优化方案](m22-scaling.zh-CN.md)保留后续阶段与目标。[可选国际化模块](i18n-plan.zh-CN.md)单独排期。
 
 ## 1. 决策与边界
 

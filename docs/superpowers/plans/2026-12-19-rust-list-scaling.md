@@ -1,6 +1,6 @@
 # Rust 组件长列表优化实施计划 · M22.7～M22.12
 
-> **执行方式**　后续获准实施时，用 `superpowers:executing-plans` 按勾选项逐段推进。当前只制定计划。
+> **执行方式**　后续获准实施时，用 `superpowers:executing-plans` 按勾选项逐段推进。本轮完成 M22.7、M22.8 后暂停，见[批量重排复审](../../m22-reorder-review.zh-CN.md)。
 
 **目标**　让稳定键的移动保留原生控件，减少无关布局与视口外的工作，用可回放的数据决定哪些优化可以默认开启。
 
@@ -37,19 +37,19 @@
 
 ### M22.7　固定成本与行为基线
 
-- [ ] 在 `R/apps/cli/tests/rust_views.rs` 增加 `native_list_trace_partitions_work`。复制 `examples/rust-tasks` 到测试临时目录，沿用现有千行注入。保留带序号版本，另建只去掉 `{{ index + 1 }}. ` 的对照。两者按各自基准校验行名、顺序和事件。要求结构变化有独立计数。先执行下方单项命令，确认原始统计缺失。
-- [ ] 在 `U/crates/ruvis/tests/performance.rs` 增加 `layout_breakdown_is_observational`。相同场景开启和关闭诊断，像素、事件和命中完全一致。计数能区分两次请求同一文本与两次真实整形。开启 `Scene::trace` 的正确性用例检查记录序号连续。测时轮关闭详细事件队列。
-- [ ] 在现有 `Stats` 与 `SyncProfile` 增加分项，随 `Preview::action_trace` 按步输出。计数用整数，时间用毫秒。`mounted`、`disposed` 表示真实句柄变化，`moved` 按剔除增删后的同父旧句柄序号变化计数，`reorderedParents` 只数实际提交。`layoutPasses`、`collected`、`culledRoots` 分别统计计算轮次、收集访问和裁剪根。`metricHits`、`metricMisses`、`metricBypasses`、`metricEvictions` 分列。另记 `shapeCalls` 统计真实文字整形。拆分布局计算、绕排、滚动、收集、弹层与交互校正。文字回调时间仍归入布局计算，避免重复加总。
-- [ ] 在 `R/tools/check-rust-updates.py` 补充 `--scaling --repeat 5`。对 1、10、50、100、1,000 行分别测输入、切换、尾插、头插、中删、相邻交换、首尾旋转、反转和固定种子洗牌。每轮每种动作采 10 次，连续输入与退格采 100 次。每次增删后还原行数，还原操作单独记录。洗牌用种子 22 生成一次并保存索引序列。对无变化的排列标明无操作。正确性轮输出元素、事件、每步像素哈希和首个差异原图，计时轮输出逐步原始值。对相同动作分组算中位数与最近秩 P95，草稿增加提示首次出现和最后消失两个分组。
-- [ ] 原版用原脚本和冻结宿主留档，新增夹具也在可兼容的原版上独立执行。候选保留原顺序算法、缓存关闭、裁剪关闭的测试入口，逐项启用。`RUVUE_NATIVE_FULL=1` 另作逻辑正确性对照。各轮轮换顺序，保持同机同构建。确认既有 1,184 步、10 步与 48 条编辑轨迹无新差异后，冻结阈值并提交测量工具和基线。
+- [x] 在 `R/apps/cli/tests/rust_views.rs` 增加 `native_list_trace_partitions_work`。复制 `examples/rust-tasks` 到测试临时目录，沿用现有千行注入。保留带序号版本，另建只去掉 `{{ index + 1 }}. ` 的对照。两者按各自基准校验行名、顺序和事件。要求结构变化有独立计数。先执行下方单项命令，确认原始统计缺失。
+- [x] 在 `U/crates/ruvis/tests/performance.rs` 增加 `layout_breakdown_is_observational`。相同场景开启和关闭诊断，像素、事件和命中完全一致。计数能区分两次请求同一文本与两次真实整形。开启 `Scene::trace` 的正确性用例检查记录序号连续。测时轮关闭详细事件队列。
+- [x] 在现有 `Stats` 与 `SyncProfile` 增加分项，随 `Preview::action_trace` 按步输出。计数用整数，时间用毫秒。`mounted`、`disposed` 表示真实句柄变化，`moved` 按剔除增删后的同父旧句柄序号变化计数，`reorderedParents` 只数实际提交。`layoutPasses`、`collected`、`culledRoots` 分别统计计算轮次、收集访问和裁剪根。`metricHits`、`metricMisses`、`metricBypasses`、`metricEvictions` 分列。另记 `shapeCalls` 统计真实文字整形。拆分布局计算、绕排、滚动、收集、弹层与交互校正。文字回调时间仍归入布局计算，避免重复加总。
+- [x] 在 `R/tools/check-rust-updates.py` 补充 `--scaling --repeat 5`。对 1、10、50、100、1,000 行分别测输入、切换、尾插、头插、中删、相邻交换、首尾旋转、反转和固定种子洗牌。每轮每种动作采 10 次，连续输入与退格采 100 次。每次增删后还原行数，还原操作单独记录。洗牌用种子 22 生成一次并保存索引序列。对无变化的排列标明无操作。正确性轮输出元素、事件、每步像素哈希和首个差异原图，计时轮输出逐步原始值。对相同动作分组算中位数与最近秩 P95，草稿增加提示首次出现和最后消失两个分组。
+- [x] 原版用原脚本和冻结宿主留档，新增夹具也在可兼容的原版上独立执行。候选保留原顺序算法、缓存关闭、裁剪关闭的测试入口，逐项启用。`RUVUE_NATIVE_FULL=1` 另作逻辑正确性对照。各轮轮换顺序，保持同机同构建。确认既有 1,184 步、10 步与 48 条编辑轨迹无新差异后，冻结阈值并提交测量工具和基线。
 
 ### M22.8　同父批量重排
 
-- [ ] 在 `U/crates/ruvis/tests/scene.rs` 先写 `reorder_is_atomic_and_keeps_handles` 与 `reorder_updates_overlap_and_hit`。原先缺少接口。测试固定首尾、三行反转、重复提交、空列表、漏项、重复项、跨父、跨场景和失效句柄。错误前后的顺序、事件、焦点和损伤相同。两块完全重叠且同层级的色块交换后，最上层像素和点击目标同步改变。
-- [ ] 给 `Scene` 增加 `pub fn reorder_children(&mut self, parent: Handle, order: &[Handle]) -> Result<(), Error>`。验证完整排列并排除自管列表与独立浮层，失败不写入。无变化时直接返回。变化时调用一次 `set_children`，标记布局失效，并保证旧新重叠区域和外溢绘制失效。第一版允许保守扩大损伤，记录实际面积。不要逐个移除再追加。执行 `cargo test -p ruvis --features ui --test scene reorder_`。
-- [ ] 在 `R/apps/cli/tests/rust_views.rs` 增加 `native_list_reorder_keeps_identity`，使用 `R/apps/cli/tests/fixtures/rust/row`、`nested` 和 `examples/rust-jobs`。编辑 A 后通过受管定时器触发换序，避开按钮点击主动移焦，再撤销、重做。验证可见行的焦点、选区、Tab、点击、同名任务回写、同键删除重建及过期事件。原宿主应能捕获反转时的句柄销毁。
-- [ ] 在 `Live::reconcile_order` 前按实际父句柄建立新旧子序列。使用完整 `Key`、父路径和代次验证，固定兄弟一并参与。可复用性与 `flat_index` 的局部求值条件分开判断。特殊分支只提供部分子项时不得将其当作全部兄弟。先完成所有父节点预检，后提交，未通过者写入前选择旧路径并计入 `fullReasons`。出现无效输入不能静默回退。重新生成导航、监听、行索引和依赖位置的样式。
-- [ ] 纯排列通过后再补混合增删，检查实际销毁与新增只覆盖退出及进入的子树。对照同父、同代次、单根行的 1,000 行反转，要求 `mounted=disposed=0`、`reorderedParents=1`，重复提交为零。额外检查 `U/crates/ruvis/src/desktop/access.rs` 的同层兄弟顺序。分别提交后暂停，报告两组序号对照的测量数、布局、文本和内存。
+- [x] 在 `U/crates/ruvis/tests/scene.rs` 先写 `reorder_is_atomic_and_keeps_handles` 与 `reorder_updates_overlap_and_hit`。原先缺少接口。测试固定首尾、三行反转、重复提交、空列表、漏项、重复项、跨父、跨场景和失效句柄。错误前后的顺序、事件、焦点和损伤相同。两块完全重叠且同层级的色块交换后，最上层像素和点击目标同步改变。
+- [x] 给 `Scene` 增加 `pub fn reorder_children(&mut self, parent: Handle, order: &[Handle]) -> Result<(), Error>`。验证完整排列并排除自管列表与独立浮层，失败不写入。无变化时直接返回。变化时调用一次 `set_children`，标记布局失效，并保证旧新重叠区域和外溢绘制失效。第一版允许保守扩大损伤，记录实际面积。不要逐个移除再追加。执行 `cargo test -p ruvis --features ui --test scene reorder_`。
+- [x] 在 `R/apps/cli/tests/rust_views.rs` 增加 `native_list_reorder_keeps_identity`，使用 `R/apps/cli/tests/fixtures/rust/row`、`nested` 和 `examples/rust-jobs`。编辑 A 后通过受管定时器触发换序，避开按钮点击主动移焦，再撤销、重做。验证可见行的焦点、选区、Tab、点击、同名任务回写、同键删除重建及过期事件。原宿主应能捕获反转时的句柄销毁。
+- [x] 在 `Live::reconcile_order` 前按实际父句柄建立新旧子序列。使用完整 `Key`、父路径和代次验证，固定兄弟一并参与。可复用性与 `flat_index` 的局部求值条件分开判断。特殊分支只提供部分子项时不得将其当作全部兄弟。先完成所有父节点预检，后提交，未通过者写入前选择旧路径并计入 `fullReasons`。出现无效输入不能静默回退。重新生成导航、监听、行索引和依赖位置的样式。
+- [x] 纯排列通过后再补混合增删，检查实际销毁与新增只覆盖退出及进入的子树。对照同父、同代次、单根行的 1,000 行反转，要求 `mounted=disposed=0`、`reorderedParents=1`，重复提交为零。额外检查 `U/crates/ruvis/src/desktop/access.rs` 的同层兄弟顺序。分别提交后暂停，报告两组序号对照的测量数、布局、文本和内存。
 
 ### M22.9　布局失效与文字度量
 

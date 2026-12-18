@@ -4,7 +4,7 @@ English · [简体中文](rust-first.zh-CN.md) · [Current design](design.md) ·
 
 M20 and M21 are implemented. For forms, lists, sibling components and live updates delivered after review, see [Native Rust views, components and live updates](native-views.md). The remaining milestones describe planned work. Engine defaults are unchanged.
 
-[M22](m22-plan.md) is paused after stage 22.6. The [M22.7–M22.12 list optimization proposal](m22-scaling.md) is pending review. See the [incremental update review](m22-incremental-review.zh-CN.md), [final architecture and performance review](m22-final-review.zh-CN.md) and the separate [optional internationalization proposal](i18n-plan.zh-CN.md) in Chinese.
+[M22](m22-plan.md) is paused after stage 22.8 of the [list scaling plan](m22-scaling.md). The [reorder review](m22-reorder-review.zh-CN.md) covers native identity, measurement and remaining costs. See the [incremental update review](m22-incremental-review.zh-CN.md), [final architecture and performance review](m22-final-review.zh-CN.md) and the separate [optional internationalization proposal](i18n-plan.zh-CN.md) in Chinese.
 
 ## 1. Decision and scope
 
