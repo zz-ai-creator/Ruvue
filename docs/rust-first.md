@@ -122,7 +122,7 @@ External files follow the same rules. A nonempty body conflicts with `src`. Reso
 | Initialization | With state, use a single `fn init() -> State` or `fn init(props: &Props) -> State` when supplied, otherwise require `State: Default` | Run once at creation. Prop changes, reordering and `v-show` preserve edits |
 | Reading | `state.name`, `props.label` or unambiguous `name` and `label` | Direct field shorthand requires a local named struct. Use qualified paths or getters for aliases, external types and private business data. Qualify collisions |
 | Derived values | Template-referenced `fn greeting(&self) -> String` or `fn doubled(n: &State) -> i32` | May take additional `&Props` and `&Models`. Side effects are prohibited. Shared borrows cannot prove purity. Reuse only within a stable evaluation by default |
-| Events | `@click="clear"` or `@input="rename"` with a method or free function | Optional receiver or state reference, read-only inputs, then event arguments. Resolve bound names only. Reject ambiguity between a method and a free function |
+| Events | `@click="clear"` or `@input="rename"` with a method or free function | Optional receiver or state reference, read-only inputs, then event arguments. Register eligible declarations and connect only active bindings. Reject ambiguity between a method and a free function |
 | Output | `enum Emit` and returns of `()`, `Emit`, `Option<Emit>` or `Vec<Emit>` | Unit or tuple variants. Preserve argument order, returned order and repeated requests |
 | Lifecycle | Optional `mounted`, `props_changed` and `unmounted` | Reserve defined hook signatures only. Specify mount, input batch and logical teardown separately. `Drop` manages Rust resources |
 | Helpers | Ordinary imports, structs, enums, generics, traits, macros and tests | Discover boundaries statically. Initially require explicit wrappers for macro-generated or conditional boundaries. Leave internal implementation to rustc |
@@ -219,7 +219,7 @@ Separate responsibilities inside existing crates first. Consider splitting packa
 | `ruvue-backend-ruvis` | Generate view descriptors and apply changes to handles, accessibility, focus, overlays, native input and presentation. Remove JS code generation that determines component ownership |
 | `apps/cli` | Share resolution across `check`, `context`, `inspect`, `exports`, `tree`, `test`, `render`, `run` and `build`. Report actual execution mode and diagnostics |
 
-Generate Rust calls against concrete components. The Ruvue compiler checks names, contracts, writability and syntax. Rustc checks actual types, traits, visibility, ownership and lifetimes. The IR describes callable entries and observable relationships without interpreting Rust bodies. Keep `State` in its original layout. The existing Ruvis `Model` may temporarily consume formatted projections.
+Generate typed entry points from script declarations. Bind templates against the resulting contract. The Ruvue compiler checks names, contracts, writability and syntax. Rustc checks actual types, traits, visibility, ownership and lifetimes. The IR describes callable entries and observable relationships without interpreting Rust bodies. Keep `State` in its original layout. The existing Ruvis `Model` may temporarily consume formatted projections.
 
 ### 4.2 Instances, threads and lifecycle
 
@@ -360,10 +360,43 @@ Cargo resolves features before build scripts run. Native templates explicitly di
 - `ruvue check` performs structural and contract checks, then invokes Cargo checking on generated modules for full verification. Distinguish quick checks from verified Rust types. Map source file, UTF-8 byte ranges, template expressions, script items and expansion locations. Point the first error at author source. Preserve rustc codes, related spans and raw output.
 - `context`, `inspect`, `exports`, `capabilities` and build JSON should explain package ownership, behavior kind, VM requirements and reasons, and cache invalidation. Cover duplicate names, unwritable targets, event mismatch, private imports, expired tasks, update cycles and missing engines.
 - Support external `.rs` with ordinary Cargo, rustfmt, Clippy and rust-analyzer first. Provide mapped virtual Rust modules for inline code. Verify completion, navigation, rename and formatting round trips. Prioritize CLI diagnostics before editor extensions.
-- Extend [M14](m14.md) caching. Keys cover contract and IR versions, generated behavior, package, dependencies, features, target, renderer and engine. Compile Rust behavior into a specialized host first. In development, reuse a compatible compiled host for style, static content and layout changes when binding signatures match. New getters or Rust code changes require recompiling affected modules. Record actual rebuilds. General Rust hot replacement is out of scope.
+- Separate view updates from native builds using the [M14](m14.md) view document. Section 6.4 defines invalidation.
 - Run native code and Cargo build scripts only for trusted projects. Metadata parsing must not execute components. Identify the execution boundary of full Cargo checks. Restrict host exports, resources and time for dynamic scripts. An engine alone provides no security boundary.
 
-### 6.4 Migration and rollback
+### 6.4 View updates and incremental Rust compilation
+
+**With the same build configuration and set of compiled behaviors, a template or CSS edit must cause zero Rust compilations and zero links.** The view frontend still parses, checks and produces a versioned document. Development may restart the existing host to consume it. Preserving state in a running process requires separate tests.
+
+| Edit | Work required |
+| --- | --- |
+| Text, node insertion, deletion or reorder, styles, themes or registered assets | Update the document and assets. Keep the host and behavior artifacts unchanged |
+| First use of a registered field, switching getters or rebinding a handler | Check types and event signatures and reconnect the view. Report invalid bindings at the template location and keep the last valid view |
+| Rust function body | Write only changed modules under stable package identities and incremental directories. Cargo and rustc determine actual recompilation. Relinking is allowed |
+| Rust interface, dependency, feature or build configuration | Update affected contracts and dependencies, recheck consumers and record rebuild reasons |
+| TS/JS script content | Update script and bindings within the existing engine and native dependency set. Added native dependencies change build configuration |
+
+**Behavior artifacts** derive the field, getter and handler catalog from module declarations independently of the current template. Register entries with known boundary types. Project internal objects through methods that return displayable values. Template access is component-local. Public contracts still govern cross-component access. Evaluate only referenced entries and avoid copying state. Register available components in advance, including those absent from the current view.
+
+**View documents** contain nodes, styles, text fragments, binding plans and required contracts. Validate versions and signatures on load and resolve names to indices once. Templates cannot inject Rust expressions. Report unsupported capabilities explicitly and record the gap. Never silently fall back to specialized code generation. Ship a companion view package or package a single file after linking. Keep view bytes out of `include_bytes!` inputs.
+
+**Build boundary.** Split sources before Cargo. Extract Rust by module identity and script content, excluding template, CSS, script line numbers and source maps. Refresh maps and documents on view edits. Preserve timestamps for unchanged generated Rust. Avoid watching whole SFCs from build scripts that would recompile the application. Verify direct `cargo build` integration separately from the CLI. Isolate toolchains, configurations, source roots and targets to prevent stale artifacts across checkouts. Separate stable build directories from immutable distributable artifacts.
+
+**M21 evidence and negative cases.** Warm one Counter, edit text, reorder nodes, edit external CSS, switch from `state` to a previously unused `doubled`, rebind a registered event, then enter an unknown name. Check updated behavior or a source diagnostic, zero rustc and linker invocations and an unchanged host hash. Next edit a Rust body and a signature separately. Record rebuilt units, dependency freshness, linking and first frame. Equal binary hashes alone cannot prove zero recompilation.
+
+#### Reuse existing static compilation
+
+The historical [static contract 1.0](https://github.com/zz-ai-creator/Ruvue/blob/58ecd65ccd854f35573c2358fb2dc80ce5af0652/docs/static-v1.md) covered 80 of 99 candidates with [53 cases](https://github.com/zz-ai-creator/Ruvue/blob/58ecd65ccd854f35573c2358fb2dc80ce5af0652/crates/ruvue-backend-slint/tests/static-v1.json). M7 moved initialization, derived values and user functions to the worker. Treat earlier script transformations as historical. Port the semantic checks to contracts, documents, events and view results without depending on generated Slint strings.
+
+| Reusable part | Application and gap |
+| --- | --- |
+| [M8 frontend](../crates/ruvue-compiler/src/lib.rs) | Reuse component trees, spans, types, access, events, conditions and lists. Connect Rust declarations to the same checks. Inspection IR lacks execution data |
+| [Ruvis static descriptors](../crates/ruvue-backend-ruvis/src/emit.rs) and [M16 styles](m16.md) | Reuse parent indices, resource tables, cascade, inheritance and style variants. Encode data independently of Rust function bodies |
+| [M14 document encoder](../crates/ruvue-backend-ruvis/src/emit/development.rs) and [loader](../crates/ruvue-backend-ruvis/src/emit/development.inc) | Reuse style deduplication, version checks and host reuse. Add a separate Rust entry table and cover specialized paths such as named grids. The current loader assumes one document per process. Repeated in-process reloads require reclaimable ownership |
+| [UiHost](../crates/ruvue-runtime/src/host.rs) | Retain input snapshots, revisions and patch publication. Separate behavior mounting from VM creation. Ruvis retains layout, input, paint and clocks |
+
+A Windows probe of the existing development host informs the design. With a warmed native static view, three CSS edits and three literal edits gave median `tree` process times of 267 / 274 ms on the shared path and 2163 / 2163 ms on the specialized path. Ten calls used 1 / 7 hosts respectively. With a fixed TS script, changing the hierarchy, derived binding, click handler and style reused one host across five invocations per engine on QuickJS and V8, passing 30 steps in total. These measurements exclude Rust scripts, live in-process updates and rendering time.
+
+### 6.5 Migration and rollback
 
 Freeze a versioned baseline of the old execution path. Initially enable the new path explicitly and compare separate processes with the same inputs. Record and replay external effects to avoid duplicate writes or live service calls. Migrate repository fixtures before public library consumers. Keep one long-term implementation per standard component.
 
@@ -376,7 +409,7 @@ Each phase delivers reproducible examples, negative tests, capability queries, d
 | Stage | Deliverables in order | Exit criteria |
 | --- | --- | --- |
 | **M20 Decouple sessions** | 20.1 Freeze behavior and performance. 20.2 Extract contracts, identity, events and publication. Wrap Session in a compatibility adapter. 20.3 Use handwritten Rust behavior in a memory counter | Create, update and destroy two independent instances without `ScriptEngine`. Reject late messages and discard failed batches. Preserve baseline behavior on both engines |
-| **M21 First standard Rust application** | 21.1 Parse modules and external `src`. 21.2 Generate typed bindings, markers and source maps. 21.3 Connect Cargo, CLI, desktop and scenarios | Alias, struct and external Counter versions agree. Call an ordinary crate directly. No VM dependency or bootstrap. Errors point to original lines and columns. A TS dependency in native mode reports the full path |
+| **M21 First standard Rust application** | 21.1 Parse modules and external `src`. 21.2 Generate typed entries, markers and source maps from scripts and a separate view document. 21.3 Connect Cargo, CLI, desktop and scenarios | Alias, struct and external Counter versions agree. Call an ordinary crate directly. No VM dependency or bootstrap. Errors point to original lines and columns. A TS dependency in native mode reports the full path. Verify zero Rust compilation and linking for view edits under 6.4. Measure script body and contract changes separately |
 | **M22 State and updates** | 22.1 Component invalidation, getters and differential publication. 22.2 Local input correction, list generations and keys. 22.3 Tasks and timers before field-level optimization | Input and TodoList cover edits, undo, reordering, duplicate keys, hiding, teardown, out-of-order results and multiple instances. Optimization on and off produce equivalent traces. Unrelated instances do not rerun |
 | **M23 Composition** | 23.1 Props, models, Emit and slots. 23.2 Context, public references and lifecycle. 23.3 Cross-package factories, aliases and component tables | A two-package native application exercises a controlled input and nested Dialog. Repeat rejection twice, traverse Tab both ways, remount and verify slot scope. Reject private imports. Use declaring-package dependencies with no VM |
 | **M24 Script adapter** | 24.1 TS/JS parents using Rust children. 24.2 Existing setup, derivations, caching, async and timers. 24.3 Rust parents using script children and cross-language reentry | QuickJS and V8 separately pass section 5, existing script regressions and negative cases. Existing applications require no source edits. Measure crossings. Keep one instance and lifecycle record per component |
