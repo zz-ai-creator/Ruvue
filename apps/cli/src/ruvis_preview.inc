@@ -255,6 +255,26 @@ impl Preview {
             _ => None,
         }
     }
+    fn inspect_text(&self, h: Handle) -> Option<String> {
+        if let Some(editor) = self.scene.editor(h).filter(|e| e.is_password()) {
+            return Some(editor.display_text());
+        }
+        self.text(h).map(str::to_owned)
+    }
+    fn element_type(&self, index: usize) -> &'static str {
+        let spec = &self.live.specs[index];
+        if spec.editor.is_some() {
+            if spec.multiline { "textarea" } else { "input" }
+        } else if spec.label_for.is_some() {
+            "label"
+        } else if spec.popup.is_some() {
+            "dialog"
+        } else if spec.switch.is_some() {
+            "switch"
+        } else {
+            TAGS[index]
+        }
+    }
     fn elements(&self) -> Vec<Json> {
         let snapshot = self.scene.snapshot().expect("rendered scene");
         snapshot.views.into_iter().map(|v|{
@@ -271,16 +291,18 @@ impl Preview {
             };
             let expanded = self.scene.expanded(h).or(expanded);
             let checked=if matches!(v.control,Some((_,Role::CheckboxMixed))){json!("mixed")}else{json!(checked)};
+            let level = match &v.control { Some((_,Role::Heading(level))) => Some(*level), _ => None };
             let range=key.and_then(|(_,m)|m.semantics.range);
             let layout=self.scene.layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
             json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
-                "type":key.map(|(k,_)|{let t=&self.live.specs[k.0];if t.editor.is_some(){"input"}else if t.label_for.is_some(){"label"}else if t.popup.is_some(){"dialog"}else if t.switch.is_some(){"switch"}else{TAGS[k.0]}}),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.text(h),"role":role,"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":self.scene.control_state(h).is_ok_and(|s|s.disabled),
+                "type":key.map(|(k,_)|self.element_type(k.0)),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.inspect_text(h),"role":role,"level":level,"password":self.scene.editor(h).map(ui::Editor::is_password),"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":self.scene.control_state(h).is_ok_and(|s|s.disabled),
                 "required":self.scene.required(h),"description":self.scene.accessible_description(h),
                 "elementId":key.and_then(|(_,m)|m.semantics.element_id.as_deref()),
                 "labelFor":key.and_then(|(_,m)|m.semantics.label_for.as_deref()),
+                "href":key.and_then(|(k,_)|self.live.specs[k.0].href),
                 "labelledBy":key.and_then(|(_,m)|m.semantics.labelled_by.as_deref()),
                 "describedBy":key.and_then(|(_,m)|m.semantics.described_by.as_deref()),
-                "invalid":v.invalid,"readOnly":v.read_only,"placeholder":v.placeholder,
+                "invalid":v.invalid,"multiline":self.scene.editor(h).map(ui::Editor::is_multiline),"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}})
         }).collect()
     }
@@ -294,7 +316,7 @@ impl Preview {
                 return Some(h);
             }
             if fallback.is_none() && (self.text(h) == Some(label)
-                || self.scene.editor(h).is_some_and(|e| e.text() == label)) {
+                || self.scene.editor(h).is_some_and(|e| !e.is_password() && e.text() == label)) {
                 fallback = Some(h);
             }
         }
@@ -304,7 +326,8 @@ impl Preview {
         let mut h = self
             .find(s)
             .ok_or_else(|| format!("No visible element labelled {s}"))?;
-        if self.scene.semantics(h).is_none() {
+        // Labels delegate to their control through the same hit test as a pointer.
+        if matches!(self.scene.semantics(h), None | Some((_, Role::Label))) {
             let [l, t, r, b] = self
                 .scene
                 .bounds(h)

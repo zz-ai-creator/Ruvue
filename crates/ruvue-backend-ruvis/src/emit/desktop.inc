@@ -173,6 +173,8 @@ fn run_desktop_with(
             Ok(false) => {}
             Err(e) => view.fail(e),
         }
+        let WindowState { bridge, live, .. } = &mut *view;
+        if let Err(e)=bridge.keyboard(live, s) { view.fail(e); }
         drop(view);
         arm(s, input.clone());
     };

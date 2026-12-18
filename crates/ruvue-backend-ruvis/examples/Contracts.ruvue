@@ -10,9 +10,10 @@ function changed(value: number) { status.value = "Count " + value + " parent " +
     <Stepper label="Size" v-model:count="n" @update:count="changed">
       <template v-slot:detail><text>Detail</text><text>{{ status }}</text></template>
     </Stepper>
-    <div disabled accessible-label="Unavailable" @click="noop"><text>Unavailable</text></div>
+    <div class="flexLayout" disabled accessible-label="Unavailable" @click="noop"><text>Unavailable</text></div>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { color-scheme: light dark; background: light-dark(#fff, #111); color: light-dark(#111, #fff); padding: 20px; gap: 16px; }
 </style>

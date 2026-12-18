@@ -8,5 +8,9 @@ function add() {
 }
 </script>
 <template>
-  <div @click="add" aria-label="Add"><text>{{ size }}</text></div>
+  <div class="flexLayout" @click="add" aria-label="Add"><text>{{ size }}</text></div>
 </template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

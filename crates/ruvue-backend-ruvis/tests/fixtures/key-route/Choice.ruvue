@@ -16,5 +16,5 @@ function last(){ n.value=9 }
   </div>
 </template>
 <style scoped>
-.choice { height:40px; }
+.choice { display: flex; height:40px; }
 </style>

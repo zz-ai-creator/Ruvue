@@ -121,7 +121,7 @@ impl Preview {
             }
             "assertComposition" => {
                 let editor = self.current_editor()?;
-                let display = editor.composing().then(|| editor.display());
+                let display = editor.composing().then(|| editor.display_text());
                 if json!(display) != *arg {
                     return Err(format!("Composition mismatch, got {display:?}"));
                 }
@@ -345,7 +345,7 @@ impl Preview {
             "z" if !shift => Edit::Undo,
             "z" | "y" => Edit::Redo,
             "c" | "x" => {
-                if editor.selected().is_empty() {
+                if editor.is_password() || editor.selected().is_empty() {
                     return Ok(());
                 }
                 self.input.clipboard = editor.selected().to_owned();

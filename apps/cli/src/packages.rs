@@ -199,7 +199,7 @@ impl Commands for Project {
         let [(alias, package)] = candidates.as_slice() else {
             if candidates.is_empty() {
                 return Err(
-                    format!("Unknown public component {tag}. See ruvue metadata --json").into(),
+                    format!("Unknown Ruvue tag or public component {tag}. Check ruvue list --json and ruvue metadata --json.").into(),
                 );
             }
             let choices = candidates
@@ -305,7 +305,12 @@ impl Commands for Project {
             } else if o.command != "context" {
                 return Err("Library has no application entry".into());
             }
-            return Ok(json!({"project":self.info()?,"library":true}));
+            let mut data = json!({"project":self.info()?,"library":true});
+            if o.command == "context" {
+                data["capabilities"] = ruvis::capabilities();
+                data["registered"] = json!(ruvis::TAGS);
+            }
+            return Ok(data);
         }
         let mut data = ruvis::execute(&o)?;
         if o.command == "context" && data["ok"] != false {
@@ -348,6 +353,9 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
     }
     if let Some(project) = selected.first() {
         return project.execute(&o);
+    }
+    if o.command == "inspect" && !matches!(o.tag.as_deref(), Some("project" | "assets")) {
+        return ruvis::execute(&o);
     }
     if matches!(o.command.as_str(), "metadata" | "task" | "inspect") {
         return Err("Expected [package.metadata.ruvue] in Cargo.toml".into());

@@ -207,7 +207,7 @@ impl Scope<'_> {
                 || profile().primitives.contains_key(&alias)
                 || matches!(
                     alias.as_str(),
-                    "input" | "label" | "dialog" | "switch" | "Timer"
+                    "input" | "textarea" | "button" | "label" | "dialog" | "switch" | "Timer"
                 )
                 || !(resolved && Path::new(&site.source).is_absolute()
                     || site.source.starts_with("./")
@@ -501,7 +501,7 @@ impl Graph {
                     role: Role::Binding,
                 });
             }
-            if matches!(n.tag.as_str(), "input" | "dialog")
+            if matches!(n.tag.as_str(), "input" | "textarea" | "dialog")
                 && let Some(attr) = n.attributes.iter().find(|a| a.role == Role::Model)
                 && scope
                     .setup
@@ -613,6 +613,8 @@ impl Graph {
                             continue;
                         }
                         children.push(UiNode {
+                            source_tag: "text".into(),
+                            inline_children: Vec::new(),
                             flow: Flow::Always,
                             tag: "text".into(),
                             byte: item.byte,

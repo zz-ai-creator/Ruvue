@@ -18,25 +18,26 @@ function clear() {
   <window width="360px" height="400px" class="page">
     <input class="field" id="email" aria-labelledby="title kind" v-model="value"
       :required="mandatory" :aria-describedby="described" />
-    <div id="title"><text>{{ title }}</text></div>
+    <div class="flexLayout" id="title"><text>{{ title }}</text></div>
     <text id="kind">Email</text>
     <text v-if="mandatory" id="warning">Required</text>
-    <div id="hint"><text>{{ hint }}</text></div>
-    <div class="field" role="combobox" aria-label="Mode" @click="change" :aria-required="mandatory">
+    <div class="flexLayout" id="hint"><text>{{ hint }}</text></div>
+    <div class="field flexLayout" role="combobox" aria-label="Mode" @click="change" :aria-required="mandatory">
       <text>Toggle</text>
     </div>
-    <div class="field" role="checkbox" aria-checked="false" aria-label="Accept"
+    <div class="field flexLayout" role="checkbox" aria-checked="false" aria-label="Accept"
       :aria-invalid="mandatory" aria-required="true" @click="change"/>
-    <div role="radiogroup" aria-label="Group" :aria-invalid="mandatory">
-      <div class="field" role="radio" aria-label="Option" aria-checked="true"
+    <div class="flexLayout" role="radiogroup" aria-label="Group" :aria-invalid="mandatory">
+      <div class="field flexLayout" role="radio" aria-label="Option" aria-checked="true"
         :aria-invalid="mandatory" @click="change"/>
     </div>
     <label for="note"><text>Notes</text></label>
     <input class="field" id="note" v-model="note" required />
-    <div class="field" aria-label="Clear" @click="clear"><text>Clear</text></div>
+    <div class="field flexLayout" aria-label="Clear" @click="clear"><text>Clear</text></div>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { flex-direction: column; }
 .field { height: 40px; width: 260px; }
 </style>

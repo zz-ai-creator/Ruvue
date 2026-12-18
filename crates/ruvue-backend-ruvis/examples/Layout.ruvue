@@ -35,12 +35,12 @@ function remove(key) { people.value = people.value.filter(person => person.id !=
       <div class="main">
         <text class="title">Native layout</text>
         <text :text="summary"/>
-        <div class="accent"/>
+        <div class="accent flexLayout"/>
         <div class="toolbar">
-          <div class="action" @click="increment"><text>Count +1</text></div>
-          <div class="action" @click="add"><text>Add</text></div>
-          <div class="action" @click="reverse"><text>Reverse</text></div>
-          <div class="action" @click="toggle"><text>Details</text></div>
+          <div class="action flexLayout" @click="increment"><text>Count +1</text></div>
+          <div class="action flexLayout" @click="add"><text>Add</text></div>
+          <div class="action flexLayout" @click="reverse"><text>Reverse</text></div>
+          <div class="action flexLayout" @click="toggle"><text>Details</text></div>
         </div>
         <text v-if="details" class="hint">Select a person to remove them.</text>
         <Person v-for="person in people" :key="person.id" :label="person.name" @click="remove"/>
@@ -50,6 +50,7 @@ function remove(key) { people.value = people.value.filter(person => person.id !=
 </template>
 
 <style scoped>
+.flexLayout { display: flex; }
 .theme {
     --accent: #5346bd;
     --paper: #ffffff;

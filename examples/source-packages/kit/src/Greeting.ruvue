@@ -2,5 +2,9 @@
 import { Caption } from "base"
 </script>
 <template>
-  <div><Caption /></div>
+  <div class="flexLayout"><Caption /></div>
 </template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

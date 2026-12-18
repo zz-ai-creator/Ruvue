@@ -1,14 +1,22 @@
 //! Compile host data links separately from static UI and styling.
 use super::*;
+#[path = "choices.rs"]
+mod choices;
 #[path = "components.rs"]
 mod components;
+#[path = "form.rs"]
+mod form;
 #[path = "images.rs"]
 mod images;
+#[path = "inline.rs"]
+mod inline;
 pub use images::{ImageResolver, ImageScope};
 use ruvue_compiler::Flow;
 
 #[derive(Default, Serialize)]
 struct Link {
+    runs: Vec<(u8, String)>,
+    href: Option<String>,
     vector: Option<String>,
     image: Option<images::Source>,
     load: Option<String>,
@@ -36,6 +44,8 @@ struct Link {
     popup_gap: Option<u32>,
     selected: Option<(bool, String)>,
     checked: Option<(bool, String)>,
+    radio_group: Option<String>,
+    choice_model: Option<String>,
     value_text: Option<(bool, String)>,
     tab_index: Option<(bool, String)>,
     orientation: Option<(bool, String)>,
@@ -51,6 +61,10 @@ struct Link {
     described_by: Option<(bool, String)>,
     label: Option<String>,
     editor: Option<String>,
+    multiline: bool,
+    password: bool,
+    form_events: [Option<String>; 3],
+    button_action: Option<String>,
     popup: Option<(String, u32, u32, bool)>,
 }
 
@@ -166,6 +180,9 @@ fn read_with(
             }
         }
     }
+    choices::prepare_models(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+    form::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+    choices::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
     ruvue_compiler::lower_bindings(&mut c, |tag, name| {
@@ -188,6 +205,51 @@ fn read_with(
             .map(|p| p.ty.clone())
     })
     .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+    // A single text run becomes an anonymous text leaf. Preserve the
+    // original interpolation and source location through component expansion.
+    fn text_runs(n: &mut UiNode) -> Result<(), (usize, &'static str)> {
+        if matches!(n.tag.as_str(), "div" | "label" | "button")
+            && !n
+                .children
+                .iter()
+                .any(|c| matches!(c.tag.as_str(), "br" | "span"))
+        {
+            n.children.retain(
+                |c| !matches!(&c.content, Some(Content::Literal(v)) if v.trim().is_empty()),
+            );
+            if let Some(run) = n.children.iter().find(|c| c.content.is_some()) {
+                if n.children.len() != 1 {
+                    return Err((
+                        run.byte,
+                        "Mixed inline content with independent controls requires a layout container and explicit <text> children. Use span or br for phrasing content.",
+                    ));
+                }
+                let mut child = n.children.pop().unwrap();
+                if let Some(Content::Literal(v)) = &mut child.content {
+                    *v = v.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
+                }
+                n.children.push(UiNode {
+                    source_tag: String::new(),
+                    inline_children: Vec::new(),
+                    tag: "text".into(),
+                    byte: child.byte,
+                    flow: Flow::Always,
+                    attributes: vec![],
+                    conditional: child.conditional,
+                    root: false,
+                    raw_text: None,
+                    origin: None,
+                    content: None,
+                    children: vec![child],
+                });
+            }
+        }
+        for child in &mut n.children {
+            text_runs(child)?;
+        }
+        Ok(())
+    }
+    text_runs(&mut c.root).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg.into()))?;
     fn normalize(n: &mut UiNode) -> Result<(), usize> {
         if n.tag == "switch" {
             let a = n
@@ -285,6 +347,7 @@ impl Pass<'_> {
             n.attributes.retain(|a| a.spelling != "viewBox");
             n.children.clear();
         }
+        let row_name;
         let mut item = outer;
         match &n.flow {
             Flow::Always => {}
@@ -300,7 +363,8 @@ impl Pass<'_> {
                         "Expected one keyed list: item in items".into(),
                     ));
                 }
-                item = Some(alias);
+                row_name = alias.clone();
+                item = Some(row_name.as_str());
                 link.list = Some(source.clone());
             }
         }
@@ -320,6 +384,7 @@ impl Pass<'_> {
             }
             Err(error(at, format!("Invalid host binding {v}")))
         };
+        inline::prepare(n, &mut link, &binding, &error)?;
         if matches!(n.flow, Flow::If(_))
             && let Some(v) = link.condition.take()
         {
@@ -339,7 +404,59 @@ impl Pass<'_> {
             let a = n.attributes.remove(i);
             link.model_owner = Some((a.value.parse().expect("generated site id"), a.name));
         }
-        let field = n.tag == "input";
+        if n.tag == "form" {
+            link.role = Some("form".into());
+            n.tag = "div".into();
+        }
+        let button = n.tag == "button";
+        link.password = n.tag == "input" && n.attribute("type") == Some("password");
+        let field = matches!(n.tag.as_str(), "input" | "textarea");
+        link.multiline = n.tag == "textarea";
+        if button {
+            let action = n.attribute("type").unwrap_or("submit");
+            if !matches!(action, "button" | "submit" | "reset") {
+                return Err(error(
+                    n.byte,
+                    "Unsupported button type. Expected button, submit or reset".into(),
+                ));
+            }
+            link.button_action = Some(action.into());
+        }
+        if button || n.tag == "input" {
+            let expected = if button {
+                "button"
+            } else if link.password {
+                "password"
+            } else {
+                "text"
+            };
+            for a in n.attributes.iter().filter(|a| a.name == "type") {
+                if a.role != Role::Literal || !button && a.value != expected {
+                    return Err(error(
+                        a.byte,
+                        format!("Unsupported {} type. Expected type=\"{expected}\"", n.tag),
+                    ));
+                }
+            }
+            n.attributes.retain(|a| a.name != "type");
+        }
+        if button {
+            if n.children.iter().flat_map(UiNode::descendants).any(|c| {
+                matches!(
+                    c.tag.as_str(),
+                    "button" | "input" | "textarea" | "select" | "a"
+                ) || c
+                    .attributes
+                    .iter()
+                    .any(|a| a.name == "click" || a.role == Role::Reference)
+            }) {
+                return Err(error(
+                    n.byte,
+                    "A button cannot contain interactive descendants".into(),
+                ));
+            }
+            n.tag = "div".into();
+        }
         let label_element = n.tag == "label";
         if label_element {
             n.tag = "div".into();
@@ -607,6 +724,15 @@ impl Pass<'_> {
                 {
                     link.role = Some(a.value)
                 }
+                Role::Binding
+                    if a.name == "$choice"
+                        && matches!(n.source_tag.as_str(), "input" | "select") =>
+                {
+                    link.choice_model = Some(binding(&a.value, a.byte)?);
+                }
+                Role::Binding if a.name == "$radio" && n.source_tag == "input" => {
+                    link.radio_group = Some(binding(&a.value, a.byte)?);
+                }
                 Role::Literal | Role::Binding if a.name == "aria-haspopup" => {
                     if a.role != Role::Literal || a.value != "menu" {
                         return Err(error(a.byte, "Expected aria-haspopup=\"menu\"".into()));
@@ -758,6 +884,22 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate close listener".into()));
                     }
                 }
+                Role::Event if n.source_tag == "form" && name(&a.value) => {
+                    let i = match a.name.as_str() {
+                        "submit" | "submit.prevent" => 0,
+                        "reset" | "reset.prevent" => 1,
+                        "restore" if a.value.starts_with("__rvRestoreForm") => 2,
+                        _ => {
+                            return Err(error(
+                                a.byte,
+                                "Use @submit.prevent or @reset on a form".into(),
+                            ));
+                        }
+                    };
+                    if link.form_events[i].replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate form event".into()));
+                    }
+                }
                 Role::Event if a.name == "click" && name(&a.value) && !n.root && !field => {
                     if link.click.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate click listener".into()));
@@ -787,8 +929,33 @@ impl Pass<'_> {
                 "A label requires for and delegates activation to its target".into(),
             ));
         }
-        let unnamed =
-            link.label.is_none() && link.label_field.is_none() && link.labelled_by.is_none();
+        if button {
+            if link.role.as_deref().is_some_and(|r| r != "button") {
+                return Err(error(n.byte, "Conflicting role on button".into()));
+            }
+            link.role = Some("button".into());
+            if link.label.is_none()
+                && link.label_field.is_none()
+                && link.labelled_by.is_none()
+                && !n
+                    .children
+                    .iter()
+                    .flat_map(UiNode::descendants)
+                    .any(|c| c.content.is_some() || c.tag == "text" || c.tag == "img")
+            {
+                return Err(error(
+                    n.byte,
+                    "Provide a text label, aria-label or aria-labelledby for a button".into(),
+                ));
+            }
+        }
+        let document_role = inline::semantics(n, &mut link).map_err(|m| error(n.byte, m))?;
+        let implicit_label = matches!(n.source_tag.as_str(), "input" | "select" | "progress")
+            && link.element_id.is_some();
+        let unnamed = link.label.is_none()
+            && link.label_field.is_none()
+            && link.labelled_by.is_none()
+            && !implicit_label;
         let role = link.role.as_deref();
         if (link.aria_required.is_some() || link.invalid.is_some())
             && !field
@@ -807,7 +974,7 @@ impl Pass<'_> {
             ));
         }
         let passive = matches!(role, Some("tablist" | "radiogroup" | "progressbar"));
-        if matches!(role, Some("menu" | "group" | "separator")) {
+        if matches!(role, Some("menu" | "group" | "form" | "separator")) {
             if link.click.is_some() {
                 return Err(error(
                     n.byte,
@@ -821,7 +988,7 @@ impl Pass<'_> {
                     "Group and progress roles require aria-label and do not accept @click".into(),
                 ));
             }
-        } else if role.is_some() && (link.click.is_none() || unnamed) {
+        } else if role.is_some() && !document_role && !button && (link.click.is_none() || unnamed) {
             return Err(error(
                 n.byte,
                 "Interactive roles require @click and aria-label".into(),
@@ -847,7 +1014,9 @@ impl Pass<'_> {
             ));
         }
         if link.tab_index.is_some()
+            && role != Some("link")
             && !field
+            && !button
             && link.click.is_none()
             && !attrs.iter().any(|a| a.role == Role::Reference)
         {
@@ -887,6 +1056,7 @@ impl Pass<'_> {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
         }
         if (link.expanded.is_some() || link.has_popup)
+            && !button
             && !(link.click.is_some()
                 && matches!(
                     role,
@@ -900,13 +1070,13 @@ impl Pass<'_> {
                 "aria-expanded and aria-haspopup require a button, combobox or menu item".into(),
             ));
         }
-        if link.aria_disabled.is_some() && link.click.is_none() {
+        if link.aria_disabled.is_some() && link.click.is_none() && !button {
             return Err(error(
                 n.byte,
                 "aria-disabled requires a clickable control".into(),
             ));
         }
-        if link.controls.is_some() && link.click.is_none() && !field {
+        if link.controls.is_some() && link.click.is_none() && !field && !button {
             return Err(error(
                 n.byte,
                 "aria-controls requires an interactive control".into(),
@@ -966,6 +1136,8 @@ pub fn compile_live(path: &Path, switches: &[&str]) -> Result<String, Diagnostic
 
 #[derive(Serialize)]
 pub struct Program {
+    #[serde(skip)]
+    pub layout_warnings: Vec<Diagnostic>,
     #[serde(skip)]
     pub rust: String,
     #[serde(skip)]
@@ -1066,6 +1238,7 @@ fn compile_module(
         if let Some((site, _)) = link
             .click
             .as_ref()
+            .or_else(|| link.form_events.iter().flatten().next())
             .or(link.close.as_ref())
             .or(link.load.as_ref())
             .or(link.error.as_ref())
@@ -1194,12 +1367,29 @@ fn compile_module(
         }
     }
 
-    let ui = lower(&c, switches, |at, message| {
+    let diagnostic = |at, message| {
         if let Some((&base, (file, source))) = graph.style_sources.range(..=at).next_back() {
             return Diagnostic::new(file, source, at - base, message);
         }
         Diagnostic::new(path, &src, at, message)
-    })?;
+    };
+    let ui = lower(&c, switches, diagnostic)?;
+    // Conditional flex layouts can use these declarations in other variants.
+    let mut layout_warnings = Vec::new();
+    let mut warned = BTreeSet::new();
+    for node in &ui.nodes {
+        if !node.live_styles.iter().all(|s| s.block_container()) {
+            continue;
+        }
+        for at in node.live_styles.iter().filter_map(|s| s.flex_declaration) {
+            if warned.insert(at) {
+                layout_warnings.push(diagnostic(
+                    at,
+                    "Flex container properties have no effect on a block container".into(),
+                ));
+            }
+        }
+    }
     let mut script_data = serde_json::Value::Null;
     let mut out = if deferred {
         String::new()
@@ -1228,7 +1418,9 @@ fn compile_module(
                 || !l.inline.is_empty()
                 || l.list.is_some()
                 || l.text.is_some()
+                || l.runs.iter().any(|(kind, _)| *kind == 1)
                 || l.condition.is_some()
+                || l.form_events.iter().any(Option::is_some)
                 || l.close.is_some()
                 || l.load.is_some()
                 || l.error.is_some()
@@ -1243,6 +1435,7 @@ fn compile_module(
         ));
     }
     Ok(Program {
+        layout_warnings,
         rust: out,
         ui,
         sources,
@@ -1300,7 +1493,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},",
+            link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
             link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap
         )
         .unwrap();
@@ -1328,6 +1522,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
+        inline::emit_runs(&mut out, node, link);
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
         writeln!(
             out,
@@ -1342,6 +1537,20 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         )
         .unwrap();
         writeln!(out, "language:{:?},", node.styles[0].language).unwrap();
+        write!(
+            out,
+            "multiline:{},password:{},",
+            link.multiline, link.password
+        )
+        .unwrap();
+        write!(
+            out,
+            "form_events:{:?},button_action:{:?},",
+            link.form_events, link.button_action
+        )
+        .unwrap();
+        let resize: Vec<_> = node.live_styles.iter().map(|s| s.resize).collect();
+        write!(out, "resize:&{resize:?},").unwrap();
         if link.editor.is_some() {
             out.push_str("editor_style:|id|match id{");
             for (id, s) in node.live_styles.iter().enumerate() {
@@ -1432,7 +1641,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
                     "{{static IMAGE:std::sync::OnceLock<ui::Image>=std::sync::OnceLock::new(); Visual::Picture(IMAGE.get_or_init(||ui::Image::svg({data:?}.as_bytes()).expect(\"validated vector\")).clone())}}"
                 );
             }
-            let extra = style.extra(node.primitive == "text");
+            let extra = style.extra(matches!(node.primitive.as_str(), "text" | "span" | "br"));
             let next = factories.len();
             let id = factories
                 .entry(format!("({layout},{visual},{extra})"))
@@ -1504,6 +1713,11 @@ fn script_module(
     }
     let mut exports = String::new();
     for l in links {
+        for (_, field) in l.runs.iter().filter(|(kind, _)| *kind == 1) {
+            if !field.starts_with('.') && !props.contains_key(field) {
+                return Err(format!("Unknown inline text field {field}"));
+            }
+        }
         for field in [&l.list, &l.condition, &l.text, &l.label_field]
             .into_iter()
             .flatten()
@@ -1515,6 +1729,7 @@ fn script_module(
         for event in l
             .click
             .iter()
+            .chain(l.form_events.iter().flatten())
             .chain(l.close.iter())
             .chain(l.load.iter())
             .chain(l.error.iter())
@@ -1578,6 +1793,7 @@ fn script_module(
             l.click
                 .as_deref()
                 .into_iter()
+                .chain(l.form_events.iter().flatten().map(String::as_str))
                 .chain(l.close.as_deref())
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())
@@ -1631,6 +1847,30 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
             ""
         },
     );
+    inline::install(&mut out, links, shared);
+    if shared || links.iter().any(|l| l.password) {
+        out = out.replace(
+            "// @password",
+            r#"if t.password {
+            scene.set_password(h,true).map_err(|e|format!("Password: {e:?}"))?;
+        }"#,
+        );
+    }
+    if shared || links.iter().any(|l| l.multiline) {
+        out = out.replace(
+            "// @resize",
+            r#"if t.multiline {
+            let mode=match t.resize[variant] {
+                1 => ui::ResizeMode::Horizontal, 2 => ui::ResizeMode::Vertical,
+                3 => ui::ResizeMode::Both, _ => ui::ResizeMode::None,
+            };
+            scene.set_resize(h,mode).map_err(|e|format!("Resize: {e:?}"))?;
+        }"#,
+        );
+    }
+    if shared || links.iter().any(|l| l.role.as_deref() == Some("form")) {
+        out = out.replace("// @form_role", r#"Some("form") => Role::Form,"#);
+    }
     if shared || links.iter().any(|l| l.label_for.is_some()) {
         out=out.replace("// @bind_labels",r#"
         for (label,target) in associations {

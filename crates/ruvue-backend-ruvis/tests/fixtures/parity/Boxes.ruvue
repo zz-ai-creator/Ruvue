@@ -1,22 +1,23 @@
 <template>
   <window width="640px" height="280px" class="page">
     <div class="field" aria-label="Field">
-      <div class="icon" aria-label="Icon" />
-      <div class="body" aria-label="Body" />
-      <div class="icon" aria-label="End" />
+      <div class="icon flexLayout" aria-label="Icon" />
+      <div class="body flexLayout" aria-label="Body" />
+      <div class="icon flexLayout" aria-label="End" />
     </div>
     <div class="row" aria-label="Row">
-      <div class="part" aria-label="First" />
-      <div class="part" aria-label="Second" />
+      <div class="part flexLayout" aria-label="First" />
+      <div class="part flexLayout" aria-label="Second" />
     </div>
     <div class="grid" aria-label="Grid">
-      <div class="track" aria-label="Fixed" />
-      <div class="track" aria-label="Flexible" />
+      <div class="track flexLayout" aria-label="Fixed" />
+      <div class="track flexLayout" aria-label="Flexible" />
     </div>
-    <div class="meter" aria-label="Meter" />
+    <div class="meter flexLayout" aria-label="Meter" />
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page {
   --accent: light-dark(#124567, #badaf0);
   --space: 0.5rem;

@@ -5,7 +5,7 @@ defineProps<{ locked: boolean }>()
   <div class="surface" :disabled="locked"><slot/></div>
 </template>
 <style scoped>
-.surface { background: var(--accent); color: #fff; border-radius: 6px; gap: 8px; align-items: center; justify-content: center; min-width: 100px; height: 40px; }
+.surface { display: flex; background: var(--accent); color: #fff; border-radius: 6px; gap: 8px; align-items: center; justify-content: center; min-width: 100px; height: 40px; }
 .surface:hover { background: #208677; }
 .surface:disabled { background: #667788; }
 </style>

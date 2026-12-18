@@ -1,10 +1,11 @@
 <template>
   <window width="200px" height="140px" class="page">
-    <div class="float" />
+    <div class="float flexLayout" />
     <text class="copy">One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen.</text>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { display: block; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; line-height: 20px; }
 .float { float: left; width: 60px; height: 40px; background: #7799cc; }
 .copy { white-space: normal; }

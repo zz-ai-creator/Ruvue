@@ -93,7 +93,7 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
                 read_wire::<Option<_>>(&v["weight"]).unwrap_or(400),
                 text_ink(v),
             ),
-            Extras::Text(text_style(v)),
+            Extras::Text(text_style(v), read_wire(&v["visible_overflow"])),
             effects,
         );
     }
@@ -289,7 +289,7 @@ fn decode_layout(input: Data, vp: [f32; 2]) -> Style {
             }
             "align_self" => {
                 s.align_self = Some(choice!(
-                    v, AlignSelf, START, END, CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE
+                    v, AlignSelf, START, END, CENTER, SAFE_CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE
                 ))
             }
             "align_content" => {

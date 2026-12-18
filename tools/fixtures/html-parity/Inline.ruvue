@@ -1,0 +1,14 @@
+<template>
+  <window class="page" width="288px" height="180px">
+    <p id="intro" class="paragraph">First <span class="accent">Second</span><br/>Next line</p>
+    <hr id="line" class="line" />
+    <p id="description" class="paragraph">Please <span class="strong">read this carefully</span> before changing your settings.</p>
+  </window>
+</template>
+<style scoped>
+.page { display: block; padding: 12px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
+.paragraph { margin: 0; line-height: 20px; }
+.accent { color: #174488; }
+.strong { font-weight: 700; }
+.line { margin: 8px 0; height: 2px; border: 0; background: #345678; }
+</style>

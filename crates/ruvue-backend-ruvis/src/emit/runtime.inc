@@ -17,7 +17,7 @@ enum Extras {
         Option<[ui::Ink; 4]>,
         &'static [ui::Shadow],
     ),
-    Text(ui::TextStyle),
+    Text(ui::TextStyle, [bool; 2]),
 }
 #[derive(Clone, Debug, PartialEq)]
 enum Inline {
@@ -196,6 +196,7 @@ struct Semantics {
 enum Route {
     Focus(Handle, bool),
     Dismiss(Handle),
+    Form(Handle),
 }
 #[derive(Default)]
 struct Navigation {
@@ -233,7 +234,52 @@ impl Navigation {
     }
 }
 type ImageEvent = (&'static str, String, Option<String>);
+type RunPaint = (f32, u16, u32, bool, bool, bool);
+// Collapse HTML whitespace across run boundaries without splitting Unicode.
+// Hard breaks are explicit fragments and do not inherit surrounding spaces.
+fn shape_content(
+    runs: &[(u8, &str)],
+    read: impl Fn(&str) -> Result<String, String>,
+) -> Result<Vec<String>, String> {
+    let mut pieces = vec![String::new(); runs.len()];
+    let mut pending = None::<usize>;
+    let mut line_start = true;
+    for (index, &(kind, value)) in runs.iter().enumerate() {
+        if kind == 2 {
+            pieces[index].push('\n');
+            pending = None;
+            line_start = true;
+            continue;
+        }
+        let dynamic;
+        let text = if kind == 1 {
+            dynamic = read(value)?;
+            &dynamic
+        } else {
+            value
+        };
+        for ch in text.chars() {
+            if matches!(ch, ' ' | '\t' | '\r' | '\n' | '\x0c') {
+                if !line_start { pending.get_or_insert(index); }
+            } else {
+                if let Some(space) = pending.take() { pieces[space].push(' '); }
+                pieces[index].push(ch);
+                line_start = false;
+            }
+        }
+    }
+    Ok(pieces)
+}
+fn names_from_content(role: Option<&str>) -> bool {
+    matches!(role, Some("button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
+}
 struct Template {
+    choice_model: Option<&'static str>,
+    radio_group: Option<&'static str>,
+    native_choice: bool,
+    runs: &'static [(u8, &'static str)],
+    run_styles: &'static [&'static [RunPaint]],
+    href: Option<&'static str>,
     image: Option<ImageSpec>,
     expanded: Option<(bool, &'static str)>,
     controls: Option<(bool, &'static str)>,
@@ -280,6 +326,11 @@ struct Template {
     local_colors: &'static [bool],
     model_owner: Option<(usize, &'static str)>,
     editor: Option<&'static str>,
+    multiline: bool,
+    password: bool,
+    button_action: Option<&'static str>,
+    form_events: [Option<&'static str>; 3],
+    resize: &'static [u8],
     popup: Option<(&'static str, u32, u32, bool)>,
     list: Option<&'static str>,
     key: Option<&'static str>,
@@ -310,6 +361,7 @@ struct Desired {
     key: Key,
     parent: Option<Key>,
     text: Option<String>,
+    sections: Vec<String>,
     inline: Vec<Inline>,
     disabled: bool,
     classes: usize,
@@ -333,6 +385,7 @@ struct Mounted {
     parent: Option<Key>,
     variant: usize,
     text: Option<String>,
+    sections: Vec<String>,
     inline: Vec<Inline>,
     disabled: bool,
     classes: usize,
@@ -408,7 +461,7 @@ impl Live {
         if !desired.iter().any(|d| {
             d.semantics.labelled_by.is_some() || d.semantics.described_by.is_some()
                 || d.semantics.label_for.is_some()
-                || self.specs[d.key.0].editor.is_some() && d.label.is_none()
+                || (self.specs[d.key.0].editor.is_some() || self.specs[d.key.0].native_choice || names_from_content(self.specs[d.key.0].role)) && d.label.is_none()
         }) {
             return Ok(());
         }
@@ -422,6 +475,7 @@ impl Live {
         }
         for target in desired.iter().filter(|d| {
             d.semantics.element_id.is_some() || d.semantics.label_for.is_some()
+                || names_from_content(self.specs[d.key.0].role) && d.label.is_none()
         }) {
             let mut parts = Vec::new();
             let mut stack = vec![target];
@@ -464,13 +518,13 @@ impl Live {
             d.label = resolve(&mut d.semantics.labelled_by)
                 .or_else(|| d.label.take())
                 .or_else(|| {
-                    if t.label_for.is_some() {
+                    if t.label_for.is_some() || names_from_content(t.role) {
                         names.get(&d.key).filter(|s| !s.is_empty()).cloned()
                     } else {
                         labels.get(d.semantics.element_id.as_ref()?).map(|parts| parts.join(" "))
                     }
                 });
-            if (t.editor.is_some() || t.labelled_by.is_some()) && d.label.is_none() {
+            if (t.editor.is_some() || t.native_choice || t.labelled_by.is_some() || names_from_content(t.role)) && d.label.is_none() {
                 return Err("Expected a mounted accessible name or an aria-label fallback".into());
             }
             d.semantics.description = resolve(&mut d.semantics.described_by);
@@ -549,7 +603,12 @@ impl Live {
                         }
                     }
                     let key = Key(i, key);
-                    let text = t.editor.or(t.text).map(read).transpose()?;
+                    let sections = shape_content(t.runs, read)?;
+                    let text = if sections.is_empty() {
+                        t.editor.or(t.text).map(read).transpose()?
+                    } else {
+                        Some(sections.concat())
+                    };
                     let generation = t.generation.map(read).transpose()?;
                     let label = t
                         .label_field
@@ -623,6 +682,8 @@ impl Live {
                         let min = number(t.value_min)?.unwrap_or(0.);
                         let max = number(t.value_max)?.unwrap_or(100.);
                         let now = number(t.value_now)?;
+                        let max = if t.native_choice && max <= 0. { 1. } else { max };
+                        let now = if t.native_choice { now.map(|v|v.clamp(0.,max)) } else { now };
                         if min >= max || now.is_some_and(|x| x < min || x > max) {
                             return Err("Invalid progress range".into());
                         }
@@ -672,6 +733,7 @@ impl Live {
                         key,
                         parent: parent.clone(),
                         text,
+                        sections,
                         inline,
                         disabled,
                         classes,
@@ -821,7 +883,7 @@ impl Live {
                 let target = ids.get(id).cloned();
                 if let Some(k) = &target {
                     let t = &self.specs[k.0];
-                    if t.event.is_none() && t.editor.is_none() && t.switch.is_none() {
+                    if t.event.is_none() && !t.native_choice && t.role != Some("button") && t.editor.is_none() && t.switch.is_none() {
                         return Err(format!("Label target {id} is not a control"));
                     }
                 }
@@ -888,6 +950,7 @@ impl Live {
         let mut changes = vec![];
         let mut heights = vec![];
         let mut extras = vec![];
+        let mut styled_text = vec![];
         for mut d in desired {
             let t = &self.specs[d.key.0];
             if t.editor.is_some() {
@@ -941,6 +1004,7 @@ impl Live {
                 && p.generation == d.generation
                 && p.label == d.label
                 && p.text == d.text
+                && p.sections == d.sections
                 && p.inline == d.inline
                 && p.disabled == d.disabled
                 && p.classes == d.classes
@@ -949,7 +1013,7 @@ impl Live {
                 if let (Some(start), Some(p)) = (timer, &mut self.profile) {
                     p.style += start.elapsed();
                 }
-                if t.event.is_some() {
+                if t.event.is_some() || t.button_action.is_some() {
                     self.listeners.insert(p.handle, d.key.clone());
                 }
                 self.order.push(d.key.clone());
@@ -1143,7 +1207,8 @@ impl Live {
                     scene.set_transform(h, fx.transform).unwrap();
                 }
             }
-            if !t.keys.is_empty()
+            let implicit_submit = t.editor.is_some() && !t.multiline && self.form_owner_for_parent(d.parent.as_ref()).is_some();
+            if implicit_submit || !t.keys.is_empty()
                 || matches!(
                     t.role,
                     Some("radio" | "tab" | "menuitem" | "menuitemcheckbox" | "menuitemradio")
@@ -1176,20 +1241,29 @@ impl Live {
                                 break;
                             }
                         }
+                        if implicit_submit && event.pressed && event.key == "Enter" && !event.ctrl && !event.alt && !event.meta {
+                            nav.borrow_mut().pending.push(Route::Form(h));
+                            return true;
+                        }
                         nav.borrow_mut().route(h, event)
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
             extras.push((h, extra, d.disabled));
+            if !d.sections.is_empty() {
+                styled_text.push((h, d.sections.clone(), t.run_styles[variant]));
+            }
             if t.editor.is_some() {
                 let value = d.text.as_deref().unwrap();
                 let name = d.label.as_deref().ok_or("Missing editor name")?;
                 if scene.editor(h).is_none_or(|e| e.text() != value) {
-                    scene.text_field(h, name, value).map_err(|e| format!("Editor: {e:?}"))?;
+                    if t.multiline { scene.text_area(h, name, value) } else { scene.text_field(h, name, value) }.map_err(|e| format!("Editor: {e:?}"))?;
                 } else if prev.as_ref().is_some_and(|p| p.label != d.label) {
                     // A name change must not reset selection, history or IME composition.
                     scene.control(h, name, Role::TextInput).map_err(|e| format!("Editor name: {e:?}"))?;
                 }
+                // @password
+                // @resize
                 if t.readonly.is_some() {
                     scene
                         .set_editor_read_only(h, d.readonly)
@@ -1238,6 +1312,7 @@ impl Live {
                             .clone()
                             .unwrap_or_else(|| format!("{} {}", event, d.key.1)),
                         match t.role {
+                            // @form_role
                             Some("combobox") => Role::Select(d.state),
                             Some("option") => Role::Option(d.state),
                             Some("menu") => Role::Menu,
@@ -1245,6 +1320,7 @@ impl Live {
                             Some("menuitemcheckbox") => Role::MenuItemCheckbox(d.state),
                             Some("menuitemradio") => Role::MenuItemRadio(d.state),
                             Some("group") => Role::Group,
+                            // @document_roles
                             Some("separator") => Role::Separator,
                             Some("tab") => Role::Tab(d.state),
                             Some("tablist") => Role::TabList,
@@ -1259,7 +1335,7 @@ impl Live {
                     )
                     .unwrap();
             }
-            if t.editor.is_some() || t.switch.is_some() || t.event.is_some() {
+            if t.editor.is_some() || t.switch.is_some() || t.event.is_some() || matches!(t.role, Some("button" | "link")) {
                 scene
                     .set_focus_ring(h, t.outlines[variant])
                     .map_err(|e| format!("Focus outline: {e:?}"))?;
@@ -1293,12 +1369,21 @@ impl Live {
                     .set_invalid(h, d.invalid)
                     .map_err(|e| format!("Invalid state: {e:?}"))?;
             }
+            if t.native_choice && t.role == Some("combobox") {
+                scene.set_select_indicator(h, Some(ui::Ink::Rgb(0))).map_err(|e|format!("Select indicator: {e:?}"))?;
+            }
+            if t.native_choice && matches!(t.role,Some("checkbox" | "radio" | "progressbar")) {
+                if let Some((_, max, now)) = d.semantics.range {
+                    scene.set_progress(h, now, max).map_err(|e| format!("Progress: {e:?}"))?;
+                }
+                scene.set_native_appearance(h, true).map_err(|e| format!("Control appearance: {e:?}"))?;
+            }
             if t.value_text.is_some() || d.semantics.range.is_some() {
                 scene
                     .set_accessible_value(h, d.value_text.clone())
                     .map_err(|e| format!("Accessible value: {e:?}"))?;
             }
-            if t.switch.is_some() || t.event.is_some() {
+            if t.switch.is_some() || t.event.is_some() || t.button_action.is_some() {
                 self.listeners.insert(h, d.key.clone());
             }
             self.order.push(d.key.clone());
@@ -1310,6 +1395,7 @@ impl Live {
                     instance,
                     variant,
                     text: d.text,
+                    sections: d.sections,
                     inline: d.inline,
                     disabled: d.disabled,
                     classes: d.classes,
@@ -1346,9 +1432,13 @@ impl Live {
                         .set_scroll_axes(h, scroll[0], scroll[1], false)
                         .map_err(err)?
                 }
-                Extras::Text(text) => scene.set_text_style(h, text).map_err(err)?,
+                Extras::Text(text, _visible) => {
+                    scene.set_text_style(h, text).map_err(err)?;
+                    // @apply_overflow_visible
+                }
             }
         }
+        // @set_text_runs
         // Resolve relationships after mounting. A closed popup has no live target.
         for key in &self.order {
             if self.specs[key.0].controls.is_some() {
@@ -1384,6 +1474,7 @@ impl Live {
         nav.routes.clear();
         nav.horizontal.clear();
         let mut groups: BTreeMap<&Key, Vec<&Mounted>> = BTreeMap::new();
+        let mut radios: BTreeMap<(&str, &str, Option<&Key>), Vec<&Mounted>> = BTreeMap::new();
         let stop = |scene: &mut Scene, h, yes| {
             scene
                 .set_tab_stop(h, yes)
@@ -1394,6 +1485,20 @@ impl Live {
             let role = self.specs[k.0].role;
             if let Some(index) = item.semantics.index {
                 stop(scene, item.handle, index == 0)?
+            }
+            if let Some(name) = self.specs[k.0].radio_group {
+                let mut form = None;
+                let mut owner = item.parent.as_ref();
+                let mut active = !item.disabled && !item.hidden;
+                while let Some(pk) = owner {
+                    let p = &self.mounted[pk];
+                    if self.specs[pk.0].role == Some("form") { form = Some(pk); }
+                    active &= !p.hidden && !p.disabled;
+                    owner = p.parent.as_ref();
+                }
+                if active { radios.entry((name, &k.1, form)).or_default().push(item); }
+                else { stop(scene,item.handle,false)?; }
+                continue;
             }
             let group = match role {
                 Some("tab") => "tablist",
@@ -1416,6 +1521,17 @@ impl Live {
                     break;
                 }
                 parent = p.parent.as_ref();
+            }
+        }
+        for items in radios.values() {
+            let selected = items.iter().position(|m|m.state).unwrap_or(0);
+            let len = items.len();
+            for (i, item) in items.iter().enumerate() {
+                stop(scene, item.handle, i == selected && item.semantics.index != Some(-1))?;
+                let prev = Some(items[(i+len-1)%len].handle);
+                let next = Some(items[(i+1)%len].handle);
+                let (left,right) = if item.rtl {(next,prev)}else{(prev,next)};
+                nav.routes.insert(item.handle,([left,right,prev,next,None,None],true));
             }
         }
         for (k, items) in groups {
@@ -1481,6 +1597,16 @@ impl Live {
         Ok(())
     }
 
+    fn form_owner(&self, key: &Key) -> Option<&Key> {
+        self.form_owner_for_parent(self.mounted.get(key)?.parent.as_ref())
+    }
+    fn form_owner_for_parent<'a>(&'a self, mut parent: Option<&'a Key>) -> Option<&'a Key> {
+        while let Some(k) = parent {
+            if self.specs[k.0].role == Some("form") {return Some(k);}
+            parent = self.mounted.get(k)?.parent.as_ref();
+        }
+        None
+    }
     fn dispatch(
         &self,
         model: &mut Model,

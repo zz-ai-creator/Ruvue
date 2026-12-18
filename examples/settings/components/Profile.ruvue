@@ -9,6 +9,6 @@ const email = defineModel<string>('email')
   </div>
 </template>
 <style scoped>
-.profile { gap: 8px; }
+.profile { display: flex; gap: 8px; }
 .field { flex: 1; height: 36px; background: #edf1f8; border-radius: 6px; }
 </style>

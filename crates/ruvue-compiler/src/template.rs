@@ -404,7 +404,9 @@ impl Pass<'_> {
                         | "aria-checked" | "aria-invalid" | "readonly" | "aria-required" => {
                             Some(ValueType::Bool)
                         }
-                        "required" if n.tag == "input" => Some(ValueType::Bool),
+                        "required" if matches!(n.tag.as_str(), "input" | "textarea") => {
+                            Some(ValueType::Bool)
+                        }
                         _ if !ident(a.value.trim())
                             && !a
                                 .value

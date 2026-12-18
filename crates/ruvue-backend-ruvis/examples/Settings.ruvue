@@ -21,13 +21,14 @@ function reset() {
       <input v-model="email" accessible-label="Email address" class="field"/>
       <div class="row">
         <switch v-model="autosave" accessible-label="Autosave" class="button" :class="{ enabled: autosave }"><text>Autosave</text></switch>
-        <div class="button" accessible-label="Reset profile" @click="reset"><text>Reset</text></div>
+        <div class="button flexLayout" accessible-label="Reset profile" @click="reset"><text>Reset</text></div>
       </div>
       <text class="status">{{ status }}</text>
     </div>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }
 .card { background: #fff; padding: 28px; border-radius: 18px; display: flex; flex-direction: column; gap: 14px; }
 .title { font-size: 28px; font-weight: 700; color: #4837a3; }

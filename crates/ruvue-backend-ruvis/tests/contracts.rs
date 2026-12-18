@@ -818,7 +818,7 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
             <div :class="{ body: $slots.default }"><slot/></div>
         </div>
     </template><style scoped>
-        .row { font-size: 12px; }
+        .row { display: flex; font-size: 12px; }
         .leading { font-size: 16px; }
         .body { font-size: 20px; }
     </style>"#;
@@ -1362,5 +1362,79 @@ fn image_styles_validate_fit_and_position() {
 <style scoped>.photo {{ object-fit: {fit}; object-position: bottom right; border-radius: 50%; }}</style>"#));
         let result = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue"));
         assert_eq!(result.is_ok(), fit != "crop", "{fit}: {:?}", result.err());
+    }
+}
+
+#[test]
+fn inline_fragments_share_one_text_leaf_and_keep_role_and_style_metadata() {
+    let project = Project::new("phrasing");
+    let path = project.0.join("App.ruvue");
+    project.write("App.ruvue",r##"<script setup>
+const title = ref("world")
+function open() {}
+</script>
+<template>
+  <window class="page">
+    <h2>Introduction</h2>
+    <p class="line">Hello <span class="alt"><span class="weight">{{ title }}</span></span><br/>Again</p>
+    <hr/>
+    <a href="#chapter" @click="open">Jump</a>
+  </window>
+</template>
+<style scoped>
+.page { font-size: 16px; }
+.line { margin: 0; overflow-x: clip; }
+.alt { color: #123456; font-style: italic; }
+.weight { font-weight: bold; }
+</style>"##);
+    let p = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let ir = p.development_ir("quickjs", "software", "inspect").unwrap();
+    let nodes = ir["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 8);
+    assert_eq!(nodes[1]["bindings"]["role"], "h2");
+    let overflow = |i: usize| &ir["styles"][nodes[i]["styles"][0].as_u64().unwrap() as usize]["visible_overflow"];
+    assert_eq!(overflow(1), &serde_json::json!([true, true]));
+    assert_eq!(overflow(3), &serde_json::json!([false, true]));
+    assert_eq!(overflow(4), &serde_json::json!([true, true]));
+    let text = &nodes[4];
+    assert_eq!(text["parent"], 3);
+    assert_eq!(
+        text["bindings"]["runs"],
+        serde_json::json!([[0, "Hello "], [1, "title"], [2, ""], [0, "Again"]])
+    );
+    let paint = &ir["styles"][text["styles"][0].as_u64().unwrap() as usize]["runs"];
+    assert_eq!(
+        paint[1],
+        serde_json::json!([16.0, 700, 0x123456, false, true, false])
+    );
+    assert_eq!(nodes[5]["bindings"]["role"], "separator");
+    assert_eq!(nodes[6]["bindings"]["role"], "link");
+    assert_eq!(nodes[6]["bindings"]["href"], "#chapter");
+    assert!(p.rust.contains("set_text_runs"));
+    assert!(p.rust.contains("Role::Heading(2)"));
+}
+
+#[test]
+fn invalid_phrasing_fails_before_layout() {
+    let project = Project::new("bad-phrasing");
+    for (content, why) in [
+        ("<p>Text <div>Block</div></p>", "Mixed inline"),
+        ("<hr>Invalid</hr>", "hr must be empty"),
+        ("<p><br>Invalid</br></p>", "br must be empty"),
+        ("<a>Invalid</a>", "href"),
+        (
+            "<button><a href='url'>Nested</a></button>",
+            "interactive descendants",
+        ),
+        ("<p><span id=\"bad\">Bad</span></p>", "static classes"),
+    ] {
+        project.write(
+            "App.ruvue",
+            &format!("<template><window>{content}</window></template>"),
+        );
+        let diagnostic = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue"))
+            .err()
+            .unwrap();
+        assert!(diagnostic.message.contains(why), "{diagnostic}");
     }
 }

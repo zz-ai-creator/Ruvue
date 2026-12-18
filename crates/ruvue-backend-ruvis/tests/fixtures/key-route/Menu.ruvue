@@ -30,13 +30,13 @@ function choose() { picked.value = true }
   </window>
 </template>
 <style scoped>
-.row { flex-direction: row; gap: 16px; padding: 16px; align-items: flex-start; }
-.trigger { width: 96px; height: 32px; }
+.row { display: flex; flex-direction: row; gap: 16px; padding: 16px; align-items: flex-start; }
+.trigger { display: flex; width: 96px; height: 32px; }
 .host { overflow: visible; }
-.menu { flex-direction: column; --shade: light-dark(#00000024, #00000047); box-shadow: 0 0 2px light-dark(#0000001f, #0000003d), 0 8px 16px var(--shade); }
-.group { flex-direction: column; }
-.item { height: 32px; width: 138px; }
+.menu { display: flex; flex-direction: column; --shade: light-dark(#00000024, #00000047); box-shadow: 0 0 2px light-dark(#0000001f, #0000003d), 0 8px 16px var(--shade); }
+.group { display: flex; flex-direction: column; }
+.item { display: flex; height: 32px; width: 138px; }
 .muted:disabled { background: #efefef; }
 .muted:focus-visible { background: #ccddee; }
-.line { height: 2px; }
+.line { display: flex; height: 2px; }
 </style>

@@ -13,21 +13,22 @@ function lock() { locked.value = !locked.value }
       <text class="summary">Select a mode and adjust the progress. Long descriptions are truncated to fit the available width.</text>
       <div class="meter"><div accessible-label="Progress bar" class="bar" :style="{ width: progress + 'px' }"/></div>
       <div class="actions">
-        <div class="button" @click="advance" :disabled="locked" accessible-label="Advance"><text>Advance</text></div>
-        <div class="button" @click="lock" accessible-label="Lock"><text>Lock</text></div>
+        <div class="button flexLayout" @click="advance" :disabled="locked" accessible-label="Advance"><text>Advance</text></div>
+        <div class="button flexLayout" @click="lock" accessible-label="Lock"><text>Lock</text></div>
         <switch class="button" v-model="compact"><text>Compact</text></switch>
       </div>
-      <div class="details" :class="{ hidden: compact }"><text :text="status"/></div>
+      <div class="details flexLayout" :class="{ hidden: compact }"><text :text="status"/></div>
     </div>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { color-scheme: light dark; --accent: #17675f; background: light-dark(#edf2f5, #11191f); padding: 32px; font-family: "Segoe UI", sans-serif; font-size: 16px; color: light-dark(#182d37, #edf2f5); }
-.card { flex: 1 1 auto; flex-direction: column; gap: 14px 10px; padding: 22px; border: 1px solid #65859655; border-radius: 18px 6px 18px 6px; box-shadow: 0 5px 14px 1px #06132825; background: light-dark(#ffffff, #22313c); overflow-y: auto; }
+.card { display: flex; flex: 1 1 auto; flex-direction: column; gap: 14px 10px; padding: 22px; border: 1px solid #65859655; border-radius: 18px 6px 18px 6px; box-shadow: 0 5px 14px 1px #06132825; background: light-dark(#ffffff, #22313c); overflow-y: auto; }
 .heading { font-weight: 700; font-size: 26px; line-height: 32px; }
 .summary { white-space: nowrap; text-overflow: ellipsis; line-height: 22px; }
-.meter { background: #7799aa44; height: 8px; overflow: hidden; border-radius: 4px; }
-.bar { background: var(--accent, #0867c0); width: 40px; border-radius: 4px; flex: none; }
+.meter { display: flex; background: #7799aa44; height: 8px; overflow: hidden; border-radius: 4px; }
+.bar { display: flex; background: var(--accent, #0867c0); width: 40px; border-radius: 4px; flex: none; }
 .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; justify-items: stretch; }
 .button:focus-visible { border-color: #ffc642; background: #14534f; }
 .button:hover { background: #208677; }

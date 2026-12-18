@@ -169,7 +169,8 @@ impl Bridge {
                 .worker
                 .push(handler(event), args, Policy::Ordered)?;
         }
-        for action in live.navigation.borrow_mut().pending.drain(..) {
+        let actions = std::mem::take(&mut live.navigation.borrow_mut().pending);
+        for action in actions {
             match action {
                 Route::Focus(h, select) => {
                     scene.dispatch(ui::Input::Focus(h));
@@ -177,6 +178,7 @@ impl Bridge {
                         self.input(live, h)?;
                     }
                 }
+                Route::Form(h) => self.form_action(live,scene,h)?,
                 Route::Dismiss(h) => {
                     if scene.active_popup() == Some(h) {
                         scene.dismiss();
@@ -194,7 +196,66 @@ impl Bridge {
         }
         Ok(())
     }
+    fn form_action(&mut self, live: &Live, scene: &mut Scene, h: Handle) -> ScriptResult<()> {
+        let Some(key) = live.order.iter().find(|k|live.mounted[*k].handle==h) else {return Ok(())};
+        let Some(owner) = live.form_owner(key) else {return Ok(())};
+        let controls: Vec<_> = live.order.iter().filter(|k|live.form_owner(k)==Some(owner)).collect();
+        let send = |event: &str, k: &Key, node: &Mounted| {
+            let args=if let Some(version)=&node.generation {
+                vec![Value::String(k.1.clone()),Value::String(version.clone())]
+            } else if !k.1.is_empty(){ vec![Value::String(k.1.clone())] } else {vec![]};
+            (handler(event),args)
+        };
+        // Implicit submission uses the first submitter in document order.
+        // A disabled default button blocks submission even when another exists.
+        if live.specs[key.0].editor.is_some() {
+            if let Some(k) = controls.iter().copied().find(|k|live.specs[k.0].button_action==Some("submit")) {
+                let m = &live.mounted[k];
+                if m.disabled { return Ok(()); }
+                if let Some(event) = live.specs[k.0].event {
+                    let (name,args)=send(event,k,m);
+                    self.session.worker.push(name,args,Policy::Ordered)?;
+                }
+            } else if controls.iter().filter(|k| {
+                let t=&live.specs[k.0]; t.editor.is_some() && !t.multiline
+            }).count()>1 { return Ok(()); }
+        }
+        let reset=live.specs[key.0].button_action==Some("reset");
+        if !reset {
+            for &k in &controls {
+                let t=&live.specs[k.0];
+                let m=&live.mounted[k];
+                if m.disabled || m.readonly || !m.semantics.required {continue;}
+                let missing=if t.editor.is_some() {
+                    scene.editor(m.handle).is_some_and(|e| e.text().is_empty())
+                } else if t.native_choice {
+                    match t.role {
+                        Some("checkbox")=> !m.state,
+                        Some("radio")=> !controls.iter().any(|other| live.specs[other.0].radio_group==t.radio_group && live.mounted[*other].state),
+                        Some("combobox")=> t.choice_model.and_then(|field|self.model.fields.get(field)).is_none_or(String::is_empty),
+                        _=>false,
+                    }
+                } else {false};
+                if missing {
+                    scene.dispatch(ui::Input::Focus(m.handle));
+                    return Ok(());
+                }
+            }
+        }
+        let events=&live.specs[owner.0].form_events;
+        let events=if reset { &events[1..] } else { &events[..1] };
+        for event in events.iter().flatten(){
+            let (name,args)=send(event,owner,&live.mounted[owner]);
+            self.session.worker.push(name,args,Policy::Ordered)?;
+        }
+        Ok(())
+    }
     fn input(&mut self, live: &Live, h: Handle) -> ScriptResult<bool> {
+        if live.listeners.get(&h).is_some_and(|k| {
+            !live.mounted[k].disabled && matches!(live.specs[k.0].button_action,Some("submit"|"reset")) && live.form_owner(k).is_some()
+        }) {
+            live.navigation.borrow_mut().pending.push(Route::Form(h));
+        }
         let mut call = None;
         if !live.dispatch(&mut self.model, h, |_, event, key| {
             call = Some((handler(event), key.to_owned()))

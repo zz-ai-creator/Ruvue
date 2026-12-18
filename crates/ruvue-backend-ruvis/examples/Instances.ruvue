@@ -15,10 +15,10 @@ function disposed() { disposals.value++ }
 <template>
   <window title="Instance lifetime" width="540px" height="400px" class="page">
     <div class="tools">
-      <div @click="reverse"><text>Reverse</text></div>
-      <div @click="remove"><text>Remove</text></div>
-      <div @click="restore"><text>Restore</text></div>
-      <div @click="toggle"><text>Toggle</text></div>
+      <div class="flexLayout" @click="reverse"><text>Reverse</text></div>
+      <div class="flexLayout" @click="remove"><text>Remove</text></div>
+      <div class="flexLayout" @click="restore"><text>Restore</text></div>
+      <div class="flexLayout" @click="toggle"><text>Toggle</text></div>
     </div>
     <Counter v-for="row in items" :key="row.id" :caption="row.name" @disposed="disposed" @ready="ready"/>
     <Counter v-if="visible" caption="Other" @disposed="disposed" @ready="ready"/>
@@ -26,6 +26,7 @@ function disposed() { disposals.value++ }
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { padding: 22px; gap: 14px; font-size: 16px; background: #edf3f6; }
-.tools { gap: 20px; }
+.tools { display: flex; gap: 20px; }
 </style>

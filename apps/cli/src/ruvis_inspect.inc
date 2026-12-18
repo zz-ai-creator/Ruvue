@@ -1,5 +1,8 @@
 fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
     match role {
+        Role::Heading(_) => ("Heading",None),
+        Role::Link => ("Link",None),
+        Role::Form => ("Form",None),
         Role::Menu => ("Menu", None),
         Role::MenuItem => ("MenuItem", None),
         Role::MenuItemCheckbox(x) => ("MenuItemCheckbox", Some(*x)),
@@ -95,8 +98,9 @@ impl Preview {
         }
         let control = self.scene.control_state(h).map_err(|e| format!("{e:?}"))?;
         let editor = self.scene.editor(h);
+        let mounted = self.live.mounted.iter().find(|(_, m)| m.handle == h);
         if editor.is_some()
-            && let Some((k, m)) = self.live.mounted.iter().find(|(_, m)| m.handle == h)
+            && let Some((k, m)) = mounted
         {
             let (size, weight, text) = (self.live.specs[k.0].editor_style)(m.variant);
             style["fontSize"] = json!(size);
@@ -113,13 +117,19 @@ impl Preview {
             "focused": self.scene.focused() == Some(h), "focusVisible": control.focus_visible,
             "hover": control.hover, "pressed": control.pressed,
             "invalid": self.scene.is_invalid(h),
+            "multiline": editor.map(ui::Editor::is_multiline),
+            "password": editor.map(ui::Editor::is_password),
             "readOnly": editor.is_some_and(ui::Editor::is_read_only),
             "placeholder": editor.and_then(ui::Editor::placeholder),
             "value": self.scene.accessible_value(h)
         });
+        if let Some(href) = mounted.and_then(|(k, _)| self.live.specs[k.0].href) {
+            semantics["href"] = json!(href);
+        }
         semantics["required"] = json!(self.scene.required(h));
         semantics["description"] = json!(self.scene.accessible_description(h));
-        if let Some(s) = self.live.mounted.values().find(|m| m.handle == h).map(|m| &m.semantics) {
+        if let Some((_, m)) = mounted {
+            let s = &m.semantics;
             semantics["elementId"] = json!(s.element_id);
             semantics["labelFor"] = json!(s.label_for);
             semantics["labelledBy"] = json!(s.labelled_by);
@@ -137,6 +147,7 @@ impl Preview {
             let (kind, checked) = preview_role(role);
             semantics["name"] = json!(name);
             semantics["role"] = json!(kind);
+            if let Role::Heading(level) = role { semantics["level"] = json!(level); }
             if let Some(state) = checked {
                 semantics["checked"] = json!(state);
             }
@@ -149,12 +160,13 @@ impl Preview {
         }
         let selection = editor.map(|e| {
             json!({
-                "text": e.selected(), "caret": e.text()[..e.position()].chars().count(),
-                "composing": e.composing(), "display": e.display()
+                "text": if e.is_password() { "" } else { e.selected() }, "caret": e.text()[..e.position()].chars().count(),
+                "composing": e.composing(), "display": e.display_text()
             })
         });
         Ok(json!({
-            "action": "inspect", "ok": true, "label": label, "text": self.text(h),
+            "action": "inspect", "ok": true, "label": label, "text": self.inspect_text(h),
+            "type": mounted.map(|(k,_)| self.element_type(k.0)),
             "bounds": {"x": logical(x), "y": logical(y), "width": width, "height": height},
             "style": style, "semantics": semantics, "selection": selection
         }))

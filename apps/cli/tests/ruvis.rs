@@ -455,11 +455,11 @@ const count = ref(0)
 function open(){ count.value++ }
 </script>
 <template><window><div class="page">
-<div accessible-label="Fields" @click="open"><text>Fields</text></div>
+<div class="action" accessible-label="Fields" @click="open"><text>Fields</text></div>
 <text>Fields</text>
 <text>{{ count }}</text>
 </div></window></template>
-<style scoped>.page { flex-direction: column; gap: 8px; }</style>"#,
+<style scoped>.page { display: flex; flex-direction: column; gap: 8px; } .action { display: flex; }</style>"#,
     )
     .unwrap();
     fs::write(

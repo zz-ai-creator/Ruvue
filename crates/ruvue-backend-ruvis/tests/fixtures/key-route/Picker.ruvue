@@ -19,6 +19,6 @@ function choose() { pending.value = "Two"; commit() }
   </div>
 </template>
 <style scoped>
-.anchor { flex-direction: column; width: 160px; }
-.target { height: 32px; background: #eeeeee; }
+.anchor { display: flex; flex-direction: column; width: 160px; }
+.target { display: flex; height: 32px; background: #eeeeee; }
 </style>

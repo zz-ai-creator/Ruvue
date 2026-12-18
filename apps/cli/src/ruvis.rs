@@ -20,11 +20,9 @@ const COMMANDS: &[&str] = &[
     "render",
     "test",
 ];
-pub(super) const TAGS: &[&str] = &[
-    "window", "switch", "div", "text", "input", "label", "dialog", "svg", "img",
-];
+pub(super) use crate::elements::TAGS;
 
-fn capabilities() -> Value {
+pub(super) fn capabilities() -> Value {
     let protocol: Value =
         serde_json::from_str(include_str!("ruvis_protocol.json")).expect("valid protocol");
     let actions = protocol["examples"]
@@ -38,7 +36,7 @@ fn capabilities() -> Value {
     } else {
         &["software"]
     };
-    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":1,"selection":["auto","required","off"]},"desktopRenderers":renderers,"commands":COMMANDS,"elements":TAGS,"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectors":["class","descendant"],"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
+    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":1,"selection":["auto","required","off"]},"desktopRenderers":renderers,"commands":COMMANDS,"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectors":["class","descendant"],"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
@@ -65,25 +63,8 @@ pub fn execute(o: &Options) -> Result<Value> {
         }
         "inspect" => {
             let tag = o.tag.as_deref().ok_or("Expected a component name")?;
-            let fields = match tag {
-                "window" => "title width height",
-                "text" => "text id",
-                "label" => "for id aria-label accessible-label",
-                "img" => "src :src alt :alt width height @load @error class :class",
-                "svg" => "class :class viewBox",
-                "input" => {
-                    "v-model aria-label accessible-label required readonly placeholder aria-invalid id aria-labelledby aria-describedby aria-required tabindex"
-                }
-                "switch" => "v-model",
-                "dialog" => "v-model width height popover gap @close",
-                "div" => {
-                    "class :class :style v-show @click @keydown @keyup aria-label accessible-label role aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid id aria-labelledby aria-describedby aria-required tabindex"
-                }
-                _ => return Err(format!("Unknown Ruvis tag {tag}").into()),
-            };
-            return Ok(
-                json!({"backend":"ruvis","name":tag,"attributes":fields.split_whitespace().collect::<Vec<_>>() }),
-            );
+            return elements::inspect(tag)
+                .ok_or_else(|| format!("Unknown Ruvue tag {tag}. Run ruvue list --json.").into());
         }
         _ => {}
     }
@@ -120,9 +101,21 @@ pub fn execute(o: &Options) -> Result<Value> {
     let program = match compiled {
         Ok(p) => p,
         Err(e) if o.json => {
-            return Ok(
-                json!({"ok":false,"backend":"ruvis","diagnostics":[{"code":"RV9001","severity":"error","file":e.file,"byte":e.byte,"line":e.line,"column":e.column,"message":e.message,"rendered":e.to_string()}]}),
-            );
+            let mut diagnostic = json!({
+                "code":"RV9001","severity":"error","file":e.file,"byte":e.byte,
+                "line":e.line,"column":e.column,"message":e.message,"rendered":e.to_string()
+            });
+            if e.message
+                .starts_with("Unavailable Ruvis primitive or component ")
+            {
+                diagnostic["suggestion"] = "Check ruvue list --json for built-in tags or import a component. Run ruvue inspect TAG --json for content rules.".into();
+            }
+            let mut result = json!({"ok":false,"backend":"ruvis","diagnostics":[diagnostic]});
+            if cmd == "context" {
+                result["capabilities"] = capabilities();
+                result["registered"] = json!(TAGS);
+            }
+            return Ok(result);
         }
         Err(e) => return Err(e.to_string().into()),
     };
@@ -143,6 +136,17 @@ pub fn execute(o: &Options) -> Result<Value> {
         "native"
     };
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
+    for warning in &program.layout_warnings {
+        let mut d = json!(warning);
+        d["severity"] = json!("warning");
+        d["code"] = json!("RV9101");
+        d["suggestion"] =
+            json!("Set display: flex on the container or remove the flex container declaration.");
+        result["diagnostics"].as_array_mut().unwrap().push(d);
+        if !o.json && cmd == "check" {
+            eprintln!("warning RV9101: {warning}. Set display: flex or remove the declaration.");
+        }
+    }
     let offline = matches!(cmd, "tree" | "render" | "test");
     let assets = if matches!(
         cmd,

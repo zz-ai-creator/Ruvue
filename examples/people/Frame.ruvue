@@ -1,2 +1,2 @@
 <template><div class="frame"><slot/></div></template>
-<style scoped>.frame { padding: 14px; flex-direction: column; gap: 12px; background: #f5f6fb; border-radius: 8px; }</style>
+<style scoped>.frame { display: flex; padding: 14px; flex-direction: column; gap: 12px; background: #f5f6fb; border-radius: 8px; }</style>

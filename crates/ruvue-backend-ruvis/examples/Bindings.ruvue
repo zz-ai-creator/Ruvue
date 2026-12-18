@@ -16,20 +16,20 @@ function change(amount: number) { n.value += amount }
 <template>
   <window title="Bindings" width="680px" height="560px" class="page">
     <div class="row">
-      <div v-on:click="active = !active" aria-label="Appearance"><text>Appearance</text></div>
-      <div @click="change(2)" v-bind:aria-label="'Add ' + n"><text>Value {{ n }}</text></div>
-      <div @click="visible = !visible"><text>Visibility</text></div>
-      <div @click="mounted = !mounted"><text>Mount</text></div>
-      <div @click="reverse()"><text>Reverse</text></div>
-      <div @click="removeFirst()"><text>Remove</text></div>
+      <div class="flexLayout" v-on:click="active = !active" aria-label="Appearance"><text>Appearance</text></div>
+      <div class="flexLayout" @click="change(2)" v-bind:aria-label="'Add ' + n"><text>Value {{ n }}</text></div>
+      <div class="flexLayout" @click="visible = !visible"><text>Visibility</text></div>
+      <div class="flexLayout" @click="mounted = !mounted"><text>Mount</text></div>
+      <div class="flexLayout" @click="reverse()"><text>Reverse</text></div>
+      <div class="flexLayout" @click="removeFirst()"><text>Remove</text></div>
     </div>
-    <div aria-label="Meter" v-bind:class="['meter', { active }]"
+    <div class="flexLayout" aria-label="Meter" v-bind:class="['meter', { active }]"
       :style="[{ width: '90px', flexGrow: 0 }, { width: active ? (n * 40) + 'px' : '', backgroundColor: active ? '#206090' : null }]"/>
-    <div aria-label="Class state" :class="['meter', { active }]"/>
-    <div aria-label="Status color" :style="{ color: active ? '#4859ae' : null }">
+    <div class="flexLayout" aria-label="Class state" :class="['meter', { active }]"/>
+    <div class="flexLayout" aria-label="Status color" :style="{ color: active ? '#4859ae' : null }">
       <text aria-label="Tint">Accent</text>
     </div>
-    <div>
+    <div class="flexLayout">
       <CountButton v-show="visible" v-if="mounted" :label="'Loc' + 'al'" ref="current"/>
     </div>
     <text>{{ info }}</text>
@@ -40,8 +40,9 @@ function change(amount: number) { n.value += amount }
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { padding: 20px; gap: 14px; background: #fff; color: #223344; }
-.row { gap: 20px; }
+.row { display: flex; gap: 20px; }
 .meter { width: 70px; height: 20px; background: #334455; }
 .active { height: 32px; background: #8899aa; }
 </style>

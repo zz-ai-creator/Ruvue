@@ -2,6 +2,6 @@
 
 [简体中文](css-lite.zh-CN.md)
 
-Use scoped class selectors. A div defaults to a flex row. Set window dimensions on `window`. [Styles](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) demonstrates dynamic values, state selectors, themes, text overflow, borders, shadows and scrolling. [Layout](../examples/layouts/LayoutDemo.ruvue) combines class switches and keyed lists.
+Use scoped class selectors. A `div` defaults to `display: block`. Use `display: flex` for a flex row. See [element semantics and migration](m15.md). Set window dimensions on `window`. [Styles](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) demonstrates dynamic values, state selectors, themes, text overflow, borders, shadows and scrolling. [Layout](../examples/layouts/LayoutDemo.ruvue) combines class switches and keyed lists.
 
 See the [property reference](css-scope.md) and [browser comparisons](css-parity.md).

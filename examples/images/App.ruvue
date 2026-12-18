@@ -2,8 +2,8 @@
   <window title="Images" width="320px" height="300px" class="page">
     <img class="photo" src="./mark.svg" alt="Mark" width="80px" />
     <img class="photo" :src="source" alt="Preview" @load="loaded" @error="failed" />
-    <div @click="change" aria-label="Switch"><text>Switch</text></div>
-    <div @click="missing" aria-label="Missing"><text>Missing</text></div>
+    <div class="flexLayout" @click="change" aria-label="Switch"><text>Switch</text></div>
+    <div class="flexLayout" @click="missing" aria-label="Missing"><text>Missing</text></div>
     <text>{{ status }}</text>
   </window>
 </template>
@@ -16,6 +16,7 @@ function missing() { source.value = '@assets/missing.png' }
 function change() { source.value = source.value === '@assets/card.svg' ? './mark.svg' : '@assets/card.svg' }
 </script>
 <style scoped>
+.flexLayout { display: flex; }
 .page { flex-direction: column; align-items: flex-start; }
 .photo { object-fit: contain; object-position: left center; }
 </style>

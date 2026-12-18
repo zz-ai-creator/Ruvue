@@ -14,12 +14,13 @@ function toggle() {
       :placeholder="hint" :aria-invalid="locked" />
     <input class="field" aria-label="Code" v-model="code" readonly
       placeholder="Enter a code" aria-invalid="false" />
-    <div class="field" role="combobox" aria-label="Mode" @click="toggle" :aria-invalid="locked">
+    <div class="field flexLayout" role="combobox" aria-label="Mode" @click="toggle" :aria-invalid="locked">
       <text>Toggle</text>
     </div>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { flex-direction: column; }
 .field { height: 40px; width: 260px; }
 .field::placeholder { color: #456789; }

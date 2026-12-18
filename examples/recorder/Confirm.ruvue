@@ -3,4 +3,4 @@ const emit = defineEmits<{ accepted: [] }>()
 function close() { emit('accepted') }
 </script>
 <template><div class="close" aria-label="Close" @click="close"><text>Close</text></div></template>
-<style scoped>.close { padding: 9px 20px; background: #5142bc; color: #fff; border-radius: 8px; }</style>
+<style scoped>.close { display: flex; padding: 9px 20px; background: #5142bc; color: #fff; border-radius: 8px; }</style>

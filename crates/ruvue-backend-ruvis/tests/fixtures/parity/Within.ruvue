@@ -5,15 +5,16 @@ const value = ref("Test")
   <window width="240px" height="120px" class="page">
     <div class="group">
       <div class="inner"><input aria-label="Name" class="editor" v-model="value" /></div>
-      <div class="bar" />
+      <div class="bar flexLayout" />
     </div>
-    <div class="bar plain" />
-    <div class="swatch light"><div class="layer pale" /><div class="layer pale paired" /></div>
-    <div class="swatch dark"><div class="layer dim" /><div class="layer dim paired" /></div>
-    <div class="swatch contrast"><div class="layer bright" /><div class="layer bright paired" /></div>
+    <div class="bar plain flexLayout" />
+    <div class="swatch light"><div class="layer pale flexLayout" /><div class="layer pale paired flexLayout" /></div>
+    <div class="swatch dark"><div class="layer dim flexLayout" /><div class="layer dim paired flexLayout" /></div>
+    <div class="swatch contrast"><div class="layer bright flexLayout" /><div class="layer bright paired flexLayout" /></div>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { display: flex; flex-direction: column; padding: 12px; background: #fff; }
 .group { display: flex; flex-direction: column; }
 .inner { display: flex; height: 36px; }

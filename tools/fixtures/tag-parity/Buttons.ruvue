@@ -1,0 +1,27 @@
+<template>
+  <window class="page" width="320px" height="60px">
+    <button id="save" class="action">Save</button>
+    <button id="delete" class="action" aria-label="Delete" disabled>Delete</button>
+    <button id="cancel" class="action" aria-label="Dismiss">Cancel</button>
+  </window>
+</template>
+<style scoped>
+.page { display: flex; align-items: center; gap: 10px; padding: 12px; background: #ffffff; }
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 32px;
+  border: 1px solid #153553;
+  border-radius: 0;
+  padding: 0;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: #ffffff;
+  background: #153553;
+}
+.action:disabled { background: #d8dfeb; color: #454b59; }
+</style>

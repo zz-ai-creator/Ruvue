@@ -12,8 +12,8 @@ function toggle() { enabled.value = !enabled.value; emit('changed', props.captio
   </div>
 </template>
 <style scoped>
-.row { gap: 10px; align-items: center; height: 56px; }
-.mark { width: 18px; height: 18px; border-radius: 4px; background: #ccd0dd; }
+.row { display: flex; gap: 10px; align-items: center; height: 56px; }
+.mark { display: flex; width: 18px; height: 18px; border-radius: 4px; background: #ccd0dd; }
 .active { background: #087862; }
-.labels { flex-direction: column; gap: 3px; }
+.labels { display: flex; flex-direction: column; gap: 3px; }
 </style>

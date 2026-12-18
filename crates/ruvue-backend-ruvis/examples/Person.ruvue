@@ -8,6 +8,7 @@ defineProps<{ label: string }>()
 </template>
 <style scoped>
 .person {
+    display: flex;
     background: var(--tile);
     padding: 8px 12px;
     border-radius: 8px;

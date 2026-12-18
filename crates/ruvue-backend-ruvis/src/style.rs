@@ -12,6 +12,8 @@ type Error = (usize, String);
 pub(crate) struct Style {
     layout: BTreeMap<String, String>,
     #[serde(skip)]
+    pub(crate) flex_declaration: Option<usize>,
+    #[serde(skip)]
     viewport: BTreeMap<String, (Length, bool)>,
     rem: Option<f32>,
     basis: [Option<Length>; 2],
@@ -35,7 +37,12 @@ pub(crate) struct Style {
     pub language: Option<String>,
     line: Option<f32>,
     align: Option<String>,
+    pub(crate) resize: u8,
     wrap: bool,
+    italic: bool,
+    underline: bool,
+    pub(crate) runs: Vec<RunPaint>,
+    white_space: Option<bool>,
     ellipsis: bool,
     scheme: Option<String>,
     alpha: Option<u32>,
@@ -183,6 +190,8 @@ fn rgb(s: &str) -> Option<u32> {
     (a == 255).then_some(rgb)
 }
 mod effects;
+mod inline;
+type RunPaint = (f32, u16, u32, bool, bool, bool);
 mod values;
 use values::Length;
 
@@ -195,7 +204,12 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
     }
     let mut paths = std::collections::BTreeSet::new();
     if parents.iter().any(|s| !s.paths.is_empty()) {
-        let nodes = node.descendants();
+        let mut nodes = node.descendants();
+        nodes.extend(
+            node.descendants()
+                .into_iter()
+                .flat_map(|n| n.inline_children.iter().flat_map(UiNode::descendants)),
+        );
         for rule in rules {
             for (pos, _) in rule.class.match_indices(' ') {
                 let next = selector(rule.class[pos + 1..].split_whitespace().next().unwrap()).0;
@@ -249,7 +263,7 @@ impl Style {
         hash.finish()
     }
 
-    fn block_container(&self) -> bool {
+    pub(crate) fn block_container(&self) -> bool {
         self.layout
             .get("display")
             .is_some_and(|d| d == "Display::Block")
@@ -275,6 +289,9 @@ impl Style {
                 style.layout.insert("text_align".into(), legacy.clone());
             }
             style.wrap = p.wrap;
+            style.italic = p.italic;
+            style.underline = p.underline;
+            style.white_space = p.white_space;
             style.scheme.clone_from(&p.scheme);
             style.weight = p.weight;
             style.size = p.size;
@@ -290,6 +307,62 @@ impl Style {
         viewport: f32,
     ) -> Result<Self, Error> {
         let mut style = Self::inherited(parent);
+        style.element_defaults(node);
+        // Element defaults precede author rules. Keep the engine defaults for
+        // internal panels used by editors, switches and overlays.
+        match node.source_tag.as_str() {
+            "div" | "form" => {
+                style
+                    .layout
+                    .insert("display".into(), "Display::Block".into());
+            }
+            "$select-value" => {
+                // The anonymous single-select value box uses a normal line box,
+                // inline inset and a trailing indicator gutter. Safe alignment must
+                // center it when it fits and preserve its top edge when clipped.
+                let rtl = style
+                    .layout
+                    .get("direction")
+                    .is_some_and(|v| v.ends_with("::Rtl"));
+                let (start, end) = if rtl {
+                    ("right", "left")
+                } else {
+                    ("left", "right")
+                };
+                style
+                    .layout
+                    .insert(format!("margin.{start}"), "length(4.0)".into());
+                style
+                    .layout
+                    .insert(format!("margin.{end}"), "length(16.0)".into());
+                for edge in ["top", "bottom"] {
+                    style
+                        .layout
+                        .insert(format!("padding.{edge}"), "length(1.0)".into());
+                }
+                style
+                    .layout
+                    .insert("align_self".into(), "Some(AlignSelf::SAFE_CENTER)".into());
+                style.wrap = false;
+                style.line = None;
+            }
+            "button" => {
+                style
+                    .layout
+                    .insert("align_items".into(), "AlignItems::CENTER".into());
+                style
+                    .layout
+                    .insert("justify_content".into(), "AlignContent::CENTER".into());
+            }
+            "textarea" => {
+                style.wrap = style.white_space.unwrap_or(true);
+                style.resize = 3;
+            }
+            "" if node.tag == "text" && parent.is_some_and(Self::block_container) => {
+                style.wrap = style.white_space.unwrap_or(true);
+            }
+            _ => {}
+        }
         for attr in &node.attributes {
             if attr.role != Role::Literal {
                 continue;
@@ -417,6 +490,26 @@ impl Style {
             .map(|d| (d, false))
             .chain(placeholder.map(|d| (d, true)))
         {
+            if matches!(
+                d.name.as_str(),
+                "flex-direction" | "flex-wrap" | "flex-flow" | "flex-line-count"
+            ) {
+                style.flex_declaration = Some(d.byte);
+            }
+            if node.tag == "span"
+                && !matches!(
+                    d.name.as_str(),
+                    "color"
+                        | "font-size"
+                        | "font-weight"
+                        | "font-style"
+                        | "text-decoration"
+                        | "text-decoration-line"
+                )
+                && !d.name.starts_with("--")
+            {
+                return Err((d.byte, format!("Inline span does not support {}", d.name)));
+            }
             if hint && d.name != "color" {
                 return Err((d.byte, "Only color is supported on ::placeholder".into()));
             }
@@ -520,6 +613,23 @@ impl Style {
                 )
             })?;
         }
+        // Empty editors have no text child to measure. Reserve one line for
+        // inputs and two for textareas, with a nominal twenty-column width.
+        if matches!(node.source_tag.as_str(), "input" | "textarea") {
+            let em = style.size.unwrap_or(16.);
+            let rows = if node.source_tag == "textarea" {
+                2.
+            } else {
+                1.
+            };
+            let height = rows * style.line.unwrap_or(em * 1.25);
+            for (axis, value) in [("width", 10. * em), ("height", height)] {
+                style
+                    .layout
+                    .entry(format!("size.{axis}"))
+                    .or_insert_with(|| format!("length({value:?})"));
+            }
+        }
         if node.root {
             style.rem = Some(style.size.unwrap_or(16.));
             style.content = [
@@ -592,6 +702,12 @@ impl Style {
             style
                 .layout
                 .insert("display".into(), "Display::Block".into());
+        }
+        style.finish_document_style(node);
+        if !node.inline_children.is_empty() {
+            let mut paints = Vec::new();
+            style.run_paints(&node.inline_children, rules, state, viewport, &mut paints)?;
+            style.runs = paints;
         }
         if style.wrap && style.ellipsis {
             return Err((node.byte, "Ellipsis requires white-space: nowrap".into()));
@@ -727,6 +843,16 @@ impl Style {
                 return Some(());
             }
             "color-scheme" => return Some(()),
+            "resize" if node.source_tag == "textarea" => {
+                self.resize = match v {
+                    "none" => 0,
+                    "horizontal" => 1,
+                    "vertical" => 2,
+                    "both" => 3,
+                    _ => return None,
+                };
+                return Some(());
+            }
             "box-sizing" => match v {
                 "border-box" => "BoxSizing::BorderBox",
                 "content-box" => "BoxSizing::ContentBox",
@@ -792,6 +918,15 @@ impl Style {
                     format!("border.{}", key.split('-').nth(1)?),
                     format!("length({:?})", px(v)?),
                 );
+                return Some(());
+            }
+            "border" if panel && matches!(v, "0" | "none") => {
+                self.border = None;
+                self.sides = Default::default();
+                for side in ["top", "right", "bottom", "left"] {
+                    self.layout
+                        .insert(format!("border.{side}"), "length(0.0)".into());
+                }
                 return Some(());
             }
             "border" if panel => {
@@ -918,6 +1053,7 @@ impl Style {
                     "nowrap" => false,
                     _ => return None,
                 };
+                self.white_space = Some(self.wrap);
                 return Some(());
             }
             "text-overflow" if !panel => {
@@ -935,12 +1071,24 @@ impl Style {
                 self.text_alpha = rgba(v);
                 return Some(());
             }
+            "font-style" if matches!(v, "normal" | "italic") => {
+                self.italic = v == "italic";
+                return Some(());
+            }
+            "text-decoration" | "text-decoration-line" if matches!(v, "none" | "underline") => {
+                self.underline = v == "underline";
+                return Some(());
+            }
             "font-size" => {
                 self.size = Some(px(v).filter(|x| *x > 0. && *x <= 512.)?);
                 return Some(());
             }
             "font-weight" => {
-                self.weight = Some(v.parse().ok().filter(|w| (1..=1000).contains(w))?);
+                self.weight = Some(match v {
+                    "normal" => 400,
+                    "bold" => 700,
+                    _ => v.parse().ok().filter(|w| (1..=1000).contains(w))?,
+                });
                 return Some(());
             }
             "display" if v == "none" && !node.root => "Display::None".into(),
@@ -1310,7 +1458,11 @@ impl Style {
     }
     pub fn extra(&self, text: bool) -> String {
         if text {
-            format!("Extras::Text({})", self.text_style())
+            format!(
+                "Extras::Text({}, {:?})",
+                self.text_style(),
+                self.visible_overflow
+            )
         } else {
             let opt = |s: &Option<String>| {
                 s.as_ref()

@@ -329,7 +329,7 @@ impl StaticUi {
                         matched = true;
                     }
                 }
-                matched
+                matched || !node.inline_children.is_empty()
             })
             .collect();
         let inherited_ids = if let Some(i) = parent {
@@ -421,7 +421,15 @@ impl StaticUi {
             class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
             parent,
-            primitive: node.tag.clone(),
+            primitive: match node.source_tag.as_str() {
+                "p" | "hr" | "a" | "span" | "br" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                    node.source_tag.clone()
+                }
+                "button" | "input" | "select" | "option" | "progress" | "textarea" | "form" => {
+                    node.source_tag.clone()
+                }
+                _ => node.tag.clone(),
+            },
             properties,
             byte: node.byte,
         });
@@ -570,7 +578,7 @@ impl StaticNode {
             }
         }
         let layout = style.layout(&base);
-        let visual = if n.primitive == "text" {
+        let visual = if matches!(n.primitive.as_str(), "text" | "span" | "br") {
             style.text(n.resource("text").unwrap())
         } else {
             style.panel()

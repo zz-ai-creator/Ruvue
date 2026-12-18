@@ -5,5 +5,5 @@
 </template>
 <style scoped>
 .page { background: #ffffff; }
-.panel { width: 100px; height: 60px; border-radius: 12px; background: #202020; }
+.panel { display: flex; width: 100px; height: 60px; border-radius: 12px; background: #202020; }
 </style>

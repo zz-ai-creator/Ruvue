@@ -1,0 +1,582 @@
+//! Native choice controls lower to the same role, binding and popup contracts
+//! available to component authors. HTML literals are serialized as data.
+use super::*;
+use ruvue_compiler::{Attribute, Setup};
+use serde_json::json;
+
+type ResultAt<T> = Result<T, (usize, String)>;
+
+fn attr(key: &str, value: impl Into<String>, at: usize) -> Attribute {
+    let (role, name) = match key.as_bytes()[0] {
+        b'@' => (Role::Event, &key[1..]),
+        b':' => (Role::Binding, &key[1..]),
+        _ if key == "v-model" => (Role::Model, ""),
+        _ => (Role::Literal, key),
+    };
+    Attribute {
+        name: name.into(),
+        spelling: key.into(),
+        value: value.into(),
+        byte: at,
+        role,
+    }
+}
+fn take(n: &mut UiNode, key: &str) -> Option<Attribute> {
+    n.attributes
+        .iter()
+        .position(|a| a.name == key || a.spelling == key)
+        .map(|i| n.attributes.remove(i))
+}
+fn literal(n: &mut UiNode, key: &str) -> ResultAt<Option<String>> {
+    match take(n, key) {
+        Some(a) if a.role != Role::Literal => Err((a.byte, format!("Expected literal {key}"))),
+        a => Ok(a.map(|v| v.value)),
+    }
+}
+fn class(n: &mut UiNode, value: &str) {
+    if let Some(a) = n
+        .attributes
+        .iter_mut()
+        .find(|a| a.name == "class" && a.role == Role::Literal)
+    {
+        a.value = format!("{value} {}", a.value)
+    } else {
+        n.attributes.push(attr("class", value, n.byte))
+    }
+}
+fn element(tag: &str, at: usize) -> UiNode {
+    UiNode {
+        inline_children: vec![],
+        tag: tag.into(),
+        source_tag: tag.into(),
+        flow: Flow::Always,
+        byte: at,
+        root: false,
+        attributes: vec![],
+        children: vec![],
+        raw_text: None,
+        origin: None,
+        conditional: false,
+        content: None,
+    }
+}
+fn role(n: &mut UiNode, role: &str) -> ResultAt<()> {
+    if let Some(a) = take(n, "role")
+        && (a.role != Role::Literal || a.value != role)
+    {
+        return Err((a.byte, format!("Expected role={role}")));
+    }
+    n.tag = "div".into();
+    n.attributes.push(attr("role", role, n.byte));
+    if let Some(mut required) = take(n, "required") {
+        if required.role == Role::Literal {
+            if !matches!(required.value.as_str(), "" | "required") {
+                return Err((required.byte, "Use bare required or :required".into()));
+            }
+            required.value = "true".into();
+        }
+        let key = if required.role == Role::Binding {
+            ":aria-required"
+        } else {
+            "aria-required"
+        };
+        n.attributes.push(attr(key, required.value, required.byte));
+    }
+    Ok(())
+}
+fn register(
+    setup: &mut Setup,
+    key: &str,
+    ty: ValueType,
+    initial: serde_json::Value,
+    at: usize,
+) -> ResultAt<()> {
+    if setup.interface.properties.contains_key(key) || setup.functions.contains_key(key) {
+        return Err((at, format!("Reserved choice binding {key}")));
+    }
+    setup.interface.properties.insert(
+        key.into(),
+        Property {
+            ty,
+            access: Access::Private,
+            required: false,
+        },
+    );
+    writeln!(setup.code, "\n;const {key}=__rv.ref({key:?},{initial});").unwrap();
+    Ok(())
+}
+/// Register uncontrolled inputs before the enclosing form captures reset values.
+/// The identifier used by an unbound radio is private; two radio buttons with
+/// the same HTML value still have distinct selection identities.
+pub(super) fn prepare_models(c: &mut Component) -> ResultAt<()> {
+    fn visit(
+        n: &mut UiNode,
+        setup: &mut Setup,
+        radios: &mut BTreeMap<String, String>,
+    ) -> ResultAt<()> {
+        if n.tag == "form" {
+            let mut local = BTreeMap::new();
+            for child in &mut n.children {
+                visit(child, setup, &mut local)?;
+            }
+            return Ok(());
+        }
+        if n.attribute("v-model").is_none() {
+            let at = n.byte;
+            let field = format!("__rvChoice{at}");
+            let mut binding = None;
+            match (n.tag.as_str(), n.attribute("type")) {
+                ("input", Some("checkbox")) => {
+                    register(
+                        setup,
+                        &field,
+                        ValueType::Bool,
+                        json!(n.attribute("checked").is_some()),
+                        at,
+                    )?;
+                    binding = Some(field);
+                }
+                ("input", Some("radio")) => {
+                    let key = n
+                        .attribute("name")
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(&field)
+                        .to_owned();
+                    if !radios.contains_key(&key) {
+                        register(setup, &field, ValueType::String, json!(""), at)?;
+                        radios.insert(key.clone(), field);
+                    }
+                    let field = &radios[&key];
+                    let id = format!("option{at}");
+                    if n.attribute("checked").is_some() {
+                        writeln!(setup.code, ";{field}.value={id:?};").unwrap();
+                    }
+                    let _ = literal(n, "value")?;
+                    n.attributes.push(attr("value", id, at));
+                    binding = Some(field.clone());
+                }
+                ("select", _) => {
+                    let options = || n.children.iter().filter(|c| c.tag == "option");
+                    let selected = options()
+                        .rfind(|o| o.attribute("selected").is_some())
+                        .or_else(|| options().find(|o| o.attribute("disabled").is_none()));
+                    let value = selected
+                        .map(|o| {
+                            o.attribute("value").map(str::to_owned).unwrap_or_else(|| {
+                                o.children
+                                    .iter()
+                                    .filter_map(|c| c.raw_text.as_deref())
+                                    .flat_map(str::split_ascii_whitespace)
+                                    .collect::<Vec<_>>()
+                                    .join(" ")
+                            })
+                        })
+                        .unwrap_or_default();
+                    register(setup, &field, ValueType::String, json!(value), at)?;
+                    binding = Some(field);
+                }
+                _ => {}
+            }
+            if let Some(model) = binding {
+                n.attributes.push(attr("v-model", model, at));
+            }
+        }
+        for child in &mut n.children {
+            visit(child, setup, radios)?;
+        }
+        Ok(())
+    }
+    visit(&mut c.root, &mut c.setup, &mut BTreeMap::new())
+}
+fn model(n: &mut UiNode, setup: &Setup, ty: ValueType) -> ResultAt<String> {
+    let a = take(n, "v-model").ok_or_else(|| (n.byte, "Missing choice model".to_owned()))?;
+    if !name(&a.value)
+        || !setup
+            .interface
+            .properties
+            .get(&a.value)
+            .is_some_and(|p| p.ty == ty && matches!(p.access, Access::Private | Access::Model))
+    {
+        return Err((a.byte, format!("Expected writable {ty:?} v-model")));
+    }
+    n.attributes.push(attr(":$choice", &a.value, a.byte));
+    Ok(a.value)
+}
+fn take_listener(n: &mut UiNode, key: &str, setup: &Setup) -> ResultAt<String> {
+    let Some(a) = take(n, key) else {
+        return Ok(String::new());
+    };
+    if a.role != Role::Event || !setup.functions.get(&a.value).is_some_and(Vec::is_empty) {
+        return Err((a.byte, format!("Expected a zero-argument @{key} handler")));
+    }
+    Ok(format!("{}();", a.value))
+}
+fn handler(n: &mut UiNode, setup: &mut Setup, event: &str, body: &str) -> ResultAt<()> {
+    let id = format!(
+        "__rvChoiceHandler{}_{}",
+        n.byte,
+        event.replace(['.', '-'], "_")
+    );
+    if setup.functions.insert(id.clone(), vec![]).is_some()
+        || setup.interface.properties.contains_key(&id)
+    {
+        return Err((n.byte, "Reserved choice handler".into()));
+    }
+    writeln!(setup.code, "\n;function {id}(){{{body}}}").unwrap();
+    n.attributes.push(attr(&format!("@{event}"), id, n.byte));
+    Ok(())
+}
+#[derive(Default)]
+struct Groups {
+    named: BTreeMap<String, String>,
+    names: BTreeMap<String, String>,
+}
+fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()> {
+    let at = n.byte;
+    let kind = literal(n, "type")?.unwrap();
+    let input_name = literal(n, "name")?;
+    let value = literal(n, "value")?.unwrap_or_else(|| "on".into());
+    let _ = literal(n, "checked")?;
+    if !n.children.is_empty() {
+        return Err((at, "Choice inputs must be empty".into()));
+    }
+    role(n, &kind)?;
+    let click = take_listener(n, "click", setup)?;
+    let change = take_listener(n, "change", setup)?;
+    let (state, body) = if kind == "checkbox" {
+        let m = model(n, setup, ValueType::Bool)?;
+        class(n, "rvCheckboxDefault");
+        (m.clone(), format!("{m}.value=!{m}.value;{click}{change}"))
+    } else {
+        if !n.attributes.iter().any(|a| a.role == Role::Model) {
+            return Err((at, "A radio group requires a shared string v-model".into()));
+        }
+        let m = model(n, setup, ValueType::String)?;
+        let label = input_name.unwrap_or_else(|| m.clone());
+        if groups
+            .named
+            .insert(label.clone(), m.clone())
+            .is_some_and(|k| k != m)
+            || groups
+                .names
+                .insert(m.clone(), label.clone())
+                .is_some_and(|k| k != label)
+        {
+            return Err((at, "Use one string model per radio group name".into()));
+        }
+        n.attributes.push(attr(":$radio", &m, at));
+        class(n, "rvRadioDefault");
+        let value = json!(value);
+        (
+            format!("{m}==={value}"),
+            format!(
+                "const __rvChanged{at}={m}.value!=={value};{m}.value={value};{click}if(__rvChanged{at}){{{change}}}"
+            ),
+        )
+    };
+    n.attributes.push(attr(":aria-checked", state, at));
+    handler(n, setup, "click", &body)
+}
+fn progress(n: &mut UiNode) -> ResultAt<()> {
+    let at = n.byte;
+    if n.children
+        .iter()
+        .any(|c| !matches!(&c.content, Some(Content::Literal(_))))
+    {
+        return Err((at, "Progress fallback accepts plain text".into()));
+    }
+    n.children.clear();
+    role(n, "progressbar")?;
+    class(n, "rvProgressDefault");
+    for (key, target) in [("value", "aria-valuenow"), ("max", "aria-valuemax")] {
+        if let Some(a) = take(n, key) {
+            let name = if a.role == Role::Binding {
+                format!(":{target}")
+            } else {
+                target.into()
+            };
+            n.attributes.push(attr(&name, a.value, a.byte))
+        } else if key == "max" {
+            n.attributes.push(attr(target, "1", at));
+        }
+    }
+    Ok(())
+}
+fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
+    let at = n.byte;
+    let _ = literal(n, "name")?;
+    if n.attributes
+        .iter()
+        .any(|a| matches!(a.name.as_str(), "multiple" | "size"))
+    {
+        return Err((at, "Only single-choice select is supported".into()));
+    }
+    let mut options = vec![];
+
+    let mut values = BTreeSet::new();
+    let mut data = vec![];
+    for mut option in std::mem::take(&mut n.children) {
+        if matches!(&option.content,Some(Content::Literal(s)) if s.trim().is_empty()) {
+            continue;
+        }
+        if option.tag != "option" || !matches!(option.flow, Flow::Always) {
+            return Err((option.byte, "Use static option children in select".into()));
+        }
+        let label = match option.children.as_slice() {
+            [c] if let Some(Content::Literal(v)) = &c.content => {
+                v.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
+            }
+            [] => String::new(),
+            _ => return Err((option.byte, "Expected plain option text".into())),
+        };
+        let value = literal(&mut option, "value")?.unwrap_or_else(|| label.clone());
+        if !values.insert(value.clone()) {
+            return Err((option.byte, "Duplicate option value".into()));
+        }
+        let _ = literal(&mut option, "selected")?;
+        let disabled = option.attribute("disabled").is_some();
+        if option
+            .attributes
+            .iter()
+            .any(|a| a.name == "disabled" && a.role != Role::Literal)
+        {
+            return Err((option.byte, "Expected static option disabled state".into()));
+        }
+        data.push(json!([value, label, disabled]));
+        options.push((option, value, label));
+    }
+    if options.is_empty() {
+        return Err((at, "Expected at least one option".into()));
+    }
+    let m = model(n, setup, ValueType::String)?;
+    let open = format!("__rvOpen{at}");
+    let pending = format!("__rvPending{at}");
+    let list = format!("__rvOptions{at}");
+    let commit = format!("__rvChoose{at}");
+    let step = format!("__rvStep{at}");
+    let change = take_listener(n, "change", setup)?;
+    let click = take_listener(n, "click", setup)?;
+    register(setup, &open, ValueType::Bool, json!(false), at)?;
+    register(setup, &pending, ValueType::String, json!(""), at)?;
+    let table = json!(data);
+    // Local names in the selection helpers must never shadow user refs.
+    let reference = format!("__rvSelectModel{at}");
+    writeln!(setup.code, ";const {reference}={m};").unwrap();
+    let m = reference;
+    writeln!(setup.code,r#"
+;const {list}={table};
+function {commit}(__rvValue{at}) {{
+    const __rvChanged{at} = {m}.value !== __rvValue{at};
+    {m}.value = __rvValue{at};
+    {open}.value = false;
+    if(__rvChanged{at}){{{change}}}
+}}
+function {step}(delta,edge) {{
+    const values = {list}.filter(o=>!o[2]).map(o=>o[0]);
+    if(!values.length) return;
+    const index=values.indexOf({open}.value ? {pending}.value : {m}.value);
+    const next=edge ? (delta>0?values.length-1:0) : Math.max(0,Math.min(values.length-1,index+delta));
+    if({open}.value) {pending}.value=values[next]; else {commit}(values[next]);
+}}"#).unwrap();
+    role(n, "combobox")?;
+    class(n, "rvSelectDefault");
+    let toggle = format!(
+        "if({open}.value){{{commit}({pending}.value)}}else{{{pending}.value={m}.value;{open}.value=true;}}"
+    );
+    handler(n, setup, "click", &format!("{toggle}{click}"))?;
+    for (key, code) in [
+        ("down", "1,false"),
+        ("right", "1,false"),
+        ("up", "-1,false"),
+        ("left", "-1,false"),
+        ("home", "-1,true"),
+        ("end", "1,true"),
+    ] {
+        handler(
+            n,
+            setup,
+            &format!("keydown.{key}.prevent"),
+            &format!("{step}({code});"),
+        )?;
+    }
+    // While the list is open Chrome commits the highlighted option on
+    // Escape. Leave closed controls out of the ancestor's Escape routing.
+    handler(
+        n,
+        setup,
+        "keydown.tab",
+        &format!("if({open}.value){commit}({pending}.value);"),
+    )?;
+    n.attributes.push(attr(":aria-expanded", &open, at));
+    let shown = format!("__rvSelection{at}");
+    if setup
+        .interface
+        .properties
+        .insert(
+            shown.clone(),
+            Property {
+                access: Access::Computed,
+                required: false,
+                ty: ValueType::String,
+            },
+        )
+        .is_some()
+    {
+        return Err((at, "Reserved selection field".into()));
+    }
+    setup.derived.insert(shown.clone());
+    writeln!(
+        setup.code,
+        ";const {shown}=__rv.computed({shown:?},()=>{list}.find(o=>o[0]==={m}.value)?.[1]??'');"
+    )
+    .unwrap();
+    n.attributes.push(attr(":aria-valuetext", &shown, at));
+    let mut text = element("text", at);
+    text.source_tag = "$select-value".into();
+    text.attributes.push(attr(":text", &shown, at));
+    n.children.push(text);
+    let mut popup = element("dialog", at);
+    popup.attributes = vec![
+        attr("v-model", &open, at),
+        attr("popover", "auto", at),
+        attr("width", "100%", at),
+        attr("height", format!("{}px", options.len() * 28), at),
+        attr("class", "rvOptionListDefault", at),
+    ];
+    handler(
+        &mut popup,
+        setup,
+        "close",
+        &format!("{commit}({pending}.value);"),
+    )?;
+    for (mut option, value, label) in options {
+        let pos = option.byte;
+        role(&mut option, "option")?;
+        class(&mut option, "rvOptionDefault");
+        if !option
+            .attributes
+            .iter()
+            .any(|a| matches!(a.name.as_str(), "aria-label" | "accessible-label"))
+        {
+            option.attributes.push(attr("aria-label", label, pos));
+        }
+        let value = json!(value);
+        option
+            .attributes
+            .push(attr(":aria-selected", format!("{pending}==={value}"), pos));
+        handler(&mut option, setup, "click", &format!("{commit}({value});"))?;
+        popup.children.push(option);
+    }
+    Ok(popup)
+}
+fn walk(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups, used: &mut bool) -> ResultAt<()> {
+    let mut out = vec![];
+    for mut child in std::mem::take(&mut n.children) {
+        let tag = child.tag.as_str();
+        let popup = match tag {
+            "input" if matches!(child.attribute("type"), Some("checkbox" | "radio")) => {
+                *used = true;
+                check(&mut child, setup, groups)?;
+                None
+            }
+            "form" => {
+                walk(&mut child, setup, &mut Groups::default(), used)?;
+                None
+            }
+            "select" => {
+                *used = true;
+                Some(select(&mut child, setup)?)
+            }
+            "option" => return Err((child.byte, "Place option inside select".into())),
+            "progress" => {
+                *used = true;
+                progress(&mut child)?;
+                None
+            }
+            _ => {
+                walk(&mut child, setup, groups, used)?;
+                None
+            }
+        };
+        out.push(child);
+        out.extend(popup);
+    }
+    n.children = out;
+    Ok(())
+}
+pub(super) fn normalize(c: &mut Component) -> ResultAt<()> {
+    let mut used = false;
+    walk(&mut c.root, &mut c.setup, &mut Groups::default(), &mut used)?;
+    if used {
+        let defaults = ruvue_compiler::parse_stylesheet(include_str!("choices.css"), 0)
+            .map_err(|e| (0, e.message))?;
+        c.styles.splice(0..0, defaults);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn prepared(body: &str) -> Component {
+        let src =
+            format!(r#"<template><window width="320px" height="180px">{body}</window></template>"#);
+        let mut c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+        prepare_models(&mut c).unwrap();
+        c
+    }
+
+    #[test]
+    fn radio_names_are_local_to_forms_and_values_are_not_identities() {
+        let mut c = prepared(
+            r#"<form><input type="radio" name="g" checked/><input type="radio" name="g"/></form><form><input type="radio" name="g"/></form>"#,
+        );
+        let controls = &c.root.children[0].children;
+        let field = controls[0].attribute("v-model").unwrap();
+        assert_eq!(controls[1].attribute("v-model"), Some(field));
+        assert_ne!(
+            controls[0].attribute("value"),
+            controls[1].attribute("value")
+        );
+        assert_ne!(
+            c.root.children[1].children[0].attribute("v-model"),
+            Some(field)
+        );
+        normalize(&mut c).unwrap();
+    }
+
+    #[test]
+    fn single_select_resolves_default_option_and_preserves_source_tags() {
+        let mut c = prepared(
+            r#"<select><option disabled>Locked</option><option>First</option><option selected>Last</option></select><progress/>"#,
+        );
+        assert!(c.setup.code.contains(r#","Last");"#));
+        normalize(&mut c).unwrap();
+        let nodes = &c.root.children;
+        assert_eq!(nodes[0].source_tag, "select");
+        assert_eq!(nodes[1].tag, "dialog");
+        assert_eq!(nodes[1].children[1].source_tag, "option");
+        assert_eq!(nodes[2].attribute("aria-valuemax"), Some("1"));
+        assert_eq!(nodes[2].attribute("aria-valuenow"), None);
+    }
+
+    #[test]
+    fn reject_unsupported_or_ambiguous_options() {
+        for (body, message) in [
+            ("<option>One</option>", "Place option"),
+            (
+                "<select multiple><option>One</option></select>",
+                "single-choice",
+            ),
+            (
+                "<select><option>A</option><option>A</option></select>",
+                "Duplicate option",
+            ),
+        ] {
+            let mut c = prepared(body);
+            let (_, error) = normalize(&mut c).unwrap_err();
+            assert!(error.contains(message), "{error}");
+        }
+    }
+}

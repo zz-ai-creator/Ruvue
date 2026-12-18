@@ -1,0 +1,17 @@
+<script setup>
+const visible = ref(false)
+const locked = ref(true)
+const size = ref("small")
+</script>
+<template>
+  <window class="page" width="196px" height="70px">
+    <input id="flag" class="control" type="checkbox" aria-label="Visible" v-model="visible" />
+    <input id="locked" class="control" type="checkbox" aria-label="Locked" v-model="locked" disabled />
+    <input id="small" class="control" type="radio" aria-label="Small" name="size" value="small" v-model="size" />
+    <input id="large" class="control" type="radio" aria-label="Large" name="size" value="large" v-model="size" />
+  </window>
+</template>
+<style scoped>
+.page { display: flex; align-items: center; gap: 20px; padding: 12px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
+.control { width: 13px; height: 13px; margin: 0; }
+</style>

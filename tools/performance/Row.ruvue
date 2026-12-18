@@ -9,5 +9,5 @@ function activate() { emit('pressed', props.label) }
   </div>
 </template>
 <style scoped>
-.button { flex: 1; height: 32px; align-items: center; }
+.button { display: flex; flex: 1; height: 32px; align-items: center; }
 </style>

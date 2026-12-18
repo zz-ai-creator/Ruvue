@@ -14,4 +14,8 @@ if (choice.register) {
   })
 }
 </script>
-<template><div @click="choose"><text :text="label"/></div></template>
+<template><div class="flexLayout" @click="choose"><text :text="label"/></div></template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

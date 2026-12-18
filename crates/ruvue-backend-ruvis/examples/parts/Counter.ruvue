@@ -13,6 +13,6 @@ onUnmounted(() => emit('disposed'))
   <div class="counter" :class="{ selected: selected }" @click="advance"><text :text="status"/></div>
 </template>
 <style scoped>
-.counter { background: #fff; border-radius: 6px; padding: 12px; }
+.counter { display: flex; background: #fff; border-radius: 6px; padding: 12px; }
 .selected { color: #fff; background: #17675f; }
 </style>

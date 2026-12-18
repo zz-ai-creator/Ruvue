@@ -1,0 +1,336 @@
+use serde_json::Value;
+use std::{fs, path::Path, process::Command};
+
+const APP: &str = r#"<script setup>
+const title = ref('')
+const notes = ref('')
+const count = ref(0)
+function save() { count.value++ }
+</script>
+<template>
+  <window title="Editor" width="320px" height="300px">
+    <label for="title">Document title</label>
+    <input id="title" class="field" type="text" v-model="title" aria-label="Title" />
+    <label for="body">Notes</label>
+    <textarea class="notes" id="body" v-model="notes" />
+    <button class="field" @click="save">Save</button>
+    <text>{{ count }}</text>
+  </window>
+</template>
+<style scoped>
+.field { width: 180px; height: 36px; }
+.notes { width: 180px; height: 84px; }
+</style>"#;
+
+fn invoke(dir: &Path, args: &[&str], host: &str, success: bool) -> Value {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ruvue"))
+        .current_dir(dir)
+        .env("RUVUE_CACHE_DIR", root.join("target/ruvue"))
+        .env("RUVUE_DEV_HOST", host)
+        .env_remove("RUVUE_OUTPUT_DIR")
+        .args(args)
+        .arg("--json")
+        .output()
+        .unwrap();
+    let data: Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stderr)));
+    assert_eq!(out.status.success(), success, "{args:?} {data}");
+    data
+}
+
+#[test]
+fn contracts_are_available_without_a_project_and_during_repairs() {
+    let dir = std::env::temp_dir().join(format!("ruvue-tag-contracts-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let cli = |args: &[&str]| invoke(&dir, args, "auto", true);
+    let list = cli(&["list"]);
+    let capabilities = cli(&["capabilities"]);
+    assert_eq!(list["registered"], capabilities["elements"]);
+    let contracts = &capabilities["elementContracts"];
+    for tag in capabilities["elements"].as_array().unwrap() {
+        let tag = tag.as_str().unwrap();
+        let mut data = cli(&["inspect", tag]);
+        data.as_object_mut().unwrap().remove("ok");
+        data.as_object_mut().unwrap().remove("schemaVersion");
+        assert_eq!(data, contracts[tag]);
+    }
+    assert_eq!(contracts["div"]["defaults"]["display"], "block");
+    assert_eq!(contracts["div"]["content"]["text"], true);
+    assert_eq!(contracts["div"]["content"]["mixed"], true);
+    assert_eq!(contracts["button"]["defaults"]["role"], "button");
+    assert_eq!(contracts["textarea"]["defaults"]["multiline"], true);
+    assert_eq!(contracts["input"]["defaults"]["multiline"], false);
+    assert!(
+        !contracts["textarea"]["attributes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|attr| attr == "type")
+    );
+    fs::write(dir.join("App.ruvue"), APP).unwrap();
+    assert_eq!(
+        &cli(&["context", "App.ruvue"])["capabilities"]["elementContracts"],
+        contracts
+    );
+    fs::write(
+        dir.join("App.ruvue"),
+        APP.replace("<textarea ", r#"<textarea type="text" "#),
+    )
+    .unwrap();
+    let failed = invoke(&dir, &["context", "App.ruvue"], "auto", false);
+    assert_eq!(&failed["capabilities"]["elementContracts"], contracts);
+    assert!(failed["diagnostics"][0]["line"].as_u64().is_some());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+#[ignore = "Builds real shared and specialized Ruvis editor hosts"]
+fn tree_and_automation_preserve_editor_and_button_types() {
+    let dir = std::env::temp_dir().join(format!("ruvue-tag-scenarios-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("App.ruvue"), APP).unwrap();
+    fs::write(dir.join("test.json"),r#"[
+        {"inspect":"Title"},{"inspect":"Notes"},{"inspect":"Save"},
+        {"assertSemantics":{"label":"Title","role":"TextInput","multiline":false}},
+        {"assertSemantics":{"label":"Notes","role":"TextInput","multiline":true}},
+        {"click":"Document title"},{"assertFocused":"Title"},{"type":"A"},{"key":"Enter"},{"assertValue":{"label":"Title","value":"A"}},
+        {"focus":"Notes"},{"type":"B"},{"key":"Enter"},{"type":"C"},
+        {"assertValue":{"label":"Notes","value":"B\nC"}},
+        {"focus":"Save"},{"key":"Enter"},{"assertVisible":"1"},{"key":"Space"},{"assertVisible":"2"}
+    ]"#).unwrap();
+    for host in ["required", "off"] {
+        let tree = invoke(&dir, &["tree", "App.ruvue"], host, true);
+        let steps = invoke(
+            &dir,
+            &["test", "App.ruvue", "--scenario", "test.json"],
+            host,
+            true,
+        );
+        for (index, (name, ty)) in [
+            ("Title", "input"),
+            ("Notes", "textarea"),
+            ("Save", "button"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let node = tree["elements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|n| n["label"] == name && n["type"] == ty)
+                .unwrap_or_else(|| panic!("{name}: {tree}"));
+            assert_eq!(steps["steps"][index]["type"], ty);
+            if ty != "button" {
+                assert_eq!(node["multiline"], ty == "textarea");
+            }
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn block_diagnostics_and_unsupported_markup() {
+    let dir = std::env::temp_dir().join(format!("ruvue-tag-check-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let check = |template: &str, css: &str, ok| {
+        fs::write(dir.join("App.ruvue"), format!("<template><window>{template}</window></template>\n<style scoped>\n.row {{ {css} }}\n</style>")).unwrap();
+        invoke(&dir, &["check", "App.ruvue"], "auto", ok)
+    };
+    let block = r#"<div class="row">First</div>"#;
+    let d = check(block, "flex-direction: column;", true);
+    assert_eq!(d["diagnostics"][0]["code"], "RV9101");
+    assert_eq!(d["diagnostics"][0]["line"], 3);
+    assert_eq!(d["diagnostics"][0]["severity"], "warning");
+    assert_eq!(
+        check(block, "display: flex; flex-direction: column;", true)["diagnostics"],
+        serde_json::json!([])
+    );
+    for (markup, reason) in [
+        ("<div>First <text>Second</text></div>", "Mixed inline"),
+        (
+            "<button><button>Nested</button></button>",
+            "interactive descendants",
+        ),
+        (
+            r#"<button type="send">Submit</button>"#,
+            "Unsupported button type",
+        ),
+        (r#"<input type="date"/>"#, "Unsupported input type"),
+        ("<button/>", "text label"),
+    ] {
+        let result = check(markup, "", false);
+        assert!(
+            result["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains(reason),
+            "{result}"
+        );
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+#[ignore = "Requires shared and specialized Ruvis hosts with text runs"]
+fn rich_text_updates_across_sections_and_links() {
+    let dir = std::env::temp_dir().join(format!("ruvue-inline-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("App.ruvue"), r##"<script setup>
+const title = ref("World")
+function update() { title.value = "Hello" }
+</script>
+<template>
+  <window class="page" width="480px" height="260px">
+    <h2>Hello <span class="bold">{{ title }}</span></h2>
+    <p>  A   <span class="blue"> B  <span class="bold"> {{ title }} </span>   C</span> <br/>    D</p>
+    <a href="#section" @click="update">Update</a>
+  </window>
+</template>
+<style scoped>
+.page { display: block; padding: 12px; font-size: 16px; }
+.bold { font-weight: 700; }
+.blue { color: #003399; }
+</style>"##).unwrap();
+    fs::write(
+        dir.join("test.json"),
+        r##"[
+        {"assertVisible":"Hello World"},
+        {"assertVisible":"A B World C\nD"},
+        {"assertSemantics":{"label":"Hello World","role":"Heading","level":2}},
+        {"assertSemantics":{"label":"Update","role":"Link","href":"#section"}},
+        {"key":"Tab"},{"assertFocused":"Update"},
+        {"key":"Space"},{"assertVisible":"Hello World"},
+        {"key":"Enter"},{"assertVisible":"Hello Hello"},
+        {"assertVisible":"A B Hello C\nD"}
+    ]"##,
+    )
+    .unwrap();
+    for host in ["required", "off"] {
+        let tree = invoke(&dir, &["tree", "App.ruvue"], host, true);
+        let elements = tree["elements"].as_array().unwrap();
+        let link = elements.iter().find(|n| n["type"] == "a").unwrap();
+        assert_eq!(link["href"], "#section");
+        let steps = invoke(
+            &dir,
+            &["test", "App.ruvue", "--scenario", "test.json"],
+            host,
+            true,
+        );
+        assert_eq!(steps["steps"].as_array().unwrap().len(), 11);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+#[ignore = "Requires shared and specialized Ruvis hosts with native controls"]
+fn implicit_choice_models_commit_changes_once() {
+    let dir = std::env::temp_dir().join(format!("ruvue-choices-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("App.ruvue"),
+        r#"<script setup>
+const status = ref(2)
+const updates = ref(0)
+function changed() { updates.value++ }
+</script>
+<template>
+  <window width="360px" height="360px">
+    <label for="check">Notify</label>
+    <input id="check" type="checkbox" checked @change="changed"/>
+    <input type="radio" name="channel" aria-label="Main" checked/>
+    <input type="radio" name="channel" aria-label="Backup"/>
+    <select aria-label="Format" @change="changed">
+      <option>Plain</option>
+      <option disabled>Locked</option>
+      <option>HTML</option>
+    </select>
+    <progress :value="status" max="1" aria-label="Download"/>
+    <div>{{ updates }}</div>
+  </window>
+</template>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("test.json"),
+        r#"[
+        {"inspect":"Notify"},{"key":"Tab"},{"key":"Space"},{"inspect":"Notify"},
+        {"key":"Tab"},{"key":"ArrowDown"},{"inspect":"Backup"},
+        {"key":"Tab"},{"inspect":"Format"},{"key":"Space"},{"key":"ArrowDown"},
+        {"inspect":"Format"},{"key":"Escape"},{"inspect":"Format"},{"assertVisible":"2"}
+    ]"#,
+    )
+    .unwrap();
+    for host in ["required", "off"] {
+        let tree = invoke(&dir, &["tree", "App.ruvue"], host, true);
+        let elements = tree["elements"].as_array().unwrap();
+        let progress = elements.iter().find(|n| n["type"] == "progress").unwrap();
+        assert_eq!(progress["valueNow"], 1.0);
+        let result = invoke(
+            &dir,
+            &["test", "App.ruvue", "--scenario", "test.json"],
+            host,
+            true,
+        );
+        let steps = &result["steps"];
+        assert_eq!(steps[0]["semantics"]["checked"], true);
+        assert_eq!(steps[3]["semantics"]["checked"], false);
+        assert_eq!(steps[6]["semantics"]["checked"], true);
+        assert_eq!(steps[8]["semantics"]["value"], "Plain");
+        assert_eq!(steps[11]["semantics"]["value"], "Plain");
+        assert_eq!(steps[11]["semantics"]["expanded"], true);
+        assert_eq!(steps[13]["semantics"]["value"], "HTML");
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+#[ignore = "builds both native hosts"]
+fn required_form_and_masked_value() {
+    let dir = std::env::temp_dir().join(format!("ruvue-secret-form-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("App.ruvue"),
+        r#"<script setup>
+const sent = ref(0)
+function send() { sent.value++ }
+</script>
+<template>
+  <window width="360px" height="360px">
+    <form aria-label="Account" @submit.prevent="send">
+      <input type="password" value="sample-secret" aria-label="Secret"/>
+      <input aria-label="Needed" required/>
+      <button>Send</button>
+      <button type="reset">Restore</button>
+    </form>
+    <div>Sent {{ sent }}</div>
+  </window>
+</template>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("test.json"),
+        r#"[
+      {"click":"Send"},{"assertFocused":"Needed"},{"assertVisible":"Sent 0"},
+      {"type":"A"},{"key":"Enter"},{"assertVisible":"Sent 1"},
+      {"click":"Restore"},{"assertValue":{"label":"Needed","value":""}},{"inspect":"Secret"}
+    ]"#,
+    )
+    .unwrap();
+    for host in ["required", "off"] {
+        let tree = invoke(&dir, &["tree", "App.ruvue"], host, true);
+        assert!(!tree.to_string().contains("sample-secret"));
+        let result = invoke(
+            &dir,
+            &["test", "App.ruvue", "--scenario", "test.json"],
+            host,
+            true,
+        );
+        assert!(!result.to_string().contains("sample-secret"));
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

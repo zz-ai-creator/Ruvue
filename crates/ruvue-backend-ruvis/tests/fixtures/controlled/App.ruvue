@@ -20,9 +20,13 @@ function reset() { initial.value = ["C"] }
     <Pick aria-label="Accepted" :checkedItems="accepted" @update:checkedItems="accept"/>
     <Pick aria-label="Seeded" :checkedItems="initial"/>
     <Pick aria-label="Local"/>
-    <div @click="reset"><text>Reset</text></div>
+    <div class="flexLayout" @click="reset"><text>Reset</text></div>
     <text>{{ status }}</text>
     <text>{{ result }}</text>
     <Editor :modelValue="term" @update:modelValue="edit" aria-label="Edit"/>
   </window>
 </template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

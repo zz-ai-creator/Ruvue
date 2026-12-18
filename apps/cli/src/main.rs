@@ -1,6 +1,7 @@
 mod builder;
 mod cache;
 mod dynamic;
+mod elements;
 mod packages;
 mod project;
 mod ruvis;
@@ -15,6 +16,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const USAGE: &str =
     "ruvue new DIR [--git URL] | init [DIR] | metadata | schema | task NAME | inspect project|assets\nCargo selection: --manifest-path Cargo.toml, -p NAME, --workspace\nruvue cache info|list|prune|clean [--dry-run] [--json] (prune also accepts --legacy)
 ruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
+Use inspect TAG --json for defaults, content rules, attributes and limitations.\nExample: ruvue inspect textarea --json. Use input for single-line text and textarea for multiline text.
 ruvue ir|check|emit|build|run|preview|tree|render|test [FILE] [--json]
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run and Ruvis tree accept --release.
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE).

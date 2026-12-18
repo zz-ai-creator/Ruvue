@@ -74,6 +74,7 @@ fn install() -> Result<(), String> {
             let b = &n["bindings"];
             for event in [&b["click"], &b["close"], &b["load"], &b["error"]]
                 .into_iter()
+                .chain(items(&b["form_events"]))
                 .chain(items(&b["keys"]).map(|k| &k["handler"]))
             {
                 if let Some(s) = event.as_str() {
@@ -195,11 +196,17 @@ fn template(node: Data) -> Template {
     Template {
         image,
         role,
+        choice_model: read_wire(&b["choice_model"]),
+        radio_group: read_wire(&b["radio_group"]),
+        native_choice: matches!(node["tag"].as_str(),Some("input" | "progress" | "select")) && b["editor"].is_null(),
         state: read_wire(state),
         event: read_wire(&b["click"]),
         parent: read_wire(&node["parent"]),
         switch: read_wire(&node["switch"]),
         literal_text: literal,
+        runs: table(items(&b["runs"]).map(read_wire)),
+        href: read_wire(&b["href"]),
+        run_styles: table(variants.clone().map(|v| table(items(&v["runs"]).map(read_wire)) as &'static [RunPaint])),
         class_fields: table(items(&node["classes"]).map(read_wire)),
         inline: table(items(&b["inline"]).map(read_wire)),
         keys: table(items(&b["keys"]).map(|k| KeyBinding {
@@ -273,6 +280,11 @@ fn template(node: Data) -> Template {
         label: read_wire(&b["label"]),
         model_owner: read_wire(&b["model_owner"]),
         editor: read_wire(&b["editor"]),
+        multiline: read_wire(&b["multiline"]),
+        password: read_wire(&b["password"]),
+        form_events: read_wire(&b["form_events"]),
+        button_action: read_wire(&b["button_action"]),
+        resize: table(data.iter().copied().map(|v| read_wire(&v["resize"]))),
         popup: read_wire(&b["popup"]),
         list: read_wire(&b["list"]),
         key: read_wire(&b["key"]),

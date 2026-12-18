@@ -117,12 +117,13 @@ function update(label: string) {
   <window width="800px" height="600px" class="column">
     <input class="fixed" aria-label="Search" v-model="query"/>
     <div class="list">
-      <div class="fixed" v-for="row in rows" :key="row.id"><Row :label="row.title" @pressed="update"/></div>
+      <div class="fixed flexLayout" v-for="row in rows" :key="row.id"><Row :label="row.title" @pressed="update"/></div>
     </div>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .column { flex-direction: column; }
 .fixed { height: 32px; flex: none; align-items: center; }
-.list { flex: 1 1 auto; min-height: 0px; overflow-y: auto; flex-direction: column; }
+.list { display: flex; flex: 1 1 auto; min-height: 0px; overflow-y: auto; flex-direction: column; }
 </style>

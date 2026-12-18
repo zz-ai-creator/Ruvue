@@ -9,6 +9,6 @@ function toggle() { open.value = !open.value }
   </div>
 </template>
 <style scoped>
-.picker { gap: 14px; align-items: center; }
-.trigger { background: #dbeae9; border-radius: 6px; padding: 8px 16px; }
+.picker { display: flex; gap: 14px; align-items: center; }
+.trigger { display: flex; background: #dbeae9; border-radius: 6px; padding: 8px 16px; }
 </style>

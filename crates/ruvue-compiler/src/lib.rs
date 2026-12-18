@@ -3,6 +3,7 @@ pub const SETUP_RUNTIME: &str = include_str!("setup.js");
 mod flow;
 pub use flow::Flow;
 mod css;
+pub use css::parse as parse_stylesheet;
 mod normalize;
 mod primitive;
 mod setup;
@@ -267,6 +268,12 @@ pub enum Content {
 }
 #[derive(Debug, Serialize)]
 pub struct UiNode {
+    /// Original tag before lowering native controls into layout primitives.
+    #[serde(skip)]
+    pub source_tag: String,
+    /// Text and span subtrees retained for shaping within one anonymous line box.
+    #[serde(skip)]
+    pub inline_children: Vec<UiNode>,
     pub flow: Flow,
     pub tag: String,
     pub byte: usize,
@@ -384,6 +391,8 @@ impl UiNode {
             }
         });
         Ok(Self {
+            source_tag: tag.clone(),
+            inline_children: Vec::new(),
             tag,
             flow,
             byte,

@@ -1,6 +1,6 @@
 # Ruvue 语言与组件
 
-[English](language.md) · 简体中文
+[English](language.md) · 简体中文 · [元素语义](m15.zh-CN.md)
 
 使用 `.ruvue` 或 `.vue`，通过相对路径默认导入组件。模板和 CSS Lite 静态编译。脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
 

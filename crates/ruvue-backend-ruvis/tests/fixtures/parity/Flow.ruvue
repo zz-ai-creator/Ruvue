@@ -1,19 +1,20 @@
 <template>
   <window class="page" width="320px" height="360px">
     <div class="block">
-      <div class="left" />
-      <div class="right" />
-      <div class="clear" />
+      <div class="left flexLayout" />
+      <div class="right flexLayout" />
+      <div class="clear flexLayout" />
     </div>
-    <div class="block normal"><div class="box" /></div>
-    <div class="block center"><div class="box" /></div>
-    <div class="block end"><div class="box" /></div>
-    <div class="row greedy"><div class="item" /><div class="item" /><div class="item" /><div class="item" /></div>
-    <div class="row balanced"><div class="item" /><div class="item" /><div class="item" /><div class="item" /></div>
-    <div class="row reverse"><div class="item" /><div class="item" /><div class="item" /><div class="item" /></div>
+    <div class="block normal"><div class="box flexLayout" /></div>
+    <div class="block center"><div class="box flexLayout" /></div>
+    <div class="block end"><div class="box flexLayout" /></div>
+    <div class="row greedy"><div class="item flexLayout" /><div class="item flexLayout" /><div class="item flexLayout" /><div class="item flexLayout" /></div>
+    <div class="row balanced"><div class="item flexLayout" /><div class="item flexLayout" /><div class="item flexLayout" /><div class="item flexLayout" /></div>
+    <div class="row reverse"><div class="item flexLayout" /><div class="item flexLayout" /><div class="item flexLayout" /><div class="item flexLayout" /></div>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page { display: flex; flex-direction: column; align-items: start; }
 .block { display: block; width: 200px; height: 50px; }
 .left { float: left; width: 40px; height: 20px; }

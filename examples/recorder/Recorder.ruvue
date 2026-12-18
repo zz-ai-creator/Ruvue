@@ -23,13 +23,13 @@ function reset() { ticks.value = 0 }
     <div class="card">
       <div class="header">
         <text class="title">Session timer</text>
-        <div class="secondary" @click="openDetails" accessible-label="Details"><text>Details</text></div>
+        <div class="secondary flexLayout" @click="openDetails" accessible-label="Details"><text>Details</text></div>
       </div>
       <text class="time">{{ elapsed }}</text>
       <text class="status">{{ status }}</text>
       <div class="row">
-        <div class="primary" @click="toggle" accessible-label="Start or pause"><text>{{ action }}</text></div>
-        <div class="secondary" @click="reset" accessible-label="Reset"><text>Reset</text></div>
+        <div class="primary flexLayout" @click="toggle" accessible-label="Start or pause"><text>{{ action }}</text></div>
+        <div class="secondary flexLayout" @click="reset" accessible-label="Reset"><text>Reset</text></div>
       </div>
     </div>
     <dialog v-model="info" width="312px" height="158px" class="overlay">
@@ -42,6 +42,7 @@ function reset() { ticks.value = 0 }
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }
 .card { display: flex; flex-direction: column; gap: 14px; padding: 28px; background: #fff; border-radius: 18px; }
 .header { display: flex; align-items: center; justify-content: space-between; }

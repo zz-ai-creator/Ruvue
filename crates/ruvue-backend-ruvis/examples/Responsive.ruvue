@@ -7,18 +7,19 @@ function front() { raised.value = !raised.value; status.value = "Front" }
   <window title="Responsive" width="640px" height="360px" class="page">
     <div class="meter" aria-label="Meter" />
     <div class="row">
-      <div class="item" aria-label="First" />
-      <div class="item" />
+      <div class="item flexLayout" aria-label="First" />
+      <div class="item flexLayout" />
     </div>
-    <div class="bar" aria-label="Bar" />
-    <div class="stage">
-      <div class="front" :class="{ raised: raised }" @click="front" aria-label="Card" />
-      <div class="back" @click="status = 'Back'" aria-label="Backdrop" />
+    <div class="bar flexLayout" aria-label="Bar" />
+    <div class="stage flexLayout">
+      <div class="front flexLayout" :class="{ raised: raised }" @click="front" aria-label="Card" />
+      <div class="back flexLayout" @click="status = 'Back'" aria-label="Backdrop" />
     </div>
     <text>{{ status }}</text>
   </window>
 </template>
 <style scoped>
+.flexLayout { display: flex; }
 .page {
   --gap: 1rem;
   --accent: var(--primary);
@@ -28,7 +29,7 @@ function front() { raised.value = !raised.value; status.value = "Front" }
   gap: 1rem;
   background: whitesmoke;
 }
-.meter { --primary: red; width: calc(100% - 2 * var(--gap)); height: 2rem; background: var(--accent); }
+.meter { display: flex; --primary: red; width: calc(100% - 2 * var(--gap)); height: 2rem; background: var(--accent); }
 .row { display: flex; gap: 1rem; height: 2rem; }
 .item { flex: 1; background: var(--missing, var(--accent)); }
 .bar { width: calc(50vw - 2rem); height: 10vh; background: teal; }

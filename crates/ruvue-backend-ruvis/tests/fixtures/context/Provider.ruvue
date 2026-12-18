@@ -12,4 +12,8 @@ provide('choice', { selected, select, props, register, unregister })
 if (inject('choice') !== parentChoice) throw Error('A provider should not shadow its own parent')
 onUnmounted(() => cleanup('[' + props.name + ']'))
 </script>
-<template><div><text :text="members"/><slot/></div></template>
+<template><div class="flexLayout"><text :text="members"/><slot/></div></template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

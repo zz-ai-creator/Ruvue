@@ -11,5 +11,5 @@ function add() { count.value++ }
 </template>
 <style scoped>
 .root { flex-direction: column; }
-.other { height: 32px; }
+.other { display: flex; height: 32px; }
 </style>

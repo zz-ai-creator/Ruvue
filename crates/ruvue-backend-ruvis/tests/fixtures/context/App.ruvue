@@ -26,9 +26,13 @@ provide('empty', undefined)
     <Provider v-for="row in rows" :key="row.id" :name="row.title">
       <Consumer/>
     </Provider>
-    <div @click="toggle"><text>Toggle</text></div>
-    <div @click="reverse"><text>Reverse</text></div>
+    <div class="flexLayout" @click="toggle"><text>Toggle</text></div>
+    <div class="flexLayout" @click="reverse"><text>Reverse</text></div>
     <text>Value {{ model }}</text>
     <text :text="summary"/>
   </window>
 </template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

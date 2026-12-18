@@ -9,8 +9,12 @@ function choose() { picked.value = true }
 <template>
   <window width="240px" height="180px">
     <label for="read"><text>Allow access</text></label>
-    <div id="read" role="checkbox" aria-label="Read" :aria-checked="enabled" @click="toggle"><text>Read</text></div>
-    <div role="radio" aria-label="Daily" :aria-checked="picked" @click="choose"><text>Daily</text></div>
+    <div class="flexLayout" id="read" role="checkbox" aria-label="Read" :aria-checked="enabled" @click="toggle"><text>Read</text></div>
+    <div class="flexLayout" role="radio" aria-label="Daily" :aria-checked="picked" @click="choose"><text>Daily</text></div>
     <Toggle v-model="notify"/>
   </window>
 </template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

@@ -1,0 +1,168 @@
+//! Normalize HTML phrasing content into a single shaped leaf per paragraph.
+use super::*;
+
+const HEADINGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];
+
+fn anonymous(at: usize, conditional: bool, children: Vec<UiNode>) -> UiNode {
+    UiNode {
+        source_tag: String::new(),
+        tag: "text".into(),
+        inline_children: children,
+        flow: Flow::Always,
+        byte: at,
+        attributes: vec![],
+        conditional,
+        root: false,
+        content: None,
+        raw_text: None,
+        origin: None,
+        children: vec![],
+    }
+}
+fn phrasing(c: &UiNode) -> bool {
+    c.content.is_some() || matches!(c.tag.as_str(), "span" | "br")
+}
+
+pub(super) fn prepare(
+    n: &mut UiNode,
+    link: &mut Link,
+    binding: &impl Fn(&str, usize) -> Result<String, Diagnostic>,
+    error: &impl Fn(usize, String) -> Diagnostic,
+) -> Result<(), Diagnostic> {
+    let tag = n.tag.as_str();
+    if tag == "hr" {
+        if !n.children.is_empty() {
+            return Err(error(n.byte, "hr must be empty".into()));
+        }
+        n.tag = "div".into();
+        return Ok(());
+    }
+    let paragraph = tag == "p" || HEADINGS.contains(&tag);
+    let anchor = tag == "a";
+    if anchor {
+        let mut targets = n.attributes.iter().filter(|a| a.name == "href");
+        let href = targets
+            .next()
+            .filter(|a| a.role == Role::Literal && targets.next().is_none())
+            .filter(|a| !a.value.trim().is_empty())
+            .ok_or_else(|| error(n.byte, "An anchor requires a literal href".into()))?;
+        link.href = Some(href.value.clone());
+        n.attributes.retain(|a| a.name != "href");
+    }
+    if paragraph
+        || anchor
+        || matches!(tag, "div" | "button" | "label")
+            && n.children
+                .iter()
+                .any(|c| matches!(c.tag.as_str(), "span" | "br"))
+    {
+        if let Some(c) = n.children.iter().find(|c| !phrasing(c)) {
+            return Err(error(c.byte, "Mixed inline content requires text, span or br. Put other controls in a separate block.".into()));
+        }
+        let children = std::mem::take(&mut n.children);
+        if !children.is_empty() {
+            n.children.push(anonymous(n.byte, n.conditional, children));
+        }
+        if paragraph || anchor {
+            n.tag = "div".into();
+        }
+    } else if tag == "span" {
+        n.inline_children = std::mem::take(&mut n.children);
+        n.tag = "text".into();
+    } else if tag == "br" {
+        if !n.children.is_empty() {
+            return Err(error(n.byte, "br must be empty".into()));
+        }
+        let mut br = anonymous(n.byte, n.conditional, vec![]);
+        br.tag = "br".into();
+        n.inline_children.push(br);
+        n.tag = "text".into();
+    }
+    if !n.inline_children.is_empty() || n.source_tag == "span" {
+        for c in n.inline_children.iter().flat_map(UiNode::descendants) {
+            if !phrasing(c)
+                || c.attributes
+                    .iter()
+                    .any(|a| c.tag != "span" || a.name != "class" || a.role != Role::Literal)
+            {
+                return Err(error(
+                    c.byte,
+                    "Inline runs support text, br and nested spans with static classes".into(),
+                ));
+            }
+            match &c.content {
+                Some(Content::Literal(v)) => link.runs.push((0, v.clone())),
+                Some(Content::Interpolation(v)) => link.runs.push((1, binding(v, c.byte)?)),
+                None if c.tag == "br" => {
+                    if !c.children.is_empty() {
+                        return Err(error(c.byte, "br must be empty".into()));
+                    }
+                    link.runs.push((2, String::new()));
+                }
+                _ => {}
+            }
+        }
+        // The runtime joins interpolation values before measuring the text.
+        n.attributes.push(ruvue_compiler::Attribute {
+            name: "text".into(),
+            spelling: "text".into(),
+            role: Role::Literal,
+            value: String::new(),
+            byte: n.byte,
+        });
+    }
+    Ok(())
+}
+
+pub(super) fn semantics(n: &UiNode, link: &mut Link) -> Result<bool, String> {
+    let role = match n.source_tag.as_str() {
+        "hr" => "separator",
+        "a" => "link",
+        tag if HEADINGS.contains(&tag) => tag,
+        _ => return Ok(false),
+    };
+    if link.role.is_some() || (role != "link" && link.click.is_some()) {
+        return Err(format!("Unexpected role or activation on {}", n.source_tag));
+    }
+    link.role = Some(role.into());
+    Ok(true)
+}
+
+pub(super) fn emit_runs(out: &mut String, node: &StaticNode, link: &Link) {
+    write!(
+        out,
+        "runs:&{:?},href:{:?},run_styles:&[",
+        link.runs, link.href
+    )
+    .unwrap();
+    if !link.runs.is_empty() {
+        for style in &node.live_styles {
+            write!(out, "&{:?},", style.runs).unwrap();
+        }
+    }
+    out.push_str("],");
+}
+
+pub(super) fn install(out: &mut String, links: &[Link], shared: bool) {
+    if shared
+        || links
+            .iter()
+            .any(|l| l.href.is_some() || l.role.as_deref().is_some_and(|r| HEADINGS.contains(&r)))
+    {
+        *out = out.replace(
+            "// @document_roles",
+            r#"
+                            Some("h1") => Role::Heading(1),
+                            Some("h2") => Role::Heading(2),
+                            Some("h3") => Role::Heading(3),
+                            Some("h4") => Role::Heading(4),
+                            Some("h5") => Role::Heading(5),
+                            Some("h6") => Role::Heading(6),
+                            Some("link") => Role::Link,
+        "#,
+        );
+    }
+    if shared || links.iter().any(|l| !l.runs.is_empty()) {
+        *out = out.replace("// @set_text_runs", include_str!("inline.inc"));
+    }
+}

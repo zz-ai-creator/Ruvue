@@ -1,0 +1,33 @@
+<template>
+  <window class="page" width="320px" height="180px">
+    <div id="outer" class="outer">
+      <div id="first" class="first" />
+      <div id="stack" class="stack">
+        <div id="second" class="second" />
+        <div id="third" class="third" />
+      </div>
+      <div id="row" class="row">
+        <div id="start" class="start" />
+        <div id="end" class="end" />
+      </div>
+      <div id="grid" class="grid">
+        <div id="left" class="left" />
+        <div id="right" class="right" />
+      </div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.page { display: block; padding: 10px; background: #ffffff; }
+.outer { padding: 8px; background: #142e46; }
+.first { height: 24px; background: #91b7d2; }
+.stack { background: #f7c266; padding: 6px; }
+.second { width: 50%; height: 16px; background: #994e36; }
+.third { height: 20px; background: #cc7859; }
+.row { display: flex; height: 32px; gap: 8px; background: #234668; }
+.start { width: 64px; background: #87c89e; }
+.end { flex: 1; background: #1c735d; }
+.grid { display: grid; grid-template-columns: 1fr 2fr; column-gap: 8px; height: 28px; background: #684579; }
+.left { background: #ac90c3; }
+.right { background: #80649a; }
+</style>

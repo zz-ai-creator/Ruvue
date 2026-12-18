@@ -30,9 +30,9 @@ function done() { sub.value = false; open.value = false }
   </window>
 </template>
 <style scoped>
-.row { flex-direction: row; align-items: flex-start; padding: 16px; gap: 16px; }
-.menu { flex-direction: column; }
-.item { width: 120px; height: 32px; background: #eeeeee; }
+.row { display: flex; flex-direction: row; align-items: flex-start; padding: 16px; gap: 16px; }
+.menu { display: flex; flex-direction: column; }
+.item { display: flex; width: 120px; height: 32px; background: #eeeeee; }
 .item:focus-visible { background: #224466; }
 .menu .item { width: 100%; }
 </style>

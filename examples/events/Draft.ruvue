@@ -16,8 +16,8 @@ function add() { copies.value++ }
   </div>
 </template>
 <style scoped>
-.draft { flex-direction: column; gap: 10px; }
-.buttons { gap: 10px; }
+.draft { display: flex; flex-direction: column; gap: 10px; }
+.buttons { display: flex; gap: 10px; }
 .field { height: 40px; background: #edf1f8; }
-.button { background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.button { display: flex; background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
 </style>

@@ -1,0 +1,15 @@
+<script setup>
+const count = ref(0)
+function activate() { count.value++ }
+</script>
+<template>
+  <window class="page" width="238px" height="106px">
+    <a id="jump" class="link" href="#target" @click="activate">Open details</a>
+    <div id="target" class="value">{{ count }}</div>
+  </window>
+</template>
+<style scoped>
+.page { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
+.link { display: block; color: #174488; text-decoration: underline; }
+.value { height: 20px; }
+</style>

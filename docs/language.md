@@ -1,6 +1,6 @@
 # Ruvue language and components
 
-English · [简体中文](language.zh-CN.md)
+English · [简体中文](language.zh-CN.md) · [Element semantics](m15.md)
 
 Use a relative default import for each .ruvue or .vue component. Templates and CSS Lite compile ahead of time. QuickJS or V8 runs the script. This example defines an editor for a parent to import.
 

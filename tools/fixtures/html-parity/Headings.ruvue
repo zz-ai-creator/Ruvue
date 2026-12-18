@@ -1,0 +1,20 @@
+<template>
+  <window class="page" width="270px" height="270px">
+    <h1 id="title1" class="heading level1">Heading 1</h1>
+    <h2 id="title2" class="heading level2">Heading 2</h2>
+    <h3 id="title3" class="heading level3">Heading 3</h3>
+    <h4 id="title4" class="heading level4">Heading 4</h4>
+    <h5 id="title5" class="heading level5">Heading 5</h5>
+    <h6 id="title6" class="heading level6">Heading 6</h6>
+  </window>
+</template>
+<style scoped>
+.page { display: block; padding: 12px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
+.heading { margin: 0; font-weight: 700; }
+.level1 { font-size: 32px; line-height: 40px; }
+.level2 { font-size: 26px; line-height: 34px; }
+.level3 { font-size: 22px; line-height: 30px; }
+.level4 { font-size: 18px; line-height: 26px; }
+.level5 { font-size: 16px; line-height: 24px; }
+.level6 { font-size: 14px; line-height: 22px; }
+</style>
