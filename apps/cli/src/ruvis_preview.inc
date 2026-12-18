@@ -10,6 +10,21 @@ struct Bridge {
 // Nested phase times are inclusive. Worker times can overlap the UI thread.
 #[derive(Default)]
 struct Trace {
+    lifecycle: [u64;2],
+    compute_time: std::time::Duration,
+    flow_time: std::time::Duration,
+    scroll_time: std::time::Duration,
+    collect_time: std::time::Duration,
+    popup_time: std::time::Duration,
+    reconcile_time: std::time::Duration,
+    layout_passes: usize,
+    collected: usize,
+    culled_roots: usize,
+    metric_hits: usize,
+    metric_misses: usize,
+    metric_bypasses: usize,
+    metric_evictions: usize,
+    shape_calls: usize,
     bridge: std::time::Duration,
     sync: std::time::Duration,
     render: std::time::Duration,
@@ -111,7 +126,7 @@ impl Preview {
     }
     fn reset_trace(&mut self) {
         if self.trace.is_some() {
-            self.trace = Some(Trace::default());
+            self.trace = Some(Trace { lifecycle: self.scene.lifecycle_counts(), ..Trace::default() });
             self.live.profile = Some(SyncProfile::default());
             #[cfg(feature = "script")]
             self.bridge.session.worker.take_profile();
@@ -121,6 +136,7 @@ impl Preview {
         let t = self.trace.as_ref().unwrap();
         let l = self.live.profile.as_ref().unwrap();
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.;
+        let [mounts, retired] = self.scene.lifecycle_counts();
         let mut data = json!({
             "bridgeMs":ms(t.bridge),"syncMs":ms(t.sync),"renderMs":ms(t.render),
             "planMs":ms(l.planning),"styleMs":ms(l.style),"planned":l.planned,"plannedRows":l.planned_rows,"partialSyncs":l.partial,"fullReasons":l.fallback,"styled":l.styled,"editorCorrections":l.corrections,
@@ -128,6 +144,26 @@ impl Preview {
             "textPaintMs":ms(t.text_paint),"measurements":t.measurements,"rasterized":t.rasterized,
             "painted":t.painted,"regions":t.regions,"flushes":t.flushes,"syncs":t.syncs
         });
+        let work = json!({
+            "mounted":mounts.wrapping_sub(t.lifecycle[0]),
+            "disposed":retired.wrapping_sub(t.lifecycle[1]),
+            "moved":l.moved,"reorderedParents":l.reordered_parents,
+            "computeMs":ms(t.compute_time),
+            "flowMs":ms(t.flow_time),
+            "scrollMs":ms(t.scroll_time),
+            "collectMs":ms(t.collect_time),
+            "popupMs":ms(t.popup_time),
+            "reconcileMs":ms(t.reconcile_time),
+            "layoutPasses":t.layout_passes,
+            "collected":t.collected,
+            "culledRoots":t.culled_roots,
+            "metricHits":t.metric_hits,
+            "metricMisses":t.metric_misses,
+            "metricBypasses":t.metric_bypasses,
+            "metricEvictions":t.metric_evictions,
+            "shapeCalls":t.shape_calls,
+        });
+        if let (Json::Object(dst), Json::Object(src))=(&mut data,work) {dst.extend(src);}
         #[cfg(feature = "script")]
         {
             let w = self.bridge.session.worker.take_profile();
@@ -205,6 +241,20 @@ impl Preview {
         if let (Some(t), Some(start)) = (&mut self.trace, start) {
             t.render += start.elapsed();
             t.layout += stats.layout_time;
+            t.compute_time += stats.compute_time;
+            t.flow_time += stats.flow_time;
+            t.scroll_time += stats.scroll_time;
+            t.collect_time += stats.collect_time;
+            t.popup_time += stats.popup_time;
+            t.reconcile_time += stats.reconcile_time;
+            t.layout_passes += stats.layout_passes;
+            t.collected += stats.collected;
+            t.culled_roots += stats.culled_roots;
+            t.metric_hits += stats.metric_hits;
+            t.metric_misses += stats.metric_misses;
+            t.metric_bypasses += stats.metric_bypasses;
+            t.metric_evictions += stats.metric_evictions;
+            t.shape_calls += stats.shape_calls;
             t.paint += stats.paint_time;
             t.text_layout += stats.text_layout_time;
             t.text_paint += stats.text_paint_time;

@@ -52,6 +52,86 @@ fn invoke(dir: &Path, args: &[&str], success: bool) -> Value {
     value
 }
 
+fn measure_native(dir: &Path, steps: Value) -> Vec<Value> {
+    use std::{io::Write, process::Stdio};
+    fs::write(dir.join("initial.json"), r#"[{"advanceMs":1}]"#).unwrap();
+    let host = invoke(dir, &["test", "App.rv", "--scenario", "initial.json"], true);
+    assert_eq!(host["requiresVm"], false);
+    assert_eq!(host["behavior"], "rust");
+    let mut view = invoke(dir, &["emit", "App.rv"], true)["view"].take();
+    view["mode"] = "inspect".into();
+    let mut process = Command::new(host["executable"].as_str().unwrap())
+        .arg(r#"{"command":"measure","theme":"light","scale":1,"verifyFrames":true}"#)
+        .env("RUVUE_TRACE", "1")
+        .env("RUVUE_VIEW_WATCH", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(process.stdin.take().unwrap(), "{view}\n{steps}").unwrap();
+    let result = process.wait_with_output().unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let lines: Vec<Value> = serde_json::Deserializer::from_slice(&result.stdout)
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(lines[2]["done"], true);
+    let rows = lines[1].as_array().unwrap();
+    assert_eq!(rows.len(), steps.as_array().unwrap().len());
+    rows.clone()
+}
+
+#[test]
+#[ignore = "Builds and measures a native list host"]
+fn native_list_trace_partitions_work() {
+    let dir = Fixture::new();
+    let source = root().join("examples/rust-tasks");
+    fs::copy(source.join("Entry.rv"), dir.0.join("Entry.rv")).unwrap();
+    let numbered=fs::read_to_string(source.join("App.rv")).unwrap().replace("tasks: vec![]",r#"tasks: (1..=1000).map(|id| Task {id,title:format!("Row{id:04}"),done:false}).collect()"#).replace("serial: 0,","serial: 1000,");
+    for (template, first) in [
+        (&numbered, "1. Row1000"),
+        (&numbered.replace("{{ index + 1 }}. ", ""), "Row1000"),
+    ] {
+        fs::write(dir.0.join("App.rv"), template).unwrap();
+        let rows = measure_native(
+            &dir.0,
+            serde_json::json!([{"click":"Reverse"},{"assertVisible":first},{"click":"Finish Row1000"},{"assertVisible":"Undo Row1000"}]),
+        );
+        let t = &rows[0]["trace"];
+        for k in [
+            "mounted",
+            "disposed",
+            "moved",
+            "reorderedParents",
+            "layoutPasses",
+            "collected",
+            "culledRoots",
+            "metricHits",
+            "metricMisses",
+            "metricBypasses",
+            "metricEvictions",
+            "shapeCalls",
+            "computeMs",
+            "flowMs",
+            "scrollMs",
+            "collectMs",
+            "popupMs",
+            "reconcileMs",
+        ] {
+            assert!(t[k].is_number(), "missing {k}");
+        }
+        assert!(t["layoutPasses"].as_u64().unwrap() > 0);
+        assert!(t["collected"].as_u64().unwrap() > 6000);
+        assert_eq!(t["moved"], 1000);
+        assert_eq!(rows[2]["trace"]["moved"], 0);
+    }
+}
+
 #[test]
 fn same_rust_changes_only_the_view_document() {
     let dir = Fixture::new();

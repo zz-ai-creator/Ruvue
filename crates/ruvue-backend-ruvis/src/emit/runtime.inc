@@ -490,6 +490,8 @@ fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) 
 }
 #[derive(Default)]
 struct SyncProfile {
+    moved: usize,
+    reordered_parents: usize,
     partial: usize,
     planned_rows: usize,
     fallback: BTreeMap<&'static str,usize>,
@@ -1107,6 +1109,24 @@ impl Live {
             .enumerate()
             .map(|(i, k)| (k.clone(), i))
             .collect();
+        // Count changes of ordinal among surviving siblings. A prepend alone
+        // does not move every retained row, and a new generation is not a move.
+        if let Some(profile) = &mut self.profile {
+            let mut groups = BTreeMap::new();
+            for d in desired {
+                if let Some(old) = self.mounted.get(&d.key)
+                    && old.parent == d.parent && old.generation == d.generation
+                    && let Some(&index) = positions.get(&d.key)
+                {
+                    groups.entry(&d.parent).or_insert_with(Vec::new).push(index);
+                }
+            }
+            for order in groups.values().filter(|v|!v.is_sorted()) {
+                let mut previous = order.clone();
+                previous.sort_unstable();
+                profile.moved += order.iter().zip(previous).filter(|(a,b)|**a!=*b).count();
+            }
+        }
         let mut cursor = BTreeMap::new();
         let mut keep = BTreeSet::new();
         for d in desired {

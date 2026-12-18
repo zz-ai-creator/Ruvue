@@ -1,5 +1,6 @@
 """Record Rust-only editor and list traces. --baseline expects the original editor bugs."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -73,20 +74,21 @@ def host(cli, app):
     return manifest["executable"], payload, env
 
 
-def probe(cli, app):
+def probe(cli, app, timeout=120):
     executable, payload, env = host(cli, app)
 
     def collect(steps, *, full=False, verify=False, theme="light", scale=1):
         opts = json.dumps(dict(command="measure", theme=theme, scale=scale, verifyFrames=verify))
         proc = subprocess.run([executable, opts],
                               env=dict(env, RUVUE_NATIVE_FULL=str(int(full))), capture_output=True,
-                              input=payload + b"\n" + json.dumps(steps).encode() + b"\n", timeout=120)
+                              input=payload + b"\n" + json.dumps(steps).encode() + b"\n", timeout=timeout)
         if proc.returncode:
             raise RuntimeError((proc.stderr[-800:], proc.stdout[-800:]))
         _, rows, result = map(json.loads, proc.stdout.splitlines())
         assert result["done"] and len(rows) == len(steps)
         return rows
 
+    collect.digest = hashlib.sha256(Path(executable).read_bytes()).hexdigest()
     return collect
 
 
@@ -183,6 +185,156 @@ def summarize(n, kind, full, group):
                 median={k: statistics.median(r[k] for r in group) for k in group[0]},
                 p95={k: sorted(r[k] for r in group)[(95*len(group)-1)//100]
                      for k in ["stepMs", "planMs", "workerMs"]})
+
+
+def scaling_view(folder, n, numbered, permutations):
+    """Keep the measured component and substitute only the setup and test actions."""
+    shutil.copytree(ROOT / "examples/rust-tasks", folder)
+    source = (folder / "App.rv").read_text(encoding="utf8")
+    # The one-row control is disabled in the example. Exercise its no-op
+    # permutation only in this synthetic benchmark.
+    if n == 1:
+        source = source.replace(':disabled="2 > tasks.length"', '')
+    if not numbered:
+        source = source.replace("{{ index + 1 }}. ", "")
+    buttons = [f'<button @click="seed({n})">Seed</button>']
+    for title in ("Head", "Tail", "Middle", "Swap", "Rotate", "Mix", "Restore"):
+        buttons.append(f'<button @click="{title.lower()}">{title}</button>')
+    # Each size shares one compiled script and uses a different view document.
+    cases = "\n".join(f"{size} => &{order}," for size, order in permutations.items())
+    actions = r"""
+    fn seed(&mut self, n: i32) {
+        self.serial = n;
+        self.tasks = (1..=n).map(|id|Task{id,title:format!("Row{id:04}"),done:false}).collect();
+    }
+    fn head(&mut self) { self.insert_at(0); }
+    fn tail(&mut self) { self.insert_at(self.tasks.len() as i32); }
+    fn insert_at(&mut self, at: i32) {
+        self.serial += 1;
+        self.tasks.insert(at as usize, Task{id:self.serial,title:"Extra".into(),done:false});
+    }
+    fn middle(&mut self) { self.tasks.remove(self.tasks.len()/2); }
+    fn restore(&mut self) {
+        if self.tasks.first().is_some_and(|t|t.title=="Extra") {self.tasks.remove(0);return;}
+        if self.tasks.last().is_some_and(|t|t.title=="Extra") {self.tasks.pop();return;}
+        let at=(self.tasks.len()+1)/2;
+        let id=at as i32+1;
+        self.tasks.insert(at,Task{id,title:format!("Row{id:04}"),done:false});
+    }
+    fn swap(&mut self) { if self.tasks.len()>1 {self.tasks.swap(0,1);} }
+    fn rotate(&mut self) {self.tasks.rotate_left(1);}
+    fn mix(&mut self) {
+        let order:&[usize]=match self.tasks.len() {
+            ORDERS
+            _=>unreachable!()
+        };
+        let mut rows: Vec<_>=std::mem::take(&mut self.tasks).into_iter().map(Some).collect();
+        self.tasks=order.iter().map(|&i|rows[i].take().unwrap()).collect();
+    }
+""".replace("ORDERS", cases)
+    source = source.replace("    fn add(", actions + "    fn add(")
+    source = source.replace('<Entry ', '<div class="strip">' + "".join(buttons) + '</div><Entry ')
+    source = source.replace('<style scoped>', '<style scoped>\n.strip {display:flex;gap:1px;}')
+    source = source.replace('button { padding: 7px 10px;', 'button { padding: 7px 3px;')
+    assert "ORDERS" not in source and "fn mix(" in source
+    app = folder / "App.rv"
+    app.write_text(source, encoding="utf8")
+    (folder / "test.json").write_text('[{"assertVisible":"Seed"}]')
+    return app
+
+
+def scaling_steps(n, permutation, verify):
+    steps, names = [], []
+
+    def add(kind, op, value):
+        steps.append({op: value})
+        names.append(kind)
+
+    add("setup", "click", "Seed")
+    if verify:
+        add("check", "assertVisible", f"Tasks ({n})")
+    for i in range(2 if verify else 10):
+        add("toggle", "click", ("Undo" if i % 2 else "Finish") + " Row0001")
+    add("setup", "click", "Tasks")
+    for _ in range(1 if verify else 10):
+        for c in "ABCDE":
+            add("showDraft" if c == "A" else "typing", "type", c)
+        for i in range(5):
+            add("hideDraft" if i == 4 else "typing", "key", "Backspace")
+    for label, restore in [("Head", "Restore"), ("Tail", "Restore"), ("Middle", "Restore")]:
+        for _ in range(1 if verify else 10):
+            add(label, "click", label)
+            if verify:
+                add("check", "assertVisible", f"Tasks ({n + (-1 if label == 'Middle' else 1)})")
+            # The appended row can be outside the visible area.
+            add("restore" + label, "click", restore)
+    order = list(range(n))
+    for op in ("Swap", "Rotate", "Reverse", "Mix"):
+        for _ in range(1 if verify else 10):
+            old = order[:]
+            if op == "Swap":
+                order[:2] = reversed(order[:2])
+            elif op == "Rotate":
+                order = order[1:] + order[:1]
+            elif op == "Reverse":
+                order.reverse()
+            else:
+                order = [order[i] for i in permutation]
+            add(op if old != order else "noop" + op, "click", op)
+            if verify:
+                add("check", "assertVisible", f"First Row{order[0]+1:04}")
+    return steps, names
+
+
+def scaling(cli, repeat, sizes, output):
+    import random
+    from collections import defaultdict
+    output.mkdir(exist_ok=True, parents=True)
+    orders = {}
+    for n in (1, 10, 50, 100, 1000):
+        orders[n] = list(range(n))
+        random.Random(22).shuffle(orders[n])
+    summary = []
+    for n in sizes:
+        for numbered in (True, False):
+            tag = f"{n}-{'index' if numbered else 'plain'}"
+            with tempfile.TemporaryDirectory(dir=ROOT / "target") as tmp:
+                app = scaling_view(Path(tmp)/"tasks", n, numbered, orders)
+                collect = probe(cli, app, timeout=600)
+                checks, _ = scaling_steps(n, orders[n], True)
+                ref, actual = (collect(checks, full=mode, verify=True) for mode in (True, False))
+                for i, (a,b) in enumerate(zip(ref, actual, strict=True)):
+                    for field in ("elements", "events", "frame"):
+                        if a[field] != b[field]:
+                            for mode in (True, False):
+                                shot = (output / f"{tag}-{i}-{mode}.png").resolve()
+                                collect(checks[:i+1]+[{"screenshot":str(shot)}], full=mode)
+                            raise AssertionError((tag, i, field, checks[i]))
+                steps, labels = scaling_steps(n, orders[n], False)
+                record = dict(host=collect.digest, permutation=orders[n], checks=checks,
+                              verified=[{k:row[k] for k in ("elements","events","frame")}
+                                        for row in actual], steps=steps, operations=labels)
+                (output/f"{tag}.json").write_text(json.dumps(record),encoding="utf8")
+                samples = defaultdict(list)
+                for turn in range(repeat):
+                    rows = collect(steps)
+                    (output/f"{tag}-{turn}.json").write_text(json.dumps(rows), encoding="utf8")
+                    for label, row in zip(labels, rows, strict=True):
+                        t = row["trace"]
+                        data = {k:v for k,v in t.items() if isinstance(v,(int,float))}
+                        data["stepMs"] = row["ms"]
+                        data["patchBytes"] = t["worker"]["patchBytes"]
+                        samples[label].append(data)
+                table = []
+                for label, data in samples.items():
+                    stats = dict(operation=label, count=len(data))
+                    for k in data[0]:
+                        vs = sorted(s[k] for s in data)
+                        stats[k] = [statistics.median(vs),vs[(95*len(vs)-1)//100]]
+                    table.append(stats)
+                summary.append(dict(tasks=n,numbered=numbered,checks=len(checks),
+                                    host=collect.digest,measurements=table))
+    return summary
 
 
 def stress(cli, repeat):
@@ -296,10 +448,20 @@ if __name__ == "__main__":
                         help="Sample repeated unmounts and task cancellation (requires psutil)")
     parser.add_argument("--compare", action="store_true",
                         help="Compare full and incremental frames and measure both paths")
+    parser.add_argument("--scaling", action="store_true", help="Profile list edits and permutations")
+    parser.add_argument("--sizes", type=int, choices=[1,10,50,100,1000], nargs="+",
+                        default=[1,10,50,100,1000])
+    parser.add_argument("--output",type=Path, default=ROOT/"target/m22/scaling")
     options = parser.parse_args()
     if options.repeat < 1 or options.compare and options.baseline:
         parser.error("Use a positive repeat count and a current host for --compare")
     binary = options.cli.resolve()
+    (ROOT / "target").mkdir(exist_ok=True)
+    if options.scaling:
+        if options.baseline or options.compare or options.stress or options.lifetime:
+            parser.error("--scaling is a separate run")
+        print(json.dumps(scaling(binary, options.repeat, options.sizes, options.output), indent=2))
+        raise SystemExit(0)
     if options.lifetime:
         if options.baseline or options.compare or options.stress:
             parser.error("--lifetime is a separate run")
