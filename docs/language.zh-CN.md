@@ -186,6 +186,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 CSS Lite 支持渲染元素上的 `:first-child`、`:last-child`、`:first-of-type`、`:last-of-type` 和固定第二位 `:nth-child(2)`。插槽投影、条件渲染和带键列表展开后，按同一父元素下的顺序计数。类型取渲染后的源标签名，与组件名和类名无关。`v-show` 隐藏的节点仍占位，`v-if` 移除的节点不占位。行内文字片段不单独计数。
 
+子组合器 `>` 仅匹配直接父子关系。例如 `.box > :deep(.edge:nth-child(2))` 匹配带 `edge` 类的第二个直接子元素，包括插槽投影后的组件根。增加中间包裹层会阻止匹配。单用空格可匹配任意深度的后代。
+
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
 
 

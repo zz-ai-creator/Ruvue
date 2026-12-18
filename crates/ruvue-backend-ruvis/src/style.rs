@@ -490,6 +490,9 @@ impl Style {
         viewport: f32,
     ) -> Result<Self, Error> {
         let mut style = Self::inherited(parent);
+        // A child edge can still match against parent.paths below. Do not
+        // forward it to grandchildren unless this node starts a new match.
+        style.paths.retain(|path| !path.ends_with('>'));
         style.element_defaults(node);
         // Text ink may extend past the glyph advance inside a visible line box.
         if node.tag == "text"
@@ -1817,6 +1820,7 @@ pub fn matches_atom<'a>(node: &UiNode, atom: &'a str, has: impl FnOnce(&'a str) 
     }
 }
 pub fn selector(s: &str) -> (&str, usize) {
+    let s = s.strip_suffix('>').unwrap_or(s);
     let s = s.strip_suffix("::placeholder").unwrap_or(s);
     let (name, pseudo) = s.split_once(':').unwrap_or((s, ""));
     (

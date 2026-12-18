@@ -152,7 +152,11 @@ impl Sheet {
                 if p.is_exhausted() {
                     break;
                 }
-                p.expect_whitespace()?;
+                if self.allow_media && p.try_parse(|p| p.expect_delim('>')).is_ok() {
+                    class.push('>');
+                } else {
+                    p.expect_whitespace()?;
+                }
                 class.push(' ');
                 continue;
             }
@@ -160,7 +164,7 @@ impl Sheet {
                 class.push('@');
             }
             let ident = p.expect_ident_cloned()?;
-            if ident.contains([' ', ':']) {
+            if ident.contains([' ', ':', '>']) {
                 return Err(ParseError::unexpected_token());
             }
             class.push_str(&ident);
@@ -176,7 +180,11 @@ impl Sheet {
                 .is_ok()
             {
                 class.push('.');
-                class.push_str(&p.expect_ident_cloned()?);
+                let atom = p.expect_ident_cloned()?;
+                if atom.contains('>') {
+                    return Err(ParseError::unexpected_token());
+                }
+                class.push_str(&atom);
             }
             if let Ok(state) = p.try_parse(|p| {
                 p.expect_colon()?;
@@ -238,7 +246,11 @@ impl Sheet {
             if p.is_exhausted() {
                 break;
             }
-            if p.try_parse(|p| p.expect_whitespace().map(|_| ())).is_err() {
+            // Keep a direct-child edge on the preceding compound. Whitespace
+            // alone denotes a descendant and keeps the existing IR spelling.
+            if self.allow_media && p.try_parse(|p| p.expect_delim('>')).is_ok() {
+                class.push('>');
+            } else if p.try_parse(|p| p.expect_whitespace().map(|_| ())).is_err() {
                 // An attached :deep() still introduces a strict descendant.
                 let state = p.state();
                 p.expect_colon()?;
@@ -611,7 +623,15 @@ mod tests {
 
     #[test]
     fn invalid_selector_list_branches_reject_the_entire_rule() {
-        for list in [", .a", ".a,", ".a, , .b", ".a, .b > .c", ".a, .b:unknown"] {
+        for list in [
+            ", .a",
+            ".a,",
+            ".a, , .b",
+            ".a, .b > > .c",
+            ".a, .b >",
+            ".a, .b + .c",
+            ".a, .b:unknown",
+        ] {
             assert!(
                 parse(&format!("{list} {{ color: red }}"), 0).is_err(),
                 "{list}"
@@ -651,7 +671,16 @@ mod tests {
         assert_eq!(parse(css, 0).unwrap()[0].media, Some((false, 480)));
         assert!(parse(&css.replace("480px", "30em"), 0).is_err());
         assert!(parse(&format!("@media (min-width: 1px) {{ {css} }}"), 0).is_err());
-        assert!(parse(".card > .inner { color: red }", 0).is_err());
+        assert!(parse(".card + .inner { color: red }", 0).is_err());
+        for selector in [
+            ".card > .inner",
+            ".card>.inner",
+            ".card> .inner",
+            ".card >.inner",
+        ] {
+            let rules = parse(&format!("{selector} {{ color: red }}"), 0).unwrap();
+            assert_eq!(rules[0].class, "card> inner");
+        }
     }
 }
 

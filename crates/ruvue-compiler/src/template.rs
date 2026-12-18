@@ -408,7 +408,13 @@ fn pairs(
                     .iter()
                     .filter(|r| !r.default_rule)
                     .flat_map(|r| r.class.split_whitespace())
-                    .flat_map(|v| v.split(':').next().unwrap().split('.'))
+                    .flat_map(|v| {
+                        v.trim_end_matches('>')
+                            .split(':')
+                            .next()
+                            .unwrap()
+                            .split('.')
+                    })
                     .filter(|s| !s.starts_with(['!', '@']))
                     .collect::<BTreeSet<_>>();
                 for atom in names {

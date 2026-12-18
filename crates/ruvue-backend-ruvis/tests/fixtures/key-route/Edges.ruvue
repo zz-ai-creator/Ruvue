@@ -12,6 +12,9 @@ function toggle() { extra.value = !extra.value; rows.value = [...rows.value].rev
         <button class="edge" aria-label="Preview" @click="toggle">Preview</button>
         <button v-if="extra" aria-label="Tail">Tail</button>
       </EdgeBox>
+      <EdgeBox>
+        <div><button class="nested" aria-label="Nested">Nested</button></div>
+      </EdgeBox>
       <div>
         <div v-show="extra"/>
         <button v-for="row in rows" :key="row.id" class="row" :aria-label="row.title">{{ row.title }}</button>
@@ -20,6 +23,7 @@ function toggle() { extra.value = !extra.value; rows.value = [...rows.value].rev
   </window>
 </template>
 <style scoped>
+.nested { width: 42px; }
 .row { height: 24px; }
 .row:nth-child(2) { width: 75px; }
 .row:last-child { width: 60px; }

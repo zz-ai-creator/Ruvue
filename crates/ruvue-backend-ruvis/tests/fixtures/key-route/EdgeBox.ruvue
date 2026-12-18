@@ -3,4 +3,8 @@
 </template>
 <style scoped>
 .box { display: flex; flex-direction: column; padding: 12px; --inset: -12px; }
+.box > :deep(.edge:first-child) { width: 81px; }
+.box>:deep(.nested) { width: 99px; }
+.box :deep(.nested) { height: 23px; }
+.box > :deep(.edge:nth-child(2)) { width: 91px; }
 </style>

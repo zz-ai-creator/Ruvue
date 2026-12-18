@@ -186,6 +186,8 @@ Use noninteractive `div` elements with `role="navigation"`, `role="list"` and `r
 
 CSS Lite supports `:first-child`, `:last-child`, `:first-of-type`, `:last-of-type` and the fixed second position `:nth-child(2)` on rendered elements. Siblings are counted after slot projection, conditional rendering and keyed row expansion. Type means the rendered source tag, independent of the component name or class. Hidden `v-show` nodes count. Removed `v-if` nodes do not. Inline text runs have no separate sibling positions.
 
+The child combinator `>` matches only the immediate rendered parent. For example, `.box > :deep(.edge:nth-child(2))` selects the second child when it has class `edge`, including a projected component root. An intervening wrapper prevents the match. A space alone matches descendants at any depth.
+
 For a toggle button, bind `<button :aria-pressed="pinned" @click="toggle">Pin</button>` and update the boolean in the handler. The role remains `Button`. In `tree`, `inspect` and `assertSemantics`, `ariaPressed` is the persistent value or `null` for an ordinary button. The separate `pressed` field in inspection tracks the active input gesture.
 
 
