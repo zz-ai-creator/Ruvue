@@ -55,6 +55,7 @@ struct Bridge {
     slots: RefCell<Slots>,
     model: Model,
     observed_focus: Option<Handle>,
+    observed_hover: Vec<Handle>,
     mounted: bool,
     deadline: std::time::Instant,
 }
@@ -90,6 +91,7 @@ impl Bridge {
             slots,
             model: Model::default(),
             observed_focus: None,
+            observed_hover: vec![],
             mounted: false,
             deadline: std::time::Instant::now() + Duration::from_secs(2),
         })
@@ -334,6 +336,21 @@ impl Bridge {
             Ok(true)
         }
     }
+    // A new trigger can open before the previous hide timer expires. Publish
+    // native dismissal while the previous instance and its listener still exist.
+    fn replace_hint(&mut self, live: &Live, scene: &mut Scene) -> ScriptResult<bool> {
+        let Some(old) = scene.active_hint() else { return Ok(false) };
+        let Some(key) = live.popups.iter().find(|k| live.mounted[*k].handle == old) else {
+            return Ok(false);
+        };
+        let open = |t: &Template| t.hint && t.popup.is_some_and(|(id, ..)|
+            self.model.fields.get(id).is_some_and(|v| v == "true"));
+        if open(&live.specs[key.0]) && live.specs.iter().enumerate().any(|(i,t)| i != key.0 && open(t)) {
+            scene.dismiss_hint();
+            return self.edits(live, scene);
+        }
+        Ok(false)
+    }
     // Read committed values only. Preedit and selection stay in Ruvis.
     fn edits(&mut self, live: &Live, scene: &Scene) -> ScriptResult<bool> {
         let mut slots = self.slots.borrow_mut();
@@ -400,19 +417,37 @@ impl Bridge {
             slots.dirty.insert(i);
             self.model.fields.insert(field.into(), text.into());
         }
-        // Observe actual focus edges, including roving navigation without activation.
-        let focus = scene.focused().filter(|h| live.focus_listeners.contains_key(h));
-        if focus != self.observed_focus {
-            for (handle, entering) in [(self.observed_focus, false), (focus, true)] {
-                let Some(key) = handle.and_then(|h| live.focus_listeners.get(&h)) else { continue };
-                let spec = &live.specs[key.0];
-                let Some(event) = (if entering { spec.focus } else { spec.blur }) else { continue };
-                let args = live.mounted[key].generation.as_ref()
-                    .map(|v| vec![Value::String(key.1.clone()), Value::String(v.clone())])
-                    .unwrap_or_default();
-                closed.push((event,args));
+        // Compare paths, so crossing a child boundary does not leave the parent.
+        let mut hover=Vec::new();
+        if !live.focus_listeners.is_empty() && let Some(hit)=scene.hovered_node() {
+            let mut cursor=live.mounted.iter().find(|(_,n)|n.handle==hit).map(|(key,_)|key);
+            while let Some(key)=cursor {
+                let node=&live.mounted[key];
+                let spec=&live.specs[key.0];
+                if spec.pointer_enter.is_some() || spec.pointer_leave.is_some() {hover.push(node.handle);}
+                if spec.popup.is_some(){break;}
+                cursor=node.parent.as_ref();
             }
-            self.observed_focus = focus;
+        }
+        let focus=scene.focused().filter(|h|live.focus_listeners.contains_key(h));
+        let mut edge=|h:Handle,index:usize|{
+            let Some(key)=live.focus_listeners.get(&h) else{return};
+            let spec=&live.specs[key.0];
+            let Some(event)=[spec.focus,spec.blur,spec.pointer_enter,spec.pointer_leave][index] else{return};
+            let mut args=Vec::new();
+            if let Some(Some(version))=live.mounted[key].edge_versions.get(index) {
+                args.extend([Value::String(key.1.clone()),Value::String(version.clone())]);
+            }
+            if matches!(index,0|2){args.push(Value::Bool(scene.active_hint().is_some()));}
+            closed.push((event,args));
+        };
+        for h in &self.observed_hover {if !hover.contains(h){edge(*h,3);}}
+        for h in hover.iter().rev(){if !self.observed_hover.contains(h){edge(*h,2);}}
+        self.observed_hover=hover;
+        if focus!=self.observed_focus {
+            if let Some(h)=self.observed_focus {edge(h,1);}
+            if let Some(h)=focus {edge(h,0);}
+            self.observed_focus=focus;
         }
         if slots.dirty.is_empty() && closed.is_empty() {
             return Ok(false);

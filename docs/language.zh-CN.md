@@ -130,6 +130,12 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 
 
+### 悬停提示
+
+把 `<dialog popover="hint" v-model="shown" width="auto" height="auto" gap="4px">` 放在触发器之后。默认位置为上方居中，省略间距时为零。用非交互的 `<div role="tooltip">` 包裹提示文字。提示可检测悬停，保持焦点并允许点击穿透。Escape 或另一提示替换当前提示时，先将模型写回 false，再调用 `@close`。每个场景同时只显示一个提示。
+
+单根插槽支持转发 `@pointerenter`、`@pointerleave`、`@focus`、`@blur`、`aria-label` 和 `aria-describedby`。进入与聚焦处理器可接收布尔参数，表示事件发生时是否已有提示可见。延时使用 `ruvue/timers`。描述 ID 按顺序合并去重。若提示关闭时仍需描述，请引用通过 `v-show` 保持挂载的文字节点。CLI 测试可用 `{"assertHidden":{"label":"Copy link","role":"Tooltip"}}`，`assertVisible` 支持相同选择器。
+
 ### 锚定菜单
 
 弹层与触发器放在同一个容器内，紧跟触发器并设置 `popover="auto"`。宽高分别支持正像素值和按内容测量的 `auto`，尺寸受视口约束。高度还支持绑定正数。可选间距为非负像素值，默认 4px。原有 `width="100%"` 列表在未指定间距、位置、自动高度及自动聚焦时仍保留触发器焦点。

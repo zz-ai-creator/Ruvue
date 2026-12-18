@@ -23,10 +23,31 @@
     };
 
     globalThis.__rvInit = n => { count = n };
+    function storage(index) {
+        if (!Number.isInteger(index) || index < 0 || index >= count) throw Error("Invalid model index");
+        return slots[index] ??= { bound: false, loaded: false, written: false, value: undefined, original: undefined };
+    }
+    function write(slot, index, next) {
+        if (!slot.loaded) {
+            // A blind assignment needs no copy of the previous host value.
+            slot.loaded = true;
+            touched.push(index);
+        } else if (same(slot.value, next)) {
+            return;
+        }
+        slot.value = next;
+        if (!slot.written) {
+            dirty.push(index);
+            slot.written = true;
+        }
+    }
+    // A projection can publish a scalar before any script asks for its ref.
+    // Later readers share the same pending value and original-value tracking.
+    globalThis.__rvProject = (index, next) => write(storage(index), index, next);
     globalThis.__rvRef = index => {
-        if (index < 0 || index >= count || slots[index]) throw Error("Invalid model index");
-        const slot = { loaded: false, written: false, value: undefined, original: undefined };
-        slots[index] = slot;
+        const slot = storage(index);
+        if (slot.bound) throw Error("Invalid model index");
+        slot.bound = true;
         return Object.freeze({
             get value() {
                 if (!slot.loaded) {
@@ -40,18 +61,7 @@
                 return slot.value;
             },
             set value(next) {
-                if (!slot.loaded) {
-                    // A blind assignment needs no copy of the previous host value.
-                    slot.loaded = true;
-                    touched.push(index);
-                } else if (same(slot.value, next)) {
-                    return;
-                }
-                slot.value = next;
-                if (!slot.written) {
-                    dirty.push(index);
-                    slot.written = true;
-                }
+                write(slot, index, next);
             }
         });
     };

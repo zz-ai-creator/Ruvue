@@ -61,6 +61,12 @@ struct Link {
     close: Option<String>,
     focus: Option<String>,
     blur: Option<String>,
+    pointer_enter: Option<String>,
+    pointer_leave: Option<String>,
+    hint: bool,
+    slot_label: Option<(bool, String)>,
+    slot_description: Option<(bool, String)>,
+    edge_versions: [Option<String>; 4],
     editor_input: Option<String>,
     keys: Vec<KeyBinding>,
     role: Option<String>,
@@ -615,8 +621,26 @@ impl Pass<'_> {
             }
             let anchored = match n.attributes.iter().find(|a| a.name == "popover") {
                 Some(a) if a.role == Role::Literal && a.value == "auto" => true,
+                Some(a) if a.role == Role::Literal && a.value == "hint" => {
+                    if n.children.iter().flat_map(UiNode::descendants).any(|node| {
+                        matches!(
+                            node.tag.as_str(),
+                            "dialog" | "input" | "button" | "a" | "switch" | "textarea" | "select"
+                        ) || node.attributes.iter().any(|a| {
+                            matches!(a.name.as_str(), "click" | "tabindex" | "autofocus")
+                                || a.role == Role::Reference
+                        })
+                    }) {
+                        return Err(error(n.byte, "Hint content must be noninteractive".into()));
+                    }
+                    link.hint = true;
+                    true
+                }
                 Some(a) => {
-                    return Err(error(a.byte, "Expected popover=\"auto\"".into()));
+                    return Err(error(
+                        a.byte,
+                        "Expected popover=\"auto\" or \"hint\"".into(),
+                    ));
                 }
                 None => false,
             };
@@ -632,6 +656,9 @@ impl Pass<'_> {
                     ));
                 }
                 if a.name == "autofocus" {
+                    if link.hint {
+                        return Err(error(a.byte, "A hint cannot take focus".into()));
+                    }
                     if a.role != Role::Literal
                         || !matches!(a.value.as_str(), "" | "autofocus")
                         || link.popup_autofocus
@@ -874,7 +901,11 @@ impl Pass<'_> {
                 Role::Literal | Role::Binding
                     if matches!(
                         a.name.as_str(),
-                        "id" | "aria-controls" | "aria-labelledby" | "aria-describedby"
+                        "id" | "aria-controls"
+                            | "aria-labelledby"
+                            | "aria-describedby"
+                            | "slot-aria-label"
+                            | "slot-aria-describedby"
                     ) || label_element && a.name == "for" =>
                 {
                     let dynamic = a.role == Role::Binding;
@@ -888,6 +919,8 @@ impl Pass<'_> {
                         "aria-controls" => &mut link.controls,
                         "aria-labelledby" => &mut link.labelled_by,
                         "aria-describedby" => &mut link.described_by,
+                        "slot-aria-label" => &mut link.slot_label,
+                        "slot-aria-describedby" => &mut link.slot_description,
                         _ => &mut link.label_for,
                     };
                     let multiple =
@@ -1000,6 +1033,7 @@ impl Pass<'_> {
                                 | "listitem"
                                 | "img"
                                 | "alert"
+                                | "tooltip"
                                 | "separator"
                         ) =>
                 {
@@ -1187,6 +1221,19 @@ impl Pass<'_> {
                     }
                     link.keys.push(b);
                 }
+                Role::Event
+                    if matches!(a.name.as_str(), "pointerenter" | "pointerleave")
+                        && name(&a.value) =>
+                {
+                    let listener = if a.name == "pointerenter" {
+                        &mut link.pointer_enter
+                    } else {
+                        &mut link.pointer_leave
+                    };
+                    if listener.replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate pointer listener".into()));
+                    }
+                }
                 Role::Event if a.name == "focus" && name(&a.value) => {
                     if link.focus.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate focus listener".into()));
@@ -1255,6 +1302,7 @@ impl Pass<'_> {
             link.role = Some("button".into());
             if link.label.is_none()
                 && link.label_field.is_none()
+                && link.slot_label.is_none()
                 && link.labelled_by.is_none()
                 && !n
                     .children
@@ -1300,7 +1348,7 @@ impl Pass<'_> {
                     "Use spinbutton on a single-line text input".into(),
                 ));
             }
-        } else if role == Some("alert") {
+        } else if matches!(role, Some("alert" | "tooltip")) {
             if n.source_tag != "div"
                 || link.click.is_some()
                 || !link.keys.is_empty()
@@ -1308,7 +1356,7 @@ impl Pass<'_> {
             {
                 return Err(error(
                     n.byte,
-                    "Use role=alert on a noninteractive div".into(),
+                    "Use role=alert or tooltip on a noninteractive div".into(),
                 ));
             }
         } else if role == Some("img") {
@@ -1638,16 +1686,37 @@ fn compile_module(
                 *generation = graph.generations.get(site).cloned();
             }
         }
-        for (kind, listener) in [("focus", &link.focus), ("blur", &link.blur)] {
+        for (kind, listener) in [
+            ("focus", &link.focus),
+            ("blur", &link.blur),
+            ("pointerenter", &link.pointer_enter),
+            ("pointerleave", &link.pointer_leave),
+        ] {
             let Some(event) = listener else { continue };
-            if c.setup.functions.get(event).is_some_and(Vec::is_empty) {
+            if let Some((site, _)) = graph.handlers.get(event) {
+                let index = match kind {
+                    "focus" => 0,
+                    "blur" => 1,
+                    "pointerenter" => 2,
+                    _ => 3,
+                };
+                link.edge_versions[index] = graph.generations.get(site).cloned();
+            }
+            if c.setup.functions.get(event).is_some_and(|args| {
+                args.is_empty()
+                    || matches!(kind, "focus" | "pointerenter")
+                        && args.len() == 1
+                        && matches!(args[0].as_str(), "_" | "boolean" | "bool")
+            }) {
                 continue;
             }
             return Err(Diagnostic::new(
                 path,
                 &src,
                 link.byte,
-                format!("@{kind} requires a zero-argument handler: {event}"),
+                format!(
+                    "Invalid @{kind} listener {event}: use a zero-argument handler or a boolean parameter for focus and pointerenter"
+                ),
             ));
         }
         for b in &mut link.keys {
@@ -1714,6 +1783,12 @@ fn compile_module(
             ("aria-required", &link.aria_required, ValueType::Bool),
             ("aria-labelledby", &link.labelled_by, ValueType::String),
             ("aria-describedby", &link.described_by, ValueType::String),
+            ("aria-label", &link.slot_label, ValueType::String),
+            (
+                "aria-describedby",
+                &link.slot_description,
+                ValueType::String,
+            ),
             ("tabindex", &link.tab_index, ValueType::Int),
             ("aria-orientation", &link.orientation, ValueType::String),
             ("aria-valuemin", &link.value_min, ValueType::Float),
@@ -1905,6 +1980,8 @@ fn compile_module(
                 || l.close.is_some()
                 || l.focus.is_some()
                 || l.blur.is_some()
+                || l.pointer_enter.is_some()
+                || l.pointer_leave.is_some()
                 || l.load.is_some()
                 || l.error.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
@@ -1998,8 +2075,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
-            link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
+            "pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            link.pointer_enter,link.pointer_leave,link.hint,link.slot_label,link.slot_description,link.edge_versions,link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
         )
         .unwrap();
         writeln!(
@@ -2283,6 +2360,8 @@ fn script_module(
             .chain(l.close.iter())
             .chain(l.focus.iter())
             .chain(l.blur.iter())
+            .chain(l.pointer_enter.iter())
+            .chain(l.pointer_leave.iter())
             .chain(l.load.iter())
             .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
@@ -2378,6 +2457,8 @@ fn script_module(
                 .chain(l.close.as_deref())
                 .chain(l.focus.as_deref())
                 .chain(l.blur.as_deref())
+                .chain(l.pointer_enter.as_deref())
+                .chain(l.pointer_leave.as_deref())
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))

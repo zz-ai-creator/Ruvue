@@ -13,6 +13,7 @@ impl WindowState {
         self.bridge.session.worker.cancel();
     }
     fn sync(&mut self, scene: &mut Scene) {
+        if let Err(e)=self.bridge.replace_hint(&self.live,scene){self.fail(e);return;}
         if let Err(e) = self.live.sync(scene, &self.bridge.model) {
             self.fail(e);
         }

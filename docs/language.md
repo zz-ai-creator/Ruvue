@@ -130,6 +130,12 @@ Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name f
 
 
 
+### Hover hints
+
+Place `<dialog popover="hint" v-model="shown" width="auto" height="auto" gap="4px">` immediately after the trigger. It defaults to above-center with zero gap when omitted. Put the message inside a noninteractive `<div role="tooltip">`. The hint tracks hover without taking focus or blocking clicks. Escape or replacement sets its model to false before calling `@close`. Only one hint can be open per scene.
+
+A single-root slot forwards `@pointerenter`, `@pointerleave`, `@focus`, `@blur`, `aria-label` and `aria-describedby`. Entry and focus handlers can receive a boolean indicating whether a hint was already visible. Use `ruvue/timers` for delays. Description IDs are merged in order and deduplicated. Reference a mounted `v-show` node for persistent descriptions. CLI tests can use `{"assertHidden":{"label":"Copy link","role":"Tooltip"}}` and the same selector with `assertVisible`.
+
 ### Anchored menus
 
 Place the dialog immediately after its trigger in the same container. Set `popover="auto"`. Each dimension accepts positive pixel lengths or `auto` for intrinsic sizing within the viewport. Height also accepts a positive numeric binding. The optional nonnegative pixel gap defaults to 4px. The existing `width="100%"` list without a gap, placement, intrinsic height or autofocus retains trigger focus.

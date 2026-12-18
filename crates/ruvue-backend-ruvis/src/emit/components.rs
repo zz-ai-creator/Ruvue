@@ -390,17 +390,14 @@ impl Graph {
                 .collect::<Vec<_>>()
                 .join(",");
             let mut js = format!(
-                "\n;const __dispatchComponent=__components(__rootContext,__refs,k=>__rv.ref(k),{{{functions}}},__componentSites(__clock),{});\n",
+                "\n;const __dispatchComponent=__components(__rootContext,__refs,k=>__rv.ref(k),{{{functions}}},__componentSites(__clock),{},__rv.project);\n",
                 json!(g.lists)
             );
             for (id, (site, key)) in &g.handlers {
-                let listeners = g
-                    .composed
-                    .get(id)
-                    .map_or(String::new(), |v| format!(",{}", json!(v)));
+                let listeners = json!(g.composed.get(id));
                 writeln!(
                     js,
-                    "const {id}=(key,version)=>__dispatchComponent({site},{key:?},key,version{listeners});"
+                    "const {id}=(key,version,...args)=>__dispatchComponent({site},{key:?},key,version,{listeners},...args);"
                 )
                 .unwrap();
                 c.setup.functions.insert(id.clone(), vec![]);
@@ -634,7 +631,52 @@ impl Graph {
         for mut child in std::mem::take(&mut n.children) {
             if child.tag == "slot" && scope.id != 0 {
                 let key = child.attribute("name").unwrap_or("default");
-                let content = if let Some(content) = scope.slots.remove(key) {
+                let content = if let Some(mut content) = scope.slots.remove(key) {
+                    let mut named = false;
+                    for root in &mut content {
+                        root.attributes.retain(|a| {
+                            let mark = a.name == "$explicitName";
+                            named |= mark;
+                            !mark
+                        });
+                    }
+                    for mut attr in child.attributes.drain(..) {
+                        match (attr.role, attr.name.as_str()) {
+                            (Role::Event, "pointerenter" | "pointerleave" | "focus" | "blur") => {
+                                if !scope.setup.functions.contains_key(&attr.value) {
+                                    return Err(scope.err(attr.byte, "Unknown slot listener"));
+                                }
+                                let id = format!("{}{}", scope.prefix, attr.value);
+                                self.handlers.insert(id.clone(), (scope.id, attr.value));
+                                attr.value = id;
+                            }
+                            (
+                                Role::Binding | Role::Literal,
+                                "aria-label" | "accessible-label" | "aria-describedby",
+                            ) => {
+                                if named && attr.name != "aria-describedby" {
+                                    continue;
+                                }
+                                if attr.role == Role::Binding {
+                                    attr.value = scope.resolve(&attr.value, attr.byte)?;
+                                }
+                                attr.name = if attr.name == "aria-describedby" {
+                                    "slot-aria-describedby"
+                                } else {
+                                    "slot-aria-label"
+                                }
+                                .into();
+                            }
+                            _ => continue,
+                        }
+                        let [root] = content.as_mut_slice() else {
+                            return Err(scope.err(
+                                attr.byte,
+                                "Slot listeners and accessible attributes require one root",
+                            ));
+                        };
+                        self.inherit(root, attr);
+                    }
                     content
                 } else {
                     for fallback in &mut child.children {
@@ -672,7 +714,23 @@ impl Graph {
                     }
                 }
             } else {
+                let explicit_name = imported.is_some()
+                    && child.attributes.iter().any(|a| {
+                        matches!(
+                            a.name.as_str(),
+                            "accessible-label" | "ariaLabel" | "aria-label"
+                        )
+                    });
                 self.walk(scope, imports, &mut child, &next)?;
+                if explicit_name {
+                    child.attributes.push(ruvue_compiler::Attribute {
+                        role: Role::Literal,
+                        name: "$explicitName".into(),
+                        spelling: String::new(),
+                        value: String::new(),
+                        byte: child.byte,
+                    });
+                }
                 children.push(child);
             }
         }
@@ -702,8 +760,27 @@ impl Graph {
                             KeyBinding::parse(&a.name, String::new())
                                 .is_some_and(|b| b.key == k.key && b.pressed == k.pressed)
                         }))
-            }) && let Some(primary) = self.handlers.get(&inner.value).cloned()
-            {
+            }) {
+                // A projected root can carry an application listener with no
+                // component generation. Use the outlet's lifetime for the pair.
+                if !self.handlers.contains_key(&inner.value)
+                    && matches!(
+                        attr.name.as_str(),
+                        "pointerenter" | "pointerleave" | "focus" | "blur"
+                    )
+                    && let Some(primary) = self.handlers.get(&attr.value).cloned()
+                {
+                    let name = format!("__rvJoined{}", self.composed.len());
+                    self.composed
+                        .insert(name.clone(), vec![(0, inner.value.clone())]);
+                    self.handlers.insert(name.clone(), primary);
+                    inner.value = name;
+                    return;
+                }
+                let Some(primary) = self.handlers.get(&inner.value).cloned() else {
+                    root.attributes.push(attr);
+                    return;
+                };
                 if key.is_some_and(|k| k.prevent) {
                     inner.name = attr.name;
                 }
@@ -851,16 +928,18 @@ impl Graph {
                         if events.insert(a.name.clone(), a.value).is_some() {
                             return Err(err(format!("Duplicate listener {}", a.name)));
                         }
-                    } else if a.name == "click"
-                        || a.name.starts_with("keydown.")
+                    } else if matches!(
+                        a.name.as_str(),
+                        "click" | "focus" | "blur" | "pointerenter" | "pointerleave"
+                    ) || a.name.starts_with("keydown.")
                         || a.name.starts_with("keyup.")
                     {
-                        if !parent
-                            .setup
-                            .functions
-                            .get(&a.value)
-                            .is_some_and(|args| a.name == "click" || args.is_empty())
-                        {
+                        if !parent.setup.functions.get(&a.value).is_some_and(|args| {
+                            a.name == "click"
+                                || args.is_empty()
+                                || matches!(a.name.as_str(), "pointerenter" | "focus")
+                                    && args.len() == 1
+                        }) {
                             return Err(err(format!("Invalid native listener: {}", a.value)));
                         }
                         let mut a = a;

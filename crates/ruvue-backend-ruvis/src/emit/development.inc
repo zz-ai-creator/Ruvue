@@ -73,7 +73,7 @@ fn install() -> Result<(), String> {
         #[cfg(feature = "script")]
         {
             let b = &n["bindings"];
-            for event in [&b["click"], &b["close"], &b["focus"], &b["blur"], &b["load"], &b["error"]]
+            for event in [&b["click"], &b["close"], &b["focus"], &b["blur"], &b["pointer_enter"], &b["pointer_leave"], &b["load"], &b["error"]]
                 .into_iter()
                 .chain(items(&b["form_events"]))
                 .chain(items(&b["keys"]).map(|k| &k["handler"]))
@@ -322,6 +322,13 @@ fn template(node: Data) -> Template {
         close: read_wire(&b["close"]),
         focus: read_wire(&b["focus"]),
         blur: read_wire(&b["blur"]),
+        pointer_enter: read_wire(&b["pointer_enter"]),
+        pointer_leave: read_wire(&b["pointer_leave"]),
+        hint: read_wire(&b["hint"]),
+        slot_label: read_wire(&b["slot_label"]),
+        slot_description: read_wire(&b["slot_description"]),
+        edge_versions: read_wire(&b["edge_versions"]),
+
         editor_input: read_wire(&b["editor_input"]),
     }
 }

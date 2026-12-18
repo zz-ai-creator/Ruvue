@@ -1,0 +1,30 @@
+<script setup lang="ts">
+import { setTimeout, clearTimeout } from "ruvue/timers"
+const props = withDefaults(defineProps<{ message: string; label?: string }>(), { label: "" })
+const id = useId()
+const shown = ref(false)
+let timer = 0
+function enter(active: boolean) {
+  clearTimeout(timer)
+  if (active) shown.value = true
+  else timer = setTimeout(() => { shown.value = true }, 250)
+}
+function leave() {
+  clearTimeout(timer)
+  timer = setTimeout(() => { shown.value = false }, 250)
+}
+function cancel() { clearTimeout(timer) }
+onUnmounted(() => cancel())
+</script>
+<template>
+  <div class="anchor">
+    <text :id="id" v-show="false">{{ message }}</text>
+    <slot :aria-label="label" :aria-describedby="id" @focus="enter" @blur="leave" @pointerenter="enter" @pointerleave="leave"/>
+    <dialog popover="hint" width="auto" height="auto" gap="4px" v-model="shown" @close="cancel">
+      <div role="tooltip" @pointerenter="cancel" @pointerleave="leave"><text>{{ message }}</text></div>
+    </dialog>
+  </div>
+</template>
+<style scoped>
+.anchor { display: flex; flex-direction: column; }
+</style>

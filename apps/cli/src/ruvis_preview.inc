@@ -166,7 +166,11 @@ impl Preview {
         let dirty = {
             self.bridge.keyboard(&self.live, &mut self.scene).map_err(|e| e.to_string())?;
             let edited = self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
-            let published = self.bridge.settle().map_err(|e| e.to_string())?;
+            let mut published = self.bridge.settle().map_err(|e| e.to_string())?;
+            if self.bridge.replace_hint(&self.live,&mut self.scene).map_err(|e|e.to_string())? {
+                self.bridge.settle().map_err(|e|e.to_string())?;
+                published=true;
+            }
             self.due.retain(|i, _| self.bridge.timers.contains_key(i));
             for (&i, &(ms, _)) in &self.bridge.timers {
                 self.due.entry(i).or_insert(self.now + ms);
@@ -399,6 +403,15 @@ impl Preview {
             return Ok(result);
         }
         if self.input_step(op, arg)? {
+            return Ok(json!({"action":op,"ok":true}));
+        }
+        if matches!(op.as_str(),"assertVisible"|"assertHidden") && arg.is_object() {
+            let field=|key:&str| arg[key].as_str().filter(|s|!s.is_empty()).ok_or_else(||format!("Expected {key}"));
+            if arg.as_object().unwrap().len()!=2 {return Err("Expected label and role".into());}
+            let (label,role)=(field("label")?,field("role")?);
+            let visible=self.inspect_in(label,Some(role),false)?.is_some()
+                || self.inspect_in(label,Some(role),true)?.is_some();
+            if visible!=(op=="assertVisible"){return Err(format!("{role} {label} visible: {visible}"));}
             return Ok(json!({"action":op,"ok":true}));
         }
         if op == "advanceMs" {

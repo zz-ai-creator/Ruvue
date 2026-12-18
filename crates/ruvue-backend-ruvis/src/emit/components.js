@@ -55,7 +55,7 @@ function __context(parent) {
     };
 }
 
-function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
+function __components(rootContext,rootRefs,root, callbacks, sites, lists, publish = (key, value) => { root(key).value = value; }) {
     const live = new Map();
     let serial = 0;
     const getKey = (site, key) => site + ":" + key;
@@ -268,7 +268,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
             if (current === undefined && site.types[field].endsWith("[]")) continue;
             const value = current ?? empty(site.types[field]);
             if (row) row[path] = value;
-            else root(path).value = value;
+            else publish(path, value);
         }
     }
     const scriptRows = sites.flatMap(site => Object.entries(site.fields)
@@ -332,7 +332,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                     }
                 }
                 if (row) row[site.generation.slice(1)] = inst.version;
-                else root(site.generation).value = inst.version;
+                else publish(site.generation, inst.version);
                 project(inst, false, previous);
             }
         }
@@ -385,10 +385,10 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
         // A live child and its lexical ancestors share the same mount lifetime.
         // Non-repeated owners of a repeated child have the empty row key.
         if (listeners) for (const [owner, handler] of listeners) {
-            if (!owner) callbacks[handler](...(key ? [key] : []));
+            if (!owner) callbacks[handler](...(key ? [key] : []), ...args);
             else {
                 const target = live.get(getKey(owner, key)) ?? live.get(getKey(owner, ""));
-                if (target?.active) target.handlers[handler]();
+                if (target?.active) target.handlers[handler](...args);
             }
         }
     };

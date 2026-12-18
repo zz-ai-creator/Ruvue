@@ -15,6 +15,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::MenuItemCheckbox(x) => ("MenuItemCheckbox", Some(*x)),
         Role::MenuItemRadio(x) => ("MenuItemRadio", Some(*x)),
         Role::Alert => ("Alert", None),
+        Role::Tooltip => ("Tooltip", None),
         Role::Separator => ("Separator", None),
         Role::Tab(_)|Role::TabUnspecified=>("Tab",None),
         Role::TabList=>("TabList",None),

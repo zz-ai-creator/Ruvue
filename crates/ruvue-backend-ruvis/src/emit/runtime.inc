@@ -284,7 +284,7 @@ fn shape_content(
     Ok(pieces)
 }
 fn names_from_content(role: Option<&str>) -> bool {
-    matches!(role, Some("alert" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
+    matches!(role, Some("alert" | "tooltip" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
 struct Template {
     source_tag: &'static str,
@@ -367,6 +367,13 @@ struct Template {
     close: Option<&'static str>,
     focus: Option<&'static str>,
     blur: Option<&'static str>,
+    pointer_enter: Option<&'static str>,
+    pointer_leave: Option<&'static str>,
+    hint: bool,
+    slot_label: Option<(bool,&'static str)>,
+    slot_description: Option<(bool,&'static str)>,
+    edge_versions: [Option<&'static str>;4],
+
     editor_input: Option<&'static str>,
     switch: Option<(usize, &'static str)>,
     style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
@@ -397,6 +404,7 @@ struct Desired {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
+    edge_versions: Vec<Option<String>>,
     versions: Vec<Option<String>>,
     semantics: Semantics,
     state: bool,
@@ -425,6 +433,7 @@ struct Mounted {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
+    edge_versions: Vec<Option<String>>,
     versions: Vec<Option<String>>,
     semantics: Semantics,
     state: bool,
@@ -676,12 +685,16 @@ impl Live {
                         Some(sections.concat())
                     };
                     let generation = t.generation.map(read).transpose()?;
-                    let label = t
+                    let mut label = t
                         .label_field
                         .map(read)
                         .transpose()?
                         .or_else(|| t.label.map(str::to_owned))
                         .filter(|s| (t.label_for.is_none() && !matches!(t.role, Some("img" | "button"))) || t.label_field.is_none() || !s.trim().is_empty());
+                    if let Some((dynamic,raw))=t.slot_label {
+                        let text=if dynamic {read(raw)?} else {raw.to_owned()};
+                        if !text.trim().is_empty(){label=Some(text);}
+                    }
                     if t.image.is_none() && label.as_ref().is_some_and(|s| s.trim().is_empty()) {
                         return Err("Expected a nonempty accessible label".into());
                     }
@@ -812,7 +825,10 @@ impl Live {
                             label_for: t.label_for.map(resolve).transpose()?.filter(|id| !id.is_empty()),
                             required: boolean(t.required)? || boolean(t.aria_required)?,
                             labelled_by: t.labelled_by.map(resolve).transpose()?,
-                            described_by: t.described_by.map(resolve).transpose()?,
+                            described_by: match (t.described_by.map(resolve).transpose()?,t.slot_description.map(resolve).transpose()?) {
+                                (Some(a),Some(b))=>Some(format!("{a} {b}")),
+                                (a,b)=>a.or(b),
+                            },
                             description: None,
                             aria_current: t.aria_current.map(resolve).transpose()?.filter(|v| !v.is_empty()),
                             aria_pressed: t.aria_pressed.map(|v| boolean(Some(v))).transpose()?,
@@ -846,6 +862,9 @@ impl Live {
                         classes,
                         generation,
                         layout_version: t.layout_event.and_then(|(_, v)| v).map(read).transpose()?,
+                        edge_versions: if t.edge_versions.iter().all(Option::is_none) {vec![]} else {
+                            t.edge_versions.iter().map(|v| v.map(read).transpose()).collect::<Result<_,_>>()?
+                        },
                         versions: t
                             .keys
                             .iter()
@@ -992,7 +1011,13 @@ impl Live {
         // Only one active chain is legal. Dormant descendants are skipped by
         // plan when their enclosing popup has no mounted scope.
         let mut top = None;
+        let mut hint = false;
         for d in &desired {
+            if self.specs[d.key.0].hint {
+                if hint {return Err("Only one hint can open at a time".into());}
+                hint=true;
+                continue;
+            }
             if let Some((_, _, _, anchored)) = self.specs[d.key.0].popup {
                 if self.popup_ancestor(d.key.0) != top || (top.is_some() && !anchored) {
                     return Err("Active popovers must form one nested chain".into());
@@ -1163,7 +1188,7 @@ impl Live {
                 && p.invalid == d.invalid
                 && p.placeholder == d.placeholder
                 && p.versions == d.versions
-                && p.generation == d.generation
+                && p.generation == d.generation && p.edge_versions == d.edge_versions
                 && p.observation.as_ref().is_none_or(|o| o.version == d.layout_version)
                 && p.label == d.label
                 && p.text == d.text
@@ -1181,7 +1206,7 @@ impl Live {
                 if t.event.is_some() || t.button_action.is_some() {
                     self.listeners.insert(p.handle, d.key.clone());
                 }
-                if t.focus.is_some() || t.blur.is_some() {
+                if t.focus.is_some() || t.blur.is_some() || t.pointer_enter.is_some() || t.pointer_leave.is_some() {
                     self.focus_listeners.insert(p.handle, d.key.clone());
                 }
                 self.order.push(d.key.clone());
@@ -1342,7 +1367,15 @@ impl Live {
                         .find(|m| m.parent == d.parent)
                         .ok_or("Popover requires a preceding trigger")?;
                     let side = self.popup_ancestor(d.key.0).is_some();
-                    if t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
+                    if t.hint {
+                        let width=if t.popup_auto_width {None} else if w==0 {
+                            Some(scene.layout_bounds(anchor.handle).map_err(|e|format!("Anchor: {e:?}"))?.ok_or("Invisible hint owner")?[2])
+                        } else {Some(w as f32)};
+                        scene.anchored_hint(anchor.handle,visual,ui::HintOptions {
+                            width,height:(height>0.).then_some(height),gap:t.popup_gap.unwrap_or(0) as f32,
+                            placement:d.semantics.popup_placement.unwrap_or(ui::OverlayPlacement::TopCenter)
+                        })
+                    } else if t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
                         let width = if t.popup_auto_width { None } else if w == 0 {
                             Some(scene.layout_bounds(anchor.handle).map_err(|e| format!("Anchor: {e:?}"))?
                                 .ok_or("Popover trigger is not visible")?[2])
@@ -1597,6 +1630,7 @@ impl Live {
                             Some("group") => Role::Group,
                             // @document_roles
                             Some("alert") => Role::Alert,
+                            Some("tooltip") => Role::Tooltip,
                             Some("separator") => Role::Separator,
                             Some("tab") if d.semantics.tab_unspecified => Role::TabUnspecified,
                             Some("tab") => Role::Tab(d.state),
@@ -1674,7 +1708,7 @@ impl Live {
                 scene.set_required(h, d.semantics.required)
                     .map_err(|e| format!("Required state: {e:?}"))?;
             }
-            if t.described_by.is_some() {
+            if t.described_by.is_some() || t.slot_description.is_some() {
                 scene.set_accessible_description(h, d.semantics.description.clone())
                     .map_err(|e| format!("Accessible description: {e:?}"))?;
             }
@@ -1700,7 +1734,7 @@ impl Live {
             if t.switch.is_some() || t.event.is_some() || t.button_action.is_some() {
                 self.listeners.insert(h, d.key.clone());
             }
-            if t.focus.is_some() || t.blur.is_some() {
+            if t.focus.is_some() || t.blur.is_some() || t.pointer_enter.is_some() || t.pointer_leave.is_some() {
                 self.focus_listeners.insert(h, d.key.clone());
             }
             self.order.push(d.key.clone());
@@ -1726,6 +1760,7 @@ impl Live {
                     disabled: d.disabled,
                     classes: d.classes,
                     generation: d.generation,
+                    edge_versions: d.edge_versions,
                     versions: d.versions,
                     width,
                     height,

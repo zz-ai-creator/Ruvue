@@ -97,6 +97,13 @@ function __scope(ids, arrays, supplied, vectors = {}) {
         return cell;
     }
     return {
+        project(key, value) {
+            if (globalThis.__rvProject && !arrays.includes(key) && !Object.hasOwn(vectors, key)) {
+                globalThis.__rvProject(ids[key], value);
+            } else {
+                slot(key).value = value;
+            }
+        },
         event(types, listener) {
             return (...args) => {
                 if (args.length !== types.length || types.some((type, i) => {

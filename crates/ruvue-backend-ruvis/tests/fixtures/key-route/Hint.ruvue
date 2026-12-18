@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import HintAnchor from "./HintAnchor.ruvue"
+const clicks = ref(0)
+function count() { clicks.value++ }
+</script>
+<template>
+  <window width="320px" height="220px">
+    <div class="page">
+      <text id="existing">Existing help</text>
+      <HintAnchor message="Save changes">
+        <button aria-describedby="existing" @click="count">Save</button>
+      </HintAnchor>
+      <HintAnchor message="Copy link" label="Copy link">
+        <button>Copy</button>
+      </HintAnchor>
+      <text>{{ clicks }}</text>
+    </div>
+  </window>
+</template>
+<style scoped>
+.page { display: flex; flex-direction: column; padding-top: 56px; }
+button { width: 100px; height: 32px; }
+</style>

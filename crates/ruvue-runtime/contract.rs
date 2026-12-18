@@ -138,6 +138,13 @@ pub fn lazy_batch(e: Box<dyn ScriptEngine>) {
         const refs=Array.from({length:130},(_,i)=>i%3===0 ? undefined : __rvRef(i));
         function update(){refs.forEach((r,i)=>{if(r) r.value=i})}
         function mount(){refs[0]=__rvRef(0);refs[0].value=42}
+        function project(){
+            __rvProject(3, 41);
+            refs[3] = __rvRef(3);
+            if (refs[3].value !== 41) throw Error("lost pending projection");
+            refs[3].value++;
+            __rvProject(3, refs[3].value + 1);
+        }
     "#;
     let (mut session, _) =
         Session::mount(e, source, &[Kind::Int; 130], |_| panic!("blind write")).unwrap();
@@ -154,6 +161,10 @@ pub fn lazy_batch(e: Box<dyn ScriptEngine>) {
     assert_eq!(
         session.dispatch("mount", &[]).unwrap().entries,
         [(0, 42.encode())]
+    );
+    assert_eq!(
+        session.dispatch("project", &[]).unwrap().entries,
+        [(3, 43.encode())]
     );
 }
 
