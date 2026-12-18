@@ -70,7 +70,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 - 模型默认可省略，未绑定时使用组件本地状态。要求父级提供值时声明 `{ required: true }`。使用 `v-model` 时，子级写入先更新共享值，再通知 `@update:modelValue` 或具名的 `@update:count`。原生编辑在提交后通知。父级直接赋值不会触发子级更新事件。
 - `number` 映射为浮点。允许把 `ref(0)` 绑定到 `defineModel<number>()`。写回整数时只接受有符号 32 位整数，非法值在写入前抛出 TypeError。需要小数时使用 `ref<number>(0)`。
 - `<template #icon>` 与 `<template v-slot:icon>` 支持多个子节点。暂不支持插槽参数。旧的 `slot="icon"` 仍可读取。
-- 在导入的组件中，可在包裹元素上使用 `v-if="$slots.before"`，也可使用 `:class="{ leading: !!$slots.before, empty: !$slots.default }"`。每个调用点在投影前判断插槽是否传入。显式传入空模板算存在，只有回退内容算缺省。名称须与已声明的插槽出口一致。暂不支持调用插槽函数、动态名称和复合插槽表达式。
+- 在导入的组件中，可在包裹元素上使用 `v-if="$slots.before"`，也可使用 `:class="{ leading: !!$slots.before, empty: !$slots.default }"`。每个调用点在投影前判断插槽是否传入。显式传入空模板算存在，只有回退内容算缺省。名称须与已声明的插槽出口一致。在 `v-if` 中可以用 `||` 或 `&&` 组合一个布尔字段和一个插槽判断，如 `v-if="required || !!$slots.required"`。暂不支持调用插槽函数、动态名称和更长的组合表达式。
 - [可运行示例](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [子组件](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
 
 ### 受控状态和本地状态
@@ -105,6 +105,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 输入框可使用 `required` 或 `:required="mandatory"`。原生输入框以及 `combobox`、`checkbox`、`radio`、`radiogroup` 角色支持布尔属性 `aria-required` 和 `aria-invalid`。原生或 ARIA 必填属性任一为真时，字段标记为必填。应用负责判定字段何时无效。
 
 为每个已挂载的目标分配唯一的 `id`。`<label for="email">` 将指针激活操作交给关联控件。输入框依次使用 `aria-labelledby`、`aria-label` 和关联标签获取名称。用 `aria-describedby="warning hint"` 单独提供帮助文本。两种引用属性均按阅读顺序用空格分隔多个 ID。文本更新或条件挂载变化时，名称和描述会重新计算。参见[字段示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue)。
+
+标签可独立展示。动态 `:for` 为空字符串时解除关联。标签的动态 `:aria-label` 为空时使用可见文本作为名称。装饰子树可用 `aria-hidden="true"` 保留画面并从外层可访问名称中排除。CLI 的 `accessibilityHidden` 包含祖先传递的隐藏状态。避免隐藏可聚焦的内容。
 
 装饰性矢量图可使用[单条填充路径 SVG](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue)。指定数值型 `viewBox`、静态 `path d`、`fill="currentColor"` 及 CSS 宽高。路径继承 CSS 颜色，外层控件应提供可访问名称。该子集不支持脚本、外部资源或任意 SVG 标记。
 

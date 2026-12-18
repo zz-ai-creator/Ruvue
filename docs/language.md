@@ -70,7 +70,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 - Models are optional by default and use local state when unbound. Specify `{ required: true }` to require a supplied value. With `v-model`, a child write updates the shared value before notifying `@update:modelValue` or a named listener such as `@update:count`. Native edits notify on commit. Parent assignments do not emit child updates.
 - `number` maps to float. A `defineModel<number>()` can bind to `ref(0)`. Writes to that integer accept only signed 32-bit integers and throw TypeError before mutation on failure. Use `ref<number>(0)` for fractional values.
 - `<template #icon>` and `<template v-slot:icon>` accept multiple children. Slot parameters remain unsupported. Legacy `slot="icon"` still parses.
-- In an imported component, use `v-if="$slots.before"` on a wrapper or `:class="{ leading: !!$slots.before, empty: !$slots.default }"`. Each call site resolves these tests before projection. A supplied template counts even when empty. Fallback content alone leaves the slot absent. Use a declared outlet name. Slot functions, dynamic names and compound slot expressions are unsupported.
+- In an imported component, use `v-if="$slots.before"` on a wrapper or `:class="{ leading: !!$slots.before, empty: !$slots.default }"`. Each call site resolves these tests before projection. A supplied template counts even when empty. Fallback content alone leaves the slot absent. Use a declared outlet name. In `v-if`, combine one boolean field with one slot test using `||` or `&&`, as in `v-if="required || !!$slots.required"`. Slot calls, dynamic names and longer expressions are unsupported.
 - [Runnable example](../crates/ruvue-backend-ruvis/examples/Contracts.ruvue) · [Child](../crates/ruvue-backend-ruvis/examples/parts/Stepper.ruvue)
 
 ### Controlled and local state
@@ -105,6 +105,8 @@ Single-line inputs accept `placeholder`, `readonly` and `aria-invalid` as litera
 Use `required` or `:required="mandatory"` on an input. The roles `combobox`, `checkbox`, `radio`, `radiogroup` and native inputs support boolean `aria-required` and `aria-invalid`. A true native or ARIA requirement marks the field as required. Application code decides when a field is invalid.
 
 Give each mounted target a unique `id`. A `<label for="email">` delegates pointer activation to its control. When computing the editor name, `aria-labelledby` takes priority over `aria-label` and then associated labels. Use `aria-describedby="warning hint"` to expose separate help text. Both reference attributes accept space-separated IDs in reading order. Text updates and conditional mounting refresh the resolved name and description. See the [field example](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/FieldRefs.ruvue).
+
+A label may stand alone. An empty dynamic `:for` removes an existing association. A blank dynamic `:aria-label` on a label falls back to its visible text. Use `aria-hidden="true"` on decorative subtrees to exclude their text from the enclosing accessible name while keeping it visible. The CLI exposes inherited visibility as `accessibilityHidden`. Avoid hiding focusable content.
 
 Use [a single filled SVG path](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Vector.ruvue) for a decorative vector. Set a numeric `viewBox`, static `path d`, `fill="currentColor"`, and explicit CSS width and height. The path inherits CSS color. Give the enclosing control an accessible name. Scripts, external resources and arbitrary SVG markup are outside this subset.
 

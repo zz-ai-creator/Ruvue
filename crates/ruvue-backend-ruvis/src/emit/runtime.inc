@@ -181,6 +181,7 @@ type KeyCall = (&'static str, String, Option<String>);
 struct Semantics {
     element_id: Option<String>,
     label_for: Option<String>,
+    aria_hidden: bool,
     required: bool,
     labelled_by: Option<String>,
     described_by: Option<String>,
@@ -300,6 +301,7 @@ struct Template {
     readonly: Option<(bool, &'static str)>,
     invalid: Option<(bool, &'static str)>,
     required: Option<(bool, &'static str)>,
+    aria_hidden: Option<(bool, &'static str)>,
     aria_required: Option<(bool, &'static str)>,
     labelled_by: Option<(bool, &'static str)>,
     described_by: Option<(bool, &'static str)>,
@@ -479,7 +481,7 @@ impl Live {
     ) -> Result<(), String> {
         if !desired.iter().any(|d| {
             d.semantics.labelled_by.is_some() || d.semantics.described_by.is_some()
-                || d.semantics.label_for.is_some()
+                || self.specs[d.key.0].label_for.is_some()
                 || (self.specs[d.key.0].editor.is_some() || self.specs[d.key.0].native_choice || names_from_content(self.specs[d.key.0].role)) && d.label.is_none()
         }) {
             return Ok(());
@@ -493,12 +495,13 @@ impl Live {
             }
         }
         for target in desired.iter().filter(|d| {
-            d.semantics.element_id.is_some() || d.semantics.label_for.is_some()
+            d.semantics.element_id.is_some() || self.specs[d.key.0].label_for.is_some()
                 || names_from_content(self.specs[d.key.0].role) && d.label.is_none()
         }) {
             let mut parts = Vec::new();
             let mut stack = vec![target];
             while let Some(d) = stack.pop() {
+                if d.semantics.aria_hidden && d.key != target.key { continue; }
                 let t = &self.specs[d.key.0];
                 if let Some(label) = d.label.as_deref() {
                     parts.push(label);
@@ -635,7 +638,8 @@ impl Live {
                         .label_field
                         .map(read)
                         .transpose()?
-                        .or_else(|| t.label.map(str::to_owned));
+                        .or_else(|| t.label.map(str::to_owned))
+                        .filter(|s| t.label_for.is_none() || t.label_field.is_none() || !s.trim().is_empty());
                     if t.image.is_none() && label.as_ref().is_some_and(|s| s.trim().is_empty()) {
                         return Err("Expected a nonempty accessible label".into());
                     }
@@ -749,7 +753,8 @@ impl Live {
                         semantics: Semantics {
                             // Optional component IDs project to an empty string when absent.
                             element_id: t.element_id.map(resolve).transpose()?.filter(|id| !id.is_empty()),
-                            label_for: t.label_for.map(resolve).transpose()?,
+                            aria_hidden: boolean(t.aria_hidden)?,
+                            label_for: t.label_for.map(resolve).transpose()?.filter(|id| !id.is_empty()),
                             required: boolean(t.required)? || boolean(t.aria_required)?,
                             labelled_by: t.labelled_by.map(resolve).transpose()?,
                             described_by: t.described_by.map(resolve).transpose()?,
@@ -920,7 +925,7 @@ impl Live {
         let mut associations = Vec::new();
         for d in &desired {
             if let Some(id) = &d.semantics.label_for {
-                if id.is_empty() || id.chars().any(char::is_whitespace) {
+                if id.chars().any(char::is_whitespace) {
                     return Err("Expected a nonempty label target".into());
                 }
                 let target = ids.get(id).cloned();
@@ -931,6 +936,8 @@ impl Live {
                     }
                 }
                 associations.push((d.key.clone(), target));
+            } else if self.specs[d.key.0].label_for.is_some() {
+                associations.push((d.key.clone(), None));
             }
         }
         // Ruvis appends children. Retain the longest desired prefix that can
@@ -1359,9 +1366,9 @@ impl Live {
                         Role::Switch(model.switches & (1 << index) != 0),
                     )
                     .unwrap();
-            } else if let Some(id) = &d.semantics.label_for {
+            } else if t.label_for.is_some() {
                 scene
-                    .control(h, d.label.as_deref().unwrap_or(id), Role::Label)
+                    .control(h, d.label.as_deref().or(d.semantics.label_for.as_deref()).unwrap_or_default(), Role::Label)
                     .map_err(|e| format!("Label: {e:?}"))?;
             } else if let Some(event) = t.event.or(t.role) {
                 scene
@@ -1415,6 +1422,10 @@ impl Live {
                     .map_err(|e| format!("Has popup: {e:?}"))?;
             }
             // @apply_inset_outline
+            if t.aria_hidden.is_some() {
+                scene.set_accessibility_hidden(h, d.semantics.aria_hidden)
+                    .map_err(|e| format!("Accessibility visibility: {e:?}"))?;
+            }
             if t.required.is_some() || t.aria_required.is_some() {
                 scene.set_required(h, d.semantics.required)
                     .map_err(|e| format!("Required state: {e:?}"))?;

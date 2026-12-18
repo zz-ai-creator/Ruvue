@@ -43,6 +43,19 @@ impl Preview {
                     .scene
                     .semantics(h)
                     .is_some_and(|(name, _)| name == label);
+            // A caption nested in its own named control is not a second target.
+            if labelled && m.semantics.label_for.is_none()
+                && matches!(self.scene.semantics(h), Some((_, Role::Label))) {
+                let mut parent = m.parent.as_ref();
+                while let Some(ancestor) = parent.and_then(|key| self.live.mounted.get(key)) {
+                    if self.scene.semantics(ancestor.handle).is_some_and(|(name,role)|
+                        name == label && !matches!(role, Role::Label | Role::Image))
+                        && self.scene.bounds(ancestor.handle).ok().flatten().is_some() {
+                        return None;
+                    }
+                    parent = ancestor.parent.as_ref();
+                }
+            }
             // A label and its own control share one name. Prefer the linked
             // control, while keeping unrelated names ambiguous.
             if labelled && let Some(id) = &m.semantics.label_for
@@ -96,6 +109,32 @@ impl Preview {
             }
             _ => {}
         }
+        // Keep the label's geometry and role, but inspect the actual glyph
+        // style only when one visible descendant renders the requested text.
+        if matches!(self.scene.semantics(h), Some((_, Role::Label))) {
+            let mut leaves = self.live.mounted.values().filter_map(|m| {
+                if self.text(m.handle) != Some(label)
+                    || self.scene.accessibility_hidden(m.handle)
+                    || self.scene.bounds(m.handle).ok().flatten().is_none() {
+                    return None;
+                }
+                let mut parent = m.parent.as_ref();
+                while let Some(key) = parent {
+                    let ancestor = self.live.mounted.get(key)?;
+                    if ancestor.handle == h { return Some(m.handle); }
+                    parent = ancestor.parent.as_ref();
+                }
+                None
+            });
+            if let Some(leaf) = leaves.next()
+                && leaves.next().is_none()
+                && let Ok((Visual::Text(_, size, weight, ink), _)) = self.scene.properties(leaf)
+            {
+                style["color"] = json!(color(ink));
+                style["fontSize"] = json!(size);
+                style["fontWeight"] = json!(weight);
+            }
+        }
         let control = self.scene.control_state(h).map_err(|e| format!("{e:?}"))?;
         let editor = self.scene.editor(h);
         let mounted = self.live.mounted.iter().find(|(_, m)| m.handle == h);
@@ -126,6 +165,7 @@ impl Preview {
         if let Some(href) = mounted.and_then(|(k, _)| self.live.specs[k.0].href) {
             semantics["href"] = json!(href);
         }
+        semantics["accessibilityHidden"] = json!(self.scene.accessibility_hidden(h));
         semantics["required"] = json!(self.scene.required(h));
         semantics["description"] = json!(self.scene.accessible_description(h));
         if let Some((_, m)) = mounted {

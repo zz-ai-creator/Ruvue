@@ -275,6 +275,7 @@ fn template(node: Data) -> Template {
         readonly: read_wire(&b["readonly"]),
         invalid: read_wire(&b["invalid"]),
         required: read_wire(&b["required"]),
+        aria_hidden: read_wire(&b["aria_hidden"]),
         aria_required: read_wire(&b["aria_required"]),
         labelled_by: read_wire(&b["labelled_by"]),
         described_by: read_wire(&b["described_by"]),

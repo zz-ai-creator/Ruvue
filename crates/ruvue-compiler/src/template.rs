@@ -10,6 +10,29 @@ fn ident(s: &str) -> bool {
     s.starts_with(|c: char| c == '_' || c.is_ascii_alphabetic())
         && s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
 }
+
+/// Split a single slot predicate from its companion boolean binding.
+pub fn slot_condition(src: &str) -> Option<(&str, &str, &str)> {
+    for op in ["||", "&&"] {
+        if let Some((a, b)) = src.split_once(op) {
+            for (field, slot) in [(a.trim(), b.trim()), (b.trim(), a.trim())] {
+                let name = slot
+                    .strip_prefix("!!")
+                    .or_else(|| slot.strip_prefix('!'))
+                    .unwrap_or(slot)
+                    .trim();
+                if ident(field)
+                    && !matches!(field, "true" | "false" | "null" | "undefined")
+                    && name.strip_prefix("$slots.").is_some_and(ident)
+                {
+                    return Some((field, op, slot));
+                }
+            }
+        }
+    }
+    None
+}
+
 fn parse<'a>(arena: &'a Allocator, src: &'a str, at: usize) -> Result<Expression<'a>> {
     oxc_parser::Parser::new(arena, src, SourceType::mjs())
         .parse_expression()
@@ -579,7 +602,12 @@ impl Pass<'_> {
                     a.value = self.scoped_expression(&a.value, a.byte, None, row)?;
                 }
                 Role::Condition => {
-                    a.value = self.condition(&a.value, a.byte)?;
+                    // Preserve a single slot predicate and boolean binding for call-site folding.
+                    if let Some((field, op, slot)) = slot_condition(&a.value) {
+                        a.value = format!("{field} {op} {slot}");
+                    } else {
+                        a.value = self.condition(&a.value, a.byte)?;
+                    }
                     n.flow = Flow::If(a.value.clone());
                 }
                 Role::Literal if a.name == "v-show" => {
@@ -636,6 +664,7 @@ impl Pass<'_> {
                             | "aria-expanded"
                             | "aria-disabled"
                             | "aria-controls"
+                            | "aria-hidden"
                             | "aria-required"
                             | "aria-invalid"
                             | "aria-labelledby"
@@ -664,9 +693,8 @@ impl Pass<'_> {
                         // A boolean coercion would silently convert "mixed" to true.
                         "aria-checked" if checkbox => Some(ValueType::String),
                         "disabled" | "aria-disabled" | "aria-expanded" | "aria-selected"
-                        | "aria-checked" | "aria-invalid" | "readonly" | "aria-required" => {
-                            Some(ValueType::Bool)
-                        }
+                        | "aria-checked" | "aria-invalid" | "readonly" | "aria-hidden"
+                        | "aria-required" => Some(ValueType::Bool),
                         "required" if matches!(n.tag.as_str(), "input" | "textarea") => {
                             Some(ValueType::Bool)
                         }

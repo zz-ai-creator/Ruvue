@@ -306,7 +306,7 @@ impl Preview {
             let layout=self.scene.layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
             let mut result=json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
                 "type":key.map(|(k,_)|self.element_type(k.0)),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.inspect_text(h),"role":role,"level":level,"password":self.scene.editor(h).map(ui::Editor::is_password),"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":self.scene.control_state(h).is_ok_and(|s|s.disabled),
-                "required":self.scene.required(h),"description":self.scene.accessible_description(h),
+                "accessibilityHidden":self.scene.accessibility_hidden(h),"required":self.scene.required(h),"description":self.scene.accessible_description(h),
                 "elementId":key.and_then(|(_,m)|m.semantics.element_id.as_deref()),
                 "labelFor":key.and_then(|(_,m)|m.semantics.label_for.as_deref()),
                 "href":key.and_then(|(k,_)|self.live.specs[k.0].href),

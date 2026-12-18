@@ -27,8 +27,14 @@ pub fn check(path: &Path, code: &str, engine: &str) -> Result<()> {
         .stdin(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()?;
-    child.stdin.take().unwrap().write_all(code.as_bytes())?;
-    let out = child.wait_with_output()?;
+    // Drain diagnostics while sending the script. A failed build can exit
+    // before reading stdin, in which case its stderr explains the broken pipe.
+    let mut input = child.stdin.take().unwrap();
+    let (out, sent) = std::thread::scope(|scope| {
+        let writer = scope.spawn(move || input.write_all(code.as_bytes()));
+        (child.wait_with_output(), writer.join().unwrap())
+    });
+    let out = out?;
     if !out.status.success() {
         return Err(format!(
             "{}: {}",
@@ -37,5 +43,6 @@ pub fn check(path: &Path, code: &str, engine: &str) -> Result<()> {
         )
         .into());
     }
+    sent?;
     Ok(())
 }

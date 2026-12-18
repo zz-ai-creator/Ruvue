@@ -907,6 +907,79 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
 }
 
 #[test]
+fn label_slots_fold_per_call_and_preserve_hidden_markers() {
+    let project = Project::new("label-slots");
+    let path = project.0.join("App.ruvue");
+    let component = r#"<script setup>
+        const required = ref(false)
+        const target = ref("")
+        const caption = ref("")
+    </script><template>
+        <label :for="target" :aria-label="caption">
+            <slot/>
+            <div v-if="required || !!$slots.marker" aria-hidden="true">
+                <slot name="marker"><text>*</text></slot>
+            </div>
+        </label>
+    </template>"#;
+    project.write("Caption.ruvue", component);
+    project.write(
+        "App.ruvue",
+        r#"<script setup>
+        import Caption from './Caption.ruvue'
+    </script><template><window>
+        <Caption>First</Caption>
+        <Caption>Second<template #marker><text>!</text></template></Caption>
+        <label>Standalone</label>
+    </window></template>"#,
+    );
+    let load = || {
+        let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        assert!(program.native_source().contains("set_accessibility_hidden"));
+        program
+            .development_ir("quickjs", "software", "test")
+            .unwrap()
+    };
+    let ir = load();
+    let nodes = ir["nodes"].as_array().unwrap();
+    let markers: Vec<_> = nodes
+        .iter()
+        .filter(|n| n["bindings"]["aria_hidden"].is_array())
+        .collect();
+    assert_eq!(markers.len(), 2);
+    assert!(markers[0]["bindings"]["condition"].is_string());
+    assert!(markers[1]["bindings"]["condition"].is_null());
+    for text in ["First", "Second", "Standalone"] {
+        assert!(ir["strings"].as_array().unwrap().iter().any(|s| s == text));
+    }
+    project.write(
+        "Caption.ruvue",
+        &component.replace("required || !!$slots.marker", "$slots.marker && required"),
+    );
+    let ir = load();
+    assert_eq!(
+        ir["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| n["bindings"]["aria_hidden"].is_array())
+            .count(),
+        1
+    );
+    project.write(
+        "Caption.ruvue",
+        &component.replace("$slots.marker", "$slots.missing"),
+    );
+    assert!(
+        ruvue_backend_ruvis::compile_program(&path)
+            .err()
+            .unwrap()
+            .message
+            .contains("Unknown slot missing")
+    );
+}
+
+#[test]
 fn paint_variants_share_inherited_style_keys() {
     let project = Project::new("inherited");
     project.write("App.ruvue", r#"<script setup>

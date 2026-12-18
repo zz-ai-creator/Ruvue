@@ -58,6 +58,7 @@ struct Link {
     placeholder: Option<(bool, String)>,
     invalid: Option<(bool, String)>,
     required: Option<(bool, String)>,
+    aria_hidden: Option<(bool, String)>,
     aria_required: Option<(bool, String)>,
     labelled_by: Option<(bool, String)>,
     described_by: Option<(bool, String)>,
@@ -834,6 +835,7 @@ impl Pass<'_> {
                             | "aria-checked"
                             | "aria-valuetext"
                             | "aria-invalid"
+                            | "aria-hidden"
                             | "aria-required"
                             | "tabindex"
                             | "aria-orientation"
@@ -902,6 +904,7 @@ impl Pass<'_> {
                         "aria-selected" => &mut link.selected,
                         "aria-checked" => &mut link.checked,
                         "aria-invalid" => &mut link.invalid,
+                        "aria-hidden" => &mut link.aria_hidden,
                         "aria-required" => &mut link.aria_required,
                         "required" => &mut link.required,
                         "tabindex" => &mut link.tab_index,
@@ -1007,12 +1010,13 @@ impl Pass<'_> {
                 _ => attrs.push(a),
             }
         }
-        if label_element
-            && (link.label_for.is_none() || link.click.is_some() || link.role.is_some())
-        {
+        if label_element {
+            link.label_for.get_or_insert_with(|| (false, String::new()));
+        }
+        if label_element && (link.click.is_some() || link.role.is_some()) {
             return Err(error(
                 n.byte,
-                "A label requires for and delegates activation to its target".into(),
+                "A label delegates activation to its target".into(),
             ));
         }
         if button {
@@ -1376,6 +1380,7 @@ fn compile_module(
             ("aria-valuetext", &link.value_text, ValueType::String),
             ("aria-invalid", &link.invalid, ValueType::Bool),
             ("required", &link.required, ValueType::Bool),
+            ("aria-hidden", &link.aria_hidden, ValueType::Bool),
             ("aria-required", &link.aria_required, ValueType::Bool),
             ("aria-labelledby", &link.labelled_by, ValueType::String),
             ("aria-describedby", &link.described_by, ValueType::String),
@@ -1660,6 +1665,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         )
         .unwrap();
         inline::emit_runs(&mut out, node, link);
+        writeln!(out, "aria_hidden:{:?},", link.aria_hidden).unwrap();
         writeln!(out, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
         writeln!(

@@ -26,6 +26,8 @@ use std::{
     path::Path,
 };
 pub use template::lower_bindings;
+#[doc(hidden)]
+pub use template::slot_condition;
 
 #[derive(Debug)]
 pub struct Error {

@@ -160,6 +160,23 @@ impl Scope<'_> {
             }
         }
         for mut child in std::mem::take(&mut n.children) {
+            if let Flow::If(expr) = &mut child.flow
+                && let Some((field, op, slot)) = ruvue_compiler::slot_condition(expr)
+                && let Some(present) = presence(slot, child.byte)?
+            {
+                if present == (op == "||") {
+                    *expr = slot.into();
+                } else {
+                    *expr = field.into();
+                }
+                for a in child
+                    .attributes
+                    .iter_mut()
+                    .filter(|a| a.role == Role::Condition)
+                {
+                    a.value.clone_from(expr);
+                }
+            }
             if let Flow::If(expr) = &child.flow
                 && let Some(present) = presence(expr, child.byte)?
             {
@@ -608,7 +625,9 @@ impl Graph {
                 for item in content {
                     // Materialize text only at its final layout outlet. Forwarding
                     // components and native text outlets preserve the original node.
-                    if n.tag == "div" && item.content.is_some() {
+                    if matches!(n.tag.as_str(), "div" | "label" | "button")
+                        && item.content.is_some()
+                    {
                         if matches!(&item.content, Some(Content::Literal(s)) if s.trim().is_empty())
                         {
                             continue;
