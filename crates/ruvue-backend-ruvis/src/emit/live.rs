@@ -1725,7 +1725,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             .collect::<Vec<_>>();
         writeln!(out, "outlines:&{outlines:?},").unwrap();
         out.push_str("inset_outlines:&[");
-        for style in &node.live_styles {
+        for style in node.live_styles.iter() {
             if let Some((width, color)) = &style.inset_outline {
                 write!(out, "Some(({width:?},{color})),").unwrap();
             } else {
@@ -1734,7 +1734,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         }
         out.push_str("],");
         out.push_str("important:&[");
-        for style in &node.live_styles {
+        for style in node.live_styles.iter() {
             write!(out, "&{:?},", style.important).unwrap();
         }
         out.push_str("],");
@@ -1745,7 +1745,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             .collect::<Vec<_>>();
         writeln!(out, "local_colors:&{local_colors:?},").unwrap();
         out.push_str("effects:|id|{static FX:&[fn()->Effects]=&[");
-        for s in &node.live_styles {
+        for s in node.live_styles.iter() {
             let next = effect_factories.len();
             let id = effect_factories.entry(s.effects()).or_insert(next);
             write!(out, "effect_{id},").unwrap();
@@ -1764,19 +1764,19 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         writeln!(out,"transition:&{times:?},mask:{mask},system:{system},select:|group,parent,flags|{{const P:&[usize]=&{ids:?};let k=(group,P[parent],flags);").unwrap();
         if node.lookup.len() <= 32 {
             out.push_str("match k{");
-            for (key, id) in &node.lookup {
+            for (key, id) in node.lookup.iter() {
                 writeln!(out, "{key:?}=>{id},").unwrap();
             }
             out.push_str("_=>unreachable!()}");
         } else {
             out.push_str("static ROWS:&[((usize,usize,usize),usize)]=&[");
-            for (key, id) in &node.lookup {
+            for (key, id) in node.lookup.iter() {
                 writeln!(out, "({key:?},{id}),").unwrap();
             }
             out.push_str("];ROWS[ROWS.binary_search_by_key(&k,|r|r.0).unwrap()].1");
         }
         out.push_str("},style:|variant,vp|{static STYLES:&[fn([f32;2])->(Style,Visual,Extras)]=&[");
-        for style in &node.live_styles {
+        for style in node.live_styles.iter() {
             let (layout, mut visual) = node.styled(style);
             if let Some(svg) = &link.vector {
                 let data = svg.replace("currentColor", &style.svg_color());
@@ -1996,7 +1996,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     let inset = ui
         .nodes
         .iter()
-        .flat_map(|node| &node.live_styles)
+        .flat_map(|node| node.live_styles.iter())
         .any(|style| style.inset_outline.is_some());
     let mut out = include_str!("runtime.inc").replace(
         "// @apply_inset_outline",
@@ -2124,7 +2124,7 @@ impl Live {
                 &include_str!("surface.inc").replace("// @surface_arms", &arms),
             );
     }
-    let styles = || ui.nodes.iter().flat_map(|node| &node.live_styles);
+    let styles = || ui.nodes.iter().flat_map(|node| node.live_styles.iter());
     if shared || styles().any(|style| style.shadows.len() > 1) {
         out = out.replace(
             "// @apply_box_shadows",

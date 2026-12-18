@@ -137,7 +137,7 @@ pub(super) fn emit_runs(out: &mut String, node: &StaticNode, link: &Link) {
     )
     .unwrap();
     if !link.runs.is_empty() {
-        for style in &node.live_styles {
+        for style in node.live_styles.iter() {
             write!(out, "&{:?},", style.runs).unwrap();
         }
     }

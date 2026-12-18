@@ -20,7 +20,7 @@ impl Program {
         let mut pool = Vec::new();
         for (node, link) in ui.nodes.iter().zip(&self.links) {
             let mut styles = Vec::new();
-            for s in &node.live_styles {
+            for s in node.live_styles.iter() {
                 let mut style = s
                     .development_style()
                     .ok_or("Unsupported development effect or viewport formula")?;

@@ -6,6 +6,22 @@ pub use live::{
 };
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;
+use std::sync::Arc;
+
+// Local to a single lowering pass, with a fixed rule set and switch order.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct StyleInputs<'a> {
+    parent: Option<usize>,
+    inherited: Vec<usize>,
+    tag: &'a str,
+    source: &'a str,
+    root: bool,
+    scopes: &'a [usize],
+    literals: Vec<(&'a str, &'a str)>,
+    switches: Vec<(&'a str, usize)>,
+    classes: Vec<&'a str>,
+}
+type Lookup = BTreeMap<(usize, usize, usize), usize>;
 
 #[derive(Debug, Serialize)]
 pub enum StaticProperty {
@@ -20,9 +36,11 @@ pub struct StaticNode {
     pub primitive: String,
     styles: Vec<crate::style::Style>,
     #[serde(skip)]
-    live_styles: Vec<crate::style::Style>,
+    live_styles: Arc<[crate::style::Style]>,
     #[serde(skip)]
-    lookup: BTreeMap<(usize, usize, usize), usize>,
+    lookup: Arc<Lookup>,
+    #[serde(skip)]
+    style_owner: usize,
     #[serde(skip)]
     inherited_ids: Vec<usize>,
     #[serde(skip)]
@@ -137,6 +155,7 @@ fn lower(
         None,
         &mut BTreeMap::new(),
         &component.styles,
+        &mut BTreeMap::new(),
     )
     .map_err(|(at, m)| error(at, m))?;
     for (index, name) in switches.iter().enumerate() {
@@ -196,12 +215,13 @@ impl StaticUi {
         &self.resources
     }
 
-    fn push(
+    fn push<'a>(
         &mut self,
-        node: &UiNode,
+        node: &'a UiNode,
         parent: Option<usize>,
         pool: &mut BTreeMap<String, usize>,
         rules: &[ruvue_compiler::StyleRule],
+        cache: &mut BTreeMap<StyleInputs<'a>, usize>,
     ) -> Result<(), (usize, String)> {
         let id = self.nodes.len();
         let mut properties = BTreeMap::new();
@@ -342,82 +362,116 @@ impl StaticUi {
         } else {
             vec![0]
         };
-        let system = rules
-            .iter()
-            .any(|r| r.values.iter().any(|d| d.source.contains("light-dark(")));
-        for state in 0..(1usize << self.switches.len()) {
-            let active = bindings
+        // Keep class bit order but exclude the instance-specific script paths.
+        // Inline runs carry their own selector trees and cannot use this key.
+        let owner = if node.inline_children.is_empty() {
+            let key = StyleInputs {
+                parent: parent.map(|i| self.nodes[i].style_owner),
+                inherited: inherited_ids.clone(),
+                tag: &node.tag,
+                source: &node.source_tag,
+                root: node.root,
+                scopes: &node.scopes,
+                literals: node
+                    .attributes
+                    .iter()
+                    .filter(|a| a.role == Role::Literal)
+                    .map(|a| (a.name.as_str(), a.value.as_str()))
+                    .collect(),
+                switches: bindings.clone(),
+                classes: local.iter().map(|x| x.0).collect(),
+            };
+            *cache.entry(key).or_insert(id)
+        } else {
+            id
+        };
+        let (styles, live_styles, lookup) = if owner != id {
+            let old = &self.nodes[owner];
+            (
+                old.styles.clone(),
+                old.live_styles.clone(),
+                old.lookup.clone(),
+            )
+        } else {
+            let system = rules
                 .iter()
-                .filter_map(|&(class, mask)| (state & mask != 0).then_some(class))
-                .collect::<Vec<_>>();
-            for theme in 0..=usize::from(system) {
-                for band in 0..=self.breakpoints.len() * 2 {
-                    let viewport = if band == 0 {
-                        -1.
-                    } else {
-                        self.breakpoints[(band - 1) / 2] as f32
-                            + if band % 2 == 0 { 0.5 } else { 0. }
-                    };
-                    let group = (band * (1 << self.switches.len()) + state) * 2 + theme;
-                    let parents = if let Some(i) = parent {
-                        self.nodes[i]
-                            .lookup
-                            .range((group, 0, 0)..=(group, usize::MAX, usize::MAX))
-                            .map(|(_, id)| inherited_ids[*id])
-                            .collect::<std::collections::BTreeSet<_>>()
-                    } else {
-                        std::collections::BTreeSet::from([0])
-                    };
-                    for pid in parents {
-                        for bits in 0..(1usize << local.len()) {
-                            let mut selected = active.clone();
-                            selected.extend(local.iter().enumerate().filter_map(
-                                |(i, (class, _))| (bits & (1 << i) != 0).then_some(*class),
-                            ));
-                            for flags in (0..64)
-                                .filter(|f| f & state_mask == *f && (f & 8 == 0 || f & 3 == 0))
-                            {
-                                let style = crate::style::Style::lower(
-                                    node,
-                                    &applicable,
-                                    parent.map(|i| &self.nodes[i].live_styles[pid]),
-                                    &selected,
-                                    flags | (theme << 6),
-                                    viewport,
-                                )?;
-                                let ids = buckets.entry(style.bucket()).or_default();
-                                let id = ids
-                                    .iter()
-                                    .copied()
-                                    .find(|&i| live_styles[i] == style)
-                                    .unwrap_or_else(|| {
-                                        let id = live_styles.len();
-                                        live_styles.push(style);
-                                        ids.push(id);
-                                        id
-                                    });
-                                lookup.insert((group, pid, flags | (bits << 6)), id);
-                                if lookup.len() > 8192 {
-                                    return Err((
-                                        node.byte,
-                                        "Too many inherited style combinations".into(),
-                                    ));
+                .any(|r| r.values.iter().any(|d| d.source.contains("light-dark(")));
+            for state in 0..(1usize << self.switches.len()) {
+                let active = bindings
+                    .iter()
+                    .filter_map(|&(class, mask)| (state & mask != 0).then_some(class))
+                    .collect::<Vec<_>>();
+                for theme in 0..=usize::from(system) {
+                    for band in 0..=self.breakpoints.len() * 2 {
+                        let viewport = if band == 0 {
+                            -1.
+                        } else {
+                            self.breakpoints[(band - 1) / 2] as f32
+                                + if band % 2 == 0 { 0.5 } else { 0. }
+                        };
+                        let group = (band * (1 << self.switches.len()) + state) * 2 + theme;
+                        let parents = if let Some(i) = parent {
+                            self.nodes[i]
+                                .lookup
+                                .range((group, 0, 0)..=(group, usize::MAX, usize::MAX))
+                                .map(|(_, id)| inherited_ids[*id])
+                                .collect::<std::collections::BTreeSet<_>>()
+                        } else {
+                            std::collections::BTreeSet::from([0])
+                        };
+                        for pid in parents {
+                            for bits in 0..(1usize << local.len()) {
+                                let mut selected = active.clone();
+                                selected.extend(local.iter().enumerate().filter_map(
+                                    |(i, (class, _))| (bits & (1 << i) != 0).then_some(*class),
+                                ));
+                                for flags in (0..64)
+                                    .filter(|f| f & state_mask == *f && (f & 8 == 0 || f & 3 == 0))
+                                {
+                                    let style = crate::style::Style::lower(
+                                        node,
+                                        &applicable,
+                                        parent.map(|i| &self.nodes[i].live_styles[pid]),
+                                        &selected,
+                                        flags | (theme << 6),
+                                        viewport,
+                                    )?;
+                                    let ids = buckets.entry(style.bucket()).or_default();
+                                    let id = ids
+                                        .iter()
+                                        .copied()
+                                        .find(|&i| live_styles[i] == style)
+                                        .unwrap_or_else(|| {
+                                            let id = live_styles.len();
+                                            live_styles.push(style);
+                                            ids.push(id);
+                                            id
+                                        });
+                                    lookup.insert((group, pid, flags | (bits << 6)), id);
+                                    if lookup.len() > 8192 {
+                                        return Err((
+                                            node.byte,
+                                            "Too many inherited style combinations".into(),
+                                        ));
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                styles.push(crate::style::Style::lower(
+                    node,
+                    &applicable,
+                    parent.and_then(|i| self.nodes[i].styles.get(state)),
+                    &active,
+                    0,
+                    0.,
+                )?);
             }
-            styles.push(crate::style::Style::lower(
-                node,
-                &applicable,
-                parent.and_then(|i| self.nodes[i].styles.get(state)),
-                &active,
-                0,
-                0.,
-            )?);
-        }
+            (styles, Arc::from(live_styles), Arc::new(lookup))
+        };
         self.nodes.push(StaticNode {
+            style_owner: owner,
             inherited_ids,
             styles,
             live_styles,
@@ -439,7 +493,7 @@ impl StaticUi {
             byte: node.byte,
         });
         for child in node.children.iter().filter(|n| n.content.is_none()) {
-            self.push(child, Some(id), pool, rules)?;
+            self.push(child, Some(id), pool, rules, cache)?;
         }
         Ok(())
     }
@@ -601,5 +655,39 @@ impl StaticNode {
             Some(StaticProperty::Resource(i)) => Some(*i),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod reuse_tests {
+    use super::*;
+
+    #[test]
+    fn repeated_styles_keep_instance_bindings_and_parent_context() {
+        let src = r#"<template>
+          <window width="320px" height="200px">
+            <div class="red"><div :class="{ active: .first }"/></div>
+            <div class="red"><div :class="{ active: .second }"/></div>
+            <div class="blue"><div :class="{ active: .first }"/></div>
+            <div class="red"><div :class="{ other: .first }"/></div>
+          </window>
+        </template>
+        <style>
+        .red {color: red;} .blue {color: blue;}
+        .active {font-weight: 600;} .other {font-weight: 700;}
+        </style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| {
+            Diagnostic::new(Path::new("Example.ruvue"), src, at, m)
+        })
+        .unwrap();
+        let n = &ui.nodes;
+        assert!(Arc::ptr_eq(&n[2].live_styles, &n[4].live_styles));
+        assert!(Arc::ptr_eq(&n[2].lookup, &n[4].lookup));
+        assert_eq!(n[2].class_fields, [".first"]);
+        assert_eq!(n[4].class_fields, [".second"]);
+        assert_ne!(n[2].live_styles, n[6].live_styles);
+        assert_ne!(n[2].live_styles, n[8].live_styles);
     }
 }
