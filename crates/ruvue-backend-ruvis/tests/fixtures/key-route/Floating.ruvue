@@ -1,0 +1,23 @@
+<script setup lang="ts">
+const opened = defineModel<boolean>({ default: false })
+const placement = ref("above-center")
+function toggle() { opened.value = !opened.value }
+function move() { placement.value = "below-start" }
+</script>
+<template>
+  <div class="anchor">
+    <button class="trigger" @click="toggle">Details</button>
+    <dialog popover="auto" v-model="opened" autofocus :placement="placement" width="auto" height="auto" gap="0px">
+      <div class="body">
+        <button disabled>Skip</button>
+        <button @click="move">Review</button>
+      </div>
+    </dialog>
+  </div>
+</template>
+<style scoped>
+.anchor { display: flex; flex-direction: column; width: 100px; height: 32px; }
+.body { display: flex; flex-direction: column; padding: 12px; gap: 8px; }
+button { width: 96px; height: 32px; }
+.trigger { width: 100px; }
+</style>

@@ -132,7 +132,9 @@ Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name f
 
 ### Anchored menus
 
-Place the dialog immediately after the trigger. Set `popover="auto"`, a positive pixel width and height, and an optional nonnegative pixel gap (default 4px). The overlay can be wider than the trigger. It flips above when space is short and stays within the viewport. The existing `width="100%"` list without an explicit gap retains trigger focus.
+Place the dialog immediately after its trigger in the same container. Set `popover="auto"`. Each dimension accepts positive pixel lengths or `auto` for intrinsic sizing within the viewport. Height also accepts a positive numeric binding. The optional nonnegative pixel gap defaults to 4px. The existing `width="100%"` list without a gap, placement, intrinsic height or autofocus retains trigger focus.
+
+Use `placement="above-center"`, `below-start` or `right-start` to choose the preferred side. The overlay can flip when space is limited. A string binding such as `:placement="position"` repositions the open overlay without resetting focus. Add `autofocus` to move focus once on opening to the first enabled descendant in Tab order. Escape and outside clicks on blank space restore focus. Clicking a different control moves focus to it. A component may bind `v-model` to a writable `defineModel<boolean>` and native dismissal updates the parent.
 
 ```html
 <div role="button" aria-label="Actions" aria-haspopup="menu"

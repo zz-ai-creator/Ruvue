@@ -185,6 +185,7 @@ type KeyCall = (&'static str, String, Option<String>);
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
     popup_height: Option<f32>,
+    popup_placement: Option<ui::OverlayPlacement>,
     element_id: Option<String>,
     label_for: Option<String>,
     aria_hidden: bool,
@@ -301,6 +302,9 @@ struct Template {
     aria_disabled: Option<(bool, &'static str)>,
     has_popup: bool,
     popup_gap: Option<u32>,
+    popup_auto_width: bool,
+    popup_autofocus: bool,
+    popup_placement: Option<(bool,&'static str)>,
     popup_height: Option<(bool,&'static str)>,
     tab_index: Option<(bool, &'static str)>,
     orientation: Option<(bool, &'static str)>,
@@ -792,6 +796,13 @@ impl Live {
                     }
                     result.push(Desired {
                         semantics: Semantics {
+                            popup_placement: match t.popup_placement.map(resolve).transpose()?.as_deref() {
+                                Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
+                                Some("below-start") => Some(ui::OverlayPlacement::BottomStart),
+                                Some("right-start") => Some(ui::OverlayPlacement::RightStart),
+                                None => None,
+                                _ => return Err("Invalid popover placement".into()),
+                            },
                             popup_height: t.popup_height.map(resolve).transpose()?.map(|raw| {
                                 raw.parse::<f32>().ok().filter(|x| x.is_finite() && *x>0.).ok_or("Expected a positive finite popover height")
                             }).transpose()?,
@@ -1246,6 +1257,9 @@ impl Live {
             });
             let h = if keep.contains(&d.key) || d.parent.is_none() {
                 let h = prev.as_ref().map_or(scene.root(), |p| p.handle);
+                if let Some(placement) = d.semantics.popup_placement {
+                    scene.set_overlay_placement(h,placement).map_err(|e|format!("Popover placement: {e:?}"))?;
+                }
                 if let Some(height) = d.semantics.popup_height {
                     scene.set_anchored_height(h,height).map_err(|e|format!("Popover height: {e:?}"))?;
                 }
@@ -1328,7 +1342,20 @@ impl Live {
                         .find(|m| m.parent == d.parent)
                         .ok_or("Popover requires a preceding trigger")?;
                     let side = self.popup_ancestor(d.key.0).is_some();
-                    if w == 0 && t.popup_gap.is_none() && !side {
+                    if t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
+                        let width = if t.popup_auto_width { None } else if w == 0 {
+                            Some(scene.layout_bounds(anchor.handle).map_err(|e| format!("Anchor: {e:?}"))?
+                                .ok_or("Popover trigger is not visible")?[2])
+                        } else { Some(w as f32) };
+                        scene.anchored_overlay_with(anchor.handle, visual, ui::OverlayOptions {
+                            width, height: (height > 0.).then_some(height),
+                            gap: t.popup_gap.unwrap_or(4) as f32, modal: false,
+                            placement: d.semantics.popup_placement.unwrap_or(if side {
+                                ui::OverlayPlacement::RightStart
+                            } else { ui::OverlayPlacement::BottomStart }),
+                            restore_on_outside: true,
+                        })
+                    } else if w == 0 && t.popup_gap.is_none() && !side {
                         scene.anchored_popup(anchor.handle, height, visual)
                     } else {
                         let width = if w == 0 {
@@ -1776,6 +1803,12 @@ impl Live {
             self.motion.insert((h, 2), id);
         }
         self.configure_navigation(scene, opening)?;
+        if let Some(i) = opening.filter(|&i| self.specs[i].popup_autofocus) {
+            if let Some(key) = self.popups.iter().find(|key| key.0 == i) {
+                scene.focus_first_descendant(self.mounted[key].handle)
+                    .map_err(|e|format!("Popover autofocus: {e:?}"))?;
+            }
+        }
         // @bind_labels
         Ok(())
     }

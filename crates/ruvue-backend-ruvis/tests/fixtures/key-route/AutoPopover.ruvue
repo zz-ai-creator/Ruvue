@@ -1,0 +1,19 @@
+<script setup>
+import Floating from './Floating.ruvue'
+const opened = ref(false)
+const status = computed<string>(() => opened.value ? "Open" : "Closed")
+</script>
+<template>
+  <window width="400px" height="320px">
+    <div class="stack">
+      <Floating v-model="opened"/>
+      <button class="outside">After</button>
+      <text class="caption">{{ status }}</text>
+    </div>
+  </window>
+</template>
+<style scoped>
+.stack { display: flex; flex-direction: column; width: 400px; height: 320px; padding: 128px 0px 0px 150px; }
+.outside { position: absolute; top: 260px; left: 20px; width: 90px; height: 32px; }
+.caption { position: absolute; top: 8px; left: 8px; }
+</style>

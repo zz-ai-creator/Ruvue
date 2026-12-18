@@ -132,7 +132,9 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 ### 锚定菜单
 
-弹层紧跟触发器。使用 `popover="auto"`、正像素宽高以及可选的非负像素间距（默认 4px）。宽度可独立于触发器。下方空间不足时向上翻转，位置受视口约束。未指定间距的 `width="100%"` 列表继续保留触发器焦点。
+弹层与触发器放在同一个容器内，紧跟触发器并设置 `popover="auto"`。宽高分别支持正像素值和按内容测量的 `auto`，尺寸受视口约束。高度还支持绑定正数。可选间距为非负像素值，默认 4px。原有 `width="100%"` 列表在未指定间距、位置、自动高度及自动聚焦时仍保留触发器焦点。
+
+用 `placement="above-center"`、`below-start` 或 `right-start` 指定优先位置，空间不足时可翻转。绑定字符串 `:placement="position"` 可在打开期间换向并保留焦点。添加 `autofocus` 后，仅在打开时按 Tab 顺序聚焦首个可用后代。Escape 和点击外部空白恢复焦点，点击外部控件时焦点转到该控件。组件内可将 `v-model` 绑定到可写的 `defineModel<boolean>`，原生关闭会同步父值。
 
 ```html
 <div role="button" aria-label="Actions" aria-haspopup="menu"

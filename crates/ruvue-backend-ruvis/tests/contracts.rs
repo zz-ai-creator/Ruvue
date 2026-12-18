@@ -1487,6 +1487,10 @@ function toggle() {{ opened.value = !opened.value }}
     for attrs in [
         r#"width="0px" popover="auto""#,
         r#"width="50%" popover="auto""#,
+        r#"width="auto" popover="auto" placement="invalid""#,
+        r#"width="50px" autofocus"#,
+        r#"width="50px" placement="above-center""#,
+        r#"width="50px" popover="auto" :placement="locked""#,
         r#"width="100%""#,
         r#"width="40px" gap="1px""#,
         r#"width="100%" popover="auto" gap="-1px""#,

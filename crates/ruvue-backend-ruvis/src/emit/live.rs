@@ -73,6 +73,9 @@ struct Link {
     aria_disabled: Option<(bool, String)>,
     has_popup: bool,
     popup_gap: Option<u32>,
+    popup_auto_width: bool,
+    popup_autofocus: bool,
+    popup_placement: Option<(bool, String)>,
     popup_height: Option<(bool, String)>,
     selected: Option<(bool, String)>,
     checked: Option<(bool, String)>,
@@ -589,7 +592,7 @@ impl Pass<'_> {
             let invalid = || {
                 error(
                     n.byte,
-                    "dialog requires v-model, width and height in px".into(),
+                    "dialog requires v-model, width and height in px. Anchored popovers also accept auto dimensions, 100% width and bound height".into(),
                 )
             };
             let get = |key: &str| {
@@ -613,14 +616,46 @@ impl Pass<'_> {
             let anchored = match n.attributes.iter().find(|a| a.name == "popover") {
                 Some(a) if a.role == Role::Literal && a.value == "auto" => true,
                 Some(a) => {
-                    return Err(error(
-                        a.byte,
-                        "Use popover=\"auto\" with a pixel width or width=\"100%\"".into(),
-                    ));
+                    return Err(error(a.byte, "Expected popover=\"auto\"".into()));
                 }
                 None => false,
             };
-            let width = if anchored && get("width")? == "100%" {
+            for a in n
+                .attributes
+                .iter()
+                .filter(|a| matches!(a.name.as_str(), "placement" | "autofocus"))
+            {
+                if !anchored {
+                    return Err(error(
+                        a.byte,
+                        "placement and autofocus require an anchored popover".into(),
+                    ));
+                }
+                if a.name == "autofocus" {
+                    if a.role != Role::Literal
+                        || !matches!(a.value.as_str(), "" | "autofocus")
+                        || link.popup_autofocus
+                    {
+                        return Err(error(a.byte, "Use a single literal autofocus".into()));
+                    }
+                    link.popup_autofocus = true;
+                } else {
+                    let dynamic = a.role == Role::Binding;
+                    if link.popup_placement.is_some()
+                        || !(dynamic && name(&a.value)
+                            || a.role == Role::Literal
+                                && matches!(
+                                    a.value.as_str(),
+                                    "above-center" | "below-start" | "right-start"
+                                ))
+                    {
+                        return Err(error(a.byte, "Expected one popover placement: above-center, below-start or right-start".into()));
+                    }
+                    link.popup_placement = Some((dynamic, a.value.clone()));
+                }
+            }
+            link.popup_auto_width = anchored && get("width")? == "auto";
+            let width = if link.popup_auto_width || anchored && get("width")? == "100%" {
                 0
             } else {
                 px("width")?
@@ -651,6 +686,8 @@ impl Pass<'_> {
                 }
                 link.popup_height = Some((true, a.value.clone()));
                 0
+            } else if anchored && get("height")? == "auto" {
+                0
             } else {
                 px("height")?
             };
@@ -658,7 +695,15 @@ impl Pass<'_> {
             n.attributes.retain(|a| {
                 !matches!(
                     a.spelling.as_str(),
-                    "v-model" | "width" | "height" | ":height" | "popover" | "gap"
+                    "v-model"
+                        | "width"
+                        | "height"
+                        | ":height"
+                        | "popover"
+                        | "gap"
+                        | "autofocus"
+                        | "placement"
+                        | ":placement"
                 )
             });
             n.tag = "div".into();
@@ -1653,6 +1698,7 @@ fn compile_module(
         for (attr, binding, ty) in [
             ("id", &link.element_id, ValueType::String),
             ("height", &link.popup_height, ValueType::Float),
+            ("placement", &link.popup_placement, ValueType::String),
             ("for", &link.label_for, ValueType::String),
             ("aria-current", &link.aria_current, ValueType::String),
             ("aria-pressed", &link.aria_pressed, ValueType::Bool),
@@ -1933,9 +1979,9 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_current, link.aria_pressed, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height
+            link.aria_current, link.aria_pressed, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
