@@ -30,12 +30,12 @@ ruvue test crates/ruvue-backend-ruvis/examples/Automation.ruvue --backend ruvis 
 
 - key 表示一次完整按键。keyDown 与 keyUp 使用相同字符串配对。Shift、Control、Meta、Alt 可跨步骤按住。Tab 与 Shift+Tab 正反向切换焦点。focus 接受控件名称，blur 接受 true。Escape 取消预编辑或关闭原生弹层。方向键交由原生处理器、滚动区域、编辑器和已打开的弹层处理。闭合控件未绑定方向键时，值可以保持不变。未绑定的 Alt 组合键报错。
 - click、hover、press、release 使用标签。pointerMove、pointerDown、pointerUp、clickAt、doubleClick 接受逻辑坐标 [x,y]。drag 接受点数组。wheel 使用 at、deltaY 和可选的 deltaX。advanceMs 用于推进模拟时间。计时器与高度过渡共享累积预览时钟。可推进到中间时刻检查移动边缘，或推进到动画结束再比较最终布局。
-- type 一次提交一段文本。select 接受 [start,end]，位置按 Unicode 标量计数，范围 0 至 10000，不能拆分字素。Control 或 Meta 配合 A/C/X/V/Z/Y 可全选、复制、剪切、粘贴、撤销或重做。Shift+Control+Z 也可重做。场景独享剪贴板，clipboard 设置文本，assertClipboard 比较文本。
+- type 模拟键入一段文本，连续键入可合并为一次撤销。剪切、粘贴及每次 IME 提交各自独立。select 接受 [start,end]，位置按 Unicode 标量计数，范围 0 至 10000，不能拆分字素。Control 或 Meta 配合 A/C/X/V/Z/Y 可全选、复制、剪切、粘贴、撤销或重做。Shift+Control+Z 也可重做。场景独享剪贴板，clipboard 设置文本，assertClipboard 比较文本。
 - ime 每次传入 `{"preedit":"ni"}`、`{"cancel":true}` 或 `{"commit":"你"}` 之一。assertComposition 比较预编辑时完整显示的文字，未组合时使用 null。真实候选窗位置和系统剪贴板集成需要桌面测试。
 
 ## 观察与断言
 
-- inspect 通过唯一标签查询 bounds、style、semantics、selection 和 text。优先使用显式控件名称。assertFocused 接受名称或 null。标签与控件同名时，inspect 和 assertFocused 均可用 `{"label":"Summary","role":"TextInput"}` 限定角色。角色取 semantics.role 的精确值，同名同角色仍报歧义。assertVisible、assertHidden、assertDisabled 使用标签。
+- inspect 通过唯一标签查询 bounds、layoutBounds、style、semantics、selection 和 text。bounds 是像素对齐后换算的逻辑框，layoutBounds 与 tree 一致，保留变换和像素取整前的逻辑坐标。优先使用显式控件名称。assertFocused 接受名称或 null。标签与控件同名时，inspect 和 assertFocused 均可用 `{"label":"Summary","role":"TextInput"}` 限定角色。角色取 semantics.role 的精确值，同名同角色仍报歧义。assertVisible、assertHidden、assertDisabled 使用标签。
 - 使用 label 搭配预期字段。assertBounds 支持 x、y、width、height 和可选逻辑容差 tolerance。assertStyle 支持 width、height、background、color、fontSize、fontWeight、borderRadius。assertSemantics 支持 name、role、focused、focusVisible、disabled、hover、pressed、checked、expanded、hasPopup、controls、selected、value、valueMin、valueMax、valueNow。assertValue 使用 value。assertSelection 支持 text、caret、composing、display。仅提供适用字段。几何默认容差为 0.51 物理像素。样式反映布局和绘制属性，最终合成像素需另行验证。
 - assertSemantics 可检查 readOnly、placeholder 和 invalid，assertStyle 可检查 placeholderColor。参见[输入框场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/fields.json)。
 - 用 `tree` 或 `assertSemantics` 检查字段关联。`elementId` 对应模板的 `id`，`tree.id` 的数值标识已挂载的实例。标签的 `labelFor` 对应声明的 `for`。`labelledBy` 和 `describedBy` 分别列出 `aria-labelledby` 和 `aria-describedby` 中已挂载的 ID，按引用顺序去重，以空格分隔。列表为空时返回 `null`。引用目标的文本发生变化或目标卸载时，渲染器重新计算 `description`。无描述时返回 `null`。

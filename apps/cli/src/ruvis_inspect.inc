@@ -222,7 +222,11 @@ impl Preview {
                 "composing": e.composing(), "display": e.display_text()
             })
         });
+        let layout = self.scene.layout_bounds(h)
+            .map_err(|e| format!("Layout bounds: {e:?}"))?
+            .map(|[x,y,width,height]| json!({"x":x,"y":y,"width":width,"height":height}));
         Ok(json!({
+            "layoutBounds": layout,
             "action": "inspect", "ok": true, "label": label, "text": self.inspect_text(h),
             "type": mounted.map(|(k,_)| self.element_type(k.0)),
             "bounds": {"x": logical(x), "y": logical(y), "width": width, "height": height},

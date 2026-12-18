@@ -1,0 +1,23 @@
+[
+  {"key":"Tab"},
+  {"inspect":"Entry"},
+  {"type":"A"},
+  {"type":"B"},
+  {"key":"Enter"},
+  {"key":"Control+z"},
+  {"assertValue":{"label":"Entry","value":""}},
+  {"key":"Control+y"},
+  {"assertValue":{"label":"Entry","value":"AB"}},
+  {"key":"C"},
+  {"clipboard":"!"}, {"key":"Control+v"},
+  {"key":"Control+z"},
+  {"assertValue":{"label":"Entry","value":"ABC"}},
+  {"key":"Control+a"}, {"key":"Control+x"},
+  {"assertClipboard":"ABC"},
+  {"key":"Control+z"},
+  {"assertValue":{"label":"Entry","value":"ABC"}},
+  {"key":"End"},
+  {"ime":{"commit":"D"}}, {"ime":{"commit":"E"}},
+  {"key":"Control+z"},
+  {"assertValue":{"label":"Entry","value":"ABCD"}}
+]

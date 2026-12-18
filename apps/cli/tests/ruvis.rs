@@ -327,6 +327,7 @@ fn web_keyboard_and_pointer_routes() {
             ("FieldRefs.ruvue", "field-refs.json"),
             ("ToggleButton.ruvue", "toggle-button.json"),
             ("Modality.ruvue", "modality.json"),
+            ("Typing.ruvue", "typing.json"),
             ("RoleLookup.ruvue", "role-lookup.json"),
             ("HiddenName.ruvue", "hidden-name.json"),
             ("SlotChain.ruvue", "slot-chain.json"),
@@ -361,6 +362,9 @@ fn web_keyboard_and_pointer_routes() {
                     ],
                     true,
                 );
+                if app == "Typing.ruvue" {
+                    assert_eq!(data["steps"][1]["layoutBounds"]["width"], 133.25);
+                }
                 assert!(
                     data["steps"]
                         .as_array()

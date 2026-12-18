@@ -46,7 +46,7 @@ impl Preview {
                 if value.is_empty() {
                     return Err("Expected nonempty text".into());
                 }
-                self.editor_command(Edit::Commit(value.to_owned()))?;
+                self.editor_command(Edit::Type(value.to_owned()))?;
             }
             "select" => {
                 let range = arg
@@ -352,9 +352,9 @@ impl Preview {
                 if name == "c" {
                     return Ok(());
                 }
-                Edit::Delete
+                Edit::Cut
             }
-            "v" => Edit::Commit(self.input.clipboard.clone()),
+            "v" => Edit::Paste(self.input.clipboard.clone()),
             _ => return Err(format!("Unsupported shortcut: {key}")),
         };
         self.editor_command(edit)
@@ -418,14 +418,14 @@ impl Preview {
                     "ArrowRight" => Edit::Right(shift),
                     "ArrowUp" if multi => Edit::Up(shift),
                     "ArrowDown" if multi => Edit::Down(shift),
-                    "Enter" if multi => Edit::Commit("\n".into()),
+                    "Enter" if multi => Edit::Type("\n".into()),
                     "ArrowUp" | "ArrowDown" | "Enter" => return Ok(()),
                     "Home" => Edit::Home(shift),
                     "End" => Edit::End(shift),
                     "Backspace" => Edit::Backspace,
                     "Delete" => Edit::Delete,
-                    "Space" => Edit::Commit(" ".into()),
-                    s if s.chars().count() == 1 => Edit::Commit(if shift {
+                    "Space" => Edit::Type(" ".into()),
+                    s if s.chars().count() == 1 => Edit::Type(if shift {
                         s.to_ascii_uppercase()
                     } else {
                         s.to_owned()
