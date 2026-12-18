@@ -32,6 +32,33 @@ function __checkValue(type, value) {
         throw TypeError("Expected " + type + " component value");
     return value;
 }
+function __derivedCell(key, fn, history) {
+    let deps, cached, running = false;
+    function evaluate() {
+        if (running) throw Error("Computed cycle at " + key);
+        running = true;
+        const outer = __reading;
+        __reading = undefined;
+        try {
+            if (deps) {
+                let valid = true;
+                for (const [dep, previous] of deps) {
+                    if (!Object.is(dep.value, previous)) { valid = false; break; }
+                }
+                if (valid) return cached;
+            }
+            __reading = new Map();
+            cached = history ? fn(cached) : fn();
+            deps = __reading;
+            return cached;
+        } finally {
+            __reading = outer;
+            running = false;
+        }
+    }
+    const cell = Object.freeze({ get value() { return __track(cell, evaluate()); } });
+    return cell;
+}
 function __scope(ids, arrays, supplied, vectors = {}) {
     const locals = new Map();
     const has = key => Object.prototype.hasOwnProperty.call(vectors, key) ? locals.has(key) : __slots.has(ids[key]);
@@ -92,35 +119,12 @@ function __scope(ids, arrays, supplied, vectors = {}) {
             if (fresh && arguments.length > 1 && !supplied.includes(key)) cell.value = initial;
             return cell;
         },
-        computed(key, fn) {
+        computed(key, fn, history) {
             const output = slot(key);
-            let deps, cached, running = false;
-            function evaluate() {
-                if (running) throw Error("Computed cycle at " + key);
-                running = true;
-                const outer = __reading;
-                __reading = undefined;
-                try {
-                    if (deps) {
-                        let valid = true;
-                        for (const [dep, previous] of deps) {
-                            if (!Object.is(dep.value, previous)) { valid = false; break; }
-                        }
-                        if (valid) return cached;
-                    }
-                    __reading = new Map();
-                    cached = fn();
-                    deps = __reading;
-                    return cached;
-                } finally {
-                    __reading = outer;
-                    running = false;
-                }
-            }
-            const cell = Object.freeze({ get value() { return __track(cell, evaluate()); } });
+            const cell = __derivedCell(key, fn, history);
             let last;
             __derivations.push(() => {
-                const next = evaluate();
+                const next = cell.value;
                 if (next === undefined || !Object.is(last, next)) output.value = next;
                 last = next;
             });

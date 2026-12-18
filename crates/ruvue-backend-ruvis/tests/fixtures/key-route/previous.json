@@ -1,0 +1,44 @@
+[
+  {
+    "assertVisible": "1"
+  },
+  {
+    "assertVisible": "Local local 1"
+  },
+  {
+    "assertVisible": "Shared bound 1"
+  },
+  {
+    "assertVisible": "Rejected bound 1"
+  },
+  {
+    "click": "Next"
+  },
+  {
+    "assertVisible": "12"
+  },
+  {
+    "assertVisible": "Local local 12"
+  },
+  {
+    "assertVisible": "Shared bound 12"
+  },
+  {
+    "assertVisible": "Rejected bound 12"
+  },
+  {
+    "click": "Next"
+  },
+  {
+    "assertVisible": "123"
+  },
+  {
+    "assertVisible": "Local local 123"
+  },
+  {
+    "assertVisible": "Shared bound 123"
+  },
+  {
+    "assertVisible": "Rejected bound 123"
+  }
+]

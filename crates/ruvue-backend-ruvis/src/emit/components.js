@@ -95,10 +95,11 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
             let last = read(field, initial);
             let local = last;
             return {
+                get isBound() { return true; },
                 get value() {
                     const next = read(field, initial);
                     if (!Object.is(next, last)) local = last = next;
-                    return local === undefined ? local : checked(type, local);
+                    return __track(this, local === undefined ? local : checked(type, local));
                 },
                 set value(next) {
                     if (!instance.active) return;
@@ -114,7 +115,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                 return instance.cells[field] = Object.freeze({
                     get value() {
                         const value = read(field, initial);
-                        return value === undefined ? value : checked(site.types[field], value);
+                        return __track(this, value === undefined ? value : checked(site.types[field], value));
                     }
                 });
             },
@@ -134,12 +135,13 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                     if (source) source.value = absent ? fallback : value;
                 }
                 return instance.cells[field] = {
+                    get isBound() { return !!arg; },
                     get value() {
-                        if (!source) return value;
+                        if (!source) return __track(this, value);
                         const current = source.value;
-                        if (absent && current === fallback) return undefined;
+                        if (absent && current === fallback) return __track(this, undefined);
                         absent = false;
-                        return type.endsWith("[]") ? checked(type, current) : current;
+                        return __track(this, type.endsWith("[]") ? checked(type, current) : current);
                     },
                     set value(next) {
                         if (!instance.active) return;
@@ -152,12 +154,20 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                     }
                 };
             },
-            computed(field, fn) {
+            computed(field, fn, history) {
+                // Keep previous values local to the mounted instance. Repeated
+                // reads during projection must not advance the getter.
+                if (history) {
+                    return instance.cells[field] = __derivedCell(field,
+                        previous => checked(site.types[field], fn(previous)), true);
+                }
                 let running = false;
                 return instance.cells[field] = Object.freeze({
                     get value() {
                         if (running) throw Error("Computed cycle at " + field);
-                        const memo = instance.projection;
+                        // A history getter must collect the underlying dependencies
+                        // even if a sibling read this projection earlier.
+                        const memo = __reading ? undefined : instance.projection;
                         if (memo && field in memo) return memo[field];
                         running = true;
                         try {

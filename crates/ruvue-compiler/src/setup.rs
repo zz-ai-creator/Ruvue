@@ -491,10 +491,17 @@ impl Setup {
                             keep(&mut contract)
                         }
                         let arg = call.arguments[0].span();
+                        let history = mode == "computed"
+                            && match &call.arguments[0] {
+                                Argument::ArrowFunctionExpression(f) => !f.params.items.is_empty(),
+                                Argument::FunctionExpression(f) => !f.params.items.is_empty(),
+                                _ => false,
+                            };
+                        let extra = if history { ",true" } else { "" };
                         replacements.push((
                             call.span,
                             format!(
-                                "__rv.{}(\"{key}\",{})",
+                                "__rv.{}(\"{key}\",{}{extra})",
                                 if mode == "computed" {
                                     "computed"
                                 } else if mode == "input" {

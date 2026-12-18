@@ -328,6 +328,7 @@ fn web_keyboard_and_pointer_routes() {
             ("SwitchChange.ruvue", "switch-change.json"),
             ("GroupLabel.ruvue", "group-label.json"),
             ("RecordList.ruvue", "record-list.json"),
+            ("Previous.ruvue", "previous.json"),
             ("ToggleButton.ruvue", "toggle-button.json"),
             ("Modality.ruvue", "modality.json"),
             ("Alert.ruvue", "alert.json"),

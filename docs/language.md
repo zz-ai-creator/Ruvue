@@ -86,6 +86,10 @@ Use one of these forms for a child declaring `const keys = defineModel<string[]>
 
 Use `:modelValue` and `@update:modelValue` for the default model. Supply each model once. Replace arrays instead of mutating their shared contents in place. See the [controlled model example](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue).
 
+Inside a component, `defineModel()` exposes a read-only `isBound` flag. It is true when the parent supplies a model binding or its value prop, including a seed without an update listener. It does not indicate whether the parent accepts updates.
+
+An inline getter such as `computed<string[]>((previous = []) => [...previous, String(props.step)])` receives its last successful result. The first evaluation receives `undefined`. Each mounted instance keeps its own result. Repeated reads with unchanged dependencies reuse it. Treat previous values as immutable, replace arrays on update, and keep the getter free of side effects. Only evaluated results are retained. See the [history fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Previous.ruvue).
+
 ### Root attributes and listeners
 
 Declared props and model names take precedence. Other supported native attributes pass to the single rendered root, including `id`, `for`, `role`, `tabindex`, accessibility attributes, `disabled`, `required`, `readonly`, `placeholder`, `lang` and `dir`. An outer scalar attribute overrides a matching root attribute. Classes accumulate. Use distinct keys across dynamic style bindings. Native validation still applies to the resulting element. Arbitrary attributes and an `$attrs` object are unsupported.

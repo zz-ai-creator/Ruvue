@@ -86,6 +86,10 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 默认模型使用 `:modelValue` 和 `@update:modelValue`。每个模型只提供一次值。更新时替换整个数组，避免原地修改共享数组。参见[受控模型示例](../crates/ruvue-backend-ruvis/tests/fixtures/controlled/App.ruvue)。
 
+组件内的 `defineModel()` 提供只读属性 `isBound`。父级提供双向绑定或传入模型值时为真，包括只传初值且未监听更新的情形。该属性无法判断父级是否接受更新。
+
+内联计算函数如 `computed<string[]>((previous = []) => [...previous, String(props.step)])` 可以读取上一次成功求值的结果。首次参数为 `undefined`。每个挂载实例独立保存结果，依赖不变时重复读取复用结果。请保持计算函数无副作用，将前值视为只读，更新时替换数组。仅实际求值的结果会被保留。参见[前值示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Previous.ruvue)。
+
 ### 根节点属性与事件监听器
 
 优先匹配已声明的属性和模型。其余受支持的原生属性透传到唯一的渲染根节点，包括 `id`、`for`、`role`、`tabindex`、无障碍属性、`disabled`、`required`、`readonly`、`placeholder`、`lang` 和 `dir`。外部标量属性覆盖根节点同名属性。类名合并。多层动态样式绑定应使用不同的键。最终元素仍须符合原生校验规则。暂不支持任意属性和 `$attrs` 对象。
