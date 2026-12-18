@@ -4,6 +4,8 @@
 
 M20 和 M21 已完成。复审后已实现部分表单、列表、同目录组件和视图热更新，详见[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)和 [T1～T4 模板复评](rust-template-review.zh-CN.md)。后续里程碑以实际验收范围为准，默认脚本引擎保持不变。
 
+[M22 实施进度](m22-plan.zh-CN.md)已到 M22.4，见[增量更新架构与性能复审](m22-incremental-review.zh-CN.md)。[可选国际化模块](i18n-plan.zh-CN.md)另列为后续计划。
+
 ## 1. 决策与边界
 
 Ruvue 的基本单元是 **模板、样式和可选的标准 Rust 模块**。模板描述结构和绑定，CSS Lite 描述外观，Rust 模块提供数据和行为。用户可以用 TS/JS 替换单个组件的行为实现。两种作者共用一套组件契约、实例树、更新调度和 Ruvis 后端。

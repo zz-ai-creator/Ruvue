@@ -2,7 +2,7 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-const VERSION: u32 = 21;
+const VERSION: u32 = 22;
 impl Program {
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
 
@@ -237,6 +237,7 @@ impl Program {
                     .replace("// @watch_update",r#"if let Err(e)=view.reload(scene){eprintln!("Ruvue view rejected: {e}");}"#);
                 host.push_str(include_str!("watch.inc"));
             }
+            host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
             host.push_str(&rust_module(module));
         }
         host
@@ -249,6 +250,23 @@ pub(super) fn worker_source(rust: bool) -> String {
         shared.replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
+        .replace("// @native_delta",r#"
+                if raw.starts_with('{') {
+                    let revision=model.revisions.get_mut(name).ok_or(ScriptError::Closed)?;
+                    let rows=model.lists.get_mut(name).ok_or(ScriptError::Closed)?;
+                    let indices=ruvue_runtime::native_view::lists::apply(&raw,revision,rows)?;
+                    let changes=model.changes.get_mut();
+                    if let Some(indices)=indices {
+                        changes.indices.entry(name).or_default().extend(indices);
+                    }else{
+                        changes.structural=true;
+                    }
+                    continue;
+                }
+                if !native_full() {
+                    model.revisions.insert(name,0);
+                    model.changes.get_mut().structural=true;
+                }"#)
         .replace("// @nested_lists",r#"
                 model.nested_lists.remove(name);
                 if list.first().is_some_and(|row|row.contains_key("rvParent")) {
@@ -260,7 +278,7 @@ pub(super) fn worker_source(rust: bool) -> String {
                     continue;
                 }"#)
         .replace("// @row_edge","if !key.1.is_empty(){args.push(Value::String(key.1.clone()));}")
-        .replace("// @mount\n","let worker=Worker::mount(|_|ruvue_runtime::native_view::NativeView::mount(&document().plan,FACTORIES),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;\n")
+        .replace("// @mount\n","let worker=Worker::mount(|_|ruvue_runtime::native_view::NativeView::mount_host(&document().plan,FACTORIES,native_full()),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;\n")
     } else {
         shared
             .replace("// @refresh",r#"self.session.worker.push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;"#)

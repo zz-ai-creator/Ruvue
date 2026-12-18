@@ -215,6 +215,10 @@ pub trait Behavior {
     }
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()>;
     fn settle(&mut self) -> Result<Patch>;
+    /// Refresh routes between events without publishing transient lists.
+    fn settle_intermediate(&mut self) -> Result<Patch> {
+        self.settle()
+    }
     fn unmount(&mut self) {}
     fn begin_profile(&mut self) -> Result<()> {
         Ok(())
@@ -287,9 +291,18 @@ impl Mirror {
             })
             .collect())
     }
-    fn flush(&mut self, s: &mut impl Behavior, trace: Option<&mut Trace>) -> Result<()> {
+    fn flush(
+        &mut self,
+        s: &mut impl Behavior,
+        trace: Option<&mut Trace>,
+        last: bool,
+    ) -> Result<()> {
         let start = trace.as_ref().map(|_| Instant::now());
-        let patch = s.settle()?;
+        let patch = if last {
+            s.settle()?
+        } else {
+            s.settle_intermediate()?
+        };
         if let (Some(t), Some(start)) = (trace, start) {
             t.stats.execution += start.elapsed();
         }
@@ -308,7 +321,7 @@ impl Mirror {
             }
             // Later events in one native batch must see removals and reorders.
             if (index > 0 && s.publication() != 0) || !event.inputs.is_empty() {
-                self.flush(s, trace.as_deref_mut())?;
+                self.flush(s, trace.as_deref_mut(), false)?;
             }
             if !event.inputs.is_empty() {
                 s.set_origin(event.input_origin);
@@ -333,7 +346,7 @@ impl Mirror {
                 s.action(event.name, &event.args)?;
             }
         }
-        self.flush(s, trace.as_deref_mut())?;
+        self.flush(s, trace.as_deref_mut(), true)?;
         let output = self.output()?;
         if let Some(t) = trace.as_mut() {
             (t.stats.evaluated, t.stats.reused) = s.end_profile()?;

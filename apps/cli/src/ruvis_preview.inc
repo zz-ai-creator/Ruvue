@@ -123,7 +123,7 @@ impl Preview {
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.;
         let mut data = json!({
             "bridgeMs":ms(t.bridge),"syncMs":ms(t.sync),"renderMs":ms(t.render),
-            "planMs":ms(l.planning),"styleMs":ms(l.style),"planned":l.planned,"styled":l.styled,"editorCorrections":l.corrections,
+            "planMs":ms(l.planning),"styleMs":ms(l.style),"planned":l.planned,"plannedRows":l.planned_rows,"partialSyncs":l.partial,"fullReasons":l.fallback,"styled":l.styled,"editorCorrections":l.corrections,
             "layoutMs":ms(t.layout),"paintMs":ms(t.paint),"textLayoutMs":ms(t.text_layout),
             "textPaintMs":ms(t.text_paint),"measurements":t.measurements,"rasterized":t.rasterized,
             "painted":t.painted,"regions":t.regions,"flushes":t.flushes,"syncs":t.syncs

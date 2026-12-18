@@ -95,6 +95,26 @@ pub struct Projection {
     pub expr: Expr,
 }
 impl Expr {
+    /// Visit every possible component read, including short-circuited arms.
+    /// Row locals are supplied separately by the keyed iteration.
+    pub fn visit_reads(&self, visit: &mut impl FnMut(usize)) {
+        match self {
+            Self::Read(i) => visit(*i),
+            Self::Const(_) | Self::Local(..) => {}
+            Self::Length(x) | Self::Not(x) | Self::HasClass(x, _) => x.visit_reads(visit),
+            Self::Text(parts) => parts.iter().for_each(|x| x.visit_reads(visit)),
+            Self::Index(a, b, ..) | Self::Binary(_, a, b) => {
+                a.visit_reads(visit);
+                b.visit_reads(visit);
+            }
+            Self::Choose(c, a, b) => {
+                c.visit_reads(visit);
+                a.visit_reads(visit);
+                b.visit_reads(visit);
+            }
+        }
+    }
+
     pub fn ty(&self, fields: &[Type]) -> Result<Type> {
         use Type::*;
         match self {

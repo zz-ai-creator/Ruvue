@@ -182,6 +182,85 @@ fn flush(w: &mut Worker) -> Vec<(usize, u64, Value)> {
 fn entry(output: &[(usize, u64, Value)], index: usize) -> &Value {
     &output.iter().find(|x| x.0 == index).unwrap().2
 }
+
+#[test]
+fn sibling_edits_reuse_the_other_instances_and_their_routes() {
+    let mut w = mount();
+    queue(&mut w, "inc");
+    assert_eq!(entry(&flush(&mut w), 2), &text("x"));
+    let work = w.take_profile().native;
+    assert_eq!((work.getters, work.rows, work.instance_visits), (1, 0, 1));
+    assert_eq!(work.updates, 0);
+    queue(&mut w, "row");
+    assert!(matches!(entry(&flush(&mut w),3),Value::String(s) if s.contains('x')));
+    let work = w.take_profile().native;
+    assert_eq!(
+        (work.getters, work.updates, work.rows, work.reused_rows),
+        (1, 0, 1, 1)
+    );
+    queue(&mut w, "inc");
+    assert_eq!(entry(&flush(&mut w), 2), &text("xx"));
+    assert_eq!(w.take_profile().native.rows, 0);
+}
+
+#[test]
+fn deltas_span_a_whole_batch_and_keep_their_base_after_rejected_reload() {
+    use ruvue_runtime::{Behavior, Patch, native_view::lists};
+    fn raw(patch: &Patch) -> &str {
+        match &patch.entries.iter().find(|(i, _)| *i == 3).unwrap().1 {
+            Value::String(s) => s,
+            _ => panic!("Expected a table"),
+        }
+    }
+    let mut view = plan();
+    let each = view.slots[3].each.as_mut().unwrap();
+    each.columns.push(slot(
+        0,
+        Type::String,
+        Expr::Const(Scalar::String("wide".repeat(100))),
+    ));
+    let (mut native, initial) =
+        NativeView::mount_host(Box::leak(Box::new(view)), &[create, create, create], false)
+            .unwrap();
+    let mut rows = serde_json::from_str(raw(&initial)).unwrap();
+    let mut revision = 0;
+    native.action("row", &[text("1:a")]).unwrap();
+    assert!(
+        native
+            .settle_intermediate()
+            .unwrap()
+            .entries
+            .iter()
+            .all(|(i, _)| *i != 3)
+    );
+    native.action("row", &[text("1:b")]).unwrap();
+    let first = native.settle().unwrap();
+    assert_eq!(
+        lists::apply(raw(&first), &mut revision, &mut rows).unwrap(),
+        Some(vec![0, 1])
+    );
+    assert_eq!((rows[0]["v1"].as_str(), rows[1]["v1"].as_str()), ("x", "x"));
+    native.reproject(Box::leak(Box::new(plan()))).unwrap();
+    native.finish_reproject(false).unwrap();
+    native.action("row", &[text("1:b")]).unwrap();
+    let second = native.settle().unwrap();
+    assert_eq!(
+        lists::apply(raw(&second), &mut revision, &mut rows).unwrap(),
+        Some(vec![1])
+    );
+    assert_eq!(rows[1]["v1"], "xx");
+    native.action("reverse", &[]).unwrap();
+    native.settle_intermediate().unwrap();
+    native.action("reverse", &[]).unwrap();
+    assert!(
+        native
+            .settle()
+            .unwrap()
+            .entries
+            .iter()
+            .all(|(i, _)| *i != 3)
+    );
+}
 #[test]
 fn reorder_resolves_current_index_but_reinsertion_drops_old_click_edit_and_delivery() {
     let mut w = mount();

@@ -120,6 +120,7 @@ impl Bridge {
                 continue;
             }
             if ARRAYS.contains(&name) {
+                // @native_delta
                 let rows: Vec<BTreeMap<String, serde_json::Value>> = serde_json::from_str(&raw)
                     .map_err(|e| ScriptError::Type(format!("{name}: {e}")))?;
                 let mut list = Vec::with_capacity(rows.len());

@@ -14,6 +14,11 @@ pub struct NativeProfile {
     pub getters: usize,
     pub cached_reads: usize,
     pub rows: usize,
+    pub reused_rows: usize,
+    pub updates: usize,
+    pub skipped_lists: usize,
+    pub list_deltas: usize,
+    pub list_snapshots: usize,
     pub encoded_bytes: usize,
     pub settlements: usize,
 }
@@ -24,6 +29,11 @@ impl std::ops::AddAssign for NativeProfile {
         self.getters += rhs.getters;
         self.cached_reads += rhs.cached_reads;
         self.rows += rhs.rows;
+        self.reused_rows += rhs.reused_rows;
+        self.updates += rhs.updates;
+        self.skipped_lists += rhs.skipped_lists;
+        self.list_deltas += rhs.list_deltas;
+        self.list_snapshots += rhs.list_snapshots;
         self.encoded_bytes += rhs.encoded_bytes;
         self.settlements += rhs.settlements;
     }
@@ -39,8 +49,15 @@ impl Profiler {
     }
 }
 
+mod dependencies;
+pub mod lists;
+use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
 pub trait Component {
+    /// Only generated direct assignments can guarantee independent state fields.
+    fn direct_fields(&self) -> bool {
+        false
+    }
     fn is_getter(&self, _index: usize) -> bool {
         false
     }
@@ -75,6 +92,8 @@ struct Instance {
     born: u64,
     profile: Profiler,
     component: Box<dyn Component>,
+    props: Vec<Scalar>,
+    restore_props: bool,
     cache: BTreeMap<usize, Scalar>,
 }
 impl Instance {
@@ -117,6 +136,9 @@ struct Row {
     levels: Vec<Level>,
     locals: Vec<Scalar>,
     flags: Vec<bool>,
+    cells: BTreeMap<String, String>,
+    bytes: usize,
+    mounted: Vec<Key>,
 }
 impl Row {
     fn level(&self, list: usize) -> Result<&Level> {
@@ -135,7 +157,14 @@ impl Row {
             .ok_or_else(|| error("Missing component row"))
     }
 }
-type Rows = BTreeMap<usize, BTreeMap<String, Arc<Row>>>;
+#[derive(Default)]
+struct Table {
+    revision: u64,
+    keyed: BTreeMap<String, Arc<Row>>,
+    order: Vec<String>,
+    mounted: Vec<Key>,
+}
+type Rows = BTreeMap<usize, Table>;
 struct PreviousView {
     detached: BTreeMap<Key, Instance>,
     plan: &'static Plan,
@@ -162,6 +191,12 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
     affected
 }
 pub struct NativeView {
+    deltas: bool,
+    pending: BTreeMap<usize, Option<Table>>,
+    full: bool,
+    deps: Vec<Dependency>,
+    dirty: Changes,
+    last: Vec<Scalar>,
     serial: u64,
     origin: u64,
     version: u64,
@@ -174,8 +209,32 @@ pub struct NativeView {
     active: BTreeSet<Key>,
 }
 impl NativeView {
+    /// Only generated hosts opt into versioned list updates. Existing embedders
+    /// continue to receive complete JSON arrays through mount.
+    pub fn mount_host(
+        plan: &'static Plan,
+        factories: &'static [Factory],
+        full: bool,
+    ) -> Result<(Self, Patch)> {
+        Self::with_mode(plan, factories, full, !full)
+    }
     pub fn mount(plan: &'static Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
+        Self::with_mode(plan, factories, false, false)
+    }
+    /// Full mode reevaluates every instance for differential tests.
+    fn with_mode(
+        plan: &'static Plan,
+        factories: &'static [Factory],
+        full: bool,
+        deltas: bool,
+    ) -> Result<(Self, Patch)> {
         let mut view = Self {
+            deltas,
+            pending: Default::default(),
+            full,
+            deps: dependencies(plan),
+            dirty: Changes::default(),
+            last: vec![],
             serial: 0,
             origin: u64::MAX,
             version: 0,
@@ -204,28 +263,56 @@ impl NativeView {
         self.instances.get_mut(&key).ok_or(Error::Closed)
     }
     fn ensure(&mut self, site: usize, row: &Row, props: &[Scalar]) -> Result<()> {
-        self.profile.record(|p| p.instance_visits += 1);
         let key = self.key(site, row)?;
         self.active.insert(key.clone());
         if let Some(instance) = self.instances.get_mut(&key) {
+            if !self.full && !instance.restore_props && instance.props == props {
+                return Ok(());
+            }
             instance.cache.clear();
             instance.component.update(props)?;
+            instance.props = props.to_vec();
+            instance.restore_props = false;
+            self.dirty.mark(site, key, None);
+            self.profile.record(|p| p.updates += 1);
         } else {
             let module = self.plan.sites[site].module;
             let create = self
                 .factories
                 .get(module)
                 .ok_or_else(|| error("Missing component factory"))?;
+            self.dirty.mark(site, key.clone(), None);
             self.instances.insert(
                 key,
                 Instance {
                     born: self.serial,
                     profile: self.profile.clone(),
                     component: create(props)?,
+                    props: props.to_vec(),
+                    restore_props: false,
                     cache: Default::default(),
                 },
             );
         }
+        Ok(())
+    }
+    fn invalidate(&mut self, site: usize, row: &Row, field: Option<usize>) -> Result<()> {
+        let key = self.key(site, row)?;
+        let inst = self.instances.get_mut(&key).ok_or(Error::Closed)?;
+        let exact = field.filter(|_| inst.component.direct_fields());
+        if let Some(f) = exact {
+            inst.cache.retain(|&id, _| {
+                if inst.component.is_getter(id) {
+                    self.dirty.fields.insert((site, id));
+                    false
+                } else {
+                    id != f
+                }
+            });
+        } else {
+            inst.cache.clear();
+        }
+        self.dirty.mark(site, key, exact);
         Ok(())
     }
     fn assign(
@@ -248,7 +335,8 @@ impl NativeView {
                     }
                     let instance = self.instance(site, row)?;
                     instance.component.write(index, value.clone())?;
-                    instance.cache.clear();
+                    instance.restore_props |= binding.models.contains_key(&index);
+                    self.invalidate(site, row, Some(index))?;
                     let Some(parent) = binding.models.get(&index) else {
                         return Ok(());
                     };
@@ -312,8 +400,7 @@ impl NativeView {
                 .clone();
         }
         instance.component.write_row(field, &path, value)?;
-        instance.cache.clear();
-        Ok(())
+        self.invalidate(site, row, Some(field))
     }
     fn invoke(&mut self, handler: &str, key: &str, params: &[Scalar]) -> Result<()> {
         if self.origin < self.version {
@@ -325,7 +412,12 @@ impl NativeView {
             .get(handler)
             .ok_or_else(|| error("Unknown native event"))?;
         if let Some(list) = event.list {
-            let Some(row) = self.rows.get(&list).and_then(|rows| rows.get(key)).cloned() else {
+            let Some(row) = self
+                .rows
+                .get(&list)
+                .and_then(|rows| rows.keyed.get(key))
+                .cloned()
+            else {
                 return Ok(());
             };
             self.invoke_with(handler, &row, params)
@@ -361,7 +453,7 @@ impl NativeView {
             }
         } else {
             let events = instance.component.call(&event.name, &args)?;
-            instance.cache.clear();
+            self.invalidate(event.site, row, None)?;
             for (name, args) in events {
                 let binding = &self.plan.sites[event.site];
                 if let Some(index) = binding.model_events.get(name) {
@@ -387,12 +479,22 @@ impl NativeView {
     fn evaluate(&mut self, slots: &[Slot], row: &Row, locals: &[Scalar]) -> Result<Vec<Scalar>> {
         let mut result = Vec::with_capacity(slots.len());
         for (i, slot) in slots.iter().enumerate() {
+            let top = row.levels.is_empty();
+            let cached = top
+                && !self.full
+                && !self.last.is_empty()
+                && slot.guard.is_none_or(|g| self.last[g] == result[g]);
             let v = if slot
                 .guard
                 .is_some_and(|g| result.get(g) != Some(&Scalar::Bool(true)))
             {
                 if slot.each.is_some() {
-                    self.rows.remove(&i);
+                    if let Some(previous) = self.rows.remove(&i) {
+                        self.dirty.lists.insert(i);
+                        self.pending.entry(i).or_insert(Some(previous));
+                    } else if self.last.is_empty() || self.full {
+                        self.pending.entry(i).or_default();
+                    }
                     Scalar::String("[]".into())
                 } else {
                     match slot.ty {
@@ -402,7 +504,28 @@ impl NativeView {
                     }
                 }
             } else if let Some(each) = &slot.each {
-                self.project_rows(slot.site, i, each)?
+                let deps = &self.deps[i];
+                let changed = deps.columns.affected(&self.dirty);
+                if cached
+                    && !changed
+                    && !deps.source.affected(&self.dirty)
+                    && each.parent.is_none_or(|p| !self.dirty.lists.contains(&p))
+                    && let Some(table) = self.rows.get(&i)
+                {
+                    self.active.extend(table.mounted.iter().cloned());
+                    self.profile.record(|p| p.skipped_lists += 1);
+                    // Lists are published separately, after the last settlement.
+                    Scalar::String(String::new())
+                } else {
+                    self.dirty.lists.insert(i);
+                    self.project_rows(slot.site, i, each, changed)?;
+                    Scalar::String(String::new())
+                }
+            } else if cached && !self.deps[i].source.affected(&self.dirty) {
+                if let Some(child) = slot.mount {
+                    self.active.insert(self.key(child, row)?);
+                }
+                self.last[i].clone()
             } else if let Some(child) = slot.mount {
                 let site = &self.plan.sites[child];
                 let parent = self.instance(site.parent, row)?;
@@ -423,19 +546,26 @@ impl NativeView {
         }
         Ok(result)
     }
-    fn project_rows(&mut self, site: usize, index: usize, each: &Each) -> Result<Scalar> {
+    fn project_rows(
+        &mut self,
+        site: usize,
+        index: usize,
+        each: &Each,
+        changed: bool,
+    ) -> Result<()> {
         let parents: Vec<_> = match each.parent {
             Some(list) => self
                 .rows
                 .get(&list)
                 .into_iter()
-                .flat_map(|rows| rows.values().cloned())
+                .flat_map(|rows| rows.keyed.values().cloned())
                 .collect(),
             None => vec![Arc::new(Row::default())],
         };
-        let mut values = Vec::new();
-        let old = self.rows.remove(&index).unwrap_or_default();
-        let mut projected = BTreeMap::new();
+        let previous = self.rows.remove(&index);
+        let empty = Table::default();
+        let old = previous.as_ref().unwrap_or(&empty);
+        let mut table = Table::default();
         for parent in parents {
             if each
                 .parent_guard
@@ -462,7 +592,7 @@ impl NativeView {
                     else {
                         return Err(error("Expected integer count"));
                     };
-                    if count < 0 || values.len() + count as usize > 65_536 {
+                    if count < 0 || table.order.len() + count as usize > 65_536 {
                         return Err(error("Numeric v-for requires 0 to 65536 total rows"));
                     }
                     Scalar::Rows((1..=count).map(|n| vec![Scalar::Int(n)]).collect())
@@ -481,16 +611,18 @@ impl NativeView {
                 // Length-prefix every segment so user strings cannot collide
                 // even when they contain the delimiter or another row key.
                 let key = format!("{prefix}{}:{id}", id.len());
-                if id.is_empty() || projected.contains_key(&key) {
+                if id.is_empty() || table.keyed.contains_key(&key) {
                     return Err(Error::Type(format!("Missing or duplicate key {id}")));
                 }
                 let mut row = Row {
                     born: old
+                        .keyed
                         .get(&key)
                         .map_or(self.serial, |prev| prev.born.max(parent.born)),
                     levels: parent.levels.clone(),
                     locals: parent.locals.clone(),
                     flags: Vec::with_capacity(each.columns.len()),
+                    ..Row::default()
                 };
                 row.locals.extend_from_slice(columns);
                 row.locals
@@ -501,6 +633,24 @@ impl NativeView {
                     key: key.clone(),
                     end: row.locals.len(),
                 });
+                table.order.push(key.clone());
+                if !self.full
+                    && !self.last.is_empty()
+                    && (!changed
+                        || !self.deps[index]
+                            .columns
+                            .in_row(&self.dirty, self.plan, &row))
+                    && let Some(prev) = old.keyed.get(&key)
+                    && prev.born == row.born
+                    && prev.locals == row.locals
+                {
+                    self.active.extend(prev.mounted.iter().cloned());
+                    table.mounted.extend(prev.mounted.iter().cloned());
+                    table.keyed.insert(key, prev.clone());
+                    self.profile.record(|p| p.reused_rows += 1);
+                    continue;
+                }
+                self.profile.record(|p| p.rows += 1);
                 let mut item = BTreeMap::from([("rvKey".to_owned(), key.clone())]);
                 if each.parent.is_some() {
                     item.insert("rvParent".to_owned(), prefix.to_owned());
@@ -510,20 +660,26 @@ impl NativeView {
                     .into_iter()
                     .enumerate()
                 {
+                    if matches!(v, Scalar::Bool(true))
+                        && let Some(site) = each.columns[j].mount
+                    {
+                        row.mounted.push(self.key(site, &row)?);
+                    }
                     row.flags.push(matches!(v, Scalar::Bool(true)));
                     item.insert(format!("v{j}"), v.text());
                 }
-                projected.insert(key, Arc::new(row));
-                values.push(item);
+                if self.deltas {
+                    row.bytes = lists::row_bytes(&item)?;
+                }
+                row.cells = item;
+                table.mounted.extend(row.mounted.iter().cloned());
+                table.keyed.insert(key, Arc::new(row));
             }
         }
-        self.rows.insert(index, projected);
-        let encoded = serde_json::to_string(&values).map_err(|e| error(&e.to_string()))?;
-        self.profile.record(|p| {
-            p.rows += values.len();
-            p.encoded_bytes += encoded.len();
-        });
-        Ok(Scalar::String(encoded))
+        table.revision = old.revision;
+        self.pending.entry(index).or_insert(previous);
+        self.rows.insert(index, table);
+        Ok(())
     }
 }
 impl Behavior for NativeView {
@@ -567,6 +723,7 @@ impl Behavior for NativeView {
             active: std::mem::take(&mut self.active),
             version: self.version,
         });
+        self.reset_projection();
         self.version = self.serial + 1;
         self.settle()
     }
@@ -580,6 +737,7 @@ impl Behavior for NativeView {
             self.version = previous.version;
             self.rows = previous.rows;
             self.active = previous.active;
+            self.reset_projection();
             // Restore public inputs in place. Private state was never cloned.
             self.settle()?;
         } else {
@@ -613,23 +771,76 @@ impl Behavior for NativeView {
         self.invoke(name, key, &[])
     }
     fn settle(&mut self) -> Result<Patch> {
-        self.profile.record(|p| {
-            p.settlements += 1;
-            p.instance_visits += 1;
-        });
+        self.project(true)
+    }
+    fn settle_intermediate(&mut self) -> Result<Patch> {
+        self.project(false)
+    }
+}
+impl NativeView {
+    fn reset_projection(&mut self) {
+        self.pending.clear();
+        self.deps = dependencies(self.plan);
+        self.last.clear();
+        self.dirty = Changes::default();
+        for instance in self.instances.values_mut() {
+            instance.cache.clear();
+        }
+    }
+    fn project(&mut self, publish: bool) -> Result<Patch> {
+        self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
         self.active.clear();
         let root = Row::default();
         self.active.insert(self.key(0, &root)?);
-        self.instance(0, &root)?.cache.clear();
+        if self.full {
+            self.instance(0, &root)?.cache.clear();
+        }
         let values = self.evaluate(&self.plan.slots, &root, &[])?;
         if self.previous.is_none() {
             self.instances.retain(|key, _| self.active.contains(key));
         }
         let mut patch = Patch::default();
-        for (i, v) in values.into_iter().enumerate() {
-            patch.entries.push((i, output(v)?));
+        for (i, v) in values.iter().enumerate() {
+            if self.plan.slots[i].each.is_none() {
+                patch.entries.push((i, output(v.clone())?));
+            }
         }
+        if publish {
+            for (index, old) in std::mem::take(&mut self.pending) {
+                let flat = self.plan.slots[index]
+                    .each
+                    .as_ref()
+                    .unwrap()
+                    .parent
+                    .is_none();
+                let encoded = match self.rows.get_mut(&index) {
+                    None => Some("[]".to_string()),
+                    Some(table) => table.encode(
+                        old.as_ref(),
+                        self.serial,
+                        self.deltas && flat && !self.last.is_empty(),
+                    )?,
+                };
+                if let Some(raw) = encoded {
+                    self.profile.record(|p| {
+                        p.encoded_bytes += raw.len();
+                        p.list_deltas += usize::from(raw.starts_with('{'));
+                        p.list_snapshots += usize::from(raw.starts_with('['));
+                    });
+                    patch.entries.push((index, Value::String(raw)));
+                }
+            }
+        }
+        self.profile.record(|p| {
+            p.instance_visits += if self.full {
+                self.active.len()
+            } else {
+                self.dirty.instances.len()
+            }
+        });
+        self.last = values;
+        self.dirty = Changes::default();
         Ok(patch)
     }
 }

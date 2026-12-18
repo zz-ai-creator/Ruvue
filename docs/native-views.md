@@ -112,7 +112,15 @@ Re-run the command after changing Rust implementations, signatures or imports. C
 
 The development host retains static tables of installed views. Restart after 256 updates or 128 MiB of cumulative input, whichever comes first. This limit counts input bytes. Parsed data also occupies memory.
 
+## Native incremental updates
+
+Actions still take ordinary `&mut State`. The runtime invalidates the owning instance after an opaque action. Direct field bindings can identify a narrower change. Children receive new parameters when inputs change or a model requires correction. Unaffected instances keep their projections, private state and event routes. Keep getters pure and express dependencies through state and parameters. A getter may be skipped.
+
+Lists use stable keys to compare publications. The UI receives the final changes for a batch of events. Independent flat repeats can narrow planning to changed and interacting rows. Nested loops, ID references, structural selectors and inherited style changes may require broader planning. A smaller full snapshot takes precedence over a delta. An ordinary Rust action can mutate an arbitrary part of a vector, so the runtime may still read and compare the entire vector.
+
 ## Verify
+
+- `python tools/check-rust-updates.py <CLI> --compare` compares frames, elements and events at each step on the same native executable. It reports work counts, median and p95 times separately. Set `RUVUE_NATIVE_FULL=1` on a process to run the full reference path. Unset it to restore incremental evaluation.
 
 - `python tools/check-rust-updates.py <CLI>` checks insertion, undo, redo, corrections and list costs. `cargo test -p ruvue-runtime --test native_transactions` checks event batches, delayed writes and rejected view changes.
 

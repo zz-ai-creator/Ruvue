@@ -4,6 +4,8 @@ English · [简体中文](rust-first.zh-CN.md) · [Current design](design.md) ·
 
 M20 and M21 are implemented. For forms, lists, sibling components and live updates delivered after review, see [Native Rust views, components and live updates](native-views.md). The remaining milestones describe planned work. Engine defaults are unchanged.
 
+[M22](m22-plan.md) is paused after stage 22.4. See the [incremental architecture and performance review](m22-incremental-review.zh-CN.md) and the separate [optional internationalization proposal](i18n-plan.zh-CN.md) in Chinese.
+
 ## 1. Decision and scope
 
 A component consists of **a template, styles and an optional standard Rust module**. The template describes structure and bindings. CSS Lite describes appearance. Rust supplies data and behavior. An author may choose TS/JS for the behavior of an individual component. Both paths share one component contract, instance tree, update scheduler and Ruvis backend.

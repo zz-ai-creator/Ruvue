@@ -1,0 +1,305 @@
+//! The public scalar ABI stays unchanged. A flat native list slot carries either
+//! a snapshot array or a delta against the last batch delivered to the UI.
+use super::*;
+type Cells = BTreeMap<String, String>;
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Delta {
+    base: u64,
+    revision: u64,
+    len: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    remove: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    insert: Vec<(usize, Cells)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    moves: Vec<(usize, String)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    columns: Vec<(usize, String, Cells)>,
+}
+// Account for escaped UTF-8 and JSON punctuation exactly, including control
+// characters. Count into a sink instead of allocating a second row payload.
+pub(super) fn row_bytes(row: &Cells) -> Result<usize> {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    serde_json::to_writer(&mut count, row).map_err(|e| error(&e.to_string()))?;
+    Ok(count.0)
+}
+fn json(v: &impl serde::Serialize) -> Result<String> {
+    serde_json::to_string(v).map_err(|e| error(&e.to_string()))
+}
+impl Table {
+    fn difference(&self, old: &Self, revision: u64) -> Delta {
+        let mut changes = Delta {
+            base: old.revision,
+            revision,
+            len: old.order.len(),
+            ..Default::default()
+        };
+        for key in &old.order {
+            if !self.keyed.contains_key(key) {
+                changes.remove.push(key.clone());
+            }
+        }
+        for (i, key) in self.order.iter().enumerate() {
+            let row = &self.keyed[key];
+            let Some(previous) = old.keyed.get(key) else {
+                changes.insert.push((i, row.cells.clone()));
+                continue;
+            };
+            if old.order.get(i) != Some(key) {
+                changes.moves.push((i, key.clone()));
+            }
+            if Arc::ptr_eq(row, previous) {
+                continue;
+            }
+            let columns: Cells = row
+                .cells
+                .iter()
+                .filter(|(name, v)| previous.cells.get(*name) != Some(*v))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            if !columns.is_empty() {
+                changes.columns.push((i, key.clone(), columns));
+            }
+        }
+        changes
+    }
+    pub(super) fn encode(
+        &mut self,
+        old: Option<&Self>,
+        revision: u64,
+        delta: bool,
+    ) -> Result<Option<String>> {
+        // Keep the complete table within the same limit after any number of additions.
+        let bytes = 2
+            + self.keyed.values().map(|r| r.bytes).sum::<usize>()
+            + self.order.len().saturating_sub(1);
+        if bytes > crate::MAX_BYTES {
+            return Err(Error::Busy);
+        }
+        if delta && let Some(old) = old {
+            self.revision = old.revision;
+            let change = self.difference(old, revision);
+            if !change.structural() && change.columns.is_empty() {
+                return Ok(None);
+            }
+            let raw = json(&change)?;
+            if raw.len() < bytes {
+                self.revision = revision;
+                return Ok(Some(raw));
+            }
+        }
+        // Preserve the accepted revision when recreating the old private cache
+        // after a rejected view. New views start with no previous table.
+        if delta || old.is_none() {
+            self.revision = 0;
+        }
+        let items: Vec<_> = self.order.iter().map(|k| &self.keyed[k].cells).collect();
+        Ok(Some(json(&items)?))
+    }
+}
+impl Delta {
+    fn structural(&self) -> bool {
+        !(self.insert.is_empty() && self.moves.is_empty() && self.remove.is_empty())
+    }
+    fn reorder(&self, rows: &[Cells]) -> Result<Vec<Cells>> {
+        let mut indexes = BTreeMap::new();
+        for (i, row) in rows.iter().enumerate() {
+            let key = row.get("rvKey").ok_or(Error::Closed)?;
+            if key.is_empty() || indexes.insert(key, i).is_some() {
+                return Err(error("Invalid list keys"));
+            }
+        }
+        let mut ordered: Vec<_> = rows.iter().map(Some).collect();
+        for key in &self.remove {
+            let i = indexes.remove(key).ok_or(Error::Closed)?;
+            ordered[i] = None;
+        }
+        let len = indexes.len() + self.insert.len();
+        for (_, key) in &self.moves {
+            let i = *indexes.get(key).ok_or(Error::Closed)?;
+            ordered[i] = None;
+        }
+        if ordered.iter().skip(len).any(Option::is_some) {
+            return Err(error("Incomplete list moves"));
+        }
+        ordered.resize(len, None);
+        for (i, key) in &self.moves {
+            let source = indexes.remove(key).ok_or(Error::Closed)?;
+            if ordered
+                .get_mut(*i)
+                .ok_or(Error::Closed)?
+                .replace(&rows[source])
+                .is_some()
+            {
+                return Err(error("Duplicate list position"));
+            }
+        }
+        for (i, row) in &self.insert {
+            if ordered
+                .get_mut(*i)
+                .ok_or(Error::Closed)?
+                .replace(row)
+                .is_some()
+            {
+                return Err(error("Duplicate list insertion"));
+            }
+        }
+        let mut keys = BTreeSet::new();
+        ordered
+            .into_iter()
+            .map(|entry| {
+                let row = entry.ok_or(Error::Closed)?;
+                let key = row.get("rvKey").ok_or(Error::Closed)?;
+                if key.is_empty() || !keys.insert(key) {
+                    return Err(error("Duplicate list key"));
+                }
+                Ok(row.clone())
+            })
+            .collect()
+    }
+}
+
+/// A changed order requires structural planning. Otherwise the returned indices
+/// identify the only rows whose columns changed. Validate before mutating.
+pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Option<Vec<usize>>> {
+    let delta: Delta = serde_json::from_str(raw).map_err(|e| error(&e.to_string()))?;
+    if *revision != delta.base || delta.revision <= delta.base || rows.len() != delta.len {
+        return Err(error("Stale native list delta"));
+    }
+    let mut reordered = delta
+        .structural()
+        .then(|| delta.reorder(rows))
+        .transpose()?;
+    let target = reordered.as_mut().unwrap_or(rows);
+    let mut changed = BTreeSet::new();
+    for (i, key, values) in &delta.columns {
+        let row = target.get(*i).ok_or(Error::Closed)?;
+        if !changed.insert(*i)
+            || row.get("rvKey") != Some(key)
+            || values
+                .keys()
+                .any(|k| !k.starts_with('v') || !row.contains_key(k))
+        {
+            return Err(error("Invalid list column update"));
+        }
+    }
+    for (i, _, values) in delta.columns {
+        target[i].extend(values);
+    }
+    *revision = delta.revision;
+    if let Some(new_rows) = reordered {
+        *rows = new_rows;
+        Ok(None)
+    } else {
+        Ok(Some(changed.into_iter().collect()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn table(order: &[&str]) -> Table {
+        let mut out = Table::default();
+        for &key in order {
+            let cells = Cells::from([
+                ("rvKey".into(), key.to_owned()),
+                ("v0".into(), "中\\\n".repeat(48)),
+                ("v1".into(), "0".into()),
+            ]);
+            let bytes = row_bytes(&cells).unwrap();
+            assert_eq!(bytes, json(&cells).unwrap().len());
+            out.keyed.insert(
+                key.into(),
+                Arc::new(Row {
+                    cells,
+                    bytes,
+                    ..Default::default()
+                }),
+            );
+            out.order.push(key.into());
+        }
+        out
+    }
+    fn snapshot(t: &Table) -> Vec<Cells> {
+        t.order
+            .iter()
+            .map(|key| t.keyed[key].cells.clone())
+            .collect()
+    }
+    #[test]
+    fn edits_reorder_delete_and_insert_are_relative_to_last_publication() {
+        let original = table(&["a", "b", "c", "d"]);
+        let mut rows = snapshot(&original);
+        let mut revision = 0;
+        let mut next = table(&["c", "a", "d", "e"]);
+        Arc::get_mut(next.keyed.get_mut("c").unwrap())
+            .unwrap()
+            .cells
+            .insert("v1".into(), "1".into());
+        let raw = next.encode(Some(&original), 7, true).unwrap().unwrap();
+        assert!(raw.starts_with('{'));
+        assert_eq!(apply(&raw, &mut revision, &mut rows).unwrap(), None);
+        assert_eq!(rows, snapshot(&next));
+        assert_eq!(revision, 7);
+        assert!(apply(&raw, &mut revision, &mut rows).is_err());
+        let mut last = table(&["c", "a", "d", "e"]);
+        let raw = last.encode(Some(&next), 12, true).unwrap().unwrap();
+        assert!(!raw.contains("v0"));
+        assert_eq!(
+            apply(&raw, &mut revision, &mut rows).unwrap(),
+            Some(vec![0])
+        );
+        assert_eq!(rows, snapshot(&last));
+        assert_eq!(
+            table(&["c", "a", "d", "e"])
+                .encode(Some(&last), 13, true)
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            Table::default()
+                .encode(Some(&last), 14, true)
+                .unwrap()
+                .as_deref(),
+            Some("[]")
+        );
+    }
+    #[test]
+    fn reject_wrong_base_duplicate_move_and_late_bad_cell_atomically() {
+        let original = snapshot(&table(&["a", "b"]));
+        for raw in [
+            r#"{"base":2,"revision":4,"len":2,"moves":[[0,"b"],[1,"b"]]}"#,
+            r#"{"base":2,"revision":4,"len":2,"columns":[[0,"a",{"v1":"new"}],[1,"z",{"v1":"bad"}]]}"#,
+            r#"{"base":2,"revision":4,"len":2,"columns":[[1,"b",{"rvKey":"x"}]]}"#,
+            r#"{"base":2,"revision":4,"len":2,"remove":["b"],"insert":[[1,{"rvKey":"a"}]]}"#,
+            r#"{"base":2,"revision":4,"len":1,"remove":["a"]}"#,
+            r#"{"base":1,"revision":4,"len":2}"#,
+        ] {
+            let mut rows = original.clone();
+            let mut revision = 2;
+            assert!(apply(raw, &mut revision, &mut rows).is_err(), "{raw}");
+            assert_eq!(revision, 2);
+            assert_eq!(rows, original);
+        }
+    }
+    #[test]
+    fn list_growth_cannot_bypass_snapshot_limit() {
+        let mut next = table(&["a", "b"]);
+        Arc::get_mut(next.keyed.get_mut("a").unwrap())
+            .unwrap()
+            .bytes = crate::MAX_BYTES;
+        assert_eq!(next.encode(Some(&table(&["a"])), 2, true), Err(Error::Busy));
+    }
+}

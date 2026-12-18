@@ -149,7 +149,19 @@ fn doubled(n: &State) -> i32 { n * 2 }
         assert first["steps"] == 21
         child.write_text(child.read_text().replace("gap: 6px", "gap: 7px").replace(">Add<", ">Create<"))
         steps.write_text(steps.read_text().replace('"Add"', '"Create"'))
-        for change in ("child template and css", "nested template", "new component site"):
+        simple = parent.read_text()
+        original = steps.read_text()
+        for change in ("child template and css", "list reads draft", "remove list dependency",
+                       "nested template", "new component site"):
+            if change == "list reads draft":
+                parent.write_text(simple.replace("{{ index + 1 }}. {{ task.title }}",
+                                                 "{{ index + 1 }}. {{ task.title }}{{ draft }}"))
+                edit = json.loads(original)
+                edit.insert(edit.index({"type": "Bravo"}) + 1, {"assertVisible": "1. AlphaBravo"})
+                steps.write_text(json.dumps(edit))
+            if change == "remove list dependency":
+                parent.write_text(simple)
+                steps.write_text(original)
             if change == "nested template":
                 fragment = ('<template v-for="peer in tasks" :key="peer.id">'
                             '<text v-if="peer.id !== task.id">{{ task.title }} with {{ peer.title }}</text>'

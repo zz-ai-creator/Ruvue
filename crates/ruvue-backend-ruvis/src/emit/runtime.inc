@@ -5,6 +5,8 @@ const _: () = assert!(ui::CONTRACT_VERSION == 1);
 type Row = BTreeMap<String, String>;
 #[derive(Default)]
 struct Model {
+    revisions: BTreeMap<&'static str,u64>,
+    changes: std::cell::RefCell<RowChanges>,
     // @native_drafts
     // @surface_model
     fields: Row,
@@ -488,6 +490,9 @@ fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) 
 }
 #[derive(Default)]
 struct SyncProfile {
+    partial: usize,
+    planned_rows: usize,
+    fallback: BTreeMap<&'static str,usize>,
     corrections: usize,
     planning: std::time::Duration,
     style: std::time::Duration,
@@ -514,7 +519,23 @@ impl Interaction {
         }
     }
 }
+#[derive(Default)]
+struct RowChanges {
+    indices: BTreeMap<&'static str, BTreeSet<usize>>,
+    structural: bool,
+}
+// Only an independent flat repeat can be narrowed. The index is rebuilt after
+// any structural sync. Handles identify old as well as new pseudo-class targets.
+#[derive(Default)]
+struct FlatRows {
+    handles: HashMap<Handle, (&'static str, usize)>,
+    base: BTreeSet<usize>,
+    containers: BTreeSet<Option<usize>>,
+    switches: usize,
+}
 struct Live {
+    flat:Option<FlatRows>,
+    global_in_row:std::cell::Cell<bool>,
     // @surface_state
     images: Images,
     interaction: Option<Interaction>,
@@ -637,6 +658,8 @@ impl Live {
 
     fn new() -> Self {
         Self {
+            flat:None,
+            global_in_row:Default::default(),
             images: Default::default(),
     // @surface_init
             interaction: None,
@@ -662,7 +685,7 @@ impl Live {
     }
 
     // Resolve and validate all links before touching the scene.
-    fn plan<'m>(&self, model: &'m Model) -> Result<Vec<Desired>, String> {
+    fn plan<'m>(&self, model: &'m Model, changed:Option<&RowChanges>) -> Result<Vec<Desired>, String> {
         let mut result = vec![];
         // A multi-root v-for emits siblings in iteration order, even though
         // the binding table visits one physical element at a time.
@@ -718,6 +741,7 @@ impl Live {
                         parent.as_ref().map(|p| p.1.clone()).unwrap_or_default()
                     };
                     let read = |path: &str| {
+                        if row.is_some() && !path.starts_with('.') {self.global_in_row.set(true);}
                         let value = match path.strip_prefix('.') {
                             Some(field) => row.and_then(|r| r.get(field)),
                             None => model.fields.get(path),
@@ -938,8 +962,15 @@ impl Live {
                     Ok(())
                 };
                 if let Some(list) = t.list {
-                    for row in model.rows(list, inherited)? {
-                        visit(Some(row))?;
+                    let rows=model.rows(list,inherited)?;
+                    if let Some(changes)=changed {
+                        if let Some(indices)=changes.indices.get(list){
+                            for &index in indices {
+                                visit(Some(rows.get(index).ok_or("Missing changed row")?))?;
+                            }
+                        }
+                    } else {
+                        for row in rows {visit(Some(row))?;}
                     }
                 } else {
                     visit(inherited)?
@@ -1060,15 +1091,220 @@ impl Live {
         Ok(())
     }
 
+    fn reconcile_order(
+        &mut self,
+        scene: &mut Scene,
+        desired: &[Desired],
+        top: Option<usize>,
+        branch: bool,
+    ) -> Result<(BTreeSet<Key>, BTreeMap<Key, Mounted>, Option<usize>), String> {
+        // Ruvis appends children. Retain the longest desired prefix that can
+        // stay in order after removals. Preserve logical IDs across moves.
+        let positions: BTreeMap<_, _> = self
+            .order
+            .iter()
+            .filter(|k| !branch || k.1.is_empty())
+            .enumerate()
+            .map(|(i, k)| (k.clone(), i))
+            .collect();
+        let mut cursor = BTreeMap::new();
+        let mut keep = BTreeSet::new();
+        for d in desired {
+            let start = cursor.entry(d.parent.clone()).or_insert(0);
+            if d.parent.as_ref().is_none_or(|k| keep.contains(k))
+                && let Some(pos) = positions.get(&d.key).filter(|pos| **pos >= *start)
+            {
+                keep.insert(d.key.clone());
+                *start = pos + 1;
+            } else {
+                *start = usize::MAX
+            }
+        }
+        // Each overlay lives under the scene root, even when logically nested.
+        // Remove inner overlays first so restoration targets are still live.
+        for k in self.order.iter().rev() {
+            if self.specs[k.0].popup.is_some() && !keep.contains(k) {
+                let h = self.mounted[k].handle;
+                if scene.properties(h).is_ok() {
+                    scene.remove(h).map_err(|e| format!("Close popup: {e:?}"))?;
+                }
+            }
+        }
+        let opening = top.filter(|i| !keep.iter().any(|k| k.0 == *i));
+        let old = if branch {
+            positions
+                .into_keys()
+                .map(|k| {
+                    let m = self.mounted.remove(&k).unwrap();
+                    (k, m)
+                })
+                .collect()
+        } else {
+            std::mem::take(&mut self.mounted)
+        };
+        for (k, m) in &old {
+            if !keep.contains(k) && m.parent.as_ref().is_some_and(|p| keep.contains(p)) {
+                if scene.properties(m.handle).is_ok() {
+                    scene.remove(m.handle).map_err(|e| format!("{e:?}"))?;
+                }
+            }
+        }
+        Ok((keep, old, opening))
+    }
+
+    fn flat_index(&self, model: &Model) -> Option<FlatRows> {
+        if model.revisions.is_empty() || self.global_in_row.get() {
+            return None;
+        }
+        let mut index = FlatRows {
+            switches: model.switches,
+            ..Default::default()
+        };
+        let mut scope: Vec<Option<&'static str>> = Vec::new();
+        for t in self.specs {
+            // Relationships, composite navigation, grouped fragments and ordinal
+            // selectors can influence nodes outside a changed row.
+            if !t.fragments.is_empty()
+                || t.mask & 0xf80 != 0
+                || t.element_id.is_some()
+                || t.controls.is_some()
+                || t.labelled_by.is_some()
+                || t.described_by.is_some()
+                || t.label_for.is_some()
+                || t.slot_description.is_some()
+                || t.tab_index.is_some()
+                || t.popup.is_some()
+                || t.switch.is_some()
+                || t.native_choice
+                || !matches!(t.role, None | Some("button"))
+            {
+                return None;
+            }
+            let parent = t.parent.and_then(|p| scope[p]);
+            if t.list.is_some() {
+                if parent.is_some() || t.key != Some("rvKey") {
+                    return None;
+                }
+                let mut ancestor = t.parent;
+                while let Some(p) = ancestor {
+                    index.containers.insert(Some(p));
+                    let a = &self.specs[p];
+                    if a.mask != 0
+                        || !a.class_fields.is_empty()
+                        || !a.inline.is_empty()
+                        || a.condition.is_some()
+                        || a.role.is_some()
+                        || a.disabled.is_some()
+                    {
+                        return None;
+                    }
+                    ancestor = a.parent;
+                }
+            }
+            let name = t.list.or(parent);
+            if name.is_some() && (t.condition.is_some() || t.editor.is_some() || t.image.is_some())
+            {
+                return None;
+            }
+            scope.push(name);
+        }
+        let mut positions = BTreeMap::new();
+        for key in &self.order {
+            if let Some(list) = scope[key.0] {
+                let position = positions.entry(key.0).or_insert(0usize);
+                if model.lists.get(list)?.get(*position)?.get("rvKey")? != &key.1 {
+                    return None;
+                }
+                index
+                    .handles
+                    .insert(self.mounted[key].handle, (list, *position));
+                *position += 1;
+            } else {
+                index.base.insert(key.0);
+            }
+        }
+        Some(index)
+    }
+
+    fn selection(
+        &self,
+        scene: &Scene,
+        model: &Model,
+        changes: &mut RowChanges,
+    ) -> Result<(), &'static str> {
+        if changes.structural {
+            return Err("structure");
+        }
+        let Some(index) = &self.flat else {
+            return Err("scope");
+        };
+        if index.switches != model.switches
+            || self.viewport != scene.logical_size()
+            || self.appearance != scene.appearance()
+        {
+            return Err("environment");
+        }
+        let next = Interaction::read(scene);
+        if self.interaction != Some(next) {
+            for state in self.interaction.into_iter().chain([next]) {
+                for handle in [state.focus, state.hover, state.press]
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Some(&(list, i)) = index.handles.get(&handle) {
+                        changes.indices.entry(list).or_default().insert(i);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
     fn sync_view(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
         let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
-        let mut desired = self.plan(model)?;
+        let mut changes = model.changes.take();
+        let mut selection = self.selection(scene, model, &mut changes);
+        let mut desired = self.plan(model, selection.is_ok().then_some(&changes))?;
+        // Conditional content under an independent parent cannot affect the order
+        // of a repeat. Reconcile that branch without expanding the repeat again.
+        let mut branch = false;
+        let mut extra = 0;
+        let mut extra_rows = 0;
+        if selection.is_ok()
+            && let Some(flat) = &self.flat
+        {
+            let base: BTreeSet<_> = desired
+                .iter()
+                .filter(|d| d.key.1.is_empty())
+                .map(|d| d.key.0)
+                .collect();
+            if base != flat.base {
+                if changes.indices.is_empty()
+                    && base
+                        .symmetric_difference(&flat.base)
+                        .all(|&i| !flat.containers.contains(&self.specs[i].parent))
+                {
+                    branch = true;
+                } else {
+                    selection = Err("condition");
+                    extra = desired.len();
+                    extra_rows = desired.iter().filter(|d| !d.key.1.is_empty()).count();
+                    desired = self.plan(model, None)?;
+                }
+            }
+        }
+        let partial = selection.is_ok() && !branch;
         if let (Some(start), Some(p)) = (timer, &mut self.profile) {
             p.planning += start.elapsed();
-            p.planned += desired.len();
+            p.planned += desired.len() + extra;
+            p.planned_rows += extra_rows + desired.iter().filter(|d| !d.key.1.is_empty()).count();
+            if let Err(reason) = selection {
+                *p.fallback.entry(reason).or_default() += 1;
+            } else {
+                p.partial += 1;
+            }
         }
         // Only one active chain is legal. Dormant descendants are skipped by
         // plan when their enclosing popup has no mounted scope.
@@ -1122,46 +1358,18 @@ impl Live {
                 associations.push((d.key.clone(), None));
             }
         }
-        // Ruvis appends children. Retain the longest desired prefix that can
-        // stay in order after removals. Preserve logical IDs across moves.
-        let positions: BTreeMap<_, _> = self
-            .order
-            .iter()
-            .enumerate()
-            .map(|(i, k)| (k.clone(), i))
-            .collect();
-        let mut cursor = BTreeMap::new();
-        let mut keep = BTreeSet::new();
-        for d in &desired {
-            let start = cursor.entry(d.parent.clone()).or_insert(0);
-            if d.parent.as_ref().is_none_or(|k| keep.contains(k))
-                && let Some(pos) = positions.get(&d.key).filter(|pos| **pos >= *start)
-            {
-                keep.insert(d.key.clone());
-                *start = pos + 1;
-            } else {
-                *start = usize::MAX
+        let (keep, mut old, opening) = if partial {
+            // All ancestor and base nodes are present. Leave unrelated rows,
+            // callbacks, navigation order and editor handles in place.
+            let mut old = BTreeMap::new();
+            for d in &desired {
+                let mounted = self.mounted.remove(&d.key).ok_or("Stale row index")?;
+                old.insert(d.key.clone(), mounted);
             }
-        }
-        // Each overlay lives under the scene root, even when logically nested.
-        // Remove inner overlays first so restoration targets are still live.
-        for k in self.order.iter().rev() {
-            if self.specs[k.0].popup.is_some() && !keep.contains(k) {
-                let h = self.mounted[k].handle;
-                if scene.properties(h).is_ok() {
-                    scene.remove(h).map_err(|e| format!("Close popup: {e:?}"))?;
-                }
-            }
-        }
-        let opening = top.filter(|i| !keep.iter().any(|k| k.0 == *i));
-        let mut old = std::mem::take(&mut self.mounted);
-        for (k, m) in &old {
-            if !keep.contains(k) && m.parent.as_ref().is_some_and(|p| keep.contains(p)) {
-                if scene.properties(m.handle).is_ok() {
-                    scene.remove(m.handle).map_err(|e| format!("{e:?}"))?;
-                }
-            }
-        }
+            (old.keys().cloned().collect::<BTreeSet<_>>(), old, None)
+        } else {
+            self.reconcile_order(scene, &desired, top, branch)?
+        };
         // Capture before mounting: focus may move while mounting a popup.
         self.interaction = Some(Interaction::read(scene));
         let states = if self.watched.is_empty() {
@@ -1171,13 +1379,22 @@ impl Live {
         };
         self.motion.retain(|(h, _), _| scene.properties(*h).is_ok());
         self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
-        self.listeners.clear();
-        self.focus_listeners.clear();
-        self.order.clear();
-        self.editors.clear();
-        self.popups.clear();
-        self.watched.clear();
-        self.layout_keys.clear();
+        if branch {
+            self.listeners.retain(|_, k| !k.1.is_empty());
+            self.focus_listeners.retain(|_, k| !k.1.is_empty());
+            self.order.retain(|k| !k.1.is_empty());
+            self.watched.retain(|k| !k.1.is_empty());
+            self.layout_keys.retain(|k| !k.1.is_empty());
+            self.editors.clear(); // flat_index excludes repeated editors
+        } else if !partial {
+            self.listeners.clear();
+            self.focus_listeners.clear();
+            self.order.clear();
+            self.editors.clear();
+            self.popups.clear();
+            self.watched.clear();
+            self.layout_keys.clear();
+        }
         let resized = self.viewport != scene.logical_size();
         self.viewport = scene.logical_size();
         self.appearance = scene.appearance();
@@ -1188,17 +1405,19 @@ impl Live {
         let mut styled_text = vec![];
         for mut d in desired {
             let t = &self.specs[d.key.0];
-            if t.editor.is_some() {
-                self.editors.push(d.key.clone());
-            }
-            if t.popup.is_some() {
-                self.popups.push(d.key.clone());
-            }
-            if t.mask & 0x1077 != 0 {
-                self.watched.push(d.key.clone());
-            }
-            if t.layout_event.is_some() {
-                self.layout_keys.push(d.key.clone());
+            if !partial {
+                if t.editor.is_some() {
+                    self.editors.push(d.key.clone());
+                }
+                if t.popup.is_some() {
+                    self.popups.push(d.key.clone());
+                }
+                if t.mask & 0x1077 != 0 {
+                    self.watched.push(d.key.clone());
+                }
+                if t.layout_event.is_some() {
+                    self.layout_keys.push(d.key.clone());
+                }
             }
             let mut prev = old.remove(&d.key);
             // @native_reconcile
@@ -1272,7 +1491,7 @@ impl Live {
                 if t.focus.is_some() || t.blur.is_some() || t.pointer_enter.is_some() || t.pointer_leave.is_some() {
                     self.focus_listeners.insert(p.handle, d.key.clone());
                 }
-                self.order.push(d.key.clone());
+                if !partial { self.order.push(d.key.clone()); }
                 self.mounted.insert(d.key, prev.unwrap());
                 continue;
             }
@@ -1812,7 +2031,7 @@ impl Live {
             if t.focus.is_some() || t.blur.is_some() || t.pointer_enter.is_some() || t.pointer_leave.is_some() {
                 self.focus_listeners.insert(h, d.key.clone());
             }
-            self.order.push(d.key.clone());
+            if !partial { self.order.push(d.key.clone()); }
             self.mounted.insert(
                 d.key,
                 Mounted {
@@ -1851,6 +2070,12 @@ impl Live {
                 },
             );
         }
+        if branch {
+            // Flat, single-root repeats are already ordered within each template.
+            self.order.sort_by_key(|k| k.0);
+            self.watched.sort_by_key(|k| k.0);
+            self.layout_keys.sort_by_key(|k| k.0);
+        }
         // Preserve the original keyed editor notification order, independently of layout order.
         self.editors.sort_unstable();
         if !changes.is_empty() {
@@ -1879,19 +2104,21 @@ impl Live {
         }
         // @set_text_runs
         // Resolve relationships after mounting. A closed popup has no live target.
-        for key in &self.order {
-            if self.specs[key.0].controls.is_some() {
-                let owner = &self.mounted[key];
-                let target = owner
-                    .semantics
-                    .controls
-                    .as_ref()
-                    .and_then(|id| ids.get(id))
-                    .map(|k| self.mounted[k].handle);
-                if scene.controls(owner.handle) != target {
-                    scene
-                        .set_controls(owner.handle, target)
-                        .map_err(|e| format!("Controls: {e:?}"))?;
+        if !partial {
+            for key in &self.order {
+                if self.specs[key.0].controls.is_some() {
+                    let owner = &self.mounted[key];
+                    let target = owner
+                        .semantics
+                        .controls
+                        .as_ref()
+                        .and_then(|id| ids.get(id))
+                        .map(|k| self.mounted[k].handle);
+                    if scene.controls(owner.handle) != target {
+                        scene
+                            .set_controls(owner.handle, target)
+                            .map_err(|e| format!("Controls: {e:?}"))?;
+                    }
                 }
             }
         }
@@ -1912,7 +2139,10 @@ impl Live {
                 .map_err(|e| format!("Height transition: {e:?}"))?;
             self.motion.insert((h, 2), id);
         }
-        self.configure_navigation(scene, opening)?;
+        if !partial {
+            self.configure_navigation(scene, opening)?;
+            self.flat = self.flat_index(model);
+        }
         if let Some(i) = opening.filter(|&i| self.specs[i].popup_autofocus) {
             if let Some(key) = self.popups.iter().find(|key| key.0 == i) {
                 scene.focus_first_descendant(self.mounted[key].handle)
