@@ -1994,7 +1994,32 @@ fn script_module(
         }
     }
     let vectors = serde_json::to_string(&vectors).unwrap();
-    let trace_init = if trace && !graph.sites.is_empty() {
+    let root_emit = if let Some(name) = &c.setup.emitter {
+        let mut events = vec![];
+        for (event, params) in &c.setup.interface.events {
+            let types = params
+                .iter()
+                .map(|ty| {
+                    components::binding_type(ty)
+                        .ok_or("Expected a scalar or scalar array event payload")
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            events.push(format!("{event:?}:{types:?}"));
+        }
+        let events = events.join(",");
+        format!(
+            r#"const {name}=(event,...args)=>{{
+            const types=({{__proto__:null,{events}}})[event];
+            if(!types)throw TypeError("Unknown component event "+event);
+            if(args.length!==types.length)throw TypeError("Invalid event arity: "+event);
+            args.forEach((v,i)=>__checkValue(types[i],v));
+            __rvRecordEmission?.(event,args,0,"");
+        }};"#
+        )
+    } else {
+        String::new()
+    };
+    let trace_init = if trace && (!graph.sites.is_empty() || c.setup.emitter.is_some()) {
         if props.contains_key("__rvTrace") {
             return Err("Reserved test field __rvTrace".into());
         }
@@ -2027,7 +2052,7 @@ fn script_module(
         exports.push_str("\n;__derivations.push(()=>{__plan.value=__clock.snapshot()});");
     }
     let source = format!(
-        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\nconst __rootContext=__context(null),{{provide,inject}}=__rootContext;\n{trace_init}\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[],{vectors}));",
+        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\nconst __rootContext=__context(null),{{provide,inject}}=__rootContext;\n{trace_init}\n{root_emit}\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[],{vectors}));",
         format_args!(
             "{}\n{}",
             ruvue_compiler::SETUP_RUNTIME,

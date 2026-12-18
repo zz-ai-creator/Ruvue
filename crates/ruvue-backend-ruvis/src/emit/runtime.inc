@@ -1093,6 +1093,8 @@ impl Live {
                 && p.observation.as_ref().is_none_or(|o| o.version == d.layout_version)
                 && p.label == d.label
                 && p.text == d.text
+                // A rejected edit leaves the projection unchanged but the native buffer dirty.
+                && (t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
                 && p.sections == d.sections
                 && p.inline == d.inline
                 && p.disabled == d.disabled

@@ -1,0 +1,5 @@
+<script setup lang="ts">
+const value = defineModel<string>({ default: "" })
+</script>
+<template><textarea aria-label="Rejected" v-model="value" class="field"/></template>
+<style scoped>.field { height: 80px; }</style>

@@ -1,0 +1,11 @@
+[
+  {"focus":"Rejected"},
+  {"key":"End"},
+  {"type":"x"},
+  {"inspect":"Rejected"},
+  {"assertValue":{"label":"Rejected","value":"Locked"}},
+  {"assertEvents":[
+    {"name":"update:modelValue","args":["Lockedx"]},
+    {"name":"rejected","args":["Lockedx"]}
+  ]}
+]
