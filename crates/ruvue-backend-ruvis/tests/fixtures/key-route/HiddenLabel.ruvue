@@ -1,0 +1,14 @@
+<script setup>
+const shown = ref(false)
+const value = ref("")
+function toggle() { shown.value = !shown.value }
+</script>
+<template>
+  <window width="300px" height="180px">
+    <button @click="toggle">Toggle</button>
+    <div v-show="shown">
+      <label for="alias"><text>Alias</text></label>
+      <input id="alias" v-model="value" aria-label="Entry"/>
+    </div>
+  </window>
+</template>

@@ -1,0 +1,14 @@
+[
+  {"assertHidden":"Alias"},
+  {"click":"Toggle"},
+  {"click":"Alias"},
+  {"assertFocused":"Entry"},
+  {"type":"A"},
+  {"click":"Toggle"},
+  {"assertHidden":"Alias"},
+  {"assertHidden":"Entry"},
+  {"click":"Toggle"},
+  {"click":"Alias"},
+  {"assertFocused":"Entry"},
+  {"assertValue":{"label":"Entry","value":"A"}}
+]

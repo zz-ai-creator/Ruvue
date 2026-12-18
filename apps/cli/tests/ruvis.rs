@@ -330,6 +330,7 @@ fn web_keyboard_and_pointer_routes() {
             ("Alert.ruvue", "alert.json"),
             ("Typing.ruvue", "typing.json"),
             ("RoleLookup.ruvue", "role-lookup.json"),
+            ("HiddenLabel.ruvue", "hidden-label.json"),
             ("HiddenName.ruvue", "hidden-name.json"),
             ("SlotChain.ruvue", "slot-chain.json"),
             ("Checked.ruvue", "checked.json"),
