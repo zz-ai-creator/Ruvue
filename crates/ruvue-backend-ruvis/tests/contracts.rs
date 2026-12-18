@@ -988,6 +988,42 @@ function failed() {{}}
 }
 
 #[test]
+fn only_statically_hidden_image_roles_may_decorate_an_image() {
+    let project = Project::new("decorative-image");
+    let path = project.0.join("App.ruvue");
+    for (wrapper, attrs, body, valid) in [
+        (r#"aria-hidden="true""#, "", "", true),
+        ("", r#"aria-hidden="true""#, "", true),
+        ("", "", "", false),
+        (r#":aria-hidden="hidden""#, "", "", false),
+        (r#"aria-hidden="false""#, "", "", false),
+        (r#"aria-hidden="true""#, r#"@click="activate""#, "", false),
+        (r#"aria-hidden="true""#, r#"tabindex="0""#, "", false),
+        (r#"aria-hidden="true""#, "", "<button>Open</button>", false),
+    ] {
+        project.write(
+            "App.ruvue",
+            &format!(
+                r#"<script setup>
+const hidden = ref(true)
+function activate() {{}}
+</script>
+<template><window><div role="img" aria-label="Portrait">
+<div {wrapper}><div><div role="img" aria-label="Decoration" {attrs}>{body}</div></div></div>
+</div></window></template>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(
+            result.is_ok(),
+            valid,
+            "{wrapper} {attrs} {body} {:?}",
+            result.err()
+        );
+    }
+}
+
+#[test]
 fn image_roles_require_a_name_or_decorative_state() {
     let project = Project::new("image-role");
     let path = project.0.join("App.ruvue");

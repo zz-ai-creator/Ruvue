@@ -1,5 +1,29 @@
 //! Compile host data links separately from static UI and styling.
 use super::*;
+// A dynamic aria-hidden can expose a second semantic image on a later frame.
+// Even a permanently hidden subtree can still receive ordinary pointer input.
+fn invalid_image_content(node: &UiNode, hidden: bool) -> bool {
+    let hidden = hidden
+        || node
+            .attributes
+            .iter()
+            .any(|a| a.role == Role::Literal && a.name == "aria-hidden" && a.value == "true");
+    matches!(
+        node.tag.as_str(),
+        "button" | "input" | "textarea" | "select" | "a" | "label" | "switch"
+    ) || node.attributes.iter().any(|a| {
+        (a.name == "role"
+            && !(hidden && node.tag == "div" && a.role == Role::Literal && a.value == "img"))
+            || a.name == "tabindex"
+            || a.role == Role::Reference
+            || (a.role == Role::Event
+                && !(node.tag == "img" && matches!(a.name.as_str(), "load" | "error")))
+    }) || node
+        .children
+        .iter()
+        .any(|child| invalid_image_content(child, hidden))
+}
+
 #[path = "choices.rs"]
 mod choices;
 #[path = "components.rs"]
@@ -1082,17 +1106,9 @@ impl Pass<'_> {
                 || field
                 || image
                 || label_element
-                || n.children.iter().flat_map(UiNode::descendants).any(|c| {
-                    matches!(
-                        c.tag.as_str(),
-                        "button" | "input" | "textarea" | "select" | "a" | "label" | "switch"
-                    ) || c.attributes.iter().any(|a| {
-                        a.name == "role"
-                            || a.role == Role::Reference
-                            || (a.role == Role::Event
-                                && !(c.tag == "img" && matches!(a.name.as_str(), "load" | "error")))
-                    })
-                })
+                || n.children
+                    .iter()
+                    .any(|child| invalid_image_content(child, false))
             {
                 return Err(error(n.byte, "Use role=img on a noninteractive div".into()));
             }
