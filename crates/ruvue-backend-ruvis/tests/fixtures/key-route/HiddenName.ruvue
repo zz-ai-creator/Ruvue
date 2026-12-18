@@ -1,0 +1,18 @@
+<script setup>
+const status = ref("Available")
+</script>
+<template>
+  <window width="120px" height="120px">
+    <div role="img" aria-label="Available" class="inner"/>
+    <div role="img" aria-label="Portrait" class="outer">
+      <div aria-hidden="true">
+        <div role="img" :aria-label="status" class="inner"/>
+        <text>Marker</text>
+      </div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.outer { width: 80px; height: 80px; }
+.inner { width: 16px; height: 16px; background: #00aa00; }
+</style>

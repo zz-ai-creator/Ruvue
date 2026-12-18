@@ -325,11 +325,15 @@ impl Preview {
         }).collect()
     }
     fn find(&self, label: &str) -> Option<Handle> {
+        self.find_in(label, false).or_else(|| self.find_in(label, true))
+    }
+    fn find_in(&self, label: &str, hidden: bool) -> Option<Handle> {
         // A title or text child may paint above the control with the same name.
         // Preserve front-to-back order within each category.
         let mut fallback = None;
         for item in self.scene.display_list().iter().rev() {
             let h = item.node;
+            if self.scene.accessibility_hidden(h) != hidden { continue; }
             if self.scene.semantics(h).is_some_and(|(name, _)| name == label) {
                 return Some(h);
             }

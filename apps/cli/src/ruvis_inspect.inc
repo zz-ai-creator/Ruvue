@@ -34,6 +34,14 @@ impl Preview {
     }
 
     fn inspect_target(&self, label: &str) -> Check<Handle> {
+        // Hidden decorations remain inspectable when no exposed target matches.
+        for hidden in [false, true] {
+            if let Some(h) = self.inspect_in(label, hidden)? { return Ok(h); }
+        }
+        Err(format!("No visible element labelled {label}"))
+    }
+
+    fn inspect_in(&self, label: &str, hidden: bool) -> Check<Option<Handle>> {
         // A labelled container often contains text with the same spelling.
         // Prefer explicit labels over a match on displayed content.
         let mut candidates = self.live.mounted.values().filter_map(|m| {
@@ -43,13 +51,15 @@ impl Preview {
                     .scene
                     .semantics(h)
                     .is_some_and(|(name, _)| name == label);
+            if !labelled || self.scene.accessibility_hidden(h) != hidden { return None; }
             // A caption nested in its own named control is not a second target.
-            if labelled && m.semantics.label_for.is_none()
+            if m.semantics.label_for.is_none()
                 && matches!(self.scene.semantics(h), Some((_, Role::Label))) {
                 let mut parent = m.parent.as_ref();
                 while let Some(ancestor) = parent.and_then(|key| self.live.mounted.get(key)) {
                     if self.scene.semantics(ancestor.handle).is_some_and(|(name,role)|
                         name == label && !matches!(role, Role::Label | Role::Image))
+                        && self.scene.accessibility_hidden(ancestor.handle) == hidden
                         && self.scene.bounds(ancestor.handle).ok().flatten().is_some() {
                         return None;
                     }
@@ -58,20 +68,20 @@ impl Preview {
             }
             // A label and its own control share one name. Prefer the linked
             // control, while keeping unrelated names ambiguous.
-            if labelled && let Some(id) = &m.semantics.label_for
+            if let Some(id) = &m.semantics.label_for
                 && self.live.mounted.values().any(|target| {
                     target.semantics.element_id.as_ref() == Some(id)
                         && self.scene.semantics(target.handle).is_some_and(|(name, _)| name == label)
+                        && self.scene.accessibility_hidden(target.handle) == hidden
                         && self.scene.bounds(target.handle).ok().flatten().is_some()
                 }) {
                 return None;
             }
-            (labelled && self.scene.bounds(h).ok().flatten().is_some()).then_some(h)
+            self.scene.bounds(h).ok().flatten().map(|_| h)
         });
         let target = candidates
             .next()
-            .or_else(|| self.find(label))
-            .ok_or_else(|| format!("No visible element labelled {label}"))?;
+            .or_else(|| self.find_in(label, hidden));
         if candidates.next().is_some() {
             return Err(format!("Ambiguous visible label {label}"));
         }

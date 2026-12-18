@@ -1,0 +1,6 @@
+[
+  {"inspect":"Available"},
+  {"assertSemantics":{"label":"Available","role":"Image","accessibilityHidden":false}},
+  {"assertVisible":"Marker"},
+  {"assertSemantics":{"label":"Marker","accessibilityHidden":true}}
+]
