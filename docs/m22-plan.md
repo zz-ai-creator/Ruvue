@@ -2,7 +2,9 @@
 
 [Full plan and measurements in Chinese](m22-plan.zh-CN.md) · [Architecture](rust-first.md) · [Native templates](native-views.md)
 
-Stages 22.0–22.2 were pushed in [b316392](https://github.com/zz-ai-creator/Ruvue/commit/b316392665b5224fc50fc52077c223d16a11ce50) with the [first review](m22-review.zh-CN.md). Stages 22.3–22.4 and the [incremental update review](m22-incremental-review.zh-CN.md) were pushed in [75eb874](https://github.com/zz-ai-creator/Ruvue/commit/75eb874e8ffc128ef1bcfe22aa5b55120e991ffc). Stages 22.5–22.6 are complete locally. Work is paused after the [final architecture and performance review](m22-final-review.zh-CN.md). The original plan follows.
+Stages 22.0–22.2 were pushed in [b316392](https://github.com/zz-ai-creator/Ruvue/commit/b316392665b5224fc50fc52077c223d16a11ce50) with the [first review](m22-review.zh-CN.md). Stages 22.3–22.4 and the [incremental update review](m22-incremental-review.zh-CN.md) were pushed in [75eb874](https://github.com/zz-ai-creator/Ruvue/commit/75eb874e8ffc128ef1bcfe22aa5b55120e991ffc). Stages 22.5–22.6 and the [final architecture and performance review](m22-final-review.zh-CN.md) were pushed in [d233443](https://github.com/zz-ai-creator/Ruvue/commit/d2334439f7379bbe653203006180bed29a5a273f).
+
+The [M22.7–M22.12 list optimization proposal](m22-scaling.md) is pending review. The original plan for M22.0–M22.6 follows.
 
 Use the Rust component graph at `d18f4ea` with Ruvis `9556ea4` as the baseline. Keep ordinary Rust state, methods and vectors. All template evaluations must run on the native host with no JS VM. Maintain the independent view document and the warm-host checks for zero Rust compilation and linking on template and CSS edits.
 
