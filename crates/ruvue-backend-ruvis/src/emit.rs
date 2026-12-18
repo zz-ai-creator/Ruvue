@@ -34,6 +34,8 @@ pub enum StaticProperty {
 pub struct StaticNode {
     pub id: usize,
     pub parent: Option<usize>,
+    #[serde(skip)]
+    source_tag: String,
     pub primitive: String,
     styles: Vec<crate::style::Style>,
     #[serde(skip)]
@@ -477,15 +479,19 @@ impl StaticUi {
                                 selected.extend(local.iter().enumerate().filter_map(
                                     |(i, (class, _))| (bits & (1 << i) != 0).then_some(*class),
                                 ));
-                                for flags in (0..=state_mask)
-                                    .filter(|f| f & state_mask == *f && (f & 8 == 0 || f & 3 == 0))
+                                // Enumerate only subsets of the pseudo-class mask.
+                                for flags in std::iter::successors(Some(0usize), |&f| {
+                                    (f != state_mask)
+                                        .then(|| f.wrapping_sub(state_mask) & state_mask)
+                                })
+                                .filter(|f| f & 8 == 0 || f & 3 == 0)
                                 {
                                     let mut style = crate::style::Style::lower(
                                         node,
                                         &applicable,
                                         inherited.as_ref(),
                                         &selected,
-                                        flags | (theme << 7) | ((index / bands) << 8),
+                                        flags | (theme << 12) | ((index / bands) << 13),
                                         viewport,
                                     )?;
                                     if system {
@@ -502,7 +508,7 @@ impl StaticUi {
                                             ids.push(id);
                                             id
                                         });
-                                    lookup.insert((group, pid, flags | (bits << 7)), id);
+                                    lookup.insert((group, pid, flags | (bits << 12)), id);
                                     if lookup.len() > 8192 {
                                         return Err((
                                             node.byte,
@@ -539,6 +545,7 @@ impl StaticUi {
             class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
             parent,
+            source_tag: node.source_tag.clone(),
             primitive: match node.source_tag.as_str() {
                 "p" | "hr" | "a" | "span" | "br" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                     node.source_tag.clone()
@@ -774,7 +781,7 @@ mod reuse_tests {
         assert_eq!(nodes[1].live_styles.len(), 4);
         assert_eq!(nodes[2].live_styles.len(), 2);
         for bits in 0..4 {
-            let parent = nodes[1].lookup[&(0, 0, bits << 7)];
+            let parent = nodes[1].lookup[&(0, 0, bits << 12)];
             let next =
                 |idx: usize, p: usize| nodes[idx].lookup[&(0, nodes[idx].inherited_ids[p], 0)];
             assert_eq!(
@@ -858,7 +865,7 @@ mod reuse_tests {
                 let mut id = 0;
                 for (i, node) in n.iter().enumerate() {
                     let group = if node.themed { theme } else { 0 };
-                    let flags = if i == 1 { mask << 7 } else { 0 };
+                    let flags = if i == 1 { mask << 12 } else { 0 };
                     id = node.lookup[&(group, node.inherited_ids[id], flags)];
                     if i >= 2 {
                         assert_eq!(

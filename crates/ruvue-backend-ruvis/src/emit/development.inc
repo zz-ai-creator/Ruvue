@@ -198,6 +198,7 @@ fn template(node: Data) -> Template {
         })
     };
     Template {
+        source_tag: read_wire(&node["source_tag"]),
         image,
         role,
         choice_model: read_wire(&b["choice_model"]),

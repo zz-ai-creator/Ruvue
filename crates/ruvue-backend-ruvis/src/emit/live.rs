@@ -1908,7 +1908,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
         writeln!(
             out,
-            "Template{{keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
+            "Template{{source_tag:{:?},keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
+            node.source_tag,
             link.keys,
             link.role,
             link.expanded

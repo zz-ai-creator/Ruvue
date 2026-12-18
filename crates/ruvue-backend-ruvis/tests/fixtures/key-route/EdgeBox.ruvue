@@ -1,0 +1,6 @@
+<template>
+  <div class="box"><slot/></div>
+</template>
+<style scoped>
+.box { display: flex; flex-direction: column; padding: 12px; --inset: -12px; }
+</style>

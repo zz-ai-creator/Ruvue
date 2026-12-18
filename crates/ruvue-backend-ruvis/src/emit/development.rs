@@ -2,7 +2,7 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-const VERSION: u32 = 14;
+const VERSION: u32 = 15;
 impl Program {
     pub fn native_source(&self) -> std::borrow::Cow<'_, str> {
         if !self.deferred {
@@ -88,7 +88,7 @@ impl Program {
                 data["image"]["paths"] = json!(image.paths);
             }
             let mut record = json!({
-                "tag":node.primitive,"parent":node.parent,"literal":node.resource("text"),
+                "source_tag":node.source_tag,"tag":node.primitive,"parent":node.parent,"literal":node.resource("text"),
                 "classes":node.class_fields,"mask":node.state_mask,"switch":switch,
                 "bindings":data
             });

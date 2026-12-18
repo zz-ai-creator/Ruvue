@@ -1,0 +1,59 @@
+[
+  {
+    "assertBounds": {
+      "label": "Preview",
+      "x": 0,
+      "y": 0,
+      "width": 80,
+      "height": 32
+    }
+  },
+  {
+    "assertBounds": {
+      "label": "Alpha",
+      "width": 75
+    }
+  },
+  {
+    "assertBounds": {
+      "label": "Beta",
+      "width": 60
+    }
+  },
+  {
+    "click": "Preview"
+  },
+  {
+    "assertBounds": {
+      "label": "Preview",
+      "x": 0,
+      "y": 12,
+      "width": 90,
+      "height": 24
+    }
+  },
+  {
+    "assertBounds": {
+      "label": "Beta",
+      "width": 75
+    }
+  },
+  {
+    "assertBounds": {
+      "label": "Alpha",
+      "width": 60
+    }
+  },
+  {
+    "click": "Preview"
+  },
+  {
+    "assertBounds": {
+      "label": "Preview",
+      "x": 0,
+      "y": 0,
+      "width": 80,
+      "height": 32
+    }
+  }
+]

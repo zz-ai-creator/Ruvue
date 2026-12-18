@@ -286,6 +286,7 @@ fn names_from_content(role: Option<&str>) -> bool {
     matches!(role, Some("alert" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
 struct Template {
+    source_tag: &'static str,
     choice_model: Option<&'static str>,
     radio_group: Option<&'static str>,
     native_choice: bool,
@@ -716,7 +717,7 @@ impl Live {
                     let mut classes = 0;
                     for (index, path) in t.class_fields.iter().enumerate() {
                         match read(path)?.as_str() {
-                            "true" => classes |= 1 << (index + 7),
+                            "true" => classes |= 1 << (index + 12),
                             "false" => {}
                             _ => return Err(format!("Expected boolean class field {path}")),
                         }
@@ -854,6 +855,33 @@ impl Live {
                 } else {
                     visit(inherited)?
                 }
+            }
+        }
+        // Projection and row expansion are complete. Group by actual parent
+        // key, not template index. Hidden elements still occupy their slot.
+        if self.specs.iter().any(|t| t.mask & 0xf80 != 0) {
+            let mut edges = BTreeMap::new();
+            for (i, d) in result.iter().enumerate() {
+                let tag = self.specs[d.key.0].source_tag;
+                for kind in [None, Some(tag)] {
+                    let entry = edges.entry((d.parent.as_ref(), kind)).or_insert((i, None, i));
+                    if entry.0 != i && entry.1.is_none() { entry.1 = Some(i); }
+                    entry.2 = i;
+                }
+            }
+            let mut positions = vec![0usize; result.len()];
+            for ((_, kind), (first, second, last)) in edges {
+                if kind.is_some() {
+                    positions[first] |= 512;
+                    positions[last] |= 1024;
+                } else {
+                    positions[first] |= 128;
+                    positions[last] |= 256;
+                    if let Some(i) = second { positions[i] |= 2048; }
+                }
+            }
+            for (d, position) in result.iter_mut().zip(positions) {
+                d.classes |= position & self.specs[d.key.0].mask;
             }
         }
         Ok(result)
@@ -1068,7 +1096,7 @@ impl Live {
             if t.popup.is_some() {
                 self.popups.push(d.key.clone());
             }
-            if t.mask & !8 != 0 {
+            if t.mask & 0x77 != 0 {
                 self.watched.push(d.key.clone());
             }
             if t.layout_event.is_some() {

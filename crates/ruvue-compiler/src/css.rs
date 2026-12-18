@@ -183,7 +183,16 @@ impl Sheet {
                 p.expect_ident_cloned()
             }) {
                 if !(matches!(&*state, "hover" | "active" | "focus-visible" | "disabled")
-                    || self.allow_media && matches!(&*state, "focus-within" | "focus"))
+                    || self.allow_media
+                        && matches!(
+                            &*state,
+                            "focus-within"
+                                | "focus"
+                                | "first-child"
+                                | "last-child"
+                                | "first-of-type"
+                                | "last-of-type"
+                        ))
                 {
                     return Err(ParseError::unexpected_token());
                 }
@@ -203,6 +212,18 @@ impl Sheet {
                     })?;
                     class.push_str(":input-modality(keyboard)");
                 }
+            } else if self.allow_media
+                && p.try_parse(|p| {
+                    p.expect_colon()?;
+                    p.expect_function_matching("nth-child")
+                })
+                .is_ok()
+            {
+                p.parse_nested_block(|arg| match arg.expect_integer()? {
+                    2 => Ok(()),
+                    _ => Err(ParseError::unexpected_token()),
+                })?;
+                class.push_str(":nth-child(2)");
             }
             if p.try_parse(|p| {
                 p.expect_colon()?;

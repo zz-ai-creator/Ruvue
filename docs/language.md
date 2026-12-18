@@ -184,6 +184,8 @@ A noninteractive `role="separator"` defaults to horizontal. Set `aria-orientatio
 
 Use noninteractive `div` elements with `role="navigation"`, `role="list"` and `role="listitem"` to group links or buttons. The containers preserve child semantics and stay out of the Tab order. Give a navigation landmark a name with `aria-label`. For a breadcrumb button, bind `:aria-current="current ? 'page' : undefined"`. The `current` field in `tree`, `inspect` and `assertSemantics` is a string (`page`, `step`, `location`, `date`, `time`, `true` or `false`) or `null` when omitted or cleared. Windows UI Automation omits explicit `false`.
 
+CSS Lite supports `:first-child`, `:last-child`, `:first-of-type`, `:last-of-type` and the fixed second position `:nth-child(2)` on rendered elements. Siblings are counted after slot projection, conditional rendering and keyed row expansion. Type means the rendered source tag, independent of the component name or class. Hidden `v-show` nodes count. Removed `v-if` nodes do not. Inline text runs have no separate sibling positions.
+
 For a toggle button, bind `<button :aria-pressed="pinned" @click="toggle">Pin</button>` and update the boolean in the handler. The role remains `Button`. In `tree`, `inspect` and `assertSemantics`, `ariaPressed` is the persistent value or `null` for an ordinary button. The separate `pressed` field in inspection tracks the active input gesture.
 
 

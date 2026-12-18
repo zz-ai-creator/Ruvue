@@ -184,6 +184,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 用非交互的 `div` 和 `role="navigation"`、`role="list"`、`role="listitem"` 组织链接或按钮。容器保留子项语义，不进入 Tab 顺序。可用 `aria-label` 为导航区域命名。面包屑按钮可绑定 `:aria-current="current ? 'page' : undefined"`。`tree`、`inspect` 和 `assertSemantics` 中的 `current` 为字符串（`page`、`step`、`location`、`date`、`time`、`true` 或 `false`），省略或清除时为 `null`。Windows UI Automation 会省略显式的 `false`。
 
+CSS Lite 支持渲染元素上的 `:first-child`、`:last-child`、`:first-of-type`、`:last-of-type` 和固定第二位 `:nth-child(2)`。插槽投影、条件渲染和带键列表展开后，按同一父元素下的顺序计数。类型取渲染后的源标签名，与组件名和类名无关。`v-show` 隐藏的节点仍占位，`v-if` 移除的节点不占位。行内文字片段不单独计数。
+
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
 
 

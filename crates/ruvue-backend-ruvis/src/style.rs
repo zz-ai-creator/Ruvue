@@ -591,7 +591,10 @@ impl Style {
         // Each prefix must end on a strict ancestor of the next compound.
         let mut matched = Vec::new();
         for rule in rules {
-            if rule.reduced_motion.is_some_and(|v| v != (state & 256 != 0)) {
+            if rule
+                .reduced_motion
+                .is_some_and(|v| v != (state & 8192 != 0))
+            {
                 continue;
             }
             if !rule.media.is_none_or(|(min, x)| {
@@ -771,7 +774,7 @@ impl Style {
             let use_dark = match style.scheme.as_deref() {
                 Some("dark") => true,
                 Some("light") => false,
-                _ => state & 128 != 0,
+                _ => state & 4096 != 0,
             };
             let mut v = v.as_str();
             if d.name == "outline" && node.tag != "text" && !matches!(v, "none" | "auto") {
@@ -1819,6 +1822,11 @@ pub fn selector(s: &str) -> (&str, usize) {
     (
         name,
         match pseudo {
+            "first-child" => 128,
+            "last-child" => 256,
+            "first-of-type" => 512,
+            "last-of-type" => 1024,
+            "nth-child(2)" => 2048,
             "hover" => 1,
             "active" => 2,
             "focus-visible" => 4,
