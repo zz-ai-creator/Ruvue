@@ -329,6 +329,7 @@ fn web_keyboard_and_pointer_routes() {
             ("GroupLabel.ruvue", "group-label.json"),
             ("RecordList.ruvue", "record-list.json"),
             ("Previous.ruvue", "previous.json"),
+            ("Spin.ruvue", "spin.json"),
             ("ToggleButton.ruvue", "toggle-button.json"),
             ("Modality.ruvue", "modality.json"),
             ("Alert.ruvue", "alert.json"),

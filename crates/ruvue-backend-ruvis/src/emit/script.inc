@@ -54,6 +54,7 @@ struct Bridge {
     session: HostSession<Host>,
     slots: RefCell<Slots>,
     model: Model,
+    focused_editor: Option<Handle>,
     mounted: bool,
     deadline: std::time::Instant,
 }
@@ -88,6 +89,7 @@ impl Bridge {
             timers: BTreeMap::new(),
             slots,
             model: Model::default(),
+            focused_editor: None,
             mounted: false,
             deadline: std::time::Instant::now() + Duration::from_secs(2),
         })
@@ -392,7 +394,20 @@ impl Bridge {
             slots.dirty.insert(i);
             self.model.fields.insert(field.into(), text.into());
         }
-        if slots.dirty.is_empty() {
+        // Publish pending model writes before the old editor commits on blur.
+        let focus = scene.focused();
+        if let Some(old) = self.focused_editor.filter(|h| Some(*h) != focus)
+            && let Some(key) = live.editors.iter().find(|k| live.mounted[*k].handle == old)
+            && let Some(event) = live.specs[key.0].blur
+        {
+            let args = live.mounted[key].generation.as_ref()
+                .map(|v| vec![Value::String(key.1.clone()), Value::String(v.clone())])
+                .unwrap_or_default();
+            closed.push((event,args));
+        }
+        self.focused_editor = focus.filter(|h| live.editors.iter().any(|key|
+            live.specs[key.0].blur.is_some() && live.mounted[key].handle == *h));
+        if slots.dirty.is_empty() && closed.is_empty() {
             return Ok(false);
         }
         drop(slots);

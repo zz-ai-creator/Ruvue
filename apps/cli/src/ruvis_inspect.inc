@@ -14,6 +14,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::RadioGroup=>("RadioGroup",None),
         Role::CheckboxMixed=>("Checkbox",None),
         Role::ProgressBar=>("ProgressBar",None),
+        Role::SpinButton => ("SpinButton", None),
         Role::TextInput => ("TextInput", None),
         Role::Button => ("Button", None),
         Role::ScrollArea => ("ScrollArea", None),
@@ -197,6 +198,12 @@ impl Preview {
         }
         semantics["hasPopup"] = json!(self.scene.has_popup(h));
         semantics["controls"] = json!(self.controlled_id(h));
+        if let Some(spin) = self.scene.spin_value(h) {
+            semantics["valueMin"]=json!(spin.min);
+            semantics["valueMax"]=json!(spin.max);
+            semantics["valueNow"]=json!(spin.now);
+            semantics["valueText"]=json!(spin.value_text);
+        }
         if let Some((min,max,now))=self.live.mounted.values().find(|m|m.handle==h).and_then(|m|m.semantics.range) {
             semantics["valueMin"]=json!(min);
             semantics["valueMax"]=json!(max);

@@ -1,0 +1,17 @@
+[
+  {"key":"Tab"},
+  {"assertFocused":"Count"},
+  {"key":"Control+a"},
+  {"type":"5"},
+  {"assertSemantics":{"label":"Count","role":"SpinButton","valueMin":0,"valueMax":10,"valueNow":2,"valueText":"5"}},
+  {"key":"Tab"},
+  {"assertFocused":"Other"},
+  {"assertSemantics":{"label":"Count","valueNow":5}},
+  {"assertSemantics":{"label":"Other","role":"SpinButton","value":"1","valueMin":null,"valueMax":null,"valueNow":null}},
+  {"click":"Count"},
+  {"key":"Control+a"},
+  {"type":"7"},
+  {"click":"After"},
+  {"assertSemantics":{"label":"Count","valueNow":7}},
+  {"assertVisible":"7/2"}
+]

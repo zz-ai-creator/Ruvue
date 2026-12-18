@@ -182,6 +182,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
 
+单行文本输入框支持 `role="spinbutton"`，可选填有限数值 `aria-valuemin`、`aria-valuemax`、`aria-valuenow` 和格式化文本 `aria-valuetext`。省略的上下限保持为空。模型保留编辑中的字符串，组件负责步进和校验。输入框或多行编辑器可用零参数 `@blur` 在移焦时提交编辑。模型更新先于失焦回调，失焦回调先于下一按钮的点击回调。参见[数值编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.ruvue)。
+
 带标签的 `progressbar` 支持有限数值 `aria-valuemin`、`aria-valuemax`（默认 0 和 100）、范围内的 `aria-valuenow` 和可选的 `aria-valuetext`。不确定进度时省略当前值。
 
 combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。

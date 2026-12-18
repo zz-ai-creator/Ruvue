@@ -1,0 +1,26 @@
+<script setup lang="ts">
+const text = ref("2")
+const value = ref(2)
+const other = ref("1")
+const commits = ref(0)
+const result = ref("Waiting")
+function commit() {
+  value.value = Number(text.value)
+  commits.value++
+}
+function read() { result.value = String(value.value) + "/" + String(commits.value) }
+</script>
+<template>
+  <window width="240px" height="220px">
+    <div class="form">
+      <input role="spinbutton" aria-label="Count" v-model="text" aria-valuemin="0" aria-valuemax="10"
+             :aria-valuenow="value" :aria-valuetext="text" @blur="commit"/>
+      <input role="spinbutton" aria-label="Other" v-model="other"/>
+      <button aria-label="After" @click="read"><text>After</text></button>
+      <text>{{ result }}</text>
+    </div>
+  </window>
+</template>
+<style scoped>
+.form { display: flex; flex-direction: column; }
+</style>

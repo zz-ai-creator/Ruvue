@@ -200,6 +200,7 @@ struct Semantics {
     index: Option<i8>,
     vertical: bool,
     range: Option<(f64, f64, Option<f64>)>,
+    spin: Option<(Option<f64>, Option<f64>, Option<f64>)>,
 }
 #[derive(Clone, Copy)]
 enum Route {
@@ -356,6 +357,7 @@ struct Template {
     event: Option<&'static str>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
+    blur: Option<&'static str>,
     switch: Option<(usize, &'static str)>,
     style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
 }
@@ -798,6 +800,9 @@ impl Live {
                             index,
                             vertical,
                             range,
+                            spin: if t.role == Some("spinbutton") {
+                                Some((number(t.value_min)?, number(t.value_max)?, number(t.value_now)?))
+                            } else { None },
                         },
                         state: !mixed && boolean(t.state)?,
                         readonly: boolean(t.readonly)?,
@@ -1448,6 +1453,10 @@ impl Live {
                     // A name change must not reset selection, history or IME composition.
                     scene.control(h, name, Role::TextInput).map_err(|e| format!("Editor name: {e:?}"))?;
                 }
+                if let Some((min,max,now)) = d.semantics.spin {
+                    scene.control(h, name, Role::SpinButton).map_err(|e| format!("Spin button: {e:?}"))?;
+                    scene.set_spin_value(h,min,max,now,d.value_text.clone()).map_err(|e| format!("Spin value: {e:?}"))?;
+                }
                 // @password
                 // @resize
                 if t.readonly.is_some() {
@@ -1587,7 +1596,7 @@ impl Live {
                 }
                 scene.set_native_appearance(h, true).map_err(|e| format!("Control appearance: {e:?}"))?;
             }
-            if t.value_text.is_some() || d.semantics.range.is_some() {
+            if d.semantics.spin.is_none() && (t.value_text.is_some() || d.semantics.range.is_some()) {
                 scene
                     .set_accessible_value(h, d.value_text.clone())
                     .map_err(|e| format!("Accessible value: {e:?}"))?;

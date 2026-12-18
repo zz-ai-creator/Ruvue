@@ -59,6 +59,7 @@ struct Link {
     text: Option<String>,
     click: Option<String>,
     close: Option<String>,
+    blur: Option<String>,
     keys: Vec<KeyBinding>,
     role: Option<String>,
     element_id: Option<(bool, String)>,
@@ -921,6 +922,7 @@ impl Pass<'_> {
                                 | "tablist"
                                 | "radiogroup"
                                 | "progressbar"
+                                | "spinbutton"
                                 | "menu"
                                 | "menuitem"
                                 | "menuitemcheckbox"
@@ -1092,6 +1094,11 @@ impl Pass<'_> {
                     }
                     link.keys.push(b);
                 }
+                Role::Event if a.name == "blur" && field && name(&a.value) => {
+                    if link.blur.replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate blur listener".into()));
+                    }
+                }
                 Role::Event if a.name == "close" && link.popup.is_some() && name(&a.value) => {
                     if link.close.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate close listener".into()));
@@ -1188,7 +1195,14 @@ impl Pass<'_> {
             ));
         }
         let passive = matches!(role, Some("tablist" | "radiogroup" | "progressbar"));
-        if role == Some("alert") {
+        if role == Some("spinbutton") {
+            if !field || link.password || link.multiline {
+                return Err(error(
+                    n.byte,
+                    "Use spinbutton on a single-line text input".into(),
+                ));
+            }
+        } else if role == Some("alert") {
             if n.source_tag != "div"
                 || link.click.is_some()
                 || !link.keys.is_empty()
@@ -1297,10 +1311,13 @@ impl Pass<'_> {
             {
                 return Err(error(n.byte, "Invalid progressbar range or value".into()));
             }
-        } else if link.value_min.is_some() || link.value_max.is_some() || link.value_now.is_some() {
+        } else if role != Some("spinbutton")
+            && (link.value_min.is_some() || link.value_max.is_some() || link.value_now.is_some())
+        {
             return Err(error(
                 n.byte,
-                "aria-valuemin, aria-valuemax and aria-valuenow require progressbar".into(),
+                "aria-valuemin, aria-valuemax and aria-valuenow require progressbar or spinbutton"
+                    .into(),
             ));
         }
         if role == Some("tab") && link.selected.is_none() {
@@ -1336,12 +1353,13 @@ impl Pass<'_> {
                 "aria-controls requires an interactive control".into(),
             ));
         }
-        if link.value_text.is_some() && !matches!(role, Some("combobox" | "progressbar"))
+        if link.value_text.is_some()
+            && !matches!(role, Some("combobox" | "progressbar" | "spinbutton"))
             || link.selected.is_some() && !matches!(role, Some("option" | "tab"))
         {
             return Err(error(
                 n.byte,
-                "aria-valuetext requires combobox or progressbar, and aria-selected requires option or tab"
+                "aria-valuetext requires combobox, spinbutton or progressbar, and aria-selected requires option or tab"
                     .into(),
             ));
         }
@@ -1491,6 +1509,16 @@ fn compile_module(
                 *generation = graph.generations.get(site).cloned();
             }
         }
+        if let Some(event) = &link.blur
+            && !c.setup.functions.get(event).is_some_and(Vec::is_empty)
+        {
+            return Err(Diagnostic::new(
+                path,
+                &src,
+                link.byte,
+                format!("@blur requires a zero-argument handler: {event}"),
+            ));
+        }
         for b in &mut link.keys {
             if !c.setup.functions.get(&b.handler).is_some_and(Vec::is_empty) {
                 return Err(Diagnostic::new(
@@ -1512,6 +1540,7 @@ fn compile_module(
             .as_ref()
             .or_else(|| link.form_events.iter().flatten().next())
             .or(link.close.as_ref())
+            .or(link.blur.as_ref())
             .or(link.load.as_ref())
             .or(link.error.as_ref())
             .and_then(|e| graph.handlers.get(e))
@@ -1729,6 +1758,7 @@ fn compile_module(
                 || l.condition.is_some()
                 || l.form_events.iter().any(Option::is_some)
                 || l.close.is_some()
+                || l.blur.is_some()
                 || l.load.is_some()
                 || l.error.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
@@ -1821,8 +1851,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},",
-            link.model_owner, link.editor, link.label, link.popup, link.close
+            "model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},blur:{:?},",
+            link.model_owner, link.editor, link.label, link.popup, link.close, link.blur
         )
         .unwrap();
         writeln!(
@@ -2087,6 +2117,7 @@ fn script_module(
             .iter()
             .chain(l.form_events.iter().flatten())
             .chain(l.close.iter())
+            .chain(l.blur.iter())
             .chain(l.load.iter())
             .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
@@ -2180,6 +2211,7 @@ fn script_module(
                 .into_iter()
                 .chain(l.form_events.iter().flatten().map(String::as_str))
                 .chain(l.close.as_deref())
+                .chain(l.blur.as_deref())
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))
