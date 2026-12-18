@@ -1,0 +1,19 @@
+# M22 · Reliable updates and incremental execution for Rust components
+
+[Full plan and measurements in Chinese](m22-plan.zh-CN.md) · [Architecture](rust-first.md) · [Native templates](native-views.md)
+
+Use the Rust component graph at `d18f4ea` with Ruvis `9556ea4` as the baseline. Keep ordinary Rust state, methods and vectors. All template evaluations must run on the native host with no JS VM. Maintain the independent view document and the warm-host checks for zero Rust compilation and linking on template and CSS edits.
+
+| Stage | Deliverable and acceptance |
+| --- | --- |
+| 22.0 | Record native input traces, instance work, getter reads, row evaluation, encoding costs and UI planning. Reproduce the uppercase editor losing undo and moving its caret. Measure a single change and unrelated typing at 1, 10, 50 and 100 tasks. |
+| 22.1 | Distinguish mount generations, view versions and edit revisions. Preserve identity across reorder and hiding. Reject stale work after deletion or same-key replacement. Keep the last usable view on failed replacement. |
+| 22.2 | Correct accepted, rewritten and rejected input in place. Verify history, selection, composition, authoritative values, focus and ordered update requests even for repeated rejection. Support direct model bindings and explicit parent ownership. |
+| 22.3 | Invalidate affected components. Check observable equivalence with full evaluation and no extra calls on independent instances. |
+| 22.4 | Publish keyed list deltas and narrow UI planning. Verify that local edits avoid whole-list payloads and unrelated planning work. |
+| 22.5 | Bind tasks and timers to instance lifetimes. Test cancellation, ordering, late results and virtual time. |
+| 22.6 | Review correctness, resource use and measured costs before considering finer field-level tracking. |
+
+**Stop after 22.2 for an architecture review.** The first three stages prioritize identity and input correctness. Keep the current full evaluator as a reference. At 100 tasks the baseline sends approximately 9 KB for a single toggle and plans 611 nodes while typing an unrelated draft. Treat these as measurements, not absolute timing budgets.
+
+Cross-package components, a public lifecycle API and mixed Rust and JS/TS component graphs belong to later milestones. Keep the current compatibility tests and engine budgets. Keep Rufluent integration on hold.
