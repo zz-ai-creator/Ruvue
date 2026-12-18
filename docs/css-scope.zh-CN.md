@@ -49,7 +49,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - 使用 `.field::placeholder { color: var(--hint); }` 单独设置输入提示的颜色。伪元素前可带状态，如 `.field:disabled::placeholder`。目前只支持 color。
 - 单行 input 使用 CSS 字体、字重、颜色、行高、方向、边框和布局内边距。未指定内边距时为零。参见[同源 CSS 对照](css-parity.zh-CN.md)。
 
-- 透明色使用 `transparent` 或 `#RRGGBBAA`。面板支持 `border: 1px solid #abc`、`border-color`、从左上角顺时针排列的一至四个圆角值、各角独立长属性和多层外阴影，例如 `box-shadow: 0 8px 16px #00000024, 0 0 2px rgba(0, 0, 0, 0.12)`。第一层位于最前。可同时使用一层内阴影，如 `box-shadow: 0 0 0 1px #000 inset`。内阴影从边框内缘向内绘制，偏移和模糊半径必须为零，扩展距离必须为正。只有在替代焦点提示清晰可见时才使用 `outline: none`。每层提供颜色和横纵偏移，可选非负模糊半径和有符号扩展距离，长度单位为 px。`none` 清除全部阴影。子节点绘制弹层阴影时，在 dialog 上设置 `overflow: visible` 允许阴影延伸。
+- 透明色使用 `transparent` 或 `#RRGGBBAA`。面板支持 `border: 1px solid #abc`、`border-color`、从左上角顺时针排列的一至四个圆角值、各角独立长属性和多层外阴影，例如 `box-shadow: 0 8px 16px #00000024, 0 0 2px rgba(0, 0, 0, 0.12)`。第一层位于最前。可同时使用多层内阴影，第一层内阴影位于其他内阴影上方，如 `box-shadow: 0 0 0 1px #000 inset`。内阴影从边框内缘向内绘制，偏移和模糊半径必须为零，扩展距离必须为正。只有在替代焦点提示清晰可见时才使用 `outline: none`。每层提供颜色和横纵偏移，可选非负模糊半径和有符号扩展距离，长度单位为 px。`none` 清除全部阴影。子节点绘制弹层阴影时，在 dialog 上设置 `overflow: visible` 允许阴影延伸。
 - 文本继承逗号分隔的 `font-family`、正像素 `line-height`、`text-align`（start、end、left、center、right）和 `white-space`（normal、nowrap）。单行 `text` 可设置 `text-overflow: ellipsis`。折行与省略互斥。
 - 每个类可跟一个 `:hover`、`:active`、`:focus`、`:focus-within`、`:focus-visible` 或 `:disabled`。悬停、激活和焦点包含状态沿祖先链传播。通过 `disabled` 或 `:disabled="locked"` 禁用。每个类和伪类各增加一级优先级，同级按源码顺序覆盖，绑定样式最后应用。
 - `color-scheme: light dark` 跟随桌面外观，子树可以用 `light` 或 `dark` 覆盖。背景色、前景色与边框颜色可用 `light-dark(#fff, #123)` 选择两个字面颜色。整值 `var(--name, fallback)` 支持继承与局部覆盖，引用变量环时报错。

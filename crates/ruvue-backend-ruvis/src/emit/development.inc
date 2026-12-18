@@ -245,9 +245,7 @@ fn template(node: Data) -> Template {
                 .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
         })),
         inset_shadows: table(variants.clone().map(|v| {
-            v["inset_shadow"]
-                .as_array()
-                .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
+            table(items(&v["inset_shadows"]).map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap())))
         })),
         important: table(variants.clone().map(|v| match v.get("important") {
             Some(keys) => table(items(keys).map(read_wire)),

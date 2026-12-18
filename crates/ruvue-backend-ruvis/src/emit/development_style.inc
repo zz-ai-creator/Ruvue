@@ -135,7 +135,7 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
         || border.is_some()
         || !shadows.is_empty()
         || !v["inset_outline"].is_null()
-        || !v["inset_shadow"].is_null()
+        || items(&v["inset_shadows"]).next().is_some()
     {
         Visual::Panel(ui::Ink::Rgba(0), radius)
     } else {

@@ -522,6 +522,12 @@ fn style_profile_expands_shorthands_and_validates_states() {
         &view("box-shadow: rgba(0, 0, 0, 0.14) 0 8px 16px, 0 0 2px -1px #0000001f"),
     );
     let layered = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
+    project.write(
+        "App.ruvue",
+        &view("box-shadow: inset 0 0 0 1px #000, 0 1px #abc, 0 0 0 2px #fff inset"),
+    );
+    let mixed = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
+    assert!(mixed.contains("&[(1.0,ui::Ink::Rgb(0)),(2.0,ui::Ink::Rgb(16777215)),]"));
     assert!(layered.contains("set_box_shadows"));
     for rule in [
         "box-shadow: 0 0 0 1px #000 inset",
@@ -529,7 +535,7 @@ fn style_profile_expands_shorthands_and_validates_states() {
     ] {
         project.write("App.ruvue", &view(rule));
         let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
-        assert!(code.contains("inset_shadows:&[Some((1.0,ui::Ink::Rgb(0)))"));
+        assert!(code.contains("inset_shadows:&[&[(1.0,ui::Ink::Rgb(0))"));
     }
     assert!(layered.contains("ui::Shadow{x:0.0,y:8.0,blur:16.0,spread:0.0,color:ui::Ink::Rgba(36)},ui::Shadow{x:0.0,y:0.0,blur:2.0,spread:-1.0,color:ui::Ink::Rgba(31)}"));
     project.write("App.ruvue",&view("--shade: light-dark(#00000024, #00000047); box-shadow: 0 0 2px light-dark(#0000001f, #0000003d), 0 8px 16px var(--shade)"));
@@ -567,7 +573,7 @@ fn style_profile_expands_shorthands_and_validates_states() {
         "box-shadow: 0 0 -1px #000",
         "box-shadow: inset 0 0 1px 1px #000",
         "box-shadow: inset 0 0 0 1px #000 inset",
-        "box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #fff",
+        "box-shadow: inset 0 0 0 -1px #000",
         "box-shadow: 0 1px #000,",
         "box-shadow: 0 1px #000, inset 0 2px #fff",
         "border: 1px dashed #fff",

@@ -334,7 +334,7 @@ struct Template {
     editor_inks: &'static [ui::Ink],
     outlines: &'static [bool],
     inset_outlines: &'static [Option<(f32, ui::Ink)>],
-    inset_shadows: &'static [Option<(f32, ui::Ink)>],
+    inset_shadows: &'static [&'static [(f32, ui::Ink)]],
     important: &'static [&'static [&'static str]],
     local_colors: &'static [bool],
     model_owner: Option<(usize, &'static str)>,
@@ -1516,10 +1516,10 @@ impl Live {
                     .map_err(|e| format!("Has popup: {e:?}"))?;
             }
             // @apply_inset_outline
-            if t.inset_shadows[variant].is_some()
-                || prev.as_ref().is_some_and(|m| t.inset_shadows[m.variant].is_some())
+            if !t.inset_shadows[variant].is_empty()
+                || prev.as_ref().is_some_and(|m| !t.inset_shadows[m.variant].is_empty())
             {
-                scene.set_inset_shadow(h, t.inset_shadows[variant])
+                scene.set_inset_shadows(h, t.inset_shadows[variant])
                     .map_err(|e| format!("Inset shadow: {e:?}"))?;
             }
             if t.aria_hidden.is_some() {

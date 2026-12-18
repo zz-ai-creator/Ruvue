@@ -25,7 +25,7 @@ pub(crate) struct Style {
     pub(crate) transition: u32,
     pub(crate) hide_outline: bool,
     pub(crate) inset_outline: Option<(f32, String)>,
-    pub(crate) inset_shadow: Option<(f32, String)>,
+    pub(crate) inset_shadows: Vec<(f32, String)>,
     outline_offset: Option<f32>,
     radii: [f32; 4],
     image_radius: Option<f32>,
@@ -107,7 +107,7 @@ mod grid;
 #[derive(Default)]
 struct Shadows {
     outer: Vec<String>,
-    inset: Option<(f32, String)>,
+    inset: Vec<(f32, String)>,
 }
 
 fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
@@ -182,10 +182,10 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
             }
             lengths.resize(4, 0.);
             if inset {
-                if result.inset.is_some() || lengths[..3] != [0.; 3] || lengths[3] <= 0. {
+                if lengths[..3] != [0.; 3] || lengths[3] <= 0. {
                     return Err(error());
                 }
-                result.inset = Some((lengths[3], color.ok_or_else(error)?));
+                result.inset.push((lengths[3], color.ok_or_else(error)?));
                 return Ok(());
             }
             result.outer.push(format!(
@@ -1241,7 +1241,7 @@ impl Style {
             "box-shadow" if panel => {
                 let parsed = box_shadows(v, dark)?;
                 self.shadows = parsed.outer;
-                self.inset_shadow = parsed.inset;
+                self.inset_shadows = parsed.inset;
                 return Some(());
             }
             "font-family" => {
@@ -1647,7 +1647,7 @@ impl Style {
             || self.effects.overlay.is_some()
             || self.alpha.is_some()
             || self.inset_outline.is_some()
-            || self.inset_shadow.is_some()
+            || !self.inset_shadows.is_empty()
             || self.border.is_some()
             || self.has_side_colors()
             || !self.shadows.is_empty()
@@ -1693,7 +1693,7 @@ impl Style {
             || self.visible_overflow.contains(&true)
             || self.scroll.iter().any(|v| *v)
             || self.inset_outline.is_some()
-            || self.inset_shadow.is_some()
+            || !self.inset_shadows.is_empty()
             || self.border.is_some()
             || self.has_side_colors()
             || !self.shadows.is_empty()
