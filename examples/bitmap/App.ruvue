@@ -1,0 +1,30 @@
+<script setup lang="ts">
+import { make, preview, publish } from "./frames.rs"
+
+const feed = make()
+const picture = preview(feed)
+const visible = ref(true)
+function replace() { publish(feed) }
+function toggle() { visible.value = !visible.value }
+</script>
+
+<template>
+  <window title="Bitmap output" width="320px" height="240px" class="page">
+    <div class="stage">
+      <surface v-if="visible" :source="picture" class="picture" />
+      <div class="overlay" />
+    </div>
+    <div class="bar">
+      <button @click="replace">Publish</button>
+      <button @click="toggle">Toggle</button>
+    </div>
+  </window>
+</template>
+
+<style scoped>
+.page { display: flex; flex-direction: column; background: #ffffff; }
+.stage { position: relative; width: 320px; height: 180px; background: #ffffff; }
+.picture { width: 320px; height: 180px; object-fit: contain; border-radius: 12px; }
+.overlay { position: absolute; left: 140px; top: 70px; width: 40px; height: 40px; background: #362863; }
+.bar { display: flex; padding: 12px; gap: 12px; }
+</style>

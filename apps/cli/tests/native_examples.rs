@@ -9,6 +9,7 @@ fn public_examples() {
         .unwrap();
     for entry in [
         "bindings/Bindings",
+        "native-bridge/App",
         "counter/Counter",
         "events/Events",
         "hello-world/App",

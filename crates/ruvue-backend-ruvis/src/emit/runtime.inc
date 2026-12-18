@@ -5,6 +5,7 @@ const _: () = assert!(ui::CONTRACT_VERSION == 1);
 type Row = BTreeMap<String, String>;
 #[derive(Default)]
 struct Model {
+    // @surface_model
     fields: Row,
     lists: BTreeMap<String, Vec<Row>>,
     switches: usize,
@@ -337,6 +338,7 @@ struct Template {
     condition: Option<&'static str>,
     text: Option<&'static str>,
     event: Option<&'static str>,
+    layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
     switch: Option<(usize, &'static str)>,
     style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
@@ -357,6 +359,7 @@ impl Template {
     }
 }
 struct Desired {
+    layout_version: Option<String>,
 
     key: Key,
     parent: Option<Key>,
@@ -376,6 +379,7 @@ struct Desired {
     label: Option<String>,
 }
 struct Mounted {
+    observation: Option<Box<LayoutObservation>>,
     // Keep the declared target separate from Ruvis's sampled height.
     height: Dimension,
     rtl: bool,
@@ -398,6 +402,11 @@ struct Mounted {
     invalid: bool,
     placeholder: Option<String>,
     label: Option<String>,
+}
+struct LayoutObservation {
+    version: Option<String>,
+    // Distinguish the first sample from a mounted but invisible node.
+    last: Option<Option<[f32; 4]>>,
 }
 fn style_group(viewport: [f32; 2], switches: usize, theme: usize) -> usize {
     let width = viewport[0];
@@ -431,6 +440,7 @@ impl Interaction {
     }
 }
 struct Live {
+    // @surface_state
     images: Images,
     interaction: Option<Interaction>,
     profile: Option<SyncProfile>,
@@ -439,6 +449,7 @@ struct Live {
     viewport: [f32; 2],
     appearance: ui::Appearance,
     watched: Vec<Key>,
+    layout_keys: Vec<Key>,
     specs: &'static [Template],
     order: Vec<Key>,
     mounted: BTreeMap<Key, Mounted>,
@@ -450,6 +461,13 @@ struct Live {
     animations: HashMap<Handle, ui::ClockId>,
 }
 impl Live {
+    fn present_bitmaps(&self, _scene: &mut Scene) -> Result<(), String> {
+        // @surface_bitmaps
+        Ok(())
+    }
+    fn has_bitmaps(&self) -> bool {
+        /* @has_bitmaps */ false
+    }
     // Resolve ordered ID references from this frame, including targets declared
     // after the owner. Read text descendants, never editor values or recursive
     // references. Recompute before diffing so target-only updates reach owners.
@@ -535,6 +553,7 @@ impl Live {
     fn new() -> Self {
         Self {
             images: Default::default(),
+    // @surface_init
             interaction: None,
             profile: None,
             editors: vec![],
@@ -543,6 +562,7 @@ impl Live {
             viewport: [0.; 2],
             appearance: ui::Appearance::Light,
             watched: vec![],
+            layout_keys: vec![],
             order: vec![],
             mounted: BTreeMap::new(),
             listeners: HashMap::new(),
@@ -620,7 +640,27 @@ impl Live {
                     }
                     let mut inline = Vec::new();
                     for &(key, field) in t.inline {
-                        if let Some(item) = Inline::parse(key, &read(field)?)? {
+                        if let Some(name)=key.strip_prefix("$reset=") {
+                            if field.is_empty() || read(field)?=="true" {
+                                inline.retain(|item|match item {
+                                    Inline::Measure(k,..)|Inline::Paint(k,..)=>*k!=name,
+                                    Inline::AutoHeight=>name!="height",
+                                    Inline::Hidden=>true,
+                                });
+                            }
+                            continue;
+                        }
+                        let value=read(field)?;
+                        if key=="$css" {
+                            for decl in value.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+                                let (name,raw)=decl.split_once(':').ok_or("Expected a CSS declaration")?;
+                                let key=match name.trim(){
+                                    "background-color"=>"background",
+                                    name=>["color","background","width","height","min-width","min-height","max-width","max-height","gap","left","right","top","bottom","margin","padding","flex-basis","flex-grow","flex-shrink"].into_iter().find(|k|*k==name).ok_or_else(||format!("Unsupported bound style {name}"))?
+                                };
+                                if let Some(item)=Inline::parse(key,raw)?{inline.push(item)}
+                            }
+                        } else if let Some(item) = Inline::parse(key, &value)? {
                             inline.push(item)
                         }
                     }
@@ -738,6 +778,7 @@ impl Live {
                         disabled,
                         classes,
                         generation,
+                        layout_version: t.layout_event.and_then(|(_, v)| v).map(read).transpose()?,
                         versions: t
                             .keys
                             .iter()
@@ -838,6 +879,7 @@ impl Live {
         if focus != scene.focused() && self.needs_refresh(scene, model) {
             self.sync_view(scene, model)?;
         }
+        // @surface_sync
         // @image_sync
         Ok(())
     }
@@ -944,6 +986,7 @@ impl Live {
         self.editors.clear();
         self.popups.clear();
         self.watched.clear();
+        self.layout_keys.clear();
         let resized = self.viewport != scene.logical_size();
         self.viewport = scene.logical_size();
         self.appearance = scene.appearance();
@@ -962,7 +1005,10 @@ impl Live {
             if t.mask & !8 != 0 {
                 self.watched.push(d.key.clone());
             }
-            let prev = old.remove(&d.key);
+            if t.layout_event.is_some() {
+                self.layout_keys.push(d.key.clone());
+            }
+            let mut prev = old.remove(&d.key);
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
                 8 | (flags & (4 | 16 | 32))
@@ -986,7 +1032,7 @@ impl Live {
                 && let Some(color) = self.mounted[parent]
                     .inline
                     .iter()
-                    .find(|v| matches!(v, Inline::Paint("color", ..)))
+                    .rev().find(|v| matches!(v, Inline::Paint("color", ..)))
             {
                 d.inline.push(color.clone());
             }
@@ -1002,6 +1048,7 @@ impl Live {
                 && p.placeholder == d.placeholder
                 && p.versions == d.versions
                 && p.generation == d.generation
+                && p.observation.as_ref().is_none_or(|o| o.version == d.layout_version)
                 && p.label == d.label
                 && p.text == d.text
                 && p.sections == d.sections
@@ -1390,6 +1437,13 @@ impl Live {
             self.mounted.insert(
                 d.key,
                 Mounted {
+                    observation: t.layout_event.map(|_| {
+                        prev.as_mut().and_then(|p| p.observation.take())
+                            .filter(|o| o.version == d.layout_version)
+                            .unwrap_or_else(|| Box::new(LayoutObservation {
+                                version: d.layout_version, last: None,
+                            }))
+                    }),
                     handle: h,
                     parent: d.parent,
                     instance,

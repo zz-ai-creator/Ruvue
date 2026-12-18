@@ -48,6 +48,7 @@ fn element(tag: &str, at: usize) -> UiNode {
     UiNode {
         inline_children: vec![],
         tag: tag.into(),
+        scopes: vec![0],
         source_tag: tag.into(),
         flow: Flow::Always,
         byte: at,
@@ -510,7 +511,14 @@ pub(super) fn normalize(c: &mut Component) -> ResultAt<()> {
     if used {
         let defaults = ruvue_compiler::parse_stylesheet(include_str!("choices.css"), 0)
             .map_err(|e| (0, e.message))?;
-        c.styles.splice(0..0, defaults);
+        c.styles.splice(
+            0..0,
+            defaults.into_iter().map(|mut r| {
+                r.scope = None;
+                r.default_rule = true;
+                r
+            }),
+        );
     }
     Ok(())
 }

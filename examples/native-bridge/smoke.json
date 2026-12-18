@@ -1,0 +1,8 @@
+[
+  { "assertVisible": "Ready" },
+  { "click": "Increment" },
+  { "assertVisible": "1" },
+  { "assertVisible": "Window unavailable before first presentation or in an offline host" },
+  { "click": "Increment" },
+  { "assertVisible": "2" }
+]

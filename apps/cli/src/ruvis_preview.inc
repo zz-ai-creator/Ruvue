@@ -137,13 +137,22 @@ impl Preview {
     fn flush(&mut self) -> Check<()> {
         for _ in 0..64 {
             self.flush_state()?;
-            if !self.live.images.pending(){return self.paint_frame();}
-            let events=self.live.images.pump(&mut self.scene,true)?;
-            if events.is_empty(){return self.paint_frame();}
+            if self.live.images.pending() {
+                let events=self.live.images.pump(&mut self.scene,true)?;
+                if !events.is_empty() {
+                    #[cfg(feature="script")]
+                    self.bridge.image_events(events).map_err(|e|e.to_string())?;
+                    continue;
+                }
+            }
+            self.paint_frame()?;
             #[cfg(feature="script")]
-            self.bridge.image_events(events).map_err(|e|e.to_string())?;
+            if self.bridge.layout_events(&mut self.live, &self.scene).map_err(|e|e.to_string())? {
+                continue;
+            }
+            return Ok(());
         }
-        Err("Image events did not settle".into())
+        Err("Image or layout events did not settle after 64 passes".into())
     }
     fn flush_state(&mut self) -> Check<()> {
         let start = self.trace.as_ref().map(|_| std::time::Instant::now());
@@ -180,6 +189,7 @@ impl Preview {
         Ok(())
     }
     fn paint_frame(&mut self) -> Check<()> {
+        self.live.present_bitmaps(&mut self.scene)?;
         let start = self.trace.as_ref().map(|_| std::time::Instant::now());
         let stats = self.scene.render().map_err(|e| format!("Render failed: {e:?}"))?;
         if let (Some(t), Some(start)) = (&mut self.trace, start) {
@@ -294,7 +304,7 @@ impl Preview {
             let level = match &v.control { Some((_,Role::Heading(level))) => Some(*level), _ => None };
             let range=key.and_then(|(_,m)|m.semantics.range);
             let layout=self.scene.layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
-            json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
+            let mut result=json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
                 "type":key.map(|(k,_)|self.element_type(k.0)),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.inspect_text(h),"role":role,"level":level,"password":self.scene.editor(h).map(ui::Editor::is_password),"value":v.value,"checked":checked,"expanded":expanded,"selected":selected,"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":self.scene.control_state(h).is_ok_and(|s|s.disabled),
                 "required":self.scene.required(h),"description":self.scene.accessible_description(h),
                 "elementId":key.and_then(|(_,m)|m.semantics.element_id.as_deref()),
@@ -303,7 +313,9 @@ impl Preview {
                 "labelledBy":key.and_then(|(_,m)|m.semantics.labelled_by.as_deref()),
                 "describedBy":key.and_then(|(_,m)|m.semantics.described_by.as_deref()),
                 "invalid":v.invalid,"multiline":self.scene.editor(h).map(ui::Editor::is_multiline),"readOnly":v.read_only,"placeholder":v.placeholder,
-                "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}})
+                "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}});
+            // @surface_geometry
+            result
         }).collect()
     }
     fn find(&self, label: &str) -> Option<Handle> {

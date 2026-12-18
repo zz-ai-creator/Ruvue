@@ -125,6 +125,7 @@ fn current() -> Result<Node> {
 fn graph(node: &Node) -> Result<Project> {
     let mut packages = BTreeMap::new();
     let id = register(node, &mut packages)?;
+    project::link_exports(&mut packages)?;
     Ok(Project {
         id,
         packages: Arc::new(packages),
@@ -150,20 +151,26 @@ pub(super) fn export() -> Result<()> {
         return Err("Component packages require package.links".into());
     }
     let pkg = project.package();
-    if pkg.exports.is_empty() {
+    if pkg.exports.is_empty()
+        && pkg.symbols.is_empty()
+        && pkg.config.styles.is_empty()
+        && pkg.config.scripts.is_empty()
+        && pkg.config.images.is_empty()
+    {
         return Err("Missing public component exports".into());
     }
     for file in project.inputs() {
         watch(&file)?;
     }
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = project.validate_resources()?;
     for file in pkg.exports.values() {
         project.validate_export(file, &mut seen, &mut Vec::new())?;
     }
+    let native = bindings::library(&project, &seen)?;
     for file in seen {
         watch(&file)?;
     }
-    output("ruvue_imports.rs", imports(pkg).as_bytes())?;
+    output("ruvue_imports.rs", (imports(pkg) + &native).as_bytes())?;
     let file = output("ruvue_deps.json", &serde_json::to_vec(&node.children)?)?;
     println!("cargo::metadata=ruvue_root={}", path_text(&node.root)?);
     println!("cargo::metadata=ruvue_version={}", node.version);

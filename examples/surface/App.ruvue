@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import { create_preview } from "./preview.rs"
+
+const preview = create_preview()
+const wide = ref(true)
+const width = ref(1920)
+const height = ref(1080)
+const status = ref("Waiting for layout")
+function change() {
+    wide.value = !wide.value
+    width.value = wide.value ? 1920 : 1080
+}
+function measure(box) {
+    status.value = box ? box.width + " × " + box.height : "Hidden"
+}
+</script>
+
+<template>
+  <window title="Surface layout" width="640px" height="480px" class="page">
+    <button @click="change">Change aspect ratio</button>
+    <surface class="stage" :source="preview" :width="width" :height="height" @layout="measure" />
+    <text>{{ status }}</text>
+  </window>
+</template>
+
+<style scoped>
+.page { display: flex; flex-direction: column; padding: 20px; gap: 12px; }
+.stage { flex: 1; min-width: 0; min-height: 0; object-fit: contain; object-position: center; background: #181818; }
+</style>

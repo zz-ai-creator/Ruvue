@@ -1,0 +1,10 @@
+<template>
+  <div class="item" style="height: 70px">
+    <div class="shared" id="inside"></div>
+    <slot />
+  </div>
+</template>
+<style scoped>
+.item { width: 110px; }
+.shared { width: var(--size, var(--default, 35px)); }
+</style>

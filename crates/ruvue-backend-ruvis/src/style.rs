@@ -204,22 +204,9 @@ pub(super) fn inherited_ids(node: &UiNode, rules: &[StyleRule], parents: &[Style
     }
     let mut paths = std::collections::BTreeSet::new();
     if parents.iter().any(|s| !s.paths.is_empty()) {
-        let mut nodes = node.descendants();
-        nodes.extend(
-            node.descendants()
-                .into_iter()
-                .flat_map(|n| n.inline_children.iter().flat_map(UiNode::descendants)),
-        );
         for rule in rules {
             for (pos, _) in rule.class.match_indices(' ') {
-                let next = selector(rule.class[pos + 1..].split_whitespace().next().unwrap()).0;
-                if nodes.iter().any(|n| {
-                    n.attributes.iter().any(|a| {
-                        (a.name == "class" || a.role == Role::Class) && a.value.contains(next)
-                    })
-                }) {
-                    paths.insert(&rule.class[..pos]);
-                }
+                paths.insert(format!("{:?}:{}", rule.scope, &rule.class[..pos]));
             }
         }
     }
@@ -394,13 +381,6 @@ impl Style {
             .filter(|a| a.role == Role::Literal && a.name == "class")
         {
             for name in attr.value.split_whitespace() {
-                if !rules.iter().any(|r| {
-                    r.class
-                        .split_whitespace()
-                        .any(|part| selector(part).0 == name)
-                }) {
-                    return Err((attr.byte, format!("Unknown CSS class {name}")));
-                }
                 classes.push(name);
             }
         }
@@ -416,26 +396,53 @@ impl Style {
             }) {
                 continue;
             }
+            if rule.scope.is_some_and(|id| !node.scopes.contains(&id)) {
+                continue;
+            }
             let mut prefix = String::new();
             for part in rule.class.split_whitespace() {
                 if !prefix.is_empty() {
-                    if !parent.is_some_and(|p| p.paths.contains(&prefix)) {
+                    if !parent
+                        .is_some_and(|p| p.paths.contains(&format!("{:?}:{prefix}", rule.scope)))
+                    {
                         break;
                     }
                     prefix.push(' ');
                 }
                 prefix.push_str(part);
                 let (class, flag) = selector(part);
-                if classes.contains(&class) && (flag == 0 || state & flag != 0) {
+                if class
+                    .split('.')
+                    .all(|atom| matches_atom(node, atom, |v| classes.contains(&v)))
+                    && (flag == 0 || state & flag != 0)
+                {
                     if prefix == rule.class {
                         matched.push(rule);
                     } else {
-                        style.paths.insert(prefix.clone());
+                        style.paths.insert(format!("{:?}:{prefix}", rule.scope));
                     }
                 }
             }
         }
-        matched.sort_by_key(|r| r.class.split([' ', ':']).count());
+        matched.sort_by_key(|r| {
+            let mut classes = 0;
+            let mut tags = 0;
+            for part in r.class.split_whitespace() {
+                if part.starts_with('@') && !part.starts_with("@root") {
+                    tags += 1
+                } else {
+                    classes += 1
+                }
+                classes += part.matches('.').count();
+                if part.contains("::") {
+                    tags += 1;
+                }
+                if selector(part).1 != 0 {
+                    classes += 1;
+                }
+            }
+            (!r.default_rule, r.class.starts_with('!'), classes, tags)
+        });
         let declarations: Vec<_> = matched
             .iter()
             .filter(|r| !r.class.ends_with("::placeholder"))
@@ -450,14 +457,13 @@ impl Style {
                 Arc::make_mut(&mut style.tokens).insert(d.name.clone(), d.source.clone());
             }
         }
-        // Inherit computed custom properties, not aliases to descendant overrides.
-        for d in &declarations {
-            if d.name.starts_with("--")
-                && let Some(raw) = style.tokens.get(&d.name)
-                && let Some(value) = values::resolve(raw, &style.tokens, None)
-            {
-                Arc::make_mut(&mut style.tokens).insert(d.name.clone(), value);
-            }
+        let locals: Vec<_> = declarations
+            .iter()
+            .filter(|d| d.name.starts_with("--"))
+            .map(|d| d.name.as_str())
+            .collect();
+        if !locals.is_empty() {
+            values::compute_tokens(Arc::make_mut(&mut style.tokens), &locals);
         }
         for d in &declarations {
             if d.name == "color-scheme" {
@@ -782,7 +788,7 @@ impl Style {
                 self.alpha = rgba(v);
                 return Some(());
             }
-            "object-fit" if node.tag == "img" => {
+            "object-fit" if matches!(node.tag.as_str(), "img" | "surface") => {
                 self.object_fit = Some(
                     match v {
                         "fill" => "Stretch",
@@ -796,7 +802,7 @@ impl Style {
                 );
                 return Some(());
             }
-            "object-position" if node.tag == "img" => {
+            "object-position" if matches!(node.tag.as_str(), "img" | "surface") => {
                 let part = |v: &str, horizontal: bool| match v {
                     "center" => Some(0.5),
                     "left" if horizontal => Some(0.),
@@ -826,7 +832,9 @@ impl Style {
                 self.object_position = Some([part(x, true)?, part(y, false)?]);
                 return Some(());
             }
-            "border-radius" if node.tag == "img" && v.ends_with('%') => {
+            "border-radius"
+                if matches!(node.tag.as_str(), "img" | "surface") && v.ends_with('%') =>
+            {
                 self.image_radius = Some(number(v.strip_suffix('%')?)? / 100.);
                 return Some(());
             }
@@ -1337,6 +1345,26 @@ impl Style {
         code.push_str("s }");
         code
     }
+    pub fn incompatible_window_effect(&self) -> Option<&'static str> {
+        if self.effects.opacity.is_some_and(|alpha| alpha != 1.) {
+            Some("opacity")
+        } else if self.effects.transform.is_some() {
+            Some("transform")
+        } else if self.image_radius.unwrap_or(0.) != 0. || self.radii.iter().any(|r| *r != 0.) {
+            Some("border-radius")
+        } else {
+            None
+        }
+    }
+    pub fn surface_style(&self) -> String {
+        let fit = self.object_fit.as_deref().unwrap_or("Stretch");
+        let position = self.object_position.unwrap_or([0.5, 0.5]);
+        let radius = self.image_radius.unwrap_or(self.radii[0]);
+        format!(
+            "(ui::ImageFit::{fit},{position:?},{radius:?}f32,{})",
+            self.image_radius.is_some()
+        )
+    }
     pub fn image_style(&self) -> String {
         let fit = self.object_fit.as_deref().unwrap_or("Stretch");
         let position = self.object_position.unwrap_or([0.5, 0.5]);
@@ -1494,6 +1522,13 @@ impl Style {
         }
     }
 }
+pub fn matches_atom<'a>(node: &UiNode, atom: &'a str, has: impl FnOnce(&'a str) -> bool) -> bool {
+    match atom.strip_prefix('@') {
+        Some("root") => node.root,
+        Some(tag) => tag == node.source_tag,
+        None => has(atom),
+    }
+}
 pub fn selector(s: &str) -> (&str, usize) {
     let s = s.strip_suffix("::placeholder").unwrap_or(s);
     let (name, pseudo) = s.split_once(':').unwrap_or((s, ""));
@@ -1509,4 +1544,37 @@ pub fn selector(s: &str) -> (&str, usize) {
             _ => 0,
         },
     )
+}
+
+#[cfg(test)]
+mod selector_list_tests {
+    use super::*;
+
+    #[test]
+    fn only_matching_branches_contribute_specificity_in_their_scope() {
+        let mut component = ruvue_compiler::compile(
+            r#"<template><div class="card"/></template>
+            <style>
+                .missing.strong, div { font-size: 10px }
+                .other, .card { font-size: 11px }
+                .card, .last { font-size: 12px }
+            </style>
+            <style scoped>
+                div, .card:hover { font-size: 13px }
+                .card { font-size: 14px }
+            </style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let rules = component.styles.iter().collect::<Vec<_>>();
+        let size = |node: &UiNode, state| {
+            Style::lower(node, &rules, None, &[], state, 800.)
+                .unwrap()
+                .size
+        };
+        assert_eq!(size(&component.root, 0), Some(14.));
+        assert_eq!(size(&component.root, 1), Some(13.));
+        component.root.scopes.clear();
+        assert_eq!(size(&component.root, 1), Some(12.));
+    }
 }

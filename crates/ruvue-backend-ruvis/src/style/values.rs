@@ -225,6 +225,75 @@ fn expand(
     }
     Ok(out)
 }
+// References in an unused fallback also participate in CSS cycle detection.
+// Resolve dependencies first so a dependent can fall back from an invalid token.
+pub(super) fn compute_tokens(tokens: &mut BTreeMap<String, String>, locals: &[&str]) {
+    use std::collections::BTreeSet;
+    fn edges(p: &mut Parser<'_>, names: &mut Vec<String>, depth: usize) -> Parsed<()> {
+        if depth > 64 {
+            return Err(ParseError::unexpected_token());
+        }
+        while let Ok(t) = p.next() {
+            if matches!(
+                t,
+                Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock
+            ) {
+                let var = matches!(t,Token::Function(k) if k.eq_ignore_ascii_case("var"));
+                p.parse_nested_block(|q| {
+                    if var {
+                        names.push(q.expect_ident_cloned()?.to_string());
+                    }
+                    edges(q, names, depth + 1)
+                })?;
+            }
+        }
+        Ok(())
+    }
+    fn visit(
+        name: &str,
+        tokens: &mut BTreeMap<String, String>,
+        pending: &mut BTreeSet<&str>,
+        stack: &mut Vec<String>,
+    ) {
+        if let Some(start) = stack.iter().position(|k| k == name) {
+            for key in &stack[start..] {
+                tokens.remove(key);
+            }
+            return;
+        }
+        if !pending.remove(name) {
+            return;
+        }
+        let Some(value) = tokens.get(name) else {
+            return;
+        };
+        if !value.contains('(') {
+            return;
+        }
+        let mut refs = Vec::new();
+        if stack.len() >= 64 || edges(&mut Parser::new(value), &mut refs, 0).is_err() {
+            tokens.remove(name);
+            return;
+        }
+        stack.push(name.to_string());
+        for key in refs {
+            visit(&key, tokens, pending, stack)
+        }
+        stack.pop();
+        if let Some(raw) = tokens.get(name) {
+            if let Some(value) = resolve(raw, tokens, None) {
+                tokens.insert(name.into(), value);
+            } else {
+                tokens.remove(name);
+            }
+        }
+    }
+    let mut pending = locals.iter().copied().collect();
+    for key in locals {
+        visit(key, tokens, &mut pending, &mut Vec::new())
+    }
+}
+
 pub fn resolve(raw: &str, tokens: &BTreeMap<String, String>, rem: Option<f32>) -> Option<String> {
     expand(&mut Parser::new(raw), tokens, &mut vec![], rem, 0).ok()
 }

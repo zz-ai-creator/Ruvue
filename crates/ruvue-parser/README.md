@@ -1,7 +1,7 @@
 # Ruvue Parser
 
 A dependency-free outer-block parser for Ruvue single-file components.
-This alpha extracts a required template and optional script and style in any
+This alpha extracts a required template, an optional script and any number of style blocks in source
 order, borrowing their raw attributes and contents from the source.
 It does not execute scripts or parse Vue expressions.
 
@@ -10,7 +10,7 @@ use ruvue_parser::parse;
 let file = parse(r#"<template><window><text>Hello</text></window></template>
 <style scoped>.title { color: red; }</style>"#).unwrap();
 assert_eq!(file.template.body, "<window><text>Hello</text></window>");
-assert_eq!(file.style.unwrap().attributes, "scoped");
+assert_eq!(file.styles[0].attributes, "scoped");
 assert!(file.script.is_none());
 ```
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-exclude = ["crates/ruvue-v8"]
+exclude = ["crates/ruvue-v8", "target"]
 members = [
     "crates/ruvue-build",
     "crates/ruvue",

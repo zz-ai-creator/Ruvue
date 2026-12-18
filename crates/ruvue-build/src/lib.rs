@@ -7,6 +7,7 @@ use std::{
     sync::Arc,
 };
 
+pub mod bindings;
 pub mod project;
 mod registry;
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -58,13 +59,8 @@ pub fn compile() -> Result<()> {
                 .ok_or("Missing package.metadata.ruvue.entry")?,
         ),
     )?;
-    let program = ruvue_backend_ruvis::compile_project(
-        &entry,
-        false,
-        project.resolver(),
-        project.image_resolver(),
-    )
-    .map_err(|e| e.to_string())?;
+    let program = ruvue_backend_ruvis::compile_project(&entry, false, project.resolver())
+        .map_err(|e| e.to_string())?;
     for file in program.sources.iter().chain(project.inputs().iter()) {
         watch(file)?;
     }
@@ -86,6 +82,7 @@ pub fn compile() -> Result<()> {
         return Err("Use embedded or external assets in a Cargo application. Copy mode requires CLI staging.".into());
     }
     let mut body = program.rust;
+    bindings::install(Some(&project), &program.native, &mut body, false)?;
     let host = desktop(script, None).replace(
         "feature = \"script\"",
         if script { "all()" } else { "any()" },

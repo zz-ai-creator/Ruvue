@@ -12,7 +12,7 @@ pub struct Block<'a> {
 pub struct Component<'a> {
     pub template: Block<'a>,
     pub script: Option<Block<'a>>,
-    pub style: Option<Block<'a>>,
+    pub styles: Vec<Block<'a>>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -83,6 +83,7 @@ fn split_template(body: &str) -> Option<(&str, &str)> {
 /// Split a component into its outer blocks without allocating.
 pub fn parse(source: &str) -> Result<Component<'_>, Error> {
     let mut rest = source;
+    let mut styles = vec![];
     let (mut template, mut script, mut style) = (None, None, None);
     loop {
         rest = rest.trim_start();
@@ -136,6 +137,9 @@ pub fn parse(source: &str) -> Result<Component<'_>, Error> {
         }
         .ok_or_else(|| err("missing closing tag"))?;
         *slot = Some(Block { attributes, body });
+        if close == "</style>" {
+            styles.push(style.take().unwrap());
+        }
         rest = tail;
     }
     Ok(Component {
@@ -144,7 +148,7 @@ pub fn parse(source: &str) -> Result<Component<'_>, Error> {
             message: "missing template",
         })?,
         script,
-        style,
+        styles,
     })
 }
 

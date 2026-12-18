@@ -49,6 +49,7 @@ impl UiHost for Host {
     }
 }
 struct Bridge {
+    native: ruvue_runtime::NativeHub,
     timers: BTreeMap<usize, (u64, bool)>,
     session: HostSession<Host>,
     slots: RefCell<Slots>,
@@ -77,8 +78,12 @@ impl Bridge {
             values,
             dirty: BTreeSet::new(),
         });
-        let worker = Worker::spawn(factory, script, KINDS, Host.snapshot(&slots)?, wake)?;
+        let native=ruvue_runtime::NativeHub::new(wake);
+        let notifier=native.port();
+        let _bindings=native.port();
+        let worker = Worker::spawn(/*ruvue-native-factory*/factory, script, KINDS, Host.snapshot(&slots)?, move || notifier.notify())?;
         Ok(Self {
+            native,
             session: HostSession { worker, host: Host },
             timers: BTreeMap::new(),
             slots,
@@ -147,6 +152,7 @@ impl Bridge {
                 self.model.fields.insert(name.into(), raw);
             }
         }
+        // @surface_publish
         self.mounted = true;
         Ok(true)
     }
@@ -162,6 +168,9 @@ impl Bridge {
         for (event, key, version) in live.keys.borrow_mut().drain(..) {
             let args = if let Some(generation) = version {
                 vec![Value::String(key), Value::String(generation)]
+            } else if !key.is_empty() && event.starts_with("__rvRowExpr") {
+                // Keep ordinary keyboard callbacks zero-argument.
+                vec![Value::String(key)]
             } else {
                 vec![]
             };
@@ -187,6 +196,31 @@ impl Bridge {
             }
         }
         Ok(())
+    }
+    fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
+        let mut sent = false;
+        for key in &live.layout_keys {
+            let Some(node) = live.mounted.get_mut(key) else { continue };
+            let Some(observation) = &mut node.observation else { continue };
+            let (name, _) = live.specs[key.0].layout_event.unwrap();
+            let bounds = scene.layout_bounds(node.handle)
+                .map_err(|e| ScriptError::Script(format!("Layout query: {e:?}")))?;
+            if observation.last == Some(bounds) { continue; }
+            let mut args = vec![
+                Value::String(name.into()),
+                Value::String(key.1.clone()),
+                observation.version.clone().map_or(Value::Null, Value::String),
+            ];
+            if let Some(rect) = bounds {
+                args.extend(rect.map(|n| Value::Number(n.into())));
+            } else {
+                args.push(Value::Null);
+            }
+            self.session.worker.push("__rvLayout", args, Policy::Ordered)?;
+            observation.last = Some(bounds);
+            sent = true;
+        }
+        Ok(sent)
     }
     fn image_events(&mut self, events: Vec<ImageEvent>) -> ScriptResult<()> {
         for (name,key,version) in events {
@@ -378,7 +412,14 @@ impl Bridge {
             .push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;
         Ok(true)
     }
+    fn native_message(&mut self, wait:Option<Duration>)->ScriptResult<bool>{
+        if let Some(message)=self.native.next_message(wait).map_err(ScriptError::Script)?{
+            self.session.worker.push("__rvNativeDeliver",vec![Value::String(message)],Policy::Ordered)?;
+            Ok(true)
+        }else{Ok(false)}
+    }
     fn frame(&mut self) -> ScriptResult<bool> {
+        if self.session.worker.queued()==0{self.native_message(None)?;}
         let changed = match self.session.worker.poll()? {
             Some(patch) => self.publish(patch)?,
             None => false,
@@ -396,9 +437,13 @@ impl Bridge {
     #[allow(dead_code)]
     fn settle(&mut self) -> ScriptResult<bool> {
         let mut changed = false;
+        let deadline=std::time::Instant::now()+Duration::from_secs(5);
         loop {
             self.session.worker.submit()?;
             if !self.session.worker.busy() {
+                let remaining=deadline.saturating_duration_since(std::time::Instant::now());
+                if remaining.is_zero(){return Err(ScriptError::Script("Native settlement timed out".into()))}
+                if self.native_message(Some(remaining))?{continue}
                 return Ok(changed);
             }
             let patch = self.session.worker.checkpoint(Duration::from_secs(5))?;

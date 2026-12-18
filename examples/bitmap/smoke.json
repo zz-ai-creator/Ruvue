@@ -1,0 +1,7 @@
+[
+  {"assertVisible":"Publish"},
+  {"click":"Publish"},
+  {"click":"Toggle"},
+  {"click":"Toggle"},
+  {"assertVisible":"Toggle"}
+]

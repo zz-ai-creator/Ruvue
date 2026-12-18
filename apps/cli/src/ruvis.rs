@@ -36,7 +36,7 @@ pub(super) fn capabilities() -> Value {
     } else {
         &["software"]
     };
-    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":1,"selection":["auto","required","off"]},"desktopRenderers":renderers,"commands":COMMANDS,"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectors":["class","descendant"],"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"modules":{"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
+    json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":1,"selection":["auto","required","off"]},"desktopRenderers":renderers,"commands":COMMANDS,"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":false,"layers":false},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".ruvue",".vue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
@@ -86,15 +86,9 @@ pub fn execute(o: &Options) -> Result<Value> {
             &o.entry,
             cmd == "test",
             o.project.as_ref().map(|p| p.resolver()),
-            o.project.as_ref().map(|p| p.image_resolver()),
         )
     } else if let Some(project) = &o.project {
-        ruvue_backend_ruvis::compile_project(
-            &o.entry,
-            cmd == "test",
-            project.resolver(),
-            project.image_resolver(),
-        )
+        ruvue_backend_ruvis::compile_project(&o.entry, cmd == "test", project.resolver())
     } else {
         compile(&o.entry)
     };
@@ -119,11 +113,17 @@ pub fn execute(o: &Options) -> Result<Value> {
         }
         Err(e) => return Err(e.to_string().into()),
     };
+    let has_rs = !program.native.is_empty();
+    if has_rs && eligible && selection == "required" {
+        return Err("Rust modules require a compiled host".into());
+    }
+    let eligible = eligible && !has_rs;
     let engine = if let Some(js) = &program.script {
         if o.engine == "native" {
             return Err("A Ruvis script requires quickjs or v8".into());
         }
         if !eligible
+            && !has_rs
             && matches!(
                 cmd,
                 "check" | "build" | "run" | "preview" | "render" | "tree" | "test"
@@ -162,6 +162,7 @@ pub fn execute(o: &Options) -> Result<Value> {
     };
     let generate = |probe: bool| -> Result<String> {
         let mut code = source(&program, offline, probe);
+        ruvue_build::bindings::install(o.project.as_ref(), &program.native, &mut code, true)?;
         if let Some(project) = &o.project {
             project.decorate(&mut code, &assets, !offline)?;
         }
@@ -176,6 +177,17 @@ pub fn execute(o: &Options) -> Result<Value> {
             result["registered"] = json!(TAGS);
         }
         "check" => {
+            if has_rs {
+                let mut code = source(&program, true, false);
+                ruvue_build::bindings::install(
+                    o.project.as_ref(),
+                    &program.native,
+                    &mut code,
+                    true,
+                )?;
+                build(o, engine, &code, true, false, &[], Some(&program.native))?;
+                result["nativeChecked"] = json!(true);
+            }
             if !o.json {
                 return Ok(Value::Null);
             }
@@ -256,7 +268,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 offline,
                 probe,
                 if shared { &[] } else { &assets },
-                shared,
+                (!shared).then_some(&program.native),
             )?;
             result["execution"] = json!(if shared { "shared" } else { "compiled" });
             if shared {
@@ -358,7 +370,17 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
             let tags: Vec<_> = p.ui.nodes().iter().map(|n| n.primitive.as_str()).collect();
             writeln!(out, "const TAGS:&[&str]=&{tags:?};").unwrap();
         }
-        out.push_str(include_str!("ruvis_preview.inc"));
+        if !shared && p.ui.nodes().iter().any(|node| node.primitive == "surface") {
+            out.push_str(&include_str!("ruvis_preview.inc").replace("// @surface_geometry",r#"
+            if let Some(l)=self.scene.surface_layout(h) {
+                if let Some(d)=self.scene.surface_diagnostics(h) {
+                    result["surfaceDiagnostics"]=json!({"visible":d.visible,"clipped":d.clipped,"occluded":d.occluded,"overlap":d.overlap,"transformed":d.transformed,"translucent":d.translucent,"rounded":d.rounded});
+                }
+                result["surface"]=json!({"content":l.content,"fitted":l.fitted,"clip":l.clip,"scale":l.scale,"visible":l.visible,"intrinsic":l.intrinsic,"pixels":l.pixels(),"localClip":l.local_clip()});
+            }"#));
+        } else {
+            out.push_str(include_str!("ruvis_preview.inc"));
+        }
         out.push_str(include_str!("ruvis_events.inc"));
         out.push_str(include_str!("ruvis_inspect.inc"));
         out.push_str(include_str!("ruvis_visual.inc"));
@@ -428,8 +450,9 @@ fn build(
     offline: bool,
     probe: bool,
     assets: &[packages::Asset],
-    shared: bool,
+    imports: Option<&ruvue_compiler::native::Imports>,
 ) -> Result<(PathBuf, bool, fs::File)> {
+    let shared = imports.is_none();
     let policy = cache::Cache::load()?;
     let stem = o.entry.file_stem().and_then(|s| s.to_str()).ok_or(USAGE)?;
     let mode = if offline {
@@ -467,6 +490,14 @@ fn build(
     for a in assets {
         digest.update(serde_json::to_vec(&(&a.key, &a.mode, &a.sha256))?);
     }
+    let extra = if let Some(bindings) = imports.filter(|v| !v.is_empty()) {
+        packages::native_dependencies(o, bindings)?
+    } else {
+        toml::Table::new()
+    };
+    if !extra.is_empty() {
+        digest.update(serde_json::to_vec(&extra)?);
+    }
     digest.update(source.as_bytes());
     let hash = format!("{:x}", digest.finalize())[..32].to_owned();
     let name = format!("ruvue-{hash}");
@@ -479,7 +510,11 @@ fn build(
     if o.renderer == "gles" {
         features.push("gles");
     }
-    let api = if offline { "ui" } else { "desktop" };
+    let api = if offline && imports.is_none_or(|i| i.is_empty()) {
+        "ui"
+    } else {
+        "desktop"
+    };
     let mut manifest = format!(
         r#"[workspace]
 [package]
@@ -498,6 +533,7 @@ ruvis={{path={},features=["{api}"]}}
 "#,
         toml_path(&ruvis)?
     );
+
     if let Some((package, path)) = native {
         writeln!(
             manifest,
@@ -531,6 +567,7 @@ ruvis={{path={},features=["{api}"]}}
     if !offline {
         writeln!(manifest, "gles=[\"ruvis/gles\"]")?;
     }
+    let aliases = packages::merge_native(&mut manifest, extra)?;
     builder::notices(&host)?;
     let license = ruvis.join("LICENSE");
     let notice = fs::read_to_string(&license)
@@ -538,7 +575,7 @@ ruvis={{path={},features=["{api}"]}}
     builder::update(&host.join("LICENSE-Ruvis.txt"), &notice)?;
     let path = host.join("Cargo.toml");
     builder::update(&path, &manifest)?;
-    builder::update(&host.join("main.rs"), source)?;
+    builder::update(&host.join("main.rs"), &format!("{source}{aliases}"))?;
     let mut cmd = Command::new("cargo");
     cmd.args(["rustc", "--manifest-path"])
         .arg(path)

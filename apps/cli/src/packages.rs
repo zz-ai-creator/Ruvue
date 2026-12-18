@@ -159,11 +159,13 @@ pub fn projects(o: &Options) -> Result<Vec<Project>> {
                     .then_some(alias)
                 })
                 .unwrap_or(key);
+            pkg.rust_names.insert(name.into(), key.into());
             pkg.dependencies.insert(name.into(), to.into());
             pending.push(to.into());
         }
         graph.insert(id, pkg);
     }
+    link_exports(&mut graph)?;
     let packages = Arc::new(graph);
     let target = PathBuf::from(field(&data, "target_directory")?);
     let workspace = PathBuf::from(field(&data, "workspace_root")?);
@@ -211,7 +213,8 @@ impl Commands for Project {
         };
         let file = &package.exports[name];
         let src = fs::read_to_string(file)?;
-        let api = ruvue_compiler::compile(&src, file.parent().unwrap())
+        let api = self
+            .compile_source(file, &src)
             .map_err(|e| format!("{}: {}", file.display(), e.message))?
             .public_api();
         Ok(
@@ -219,6 +222,41 @@ impl Commands for Project {
         )
     }
     fn execute(&self, base: &Options) -> Result<Value> {
+        if base.command == "exports" {
+            let owner = self.package();
+            let alias = base.tag.as_deref().unwrap_or(&owner.name);
+            let p = if base.tag.is_none() || alias == owner.name {
+                owner
+            } else {
+                &self.packages[owner
+                    .dependencies
+                    .get(alias)
+                    .ok_or_else(|| format!("No direct Ruvue dependency {alias}"))?]
+            };
+            let mut entries = Vec::new();
+            for (key, file) in &p.exports {
+                let api = self
+                    .compile_source(file, &fs::read_to_string(file)?)
+                    .map_err(|e| e.message)?
+                    .public_api();
+                entries.push(export_info(alias, key, "component", json!(api)));
+            }
+            for (key, (file, item)) in &p.symbols {
+                ruvue_compiler::validate_symbol(file, item, &self.resolver())?;
+                let (kind, api) = if file.extension().is_some_and(|e| e == "rs") {
+                    (
+                        "native",
+                        json!(ruvue_compiler::native::Native::parse(file)?.functions[item]),
+                    )
+                } else {
+                    ("script", json!(ruvue_compiler::script_api(file, item)?))
+                };
+                entries.push(export_info(alias, key, kind, api));
+            }
+            return Ok(
+                json!({"ok":true,"package":alias,"version":p.version,"exports":entries,"scripts":p.config.scripts.keys().collect::<Vec<_>>(),"styles":p.config.styles.keys().collect::<Vec<_>>(),"images":p.config.images.keys().collect::<Vec<_>>() }),
+            );
+        }
         if base.command == "inspect"
             && let Some(tag) = base.tag.as_deref()
             && !matches!(tag, "project" | "assets")
@@ -278,6 +316,7 @@ impl Commands for Project {
                 self.info()?
             });
         }
+        let mut seen = BTreeSet::new();
         if matches!(
             o.command.as_str(),
             "check" | "build" | "context" | "emit" | "test"
@@ -286,7 +325,7 @@ impl Commands for Project {
             if o.command == "check" || o.entry.as_os_str().is_empty() {
                 self.assets()?;
             }
-            let mut seen = BTreeSet::new();
+            seen = self.validate_resources()?;
             for file in p.exports.values() {
                 self.validate_export(file, &mut seen, &mut Vec::new())?
             }
@@ -307,6 +346,7 @@ impl Commands for Project {
             }
             let mut data = json!({"project":self.info()?,"library":true});
             if o.command == "context" {
+                data["files"] = json!(seen);
                 data["capabilities"] = ruvis::capabilities();
                 data["registered"] = json!(ruvis::TAGS);
             }
@@ -320,6 +360,11 @@ impl Commands for Project {
     }
 }
 pub fn dispatch(mut o: Options) -> Result<Value> {
+    if o.command == "exports" && o.tag.as_deref() == Some("ruvue/bridge") {
+        return Ok(
+            json!({"ok":true,"package":"ruvue/bridge","exports":[{"name":"on","kind":"script","import":"import { on } from \"ruvue/bridge\"","api":"(name: string, callback: (value: unknown) => void) => () => void"}],"native":{"marker":"#[ruvue::export]","module":"./adapter.rs","context":"Optionally declare ctx: &ruvue::Context or ctx: ruvue::Context first. JS omits it.","window":"ctx.window() -> Result<&ruvue::ruvis::desktop::Wake, String> after first desktop presentation","events":"ctx.emit(name, value)","async":"async fn returns a Promise","handle":"ruvue::Handle<T> with dispose()","limits":{"tasks":32,"handles":4096,"queue":256,"messageBytes":1048576}}}),
+        );
+    }
     if matches!(o.command.as_str(), "new" | "init") {
         return project::create_ruvis(&o.entry, o.command == "init", o.git.as_deref());
     }
@@ -357,7 +402,10 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
     if o.command == "inspect" && !matches!(o.tag.as_deref(), Some("project" | "assets")) {
         return ruvis::execute(&o);
     }
-    if matches!(o.command.as_str(), "metadata" | "task" | "inspect") {
+    if matches!(
+        o.command.as_str(),
+        "metadata" | "task" | "inspect" | "exports"
+    ) {
         return Err("Expected [package.metadata.ruvue] in Cargo.toml".into());
     }
     if o.entry.as_os_str().is_empty() {
@@ -393,4 +441,194 @@ pub fn stage(host: &Path, assets: &[Asset]) -> Result<bool> {
         }
     }
     Ok(fresh)
+}
+
+/// Reuse direct normal dependencies selected by Cargo for the application's Rust modules.
+pub fn native_dependencies(
+    o: &Options,
+    imports: &ruvue_compiler::native::Imports,
+) -> Result<toml::Table> {
+    let Some(project) = &o.project else {
+        return Ok(toml::Table::new());
+    };
+    let names = ruvue_build::bindings::dependencies(project, imports)?;
+    let pkg = project.package();
+    let data = metadata(&pkg.root.join("Cargo.toml"), true)?;
+    let node = data["resolve"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["id"] == project.id)
+        .ok_or("Missing Cargo root")?;
+    let packages = data["packages"].as_array().unwrap();
+    let mut dependencies = toml::Table::new();
+    for dep in node["deps"].as_array().unwrap() {
+        let name = field(dep, "name")?;
+        if !dep["dep_kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|k| k["kind"].is_null())
+        {
+            continue;
+        }
+        if !names.contains(name) {
+            continue;
+        }
+        let target = packages
+            .iter()
+            .find(|p| p["id"] == dep["pkg"])
+            .ok_or("No Cargo dependency")?;
+        let mut spec = toml::Table::new();
+        spec.insert("package".into(), field(target, "name")?.into());
+        let origin = target["source"].as_str().unwrap_or("");
+        if let Some(git) = origin.strip_prefix("git+") {
+            let (url, rev) = git.rsplit_once('#').ok_or("Missing locked Git revision")?;
+            spec.insert("git".into(), url.split('?').next().unwrap().into());
+            spec.insert("rev".into(), rev.into());
+        } else if origin.starts_with("registry+") {
+            spec.insert(
+                "version".into(),
+                format!("={}", field(target, "version")?).into(),
+            );
+        } else {
+            spec.insert(
+                "path".into(),
+                Path::new(field(target, "manifest_path")?)
+                    .parent()
+                    .unwrap()
+                    .to_string_lossy()
+                    .to_string()
+                    .into(),
+            );
+        }
+        let resolved = data["resolve"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["id"] == dep["pkg"])
+            .ok_or("Missing features")?;
+        spec.insert("default-features".into(), false.into());
+        spec.insert(
+            "features".into(),
+            toml::Value::try_from(&resolved["features"])?,
+        );
+        dependencies.insert(name.into(), toml::Value::Table(spec));
+    }
+    Ok(dependencies)
+}
+
+/// Share identical local crates between the generated host and native adapters.
+/// Cargo rejects two dependency names for one package. Preserve the alias in Rust.
+pub fn merge_native(manifest: &mut String, extra: toml::Table) -> Result<String> {
+    if extra.is_empty() {
+        return Ok(String::new());
+    }
+    let mut doc: toml::Table = toml::from_str(manifest)?;
+    let deps = doc
+        .get_mut("dependencies")
+        .and_then(toml::Value::as_table_mut)
+        .ok_or("Missing host dependencies")?;
+    let mut aliases = String::new();
+    for (key, mut spec) in extra {
+        let package = spec
+            .get("package")
+            .and_then(toml::Value::as_str)
+            .ok_or("Missing native package")?
+            .to_owned();
+        let same_path = if let Some(path) = spec.get("path").and_then(toml::Value::as_str) {
+            let root = Path::new(path).canonicalize()?;
+            deps.iter().find_map(|(host, v)| {
+                let dir = v.get("path")?.as_str()?;
+                (Path::new(dir).canonicalize().ok()? == root).then(|| host.clone())
+            })
+        } else {
+            None
+        };
+        if let Some(host) = same_path {
+            let entry = deps.get_mut(&host).unwrap().as_table_mut().unwrap();
+            if let Some(features) = spec.get("features").and_then(toml::Value::as_array) {
+                let dst = entry
+                    .entry("features")
+                    .or_insert(toml::Value::Array(Vec::new()))
+                    .as_array_mut()
+                    .ok_or("Expected feature list")?;
+                for feature in features {
+                    if !dst.contains(feature) {
+                        dst.push(feature.clone())
+                    }
+                }
+            }
+            let name = host.replace('-', "_");
+            if key != name {
+                if deps.contains_key(&key) {
+                    return Err(
+                        format!("Native alias {key} conflicts with a host dependency").into(),
+                    );
+                }
+                aliases += &format!("\nextern crate r#{name} as r#{key};\n");
+            }
+        } else if deps.contains_key(&key) {
+            if package == key
+                && matches!(key.as_str(), "serde_json" | "serde")
+                && spec
+                    .get("version")
+                    .and_then(toml::Value::as_str)
+                    .is_some_and(|v| v.starts_with("=1."))
+            {
+                spec.as_table_mut().unwrap().remove("default-features");
+                deps.insert(key, spec);
+            } else {
+                return Err(format!("Native dependency {key} conflicts with a different host source. Use the same source or a distinct Cargo alias").into());
+            }
+        } else {
+            deps.insert(key, spec);
+        }
+    }
+    *manifest = toml::to_string(&doc)?;
+    Ok(aliases)
+}
+
+fn export_info(alias: &str, key: &str, kind: &str, api: Value) -> Value {
+    let (sub, name) = key.rsplit_once('/').unwrap_or(("", key));
+    let module = if sub.is_empty() {
+        alias.to_owned()
+    } else {
+        format!("{alias}/{sub}")
+    };
+    json!({"name":name,"module":module,"kind":kind,"api":api,"import":format!("import {{ {name} }} from {module:?}")})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_import_reuses_local_host_package_and_unions_features() {
+        for name in ["drawing", "graphics"] {
+            let mut host = String::from("[dependencies]\ndrawing={path='.',features=['ui']}\n");
+            let extra = toml::from_str(&format!(
+                "{name}={{package='drawing',path='./',features=['ui','desktop']}}"
+            ))
+            .unwrap();
+            let aliases = merge_native(&mut host, extra).unwrap();
+            let manifest: toml::Value = toml::from_str(&host).unwrap();
+            let deps = manifest["dependencies"].as_table().unwrap();
+            assert_eq!(deps.len(), 1);
+            assert_eq!(deps["drawing"]["features"].as_array().unwrap().len(), 2);
+            assert_eq!(aliases.contains("as r#graphics"), name == "graphics");
+        }
+    }
+
+    #[test]
+    fn native_import_rejects_conflicting_host_source() {
+        let mut host = String::from("[dependencies]\ndrawing={path='.'}\n");
+        let deps = toml::from_str("drawing={package='drawing',path='..'}").unwrap();
+        assert!(
+            merge_native(&mut host, deps)
+                .unwrap_err()
+                .to_string()
+                .contains("different host source")
+        );
+    }
 }

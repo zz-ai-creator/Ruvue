@@ -1,0 +1,14 @@
+[
+  {"click":"Park"},
+  {"assertVisible":"Next 10"},
+  {"click":"Pick Park"},
+  {"assertVisible":"Park selected"},
+  {"click":"Reorder"},
+  {"assertHidden":"Park"},
+  {"click":"Pick Hill"},
+  {"assertVisible":"Hill selected"},
+  {"click":"Lake"},
+  {"assertVisible":"Next 5"},
+  {"key":"ArrowDown"},
+  {"assertVisible":"Lake1"}
+]

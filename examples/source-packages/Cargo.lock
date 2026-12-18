@@ -2589,7 +2589,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "ruvis"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=ac3dac827e54de6ed4869cce748978ea5aca9354#ac3dac827e54de6ed4869cce748978ea5aca9354"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=4b846775c26793a1a3fbed917b7d68df34f2c38c#4b846775c26793a1a3fbed917b7d68df34f2c38c"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -2598,7 +2598,9 @@ dependencies = [
  "image",
  "parley",
  "resvg",
+ "ruvis-accesskit-windows",
  "ruvis-dwrite",
+ "ruvis-surface-win",
  "softbuffer",
  "swash",
  "taffy",
@@ -2607,11 +2609,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruvis-accesskit-windows"
+version = "0.35.3"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=4b846775c26793a1a3fbed917b7d68df34f2c38c#4b846775c26793a1a3fbed917b7d68df34f2c38c"
+dependencies = [
+ "accesskit",
+ "accesskit_consumer",
+ "hashbrown",
+ "static_assertions",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "ruvis-dwrite"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=ac3dac827e54de6ed4869cce748978ea5aca9354#ac3dac827e54de6ed4869cce748978ea5aca9354"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=4b846775c26793a1a3fbed917b7d68df34f2c38c#4b846775c26793a1a3fbed917b7d68df34f2c38c"
 dependencies = [
  "windows",
+]
+
+[[package]]
+name = "ruvis-surface-win"
+version = "0.1.0-alpha.1"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=4b846775c26793a1a3fbed917b7d68df34f2c38c#4b846775c26793a1a3fbed917b7d68df34f2c38c"
+dependencies = [
+ "raw-window-handle",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2658,9 +2682,13 @@ dependencies = [
  "oxc_ast_visit",
  "oxc_parser",
  "oxc_span",
+ "proc-macro2",
+ "quote",
  "roxmltree",
  "ruvue-parser",
  "serde",
+ "sha2",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2678,6 +2706,10 @@ dependencies = [
 [[package]]
 name = "ruvue-runtime"
 version = "0.1.1-dev.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "sample-base"
@@ -2698,6 +2730,7 @@ dependencies = [
 name = "sample-reader"
 version = "0.1.0"
 dependencies = [
+ "itoa",
  "ruvue",
  "ruvue-build",
  "sample-kit",

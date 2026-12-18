@@ -1,8 +1,8 @@
 use super::*;
 mod live;
 pub use live::{
-    ImageResolver, ImageScope, ImportResolver, Program, compile_development, compile_live,
-    compile_program, compile_project, compile_resolved, compile_test_program,
+    Program, compile_development, compile_live, compile_program, compile_project,
+    compile_test_program,
 };
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;
@@ -48,10 +48,11 @@ fn profile() -> Capabilities {
         ("window", &["width", "height"][..], Some("title")),
         ("div", &[][..], None),
         ("text", &[][..], Some("text")),
+        ("surface", &[][..], None),
         ("img", &["width", "height"][..], None),
     ] {
         let mut contract = Contract {
-            slot: !matches!(name, "text" | "img"),
+            slot: !matches!(name, "text" | "img" | "surface"),
             ..Default::default()
         };
         for (key, ty) in lengths
@@ -242,7 +243,7 @@ impl StaticUi {
                     if !rules.iter().any(|r| {
                         r.class
                             .split_whitespace()
-                            .any(|s| crate::style::selector(s).0 == class)
+                            .any(|s| crate::style::selector(s).0.split('.').any(|v| v == class))
                     }) {
                         return Err((attr.byte, format!("Unknown CSS class {class}")));
                     }
@@ -324,7 +325,10 @@ impl StaticUi {
                 let mut matched = false;
                 for part in rule.class.split_whitespace() {
                     let (name, flag) = crate::style::selector(part);
-                    if classes.contains(name) {
+                    if name
+                        .split('.')
+                        .all(|atom| crate::style::matches_atom(node, atom, |v| classes.contains(v)))
+                    {
                         state_mask |= flag;
                         matched = true;
                     }

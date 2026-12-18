@@ -8,7 +8,7 @@ Ruvue implements the following P0 through P2 subsets for Ruvis.
 
 Area | Accepted subset | Boundary
 ---|---|---
-Selectors | `.class`, `class="a b"`, `:class="{ dark: dark }"` | Class descendants such as `.field:focus-within .bar` are supported. Each space requires a strict ancestor.
+Selectors | `:root`, `div`, `div.a.b`, `.class`, `class="a b"`, `:class="{ dark: dark }"` | Class descendants such as `.field:focus-within .bar` are supported. Each space requires a strict ancestor.
 Variables | `--name`, `var(--name)` | Inherited with nested references and fallbacks.
 Sizing | `width`, `height`, `min/max-width`, `min/max-height` | Non-root nodes. Logical px, 0, %, auto. `window` size uses attributes.
 Spacing | `padding`, `margin`, `gap`, `row-gap`, `column-gap` | Nonnegative px, 0 or %. Physical side longhands for padding and margin. One or two gap values.
@@ -37,7 +37,7 @@ The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) uses Ruvis `n
 
 ### Dynamic classes and inline style
 
-- `:class="['meter', { active }]"` supports literal names, object shorthand, arrays and conditional expressions with statically known class names in both branches. Declare the classes in scoped CSS. Stylesheet order determines precedence.
+- `:class="['meter', { active }]"` supports literal names, object shorthand, arrays and conditional expressions with statically known class names in both branches. See [scope, specificity and source order](m16.md).
 - `:style="[{ width: '80px', flexGrow: 0 }, { width: n + 'px', backgroundColor: tint }]"` accepts objects with static keys, shorthand and arrays. Later objects override the same key. Duplicate keys in one object are errors. Use `flexGrow` or quoted `'flex-grow'`. Keep hyphenated names in CSS. An empty string or null expression restores the stylesheet value.
 - Supported properties cover dimensions and their limits, physical offsets, uniform padding, margin, gap, flex grow/shrink/basis, panel background and inherited text color. Use #RGB, #RRGGBB, #RRGGBBAA or transparent.
 - Prefer explicit px or percentage strings. Existing numeric length bindings still use logical pixels. Migrate length expressions to include units first. Keep flex-grow and flex-shrink unitless. Nonzero lengths in static CSS require units.

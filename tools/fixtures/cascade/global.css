@@ -1,0 +1,6 @@
+:root { --a: var(--b); --b: var(--a); --default: var(--a, var(--missing, 50px)); }
+.page { background: #ffffff; color-scheme: light dark; }
+button { width: 120px; height: 32px; background: #335599; }
+button:hover { background: #117755; }
+div { height: 30px; }
+.shared { background: light-dark(#4477aa, #ffaa44); }

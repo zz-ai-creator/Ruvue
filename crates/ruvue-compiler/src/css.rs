@@ -33,19 +33,42 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
     }
     Ok(rules)
 }
-impl<'i> QualifiedRuleParser<'i> for Sheet {
-    type Prelude = String;
-    type QualifiedRule = Vec<StyleRule>;
-    type Error = Error;
-    fn parse_prelude(&mut self, p: &mut Parser<'i>) -> Parsed<String> {
+impl Sheet {
+    fn selector(&self, p: &mut Parser<'_>) -> Parsed<String> {
         let mut class = String::new();
         loop {
-            p.expect_delim('.')?;
+            if p.try_parse(|p| p.expect_colon()).is_ok() {
+                p.expect_ident_matching("root")?;
+                class.push_str("@root");
+                if p.is_exhausted() {
+                    break;
+                }
+                p.expect_whitespace()?;
+                class.push(' ');
+                continue;
+            }
+            if p.try_parse(|p| p.expect_delim('.')).is_err() {
+                class.push('@');
+            }
             let ident = p.expect_ident_cloned()?;
             if ident.contains([' ', ':']) {
                 return Err(ParseError::unexpected_token());
             }
             class.push_str(&ident);
+            while p
+                .try_parse(|p| {
+                    let t = p.next_including_whitespace_and_comments()?;
+                    if matches!(t, Token::Delim('.')) {
+                        Ok(())
+                    } else {
+                        Err(ParseError::<Error>::unexpected_token())
+                    }
+                })
+                .is_ok()
+            {
+                class.push('.');
+                class.push_str(&p.expect_ident_cloned()?);
+            }
             if let Ok(state) = p.try_parse(|p| {
                 p.expect_colon()?;
                 p.expect_ident_cloned()
@@ -72,9 +95,17 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
         }
         Ok(class)
     }
+}
+impl<'i> QualifiedRuleParser<'i> for Sheet {
+    type Prelude = Vec<String>;
+    type QualifiedRule = Vec<StyleRule>;
+    type Error = Error;
+    fn parse_prelude(&mut self, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        p.parse_comma_separated(|selector| self.selector(selector))
+    }
     fn parse_block(
         &mut self,
-        class: String,
+        selectors: Self::Prelude,
         start: &ParserState,
         p: &mut Parser<'i>,
     ) -> Parsed<Vec<StyleRule>> {
@@ -84,12 +115,26 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
         for decl in RuleBodyParser::new(p, &mut declarations) {
             values.extend(decl.map_err(|(err, _, _)| ParseError::custom(fail(err, byte)))?);
         }
-        Ok(vec![StyleRule {
-            class,
-            byte,
-            values,
-            media: None,
-        }])
+        // Preserve the source position while matching and ranking each branch
+        // independently. A non-matching branch cannot raise specificity.
+        let mut rules = Vec::with_capacity(selectors.len());
+        let mut selectors = selectors.into_iter().peekable();
+        while let Some(class) = selectors.next() {
+            rules.push(StyleRule {
+                class,
+                default_rule: false,
+                byte,
+                values: if selectors.peek().is_some() {
+                    values.clone()
+                } else {
+                    std::mem::take(&mut values)
+                },
+                media: None,
+                scope: Some(0),
+                origin: None,
+            });
+        }
+        Ok(rules)
     }
 }
 impl<'i> AtRuleParser<'i> for Sheet {
@@ -174,6 +219,12 @@ impl<'i> DeclarationParser<'i> for Properties {
             p.skip_whitespace();
             let pos = p.position();
             let token = p.next()?;
+            if matches!(token, Token::Delim('!')) {
+                return Err(ParseError::custom(Error::new(
+                    at,
+                    "!important is unsupported",
+                )));
+            }
             if token.is_parse_error() {
                 return Err(ParseError::unexpected_token());
             }
@@ -256,6 +307,34 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selector_lists_keep_branches_and_declaration_locations() {
+        let css = ":root, .panel button:hover, /* , */ input::placeholder { color: var(--a, red) }";
+        let rules = parse(css, 9).unwrap();
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            ["@root", "panel @button:hover", "@input::placeholder"]
+        );
+        for rule in rules {
+            assert_eq!(rule.byte, 9);
+            assert_eq!(rule.values[0].byte, 9 + css.find("color").unwrap());
+            assert_eq!(rule.values[0].source, "var(--a, red)");
+        }
+        let media = parse("@media (min-width: 1px) { .a, .b { width: 1px } }", 0).unwrap();
+        assert_eq!(media.len(), 2);
+        assert!(media.iter().all(|rule| rule.media == Some((true, 1))));
+    }
+
+    #[test]
+    fn invalid_selector_list_branches_reject_the_entire_rule() {
+        for list in [", .a", ".a,", ".a, , .b", ".a, .b > .c", ".a, .b:unknown"] {
+            assert!(
+                parse(&format!("{list} {{ color: red }}"), 0).is_err(),
+                "{list}"
+            );
+        }
+    }
 
     #[test]
     fn delimiters_inside_tokens_do_not_split_rules_or_declarations() {

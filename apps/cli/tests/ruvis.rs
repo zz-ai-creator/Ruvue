@@ -472,6 +472,31 @@ function open(){ count.value++ }
 }
 
 #[test]
+#[ignore = "Requires Ruvis and both script engines"]
+fn layout_events_follow_visibility_and_mount_lifetime() {
+    let dir = root().join("crates/ruvue-backend-ruvis/tests/fixtures/layout-events");
+    for engine in ["quickjs", "v8"] {
+        for scale in ["1", "2"] {
+            let result = cli(
+                &dir,
+                &[
+                    "test",
+                    "App.ruvue",
+                    "--engine",
+                    engine,
+                    "--scale",
+                    scale,
+                    "--scenario",
+                    "layout.json",
+                ],
+                true,
+            );
+            assert_eq!(result["steps"].as_array().unwrap().len(), 15);
+        }
+    }
+}
+
+#[test]
 #[ignore = "Requires Ruvis image-layout v1 and both script engines"]
 fn image_geometry_events_and_recovery() {
     let dir = root().join("examples/images");
@@ -562,4 +587,130 @@ fn development_documents_are_isolated_and_equivalent() {
     let failed = child.wait_with_output().unwrap();
     assert!(!failed.status.success());
     assert!(String::from_utf8_lossy(&failed.stderr).contains("Incompatible development IR"));
+}
+
+#[test]
+#[ignore = "Requires the Ruvis desktop development crate and both script engines"]
+fn keyed_clicks_and_component_events_follow_current_rows() {
+    let dir = root().join("crates/ruvue-backend-ruvis/tests/fixtures/loop-events");
+    for engine in ["quickjs", "v8"] {
+        let data = cli(
+            &dir,
+            &[
+                "test",
+                "Rows.ruvue",
+                "--backend",
+                "ruvis",
+                "--scenario",
+                "rows.json",
+                "--engine",
+                engine,
+            ],
+            true,
+        );
+        assert_eq!(data["steps"].as_array().unwrap().len(), 12);
+    }
+}
+
+#[test]
+#[ignore = "Requires Ruvis surface-layout v1 and both engines"]
+fn surface_layout_follows_css_without_native_window() {
+    let dir = root().join("examples/surface");
+    for engine in ["quickjs", "v8"] {
+        for scale in ["1", "2"] {
+            let tree = cli(
+                &dir,
+                &["tree", "App.ruvue", "--engine", engine, "--scale", scale],
+                true,
+            );
+            let node = tree["elements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["type"] == "surface")
+                .unwrap();
+            let geometry = &node["surface"];
+            assert_eq!(geometry["intrinsic"], serde_json::json!([1920.0, 1080.0]));
+            assert_eq!(geometry["fitted"][2], 600.0);
+            assert_eq!(geometry["fitted"][3], 337.5);
+            assert_eq!(geometry["pixels"][2], if scale == "1" { 600 } else { 1200 });
+            assert_eq!(geometry["visible"], true);
+        }
+    }
+}
+
+#[test]
+#[ignore = "Requires Ruvis surface bitmap support and both script engines"]
+fn bitmap_surface_diagnostics_and_rebinding() {
+    let dir = root().join("examples/bitmap");
+    for engine in ["quickjs", "v8"] {
+        for scale in ["1", "2"] {
+            let tree = cli(
+                &dir,
+                &["tree", "App.ruvue", "--engine", engine, "--scale", scale],
+                true,
+            );
+            let surface = tree["elements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["type"] == "surface")
+                .unwrap();
+            assert_eq!(
+                surface["surface"]["intrinsic"],
+                serde_json::json!([64.0, 36.0])
+            );
+            assert_eq!(
+                surface["surface"]["fitted"],
+                serde_json::json!([0.0, 0.0, 320.0, 180.0])
+            );
+            let flags = &surface["surfaceDiagnostics"];
+            assert_eq!(flags["visible"], true);
+            assert_eq!(flags["rounded"], true);
+            assert_eq!(flags["overlap"], true);
+            assert_eq!(flags["occluded"], false);
+            let result = cli(
+                &dir,
+                &[
+                    "test",
+                    "App.ruvue",
+                    "--engine",
+                    engine,
+                    "--scale",
+                    scale,
+                    "--scenario",
+                    "smoke.json",
+                ],
+                true,
+            );
+            assert_eq!(result["steps"].as_array().unwrap().len(), 5);
+        }
+    }
+}
+
+#[test]
+#[ignore = "Requires the desktop Ruvis crate"]
+fn window_surface_rejects_ancestor_composition() {
+    let dir = root()
+        .join("target")
+        .join(format!("window-ancestor-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("App.ruvue"),
+        include_str!("../../../examples/surface/App.ruvue")
+            .replace(".page {", ".page { opacity: 0.5;"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("preview.rs"),
+        include_str!("../../../examples/surface/preview.rs"),
+    )
+    .unwrap();
+    let result = cli(&dir, &["tree", "App.ruvue", "--engine", "quickjs"], false);
+    assert!(
+        result
+            .to_string()
+            .contains("cannot composite opacity on ancestor"),
+        "{result}"
+    );
 }

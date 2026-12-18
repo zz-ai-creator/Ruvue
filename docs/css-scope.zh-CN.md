@@ -8,7 +8,7 @@ Ruvue 的 Ruvis 后端已实现下列 P0 至 P2 子集。
 
 领域 | 已接受子集 | 边界
 ---|---|---
-Selectors / 选择器 | `.class`, `class="a b"`, `:class="{ dark: dark }"` | 支持 `.field:focus-within .bar` 等后代选择器。每个空格要求前一项匹配严格祖先。
+Selectors / 选择器 | `:root`, `div`, `div.a.b`, `.class`, `class="a b"`, `:class="{ dark: dark }"` | 支持 `.field:focus-within .bar` 等后代选择器。每个空格要求前一项匹配严格祖先。
 Variables / 变量 | `--name`, `var(--name)` | 向下继承，支持嵌套引用与回退。
 Sizing / 尺寸 | `width`, `height`, `min/max-width`, `min/max-height` | 仅非根节点。逻辑像素、0、百分比、auto。窗口尺寸用属性设置。
 Spacing / 间距 | `padding`, `margin`, `gap`, `row-gap`, `column-gap` | 非负像素、0 或百分比。内外边距有四边长属性。gap 支持单值或双值。
@@ -37,7 +37,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 
 ### 动态类与内联样式
 
-- `:class="['meter', { active }]"` 支持字符串字面量、对象简写、数组和两个分支的类名均可静态确定的条件表达式。类名必须在作用域样式表中声明。样式表顺序决定规则优先级。
+- `:class="['meter', { active }]"` 支持字符串字面量、对象简写、数组和两个分支的类名均可静态确定的条件表达式。参见[作用域、权重和声明顺序](m16.zh-CN.md)。
 - `:style="[{ width: '80px', flexGrow: 0 }, { width: n + 'px', backgroundColor: tint }]"` 接受静态键对象、简写和数组。后一个对象覆盖同名键。单个对象内重复键报错。可用 `flexGrow` 或带引号的 `'flex-grow'`。样式表仍写连字符名。空字符串或表达式结果为 null 时恢复样式表值。
 - 支持宽高及其最小最大值、四向偏移、统一 padding、margin、gap、flex 三个分量，以及面板背景和可继承的文字颜色。颜色使用 #RGB、#RRGGBB、#RRGGBBAA 或 transparent。
 - 长度优先用显式 px 或百分数字符串。已有动态数值仍按逻辑像素处理，迁移时先把长度改为带单位的表达式。flex-grow 和 flex-shrink 保持无单位数值。静态样式表非零长度必须有单位。

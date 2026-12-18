@@ -37,6 +37,7 @@ pub fn normalize(xml: &str) -> String {
             if c == b'#'
                 || c == b'@'
                 || out[i..].starts_with(b":class")
+                || out[i..].starts_with(b":style")
                 || out[i..].starts_with(b":aria-label")
                 || out[i..].starts_with(b":accessible-label")
             {

@@ -2,7 +2,7 @@
 
 English · [简体中文](language.zh-CN.md) · [Element semantics](m15.md)
 
-Use a relative default import for each .ruvue or .vue component. Templates and CSS Lite compile ahead of time. QuickJS or V8 runs the script. This example defines an editor for a parent to import.
+Import .ruvue or .vue components using the [shared resolver for libraries, components, scripts and styles](m16.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs the script. This example defines an editor for a parent to import.
 
 ```vue
 <script setup lang="ts">

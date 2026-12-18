@@ -1,0 +1,173 @@
+use super::*;
+use cssparser::{Parser, Token};
+use std::path::PathBuf;
+
+struct Loader<'a> {
+    resolve: &'a Resolver,
+    stack: Vec<PathBuf>,
+    rules: Vec<StyleRule>,
+    files: BTreeSet<PathBuf>,
+    visits: usize,
+}
+impl Loader<'_> {
+    fn import(&mut self, dir: &Path, name: &str, at: usize, scope: Option<usize>) -> Result<()> {
+        // CSS permits an adjacent filename without an explicit "./".
+        let adjacent;
+        let name = if name.contains('/') {
+            name
+        } else {
+            adjacent = format!("./{name}");
+            &adjacent
+        };
+        let file = self
+            .resolve
+            .resolve(dir, ResourceKind::Style, name)
+            .map_err(|m| Error::new(at, m))?;
+        self.visits += 1;
+        if self.stack.contains(&file) || self.stack.len() >= 64 || self.visits > 4096 {
+            return Err(Error::new(
+                at,
+                format!(
+                    "CSS import cycle or excessive expansion at {}",
+                    file.display()
+                ),
+            ));
+        }
+        let text = std::fs::read_to_string(&file)
+            .map_err(|e| Error::new(at, format!("{}: {e}", file.display())))?;
+        self.files.insert(file.clone());
+        self.stack.push(file.clone());
+        let result = self.sheet(file.parent().unwrap(), &text, 0, scope);
+        self.stack.pop();
+        result.map_err(|e| {
+            Error::new(
+                at,
+                format!("{}:{}: {}", file.display(), e.offset, e.message),
+            )
+        })
+    }
+    fn sheet(&mut self, dir: &Path, text: &str, base: usize, scope: Option<usize>) -> Result<()> {
+        let mut p = Parser::new(text);
+        loop {
+            let pos = p.position().byte_index();
+            if !matches!(p.next(),Ok(Token::AtKeyword(k)) if k.eq_ignore_ascii_case("import")) {
+                let mut rules = css::parse(&text[pos..], base + pos)?;
+                for rule in &mut rules {
+                    rule.scope = scope;
+                    rule.origin = self.stack.last().cloned();
+                }
+                self.rules.extend(rules);
+                return Ok(());
+            }
+            let bad = || {
+                Error::new(
+                    base + pos,
+                    "Expected @import with a quoted CSS path and a semicolon before rules",
+                )
+            };
+            let path = p.expect_string_cloned().map_err(|_| bad())?;
+            p.expect_semicolon().map_err(|_| bad())?;
+            self.import(dir, &path, base + pos, scope)?;
+        }
+    }
+}
+/// Check a public stylesheet even if no mounted component imports it yet.
+pub fn dependencies(file: &Path, resolve: &Resolver) -> Result<BTreeSet<PathBuf>> {
+    let mut loader = Loader {
+        resolve,
+        stack: vec![],
+        rules: vec![],
+        files: BTreeSet::new(),
+        visits: 0,
+    };
+    let name = file
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| Error::new(0, "Expected UTF-8 stylesheet name"))?;
+    loader.import(file.parent().unwrap(), name, 0, None)?;
+    Ok(loader.files)
+}
+
+pub fn load(
+    src: &str,
+    dir: &Path,
+    blocks: &[ruvue_parser::Block<'_>],
+    imports: &[(String, usize)],
+    resolve: &Resolver,
+    files: &mut Vec<PathBuf>,
+) -> Result<Vec<StyleRule>> {
+    let mut loader = Loader {
+        resolve,
+        stack: vec![],
+        rules: vec![],
+        files: BTreeSet::new(),
+        visits: 0,
+    };
+    for (name, at) in imports {
+        loader.import(dir, name, *at, None)?;
+    }
+    for block in blocks {
+        let at = block.body.as_ptr() as usize - src.as_ptr() as usize;
+        let mut attrs = block.attributes.trim();
+        let mut scoped = false;
+        let mut file = None;
+        while !attrs.is_empty() {
+            if let Some(tail) = attrs
+                .strip_prefix("scoped")
+                .filter(|s| !scoped && (s.is_empty() || s.starts_with(char::is_whitespace)))
+            {
+                scoped = true;
+                attrs = tail.trim_start();
+                continue;
+            }
+            let bad = || Error::new(at, "Expected optional scoped and quoted src on style");
+            let tail = attrs
+                .strip_prefix("src")
+                .filter(|_| file.is_none())
+                .ok_or_else(bad)?
+                .trim_start()
+                .strip_prefix('=')
+                .ok_or_else(bad)?
+                .trim_start();
+            let quote = tail
+                .chars()
+                .next()
+                .filter(|c| matches!(c, '"' | '\''))
+                .ok_or_else(bad)?;
+            let (name, rest) = tail[1..].split_once(quote).ok_or_else(bad)?;
+            file = Some(name);
+            attrs = rest.trim_start();
+        }
+        if let Some(file) = file {
+            if !block.body.trim().is_empty() {
+                return Err(Error::new(at, "style src cannot have a body"));
+            }
+            loader.import(dir, file, at, scoped.then_some(0))?
+        } else {
+            loader.sheet(dir, block.body, at, scoped.then_some(0))?
+        }
+    }
+    files.extend(loader.files);
+    Ok(loader.rules)
+}
+
+pub fn inline(n: &mut UiNode, rules: &mut Vec<StyleRule>) -> Result<()> {
+    for a in &mut n.attributes {
+        if a.role == Role::Literal && a.name == "style" {
+            let key = format!("rvInline{}", a.byte);
+            let mut parsed = css::parse(&format!(".{key}{{{}}}", a.value), a.byte)?;
+            if parsed.len() != 1 {
+                return Err(Error::new(a.byte, "Expected inline declarations"));
+            }
+            parsed[0].class = format!("!{key}");
+            rules.extend(parsed);
+            a.name = "class".into();
+            a.value = format!("!{key}");
+            a.spelling = format!("$inline{}", a.byte);
+        }
+    }
+    for child in &mut n.children {
+        inline(child, rules)?
+    }
+    Ok(())
+}

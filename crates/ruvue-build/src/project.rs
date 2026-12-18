@@ -1,4 +1,5 @@
 use super::*;
+use ruvue_compiler::{PackagePaths, Resolver, ResourceKind};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -12,6 +13,10 @@ type Map<T> = BTreeMap<String, T>;
 pub struct Config {
     pub entry: Option<String>,
     pub exports: Option<String>,
+    pub modules: Map<String>,
+    pub styles: Map<String>,
+    pub scripts: Map<String>,
+    pub images: Map<String>,
     pub assets: Assets,
     pub alias: Map<String>,
     pub runtime: Runtime,
@@ -58,6 +63,9 @@ pub struct Package {
     pub root: PathBuf,
     pub config: Config,
     pub exports: Map<PathBuf>,
+    pub symbols: Map<(PathBuf, String)>,
+    #[serde(skip)]
+    pub forwards: Map<(String, String)>,
     pub dependencies: Map<String>,
     #[serde(skip)]
     pub rust_names: Map<String>,
@@ -94,15 +102,39 @@ pub fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
     v[k].as_str()
         .ok_or_else(|| format!("Missing Cargo field {k}").into())
 }
+fn local_paths(root: &Path, config: &Config) -> PackagePaths {
+    let mut paths = PackagePaths::new(root.to_owned());
+    paths.assets = root.join(&config.assets.root);
+    paths.mode = config.assets.mode.clone();
+    paths.aliases.extend(
+        config
+            .alias
+            .iter()
+            .map(|(key, dir)| (key.clone(), root.join(dir))),
+    );
+    paths
+}
 pub fn load_package(p: &Value) -> Result<Package> {
     let root = Path::new(field(p, "manifest_path")?)
         .parent()
         .unwrap()
         .canonicalize()?;
-    let config: Config = serde_json::from_value(p["metadata"]["ruvue"].clone())
+    let mut config: Config = serde_json::from_value(p["metadata"]["ruvue"].clone())
         .map_err(|e| format!("{} [package.metadata.ruvue]: {e}", root.display()))?;
-    if config.entry.is_none() && config.exports.is_none() {
-        return Err(format!("{} requires entry or exports", root.display()).into());
+    if config.exports.is_none() && root.join("src/index.ts").is_file() {
+        config.exports = Some("src/index.ts".into())
+    }
+    if config.entry.is_none() && config.exports.is_none() && root.join("src/App.ruvue").is_file() {
+        config.entry = Some("src/App.ruvue".into())
+    }
+    if config.entry.is_none()
+        && config.modules.is_empty()
+        && config.exports.is_none()
+        && config.styles.is_empty()
+        && config.images.is_empty()
+        && config.scripts.is_empty()
+    {
+        return Err(format!("{} requires an entry or public exports", root.display()).into());
     }
     if !matches!(config.assets.mode.as_str(), "embed" | "copy" | "external") {
         return Err("Expected assets.mode embed, copy or external".into());
@@ -135,12 +167,17 @@ pub fn load_package(p: &Value) -> Result<Package> {
             return Err(format!("Expected package-relative directory: {dir}").into());
         }
     }
-    if config
-        .alias
-        .keys()
-        .any(|s| !s.starts_with('@') || s.contains('/') || s == "@assets")
-    {
-        return Err("Use @name aliases. @assets is reserved".into());
+    if config.alias.keys().any(|s| {
+        s.is_empty()
+            || s == "@assets"
+            || s.trim_start_matches('@').contains('@')
+            || s.starts_with("@@")
+            || !s
+                .trim_start_matches('@')
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    }) {
+        return Err("Use name or @name aliases. @assets is reserved".into());
     }
     if config
         .tasks
@@ -149,16 +186,79 @@ pub fn load_package(p: &Value) -> Result<Package> {
     {
         return Err("Tasks require a program and optional arguments".into());
     }
-    let mut exports = Map::new();
-    if let Some(index) = &config.exports {
-        let file = inside(&root, &root.join(index))?;
-        let names = ruvue_compiler::component_exports(&fs::read_to_string(&file)?)
-            .map_err(|e| format!("{}: {e}", file.display()))?;
-        for (key, src) in names {
-            if !src.starts_with("./") && !src.starts_with("../") {
-                return Err("Re-export a relative component path".into());
+    for (kind, map) in [
+        (ResourceKind::Style, &config.styles),
+        (ResourceKind::Script, &config.scripts),
+        (ResourceKind::Image, &config.images),
+    ] {
+        for (key, name) in map {
+            let file = inside(&root, &root.join(name))?;
+            if key.contains([':', '\\'])
+                || key.split('/').any(|s| matches!(s, "" | "." | ".."))
+                || !kind.accepts(Path::new(key))
+                || !file.is_file()
+                || !kind.accepts(&file)
+            {
+                return Err(format!("Invalid {kind:?} export {key}").into());
             }
-            exports.insert(key, view(&root, &file.parent().unwrap().join(src))?);
+        }
+    }
+    let mut exports = Map::new();
+    if config.modules.contains_key("") {
+        return Err("Empty public module name".into());
+    }
+    let mut symbols = Map::new();
+    let mut forwards = Map::new();
+    for (prefix, index) in config
+        .modules
+        .iter()
+        .map(|(k, v)| (k.as_str(), v))
+        .chain(config.exports.iter().map(|v| ("", v)))
+    {
+        if !prefix.is_empty()
+            && (!prefix.split('/').all(|p| {
+                !p.is_empty()
+                    && p.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+            }) || prefix.starts_with('/'))
+        {
+            return Err("Invalid public module path".into());
+        }
+        let file = inside(&root, &root.join(index))?;
+        let names = ruvue_compiler::public_exports(&fs::read_to_string(&file)?)
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+        let resolver = Resolver::packages(BTreeMap::from([(
+            String::new(),
+            local_paths(&root, &config),
+        )]));
+        for (name, (src, local)) in names {
+            let key = if prefix.is_empty() {
+                name
+            } else {
+                format!("{prefix}/{name}")
+            };
+            if exports.contains_key(&key)
+                || symbols.contains_key(&key)
+                || forwards.contains_key(&key)
+            {
+                return Err(format!("Duplicate export {key}").into());
+            }
+            let Some(kind) = [
+                ResourceKind::Script,
+                ResourceKind::Component,
+                ResourceKind::Native,
+            ]
+            .into_iter()
+            .find(|k| k.accepts(Path::new(&src))) else {
+                forwards.insert(key, (src, local));
+                continue;
+            };
+            let path = resolver.resolve(file.parent().unwrap(), kind, &src)?;
+            if kind == ResourceKind::Component {
+                exports.insert(key, path);
+            } else {
+                symbols.insert(key, (path, local));
+            }
         }
     }
     Ok(Package {
@@ -167,9 +267,80 @@ pub fn load_package(p: &Value) -> Result<Package> {
         root,
         config,
         exports,
+        symbols,
+        forwards,
         dependencies: Map::new(),
         rust_names: Map::new(),
     })
+}
+pub fn link_exports(packages: &mut Map<Package>) -> Result<()> {
+    for pkg in packages.values() {
+        for file in pkg
+            .exports
+            .values()
+            .chain(pkg.symbols.values().map(|(path, _)| path))
+        {
+            if packages.values().any(|p| {
+                p.root != pkg.root && p.root.starts_with(&pkg.root) && file.starts_with(&p.root)
+            }) {
+                return Err(format!("Export crosses a package boundary in {}", pkg.name).into());
+            }
+        }
+    }
+    loop {
+        let mut progress = false;
+        let mut unresolved = None;
+        for id in packages.keys().cloned().collect::<Vec<_>>() {
+            for (key, (src, item)) in packages[&id].forwards.clone() {
+                let (dep, sub) = src.split_once('/').unwrap_or((&src, ""));
+                let target = packages[&id]
+                    .dependencies
+                    .get(dep)
+                    .ok_or_else(|| format!("No direct dependency {dep} for re-export {key}"))?;
+                let original = if sub.is_empty() {
+                    item
+                } else {
+                    format!("{sub}/{item}")
+                };
+                let p = &packages[target];
+                if let Some(file) = p.exports.get(&original).cloned() {
+                    if !key
+                        .rsplit('/')
+                        .next()
+                        .unwrap()
+                        .starts_with(|c: char| c.is_ascii_uppercase())
+                    {
+                        return Err(format!("Expected uppercase component export {key}").into());
+                    }
+                    packages
+                        .get_mut(&id)
+                        .unwrap()
+                        .exports
+                        .insert(key.clone(), file);
+                } else if let Some(pair) = p.symbols.get(&original).cloned() {
+                    packages
+                        .get_mut(&id)
+                        .unwrap()
+                        .symbols
+                        .insert(key.clone(), pair);
+                } else {
+                    unresolved = Some(format!(
+                        "Missing or cyclic public export {original} from {src}"
+                    ));
+                    continue;
+                }
+                packages.get_mut(&id).unwrap().forwards.remove(&key);
+                progress = true;
+            }
+        }
+        if !progress {
+            return if let Some(msg) = unresolved {
+                Err(msg.into())
+            } else {
+                Ok(())
+            };
+        }
+    }
 }
 impl Project {
     pub fn package(&self) -> &Package {
@@ -185,73 +356,41 @@ impl Project {
         }
         seen
     }
-    pub fn resolve(&self, path: &Path, site: &ruvue_compiler::ComponentImport) -> Result<PathBuf> {
-        let path = path.canonicalize()?;
-        let pkg = self
-            .reachable()
-            .into_iter()
-            .map(|id| &self.packages[id])
-            .filter(|p| path.starts_with(&p.root))
-            .max_by_key(|p| p.root.components().count())
-            .ok_or("Component outside selected packages")?;
-        let src = site.source.as_str();
-        if let Some(name) = &site.imported {
-            let id = pkg
-                .dependencies
-                .get(src)
-                .ok_or_else(|| format!("No direct UI dependency '{src}' in {}", pkg.name))?;
-            return self.packages[id]
+    pub fn resolver(&self) -> Resolver {
+        let mut packages = BTreeMap::new();
+        for id in self.reachable() {
+            let p = &self.packages[id];
+            let mut paths = local_paths(&p.root, &p.config);
+            if id != self.id {
+                paths.namespace = format!("{}@{}/", p.name, p.version);
+            }
+            paths.symbols = p.symbols.clone();
+            paths.dependencies = p.dependencies.clone();
+            paths
                 .exports
-                .get(name)
-                .cloned()
-                .ok_or_else(|| format!("'{src}' does not export '{name}'").into());
+                .insert(ResourceKind::Component, p.exports.clone());
+            for (kind, map) in [
+                (ResourceKind::Style, &p.config.styles),
+                (ResourceKind::Script, &p.config.scripts),
+                (ResourceKind::Image, &p.config.images),
+            ] {
+                paths.exports.insert(
+                    kind,
+                    map.iter()
+                        .map(|(key, v)| (key.clone(), p.root.join(v)))
+                        .collect(),
+                );
+            }
+            packages.insert(id.into(), paths);
         }
-        let file = if src.starts_with("./") || src.starts_with("../") {
-            path.parent().unwrap().join(src)
-        } else if let Some((alias, tail)) = src.split_once('/') {
-            let dir = match alias {
-                "@assets" => &pkg.config.assets.root,
-                "@" => pkg.config.alias.get("@").map_or("src", String::as_str),
-                _ => pkg
-                    .config
-                    .alias
-                    .get(alias)
-                    .ok_or_else(|| format!("Unknown alias {alias}"))?,
-            };
-            pkg.root.join(dir).join(tail)
-        } else {
-            return Err(
-                format!("Use a named import from '{src}' or a relative component path").into(),
-            );
-        };
-        view(&pkg.root, &file)
+        Resolver::packages(packages)
     }
-    pub fn image_resolver(&self) -> ruvue_backend_ruvis::ImageResolver {
-        let project = self.clone();
-        Arc::new(move |file| {
-            let path = file.canonicalize().map_err(|e| e.to_string())?;
-            let id = project
-                .reachable()
-                .into_iter()
-                .filter(|id| path.starts_with(&project.packages[*id].root))
-                .max_by_key(|id| project.packages[*id].root.components().count())
-                .ok_or("Image outside package")?;
-            let p = &project.packages[id];
-            Ok(ruvue_backend_ruvis::ImageScope {
-                root: p.root.clone(),
-                assets: p.root.join(&p.config.assets.root),
-                namespace: if id == project.id {
-                    String::new()
-                } else {
-                    format!("{}@{}/", p.name, p.version)
-                },
-                mode: p.config.assets.mode.clone(),
-            })
-        })
-    }
-    pub fn resolver(&self) -> ruvue_backend_ruvis::ImportResolver {
-        let project = self.clone();
-        Arc::new(move |p, s| project.resolve(p, s).map_err(|e| e.to_string()))
+    pub fn compile_source(
+        &self,
+        file: &Path,
+        src: &str,
+    ) -> std::result::Result<ruvue_compiler::Component, ruvue_compiler::Error> {
+        ruvue_compiler::compile_with_resolver(src, file.parent().unwrap(), &self.resolver())
     }
     pub fn native(&self) -> Result<Option<(String, PathBuf)>> {
         let p = self.package();
@@ -306,6 +445,28 @@ impl Project {
             json!({"id":self.id,"package":self.package(),"workspace":self.workspace,"target":self.target,"packages":deps,"assets":self.assets()?}),
         )
     }
+    pub fn validate_resources(&self) -> Result<BTreeSet<PathBuf>> {
+        let pkg = self.package();
+        let mut files = BTreeSet::new();
+        let resolver = self.resolver();
+        for (path, key) in pkg.symbols.values() {
+            files.extend(ruvue_compiler::validate_symbol(path, key, &resolver)?);
+        }
+        for name in pkg.config.scripts.values() {
+            files.extend(ruvue_compiler::script_dependencies(
+                &pkg.root.join(name),
+                &resolver,
+            )?);
+        }
+        files.extend(pkg.config.images.values().map(|name| pkg.root.join(name)));
+        for name in pkg.config.styles.values() {
+            let file = pkg.root.join(name);
+            let dependencies = ruvue_compiler::stylesheet_dependencies(&file, &resolver)
+                .map_err(|e| format!("{}: {}", file.display(), e.message))?;
+            files.extend(dependencies);
+        }
+        Ok(files)
+    }
     pub fn validate_export(
         &self,
         file: &Path,
@@ -324,14 +485,20 @@ impl Project {
         }
         stack.push(file.to_owned());
         let src = fs::read_to_string(file)?;
-        let component = ruvue_compiler::compile(&src, file.parent().unwrap())
+        let component = self
+            .compile_source(file, &src)
             .map_err(|e| format!("{}: {}", file.display(), e.message))?;
+        seen.extend(component.setup.files.iter().cloned());
         let mut names = BTreeSet::new();
         for site in &component.setup.component_imports {
             if site.alias.as_ref().is_none_or(|name| !names.insert(name)) {
                 return Err(format!("Invalid component import in {}", file.display()).into());
             }
-            self.validate_export(&self.resolve(file, site)?, seen, stack)?;
+            self.validate_export(
+                &self.resolver().component(file.parent().unwrap(), site)?,
+                seen,
+                stack,
+            )?;
         }
         stack.pop();
         seen.insert(file.to_owned());
@@ -383,6 +550,15 @@ impl Project {
         for id in self.reachable() {
             let p = &self.packages[id];
             files.push(p.root.join("Cargo.toml"));
+            files.extend(
+                p.config
+                    .styles
+                    .values()
+                    .chain(p.config.images.values())
+                    .chain(p.config.scripts.values())
+                    .map(|f| p.root.join(f)),
+            );
+            files.extend(p.config.modules.values().map(|v| p.root.join(v)));
             if let Some(index) = &p.config.exports {
                 files.push(p.root.join(index))
             }

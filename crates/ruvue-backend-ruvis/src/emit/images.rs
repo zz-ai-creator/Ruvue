@@ -2,14 +2,7 @@
 //! matched against a finite table, never joined to arbitrary filesystem paths.
 use super::*;
 
-pub struct ImageScope {
-    pub root: PathBuf,
-    pub assets: PathBuf,
-    pub namespace: String,
-    pub mode: String,
-}
-pub type ImageResolver = std::sync::Arc<dyn Fn(&Path) -> Result<ImageScope, String> + Send + Sync>;
-
+use ruvue_compiler::ResourceKind;
 #[derive(Serialize)]
 pub(super) struct Source {
     pub(super) literal: Option<String>,
@@ -17,14 +10,6 @@ pub(super) struct Source {
     pub(super) paths: BTreeMap<String, (String, PathBuf)>,
     #[serde(skip)]
     entries: BTreeMap<String, (String, String)>,
-}
-fn supported(path: &Path) -> bool {
-    path.extension().and_then(|v| v.to_str()).is_some_and(|v| {
-        matches!(
-            v.to_ascii_lowercase().as_str(),
-            "png" | "svg" | "jpg" | "jpeg" | "webp"
-        )
-    })
 }
 fn list(root: &Path, dir: &Path, recurse: bool, files: &mut Vec<PathBuf>) -> Result<(), String> {
     if !dir.is_dir() {
@@ -40,7 +25,7 @@ fn list(root: &Path, dir: &Path, recurse: bool, files: &mut Vec<PathBuf>) -> Res
         if kind.is_dir() && recurse {
             list(root, &entry.path(), true, files)?;
         }
-        if kind.is_file() && supported(&entry.path()) {
+        if kind.is_file() && ResourceKind::Image.accepts(&entry.path()) {
             files.push(entry.path());
         }
     }
@@ -56,45 +41,22 @@ fn relative(root: &Path, path: &Path) -> Result<String, String> {
 }
 pub(super) fn source(
     file: &Path,
-    entry: &Path,
     literal: Option<&str>,
-    resolver: Option<&ImageResolver>,
+    resolver: &Resolver,
     inputs: &mut BTreeSet<PathBuf>,
 ) -> Result<Source, String> {
     let file = file.canonicalize().map_err(|e| e.to_string())?;
     let dir = file.parent().ok_or("Missing image base")?;
-    let scope = if let Some(resolve) = resolver {
-        resolve(&file)?
-    } else {
-        let root = entry
-            .canonicalize()
-            .map_err(|e| e.to_string())?
-            .parent()
-            .unwrap()
-            .to_owned();
-        ImageScope {
-            assets: root.join("assets"),
-            root,
-            namespace: String::new(),
-            mode: "embed".into(),
-        }
-    };
+    let owner = resolver.package(&file)?;
     let mut result = Source {
         literal: literal.map(str::to_owned),
         entries: BTreeMap::new(),
         paths: BTreeMap::new(),
     };
-    let mut add = |name: String, path: &Path| -> Result<(), String> {
-        let path = path
-            .canonicalize()
-            .map_err(|_| format!("Missing image '{name}'"))?;
-        if !path.is_file() || !supported(&path) {
-            return Err(format!("Expected PNG, JPEG, WebP or SVG image '{name}'"));
-        }
+    let mut add = |name: String| -> Result<(), String> {
+        let path = resolver.resolve(dir, ResourceKind::Image, &name)?;
+        let scope = resolver.package(&path)?;
         let id = format!("{}{}", scope.namespace, relative(&scope.root, &path)?);
-        if name.starts_with("@assets/") && !path.starts_with(&scope.assets) {
-            return Err("Image escapes asset root".into());
-        }
         let expr = if path.starts_with(&scope.assets) && scope.mode != "embed" {
             let key = format!(
                 "{}@assets/{}",
@@ -122,30 +84,33 @@ pub(super) fn source(
         if name.is_empty() || name.contains(['\\', '\0']) {
             return Err("Expected an image source".into());
         }
-        if let Some(rel) = name.strip_prefix("@assets/") {
-            if rel.split('/').any(|p| matches!(p, "" | "." | "..")) {
-                return Err("Invalid @assets image path".into());
-            }
-            add(name.into(), &scope.assets.join(rel))?;
-        } else if name.starts_with("./") || name.starts_with("../") {
-            add(name.into(), &dir.join(name))?;
-        } else if !name.contains("://") || name.to_ascii_lowercase().starts_with("file:") {
-            return Err("Use @assets/, a relative image path or a registered loader URL".into());
+        if !name.contains("://") || name.to_ascii_lowercase().starts_with("file:") {
+            add(name.into())?;
         }
     } else {
-        let mut files = Vec::new();
-        list(&scope.root, &scope.assets, true, &mut files)?;
-        list(&scope.root, dir, false, &mut files)?;
-        for path in files {
-            if path.starts_with(&scope.assets) {
-                add(
-                    format!("@assets/{}", relative(&scope.assets, &path)?),
-                    &path,
-                )?;
+        // Resolve every possible runtime key through the same package boundary.
+        let mut names = BTreeSet::new();
+        let mut files = vec![];
+        list(&owner.root, dir, false, &mut files)?;
+        for file in files {
+            names.insert(format!("./{}", relative(dir, &file)?));
+        }
+        for (alias, base) in owner.directories() {
+            if !base.is_dir() {
+                continue;
             }
-            if path.starts_with(dir) {
-                add(format!("./{}", relative(dir, &path)?), &path)?;
+            let base = base.canonicalize().map_err(|e| e.to_string())?;
+            let mut files = vec![];
+            list(&owner.root, &base, base != owner.root, &mut files)?;
+            for file in files {
+                if std::ptr::eq(owner, resolver.package(&file)?) {
+                    names.insert(format!("{alias}/{}", relative(&base, &file)?));
+                }
             }
+        }
+        names.extend(resolver.public_names(owner, ResourceKind::Image));
+        for name in names {
+            add(name)?
         }
     }
     Ok(result)

@@ -201,6 +201,7 @@ fn template(node: Data) -> Template {
         native_choice: matches!(node["tag"].as_str(),Some("input" | "progress" | "select")) && b["editor"].is_null(),
         state: read_wire(state),
         event: read_wire(&b["click"]),
+        layout_event: read_wire(&b["layout_event"]),
         parent: read_wire(&node["parent"]),
         switch: read_wire(&node["switch"]),
         literal_text: literal,

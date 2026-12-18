@@ -1,16 +1,23 @@
 //! Backend-independent component frontend. Offsets are UTF-8 bytes in the source file.
-pub const SETUP_RUNTIME: &str = include_str!("setup.js");
+pub const SETUP_RUNTIME: &str = concat!(include_str!("setup.js"), "\n", include_str!("bridge.js"));
 mod flow;
 pub use flow::Flow;
 mod css;
+pub mod native;
+mod resolver;
+mod sheets;
 pub use css::parse as parse_stylesheet;
+pub use resolver::{PackagePaths, Resolver, ResourceKind};
+pub use sheets::dependencies as stylesheet_dependencies;
 mod normalize;
 mod primitive;
 mod setup;
 mod template;
 pub use primitive::primitive;
 use serde::Serialize;
-pub use setup::{ComponentImport, Setup, component_exports};
+pub use setup::{
+    ComponentImport, Setup, public_exports, script_api, script_dependencies, validate_symbol,
+};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
@@ -225,6 +232,10 @@ impl Declaration {
 }
 #[derive(Debug, Serialize)]
 pub struct StyleRule {
+    #[serde(skip)]
+    pub default_rule: bool,
+    pub scope: Option<usize>,
+    pub origin: Option<std::path::PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<(bool, u32)>,
     pub byte: usize,
@@ -244,7 +255,7 @@ pub enum Role {
     Reference,
     Translation,
 }
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct Attribute {
     pub name: String,
     pub role: Role,
@@ -268,6 +279,8 @@ pub enum Content {
 }
 #[derive(Debug, Serialize)]
 pub struct UiNode {
+    #[serde(skip)]
+    pub scopes: Vec<usize>,
     /// Original tag before lowering native controls into layout primitives.
     #[serde(skip)]
     pub source_tag: String,
@@ -391,6 +404,7 @@ impl UiNode {
             }
         });
         Ok(Self {
+            scopes: vec![0],
             source_tag: tag.clone(),
             inline_children: Vec::new(),
             tag,
@@ -564,9 +578,12 @@ pub trait Backend {
     fn lower(self, component: Component) -> std::result::Result<Self::Output, Self::Failure>;
 }
 pub fn compile(src: &str, dir: &Path) -> Result<Component> {
+    compile_with_resolver(src, dir, &Resolver::standalone(dir))
+}
+pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Result<Component> {
     let file = ruvue_parser::parse(src).map_err(|e| Error::new(e.offset, e.message))?;
     let offset = |s: &str| s.as_ptr() as usize - src.as_ptr() as usize;
-    let (setup, declarations, setup_byte) = if let Some(script) = file.script {
+    let (mut setup, declarations, setup_byte) = if let Some(script) = file.script {
         if !matches!(
             script.attributes,
             "setup"
@@ -582,7 +599,7 @@ pub fn compile(src: &str, dir: &Path) -> Result<Component> {
             ));
         }
         let at = offset(script.body);
-        let (setup, decl) = Setup::parse(script.body, at, dir)?;
+        let (setup, decl) = Setup::parse(script.body, at, dir, resolver)?;
         (setup, decl, at)
     } else {
         Default::default()
@@ -593,14 +610,14 @@ pub fn compile(src: &str, dir: &Path) -> Result<Component> {
             "Template attributes are unsupported",
         ));
     }
-    let styles = if let Some(s) = file.style {
-        if s.attributes != "scoped" {
-            return Err(Error::new(offset(s.body), "Use <style scoped>"));
-        }
-        css::parse(s.body, offset(s.body))?
-    } else {
-        vec![]
-    };
+    let mut styles = sheets::load(
+        src,
+        dir,
+        &file.styles,
+        &setup.style_imports,
+        resolver,
+        &mut setup.files,
+    )?;
     let base = offset(file.template.body);
     let expanded = normalize::expand(file.template.body);
     let xml = expanded.xml.as_str();
@@ -645,6 +662,7 @@ pub fn compile(src: &str, dir: &Path) -> Result<Component> {
         }
     }
     remap(&mut root, base, &expanded);
+    sheets::inline(&mut root, &mut styles)?;
     let mut interface = setup.interface.clone();
     interface.slot = root.descendants().iter().any(|n| n.tag == "slot");
     let handlers = setup

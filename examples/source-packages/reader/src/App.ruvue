@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { Greeting as Message } from "kit"
+import { Greeting as Message, twice, label } from "kit"
+import { initial } from "kit/options"
+import { decimal } from "./format.rs"
+
+const result = ref<string>(label(decimal(twice(initial()))))
 </script>
 
 <template>
@@ -7,10 +11,12 @@ import { Greeting as Message } from "kit"
     <div class="stack">
       <Message />
       <text>Reader application</text>
+      <text>{{ result }}</text>
     </div>
   </window>
 </template>
 
 <style scoped>
-.stack { display: flex; flex-direction: column; padding: 16px; }
+@import "kit/theme.css";
+.stack { display: flex; flex-direction: column; }
 </style>

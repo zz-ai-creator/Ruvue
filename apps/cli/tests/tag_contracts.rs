@@ -334,3 +334,100 @@ function send() { sent.value++ }
     }
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+#[ignore = "runs a shared development host and a standalone application"]
+fn css_file_edits_reuse_the_host_and_restore_local_styles() {
+    let dir = std::env::temp_dir().join(format!("ruvue-cascade-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("App.ruvue"),
+        r#"<script setup>
+const className=ref('small')
+const layout=ref('width: 108px')
+function toggle(){className.value='large';layout.value=''}
+</script>
+<template><window width="300px" height="180px">
+<button :class="[className]" :style="layout" @click="toggle">Resize</button>
+</window></template>
+<style scoped src="./main.css"></style>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("main.css"),
+        "@import './leaf.css'; .small { width: 92px; }",
+    )
+    .unwrap();
+    let mut exe = None;
+    for (width, host) in [(144, "required"), (164, "required"), (164, "off")] {
+        fs::write(
+            dir.join("leaf.css"),
+            format!(".large {{ width: {width}px; }}"),
+        )
+        .unwrap();
+        let steps = serde_json::json!([
+          {"assertBounds":{"label":"Resize","width":108,"tolerance":0}},
+          {"click":"Resize"},
+          {"assertBounds":{"label":"Resize","width":width,"tolerance":0}}
+        ]);
+        fs::write(dir.join("test.json"), steps.to_string()).unwrap();
+        let report = invoke(
+            &dir,
+            &["test", "App.ruvue", "--scenario", "test.json"],
+            host,
+            true,
+        );
+        if host == "required" {
+            let path = report["executable"].as_str().unwrap().to_string();
+            if let Some(previous) = exe.replace(path.clone()) {
+                assert_eq!(previous, path);
+            }
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+#[ignore = "checks root fallthrough in compiled and shared hosts"]
+fn caller_inline_priority_over_live_component_defaults() {
+    let dir = std::env::temp_dir().join(format!("ruvue-bound-root-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("Item.ruvue"),
+        r#"<script setup>
+const width=ref('80px')
+</script>
+<template><button :style="{width}">Change</button></template>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("App.ruvue"),
+        r#"<script setup>
+import Item from './Item.ruvue'
+const big=ref(false)
+function flip(){big.value=!big.value}
+</script>
+<template><window width="320px" height="200px">
+<Item @click="flip" :style="{width:big ? '160px' : null}" />
+</window></template>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("test.json"),
+        r#"[
+        {"assertBounds":{"label":"Change","width":80}},
+        {"click":"Change"},{"assertBounds":{"label":"Change","width":160}},
+        {"click":"Change"},{"assertBounds":{"label":"Change","width":80}}
+    ]"#,
+    )
+    .unwrap();
+    for host in ["required", "off"] {
+        invoke(
+            &dir,
+            &["test", "App.ruvue", "--scenario", "test.json"],
+            host,
+            true,
+        );
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

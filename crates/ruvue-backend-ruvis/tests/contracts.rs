@@ -414,6 +414,38 @@ fn live_bindings_report_invalid_lifetimes() {
 }
 
 #[test]
+fn layout_observers_require_an_eligible_node_and_script_handler() {
+    let project = Project::new("layout-event");
+    let path = project.0.join("App.ruvue");
+    let app = r#"<script setup>
+function measured(box) {}
+</script><template><window><div @layout="measured"/></window></template>"#;
+    project.write("App.ruvue", app);
+    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    assert!(
+        program
+            .script
+            .as_ref()
+            .unwrap()
+            .contains("globalThis.__rvLayout")
+    );
+    let ir = program
+        .development_ir("quickjs", "software", "test")
+        .unwrap();
+    assert_eq!(ir["nodes"][1]["bindings"]["layout_event"][0], "measured");
+    for bad in [
+        app.replace("<div ", "<button "),
+        app.replace("@layout=\"measured\"", "@layout=\"measured()\""),
+        app.replace("function measured(box) {}", "const other = ref(0)"),
+        app[app.find("<template>").unwrap()..].to_owned(),
+    ] {
+        project.write("App.ruvue", &bad);
+        let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
+        assert!(error.message.contains("@layout"), "{error}");
+    }
+}
+
+#[test]
 fn layout_emits_live_component_links() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/Layout.ruvue");
     let src = ruvue_backend_ruvis::compile_live(&path, &["dark", "compact"]).unwrap();
@@ -531,7 +563,7 @@ fn style_profile_expands_shorthands_and_validates_states() {
         "line-height: 0",
         "color-scheme: sepia",
         "flex: 1 -2 auto",
-        "--a: var(--b); --b: var(--a); color: var(--a, #fff)",
+        "--a: var(--b); --b: var(--a); color: var(--a)",
     ] {
         project.write("App.ruvue", &view(decl));
         let err = ruvue_backend_ruvis::compile_program(&path)
@@ -539,6 +571,11 @@ fn style_profile_expands_shorthands_and_validates_states() {
             .expect(decl);
         assert_eq!(err.line, 3, "{decl}");
     }
+    project.write(
+        "App.ruvue",
+        &view("--a: var(--b); --b: var(--a); color: var(--a, #fff)"),
+    );
+    ruvue_backend_ruvis::compile_program(&path).unwrap();
     project.write(
         "App.ruvue",
         &view("background: #fff").replace("</style>", ".x:hover { color: broken; }</style>"),
@@ -1436,5 +1473,210 @@ fn invalid_phrasing_fails_before_layout() {
             .err()
             .unwrap();
         assert!(diagnostic.message.contains(why), "{diagnostic}");
+    }
+}
+
+#[test]
+fn css_dependencies_expand_in_place_and_keep_diagnostic_origins() {
+    let p = Project::new("cascade");
+    p.write("leaf.css", ".item { width: 42px }");
+    p.write("left.css", r#"@import "leaf.css"; .item { width: 12px }"#);
+    p.write("nested/right.css", r#"@import "../leaf.css";"#);
+    let src = r#"<template><window><div class="item"/></window></template>
+<style src="left.css"></style>
+<style scoped>@import "./nested/right.css";</style>"#;
+    p.write("App.ruvue", src);
+    let c = ruvue_compiler::compile(src, &p.0).unwrap();
+    assert_eq!(
+        c.styles
+            .iter()
+            .map(|s| s.values[0].source.as_str())
+            .collect::<Vec<_>>(),
+        ["42px", "12px", "42px"]
+    );
+    assert_eq!(
+        c.styles.iter().map(|s| s.scope).collect::<Vec<_>>(),
+        [None, None, Some(0)]
+    );
+    assert_eq!(c.setup.files.len(), 3);
+    p.write("leaf.css", "\n.item {\n bad-key: 7px;\n}");
+    let err = ruvue_backend_ruvis::compile_program(&p.0.join("App.ruvue"))
+        .err()
+        .unwrap();
+    assert_eq!(err.line, 3);
+    assert!(format!("{err:?}").contains("leaf.css"));
+    p.write("leaf.css", r#"@import "left.css";"#);
+    let err = ruvue_compiler::compile(src, &p.0).err().unwrap().message;
+    assert!(err.contains("cycle") && err.contains("left.css") && err.contains("leaf.css"));
+}
+
+#[test]
+fn stylesheet_boundaries_fail_closed() {
+    let p = Project::new("imports");
+    p.write("outside.css", ".x{height:1px}");
+    p.write("nested/Cargo.toml", "[package]");
+    for style in [
+        r#"<style src="../outside.css"></style>"#,
+        r#"<style src="a.css">.x{}</style>"#,
+        r#"<style>@import "https://example.org/a.css";</style>"#,
+        r#"<style>.x{} @import "a.css";</style>"#,
+        r#"<style>@import "a.css" screen;</style>"#,
+        "<style>.x{height:2px !important}</style>",
+        "<style>@layer base{.x{}}</style>",
+    ] {
+        let s = format!("<template><window/></template>{style}");
+        assert!(
+            ruvue_compiler::compile(&s, &p.0.join("nested")).is_err(),
+            "{style}"
+        );
+    }
+}
+
+#[test]
+fn resolver_applies_the_same_boundaries_to_every_file_kind() {
+    use ruvue_compiler::{PackagePaths, Resolver, ResourceKind};
+    let p = Project::new("resource-paths");
+    for sub in ["src", "assets", "shared"] {
+        fs::create_dir_all(p.0.join(sub)).unwrap();
+    }
+    let root = p.0.canonicalize().unwrap();
+    let mut scope = PackagePaths::new(root.clone());
+    scope.aliases.insert("ui".into(), root.join("shared"));
+    let resolver = Resolver::packages(BTreeMap::from([("local".into(), scope)]));
+    for (kind, ext) in [
+        (ResourceKind::Component, "vue"),
+        (ResourceKind::Component, "ruvue"),
+        (ResourceKind::Script, "ts"),
+        (ResourceKind::Script, "js"),
+        (ResourceKind::Style, "css"),
+        (ResourceKind::Image, "svg"),
+    ] {
+        for (prefix, dir) in [("@", "src"), ("@assets", "assets"), ("ui", "shared")] {
+            let name = format!("file.{ext}");
+            let file = root.join(dir).join(&name);
+            fs::write(&file, "").unwrap();
+            for path in [format!("{prefix}/{name}"), format!("./{dir}/{name}")] {
+                assert_eq!(resolver.resolve(&root, kind, &path).unwrap(), file);
+            }
+            assert_eq!(
+                resolver
+                    .resolve(&root.join("nested"), kind, &format!("../{dir}/{name}"))
+                    .unwrap(),
+                file
+            );
+            for path in [
+                format!("{prefix}/../{dir}/{name}"),
+                format!("{prefix}//{name}"),
+                format!("file://{name}"),
+                format!("unknown/{name}"),
+                format!("./{dir}/{name}.txt"),
+            ] {
+                assert!(resolver.resolve(&root, kind, &path).is_err(), "{path}");
+            }
+        }
+    }
+    let nested = Resolver::standalone(&root.join("nested"));
+    let mut isolated = PackagePaths::new(root.join("nested"));
+    isolated.aliases.insert("outside".into(), root.join("src"));
+    let isolated = Resolver::packages(BTreeMap::from([("test".into(), isolated)]));
+    assert!(
+        isolated
+            .resolve(
+                &root.join("nested"),
+                ResourceKind::Script,
+                "outside/file.ts"
+            )
+            .is_err()
+    );
+    assert!(
+        nested
+            .resolve(&root.join("nested"), ResourceKind::Style, "../src/file.css")
+            .is_err()
+    );
+    let link = root.join("nested/link.js");
+    #[cfg(windows)]
+    let created = std::os::windows::fs::symlink_file(root.join("src/file.js"), &link);
+    #[cfg(unix)]
+    let created = std::os::unix::fs::symlink(root.join("src/file.js"), &link);
+    #[cfg(any(windows, unix))]
+    if created.is_ok() {
+        assert!(
+            nested
+                .resolve(&root.join("nested"), ResourceKind::Script, "./link.js")
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn keyed_event_alias_is_local_to_its_subtree() {
+    let project = Project::new("loop-scope");
+    let path = project.0.join("App.ruvue");
+    let src = r#"<script setup>
+const scenes = ref([{ id: 4, label: 'Lake' }])
+const result = ref(0)
+</script>
+<template><window>
+<div v-for="scene in scenes" :key="scene.id" @click="result = scene.id" :aria-label="scene.label"/>
+</window></template>"#;
+    project.write("App.ruvue", src);
+    ruvue_backend_ruvis::compile_live(&path, &[]).unwrap();
+    let outside = r#"<div aria-label="Other" @click="result = scene.id"/>"#;
+    project.write(
+        "App.ruvue",
+        &src.replace("</window>", &format!("{outside}</window>")),
+    );
+    let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
+    assert!(
+        error.message.contains("Unknown template identifier scene"),
+        "{error}"
+    );
+}
+
+#[test]
+fn surface_contract_and_deferred_host() {
+    use ruvue_backend_ruvis::{compile_development, compile_program};
+    let dir = Project::new("surface");
+    let file = dir.0.join("App.ruvue");
+    let app = include_str!("../../../examples/surface/App.ruvue");
+    dir.write(
+        "preview.rs",
+        include_str!("../../../examples/surface/preview.rs"),
+    );
+    dir.write("App.ruvue", app);
+    let host = compile_program(&file).unwrap();
+    assert!(host.rust.contains("set_surface_intrinsic"));
+    assert!(host.rust.contains("ImageFit::Contain"));
+    assert!(
+        compile_development(&file, false, None)
+            .unwrap()
+            .native_source()
+            .contains("WindowPresentation")
+    );
+    // Only the native binding knows whether the source needs a child window.
+    for (selector, declaration, property) in [
+        (".stage", "opacity: 0.5", "opacity"),
+        (".stage", "border-radius: 50%", "border-radius"),
+        (".stage", "transform: scale(2)", "transform"),
+        (".page", "border-radius: 8px", "border-radius"),
+        (".page", "opacity: 0.5", "opacity"),
+        (".page", "transform: translateX(1px)", "transform"),
+    ] {
+        let style = format!("{selector} {{ {declaration}; }}</style>");
+        dir.write("App.ruvue", &app.replace("</style>", &style));
+        let generated = compile_program(&file).unwrap().rust;
+        assert!(generated.contains("validate_window_surface"));
+        assert!(generated.contains(&format!("=> Some({property:?})")));
+    }
+    for (old, new, reason) in [
+        (":source=", "source=", "surface source"),
+        (":height=", "data-other=", "intrinsic"),
+        ("preview\"", "create_preview()\"", "SurfaceSource"),
+    ] {
+        dir.write("App.ruvue", &app.replace(old, new));
+        let err = compile_program(&file)
+            .err()
+            .expect("invalid surface accepted");
+        assert!(err.message.contains(reason), "{err}");
     }
 }

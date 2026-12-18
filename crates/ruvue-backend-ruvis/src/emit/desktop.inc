@@ -43,10 +43,12 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     if view.live.needs_refresh(scene, &view.bridge.model) {
         view.sync(scene);
     }
+    if let Err(e) = view.live.present_bitmaps(scene) { view.fail(e); return; }
     match view.live.images.pump(scene,false) {
         Ok(events)=>if let Err(e)=view.bridge.image_events(events){view.fail(e);},
         Err(e)=>view.fail(e),
     }
+    if let Err(e)=view.bridge.native_message(None){view.fail(e);return}
     let schedule = view.bridge.timers.clone();
     view.clocks.retain(|i, clock| {
         if schedule.contains_key(i) {
@@ -185,8 +187,23 @@ fn run_desktop_with(
     let presented_frame = move |s: &Scene, stats: &ui::Stats, w: &desktop::Wake| {
         #[cfg(feature = "gles")]
         require_hardware(stats);
-        if wake.get().is_none() && wake.set(w.clone()).is_ok() && presented.borrow().live.images.pending(){w.update(Vec::new);}
-        let view = presented.borrow();
+        if wake.get().is_none() && wake.set(w.clone()).is_ok(){
+            let mut host=presented.borrow_mut();
+            host.bridge.native.attach(w.clone());
+            match host.bridge.native_message(None){
+                Err(e)=>host.fail(e),
+                Ok(pending)=>if pending||host.live.images.pending()||host.live.has_bitmaps(){w.update(Vec::new);}
+            }
+        }
+        let mut view = presented.borrow_mut();
+        if view.failure.is_none() && view.bridge.mounted {
+            let WindowState { bridge, live, .. } = &mut *view;
+            match bridge.layout_events(live, s) {
+                Ok(true) => { w.update(Vec::new); }
+                Ok(false) => {}
+                Err(e) => view.fail(e),
+            }
+        }
         if view.failure.is_some() {
             w.close();
         } else if view.bridge.mounted {

@@ -1,0 +1,8 @@
+<script setup lang="ts">
+const props = defineProps<{ title: string }>()
+const emit = defineEmits<{ picked: [string] }>()
+function pick() { emit('picked', ' selected') }
+</script>
+<template>
+  <div :aria-label="title" @click="pick"><text>{{ title }}</text></div>
+</template>

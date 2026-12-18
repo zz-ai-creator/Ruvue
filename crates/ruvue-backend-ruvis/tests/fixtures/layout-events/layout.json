@@ -1,0 +1,17 @@
+[
+  {"assertVisible":"1 8/8/80/24"},
+  {"assertVisible":"Child 120"},
+  {"advanceMs":100},
+  {"assertVisible":"1 8/8/80/24"},
+  {"click":"Grow"},
+  {"assertVisible":"2 8/8/160/24"},
+  {"click":"Show"},
+  {"assertVisible":"3 hidden"},
+  {"click":"Show"},
+  {"assertVisible":"4 8/8/160/24"},
+  {"click":"Mount"},
+  {"click":"Grow"},
+  {"assertVisible":"4 8/8/160/24"},
+  {"click":"Mount"},
+  {"assertVisible":"5 8/8/80/24"}
+]

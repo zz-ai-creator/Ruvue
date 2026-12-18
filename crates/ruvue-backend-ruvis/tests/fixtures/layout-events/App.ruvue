@@ -1,0 +1,32 @@
+<script setup>
+import Child from './Child.ruvue'
+const wide = ref(false)
+const shown = ref(true)
+const mounted = ref(true)
+const status = ref('Waiting')
+let notifications = 0
+function measured(box) {
+    notifications++
+    status.value = notifications + ' ' + (box ? [box.x, box.y, box.width, box.height].join('/') : 'hidden')
+}
+function grow() { wide.value = !wide.value }
+function show() { shown.value = !shown.value }
+function mount() { mounted.value = !mounted.value }
+</script>
+<template>
+    <window width="360px" height="320px">
+        <div class="stack">
+            <div v-if="mounted" v-show="shown" class="sample" :class="{ wide: wide }" @layout="measured"/>
+            <text>{{ status }}</text>
+            <button @click="grow">Grow</button>
+            <button @click="show">Show</button>
+            <button @click="mount">Mount</button>
+            <Child/>
+        </div>
+    </window>
+</template>
+<style scoped>
+.stack { display: flex; flex-direction: column; width: 340px; padding: 8px; }
+.sample { width: 80px; height: 24px; }
+.wide { width: 160px; }
+</style>

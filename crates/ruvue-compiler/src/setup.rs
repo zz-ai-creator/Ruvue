@@ -1,5 +1,7 @@
 use super::*;
 mod macros;
+mod modules;
+pub use modules::{script_api, script_dependencies, validate_symbol};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_ast_visit::Visit;
@@ -14,6 +16,7 @@ pub struct ComponentImport {
 }
 #[derive(Default, Clone)]
 pub struct Setup {
+    pub(crate) constants: BTreeSet<String>,
     pub(crate) ids: BTreeSet<String>,
     pub template_refs: BTreeMap<String, String>,
     pub timers: BTreeSet<String>,
@@ -23,6 +26,7 @@ pub struct Setup {
     pub code: String,
     pub functions: BTreeMap<String, Vec<String>>,
     pub files: Vec<std::path::PathBuf>,
+    pub native: crate::native::Imports,
     pub derived: BTreeSet<String>,
     /// Conservative dependencies for pure scalar expressions over readonly props.
     pub prop_dependencies: BTreeMap<String, BTreeSet<String>>,
@@ -32,7 +36,7 @@ pub struct Setup {
     pub models: BTreeMap<String, String>,
     pub exposed: BTreeMap<String, String>,
     pub emitter: Option<String>,
-    pub external: bool,
+    pub(crate) style_imports: Vec<(String, usize)>,
 }
 #[derive(Default)]
 struct Types(Vec<Span>);
@@ -119,7 +123,12 @@ fn prop_dependencies(script: &Setup, arg: &Argument<'_>) -> Option<BTreeSet<Stri
 }
 
 impl Setup {
-    pub(crate) fn parse(body: &str, base: usize, dir: &Path) -> Result<(Self, String)> {
+    pub(crate) fn parse(
+        body: &str,
+        base: usize,
+        dir: &Path,
+        resolver: &Resolver,
+    ) -> Result<(Self, String)> {
         let storage = Allocator::default();
         let parsed = oxc_parser::Parser::new(&storage, body, SourceType::ts()).parse();
         if let Some(e) = parsed.diagnostics.first() {
@@ -130,6 +139,7 @@ impl Setup {
             ));
         }
         let mut script = Self::default();
+        let mut modules = modules::Modules::default();
         let mut js = body.as_bytes().to_vec();
         let mut types = Types::default();
         types.visit_program(&parsed.program);
@@ -173,23 +183,33 @@ impl Setup {
                                 return Err(invalid());
                             }
                         }
-                    } else if import.specifiers.is_none() {
-                        let file = import
-                            .source
-                            .value
-                            .as_str()
-                            .ok_or_else(|| Error::new(at, "Invalid JS import"))?;
-                        if !file.starts_with("./") || !file.ends_with(".js") || script.external {
-                            return Err(Error::new(
-                                at,
-                                "Expected one relative side-effect .js import",
-                            ));
+                    } else if import
+                        .source
+                        .value
+                        .as_str()
+                        .is_some_and(|s| s.ends_with(".css"))
+                    {
+                        if import.specifiers.is_some() {
+                            return Err(Error::new(at, "CSS imports have no script bindings"));
                         }
-                        let path = dir.join(file);
-                        script.external = true;
-                        script.files.push(path.clone());
-                        script.code = std::fs::read_to_string(&path)
-                            .map_err(|e| Error::new(at, format!("{}: {e}", path.display())))?;
+                        script
+                            .style_imports
+                            .push((import.source.value.as_str().unwrap().to_owned(), at));
+                    } else if import.source.value.as_str().is_some_and(|s| {
+                        s == "ruvue/bridge"
+                            || s.ends_with(".js")
+                            || s.ends_with(".ts")
+                            || s.ends_with(".rs")
+                    }) {
+                        let binding = modules
+                            .bind(import, body, dir, resolver, true)
+                            .map_err(|e| Error::new(at, e))?;
+                        script.code.push_str(&binding);
+                    } else if import.specifiers.is_none() {
+                        return Err(Error::new(
+                            at,
+                            "Expected a .ts, .js or .css side-effect import",
+                        ));
                     } else {
                         let alias = match import.specifiers.as_ref().map(|v| v.as_slice()) {
                             Some([ImportDeclarationSpecifier::ImportDefaultSpecifier(spec)])
@@ -218,6 +238,17 @@ impl Setup {
                                 };
                                 if s.import_kind.is_type() {
                                     return Err(Error::new(at, "Expected a component, not a type"));
+                                }
+                                let key = s.imported.span().source_text(body);
+                                if let Some((file, symbol)) = resolver
+                                    .symbol(dir, &source, key)
+                                    .map_err(|e| Error::new(at, e))?
+                                {
+                                    let code = modules
+                                        .named(file, &symbol, s.local.name.as_str(), resolver)
+                                        .map_err(|e| Error::new(at, e))?;
+                                    script.code.push_str(&code);
+                                    continue;
                                 }
                                 script.component_imports.push(ComponentImport {
                                     alias: Some(s.local.name.to_string()),
@@ -270,6 +301,9 @@ impl Setup {
                         };
                         let key = id.name.as_str();
                         let Some(expr) = &d.init else { continue };
+                        if decl.kind == VariableDeclarationKind::Const {
+                            script.constants.insert(key.into());
+                        }
                         match expr {
                             Expression::ArrowFunctionExpression(f) => {
                                 script.functions.insert(key.into(), params(&f.params, body));
@@ -479,10 +513,10 @@ impl Setup {
         for (span, replacement) in replacements.into_iter().rev() {
             code.replace_range(span.start as usize..span.end as usize, &replacement);
         }
-        if script.external {
-            code.push_str("\n;\n");
-            code.push_str(&std::mem::take(&mut script.code));
-        }
+        script.files.extend(modules.files());
+        script.native = modules.native;
+        script.code.insert_str(0, &modules.prelude);
+        code.push_str(&modules.effects);
         if !code.trim().is_empty() {
             script.code.push('\n');
             script.code.push_str(&code);
@@ -492,7 +526,9 @@ impl Setup {
 }
 
 /// Parse declarative component re-exports without executing package code.
-pub fn component_exports(source: &str) -> std::result::Result<BTreeMap<String, String>, String> {
+pub fn public_exports(
+    source: &str,
+) -> std::result::Result<BTreeMap<String, (String, String)>, String> {
     let storage = Allocator::default();
     let parsed = oxc_parser::Parser::new(&storage, source, SourceType::ts()).parse();
     if let Some(error) = parsed.diagnostics.first() {
@@ -501,7 +537,7 @@ pub fn component_exports(source: &str) -> std::result::Result<BTreeMap<String, S
     let mut map = BTreeMap::new();
     for statement in &parsed.program.body {
         let Statement::ExportFromDeclaration(export) = statement else {
-            return Err("Only component re-exports are allowed".into());
+            return Err("Only explicit re-exports are allowed".into());
         };
         let path = export
             .source
@@ -516,13 +552,20 @@ pub fn component_exports(source: &str) -> std::result::Result<BTreeMap<String, S
         }
         for spec in &export.specifiers {
             let name = spec.exported.span().source_text(source);
-            if spec.local.span().source_text(source) != "default"
+            let local = spec.local.span().source_text(source);
+            let component = path.ends_with(".vue") || path.ends_with(".ruvue");
+            if (component
+                && (local != "default" || !name.starts_with(|c: char| c.is_ascii_uppercase())))
                 || spec.export_kind.is_type()
-                || !name.starts_with(|c: char| c.is_ascii_uppercase())
-                || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                || map.insert(name.into(), path.into()).is_some()
+                || ![name, local].iter().all(|n| {
+                    n.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                        && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                })
+                || map
+                    .insert(name.into(), (path.into(), local.into()))
+                    .is_some()
             {
-                return Err(format!("Invalid or duplicate component export {name}"));
+                return Err(format!("Invalid or duplicate export {name}"));
             }
         }
     }

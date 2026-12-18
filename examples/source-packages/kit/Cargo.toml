@@ -13,5 +13,8 @@ base = { package = "sample-base", path = "../base" }
 
 [package.metadata.ruvue]
 entry = "src/App.ruvue"
-exports = "src/index.ts"
+modules = { options = "src/options.ts" }
 scenario = "smoke.json"
+
+[package.metadata.ruvue.styles]
+"theme.css" = "src/theme.css"

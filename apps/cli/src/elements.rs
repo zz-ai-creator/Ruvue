@@ -3,8 +3,8 @@ use serde_json::{Value, json};
 
 pub(crate) const TAGS: &[&str] = &[
     "window", "switch", "div", "button", "text", "input", "textarea", "label", "dialog", "svg",
-    "img", "span", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "a", "form", "select",
-    "option", "progress",
+    "surface", "img", "span", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "a", "form",
+    "select", "option", "progress",
 ];
 
 pub(crate) fn contracts() -> Value {
@@ -27,7 +27,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "div" => (
-            "@click @keydown @keyup disabled :disabled aria-label accessible-label role aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
+            "@layout @click @keydown @keyup disabled :disabled aria-label accessible-label role aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
             true,
             true,
             json!({
@@ -203,6 +203,13 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                 "limitations":["Provide exactly one static path with d and fill=currentColor."]
             }),
         ),
+        "surface" => (
+            ":source width height :width :height @layout",
+            false,
+            false,
+            json!({"defaults":{"objectFit":"fill","objectPosition":"50% 50%"},"requiredAttributes":[":source"],
+            "limitations":["Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. No Canvas JS context or GPU texture import."]}),
+        ),
         "img" => (
             "src :src alt :alt width height @load @error",
             false,
@@ -218,7 +225,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     data["name"] = tag.into();
     data["backend"] = "ruvis".into();
     data["semantics"] = match tag {
-        "window" | "switch" | "text" => "native",
+        "window" | "switch" | "text" | "surface" => "native",
         "svg" => "svg-subset",
         _ => "html-subset",
     }
@@ -232,7 +239,9 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                     .into_iter()
                     .flatten()
             )
-            .chain(["id", "class", ":class", ":style", "lang", "dir", "v-show"])
+            .chain([
+                "id", "class", "style", ":class", ":style", "lang", "dir", "v-show"
+            ])
             .collect::<Vec<_>>()
     );
     if matches!(tag, "span" | "br" | "option") {

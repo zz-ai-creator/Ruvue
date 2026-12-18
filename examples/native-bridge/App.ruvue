@@ -1,0 +1,33 @@
+<script setup lang="ts">
+import { on } from "ruvue/bridge"
+import { counter, increment, rename } from "./adapter.rs"
+
+const count = ref(0)
+const message = ref("Ready")
+const item = counter()
+on("count", value => { count.value = value })
+
+async function next() {
+    try {
+        const value = await increment(item)
+        rename("Count " + value)
+        message.value = "Title queued"
+    } catch (error) {
+        message.value = error.message
+    }
+}
+</script>
+
+<template>
+    <window title="Counter" width="440px" height="200px">
+        <div class="stack">
+            <button @click="next">Increment</button>
+            <text>{{ count }}</text>
+            <text>{{ message }}</text>
+        </div>
+    </window>
+</template>
+
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+</style>

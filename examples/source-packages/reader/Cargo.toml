@@ -8,6 +8,7 @@ publish = false
 ruvue-build = { path = "../../../crates/ruvue-build" }
 
 [dependencies]
+itoa = "1"
 ruvue = { path = "../../../crates/ruvue" }
 kit = { package = "sample-kit", path = "../kit" }
 

@@ -2,9 +2,8 @@
 mod emit;
 mod style;
 pub use emit::{
-    ImageResolver, ImageScope, ImportResolver, Program, StaticNode, StaticProperty, StaticUi,
-    compile_development, compile_live, compile_program, compile_project, compile_resolved,
-    compile_static, compile_test_program, compile_with_switches,
+    Program, StaticNode, StaticProperty, StaticUi, compile_development, compile_live,
+    compile_program, compile_project, compile_static, compile_test_program, compile_with_switches,
 };
 mod validate;
 use ruvue_compiler::{Access, Backend, Component, Contract, ValueType};
@@ -177,8 +176,12 @@ impl Loader<'_> {
         let src =
             fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
         let dir = path.parent().unwrap_or(Path::new("."));
-        let component = ruvue_compiler::compile(&src, dir)
-            .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
+        let component = ruvue_compiler::compile_with_resolver(
+            &src,
+            dir,
+            &ruvue_compiler::Resolver::standalone(self.graph.entry.parent().unwrap()),
+        )
+        .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
         self.stack.push(path.into());
         let module = Target {
             path,
@@ -215,24 +218,14 @@ impl Backend for Target<'_, '_> {
             {
                 return Err(bad(format!("Duplicate or reserved component name {alias}")));
             }
-            if !(source.starts_with("./") || source.starts_with("../"))
-                || source.contains('\\')
-                || !matches!(
-                    Path::new(source).extension().and_then(|v| v.to_str()),
-                    Some("ruvue" | "vue")
-                )
-            {
-                return Err(bad(format!(
-                    "Unsupported import {source}. Use a relative .ruvue or .vue component"
-                )));
-            }
-            let next = self
-                .path
-                .parent()
-                .unwrap()
-                .join(source)
-                .canonicalize()
-                .map_err(|e| bad(format!("Cannot resolve {source}: {e}")))?;
+            let next =
+                ruvue_compiler::Resolver::standalone(self.loader.graph.entry.parent().unwrap())
+                    .resolve(
+                        self.path.parent().unwrap(),
+                        ruvue_compiler::ResourceKind::Component,
+                        source,
+                    )
+                    .map_err(bad)?;
             if self.loader.stack.contains(&next) {
                 return Err(bad(format!("Component import cycle through {source}")));
             }

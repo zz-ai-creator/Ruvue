@@ -97,5 +97,8 @@ impl Scalar for f32 {
     }
 }
 
+mod native;
+pub mod surface;
+pub use native::{Handle, NativeContext, NativeHub, NativePort, block_on};
 mod session;
 pub use session::{Kind, Mode, Patch, Session};

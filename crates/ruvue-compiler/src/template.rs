@@ -16,6 +16,43 @@ fn parse<'a>(arena: &'a Allocator, src: &'a str, at: usize) -> Result<Expression
         .map_err(|_| Error::new(at, "Expected one JavaScript expression"))
 }
 
+fn surface_value(expr: &Expression<'_>, setup: &Setup, at: usize) -> Result<String> {
+    match expr {
+        Expression::Identifier(id)
+            if setup.constants.contains(id.name.as_str())
+                && !setup.interface.properties.contains_key(id.name.as_str()) =>
+        {
+            Ok(id.name.to_string())
+        }
+        Expression::NullLiteral(_) => Ok("null".into()),
+        Expression::ConditionalExpression(c) => {
+            if let Expression::Identifier(flag) = &c.test
+                && setup
+                    .interface
+                    .properties
+                    .get(flag.name.as_str())
+                    .is_some_and(|p| p.ty == ValueType::Bool && p.access != Access::Input)
+            {
+                let yes = surface_value(&c.consequent, setup, at)?;
+                let no = surface_value(&c.alternate, setup, at)?;
+                Ok(format!("({}.value ? {yes} : {no})", flag.name))
+            } else {
+                Err(Error::new(at, "Select surfaces with a boolean ref"))
+            }
+        }
+        _ => Err(Error::new(
+            at,
+            "Bind a named SurfaceSource created once in setup",
+        )),
+    }
+}
+
+struct RowScope {
+    item: String,
+    source: String,
+    key: String,
+}
+
 struct Rewrite<'s> {
     setup: &'s Setup,
     src: &'s str,
@@ -23,10 +60,16 @@ struct Rewrite<'s> {
     edits: Vec<(usize, usize, String)>,
     error: Option<Error>,
     event: bool,
+    row: Option<&'s RowScope>,
+    uses_row: bool,
 }
 impl<'a> Visit<'a> for Rewrite<'_> {
     fn visit_identifier_reference(&mut self, node: &IdentifierReference<'a>) {
         let key = node.name.as_str();
+        if self.row.is_some_and(|row| row.item == key) {
+            self.uses_row = true;
+            return;
+        }
         let start = node.span.start as usize;
         let end = node.span.end as usize;
         let value = if let Some(p) = self.setup.interface.properties.get(key) {
@@ -91,6 +134,7 @@ struct Pass<'s> {
     setup: &'s mut Setup,
     lookup: &'s mut dyn FnMut(&str, &str) -> Option<ValueType>,
     serial: usize,
+    styles: &'s mut Vec<StyleRule>,
 }
 impl Pass<'_> {
     // A slot exists per call site. Preserve simple presence tests for
@@ -107,6 +151,15 @@ impl Pass<'_> {
         self.expression(src, at, Some(ValueType::Bool))
     }
     fn expression(&mut self, src: &str, at: usize, kind: Option<ValueType>) -> Result<String> {
+        self.scoped_expression(src, at, kind, None)
+    }
+    fn scoped_expression(
+        &mut self,
+        src: &str,
+        at: usize,
+        kind: Option<ValueType>,
+        row: Option<&RowScope>,
+    ) -> Result<String> {
         let src = src.trim();
         if ident(src) && !matches!(src, "true" | "false" | "null" | "undefined") {
             return Ok(src.into());
@@ -130,17 +183,24 @@ impl Pass<'_> {
             edits: vec![],
             error: None,
             event: kind.is_none(),
+            row,
+            uses_row: false,
         };
         rewrite.visit_expression(&expr);
         if let Some(err) = rewrite.error {
             return Err(err);
         }
+        let row = row.filter(|_| rewrite.uses_row);
         let mut code = src.to_string();
         for (start, end, value) in rewrite.edits.into_iter().rev() {
             code.replace_range(start..end, &value)
         }
         self.serial += 1;
-        let key = format!("__rvExpr{}", self.serial);
+        let key = if row.is_some() {
+            format!("__rvRowExpr{}", self.serial)
+        } else {
+            format!("__rvExpr{}", self.serial)
+        };
         if self.setup.interface.properties.contains_key(&key)
             || self.setup.functions.contains_key(&key)
         {
@@ -169,11 +229,31 @@ impl Pass<'_> {
             )
             .unwrap();
         } else {
-            writeln!(
-                self.setup.code,
-                "\n;function {key}($event){{return ({code});}}"
-            )
-            .unwrap();
+            if let Some(RowScope {
+                item,
+                source,
+                key: field,
+            }) = row
+            {
+                // Native events carry a string key. Resolve the current object on
+                // the worker so replaced rows retain their original field types.
+                // Declared component events pass their payload separately.
+                let body = format!(
+                    "(__rvKey,$event)=>{{for(const __rvRow of {source}.value){{if(String(__rvRow[{field:?}])===__rvKey)return (({item})=>({code}))(__rvRow);}}}}"
+                );
+                parse(&arena, &body, at)?;
+                writeln!(
+                    self.setup.code,
+                    "\n;function {key}(id){{return {key}.__rvRow(id,id);}}\n{key}.__rvRow={body};"
+                )
+                .unwrap();
+            } else {
+                writeln!(
+                    self.setup.code,
+                    "\n;function {key}($event){{return ({code});}}"
+                )
+                .unwrap();
+            }
             self.setup.functions.insert(key.clone(), vec![]);
         }
         Ok(key)
@@ -181,6 +261,9 @@ impl Pass<'_> {
 }
 
 fn css_key(name: &str) -> String {
+    if name.starts_with("--") {
+        return name.into();
+    }
     let mut result = String::new();
     for c in name.chars() {
         if c.is_ascii_uppercase() {
@@ -194,11 +277,32 @@ fn css_key(name: &str) -> String {
     result
 }
 
+fn literal_options(expr: &Expression<'_>, src: &str, guard: &str) -> Option<Vec<(String, String)>> {
+    match expr {
+        Expression::ParenthesizedExpression(e) => literal_options(&e.expression, src, guard),
+        Expression::NullLiteral(_) => Some(vec![]),
+        Expression::StringLiteral(s) => Some(vec![(s.value.as_str()?.into(), guard.into())]),
+        Expression::NumericLiteral(n) => Some(vec![(n.value.to_string(), guard.into())]),
+        Expression::ConditionalExpression(c) => {
+            let test = c.test.span().source_text(src);
+            let mut result =
+                literal_options(&c.consequent, src, &format!("({guard}) && ({test})"))?;
+            result.extend(literal_options(
+                &c.alternate,
+                src,
+                &format!("({guard}) && !({test})"),
+            )?);
+            Some(result)
+        }
+        _ => None,
+    }
+}
 fn pairs(
     expr: &Expression<'_>,
     src: &str,
     at: usize,
     class: bool,
+    styles: &[StyleRule],
     items: &mut BTreeMap<String, String>,
 ) -> Result<()> {
     let bad = || {
@@ -208,17 +312,22 @@ fn pairs(
         )
     };
     match expr {
-        Expression::ConditionalExpression(choice) if class => {
+        Expression::ConditionalExpression(choice) => {
             let test = choice.test.span().source_text(src);
             for (cond, expr) in [(true, &choice.consequent), (false, &choice.alternate)] {
                 let mut branch = BTreeMap::new();
-                pairs(expr, src, at, true, &mut branch)?;
+                pairs(expr, src, at, class, styles, &mut branch)?;
                 for (key, code) in branch {
                     let guard = if cond {
                         format!("({test})")
                     } else {
                         format!("!({test})")
                     };
+                    if !class {
+                        let previous = items.remove(&key).unwrap_or_else(|| "null".into());
+                        items.insert(key, format!("{guard} ? ({code}) : ({previous})"));
+                        continue;
+                    }
                     let previous = items.remove(&key).unwrap_or_else(|| "false".into());
                     items.insert(key, format!("({previous}) || ({guard} && ({code}))"));
                 }
@@ -226,7 +335,45 @@ fn pairs(
         }
         Expression::ArrayExpression(array) => {
             for e in &array.elements {
-                pairs(e.as_expression().ok_or_else(bad)?, src, at, class, items)?
+                pairs(
+                    e.as_expression().ok_or_else(bad)?,
+                    src,
+                    at,
+                    class,
+                    styles,
+                    items,
+                )?
+            }
+        }
+        Expression::NullLiteral(_) => {}
+        Expression::Identifier(_) | Expression::StaticMemberExpression(_) => {
+            let path = expr.span().source_text(src);
+            if class {
+                let names = styles
+                    .iter()
+                    .filter(|r| !r.default_rule)
+                    .flat_map(|r| r.class.split_whitespace())
+                    .flat_map(|v| v.split(':').next().unwrap().split('.'))
+                    .filter(|s| !s.starts_with(['!', '@']))
+                    .collect::<BTreeSet<_>>();
+                for atom in names {
+                    let previous = items.remove(atom).unwrap_or_else(|| "false".into());
+                    items.insert(atom.into(),format!("({previous}) || String(({path}) ?? '').split(/\\s+/).includes({atom:?})"));
+                }
+            } else {
+                items.insert("$css".into(), path.into());
+            }
+        }
+        Expression::StringLiteral(s) if !class => {
+            let styles = css::parse(
+                &format!(".inline{{{}}}", s.value.as_str().ok_or_else(bad)?),
+                at,
+            )?;
+            if styles.len() != 1 {
+                return Err(bad());
+            }
+            for d in &styles[0].values {
+                items.insert(css_key(&d.name), format!("{:?}", d.source));
             }
         }
         Expression::StringLiteral(s) if class => {
@@ -256,6 +403,16 @@ fn pairs(
                 if !keys.insert(key.clone()) {
                     return Err(Error::new(at, format!("Duplicate binding key {key}")));
                 }
+                if !class
+                    && matches!(
+                        p.value,
+                        Expression::BooleanLiteral(_)
+                            | Expression::ArrayExpression(_)
+                            | Expression::ObjectExpression(_)
+                    )
+                {
+                    return Err(bad());
+                }
                 let code = p.value.span().source_text(src).to_owned();
                 if class && let Some(prev) = items.get(&key) {
                     items.insert(key, format!("({prev}) || ({code})"));
@@ -270,7 +427,22 @@ fn pairs(
 }
 
 impl Pass<'_> {
-    fn visit(&mut self, n: &mut UiNode) -> Result<()> {
+    fn visit(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
+        let local = match &n.flow {
+            Flow::For { item, source, .. } if ident(item) && ident(source) => n
+                .attributes
+                .iter()
+                .find(|a| a.role == Role::Binding && a.name == "key")
+                .and_then(|a| a.value.trim().split_once('.'))
+                .filter(|(alias, field)| *alias == item && ident(field))
+                .map(|(_, field)| RowScope {
+                    item: item.clone(),
+                    source: source.clone(),
+                    key: field.into(),
+                }),
+            _ => None,
+        };
+        let row = local.as_ref().or(outer);
         if let Some(text) = n.raw_text.as_deref().map(str::trim)
             && text.contains("{{")
             && (!text.starts_with("{{") || !text.ends_with("}}") || text.matches("{{").count() > 1)
@@ -294,6 +466,7 @@ impl Pass<'_> {
             .attributes
             .iter()
             .any(|a| a.name == "role" && a.value == "checkbox");
+        let mut extra = Vec::new();
         let mut attrs = BTreeSet::new();
         for a in &mut n.attributes {
             if a.name == "aria-label" && matches!(a.role, Role::Literal | Role::Binding) {
@@ -318,15 +491,68 @@ impl Pass<'_> {
                     let class = a.role == Role::Class;
                     let mut entries = BTreeMap::new();
                     let arena = Allocator::default();
-                    pairs(
-                        &parse(&arena, &a.value, a.byte)?,
-                        &a.value,
-                        a.byte,
-                        class,
-                        &mut entries,
-                    )?;
+                    let expr = parse(&arena, &a.value, a.byte)?;
+                    pairs(&expr, &a.value, a.byte, class, self.styles, &mut entries)?;
                     let mut fields = Vec::new();
                     for (key, src) in entries {
+                        if class && src == "true" {
+                            let mut attr = a.clone();
+                            attr.name = "class".into();
+                            attr.role = Role::Literal;
+                            attr.value = key;
+                            extra.push(attr);
+                            continue;
+                        }
+                        if !class && src == "null" {
+                            continue;
+                        }
+                        if !class
+                            && key != "$css"
+                            && let Some(options) =
+                                literal_options(&parse(&arena, &src, a.byte)?, &src, "true")
+                        {
+                            for (value, test) in options {
+                                if value.is_empty() {
+                                    continue;
+                                }
+                                let value = if value.parse::<f32>().is_ok()
+                                    && !matches!(
+                                        key.as_str(),
+                                        "opacity"
+                                            | "font-weight"
+                                            | "flex-grow"
+                                            | "flex-shrink"
+                                            | "z-index"
+                                    )
+                                    && !key.starts_with("--")
+                                {
+                                    format!("{value}px")
+                                } else {
+                                    value
+                                };
+                                let class = format!("!rvBound{}", self.styles.len());
+                                let mut rules =
+                                    css::parse(&format!(".bound{{{key}:{value}}}"), a.byte)?;
+                                if rules.len() != 1 {
+                                    return Err(Error::new(a.byte, "Invalid bound declaration"));
+                                }
+                                rules[0].class = class.clone();
+                                self.styles.extend(rules);
+                                let mut attr = a.clone();
+                                attr.name = "class".into();
+                                if test == "true" {
+                                    attr.role = Role::Literal;
+                                    attr.value = class;
+                                } else {
+                                    let field = self.condition(&test, a.byte)?;
+                                    attr.role = Role::Class;
+                                    attr.value = format!("{{{class}:{field}}}");
+                                }
+                                extra.push(attr);
+                            }
+                            continue;
+                        }
+
                         let field = if class {
                             self.condition(&src, a.byte)?
                         } else {
@@ -336,7 +562,18 @@ impl Pass<'_> {
                     }
                     a.value = format!("{{{}}}", fields.join(","));
                 }
-                Role::Event => a.value = self.expression(&a.value, a.byte, None)?,
+                Role::Event => {
+                    if a.name == "layout"
+                        && matches!(n.tag.as_str(), "div" | "surface")
+                        && !ident(a.value.trim())
+                    {
+                        return Err(Error::new(
+                            a.byte,
+                            "@layout requires a named script handler",
+                        ));
+                    }
+                    a.value = self.scoped_expression(&a.value, a.byte, None, row)?;
+                }
                 Role::Condition => {
                     a.value = self.condition(&a.value, a.byte)?;
                     n.flow = Flow::If(a.value.clone());
@@ -357,6 +594,28 @@ impl Pass<'_> {
                     a.role = Role::Literal;
                     a.value = a.value.trim().to_string();
                     a.spelling = a.name.clone();
+                }
+                Role::Binding if n.tag == "surface" && a.name == "source" => {
+                    // Never evaluate a native factory on every layout update.
+                    let arena = Allocator::default();
+                    let expr = parse(&arena, a.value.trim(), a.byte)?;
+                    let source = surface_value(&expr, self.setup, a.byte)?;
+                    self.serial += 1;
+                    let key = format!("__rvSurface{}", self.serial);
+                    if self.setup.interface.properties.contains_key(&key) {
+                        return Err(Error::new(a.byte, "Reserved surface binding name"));
+                    }
+                    self.setup.interface.properties.insert(
+                        key.clone(),
+                        Property {
+                            ty: ValueType::Int,
+                            access: Access::Computed,
+                            required: false,
+                        },
+                    );
+                    self.setup.derived.insert(key.clone());
+                    writeln!(self.setup.code,"\n;const {key}=__rv.computed({key:?},()=>globalThis.__rvSurfaceId({source}));").unwrap();
+                    a.value = key;
                 }
                 Role::Binding
                     if a.name != "key"
@@ -424,8 +683,11 @@ impl Pass<'_> {
                 _ => {}
             }
         }
+        n.attributes
+            .retain(|a| !matches!(a.role, Role::Class | Role::Style) || a.value != "{}");
+        n.attributes.extend(extra);
         for child in &mut n.children {
-            self.visit(child)?
+            self.visit(child, row)?
         }
         Ok(())
     }
@@ -437,7 +699,8 @@ pub fn lower_bindings(
     Pass {
         setup: &mut c.setup,
         lookup: &mut lookup,
+        styles: &mut c.styles,
         serial: 0,
     }
-    .visit(&mut c.root)
+    .visit(&mut c.root, None)
 }

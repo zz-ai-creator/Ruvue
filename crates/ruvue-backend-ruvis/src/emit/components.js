@@ -63,6 +63,12 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
     // Only the native transport requires a concrete scalar for an absent field.
     const empty = type => type.endsWith("[]") ? [] : type === "string" ? "" : type === "bool" ? false : 0;
     function mount(site, key, row, parent, context) {
+        function notify(handler, ...args) {
+            if (!handler) return;
+            const fn = (parent ? parent.handlers : callbacks)[handler];
+            if (Object.hasOwn(fn, "__rvRow")) fn.__rvRow(key, ...args);
+            else fn(...args);
+        }
         const instance = { site, version: ++serial, row, cells: Object.create(null), cleanup: [], active: true };
         const cell = path => {
             if (path.startsWith(".")) return { get value() { return instance.row[path.slice(1)]; } };
@@ -80,7 +86,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                 else parent.notify(upstream, next);
             }
             const handler = site.events[site.models[field]];
-            if (handler) (parent ? parent.handlers : callbacks)[handler](next);
+            notify(handler, next);
         };
         // A model prop plus an update listener delegates acceptance to the parent.
         // A seed alone is local until the upstream value changes.
@@ -170,7 +176,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
                     args.forEach((value, i) => checked(types[i], value));
                     __rvRecordEmission?.(field, args, site.id, key);
                     const handler = site.events[field];
-                    if (handler) (parent ? parent.handlers : callbacks)[handler](...args);
+                    notify(handler, ...args);
                 };
             }
         };
@@ -356,13 +362,13 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists) {
         else inst.notify(field, value);
     };
     __derivations.push(sync);
-    return (site, name, key = "", version, listeners) => {
+    return (site, name, key = "", version, listeners, ...args) => {
         const instance = live.get(getKey(site, key));
         if (!instance?.active || String(instance.version) !== version) return;
         if (name.startsWith(":")) {
             const flag = instance.cells[name.slice(1)];
             flag.value = !flag.value;
-        } else instance.handlers[name]();
+        } else instance.handlers[name](...args);
         // A live child and its lexical ancestors share the same mount lifetime.
         // Non-repeated owners of a repeated child have the empty row key.
         if (listeners) for (const [owner, handler] of listeners) {

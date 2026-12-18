@@ -10,8 +10,8 @@ mod form;
 mod images;
 #[path = "inline.rs"]
 mod inline;
-pub use images::{ImageResolver, ImageScope};
 use ruvue_compiler::Flow;
+use ruvue_compiler::Resolver;
 
 #[derive(Default, Serialize)]
 struct Link {
@@ -19,7 +19,9 @@ struct Link {
     href: Option<String>,
     vector: Option<String>,
     image: Option<images::Source>,
+    surface: Option<[String; 3]>,
     load: Option<String>,
+    layout_event: Option<(String, Option<String>)>,
     error: Option<String>,
     model_owner: Option<(usize, String)>,
     generation: Option<String>,
@@ -118,18 +120,16 @@ fn name(s: &str) -> bool {
         && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-pub type ImportResolver = std::sync::Arc<
-    dyn Fn(&Path, &ruvue_compiler::ComponentImport) -> Result<PathBuf, String> + Send + Sync,
->;
 pub(super) fn read(path: &Path) -> Result<(String, Component), Diagnostic> {
-    read_with(path, None)
+    read_with(
+        path,
+        &Resolver::standalone(path.parent().unwrap_or(Path::new("."))),
+    )
 }
-fn read_with(
-    path: &Path,
-    resolver: Option<&ImportResolver>,
-) -> Result<(String, Component), Diagnostic> {
+fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Diagnostic> {
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
-    let mut c = ruvue_compiler::compile(&src, path.parent().unwrap_or(Path::new(".")))
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let mut c = ruvue_compiler::compile_with_resolver(&src, dir, resolver)
         .map_err(|e| Diagnostic::new(path, &src, e.offset, e.message))?;
     fn mark(node: &mut UiNode, path: &Path) {
         if node.tag == "img" {
@@ -160,10 +160,11 @@ fn read_with(
             ));
         }
     }
-    if let Some(resolve) = resolver {
+    {
         for site in &mut c.setup.component_imports {
-            let resolved =
-                resolve(path, site).map_err(|msg| Diagnostic::new(path, &src, site.byte, msg))?;
+            let resolved = resolver
+                .component(dir, site)
+                .map_err(|msg| Diagnostic::new(path, &src, site.byte, msg))?;
             site.source = resolved
                 .to_str()
                 .ok_or_else(|| {
@@ -187,13 +188,10 @@ fn read_with(
     let mut contracts = BTreeMap::new();
     ruvue_compiler::lower_bindings(&mut c, |tag, name| {
         let source = imports.get(tag)?;
-        if resolver.is_none() && !source.starts_with("./") && !source.starts_with("../") {
-            return None;
-        }
         if !contracts.contains_key(tag) {
             let file = path.parent()?.join(source);
             let contents = fs::read_to_string(&file).ok()?;
-            let api = ruvue_compiler::compile(&contents, file.parent()?)
+            let api = ruvue_compiler::compile_with_resolver(&contents, file.parent()?, resolver)
                 .ok()?
                 .public_api();
             contracts.insert(tag.to_string(), api);
@@ -229,6 +227,7 @@ fn read_with(
                     *v = v.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
                 }
                 n.children.push(UiNode {
+                    scopes: vec![0],
                     source_tag: String::new(),
                     inline_children: Vec::new(),
                     tag: "text".into(),
@@ -284,8 +283,9 @@ struct Pass<'a> {
     path: &'a Path,
     src: &'a str,
 
+    inline_rules: BTreeMap<(usize, String), Vec<String>>,
     links: Vec<Link>,
-    images: Option<ImageResolver>,
+    resolver: Resolver,
     inputs: BTreeSet<PathBuf>,
 }
 
@@ -547,6 +547,49 @@ impl Pass<'_> {
                 "Conflicting accessible names on the same native element".into(),
             ));
         }
+        if n.tag == "surface" {
+            if !n.children.is_empty() || n.content.is_some() {
+                return Err(error(n.byte, "surface must be empty".into()));
+            }
+            let mut fields = [String::new(), String::new(), String::new()];
+            for (i, key) in ["source", "width", "height"].into_iter().enumerate() {
+                let mut attrs = n.attributes.iter().filter(|a| a.name == key);
+                if let Some(a) = attrs.next() {
+                    if attrs.next().is_some() {
+                        return Err(error(a.byte, format!("Duplicate surface {key}")));
+                    }
+                    fields[i] = match a.role {
+                        Role::Binding => binding(&a.value, a.byte)?,
+                        Role::Literal
+                            if i != 0
+                                && a.value
+                                    .parse::<f32>()
+                                    .is_ok_and(|v| v.is_finite() && v > 0.) =>
+                        {
+                            format!("={}", a.value)
+                        }
+                        _ => {
+                            return Err(error(
+                                a.byte,
+                                format!(
+                                    "Invalid surface {key}. Bind :source and supply positive intrinsic dimensions"
+                                ),
+                            ));
+                        }
+                    };
+                }
+            }
+            if fields[0].is_empty() || fields[1].is_empty() != fields[2].is_empty() {
+                return Err(error(
+                    n.byte,
+                    "surface requires :source and either both intrinsic dimensions or neither"
+                        .into(),
+                ));
+            }
+            n.attributes
+                .retain(|a| !matches!(a.name.as_str(), "source" | "width" | "height"));
+            link.surface = Some(fields);
+        }
         let image = n.tag == "img";
         if image {
             if !n.children.is_empty() || n.content.is_some() {
@@ -561,6 +604,39 @@ impl Pass<'_> {
         }
         let mut attrs = vec![];
         for a in std::mem::take(&mut n.attributes) {
+            // A later literal or conditional inline declaration at a component
+            // boundary can mask a live field supplied by the component itself.
+            if !link.inline.is_empty() && a.name == "class" {
+                let (key, guard) = if a.role == Role::Class {
+                    a.value
+                        .trim_matches(['{', '}'])
+                        .split_once(':')
+                        .unwrap_or_default()
+                } else {
+                    (a.value.as_str(), "")
+                };
+                if key.starts_with('!') {
+                    for scope in &n.scopes {
+                        if let Some(props) = self.inline_rules.get(&(*scope, key.into())) {
+                            for prop in props {
+                                let prop = if prop == "background-color" {
+                                    "background"
+                                } else {
+                                    prop
+                                };
+                                if link.inline.iter().any(|(k, _)| k == prop || k == "$css") {
+                                    let field = if guard.is_empty() {
+                                        String::new()
+                                    } else {
+                                        binding(guard, a.byte)?
+                                    };
+                                    link.inline.push((format!("$reset={prop}"), field));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             match a.role {
                 Role::Condition | Role::Repeat => {}
                 Role::Literal | Role::Binding if image && a.name == "src" => {
@@ -572,9 +648,8 @@ impl Pass<'_> {
                     link.image = Some(
                         images::source(
                             file,
-                            self.path,
                             (!dynamic).then_some(a.value.as_str()),
-                            self.images.as_ref(),
+                            &self.resolver,
                             &mut self.inputs,
                         )
                         .map_err(|msg| {
@@ -591,6 +666,17 @@ impl Pass<'_> {
                     link.label_field = Some(binding(&a.value, a.byte)?)
                 }
                 Role::Literal if image && a.name == "alt" => link.label = Some(a.value),
+                Role::Event if a.name == "layout" => {
+                    if !matches!(n.source_tag.as_str(), "div" | "surface") || !name(&a.value) {
+                        return Err(error(
+                            a.byte,
+                            "@layout requires a named script handler on div or surface".into(),
+                        ));
+                    }
+                    if link.layout_event.replace((a.value, None)).is_some() {
+                        return Err(error(a.byte, "Duplicate layout listener".into()));
+                    }
+                }
                 Role::Event
                     if image && name(&a.value) && matches!(a.name.as_str(), "load" | "error") =>
                 {
@@ -671,7 +757,8 @@ impl Pass<'_> {
                         let key = key.trim().trim_matches(char::from(39));
                         if !matches!(
                             key,
-                            "width"
+                            "$css"
+                                | "width"
                                 | "height"
                                 | "min-width"
                                 | "max-width"
@@ -689,8 +776,7 @@ impl Pass<'_> {
                                 | "flex-shrink"
                                 | "background"
                                 | "color"
-                        ) || link.inline.iter().any(|(k, _)| k == key)
-                            || n.root && (key.contains("width") || key.contains("height"))
+                        ) || n.root && (key.contains("width") || key.contains("height"))
                         {
                             return Err(bad());
                         }
@@ -1131,7 +1217,7 @@ impl Pass<'_> {
 
 /// Generate a Rust module consumed by a native data host.
 pub fn compile_live(path: &Path, switches: &[&str]) -> Result<String, Diagnostic> {
-    Ok(compile_module(path, Some(switches), false, None, None, false)?.rust)
+    Ok(compile_module(path, Some(switches), false, None, false)?.rust)
 }
 
 #[derive(Serialize)]
@@ -1147,55 +1233,49 @@ pub struct Program {
     #[serde(skip)]
     deferred: bool,
     pub sources: Vec<PathBuf>,
+    #[serde(skip)]
+    pub native: ruvue_compiler::native::Imports,
     pub contracts: BTreeMap<PathBuf, ruvue_compiler::ComponentApi>,
     pub ui: StaticUi,
     links: Vec<Link>,
 }
 
 pub fn compile_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None, false, None, None, false)
+    compile_module(path, None, false, None, false)
 }
 
 /// Add a bounded component emission trace for scenario execution only.
 pub fn compile_test_program(path: &Path) -> Result<Program, Diagnostic> {
-    compile_module(path, None, true, None, None, false)
+    compile_module(path, None, true, None, false)
 }
 
-pub fn compile_resolved(
-    path: &Path,
-    trace: bool,
-    resolver: ImportResolver,
-) -> Result<Program, Diagnostic> {
-    compile_module(path, None, trace, Some(resolver), None, false)
-}
 pub fn compile_project(
     path: &Path,
     trace: bool,
-    resolver: ImportResolver,
-    images: ImageResolver,
+    resolver: Resolver,
 ) -> Result<Program, Diagnostic> {
-    compile_module(path, None, trace, Some(resolver), Some(images), false)
+    compile_module(path, None, trace, Some(resolver), false)
 }
 /// Lower a development document without generating specialized Rust factories.
 /// Call Program::native_source for a standalone fallback.
 pub fn compile_development(
     path: &Path,
     trace: bool,
-    resolver: Option<ImportResolver>,
-    images: Option<ImageResolver>,
+    resolver: Option<Resolver>,
 ) -> Result<Program, Diagnostic> {
-    compile_module(path, None, trace, resolver, images, true)
+    compile_module(path, None, trace, resolver, true)
 }
 fn compile_module(
     path: &Path,
     explicit: Option<&[&str]>,
     trace: bool,
-    resolver: Option<ImportResolver>,
-    images: Option<ImageResolver>,
+    resolver: Option<Resolver>,
     deferred: bool,
 ) -> Result<Program, Diagnostic> {
-    let (src, mut c) = read_with(path, resolver.as_ref())?;
-    let graph = components::Graph::expand(path, &src, &mut c, resolver)?;
+    let resolver =
+        resolver.unwrap_or_else(|| Resolver::standalone(path.parent().unwrap_or(Path::new("."))));
+    let (src, mut c) = read_with(path, &resolver)?;
+    let graph = components::Graph::expand(path, &src, &mut c, resolver.clone())?;
     let detected: Vec<String> = c
         .root
         .descendants()
@@ -1210,8 +1290,19 @@ fn compile_module(
     let mut pass = Pass {
         path,
         src: &src,
+        inline_rules: c
+            .styles
+            .iter()
+            .filter(|r| r.class.starts_with('!'))
+            .map(|r| {
+                (
+                    (r.scope.unwrap_or_default(), r.class.clone()),
+                    r.values.iter().map(|d| d.name.clone()).collect(),
+                )
+            })
+            .collect(),
         links: vec![],
-        images,
+        resolver,
         inputs: Default::default(),
     };
     c.root
@@ -1219,6 +1310,19 @@ fn compile_module(
         .sort_by_key(|n| n.tag == "dialog" && !n.attributes.iter().any(|a| a.name == "popover"));
     pass.visit(&mut c.root, None, &BTreeMap::new(), Link::default())?;
     for link in &mut pass.links {
+        if let Some((event, generation)) = &mut link.layout_event {
+            if !c.setup.functions.contains_key(event) {
+                return Err(Diagnostic::new(
+                    path,
+                    &src,
+                    link.byte,
+                    format!("@layout requires a script handler: {event}"),
+                ));
+            }
+            if let Some((site, _)) = graph.handlers.get(event) {
+                *generation = graph.generations.get(site).cloned();
+            }
+        }
         for b in &mut link.keys {
             if !c.setup.functions.get(&b.handler).is_some_and(Vec::is_empty) {
                 return Err(Diagnostic::new(
@@ -1303,6 +1407,9 @@ fn compile_module(
             }
         }
         for (key, field) in &link.inline {
+            if key.starts_with("$reset=") {
+                continue;
+            }
             if !field.starts_with('.')
                 && !c
                     .setup
@@ -1311,7 +1418,7 @@ fn compile_module(
                     .get(field)
                     .is_some_and(|p| match key.as_str() {
                         "v-show" => p.ty == ValueType::Bool,
-                        "background" | "color" => p.ty == ValueType::String,
+                        "background" | "color" | "$css" => p.ty == ValueType::String,
                         _ => matches!(p.ty, ValueType::Int | ValueType::Float | ValueType::String),
                     })
             {
@@ -1374,6 +1481,21 @@ fn compile_module(
         Diagnostic::new(path, &src, at, message)
     };
     let ui = lower(&c, switches, diagnostic)?;
+    for link in &pass.links {
+        if let Some(fields) = &link.surface {
+            for field in fields {
+                if !field.is_empty()
+                    && !field.starts_with('=')
+                    && !c.setup.interface.properties.contains_key(field)
+                {
+                    return Err(diagnostic(
+                        link.byte,
+                        format!("Unknown surface field {field}"),
+                    ));
+                }
+            }
+        }
+    }
     // Conditional flex layouts can use these declarations in other variants.
     let mut layout_warnings = Vec::new();
     let mut warned = BTreeSet::new();
@@ -1409,6 +1531,20 @@ fn compile_module(
         source = Some(js);
         out.push_str(&script);
         out.push_str(include_str!("script.inc"));
+        if pass.links.iter().any(|l| l.surface.is_some()) {
+            if c.setup.native.is_empty() && graph.native.is_empty() {
+                return Err(Diagnostic::new(
+                    path,
+                    &src,
+                    c.setup_byte,
+                    "surface requires a native SurfaceSource export".into(),
+                ));
+            }
+            out = out.replace(
+                "// @surface_publish",
+                "self.model.surface_port=Some(self.native.port());",
+            );
+        }
     }
     pass.links.truncate(count);
     if explicit.is_none()
@@ -1439,6 +1575,7 @@ fn compile_module(
         rust: out,
         ui,
         sources,
+        native: graph.native.union(&c.setup.native).cloned().collect(),
         contracts: graph.contracts,
         links: pass.links,
         script: source,
@@ -1523,6 +1660,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         )
         .unwrap();
         inline::emit_runs(&mut out, node, link);
+        writeln!(out, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
         writeln!(
             out,
@@ -1712,6 +1850,28 @@ fn script_module(
         kinds.push(format!("Kind::{kind}"));
     }
     let mut exports = String::new();
+    let layouts = links
+        .iter()
+        .filter_map(|l| l.layout_event.as_ref().map(|(name, _)| name))
+        .collect::<BTreeSet<_>>();
+    if !layouts.is_empty() {
+        // Pass only scalars across the worker boundary. Construct the public
+        // record in the receiving engine, with no reference to a scene handle.
+        exports.push_str(
+            "globalThis.__rvLayout=((listeners)=>(name,key,version,x,y,width,height)=>{\n\
+             const box=x==null?null:{x,y,width,height},fn=listeners[name];\n\
+             if(version==null)fn(box,key);else fn(box,key,version);\n\
+             })({\n",
+        );
+        for name in layouts {
+            if let Some((site, method)) = graph.handlers.get(name) {
+                writeln!(exports, "[{name:?}]:(box,key,version)=>__dispatchComponent({site},{method:?},key,version,undefined,box),").unwrap();
+            } else {
+                writeln!(exports, "[{name:?}]:{name},").unwrap();
+            }
+        }
+        exports.push_str("});\n");
+    }
     for l in links {
         for (_, field) in l.runs.iter().filter(|(kind, _)| *kind == 1) {
             if !field.starts_with('.') && !props.contains_key(field) {
@@ -1739,7 +1899,11 @@ fn script_module(
             if !c.setup.functions.contains_key(event) {
                 return Err(format!("Missing handler {event}"));
             }
-            writeln!(exports, "globalThis.__rvEvent_{event} = {event};").unwrap();
+            writeln!(
+                exports,
+                "globalThis.__rvEvent_{event} = (...args)=>{{ {event}(...args); }};"
+            )
+            .unwrap();
         }
     }
     let vectors = serde_json::to_string(&vectors).unwrap();
@@ -1885,6 +2049,74 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
         );
     } else {
         out.push_str(include_str!("no_images.inc"));
+    }
+    if links.iter().any(|l| l.surface.is_some()) {
+        out.push_str(include_str!("surface_target.inc"));
+        let mut effects = String::new();
+        for (i, node) in ui.nodes.iter().enumerate() {
+            for (variant, style) in node.live_styles.iter().enumerate() {
+                if let Some(effect) = style.incompatible_window_effect() {
+                    writeln!(effects, "({i},{variant}) => Some({effect:?}),").unwrap();
+                }
+            }
+        }
+        out.push_str(
+            &r#"
+impl Live {
+    fn validate_window_surface(&self, key: &Key) -> Result<(), String> {
+        let mut current = Some(key);
+        while let Some(k) = current {
+            let m = &self.mounted[k];
+            let effect: Option<&str> = match (k.0, m.variant) {
+                // @window_effects
+                _ => None,
+            };
+            if let Some(property) = effect {
+                let location = if k == key { "surface" } else { "ancestor" };
+                return Err(format!(
+                    "Native window surfaces cannot composite {property} on {location} node {}. Use a bitmap source instead.",
+                    k.0
+                ));
+            }
+            if self.specs[k.0].popup.is_some() {
+                break;
+            }
+            current = m.parent.as_ref();
+        }
+        Ok(())
+    }
+}
+"#
+            .replace("// @window_effects", &effects),
+        );
+        let mut arms = String::new();
+        for (i, (node, l)) in ui.nodes.iter().zip(links).enumerate() {
+            if let Some(fields) = &l.surface {
+                let styles = node
+                    .live_styles
+                    .iter()
+                    .map(|s| s.surface_style())
+                    .collect::<Vec<_>>()
+                    .join(",");
+                writeln!(arms, "{i} => ({fields:?}, &[{styles}][..]),").unwrap();
+            }
+        }
+        out = out
+            .replace(
+                "// @surface_model",
+                "surface_port:Option<ruvue_runtime::NativePort>,",
+            )
+            .replace(
+                "// @surface_state",
+                "surface_ids: BTreeMap<Key,(u64,usize)>, bitmap_readers:BTreeMap<Key,ruvue_runtime::surface::BitmapReader>,",
+            )
+            .replace("// @surface_init", "surface_ids:Default::default(),bitmap_readers:Default::default(),")
+            .replace("/* @has_bitmaps */ false", "!self.bitmap_readers.is_empty()")
+            .replace("// @surface_bitmaps",include_str!("surface_bitmap.inc"))
+            .replace(
+                "// @surface_sync",
+                &include_str!("surface.inc").replace("// @surface_arms", &arms),
+            );
     }
     let styles = || ui.nodes.iter().flat_map(|node| &node.live_styles);
     if shared || styles().any(|style| style.shadows.len() > 1) {

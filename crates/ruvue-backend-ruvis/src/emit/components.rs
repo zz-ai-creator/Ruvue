@@ -43,6 +43,7 @@ struct Scope<'a> {
     src: &'a str,
     setup: &'a Setup,
     prefix: String,
+    module: usize,
     bindings: Map<String>,
     resource_args: Map<(PathBuf, Option<String>)>,
     id: usize,
@@ -85,12 +86,7 @@ impl Scope<'_> {
             .split(',')
             .map(|pair| {
                 let (k, v) = pair.split_once(':').ok_or_else(bad)?;
-                let prefix = if a.role == Role::Class {
-                    &self.prefix[..]
-                } else {
-                    ""
-                };
-                Ok(format!("{prefix}{}:{}", k.trim(), self.resolve(v, a.byte)?))
+                Ok(format!("{}:{}", k.trim(), self.resolve(v, a.byte)?))
             })
             .collect::<ResultAt<Vec<_>>>()?;
         a.value = format!("{{{}}}", pairs.join(","));
@@ -189,7 +185,7 @@ impl Scope<'_> {
         }
         Ok(())
     }
-    fn imports(&self, resolved: bool) -> ResultAt<Map<PathBuf>> {
+    fn imports(&self) -> ResultAt<Map<PathBuf>> {
         let mut imports = Map::new();
         for site in &self.setup.component_imports {
             let bad = || {
@@ -198,21 +194,14 @@ impl Scope<'_> {
                     "Expected a unique component name and a relative file or named package import",
                 )
             };
-            let alias = site
-                .alias
-                .clone()
-                .filter(|_| resolved || site.imported.is_none())
-                .ok_or_else(bad)?;
+            let alias = site.alias.clone().ok_or_else(bad)?;
             if !name(&alias)
                 || profile().primitives.contains_key(&alias)
                 || matches!(
                     alias.as_str(),
                     "input" | "textarea" | "button" | "label" | "dialog" | "switch" | "Timer"
                 )
-                || !(resolved && Path::new(&site.source).is_absolute()
-                    || site.source.starts_with("./")
-                    || site.source.starts_with("../"))
-                || !(site.source.ends_with(".ruvue") || site.source.ends_with(".vue"))
+                || !Path::new(&site.source).is_absolute()
                 || imports
                     .insert(alias, self.path.parent().unwrap().join(&site.source))
                     .is_some()
@@ -248,11 +237,13 @@ impl Context {
 }
 #[derive(Default)]
 pub(super) struct Graph {
-    resolver: Option<ImportResolver>,
+    resolver: Resolver,
     pub contracts: BTreeMap<PathBuf, ruvue_compiler::ComponentApi>,
     stack: Vec<PathBuf>,
     pub sources: BTreeSet<PathBuf>,
+    pub native: ruvue_compiler::native::Imports,
     styles: Vec<StyleRule>,
+    sheets: BTreeMap<PathBuf, usize>,
     // Keep declaration offsets disjoint until the cascade has been lowered.
     pub style_sources: BTreeMap<usize, (PathBuf, String)>,
     next_offset: usize,
@@ -267,12 +258,7 @@ pub(super) struct Graph {
     serial: usize,
 }
 impl Graph {
-    pub fn expand(
-        path: &Path,
-        src: &str,
-        c: &mut Component,
-        resolver: Option<ImportResolver>,
-    ) -> ResultAt<Self> {
+    pub fn expand(path: &Path, src: &str, c: &mut Component, resolver: Resolver) -> ResultAt<Self> {
         let mut g = Self {
             resolver,
             next_offset: src.len() + 1,
@@ -283,6 +269,7 @@ impl Graph {
             src,
             setup: &c.setup,
             prefix: String::new(),
+            module: 0,
             bindings: Map::new(),
             resource_args: Map::new(),
             id: 0,
@@ -292,7 +279,7 @@ impl Graph {
         };
         g.stack
             .push(path.canonicalize().unwrap_or_else(|_| path.into()));
-        let imports = root.imports(g.resolver.is_some())?;
+        let imports = root.imports()?;
         g.sources.extend(imports.values().cloned());
         if !imports.is_empty() {
             g.walk(&mut root, &imports, &mut c.root, &Context::default())?;
@@ -300,7 +287,23 @@ impl Graph {
             g.place(&mut c.root, &Context::default(), None);
         }
         root.validate_refs()?;
-        c.styles.append(&mut g.styles);
+        g.styles.append(&mut c.styles);
+        c.styles = std::mem::take(&mut g.styles);
+        let mut offsets = BTreeMap::new();
+        for rule in &mut c.styles {
+            if let Some(file) = &rule.origin {
+                let base = *offsets.entry(file.clone()).or_insert_with(|| {
+                    let base = g.next_offset;
+                    let src = std::fs::read_to_string(file).unwrap_or_default();
+                    g.next_offset += src.len() + 1;
+                    g.style_sources.insert(base, (file.clone(), src));
+                    base
+                });
+                for decl in &mut rule.values {
+                    decl.byte += base;
+                }
+            }
+        }
         for k in g.lists.keys() {
             g.properties.insert(
                 k.clone(),
@@ -422,6 +425,7 @@ impl Graph {
         n: &mut UiNode,
         ctx: &Context,
     ) -> ResultAt<()> {
+        n.scopes = vec![scope.module];
         let mut next = ctx.clone();
         match &mut n.flow {
             Flow::If(v) => {
@@ -519,14 +523,6 @@ impl Graph {
             }
             for a in &mut n.attributes {
                 match a.role {
-                    Role::Literal if a.name == "class" => {
-                        a.value = a
-                            .value
-                            .split_whitespace()
-                            .map(|s| format!("{}{s}", scope.prefix))
-                            .collect::<Vec<_>>()
-                            .join(" ")
-                    }
                     Role::Class | Role::Style => scope.style(a)?,
                     Role::Binding | Role::Model => {
                         if n.tag == "img"
@@ -613,6 +609,7 @@ impl Graph {
                             continue;
                         }
                         children.push(UiNode {
+                            scopes: vec![0],
                             source_tag: "text".into(),
                             inline_children: Vec::new(),
                             flow: Flow::Always,
@@ -705,10 +702,11 @@ impl Graph {
                 format!("Component import cycle or excessive depth at {}", n.tag),
             ));
         }
-        self.stack.push(file);
+        self.stack.push(file.clone());
         self.sources.insert(path.into());
-        let (src, mut child) = read_with(path, self.resolver.as_ref())?;
+        let (src, mut child) = read_with(path, &self.resolver)?;
         self.sources.extend(child.setup.files.iter().cloned());
+        self.native.extend(child.setup.native.iter().cloned());
         self.contracts
             .entry(path.into())
             .or_insert_with(|| child.public_api());
@@ -716,7 +714,21 @@ impl Graph {
         self.serial += 1;
         let id = self.serial;
         let prefix = format!("__rvC{id}_");
+        // Scope identity belongs to a source module, independent of mount count.
+        let module = *self.sheets.entry(file).or_insert(id);
+        fn namespace_inline(node: &mut UiNode, module: usize) {
+            for a in &mut node.attributes {
+                if (a.role == Role::Class || a.name == "class") && a.value.contains("!rv") {
+                    a.value = a.value.replace("!rv", &format!("!m{module}_rv"));
+                }
+            }
+            for child in &mut node.children {
+                namespace_inline(child, module)
+            }
+        }
+        namespace_inline(&mut child.root, module);
         let mut scope = Scope {
+            module,
             path,
             src: &src,
             setup: &child.setup,
@@ -842,13 +854,6 @@ impl Graph {
                         if !(a.name == "disabled" && matches!(a.value.as_str(), "true" | "false")) {
                             a.value = parent.resolve(&a.value, a.byte)?;
                         }
-                    } else if a.name == "class" {
-                        a.value = a
-                            .value
-                            .split_whitespace()
-                            .map(|v| format!("{}{v}", parent.prefix))
-                            .collect::<Vec<_>>()
-                            .join(" ")
                     }
                     attrs.push(a)
                 }
@@ -1129,7 +1134,7 @@ impl Graph {
             writeln!(before,"const {emitter}=(event,...args)=>{{const fn=({{__proto__:null,{}}})[event];if(!fn)throw TypeError('Unknown component event '+event);fn(...args)}};",emitters.join(",")).unwrap();
         }
         callbacks.extend(child.setup.functions.keys().cloned());
-        let imports = scope.imports(self.resolver.is_some())?;
+        let imports = scope.imports()?;
         self.sources.extend(imports.values().cloned());
         let tracked = reference.filter(|k| parent.setup.template_refs.values().any(|v| v == k));
         let engine = tracked.is_some()
@@ -1179,23 +1184,29 @@ impl Graph {
             self.style_sources
                 .insert(self.next_offset, (path.into(), src.clone()));
             for rule in &mut child.styles {
+                if rule.origin.is_some() {
+                    continue;
+                }
                 for declaration in &mut rule.values {
                     declaration.byte += self.next_offset;
                 }
             }
             self.next_offset += src.len() + 1;
         }
-        for rule in &mut child.styles {
-            rule.class = rule
-                .class
-                .split_whitespace()
-                .map(|s| format!("{prefix}{s}"))
-                .collect::<Vec<_>>()
-                .join(" ");
-        }
-        self.styles.extend(child.styles);
         child.root.root = false;
         self.walk(&mut scope, &imports, &mut child.root, ctx)?;
+        child.root.scopes.push(parent.module);
+        if module == id {
+            for mut rule in child.styles {
+                if rule.scope.is_some() {
+                    rule.scope = Some(module)
+                }
+                if rule.class.starts_with("!rv") {
+                    rule.class = rule.class.replacen("!rv", &format!("!m{module}_rv"), 1);
+                }
+                self.styles.push(rule);
+            }
+        }
         scope.validate_refs()?;
         child.root.flow = std::mem::replace(&mut n.flow, Flow::Always);
         for a in attrs {
