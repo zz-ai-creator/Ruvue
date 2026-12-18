@@ -1,4 +1,5 @@
 mod builder;
+mod cache;
 mod dynamic;
 mod packages;
 mod project;
@@ -12,7 +13,8 @@ use std::{
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const USAGE: &str =
-    "ruvue new DIR [--git URL] | init [DIR] | metadata | schema | task NAME | inspect project|assets\nCargo selection: --manifest-path Cargo.toml, -p NAME, --workspace\nruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
+    "ruvue new DIR [--git URL] | init [DIR] | metadata | schema | task NAME | inspect project|assets\nCargo selection: --manifest-path Cargo.toml, -p NAME, --workspace\nruvue cache info|list|prune|clean [--dry-run] [--json] (prune also accepts --legacy)
+ruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
 ruvue ir|check|emit|build|run|preview|tree|render|test [FILE] [--json]
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run and Ruvis tree accept --release.
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE).
@@ -27,7 +29,12 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let json = args.iter().any(|x| x == "--json");
-    let mut data = match Options::parse().and_then(packages::dispatch) {
+    let result = if args.first().is_some_and(|s| s == "cache") {
+        cache::command(&args)
+    } else {
+        Options::parse().and_then(packages::dispatch)
+    };
+    let mut data = match result {
         Ok(v) => v,
         Err(e) if json => {
             json!({"ok":false,"diagnostics":[{"code":"RV0001","severity":"error","message":e.to_string(),"suggestion":"Check command options, project paths and the reported operation."}]})

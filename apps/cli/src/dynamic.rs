@@ -10,9 +10,9 @@ pub fn root() -> PathBuf {
 }
 pub fn check(path: &Path, code: &str, engine: &str) -> Result<()> {
     let mut cmd = Command::new("cargo");
-    if engine == "v8" {
-        cmd.env("CARGO_TARGET_DIR", v8_cache()?);
-    }
+    cmd.env("CARGO_TARGET_DIR", cache::Cache::load()?.target(engine))
+        .env("CARGO_PROFILE_DEV_DEBUG", "0")
+        .env("CARGO_INCREMENTAL", "0");
     let mut child = cmd
         .args(["run", "--quiet", "--locked", "--manifest-path"])
         .arg(root().join(format!("crates/ruvue-{engine}/Cargo.toml")))
@@ -38,20 +38,4 @@ pub fn check(path: &Path, code: &str, engine: &str) -> Result<()> {
         .into());
     }
     Ok(())
-}
-pub fn v8_cache() -> Result<PathBuf> {
-    if let Some(path) = env::var_os("RUVUE_V8_TARGET_DIR") {
-        return Ok(path.into());
-    }
-    // rusty_v8 on Windows needs its build directory on the registry drive.
-    if cfg!(windows)
-        && env::var_os("CARGO_HOME").is_none()
-        && let Some(local) = env::var_os("LOCALAPPDATA")
-    {
-        return Ok(PathBuf::from(local).join("Ruvue/v8-cargo"));
-    }
-    if let Some(home) = env::var_os("CARGO_HOME") {
-        return Ok(PathBuf::from(home).join("ruvue-v8-target"));
-    }
-    Ok(root().join("target/ruvue/v8-cargo"))
 }

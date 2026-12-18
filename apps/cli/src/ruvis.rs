@@ -1,9 +1,7 @@
 use super::*;
 use ruvue_backend_ruvis::{Program, compile_program};
-use std::{
-    fmt::Write,
-    hash::{DefaultHasher, Hash, Hasher},
-};
+use sha2::{Digest, Sha256};
+use std::fmt::Write;
 
 const COMMANDS: &[&str] = &[
     "new",
@@ -185,7 +183,8 @@ pub fn execute(o: &Options) -> Result<Value> {
                 && cmd == "build"
                 && program.script.is_some()
                 && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("1");
-            let (binary, cached) = build(o, engine, &generate(probe)?, offline, probe, &assets)?;
+            let (binary, cached, _lease) =
+                build(o, engine, &generate(probe)?, offline, probe, &assets)?;
             if probe {
                 result["desktopProbe"] = true.into();
             }
@@ -319,19 +318,8 @@ fn build(
     offline: bool,
     probe: bool,
     assets: &[packages::Asset],
-) -> Result<(PathBuf, bool)> {
-    let base = env::var_os("RUVUE_CACHE_DIR")
-        .map(PathBuf::from)
-        .unwrap_or(
-            o.project
-                .as_ref()
-                .map(|p| p.target.join("ruvue"))
-                .unwrap_or(env::current_dir()?.join("target/ruvue")),
-        )
-        .join("ruvis");
-    let dest = env::var_os("RUVUE_OUTPUT_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| base.clone());
+) -> Result<(PathBuf, bool, fs::File)> {
+    let policy = cache::Cache::load()?;
     let stem = o.entry.file_stem().and_then(|s| s.to_str()).ok_or(USAGE)?;
     let mode = if offline {
         "preview"
@@ -340,30 +328,42 @@ fn build(
     } else {
         "app"
     };
-    // Cargo shares final artifacts by bin name even for distinct manifests.
-    // Separate applications, profiles and output roots while sharing dependencies.
-    let mut id = DefaultHasher::new();
     let ruvis = crate_dir(o)?;
-    (
-        &o.entry.canonicalize()?,
-        &ruvis,
+    let native = if !offline {
+        o.project
+            .as_ref()
+            .map(|p| p.native())
+            .transpose()?
+            .flatten()
+    } else {
+        None
+    };
+    let target = policy.target(engine);
+    // Identical generated programs share a Cargo unit regardless of their source directory.
+    let mut digest = Sha256::new();
+    digest.update(serde_json::to_vec(&(
+        "host-v1",
         engine,
         mode,
         &o.renderer,
         o.release,
-        env::current_dir()?.join(&dest),
-    )
-        .hash(&mut id);
-    let hash = id.finish();
-    let name = format!("ruvue-{hash:016x}");
-    let host = dest.join(format!("ruvis-{mode}-{stem}-{engine}-{hash:016x}"));
-    fs::create_dir_all(&host)?;
-    let lock = fs::File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(host.join("build.lock"))?;
-    lock.lock()?;
+        &ruvis,
+        &native,
+        dynamic::root(),
+        &target,
+        &policy.root,
+    ))?);
+    for a in assets {
+        digest.update(serde_json::to_vec(&(&a.key, &a.mode, &a.sha256))?);
+    }
+    digest.update(source.as_bytes());
+    let hash = format!("{:x}", digest.finalize())[..32].to_owned();
+    let name = format!("ruvue-{hash}");
+    let lease = policy.lease(&hash)?;
+    let host = policy.host(&hash);
+    let lock = policy.open(&hash)?;
+    let export = env::var_os("RUVUE_OUTPUT_DIR")
+        .map(|d| PathBuf::from(d).join(format!("ruvis-{mode}-{stem}-{engine}-{hash}")));
     let mut features = vec![];
     if o.renderer == "gles" {
         features.push("gles");
@@ -381,15 +381,13 @@ name="{name}"
 path="main.rs"
 [profile.dev]
 debug=0
+incremental=false
 [dependencies]
 ruvis={{path={},features=["{api}"]}}
 "#,
         toml_path(&ruvis)?
     );
-    if !offline
-        && let Some(project) = &o.project
-        && let Some((package, path)) = project.native()?
-    {
+    if let Some((package, path)) = native {
         writeln!(
             manifest,
             "ruvue-host={{package={package:?},path={}}}",
@@ -427,19 +425,30 @@ ruvis={{path={},features=["{api}"]}}
     let path = host.join("Cargo.toml");
     builder::update(&path, &manifest)?;
     builder::update(&host.join("main.rs"), source)?;
-    let cache = if engine == "v8" {
-        dynamic::v8_cache()?
-    } else {
-        base.join("cargo")
-    };
     let mut cmd = Command::new("cargo");
-    cmd.args(["build", "--manifest-path"])
+    cmd.args(["rustc", "--manifest-path"])
         .arg(path)
         .arg("--target-dir")
-        .arg(cache)
-        .arg("--message-format=json-render-diagnostics");
+        .arg(&target)
+        .arg("--message-format=json-render-diagnostics")
+        .arg("--bin")
+        .arg(&name)
+        .env("CARGO_INCREMENTAL", "0");
     if o.release {
         cmd.arg("--release");
+    }
+    if cfg!(target_env = "msvc") && !o.release {
+        cmd.args([
+            "--",
+            "-C",
+            "link-arg=/DEBUG:NONE",
+            "-C",
+            "link-arg=/INCREMENTAL:NO",
+        ]);
+    }
+    // Keep failed hosts discoverable so they can be pruned after an interrupted build.
+    if !host.join(".ruvue-host-v1.json").is_file() {
+        policy.record(&hash, engine, o.release, mode, 0)?;
     }
     let out = cmd.output()?;
     if !out.status.success() {
@@ -454,9 +463,22 @@ ruvis={{path={},features=["{api}"]}}
         .find(|v| v["target"]["name"] == name && v["executable"].is_string())
         .ok_or("Missing Ruvis executable")?;
     let artifact = PathBuf::from(msg["executable"].as_str().unwrap());
-    let binary = host.join(format!("{stem}{}", env::consts::EXE_SUFFIX));
-    if !binary.exists() || fs::read(&binary)? != fs::read(&artifact)? {
-        fs::copy(artifact, &binary)?;
+    let binary = host.join(format!("app{}", env::consts::EXE_SUFFIX));
+    let fresh = msg["fresh"] == true;
+    let mut linked = host.join(".linked").is_file();
+    if !fresh || !binary.is_file() {
+        if binary.exists() {
+            fs::remove_file(&binary)?;
+        }
+        linked = fs::hard_link(&artifact, &binary).is_ok();
+        if linked {
+            fs::write(host.join(".linked"), "")?;
+        } else {
+            if host.join(".linked").exists() {
+                fs::remove_file(host.join(".linked"))?;
+            }
+            fs::copy(&artifact, &binary)?;
+        }
     }
     if o.renderer == "gles"
         && let Some(dir) = env::var_os("RUVUE_ANGLE_DIR")
@@ -475,7 +497,34 @@ ruvis={{path={},features=["{api}"]}}
         assets_fresh &= fs::read_to_string(&index).ok().as_ref() == Some(&resources);
         builder::update(&index, &resources)?;
     }
-    Ok((binary, msg["fresh"] == true && assets_fresh))
+    let extra = if linked {
+        0
+    } else {
+        artifact.metadata()?.len()
+    };
+    policy.record(&hash, engine, o.release, mode, extra)?;
+    let binary = if let Some(dest) = export {
+        fs::create_dir_all(&dest)?;
+        let executable = dest.join(format!("{stem}{}", env::consts::EXE_SUFFIX));
+        for file in [
+            "LICENSE-Ruvue.txt",
+            "LICENSE-Ruvis.txt",
+            "resources.json",
+            "libEGL.dll",
+            "libGLESv2.dll",
+        ] {
+            if host.join(file).is_file() {
+                builder::copy_changed(&host.join(file), &dest.join(file))?;
+            }
+        }
+        packages::stage(&dest, assets)?;
+        builder::copy_changed(&binary, &executable)?;
+        executable
+    } else {
+        binary
+    };
+    drop(lock);
+    Ok((binary, fresh && assets_fresh, lease))
 }
 
 #[cfg(test)]
