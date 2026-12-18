@@ -345,6 +345,14 @@ impl Style {
         hash.finish()
     }
 
+    // Live tables are already specialized for the current system appearance.
+    // Descendants inherit the resolved value until a new scheme is declared.
+    pub(super) fn resolve_scheme(&mut self, dark: bool) {
+        if !matches!(self.scheme.as_deref(), Some("light" | "dark")) {
+            self.scheme = Some(if dark { "dark" } else { "light" }.into());
+        }
+    }
+
     pub(crate) fn block_container(&self) -> bool {
         self.layout
             .get("display")

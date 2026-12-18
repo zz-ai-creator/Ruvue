@@ -42,6 +42,8 @@ pub struct StaticNode {
     #[serde(skip)]
     style_owner: usize,
     #[serde(skip)]
+    themed: bool,
+    #[serde(skip)]
     inherited_ids: Vec<usize>,
     #[serde(skip)]
     state_mask: usize,
@@ -396,12 +398,35 @@ impl StaticUi {
             let system = rules
                 .iter()
                 .any(|r| r.values.iter().any(|d| d.source.contains("light-dark(")));
+            let parent_ids = |group: usize| {
+                let Some(i) = parent else {
+                    return std::collections::BTreeSet::from([0]);
+                };
+                let ancestor = &self.nodes[i];
+                let g = if ancestor.themed { group } else { group & !1 };
+                ancestor
+                    .lookup
+                    .range((g, 0, 0)..=(g, usize::MAX, usize::MAX))
+                    .map(|(_, id)| inherited_ids[*id])
+                    .collect::<std::collections::BTreeSet<_>>()
+            };
+            // If both appearances reach the same resolved parent styles and
+            // no local declaration resets the scheme, the parent ID alone
+            // selects the theme. Keep both rows for inline selector trees.
+            let groups = (self.breakpoints.len() * 2 + 1) << self.switches.len();
+            let separate = system
+                && (parent.is_none()
+                    || !node.inline_children.is_empty()
+                    || applicable
+                        .iter()
+                        .any(|r| r.values.iter().any(|d| d.name == "color-scheme"))
+                    || (0..groups).any(|g| parent_ids(g * 2) != parent_ids(g * 2 + 1)));
             for state in 0..(1usize << self.switches.len()) {
                 let active = bindings
                     .iter()
                     .filter_map(|&(class, mask)| (state & mask != 0).then_some(class))
                     .collect::<Vec<_>>();
-                for theme in 0..=usize::from(system) {
+                for theme in 0..=usize::from(separate) {
                     for band in 0..=self.breakpoints.len() * 2 {
                         let viewport = if band == 0 {
                             -1.
@@ -410,15 +435,7 @@ impl StaticUi {
                                 + if band % 2 == 0 { 0.5 } else { 0. }
                         };
                         let group = (band * (1 << self.switches.len()) + state) * 2 + theme;
-                        let parents = if let Some(i) = parent {
-                            self.nodes[i]
-                                .lookup
-                                .range((group, 0, 0)..=(group, usize::MAX, usize::MAX))
-                                .map(|(_, id)| inherited_ids[*id])
-                                .collect::<std::collections::BTreeSet<_>>()
-                        } else {
-                            std::collections::BTreeSet::from([0])
-                        };
+                        let parents = parent_ids(group);
                         for pid in parents {
                             for bits in 0..(1usize << local.len()) {
                                 let mut selected = active.clone();
@@ -428,7 +445,7 @@ impl StaticUi {
                                 for flags in (0..64)
                                     .filter(|f| f & state_mask == *f && (f & 8 == 0 || f & 3 == 0))
                                 {
-                                    let style = crate::style::Style::lower(
+                                    let mut style = crate::style::Style::lower(
                                         node,
                                         &applicable,
                                         parent.map(|i| &self.nodes[i].live_styles[pid]),
@@ -436,6 +453,9 @@ impl StaticUi {
                                         flags | (theme << 6),
                                         viewport,
                                     )?;
+                                    if system {
+                                        style.resolve_scheme(theme == 1);
+                                    }
                                     let ids = buckets.entry(style.bucket()).or_default();
                                     let id = ids
                                         .iter()
@@ -472,6 +492,7 @@ impl StaticUi {
         };
         self.nodes.push(StaticNode {
             style_owner: owner,
+            themed: lookup.keys().any(|(g, _, _)| g % 2 == 1),
             inherited_ids,
             styles,
             live_styles,
@@ -689,5 +710,49 @@ mod reuse_tests {
         assert_eq!(n[4].class_fields, [".second"]);
         assert_ne!(n[2].live_styles, n[6].live_styles);
         assert_ne!(n[2].live_styles, n[8].live_styles);
+    }
+
+    #[test]
+    fn resolved_parent_themes_share_rows_until_a_local_reset() {
+        let src = r#"<template>
+          <window width="320px" height="200px">
+            <div :class="{ light: .light, dark: .dark }">
+              <div class="paint"><div class="reset"/></div>
+            </div>
+          </window>
+        </template>
+        <style>
+        .light { color-scheme: light; }
+        .dark { color-scheme: dark; }
+        .paint { color: light-dark(#123456, #abcdef); }
+        .reset { color-scheme: light dark; color: light-dark(#123456, #abcdef); }
+        </style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| {
+            Diagnostic::new(Path::new("Example.ruvue"), src, at, m)
+        })
+        .unwrap();
+        let n = &ui.nodes;
+        assert!(!n[2].themed);
+        assert_eq!(n[2].lookup.len(), 2);
+        assert!(n[3].themed);
+        let colors = ["#123456", "#abcdef"];
+        for theme in 0..2 {
+            for (mask, forced) in [(0, theme), (1, 0), (2, 1)] {
+                let mut id = 0;
+                for (i, node) in n.iter().enumerate() {
+                    let group = if node.themed { theme } else { 0 };
+                    let flags = if i == 1 { mask << 6 } else { 0 };
+                    id = node.lookup[&(group, node.inherited_ids[id], flags)];
+                    if i >= 2 {
+                        assert_eq!(
+                            node.live_styles[id].svg_color(),
+                            colors[if i == 2 { forced } else { theme }]
+                        );
+                    }
+                }
+            }
+        }
     }
 }
