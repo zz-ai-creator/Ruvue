@@ -351,7 +351,11 @@ impl StaticUi {
             .iter()
             .filter(|rule| {
                 let mut matched = false;
-                for part in rule.class.split_whitespace() {
+                let local_scope = rule.scope.is_none_or(|id| node.scopes.contains(&id));
+                for (index, part) in rule.class.split_whitespace().enumerate() {
+                    if !local_scope && rule.local_prefix.is_none_or(|count| index < count) {
+                        continue;
+                    }
                     let (name, flag) = crate::style::selector(part);
                     if name
                         .split('.')

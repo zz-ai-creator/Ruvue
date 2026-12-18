@@ -2370,3 +2370,23 @@ const props = defineProps<{{ options: {{ {fields} }}[] }}>()
         );
     }
 }
+
+#[test]
+fn scoped_focus_rules_do_not_expand_unrelated_state_masks() {
+    let project = Project::new("scope-mask");
+    project.write(
+        "App.ruvue",
+        r#"<script setup lang="ts">
+import Child from "./Child.ruvue"
+</script><template><window><div class="outline"/><Child/></window></template>"#,
+    );
+    project.write(
+        "Child.ruvue",
+        r#"<template><div><div class="outline"/></div></template>
+<style scoped>.outline:focus { color: #ff0000; }</style>"#,
+    );
+    let code = ruvue_backend_ruvis::compile_program(&project.0.join("App.ruvue"))
+        .unwrap()
+        .rust;
+    assert_eq!(code.matches("mask:32,system:").count(), 1);
+}
