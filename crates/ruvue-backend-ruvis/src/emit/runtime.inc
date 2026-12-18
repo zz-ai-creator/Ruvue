@@ -323,6 +323,7 @@ struct Template {
     mask: usize,
     class_fields: &'static [&'static str],
     system: bool,
+    motion_sensitive: bool,
     select: fn(usize, usize, usize) -> usize,
     parent: Option<usize>,
     label: Option<&'static str>,
@@ -871,7 +872,7 @@ impl Live {
             let parent = m.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             m.variant
                 != (t.select)(
-                    style_group(self.reduce_motion, scene.logical_size(), model.switches, theme),
+                    style_group(self.reduce_motion && t.motion_sensitive, scene.logical_size(), model.switches, theme),
                     parent,
                     (flags & t.mask) | m.classes,
                 )
@@ -1039,7 +1040,7 @@ impl Live {
             let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
             let variant = (t.select)(
-                style_group(self.reduce_motion, scene.logical_size(), model.switches, theme),
+                style_group(self.reduce_motion && t.motion_sensitive, scene.logical_size(), model.switches, theme),
                 parent,
                 (flags & t.mask) | d.classes,
             );

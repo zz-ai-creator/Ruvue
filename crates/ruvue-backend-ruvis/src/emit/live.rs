@@ -1799,12 +1799,13 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             .iter()
             .map(|s| s.transition)
             .collect::<Vec<_>>();
+        let motion_sensitive = node.motion_sensitive;
         let system = node.lookup.keys().any(|(g, _, _)| g % 2 == 1);
         let mask = node.state_mask;
         let ids = &node.inherited_ids;
         // Keep large tables in read-only storage. A match with thousands of
         // layout temporaries can exhaust the default stack in debug builds.
-        writeln!(out,"transition:&{times:?},mask:{mask},system:{system},select:|group,parent,flags|{{const P:&[usize]=&{ids:?};let k=(group,P[parent],flags);").unwrap();
+        writeln!(out,"transition:&{times:?},mask:{mask},system:{system},motion_sensitive:{motion_sensitive},select:|group,parent,flags|{{const P:&[usize]=&{ids:?};let k=(group,P[parent],flags);").unwrap();
         if node.lookup.len() <= 32 {
             out.push_str("match k{");
             for (key, id) in node.lookup.iter() {

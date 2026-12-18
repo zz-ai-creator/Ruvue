@@ -45,6 +45,8 @@ pub struct StaticNode {
     #[serde(skip)]
     themed: bool,
     #[serde(skip)]
+    motion_sensitive: bool,
+    #[serde(skip)]
     inherited_ids: Vec<usize>,
     #[serde(skip)]
     state_mask: usize,
@@ -392,6 +394,8 @@ impl StaticUi {
         } else {
             id
         };
+        let bands = self.breakpoints.len() * 2 + 1;
+        let motion_stride = (bands << self.switches.len()) * 2;
         let (styles, live_styles, lookup) = if owner != id {
             let old = &self.nodes[owner];
             (
@@ -408,6 +412,11 @@ impl StaticUi {
                     return std::collections::BTreeSet::from([0]);
                 };
                 let ancestor = &self.nodes[i];
+                let group = if ancestor.motion_sensitive {
+                    group
+                } else {
+                    group % motion_stride
+                };
                 let g = if ancestor.themed { group } else { group & !1 };
                 ancestor
                     .lookup
@@ -415,12 +424,21 @@ impl StaticUi {
                     .map(|(_, id)| inherited_ids[*id])
                     .collect::<std::collections::BTreeSet<_>>()
             };
+            // A resolved parent ID already carries inherited values. Only
+            // split the lookup when the preference can change a local rule
+            // or the set of reachable parent IDs.
+            let motion_sensitive = self.motion_media
+                && (applicable.iter().any(|rule| {
+                    rule.reduced_motion.is_some()
+                        && (!node.inline_children.is_empty()
+                            || rule.scope.is_none_or(|id| node.scopes.contains(&id)))
+                }) || parent.is_some_and(|i| self.nodes[i].motion_sensitive)
+                    && (0..motion_stride).any(|g| parent_ids(g) != parent_ids(g + motion_stride)));
+            let variants = bands << usize::from(motion_sensitive);
+            let groups = variants << self.switches.len();
             // If both appearances reach the same resolved parent styles and
             // no local declaration resets the scheme, the parent ID alone
             // selects the theme. Keep both rows for inline selector trees.
-            let bands = self.breakpoints.len() * 2 + 1;
-            let variants = bands << usize::from(self.motion_media);
-            let groups = variants << self.switches.len();
             let separate = system
                 && (parent.is_none()
                     || !node.inline_children.is_empty()
@@ -505,6 +523,9 @@ impl StaticUi {
         };
         self.nodes.push(StaticNode {
             style_owner: owner,
+            motion_sensitive: lookup
+                .last_key_value()
+                .is_some_and(|(&(g, _, _), _)| g >= motion_stride),
             themed: lookup.keys().any(|(g, _, _)| g % 2 == 1),
             inherited_ids,
             styles,
@@ -760,6 +781,45 @@ mod reuse_tests {
                 nodes[4].live_styles[next(4, parent)].svg_color(),
                 if bits & 2 != 0 { "#00ff00" } else { "#000000" }
             );
+        }
+    }
+
+    #[test]
+    fn motion_media_is_local_and_preserves_inherited_values() {
+        let src = r#"<template><window width="320px" height="200px">
+            <div class="static"><div/></div>
+            <div class="motion"><div class="child"/></div>
+        </window></template>
+        <style>
+        .motion { color: #123456; }
+        @media (prefers-reduced-motion: reduce) { .motion { color: #abcdef; } }
+        @media (min-width: 200px) { .static { width: 120px; } }
+        </style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| {
+            Diagnostic::new(Path::new("Example.ruvue"), src, at, m)
+        })
+        .unwrap();
+        let n = &ui.nodes;
+        for node in &n[..3] {
+            assert!(!node.motion_sensitive);
+            assert_eq!(node.lookup.len(), 3);
+        }
+        assert!(n[3].motion_sensitive);
+        for band in 0..3 {
+            for (mode, color) in [(0, "#123456"), (1, "#abcdef")] {
+                let group = (band + 3 * mode) * 2;
+                let root = n[0].lookup[&(band * 2, 0, 0)];
+                let parent = n[3].lookup[&(group, n[3].inherited_ids[root], 0)];
+                let child_group = if n[4].motion_sensitive {
+                    group
+                } else {
+                    band * 2
+                };
+                let id = n[4].lookup[&(child_group, n[4].inherited_ids[parent], 0)];
+                assert_eq!(n[4].live_styles[id].svg_color(), color);
+            }
         }
     }
 

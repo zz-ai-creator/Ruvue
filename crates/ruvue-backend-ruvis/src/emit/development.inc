@@ -223,6 +223,9 @@ fn template(node: Data) -> Template {
         })),
         language: read_wire(&data[0]["language"]),
         mask: read_wire(&node["mask"]),
+        motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
+            *g >= ((document().breakpoints.len() * 2 + 1) << document().switches) * 2
+        }),
         system: lookup.iter().any(|((g, _, _), _)| g % 2 == 1),
         select: Box::new(move |group, parent, flags| {
             let key = (group, inherited[parent], flags);
