@@ -661,6 +661,7 @@ impl Pass<'_> {
                         "aria-checked"
                             | "aria-selected"
                             | "aria-orientation"
+                            | "aria-pressed"
                             | "aria-expanded"
                             | "aria-disabled"
                             | "aria-controls"
@@ -692,9 +693,9 @@ impl Pass<'_> {
                         }
                         // A boolean coercion would silently convert "mixed" to true.
                         "aria-checked" if checkbox => Some(ValueType::String),
-                        "disabled" | "aria-disabled" | "aria-expanded" | "aria-selected"
-                        | "aria-checked" | "aria-invalid" | "readonly" | "aria-hidden"
-                        | "aria-required" => Some(ValueType::Bool),
+                        "disabled" | "aria-disabled" | "aria-pressed" | "aria-expanded"
+                        | "aria-selected" | "aria-checked" | "aria-invalid" | "readonly"
+                        | "aria-hidden" | "aria-required" => Some(ValueType::Bool),
                         "required" if matches!(n.tag.as_str(), "input" | "textarea") => {
                             Some(ValueType::Bool)
                         }

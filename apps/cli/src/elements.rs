@@ -27,7 +27,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "div" => (
-            "@layout @click @keydown @keyup disabled :disabled aria-label accessible-label role aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
+            "@layout @click @keydown @keyup disabled :disabled aria-label accessible-label role aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
             true,
             true,
             json!({
@@ -110,7 +110,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "button" => (
-            "type @click @keydown @keyup disabled :disabled aria-label accessible-label aria-labelledby aria-describedby aria-expanded aria-controls aria-haspopup aria-disabled tabindex",
+            "type @click @keydown @keyup disabled :disabled aria-label accessible-label aria-labelledby aria-describedby aria-pressed aria-expanded aria-controls aria-haspopup aria-disabled tabindex",
             true,
             true,
             json!({

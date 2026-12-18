@@ -175,6 +175,7 @@ impl Preview {
             semantics["labelledBy"] = json!(s.labelled_by);
             semantics["describedBy"] = json!(s.described_by);
         }
+        semantics["ariaPressed"] = json!(self.scene.aria_pressed(h));
         semantics["expanded"] = json!(self.scene.expanded(h));
         if let Some(vertical) = self.scene.orientation_vertical(h) {
             semantics["orientation"] = json!(if vertical { "vertical" } else { "horizontal" });

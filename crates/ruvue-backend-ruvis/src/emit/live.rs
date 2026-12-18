@@ -39,6 +39,7 @@ struct Link {
     role: Option<String>,
     element_id: Option<(bool, String)>,
     label_for: Option<(bool, String)>,
+    aria_pressed: Option<(bool, String)>,
     expanded: Option<(bool, String)>,
     controls: Option<(bool, String)>,
     aria_disabled: Option<(bool, String)>,
@@ -831,6 +832,7 @@ impl Pass<'_> {
                     if matches!(
                         a.name.as_str(),
                         "aria-expanded"
+                            | "aria-pressed"
                             | "aria-disabled"
                             | "aria-selected"
                             | "aria-checked"
@@ -900,6 +902,7 @@ impl Pass<'_> {
                         }
                     };
                     let target = match a.name.as_str() {
+                        "aria-pressed" => &mut link.aria_pressed,
                         "aria-expanded" => &mut link.expanded,
                         "aria-disabled" => &mut link.aria_disabled,
                         "aria-selected" => &mut link.selected,
@@ -1180,6 +1183,9 @@ impl Pass<'_> {
         if role == Some("tab") && link.selected.is_none() {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
         }
+        if link.aria_pressed.is_some() && role != Some("button") {
+            return Err(error(n.byte, "aria-pressed requires a button".into()));
+        }
         if (link.expanded.is_some() || link.has_popup)
             && !button
             && !(link.click.is_some()
@@ -1407,6 +1413,7 @@ fn compile_module(
         for (attr, binding, ty) in [
             ("id", &link.element_id, ValueType::String),
             ("for", &link.label_for, ValueType::String),
+            ("aria-pressed", &link.aria_pressed, ValueType::Bool),
             ("aria-expanded", &link.expanded, ValueType::Bool),
             ("aria-controls", &link.controls, ValueType::String),
             ("aria-disabled", &link.aria_disabled, ValueType::Bool),
@@ -1671,9 +1678,9 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_pressed:{:?},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap
+            link.aria_pressed, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap
         )
         .unwrap();
         writeln!(

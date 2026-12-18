@@ -170,6 +170,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 非交互的 `role="separator"` 默认为水平。可用字面量或字符串绑定将 `aria-orientation` 设为 `horizontal` 或 `vertical`。桌面无障碍树和 CLI 均提供方向信息，可通过 `assertSemantics` 的 `orientation` 字段断言。
 
+切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
+
 带标签的 `progressbar` 支持有限数值 `aria-valuemin`、`aria-valuemax`（默认 0 和 100）、范围内的 `aria-valuenow` 和可选的 `aria-valuetext`。不确定进度时省略当前值。
 
 combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。

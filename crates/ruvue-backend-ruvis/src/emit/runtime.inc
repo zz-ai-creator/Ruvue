@@ -190,6 +190,7 @@ struct Semantics {
     labelled_by: Option<String>,
     described_by: Option<String>,
     description: Option<String>,
+    aria_pressed: Option<bool>,
     expanded: Option<bool>,
     controls: Option<String>,
     focusable_disabled: bool,
@@ -287,6 +288,7 @@ struct Template {
     run_styles: &'static [&'static [RunPaint]],
     href: Option<&'static str>,
     image: Option<ImageSpec>,
+    aria_pressed: Option<(bool, &'static str)>,
     expanded: Option<(bool, &'static str)>,
     controls: Option<(bool, &'static str)>,
     aria_disabled: Option<(bool, &'static str)>,
@@ -771,6 +773,7 @@ impl Live {
                             labelled_by: t.labelled_by.map(resolve).transpose()?,
                             described_by: t.described_by.map(resolve).transpose()?,
                             description: None,
+                            aria_pressed: t.aria_pressed.map(|v| boolean(Some(v))).transpose()?,
                             expanded: t.expanded.map(|v| boolean(Some(v))).transpose()?,
                             controls,
                             focusable_disabled,
@@ -1489,6 +1492,10 @@ impl Live {
                 scene
                     .set_focusable_disabled(h, d.semantics.focusable_disabled)
                     .map_err(|e| format!("Focusable disabled: {e:?}"))?;
+            }
+            if t.aria_pressed.is_some() {
+                scene.set_aria_pressed(h, d.semantics.aria_pressed)
+                    .map_err(|e| format!("Button toggle state: {e:?}"))?;
             }
             if t.expanded.is_some() {
                 scene

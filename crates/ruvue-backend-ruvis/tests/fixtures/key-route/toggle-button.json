@@ -1,0 +1,15 @@
+[
+  {"assertSemantics":{"label":"Plain","role":"Button","ariaPressed":null}},
+  {"assertSemantics":{"label":"Fixed","ariaPressed":true,"disabled":true}},
+  {"assertSemantics":{"label":"Pin","ariaPressed":false,"pressed":false}},
+  {"pointerDown":[15,15]},
+  {"assertSemantics":{"label":"Pin","ariaPressed":false,"pressed":true}},
+  {"pointerUp":[15,15]},
+  {"assertSemantics":{"label":"Pin","ariaPressed":true,"pressed":false}},
+  {"keyDown":"Space"},
+  {"assertSemantics":{"label":"Pin","ariaPressed":true}},
+  {"keyUp":"Space"},
+  {"assertSemantics":{"label":"Pin","ariaPressed":false}},
+  {"key":"Enter"},
+  {"assertSemantics":{"label":"Pin","ariaPressed":true}}
+]

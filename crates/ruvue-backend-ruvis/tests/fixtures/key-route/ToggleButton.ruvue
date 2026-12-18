@@ -1,0 +1,11 @@
+<script setup>
+const pinned = ref(false)
+function toggle() { pinned.value = !pinned.value }
+</script>
+<template>
+  <window width="240px" height="120px">
+    <button :aria-pressed="pinned" @click="toggle">Pin</button>
+    <button>Plain</button>
+    <button aria-pressed="true" disabled>Fixed</button>
+  </window>
+</template>

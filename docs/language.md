@@ -170,6 +170,8 @@ Label a group with `aria-label` and give it `role="tablist"` or `role="radiogrou
 
 A noninteractive `role="separator"` defaults to horizontal. Set `aria-orientation` to `horizontal` or `vertical` using a literal or string binding. The desktop accessibility tree and the CLI expose this direction. Use `orientation` in `assertSemantics`.
 
+For a toggle button, bind `<button :aria-pressed="pinned" @click="toggle">Pin</button>` and update the boolean in the handler. The role remains `Button`. In `tree`, `inspect` and `assertSemantics`, `ariaPressed` is the persistent value or `null` for an ordinary button. The separate `pressed` field in inspection tracks the active input gesture.
+
 A labelled `progressbar` supports finite `aria-valuemin` and `aria-valuemax` (defaults 0 and 100), an optional in-range `aria-valuenow` and optional `aria-valuetext`. Omit the current value for indeterminate progress.
 
 A combobox accepts boolean aria-expanded and string aria-valuetext. Options accept boolean aria-selected. Colon bindings update these properties. When an expanded single selector explicitly handles Tab, the first Tab or Shift+Tab runs the close handler and preserves focus. After collapse, traversal resumes. The component commits the highlighted value and updates state. See the [key fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.ruvue). CSS color applies to editor text and caret without discarding history when the color changes.
