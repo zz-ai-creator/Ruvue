@@ -806,6 +806,7 @@ impl Pass<'_> {
                                 | "menuitemcheckbox"
                                 | "menuitemradio"
                                 | "group"
+                                | "img"
                                 | "separator"
                         ) =>
                 {
@@ -1064,7 +1065,36 @@ impl Pass<'_> {
             ));
         }
         let passive = matches!(role, Some("tablist" | "radiogroup" | "progressbar"));
-        if matches!(role, Some("menu" | "group" | "form" | "separator")) {
+        if role == Some("img") {
+            if link.click.is_some()
+                || !link.keys.is_empty()
+                || n.tag != "div"
+                || field
+                || image
+                || label_element
+                || n.children.iter().flat_map(UiNode::descendants).any(|c| {
+                    matches!(
+                        c.tag.as_str(),
+                        "button" | "input" | "textarea" | "select" | "a" | "label" | "switch"
+                    ) || c.attributes.iter().any(|a| {
+                        a.name == "role" || a.role == Role::Event || a.role == Role::Reference
+                    })
+                })
+            {
+                return Err(error(n.byte, "Use role=img on a noninteractive div".into()));
+            }
+            if unnamed
+                && !link
+                    .aria_hidden
+                    .as_ref()
+                    .is_some_and(|(dynamic, value)| *dynamic || value == "true")
+            {
+                return Err(error(
+                    n.byte,
+                    "An image needs aria-label, aria-labelledby or aria-hidden".into(),
+                ));
+            }
+        } else if matches!(role, Some("menu" | "group" | "form" | "separator")) {
             if link.click.is_some() {
                 return Err(error(
                     n.byte,

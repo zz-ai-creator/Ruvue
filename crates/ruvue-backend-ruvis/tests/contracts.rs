@@ -907,6 +907,34 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
 }
 
 #[test]
+fn image_roles_require_a_name_or_decorative_state() {
+    let project = Project::new("image-role");
+    let path = project.0.join("App.ruvue");
+    for (attributes, content, valid) in [
+        (r#"aria-label="More""#, "<div/>", true),
+        (r#"aria-hidden="true""#, "", true),
+        (r#"aria-hidden="false""#, "", false),
+        ("", "", false),
+        (r#"aria-label="More""#, "<button>Open</button>", false),
+    ] {
+        project.write("App.ruvue", &format!(r#"<template><window><div role="img" {attributes}>{content}</div></window></template>"#));
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(result.is_ok(), valid, "{attributes} {content}");
+        if let Ok(program) = result {
+            assert!(
+                program
+                    .native_source()
+                    .contains("scene.set_image_alt(h, d.label.clone())")
+            );
+            let ir = program
+                .development_ir("quickjs", "software", "test")
+                .unwrap();
+            assert_eq!(ir["nodes"][1]["bindings"]["role"], "img");
+        }
+    }
+}
+
+#[test]
 fn label_slots_fold_per_call_and_preserve_hidden_markers() {
     let project = Project::new("label-slots");
     let path = project.0.join("App.ruvue");

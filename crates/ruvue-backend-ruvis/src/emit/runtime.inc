@@ -480,7 +480,7 @@ impl Live {
         ids: &BTreeMap<String, Key>,
     ) -> Result<(), String> {
         if !desired.iter().any(|d| {
-            d.semantics.labelled_by.is_some() || d.semantics.described_by.is_some()
+            self.specs[d.key.0].role == Some("img") || d.semantics.labelled_by.is_some() || d.semantics.described_by.is_some()
                 || self.specs[d.key.0].label_for.is_some()
                 || (self.specs[d.key.0].editor.is_some() || self.specs[d.key.0].native_choice || names_from_content(self.specs[d.key.0].role)) && d.label.is_none()
         }) {
@@ -546,7 +546,9 @@ impl Live {
                         labels.get(d.semantics.element_id.as_ref()?).map(|parts| parts.join(" "))
                     }
                 });
-            if (t.editor.is_some() || t.native_choice || t.labelled_by.is_some() || names_from_content(t.role)) && d.label.is_none() {
+            if t.role == Some("img") && d.semantics.aria_hidden {
+                d.label = None;
+            } else if (t.editor.is_some() || t.native_choice || t.labelled_by.is_some() || names_from_content(t.role) || t.role == Some("img")) && d.label.is_none() {
                 return Err("Expected a mounted accessible name or an aria-label fallback".into());
             }
             d.semantics.description = resolve(&mut d.semantics.described_by);
@@ -639,7 +641,7 @@ impl Live {
                         .map(read)
                         .transpose()?
                         .or_else(|| t.label.map(str::to_owned))
-                        .filter(|s| t.label_for.is_none() || t.label_field.is_none() || !s.trim().is_empty());
+                        .filter(|s| (t.label_for.is_none() && t.role != Some("img")) || t.label_field.is_none() || !s.trim().is_empty());
                     if t.image.is_none() && label.as_ref().is_some_and(|s| s.trim().is_empty()) {
                         return Err("Expected a nonempty accessible label".into());
                     }
@@ -1370,6 +1372,8 @@ impl Live {
                 scene
                     .control(h, d.label.as_deref().or(d.semantics.label_for.as_deref()).unwrap_or_default(), Role::Label)
                     .map_err(|e| format!("Label: {e:?}"))?;
+            } else if t.role == Some("img") {
+                scene.set_image_alt(h, d.label.clone()).map_err(|e| format!("Image name: {e:?}"))?;
             } else if let Some(event) = t.event.or(t.role) {
                 scene
                     .control(
