@@ -760,6 +760,7 @@ impl Pass<'_> {
                         if !matches!(
                             key,
                             "$css"
+                                | "border-radius"
                                 | "width"
                                 | "height"
                                 | "min-width"
@@ -781,6 +782,12 @@ impl Pass<'_> {
                         ) || n.root && (key.contains("width") || key.contains("height"))
                         {
                             return Err(bad());
+                        }
+                        if key == "border-radius" && !matches!(n.tag.as_str(), "button" | "div") {
+                            return Err(error(
+                                a.byte,
+                                "Bind border-radius on a panel or button".into(),
+                            ));
                         }
                         if key == "background" && n.tag == "text" {
                             return Err(error(a.byte, "Use background on a panel".into()));

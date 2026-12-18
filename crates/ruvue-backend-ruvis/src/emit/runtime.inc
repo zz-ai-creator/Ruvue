@@ -66,6 +66,9 @@ impl Inline {
         }
         let ratio = matches!(key, "flex-grow" | "flex-shrink");
         let percent = v.ends_with('%');
+        if key == "border-radius" && percent {
+            return Err("Expected a nonnegative pixel radius".into());
+        }
         let raw = if ratio {
             v
         } else {
@@ -1106,9 +1109,25 @@ impl Live {
                 self.mounted.insert(d.key, prev.unwrap());
                 continue;
             }
-            let (mut layout, mut visual, extra) = (t.style)(variant, scene.logical_size());
+            let (mut layout, mut visual, mut extra) = (t.style)(variant, scene.logical_size());
+            let mut bound_radius = None;
             for binding in &d.inline {
-                binding.apply(&mut layout, &mut visual, important)
+                if let Inline::Measure("border-radius", radius, _) = binding {
+                    bound_radius = Some(*radius);
+                } else {
+                    binding.apply(&mut layout, &mut visual, important)
+                }
+            }
+            if let (Some(radius), Extras::Panel(dec, ..)) = (bound_radius, &mut extra) {
+                for (corner, key) in dec.radii.iter_mut().zip([
+                    "border-top-left-radius", "border-top-right-radius",
+                    "border-bottom-right-radius", "border-bottom-left-radius",
+                ]) {
+                    if !important.contains(&key) { *corner = radius; }
+                }
+                if let Visual::Panel(_, uniform) = &mut visual {
+                    *uniform = if dec.radii.iter().all(|r| *r == dec.radii[0]) { dec.radii[0] } else { 0. };
+                }
             }
             // Static variants already contain the resolved CSS color. Repaint
             // only vectors with an effective inline override, including inherited ones.

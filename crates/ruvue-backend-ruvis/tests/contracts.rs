@@ -861,6 +861,24 @@ const n = ref(1)
 }
 
 #[test]
+fn bound_corner_radius_uses_a_runtime_value_without_class_variants() {
+    let project = Project::new("bound-radius");
+    let path = project.0.join("App.ruvue");
+    let source = r#"<script setup>const radius = ref("4px")</script>
+        <template><window><button :style="{ borderRadius: radius }">Apply</button>
+        <div :style="{ 'border-radius': radius }"/></window></template>"#;
+    project.write("App.ruvue", source);
+    let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let ui = serde_json::to_value(app.ui).unwrap();
+    for node in &ui["nodes"].as_array().unwrap()[1..3] {
+        assert!(node["class_fields"].as_array().unwrap().is_empty());
+    }
+    assert!(app.rust.contains("\"border-radius\""));
+    project.write("App.ruvue", &source.replace("<div ", "<text "));
+    assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+}
+
+#[test]
 fn slot_presence_is_resolved_per_instance_before_projection() {
     let project = Project::new("slot-presence");
     let path = project.0.join("App.ruvue");

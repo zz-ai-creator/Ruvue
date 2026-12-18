@@ -39,6 +39,7 @@ The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.ruvue) uses Ruvis `n
 
 - `:class="['meter', { active }]"` supports literal names, object shorthand, arrays and conditional expressions with statically known class names in both branches. See [scope, specificity and source order](m16.md).
 - `:style="[{ width: '80px', flexGrow: 0 }, { width: n + 'px', backgroundColor: tint }]"` accepts objects with static keys, shorthand and arrays. Later objects override the same key. Duplicate keys in one object are errors. Use `flexGrow` or quoted `'flex-grow'`. Keep hyphenated names in CSS. An empty string or null expression restores the stylesheet value.
+- On `div` and `button`, bind `:style="{ borderRadius: radius }"` to one nonnegative logical pixel value or px string. Percentages are unsupported. An empty string restores stylesheet radii. Important corner declarations take precedence.
 - Supported properties cover dimensions and their limits, physical offsets, uniform padding, margin, gap, flex grow/shrink/basis, panel background and inherited text color. Use #RGB, #RRGGBB, #RRGGBBAA or transparent.
 - Prefer explicit px or percentage strings. Existing numeric length bindings still use logical pixels. Migrate length expressions to include units first. Keep flex-grow and flex-shrink unitless. Nonzero lengths in static CSS require units.
 
