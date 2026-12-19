@@ -666,7 +666,8 @@ impl Program {
         for (i, (factory, m)) in locals.into_iter().enumerate() {
             let name = format!("rv_component_{i}");
             emit_factory(&mut code, &name, m);
-            writeln!(code,"#[doc(hidden)] pub const {factory}:ruvue_runtime::native_view::Factory={name}::binding::create;").unwrap();
+            // Preserve the exported symbol used by already prepared consumers.
+            writeln!(code,"#[doc(hidden)] #[allow(non_upper_case_globals)] pub const {factory}:ruvue_runtime::native_view::Factory={name}::binding::create;").unwrap();
         }
         code.push_str("}\n");
         code
