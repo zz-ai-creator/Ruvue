@@ -1,0 +1,25 @@
+<template>
+  <window width="440px" height="430px">
+    <div>
+      <Editor label="Accept" v-model="text" @update:modelValue="accepted"/>
+      <Editor label="Reject" :model-value="locked" @update:modelValue="reject"/>
+      <Editor label="Local"/>
+      <Delayed label="Delay" v-model:enabled="enabled"/>
+      <Delayed label="Default"/>
+      <text>Parent {{ text }}</text>
+      <text>Trace {{ trace }}</text>
+      <button @click="restore">Restore</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Editor;
+use crate::views::Delayed;
+struct State { enabled:bool, text:String, locked:String, trace:String }
+fn init()->State {State{enabled:false,text:"A".into(),locked:"L".into(),trace:String::new()}}
+impl State {
+ fn accepted(&mut self,v:String){self.trace.push_str(&format!("{v}={};",self.text));}
+ fn reject(&mut self,v:String){self.trace.push_str(&format!("{v};"));}
+ fn restore(&mut self){self.text="R".into();}
+}
+</script>

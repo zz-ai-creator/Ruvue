@@ -15,7 +15,18 @@
     }
     /* @timers */
     const __rv = __scope({}, [], [], /* @types */, false);
+    const __rvraw = __rv.ref;
+    const __rvmodels = new Map();
     /* @props */
+    __rv.ref = (name, ...init) => {
+        if (!__rvmodels.has(name)) return __rvraw(name, ...init);
+        const [index, event] = __rvmodels.get(name);
+        const source = __rvraw(name, __rvinitial[index] ?? init[0]);
+        return Object.freeze({
+            get value() { return source.value; },
+            set value(next) { __rvemit(event, next); }
+        });
+    };
     const __rvevents = /* @events */;
     const __rvqueue = [];
     function __rvemit(name, ...args) {

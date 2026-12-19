@@ -77,6 +77,7 @@ use syn::{FnArg, Item, ReturnType, Signature};
 pub struct Module {
     pub adapter: Option<String>,
     pub script_props: Option<String>,
+    pub script_ports: BTreeMap<String, String>,
     pub script_timers: BTreeSet<String>,
     pub script_args: BTreeMap<String, Vec<String>>,
     pub exposed: BTreeMap<String, Type>,
@@ -766,6 +767,13 @@ fn path(e: &oxc_ast::ast::Expression<'_>) -> Option<String> {
     }
 }
 impl Module {
+    fn port_field(&self, key: &str) -> usize {
+        let local = self.script_ports.get(key).map_or(key, String::as_str);
+        self.reads
+            .keys()
+            .position(|name| name == local)
+            .expect("declared component input")
+    }
     pub fn declarations(&self) -> impl Iterator<Item = &Module> {
         std::iter::once(self).chain(&self.modules)
     }
@@ -1164,7 +1172,7 @@ impl Module {
                 let adapter = m
                     .adapter
                     .as_ref()
-                    .map(|_| format!("/script:{:?}", m.script_args))
+                    .map(|_| format!("/script:{:?}/{:?}", m.script_args, m.script_ports))
                     .unwrap_or_default();
                 format!(
                     "{fields:?}/{actions:?}{adapter}/{:?}/{:?}/{:?}/{:?}/{:?}",

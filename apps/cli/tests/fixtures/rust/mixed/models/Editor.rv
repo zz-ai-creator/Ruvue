@@ -1,0 +1,15 @@
+<template>
+  <div>
+    <input :aria-label="label" v-model="draft"/>
+    <button @click="append">{{ label }} {{ draft }}</button>
+  </div>
+</template>
+<script setup lang="ts">
+const props = defineProps<{label:string}>()
+const draft = defineModel<string>({default:"Z"})
+function append(){draft.value += "x"}
+</script>
+<style scoped>
+input { height: 32px; width: 180px; }
+button { height: 32px; }
+</style>

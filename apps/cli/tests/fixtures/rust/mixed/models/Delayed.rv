@@ -1,0 +1,11 @@
+<template>
+  <button @click="later">{{ label }} {{ active }}</button>
+</template>
+<script setup lang="ts">
+import { setTimeout } from "ruvue/timers"
+const props = defineProps<{label:string}>()
+const active = defineModel<boolean>("enabled", {default:false})
+function later() {
+  setTimeout(() => { active.value = !active.value }, 20)
+}
+</script>

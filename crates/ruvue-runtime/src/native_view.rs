@@ -584,16 +584,20 @@ impl NativeView {
                 return Err(error("Non-finite Rust event argument"));
             }
             self.invalidate(event.site, row, None)?;
-            for (name, args) in events {
-                let binding = &self.plan.sites[event.site];
-                if let Some(index) = binding.model_events.get(name) {
-                    let [value] = args.as_slice() else {
-                        return Err(error("Expected one model value"));
-                    };
-                    self.assign(event.site, row, Target::Field(*index), value.clone())?;
-                } else if let Some(listener) = binding.listeners.get(name) {
-                    self.invoke_with(listener, row, &args)?;
-                }
+            self.route_emissions(event.site, row, events)?;
+        }
+        Ok(())
+    }
+    fn route_emissions(&mut self, site: usize, row: &Row, events: Emissions) -> Result<()> {
+        for (name, args) in events {
+            let binding = &self.plan.sites[site];
+            if let Some(index) = binding.model_events.get(name) {
+                let [value] = args.as_slice() else {
+                    return Err(error("Expected one model value"));
+                };
+                self.assign(site, row, Target::Field(*index), value.clone())?;
+            } else if let Some(listener) = binding.listeners.get(name) {
+                self.invoke_with(listener, row, &args)?;
             }
         }
         Ok(())
@@ -1000,9 +1004,17 @@ impl Behavior for NativeView {
                     .position(|spec| spec.identity == key.0)
                 {
                     self.dirty.mark(site, (*key).clone(), None);
-                    for (name, args) in events {
-                        if let Some(listener) = self.plan.sites[site].listeners.get(name) {
-                            self.invoke(listener, &key.1, &args)?;
+                    if !events.is_empty() {
+                        if self.plan.sites[site].depth == 0 {
+                            self.route_emissions(site, &Row::default(), events)?;
+                        } else if let Some(row) = self
+                            .rows
+                            .values()
+                            .filter_map(|table| table.keyed.get(&key.1))
+                            .find(|row| row.mounted.contains(key.as_ref()))
+                            .cloned()
+                        {
+                            self.route_emissions(site, &row, events)?;
                         }
                     }
                 }

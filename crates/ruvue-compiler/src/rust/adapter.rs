@@ -52,9 +52,12 @@ pub(super) fn adapt(
     if !setup.native.is_empty()
         || !setup.template_refs.is_empty()
         || (!child && setup.props_object)
-        || !setup.defaults.is_empty()
+        || setup
+            .defaults
+            .keys()
+            .any(|k| !setup.models.values().any(|m| m == k))
         || (!child && setup.emitter.is_some())
-        || !setup.models.is_empty()
+        || (!child && !setup.models.is_empty())
     {
         return Err(Error::new(
             offset,
@@ -105,11 +108,30 @@ pub(super) fn adapt(
             }
         };
         m.read(name.clone(), ty, String::new())?;
-        if p.access == Access::Input {
-            if !child || !p.required {
-                return Err(Error::new(offset, "Expected a required child script prop"));
+        if matches!(p.access, Access::Input | Access::Model) {
+            let model = p.access == Access::Model;
+            let public = setup
+                .models
+                .iter()
+                .find_map(|(external, local)| (local == name).then_some(external))
+                .unwrap_or(name);
+            let key = kebab(public).replace('-', "_");
+            if !child || (!model && !p.required) || m.props.insert(key.clone(), ty).is_some() {
+                return Err(Error::new(
+                    offset,
+                    "Expected a unique required prop or scalar child model",
+                ));
             }
-            m.props.insert(name.clone(), ty);
+            m.script_ports.insert(key.clone(), name.clone());
+            if model {
+                m.writes.insert(name.clone());
+                if !p.required && setup.defaults.contains_key(name) {
+                    m.optional.insert(key.clone());
+                }
+                let event = format!("update-{}", key.replace('_', "-"));
+                m.emits.insert(event.clone(), (event, vec![ty]));
+                m.models.insert(key);
+            }
         } else if p.access == Access::Private {
             m.writes.insert(name.clone());
         } else if p.access == Access::Computed {

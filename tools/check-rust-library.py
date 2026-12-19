@@ -141,6 +141,21 @@ scenario="test.json"
                 result = run(app, "test", "--engine", engine)
                 assert result["requiresVm"] and len(result["steps"]) == 15
                 print("Rust parent", lang, engine, len(result["steps"]), flush=True)
+        models = mixed / "models"
+        write(app / "test.json", (models / "test.json").read_text())
+        for lang in ("ts", "js"):
+            for file in models.glob("*.rv"):
+                source = file.read_text()
+                if lang == "js":
+                    source = (source.replace('lang="ts"', 'lang="js"')
+                              .replace("defineProps<{label:string}>()", "defineProps({label:String})")
+                              .replace("defineModel<string>", "defineModel")
+                              .replace("defineModel<boolean>", "defineModel"))
+                write(app / "src" / file.name, source)
+            for engine in ("quickjs", "v8"):
+                result = run(app, "test", "--engine", engine)
+                assert result["requiresVm"] and len(result["steps"]) == 31
+                print("Rust model", lang, engine, len(result["steps"]), flush=True)
         nested = mixed / "nested"
         for file in nested.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())

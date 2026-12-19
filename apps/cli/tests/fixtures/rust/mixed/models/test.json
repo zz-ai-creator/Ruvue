@@ -1,0 +1,12 @@
+[
+ {"assertVisible":"Accept A"},{"assertVisible":"Reject L"},{"assertVisible":"Local Z"},
+ {"click":"Accept A"},{"assertVisible":"Parent Ax"},{"assertVisible":"Trace Ax=Ax;"},
+ {"click":"Reject L"},{"click":"Reject L"},{"assertVisible":"Trace Ax=Ax;Lx;Lx;"},
+ {"click":"Local Z"},{"assertVisible":"Local Zx"},{"click":"Restore"},{"assertVisible":"Accept R"},
+ {"click":"Reject"},{"key":"End"},{"type":"y"},{"assertVisible":"Trace Ax=Ax;Lx;Lx;Ly;"},
+ {"assertSelection":{"label":"Reject","display":"L","caret":1}},
+ {"click":"Accept"},{"key":"End"},{"type":"q"},{"assertVisible":"Parent Rq"},
+ {"assertVisible":"Trace Ax=Ax;Lx;Lx;Ly;Rq=Rq;"},{"assertVisible":"Local Zx"},
+ {"click":"Delay false"},{"click":"Default false"},{"advanceMs":19},{"assertVisible":"Delay false"},
+ {"advanceMs":1},{"assertVisible":"Delay true"},{"assertVisible":"Default true"}
+]

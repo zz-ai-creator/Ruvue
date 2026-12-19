@@ -245,7 +245,11 @@ impl Component for ScriptRoot {
             Value::Number(self.module as f64),
         ];
         for p in self.props.drain(..) {
-            args.push(output(p)?);
+            args.push(if matches!(p, Scalar::Absent(_)) {
+                Value::Undefined
+            } else {
+                output(p)?
+            });
         }
         let initial = session.call("__rvMount", &args)?;
         self.session = Some(session.clone());

@@ -19,26 +19,43 @@ pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String>
 fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
     let setup = m.adapter.as_ref()?;
     let mut props = String::new();
-    for (i, name) in m.props.keys().enumerate() {
-        writeln!(props, "const {name}=__rv.ref({name:?},__rvinitial[{i}]);").unwrap();
+    for (i, (key, name)) in m.script_ports.iter().enumerate() {
+        if m.models.contains(key) {
+            let event = format!("update-{}", key.replace('_', "-"));
+            writeln!(props, "__rvmodels.set({name:?}, [{i},{event:?}]);").unwrap();
+        } else {
+            writeln!(props, "const {name}=__rv.ref({name:?},__rvinitial[{i}]);").unwrap();
+        }
     }
     if let Some(alias) = &m.script_props {
         let getters = m
-            .props
-            .keys()
+            .script_ports
+            .iter()
+            .filter_map(|(key, name)| (!m.models.contains(key)).then_some(name))
             .map(|name| format!("get {name}(){{return {name}.value}}"))
             .collect::<Vec<_>>()
             .join(",");
         writeln!(props, "const {alias}=Object.freeze({{{getters}}});").unwrap();
     }
     let updates = m
-        .props
-        .keys()
+        .script_ports
+        .values()
         .enumerate()
-        .map(|(i, name)| format!("{name}.value=__rvnext[{i}];"))
+        .map(|(i, name)| format!("__rvraw({name:?}).value=__rvnext[{i}];"))
         .collect::<String>();
     writeln!(props, "const __rvupdate=__rvnext=>{{{updates}}};").unwrap();
-    let fields = m.reads.keys().cloned().collect::<Vec<_>>().join(",");
+    let fields = m
+        .reads
+        .keys()
+        .map(|name| {
+            if m.writes.contains(name) {
+                format!("__rvraw({name:?})")
+            } else {
+                name.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",");
     let actions = m.script_args.keys().cloned().collect::<Vec<_>>().join(",");
     let types = m
         .reads

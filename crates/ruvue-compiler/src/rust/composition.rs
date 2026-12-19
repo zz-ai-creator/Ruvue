@@ -581,7 +581,7 @@ impl Module {
             let value = match a.role {
                 Role::Model if child.models.contains(&key) => {
                     let target = self.writable(&a.value, ty, a.byte)?;
-                    let field = child.reads.keys().position(|k| k == &key).unwrap();
+                    let field = child.port_field(&key);
                     site.models.insert(field, target);
                     self.parse_expr(&a.value, a.byte)?
                 }
@@ -636,7 +636,7 @@ impl Module {
             );
         }
         for key in &child.models {
-            let field = child.reads.keys().position(|k| k == key).unwrap();
+            let field = child.port_field(key);
             let event = format!("update-{}", key.replace('_', "-"));
             if let Some((_, args)) = child.emits.get(&event)
                 && args.as_slice() != [child.props[key]]
