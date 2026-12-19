@@ -3,7 +3,8 @@
 use oxc_ast::ast::{
     ArrowFunctionBody, ArrowFunctionExpression, AssignmentExpression, AssignmentTarget,
     BindingPattern, CallExpression, Class, Expression, ExpressionStatement, FormalParameters,
-    FunctionBody, SimpleAssignmentTarget, Statement, UpdateExpression, VariableDeclarator,
+    FunctionBody, ObjectPropertyKind, SimpleAssignmentTarget, Statement, UpdateExpression,
+    VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, SourceType, Span};
@@ -13,11 +14,13 @@ struct Call<'a> {
     name: &'a str,
     span: Span,
     callee: Option<Span>,
+    receiver: Option<(u32, bool)>,
 }
 #[derive(Default)]
 struct Frame<'a> {
     calls: Vec<Call<'a>>,
     aliases: BTreeMap<&'a str, Vec<&'a str>>,
+    members: BTreeMap<&'a str, Vec<&'a str>>,
     statements: BTreeMap<u32, u32>,
 }
 impl<'a> Frame<'a> {
@@ -27,6 +30,7 @@ impl<'a> Frame<'a> {
                 name: id.name.as_str(),
                 span,
                 callee: None,
+                receiver: None,
             });
         }
     }
@@ -40,6 +44,20 @@ impl<'a> Visit<'a> for Frame<'a> {
                 .entry(id.name.as_str())
                 .or_default()
                 .push(source.name.as_str());
+        }
+        if let (BindingPattern::BindingIdentifier(id), Some(Expression::ObjectExpression(obj))) =
+            (&decl.id, &decl.init)
+        {
+            for property in &obj.properties {
+                if let ObjectPropertyKind::ObjectProperty(field) = property
+                    && let Expression::Identifier(source) = &field.value
+                {
+                    self.members
+                        .entry(id.name.as_str())
+                        .or_default()
+                        .push(source.name.as_str());
+                }
+            }
         }
         walk::walk_variable_declarator(self, decl);
     }
@@ -90,13 +108,19 @@ impl<'a> Visit<'a> for Frame<'a> {
         walk::walk_expression_statement(self, stmt);
     }
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
-        if let Expression::Identifier(id) = &call.callee
-            && !call.optional
+        let receiver = match &call.callee {
+            Expression::StaticMemberExpression(m) if !m.optional => Some((&m.object, false)),
+            Expression::ComputedMemberExpression(m) if !m.optional => Some((&m.object, true)),
+            _ => None,
+        };
+        if !call.optional
+            && let Expression::Identifier(id) = receiver.map_or(&call.callee, |(obj, _)| obj)
         {
             self.calls.push(Call {
                 name: id.name.as_str(),
                 span: call.span,
-                callee: Some(id.span),
+                callee: Some(call.callee.span()),
+                receiver: receiver.map(|(_, computed)| (id.span.end, computed)),
             });
         }
         walk::walk_call_expression(self, call);
@@ -123,7 +147,19 @@ impl Frame<'_> {
                 insertions.push((start, "("));
                 insertions.push((end, ")"));
             }
-            if let Some(callee) = call.callee {
+            if let (Some(callee), Some((end, computed))) = (call.callee, call.receiver) {
+                // Read the property once before arguments. Preserve the original
+                // receiver even if a getter or an argument reassigns its name.
+                insertions.push((start, "yield* __rvmember("));
+                if computed {
+                    // Keep [expr] in the caller's scope (arguments, this and yield).
+                    insertions.push((end, ","));
+                    insertions.push((callee.end, ")"));
+                } else {
+                    insertions.push((end, ",function(){return this"));
+                    insertions.push((callee.end, "})"));
+                }
+            } else if let Some(callee) = call.callee {
                 insertions.push((start, "yield* __rvresolve("));
                 insertions.push((callee.end, ")"));
             } else {
@@ -259,7 +295,17 @@ pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, Str
     let mut checkpoints = BTreeMap::<_, BTreeSet<u32>>::new();
     for (&key, action) in &frames {
         for call in &action.frame.calls {
-            let candidates = targets(call.name, &action.frame, &outer);
+            let mut candidates = targets(call.name, &action.frame, &outer);
+            if call.receiver.is_some() {
+                let receivers = std::mem::take(&mut candidates);
+                for receiver in receivers {
+                    for frame in [&action.frame, &outer] {
+                        for member in frame.members.get(receiver).into_iter().flatten() {
+                            candidates.extend(targets(member, &action.frame, &outer));
+                        }
+                    }
+                }
+            }
             if call.callee.is_some() {
                 for target in candidates {
                     callers
@@ -298,6 +344,30 @@ pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, Str
         ));
     }
     out
+}
+
+#[test]
+fn methods_retain_the_receiver_and_use_existing_checkpoints() {
+    let js = actions(
+        r#"
+        const port = { publish: emit }
+        function send() { port.publish("tick"); return this.id }
+        function run(key) {
+            const api = { send, id: 4 }
+            const alias = api
+            return alias[key]()
+        }
+        function unrelated() { console.log("ok") }
+        "#,
+        "emit",
+        &BTreeMap::new(),
+    );
+    assert_eq!(js.matches("__rvsync.set(").count(), 2);
+    assert_eq!(js.matches("__rvmember(").count(), 2);
+    assert!(!js.contains("console"));
+    let arena = oxc_allocator::Allocator::default();
+    let generated = oxc_parser::Parser::new(&arena, &js, SourceType::mjs()).parse();
+    assert!(generated.diagnostics.is_empty(), "{js}");
 }
 
 #[test]

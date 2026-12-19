@@ -70,6 +70,15 @@
     function __rvresolve(fn) {
         return __rvtargets.get(fn) ?? function* (...args) { return fn(...args); };
     }
+    function __rvmember(receiver, read) {
+        const fn = typeof read === "function" ? Reflect.apply(read, receiver, [])
+            : receiver[read[read.length - 1]];
+        const action = __rvtargets.get(fn);
+        return function* (...args) {
+            if (action) return yield* Reflect.apply(action, receiver, args);
+            return Reflect.apply(fn, receiver, args);
+        };
+    }
     const __refs = /* @references */;
     /* @setup */
     const __rvfields = [/* @fields */];

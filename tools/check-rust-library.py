@@ -353,6 +353,24 @@ scenario="test.json"
             result = run(app, "test", "--engine", engine)
             assert len(result["steps"]) == 5
             print("Reassigned synchronous loop", engine, flush=True)
+        routed = original.replace('notify("tick")', '''const port = { send: notify }
+  port.send("tick")
+  if (this.id !== 7) throw Error("lost receiver")''').replace("() => fire()", """() => {
+  let reads = 0
+  const methods = { id: 7, fire, get chosen() { reads++; return this.fire },
+                    check() { return this.id } }
+  const key = "chosen"
+  if (methods.check() !== 7) throw Error("lost fallback receiver")
+  let keys = 0
+  const result = methods[++keys && key]()
+  if (reads !== 1 || keys !== 1) throw Error("member evaluated repeatedly")
+  return result
+}""")
+        write(pulse, routed)
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert len(result["steps"]) == 5
+            print("Member synchronous loop", engine, flush=True)
         write(pulse, original.replace("i<3", "i<1025"))
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)
