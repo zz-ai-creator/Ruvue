@@ -25,6 +25,11 @@ pub struct NativeProfile {
     pub component_events: usize,
     pub component_listeners: usize,
     pub vm_calls: usize,
+    /// Inclusive elapsed time in engine.call, including nested Rust callbacks.
+    pub vm_elapsed_ns: u64,
+    pub vm_jobs_ns: u64,
+    pub host_callbacks: usize,
+    pub host_elapsed_ns: u64,
     /// Logical scalar payload, excluding function names, tags and engine overhead.
     pub vm_argument_bytes: usize,
     /// Jobs drains, not the number of individual promise reactions.
@@ -49,6 +54,10 @@ impl std::ops::AddAssign for NativeProfile {
         self.component_events += rhs.component_events;
         self.component_listeners += rhs.component_listeners;
         self.vm_calls += rhs.vm_calls;
+        self.vm_elapsed_ns += rhs.vm_elapsed_ns;
+        self.vm_jobs_ns += rhs.vm_jobs_ns;
+        self.host_callbacks += rhs.host_callbacks;
+        self.host_elapsed_ns += rhs.host_elapsed_ns;
         self.vm_argument_bytes += rhs.vm_argument_bytes;
         self.vm_job_checkpoints += rhs.vm_job_checkpoints;
         self.vm_response_bytes += rhs.vm_response_bytes;
@@ -56,8 +65,40 @@ impl std::ops::AddAssign for NativeProfile {
     }
 }
 #[derive(Default, Clone)]
-struct Profiler(Rc<Cell<Option<NativeProfile>>>);
+#[doc(hidden)]
+pub struct Profiler(Rc<Cell<Option<NativeProfile>>>);
 impl Profiler {
+    fn timed<T>(&self, run: impl FnOnce() -> T, record: impl FnOnce(&mut NativeProfile, u64)) -> T {
+        if self.0.get().is_none() {
+            return run();
+        }
+        let start = std::time::Instant::now();
+        let result = run();
+        let nanos = start.elapsed().as_nanos() as u64;
+        // Read the counters again after nested callbacks have returned.
+        self.record(|p| record(p, nanos));
+        result
+    }
+    pub fn register(
+        &self,
+        engine: &mut dyn crate::ScriptEngine,
+        name: &str,
+        f: crate::HostFunction,
+    ) -> Result<()> {
+        let profile = self.clone();
+        engine.register(
+            name,
+            Box::new(move |args| {
+                profile.timed(
+                    || f(args),
+                    |p, ns| {
+                        p.host_callbacks += 1;
+                        p.host_elapsed_ns += ns;
+                    },
+                )
+            }),
+        )
+    }
     fn record(&self, update: impl FnOnce(&mut NativeProfile)) {
         if let Some(mut p) = self.0.get() {
             update(&mut p);
@@ -72,7 +113,7 @@ pub use script::{ScriptEvents, ScriptRoot, ScriptSession};
 pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
-pub type BoundEngine = Box<dyn FnOnce() -> Result<Box<dyn crate::ScriptEngine>>>;
+pub type BoundEngine = Box<dyn FnOnce(Profiler) -> Result<Box<dyn crate::ScriptEngine>>>;
 pub trait Component {
     fn event_suspended(&self) -> bool {
         false
@@ -96,6 +137,7 @@ pub trait Component {
         &mut self,
         _session: &mut Option<Rc<ScriptSession>>,
         _factory: &mut Option<BoundEngine>,
+        _profile: &Profiler,
         _parent: Option<u64>,
         _context: &[String],
         _cancel: Option<&crate::ScriptCancellation>,
@@ -538,6 +580,7 @@ impl NativeView {
             component.bind_script(
                 &mut self.scripts,
                 &mut self.script_factory,
+                &self.profile,
                 parent,
                 &self.plan.sites[site].script_context,
                 self.cancellation.as_ref(),
@@ -1096,9 +1139,6 @@ impl Behavior for NativeView {
         self.origin = origin;
     }
     fn begin_profile(&mut self) -> Result<()> {
-        if let Some(session) = &self.scripts {
-            session.stats.take();
-        }
         self.profile.0.set(Some(NativeProfile::default()));
         Ok(())
     }
@@ -1107,11 +1147,7 @@ impl Behavior for NativeView {
         Ok((p.reads, p.cached_reads))
     }
     fn native_profile(&mut self) -> NativeProfile {
-        let mut stats = self.profile.0.take().unwrap_or_default();
-        if let Some(session) = &self.scripts {
-            stats += session.stats.take();
-        }
-        stats
+        self.profile.0.take().unwrap_or_default()
     }
     fn reproject(&mut self, plan: &'static Plan) -> Result<Patch> {
         if self.previous.is_some() {

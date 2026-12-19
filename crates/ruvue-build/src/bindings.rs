@@ -63,18 +63,28 @@ pub fn install(
     if imports.is_empty() {
         return Ok(());
     }
+    let (marker, parameter, register) = if source.contains("/*ruvue-mixed-factory*/factory") {
+        (
+            "/*ruvue-mixed-factory*/factory",
+            "profile:ruvue_runtime::native_view::Profiler",
+            "profile.register(engine.as_mut(),",
+        )
+    } else {
+        ("/*ruvue-native-factory*/factory", "", "engine.register(")
+    };
     if cli {
         source.push_str("\nmod __rv_api {pub use ::ruvis;pub use ::ruvue_runtime::{Handle,surface}; pub type Context=::ruvue_runtime::NativeContext<::ruvis::desktop::Wake>;}\n");
     }
-    code.push_str(
-        r#"{
+    write!(
+        code,
+        r#"{{
         let session=_bindings.clone();
-        engine.register("__rvRelease",Box::new(move|args|{
-            if let [Value::Number(id)]=args {session.release(*id as usize);}
+        {register}"__rvRelease",Box::new(move|args|{{
+            if let [Value::Number(id)]=args {{session.release(*id as usize);}}
             Ok(Value::Undefined)
-        }))?;
-    }"#,
-    );
+        }}))?;
+    }}"#
+    )?;
     for file in imports.iter().map(|(f, _)| f).collect::<BTreeSet<_>>() {
         let m = Native::parse(file)?;
         let path = project
@@ -159,7 +169,7 @@ pub fn install(
                 code,
                 r#"{{
                 {capture}
-                engine.register("{id}_{name}",Box::new(move|args|{{
+                {register}"{id}_{name}",Box::new(move|args|{{
                     let [Value::String(data)]=args else{{return Err(ScriptError::Type("Expected native argument array".into()))}};
                     let result=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||->std::result::Result<serde_json::Value,String>{{
                         {port}
@@ -177,13 +187,12 @@ pub fn install(
         }
     }
     if !code.is_empty() {
-        let marker = "/*ruvue-native-factory*/factory";
         let at = source
             .rfind(marker)
             .ok_or("Native modules require a script worker")?;
         source.replace_range(
             at..at + marker.len(),
-            &format!("move ||{{let mut engine=factory()?;{code} Ok(engine)}}"),
+            &format!("move |{parameter}|{{let mut engine=factory()?;{code} Ok(engine)}}"),
         );
     }
     Ok(())

@@ -464,7 +464,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
 "#)
         .replace("// @factory", if bindings {
-            "let _bindings=native.port(); let factory=engine; let create=/*ruvue-native-factory*/factory;"
+            "let _bindings=native.port(); let factory=engine; let create=/*ruvue-mixed-factory*/factory;"
         } else { "" })
         .replace("@constructor", if bindings { "mount_with_engine" } else { "mount_worker" })
         .replace("@extra", if bindings { ",Box::new(create)" } else { "" })

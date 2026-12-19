@@ -138,7 +138,7 @@ pub struct ScriptSession {
     serial: Cell<u64>,
     pub(super) owners: std::cell::RefCell<std::collections::BTreeMap<u64, (usize, Key)>>,
     pub(super) dirty: std::cell::RefCell<BTreeSet<u64>>,
-    pub(super) stats: Cell<NativeProfile>,
+    profile: Profiler,
 }
 impl ScriptSession {
     fn cancelled(&self) -> bool {
@@ -154,13 +154,14 @@ impl ScriptSession {
         Ok(())
     }
     fn jobs(&self) -> Result<()> {
-        let mut stats = self.stats.get();
-        stats.vm_job_checkpoints += 1;
-        self.stats.set(stats);
-        self.engine
-            .try_borrow_mut()
-            .map_err(|_| Error::Busy)?
-            .jobs()?;
+        let mut engine = self.engine.try_borrow_mut().map_err(|_| Error::Busy)?;
+        self.profile.timed(
+            || engine.jobs(),
+            |p, ns| {
+                p.vm_job_checkpoints += 1;
+                p.vm_jobs_ns += ns;
+            },
+        )?;
         Ok(())
     }
     pub(super) fn deliver(&self, args: &[Value]) -> Result<()> {
@@ -172,32 +173,31 @@ impl ScriptSession {
         let ids: Vec<u64> = serde_json::from_str(&packet)
             .map_err(|_| error("Invalid native delivery recipients"))?;
         self.dirty.borrow_mut().extend(ids);
-        let mut stats = self.stats.get();
-        stats.vm_response_bytes += packet.len();
-        stats.vm_packets += 1;
-        self.stats.set(stats);
+        self.profile.record(|p| {
+            p.vm_response_bytes += packet.len();
+            p.vm_packets += 1;
+        });
         Ok(())
     }
     fn call(&self, name: &str, args: &[Value]) -> Result<Value> {
         if self.cancelled() {
             return Err(Error::Closed);
         }
-        let mut stats = self.stats.get();
-        stats.vm_calls += 1;
-        stats.vm_argument_bytes += args
-            .iter()
-            .map(|arg| match arg {
-                Value::Undefined | Value::Null => 0,
-                Value::Bool(_) => 1,
-                Value::Number(_) => 8,
-                Value::String(s) => s.len(),
-            })
-            .sum::<usize>();
-        self.stats.set(stats);
-        self.engine
-            .try_borrow_mut()
-            .map_err(|_| Error::Busy)?
-            .call(name, args)
+        self.profile.record(|stats| {
+            stats.vm_calls += 1;
+            stats.vm_argument_bytes += args
+                .iter()
+                .map(|arg| match arg {
+                    Value::Undefined | Value::Null => 0,
+                    Value::Bool(_) => 1,
+                    Value::Number(_) => 8,
+                    Value::String(s) => s.len(),
+                })
+                .sum::<usize>();
+        });
+        let mut engine = self.engine.try_borrow_mut().map_err(|_| Error::Busy)?;
+        self.profile
+            .timed(|| engine.call(name, args), |p, ns| p.vm_elapsed_ns += ns)
     }
 }
 
@@ -319,10 +319,10 @@ impl ScriptRoot {
         }
         let session = self.session.as_ref().ok_or(Error::Closed)?;
         session.dirty.borrow_mut().extend(dirty);
-        let mut stats = session.stats.get();
-        stats.vm_response_bytes += packet.len();
-        stats.vm_packets += 1;
-        session.stats.set(stats);
+        session.profile.record(|p| {
+            p.vm_response_bytes += packet.len();
+            p.vm_packets += 1;
+        });
         Ok(())
     }
     fn dispatch(&mut self, args: &[Value]) -> Result<()> {
@@ -428,13 +428,14 @@ impl Component for ScriptRoot {
         &mut self,
         slot: &mut Option<Rc<ScriptSession>>,
         factory: &mut Option<BoundEngine>,
+        profile: &Profiler,
         parent: Option<u64>,
         context: &[String],
         cancel: Option<&crate::ScriptCancellation>,
     ) -> Result<()> {
         if slot.is_none() {
             let mut engine = match factory.take() {
-                Some(create) => create()?,
+                Some(create) => create(profile.clone())?,
                 None => (self.engine)()?,
             };
             if let Some(cancel) = cancel {
@@ -447,7 +448,7 @@ impl Component for ScriptRoot {
                 serial: Cell::new(0),
                 owners: Default::default(),
                 dirty: Default::default(),
-                stats: Cell::default(),
+                profile: profile.clone(),
             }));
         }
         let session = slot.as_ref().ok_or(Error::Closed)?;
@@ -483,10 +484,10 @@ impl Component for ScriptRoot {
         else {
             return Err(error("Missing deferred script field"));
         };
-        let mut stats = session.stats.get();
-        stats.vm_response_bytes += packet.len();
-        stats.vm_packets += 1;
-        session.stats.set(stats);
+        session.profile.record(|p| {
+            p.vm_response_bytes += packet.len();
+            p.vm_packets += 1;
+        });
         scalar(
             serde_json::from_str(&packet).map_err(|_| error("Invalid deferred script value"))?,
             &self.types[index],

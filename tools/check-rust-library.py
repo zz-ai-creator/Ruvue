@@ -88,7 +88,7 @@ scenario="test.json"
             out.write('ClearField="src/ClearField.rv"\n')
         write(kit / "src/ClearField.rv", (mixed / "ClearField.rv").read_text())
         run(kit, "prepare")
-        def measure(test, scenario, engine, *, checkpoints=()):
+        def measure(test, scenario, engine, *, checkpoints=(), callbacks=None):
             wire = run(app, "emit", "--engine", engine)["view"]
             wire["mode"] = "inspect"
             result = subprocess.run([test["executable"], '{"command":"measure","theme":"light","scale":1}'],
@@ -102,6 +102,17 @@ scenario="test.json"
             packets = [row["trace"]["worker"]["native"]["vmPackets"] for row in rows]
             profiles = [row["trace"]["worker"]["native"] for row in rows]
             for i, (action, profile) in enumerate(zip(json.loads(scenario), profiles, strict=True)):
+                assert profile["hostCallbacks"] == (callbacks or {}).get(i, 0), profile
+                if not profile["hostCallbacks"]:
+                    assert profile["hostElapsedNs"] == 0, profile
+                if not profile["vmCalls"]:
+                    assert profile["vmElapsedNs"] == 0, profile
+                if not profile["vmJobCheckpoints"]:
+                    assert profile["vmJobsNs"] == 0, profile
+                if profile["hostCallbacks"]:
+                    assert profile["vmElapsedNs"] >= profile["hostElapsedNs"], profile
+                    print("Bridge timing", engine, action, profile["hostCallbacks"],
+                          profile["hostElapsedNs"], profile["vmElapsedNs"], flush=True)
                 assert profile["vmJobCheckpoints"] == int(i in checkpoints), profile
                 assert (profile["vmArgumentBytes"] > 0) == (profile["vmCalls"] > 0), profile
                 if action.get("click") == "Clear" or action.get("key") == "Enter":
@@ -366,6 +377,8 @@ scenario="test.json"
                 result = run(app, "test", "--engine", engine)
                 assert result["requiresVm"] and len(result["steps"]) == 21
                 print("Native bridge", lang, engine, len(result["steps"]), flush=True)
+                measure(result, json.dumps([{"click":"Show"}, {"click":"Inspect"},
+                                            {"assertVisible":"Drops 0"}]), engine, callbacks={0:1, 1:1})
         sample = ROOT / "examples/native-bridge"
         source = (sample / "App.rv").read_text()
         write(app / "src/adapter.rs", (sample / "adapter.rs").read_text())
