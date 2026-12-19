@@ -148,6 +148,9 @@ impl Component for State {
             "reverse" => self.items.reverse(),
             "hide" => self.hidden = true,
             "show" => self.hidden = false,
+            "burst" => return Ok(vec![("tick", vec![]); 2]),
+            "fan" => return Ok(vec![("done", vec![]); ruvue_runtime::MAX_EVENTS / 2 - 1]),
+            "overflow" => return Ok(vec![("done", vec![]); ruvue_runtime::MAX_EVENTS / 2]),
             "inc" => self.value.push('x'),
             "index" => self.value = args[0].clone().text(),
             "edit" => self.value = args[0].clone().text(),
@@ -352,6 +355,33 @@ const TYPES: &[Kind] = &[
     Kind::String,
     Kind::String,
 ];
+#[test]
+fn nested_emissions_share_one_budget_per_input() {
+    use ruvue_runtime::Behavior;
+    for listener in ["fan", "overflow"] {
+        let mut p = plan();
+        p.events.get_mut("inc").unwrap().name = "burst".into();
+        p.events.get_mut("hide").unwrap().name = listener.into();
+        p.sites[1].listeners.insert("tick".into(), "hide".into());
+        p.sites[1].model_events.insert("change".into(), 0);
+        p.sites[1].listeners.insert("change".into(), "hide".into());
+        let (mut view, _) =
+            NativeView::mount(Box::leak(Box::new(p)), &[create, create, create]).unwrap();
+        for _ in 0..2 {
+            let result = view.action("inc", &[]);
+            if listener == "fan" {
+                result.unwrap();
+                // A separately delivered model edit may invoke a listener before the next action.
+                view.edit(2, &text("fresh")).unwrap();
+            } else {
+                assert!(
+                    matches!(result, Err(Error::Type(ref msg)) if msg.contains("event limit exceeded")),
+                    "{result:?}"
+                );
+            }
+        }
+    }
+}
 fn mount() -> Worker {
     let plan = Box::leak(Box::new(plan()));
     let mut w = Worker::mount(

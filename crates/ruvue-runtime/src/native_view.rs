@@ -344,6 +344,7 @@ pub struct NativeView {
     script_factory: Option<BoundEngine>,
     projections: script::Projections,
     event_depth: usize,
+    remaining_events: usize,
     refs: Snapshots,
     staged_refs: Option<Snapshots>,
     has_refs: bool,
@@ -448,6 +449,7 @@ impl NativeView {
             script_factory,
             projections: Default::default(),
             event_depth: 0,
+            remaining_events: crate::MAX_EVENTS,
             refs: Snapshots::new(),
             staged_refs: None,
             has_refs: plan.sites.iter().any(|s| s.reference.is_some()),
@@ -533,7 +535,23 @@ impl NativeView {
         }
         Ok(())
     }
+    fn charge_events(&mut self, events: &Emissions, suspended: bool) -> Result<()> {
+        // A generator may suspend without an event. Count that turn as well.
+        self.remaining_events = self
+            .remaining_events
+            .checked_sub(events.len().max(usize::from(suspended)))
+            .ok_or_else(|| error("Component action event limit exceeded"))?;
+        if events
+            .iter()
+            .flat_map(|(_, args)| args)
+            .any(|v| !v.finite())
+        {
+            return Err(error("Non-finite Rust event argument"));
+        }
+        Ok(())
+    }
     fn complete_instance(&mut self, site: usize, key: Key, events: Emissions) -> Result<()> {
+        self.charge_events(&events, false)?;
         self.dirty.mark(site, key.clone(), None);
         if !events.is_empty() {
             if self.plan.sites[site].depth == 0 {
@@ -846,18 +864,8 @@ impl NativeView {
         } else {
             let mut events = instance.component.call(&event.name, &args)?;
             let mut suspended = instance.component.event_suspended();
-            let mut remaining = crate::MAX_EVENTS;
             loop {
-                remaining = remaining
-                    .checked_sub(events.len().max(usize::from(suspended)))
-                    .ok_or_else(|| error("Component action event limit exceeded"))?;
-                if events
-                    .iter()
-                    .flat_map(|(_, args)| args)
-                    .any(|v| !v.finite())
-                {
-                    return Err(error("Non-finite Rust event argument"));
-                }
+                self.charge_events(&events, suspended)?;
                 self.invalidate(event.site, row, None)?;
                 self.route_emissions(event.site, row, events)?;
                 if !suspended {
@@ -1280,6 +1288,8 @@ impl Behavior for NativeView {
         Ok(())
     }
     fn edit(&mut self, i: usize, v: &Value) -> Result<()> {
+        // A model write can synchronously invoke a listener before action().
+        self.remaining_events = crate::MAX_EVENTS;
         let slot = &self.plan.slots[i];
         if let Some(field) = slot.write
             && self.current(slot.site, &Row::default())?
@@ -1289,6 +1299,8 @@ impl Behavior for NativeView {
         Ok(())
     }
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        // Listener calls, resumptions and settlement all belong to this input.
+        self.remaining_events = crate::MAX_EVENTS;
         if name == "__rvPick" {
             if let [
                 Value::String(event),

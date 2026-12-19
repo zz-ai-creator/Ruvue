@@ -28,6 +28,33 @@ def run(path, *cmd, ok=True):
     return json.loads(result.stdout)
 
 
+def nested_event_budget(app, sync):
+    # Three script calls, each followed by one Rust Ping and 339 unobserved
+    # events. The first call adds one or two, reaching 1024 or 1025 per click.
+    relay = app / "src/Relay.rv"
+    base = (sync / "Relay.rv").read_text()
+    try:
+        for extra in (1, 2):
+            source = base.replace("enum Emit { Ping }", "enum Emit { Ping, Spare }").replace(
+                "->Emit {self.visits+=1;Emit::Ping}", """->Vec<Emit> {
+        let count = 339 + if self.visits % 3 == 0 { EXTRA } else { 0 };
+        self.visits += 1;
+        let mut events = vec![Emit::Ping];
+        for _ in 0..count { events.push(Emit::Spare); }
+        events
+    }""".replace("EXTRA", str(extra)))
+            write(relay, source)
+            for engine in ("quickjs", "v8"):
+                result = run(app, "test", "--engine", engine, ok=extra == 1)
+                if extra == 1:
+                    assert len(result["steps"]) == 5 and all(s["ok"] for s in result["steps"])
+                else:
+                    assert "Component action event limit exceeded" in str(result["diagnostics"]), result
+                print("nested event budget", engine, 1023 + extra, flush=True)
+    finally:
+        write(relay, base)
+
+
 def clear_field_parity(app, entry, mixed, output):
     from PIL import Image, ImageChops
     output.mkdir(parents=True)
@@ -339,6 +366,7 @@ scenario="test.json"
             print("TS -> JS -> Rust -> JS synchronous loop", engine, flush=True)
         failure = run(app, "test", "--engine", "native", ok=False)
         assert "requires quickjs or v8" in str(failure["diagnostics"]), failure["diagnostics"]
+        nested_event_budget(app, sync)
         pulse = app / "src/Pulse.rv"
         original = pulse.read_text()
         write(pulse, original.replace('notify("tick")', 'const send = notify; send("tick")')
