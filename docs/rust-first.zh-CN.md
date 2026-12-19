@@ -2,7 +2,7 @@
 
 [English](rust-first.md) · 简体中文 · [当前设计](design.zh-CN.md) · [现行语言规范](language.zh-CN.md)
 
-**下一阶段提案为 [M27 开发态热更新](m27-hot-update.zh-CN.md)**。M23～M26 的 Rust 默认、脚本可选路线及验收见[阶段台账](rust-first-acceptance.zh-CN.md)。以下保留原实施顺序。M22.13～22.18 与 Rufluent 联调继续暂停。
+**当前优先 [M29 能力覆盖](m29-declarative.zh-CN.md)**。参见 [M27 复审](m27-delivery-review.zh-CN.md)。M28 暂缓。M23～M26 的 Rust 默认、脚本可选路线及验收见[阶段台账](rust-first-acceptance.zh-CN.md)。以下保留原实施顺序。M22.13～22.18 与 Rufluent 联调继续暂停。
 
 ### M23.0 实施顺序与验收
 
