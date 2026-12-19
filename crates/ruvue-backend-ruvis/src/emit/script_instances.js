@@ -26,8 +26,11 @@
     // Dependencies are between script instances, never JS references in Rust.
     const readers = new WeakMap(), links = new Map(), dirty = new Set();
     const owners = new WeakMap(), dependencies = new WeakMap();
+    // A new subscription or draining dirty IDs ends write coalescing.
+    let batch = 1;
     function __rvtrack(owner) {
         return {
+            get batch() { return batch; },
             register(cell) { owners.set(cell, owner); },
             derived(cell, deps) { dependencies.set(cell, deps); },
             write(cell) {
@@ -64,12 +67,14 @@
         for (const ids of links.get(id)) if (!next.has(ids)) ids.delete(id);
         for (const ids of next) ids.add(id);
         links.set(id, next);
+        ++batch;
         return value;
     }
     function __rvchanged(id) {
         dirty.delete(id);
         const others = [...dirty];
         dirty.clear();
+        ++batch;
         return others;
     }
     globalThis.__rvBridgeDirty = () => JSON.stringify(__rvchanged(-1));

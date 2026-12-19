@@ -70,14 +70,20 @@ function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true, observe
     function slot(key) {
         if (Object.prototype.hasOwnProperty.call(vectors, key)) {
             if (!locals.has(key)) {
-                let current;
+                const type = vectors[key];
+                let current, notified;
                 const cell = Object.freeze({
                     get value() {
-                        return __track(cell, current);
+                        return __reading ? __track(cell, current) : current;
                     },
                     set value(v) {
-                        const next = __checkValue(vectors[key], v);
-                        if (!Object.is(next, current)) observe?.write(cell);
+                        // Repeated writes still validate and become visible immediately.
+                        const next = type === "int" && typeof v === "number" && (v | 0) === v
+                            ? v : __checkValue(type, v);
+                        if (observe && (!notified || notified !== observe.batch) && !Object.is(next, current)) {
+                            observe.write(cell);
+                            notified = observe.batch;
+                        }
                         current = next;
                     }
                 });

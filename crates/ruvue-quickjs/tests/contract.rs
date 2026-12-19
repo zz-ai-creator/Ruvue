@@ -86,6 +86,10 @@ fn mixed_session_release() {
     shared::mixed_cancel::release(|| Ok(Box::new(QuickJs::new()?)));
 }
 #[test]
+fn mixed_repeated_writes() {
+    shared::mixed_cancel::repeated_writes(|| Ok(Box::new(QuickJs::new()?)));
+}
+#[test]
 fn mixed_cleanup_hooks() {
     shared::mixed_cancel::cleanup_hooks(|| Ok(Box::new(QuickJs::new()?)));
 }

@@ -187,6 +187,52 @@ pub fn rollback_after(factory: Factory, expected: &str) {
 
 /// A normal removal runs cleanup, while root cancellation must release the
 /// engine and its host functions without calling back into a stopped worker.
+pub fn repeated_writes(factory: Factory) {
+    let setup = include_str!("../../ruvue-compiler/src/setup.js");
+    let registry = include_str!("../../ruvue-backend-ruvis/src/emit/script_instances.js")
+        .replace("/* @exposed */", "[]")
+        .replace(
+            "const create =",
+            r#"
+            links.set(2, new Set()); links.set(3, new Set());
+            const observe = __rvtrack(1);
+            let writes = 0;
+            const write = observe.write;
+            observe.write = cell => { writes++; write(cell) };
+            const scope = __scope({}, [], [], {n: "int", x: "int"}, false, observe);
+            const n = scope.ref("n", 0), x = scope.ref("x", 0);
+            const read = () => n.value;
+            __rvprojectFields(2, read);
+            __rvchanged(1);
+            writes = 0;
+            for (let i = 0; i < 10000; ++i) {
+                n.value++;
+                if (n.value !== i + 1) throw Error("lost read");
+            }
+            let invalid = false;
+            try { n.value = 1.5 } catch (e) { invalid = e instanceof TypeError }
+            if (!invalid || n.value !== 10000) throw Error("unchecked write");
+            if (writes !== 1) throw Error("notifications: " + writes);
+            __rvprojectFields(3, read);
+            n.value++;
+            if (__rvchanged(1).join() !== "2,3") throw Error("new subscriber missed");
+            n.value = n.value;
+            if (__rvchanged(1).length) throw Error("unchanged value");
+            n.value++;
+            x.value++;
+            n.value++;
+            if (__rvchanged(1).join() !== "2,3" || writes !== 4) throw Error("wrong batch");
+            __rvprojectFields(2, () => x.value);
+            n.value++;
+            if (__rvchanged(1).join() !== "3") throw Error("stale subscriber");
+            const create ="#,
+        );
+    factory()
+        .unwrap()
+        .eval(&format!("{setup}\n{registry}"))
+        .unwrap();
+}
+
 pub fn cleanup_hooks(factory: Factory) {
     let adapter = include_str!("../../ruvue-backend-ruvis/src/emit/script_root.js")
         .replace("/* @types */", "{}")
