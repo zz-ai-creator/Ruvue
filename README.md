@@ -10,15 +10,15 @@ Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change app
 
 **Pure Rust needs no JavaScript engine.** You can also write components in TypeScript or JavaScript and mix them with Rust in the same project.
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Studio](#examples-and-css-libraries) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Roadmap](#roadmap)
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Roadmap](#roadmap)
 
-[![Still focus timer overlooking a mountain lake at sunset](docs/media/focus.png)](examples/focus/App.rv)
+[![Pulse in dark mode with listening trends, daily streams and device shares](docs/media/dashboard-dark.png)](examples/dashboard/App.rv)
 
-**Still** · A native Rust focus timer with [Tailwind CSS layout utilities](examples/focus/utilities.css). [Source](examples/focus/App.rv) · [Interaction test](examples/focus/test.json) · [Reproduce screenshot](examples/focus/showcase.json)
+**Pulse Dashboard** · Rust + daisyUI · [Source](examples/dashboard/App.rv) · [Reproduce the cover](examples/dashboard/showcase.json) · [Light and narrow layouts](examples/README.md#pulse-dashboard)
 
 ## Why Ruvue?
 
-**Write the state change once.** In Still, a Rust timer updates `seconds`. The `display` getter formats the countdown, and `{{ display }}` shows the new value. The same binding model drives conditional views, keyed lists and form fields.
+**[Drive the UI with state](docs/guide/templates.md).** Click a weekday in Pulse. The Rust action `choose` updates `selected`. The chart highlights the corresponding bar and `{{ detail }}` shows that day’s streams, hours and saves.
 
 **Edit a running window.** With `--watch`, compatible template and CSS changes preserve component state and skip Rust compilation, linking and process restart. If an edit is rejected, the previous view stays usable while you fix it.
 
@@ -32,14 +32,14 @@ Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change app
 
 ## Quick start
 
-From the repository root, with stable Rust, Cargo and a desktop linker installed, run Still. The first launch may download dependencies and build the native host. [Setup and troubleshooting](docs/guide/start.md)
+From the repository root, with stable Rust, Cargo and a desktop linker installed, run Pulse. The first launch may download dependencies and build the native host. [Setup and troubleshooting](docs/guide/start.md)
 
 ```sh
 cargo build --locked -p ruvue-cli
-target/debug/ruvue run examples/focus/App.rv --watch
+target/debug/ruvue run examples/dashboard/App.rv --watch
 ```
 
-Press **Start**, then **Pause**. In [App.rv](examples/focus/App.rv), change the gap in `.actions` from `16px` to `24px` and save. The buttons move apart. Press **Start** again to resume from the paused time.
+Click **Dark theme**, then **Previous week** to reproduce the cover. Select a weekday to inspect daily figures and narrow the window to see the cards reflow. Pulse uses two weeks of sample data.
 
 To start your own Rust project, add `target/debug` to `PATH` using its absolute path, then run these commands.
 
@@ -51,123 +51,13 @@ ruvue run --watch
 
 ## Single-file components
 
-An `.rv` file brings the template, behavior and styles together. This [counter](examples/rust-counter/Counter.rv) binds a button to a Rust action and displays both the state and a computed value.
-
-<details>
-<summary>Rust · View the complete counter with scoped CSS</summary>
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <div class="stack">
-      <text>Count {{ state }}</text>
-      <text>Double {{ doubled }}</text>
-      <button @click="increment">Increment</button>
-    </div>
-  </window>
-</template>
-<script lang="rust">
-type State = i32;
-
-fn increment(n: &mut State) {
-    *n = n.saturating_add(1);
-}
-
-fn doubled(n: &State) -> i32 {
-    n.saturating_mul(2)
-}
-</script>
-<style scoped>
-.stack { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
-</style>
-```
-
-[Replay the counter test](examples/rust-counter/test.json)
-
-</details>
-
-<details>
-<summary>Rust and TypeScript · Compare two implementations of the same button</summary>
-
-[**Rust**](examples/languages/Rust.rv)
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
-  </window>
-</template>
-<script lang="rust">
-#[derive(Default)]
-struct State {
-    count: i32,
-}
-
-impl State {
-    fn add(&mut self) {
-        self.count += 1;
-    }
-}
-</script>
-```
-
-[**TypeScript**](examples/languages/TypeScript.rv)
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
-  </window>
-</template>
-<script setup lang="ts">
-const count = ref(0)
-function add(): void {
-    count.value++
-}
-</script>
-```
-
-Both run the [same test](examples/languages/test.json). [More syntax pairs](docs/reference/syntax.md)
-
-</details>
+An `.rv` file combines a template, script and styles. Start with `<script lang="rust">` or choose `<script setup lang="ts">` or JavaScript. [Compare Rust and TypeScript](examples/README.md#component-syntax) · [Templates and reactivity](docs/guide/templates.md)
 
 **Mixed mode.** A [TypeScript parent](apps/cli/tests/fixtures/rust/mixed/App.rv) passes a label to a [Rust editor](apps/cli/tests/fixtures/rust/mixed/ClearField.rv). When the user clicks Clear, the editor emits the previous value and the parent displays it. [Supported script features](docs/guide/scripts.md)
 
-## Examples and CSS libraries
+## CSS libraries
 
-### Forma Studio · Vector poster editor
-
-[![Native Forma Studio window with a layer list, a botanical poster and the selected flower’s properties](docs/media/studio.png)](examples/studio/App.rv)
-
-**Rust + Drawing** · [Component source](examples/studio/App.rv) · [Interaction test](examples/studio/test.json) · [Reproduce both screenshots](examples/studio/showcase.json)
-
-Double-click the yellow daisy. Change its fill, position or scale in **Properties**, then compare the results with **Undo** and **Redo**. The toolbar zooms the viewport while the inspector scales the selected object. Rust assigns stable IDs to vector paths so [Drawing](docs/guide/graphics.md) can identify the same flower after you zoom.
-
-<details>
-<summary>Show Preview after recoloring the artwork, moving the daisy and zooming to 110%</summary>
-
-![Native Forma Studio preview with a lilac daisy, golden aster and ink-blue vase](docs/media/studio-preview.png)
-
-</details>
-
-```sh
-ruvue run examples/studio/App.rv --watch
-```
-
-### More examples and CSS libraries
-
-Try the [task list](examples/rust-tasks/App.rv) for keyed rows and child events, the [Rust workbench](examples/rust-workbench/README.md) for a multi-package application, or the [graphics example](apps/cli/tests/fixtures/rust/graphics/App.rv) for panning, zooming and hit testing.
-
-We recommend [Tailwind CSS](https://tailwindcss.com/) for layout, spacing and typography, and [daisyUI](https://daisyui.com/) for themed buttons and badges. Generate CSS locally and load it with `<style src="./app.css"></style>`.
-
-<details>
-<summary>Compare Tailwind CSS, daisyUI, Bulma, Bootstrap, Pico CSS and Pure.css with Chrome</summary>
-
-[![Chrome, Ruvue and absolute pixel differences](docs/media/css-gallery.png)](docs/media/css-gallery.png)
-
-</details>
-
-Ruvue supports a subset of HTML and CSS. The [gallery](examples/css-gallery/README.md) tests specific examples. Local differences remain in Pure.css button groups and Pico CSS keyboard focus. [Comparison and limitations](docs/compatibility/libraries.md)
+Try [Tailwind CSS](https://tailwindcss.com/) for layout and spacing and [daisyUI](https://daisyui.com/) for themes and component styles. Load local CSS with `<style src="./app.css"></style>`. Ruvue supports a subset of HTML and CSS. See the [six-library comparison and known differences](docs/compatibility/libraries.md).
 
 ## VS Code
 

@@ -70,7 +70,7 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (82)
+## 历史记录和计划 (83)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -136,6 +136,7 @@
 - [M29 Ruvis 能力覆盖与声明式扩展](m29-declarative.zh-CN.md) · `m29-declarative.zh-CN.md`
 - [M29.0～M29.2 Rust-first 架构复审](m29-review.zh-CN.md) · `m29-review.zh-CN.md`
 - [Ruvis UI declaration index d0f28da5bc7b10fe8174342415968c5700be4d2b](m29-ruvis-ui.md) · `m29-ruvis-ui.md`
+- [M31 面向开发者和 AI 的文档工程](m31.zh-CN.md) · `m31.zh-CN.md`
 - [Script adapters](m4.md) · `m4.md`
 - [脚本适配器](m4.zh-CN.md) · `m4.zh-CN.md`
 - [M6 · Asynchronous script runtime](m6.md) · `m6.md`

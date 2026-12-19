@@ -1,0 +1,344 @@
+<template>
+  <window title="Pulse · Artist dashboard" width="1120px" height="704px">
+    <div class="page" :data-theme="dark ? 'dark' : 'light'">
+      <div class="top">
+        <img class="logo" src="./pulse.svg" width="34px" height="34px" alt=""/>
+        <text class="brand">Pulse</text>
+        <div class="spacer"/>
+        <button class="btn btn-outline" @click="toggle">{{ dark ? 'Light theme' : 'Dark theme' }}</button>
+      </div>
+      <div class="intro">
+        <div class="title">
+          <text class="headline">Audience overview</text>
+          <text class="muted">{{ range }}</text>
+        </div>
+        <div class="spacer"/>
+        <div class="period">
+          <button class="btn" :class="{ 'btn-primary': previous }" @click="older">Previous week</button>
+          <button class="btn" :class="{ 'btn-primary': !previous }" @click="latest">This week</button>
+        </div>
+      </div>
+      <div class="metrics">
+        <div class="tile">
+          <text class="muted">Streams</text>
+          <text class="number">{{ streams }}</text>
+          <canvas class="spark" :source="plays_line"/>
+        </div>
+        <div class="tile">
+          <text class="muted">Hours played</text>
+          <text class="number">{{ hours }}</text>
+          <canvas class="spark" :source="hours_line"/>
+        </div>
+        <div class="tile">
+          <text class="muted">Saves</text>
+          <text class="number">{{ saves }}</text>
+          <canvas class="spark" :source="saves_line"/>
+        </div>
+      </div>
+      <div class="charts">
+        <div class="plot">
+          <div class="row">
+            <text class="heading">Daily streams</text>
+            <div class="spacer"/>
+            <div class="badge badge-success">7 days</div>
+          </div>
+          <div class="bars">
+            <div class="day" v-for="day in days" :key="day.id">
+              <text class="value">{{ day.short }}</text>
+              <div class="bar" :class="{ hot: selected === day.id }" :style="{ height: day.height }"/>
+              <button class="dayButton" :class="{ chosen: selected === day.id }" @click="choose(day.id)">{{ day.name }}</button>
+            </div>
+          </div>
+          <text class="foot">{{ detail }}</text>
+        </div>
+        <div class="breakdown">
+          <text class="heading">Listening devices</text>
+          <div class="devices">
+            <div class="ring">
+              <canvas class="donut" :source="devices"/>
+              <text class="percent">{{ mobile }}%</text>
+              <text class="muted">Mobile</text>
+            </div>
+            <div class="legend">
+              <div class="row">
+                <div class="dot d0"/>
+                <text>Mobile</text>
+                <div class="spacer"/>
+                <text class="share">{{ mobile }}%</text>
+              </div>
+              <div class="row">
+                <div class="dot d1"/>
+                <text>Desktop</text>
+                <div class="spacer"/>
+                <text class="share">{{ desktop }}%</text>
+              </div>
+              <div class="row">
+                <div class="dot d2"/>
+                <text>Other</text>
+                <div class="spacer"/>
+                <text class="share">{{ other }}%</text>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </window>
+</template>
+
+<script lang="rust">
+use ruvue_runtime::graphics::{CanvasSource, Path};
+use std::f32::consts::TAU;
+
+struct Day {
+    id: i32,
+    name: String,
+    plays: i32,
+    hours: i32,
+    saves: i32,
+    short: String,
+    height: String,
+}
+
+#[derive(Default)]
+struct State {
+    days: Vec<Day>,
+    dark: bool,
+    previous: bool,
+    selected: i32,
+    mobile: i32,
+    desktop: i32,
+    plays_line: CanvasSource,
+    hours_line: CanvasSource,
+    saves_line: CanvasSource,
+    devices: CanvasSource,
+}
+
+fn init() -> State {
+    let mut state = State::default();
+    state.latest();
+    state
+}
+
+fn number(n: i32) -> String {
+    if n < 1000 {
+        return n.to_string();
+    }
+    format!("{},{:03}", n / 1000, n % 1000)
+}
+
+// Map the seven samples to a local range for each trend.
+fn trend(values: Vec<i32>, ink: u32) -> CanvasSource {
+    let low = *values.iter().min().unwrap();
+    let high = *values.iter().max().unwrap();
+    let points: Vec<_> = values
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            [
+                3. + 18. * i as f32,
+                40. - (v - low) as f32 * 34. / (high - low).max(1) as f32,
+            ]
+        })
+        .collect();
+    CanvasSource::new(points.windows(2).map(|pair| {
+        let [x, y] = pair[0];
+        let [u, v] = pair[1];
+        Path::polygon(
+            [[x, y - 1.8], [u, v - 1.8], [u, v + 1.8], [x, y + 1.8]],
+            ink,
+        )
+        .unwrap()
+    }))
+}
+
+fn donut(shares: [i32; 3]) -> CanvasSource {
+    let mut start = 0.;
+    let mut arcs = Vec::new();
+    for (share, color) in shares.into_iter().zip([0x7456f6, 0x10bfa5, 0xff9b53]) {
+        let sweep = TAU * share as f32 / 100.;
+        let point = |i: i32, radius: f32| {
+            let angle: f32 = start + 0.02 + (sweep - 0.04) * i as f32 / 80.;
+            [84. + radius * angle.sin(), 84. - radius * angle.cos()]
+        };
+        let mut arc: Vec<_> = (0..=80).map(|i| point(i, 82.)).collect();
+        arc.extend((0..=80).rev().map(|i| point(i, 59.)));
+        arcs.push(Path::polygon(arc, color).unwrap());
+        start += sweep;
+    }
+    CanvasSource::new(arcs)
+}
+
+impl State {
+    fn range(&self) -> String {
+        if self.previous {
+            "June 1 – 7, 2026"
+        } else {
+            "June 8 – 14, 2026"
+        }
+        .into()
+    }
+    fn streams(&self) -> String {
+        number(self.days.iter().map(|d| d.plays).sum())
+    }
+    fn hours(&self) -> String {
+        number(self.days.iter().map(|d| d.hours).sum())
+    }
+    fn saves(&self) -> String {
+        number(self.days.iter().map(|d| d.saves).sum())
+    }
+    fn other(&self) -> i32 {
+        100 - self.mobile - self.desktop
+    }
+    fn detail(&self) -> String {
+        let d = &self.days[self.selected as usize];
+        format!(
+            "{}   ·   {} streams   ·   {} h   ·   {} saves",
+            d.name,
+            number(d.plays),
+            number(d.hours),
+            d.saves
+        )
+    }
+    fn choose(&mut self, id: i32) {
+        self.selected = id;
+    }
+    fn toggle(&mut self) {
+        self.dark = !self.dark;
+    }
+    fn older(&mut self) {
+        self.previous = true;
+        self.load();
+    }
+    fn latest(&mut self) {
+        self.previous = false;
+        self.load();
+    }
+    fn load(&mut self) {
+        // Sample rows: streams, hours played, saves. Shares are weekly percentages.
+        let (rows, mobile, desktop) = if self.previous {
+            (
+                [
+                    (4270, 199, 97),
+                    (5120, 288, 140),
+                    (7560, 315, 195),
+                    (4200, 193, 175),
+                    (5740, 248, 141),
+                    (6420, 391, 207),
+                    (7100, 307, 143),
+                ],
+                54,
+                32,
+            )
+        } else {
+            (
+                [
+                    (4610, 192, 109),
+                    (6730, 321, 182),
+                    (5230, 289, 128),
+                    (7850, 407, 145),
+                    (6320, 314, 221),
+                    (9360, 391, 183),
+                    (8140, 455, 264),
+                ],
+                62,
+                26,
+            )
+        };
+        self.mobile = mobile;
+        self.desktop = desktop;
+        self.devices = donut([mobile, desktop, self.other()]);
+        self.days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            .into_iter()
+            .zip(rows)
+            .enumerate()
+            .map(|(i, (name, (plays, hours, saves)))| Day {
+                id: i as i32,
+                name: name.into(),
+                plays,
+                hours,
+                saves,
+                short: format!("{:.1}k", plays as f32 / 1000.),
+                height: format!("{}px", plays * 168 / 10000),
+            })
+            .collect();
+        self.selected = self.days.iter().max_by_key(|d| d.plays).unwrap().id;
+        self.plays_line = trend(self.days.iter().map(|d| d.plays).collect(), 0x7456f6);
+        self.hours_line = trend(self.days.iter().map(|d| d.hours).collect(), 0x10bfa5);
+        self.saves_line = trend(self.days.iter().map(|d| d.saves).collect(), 0xff9b53);
+    }
+}
+</script>
+
+<style src="./daisyui/light.css"></style>
+<style src="./daisyui/dark.css"></style>
+<style src="./daisyui/button.css"></style>
+<style src="./daisyui/badge.css"></style>
+<style scoped>
+.page {
+  display: flex; flex-direction: column; width: 100%; height: 100%; overflow: auto;
+  background: var(--color-base-300); color: var(--color-base-content);
+  font-family: "Segoe UI"; font-size: 15px; padding: 0px 36px 24px; box-sizing: border-box;
+}
+.row, .top, .intro, .period, .metrics, .charts, .bars { display: flex; align-items: center; }
+.title, .tile, .plot, .day, .breakdown, .devices, .ring, .legend { display: flex; flex-direction: column; }
+.top { height: 76px; gap: 10px; flex-shrink: 0; }
+.brand { font-size: 24px; font-weight: 700; }
+.spacer { flex: 1; }
+.intro { height: 96px; flex-shrink: 0; }
+.title { gap: 5px; }
+.headline { font-size: 30px; font-weight: 700; }
+.muted { font-size: 15px; opacity: 0.75; }
+.period { gap: 8px; }
+.btn { border-radius: 10px; font-family: "Segoe UI"; }
+.metrics, .charts { gap: 18px; align-items: stretch; flex-shrink: 0; }
+.tile, .plot, .breakdown { background: var(--color-base-100); border-radius: 18px; padding: 24px; box-sizing: border-box; }
+.tile { position: relative; flex: 1; gap: 10px; height: 124px; }
+.number { font-size: 32px; font-weight: 700; }
+.spark { width: 114px; height: 46px; position: absolute; right: 22px; bottom: 29px; }
+.charts { margin-top: 18px; }
+.plot { flex: 1; height: 356px; }
+.heading { font-size: 19px; font-weight: 600; }
+.bars { align-items: flex-end; flex: 1; margin-bottom: 18px; }
+.day { align-items: center; flex: 1; gap: 8px; }
+.bar { width: 58%; border-radius: 7px; background: #bcb1ff; }
+.hot { background: #7456f6; }
+.dayButton { height: 30px; width: 56px; font-size: 14px; font-family: "Segoe UI"; color: var(--color-base-content); background: transparent; border: 0; padding: 0; border-radius: 8px; }
+.dayButton:hover { background: var(--color-base-300); }
+.chosen { font-weight: 700; background: var(--color-base-300); }
+.value { font-size: 13px; }
+.foot { font-size: 14px; font-weight: 600; }
+.breakdown { width: 320px; height: 356px; }
+.devices { align-items: center; gap: 14px; margin-top: 14px; }
+.ring { position: relative; width: 168px; height: 168px; align-items: center; justify-content: center; }
+.donut { position: absolute; width: 168px; height: 168px; left: 0; top: 0; }
+.percent { font-size: 28px; font-weight: 700; }
+.legend { width: 100%; gap: 6px; }
+.dot { width: 11px; height: 11px; border-radius: 6px; margin-right: 10px; }
+.d0 { background: #7456f6; }
+.d1 { background: #10bfa5; }
+.d2 { background: #ff9b53; }
+.share { font-weight: 600; }
+@media (max-width: 960px) {
+  .page { padding: 0px 20px 20px; }
+  .charts { flex-direction: column; }
+  .plot { flex: none; }
+  .breakdown { width: 100%; height: 260px; }
+  .devices { flex-direction: row; justify-content: space-around; }
+  .legend { width: 44%; }
+  .tile { padding: 16px; height: 146px; gap: 2px; }
+  .spark { position: relative; right: 0; bottom: 0; margin-top: 6px; }
+}
+@media (max-width: 640px) {
+  .intro { flex-direction: column; align-items: flex-start; height: 136px; margin-bottom: 16px; }
+  .metrics { flex-direction: column; gap: 8px; }
+  .tile { flex: none; height: 92px; }
+  .spark { position: absolute; right: 16px; bottom: 20px; }
+  .dayButton { width: 36px; font-size: 12px; }
+  .breakdown { height: 360px; }
+  .devices { flex-direction: column; }
+  .legend { width: 100%; }
+  .plot { padding: 14px; }
+  .foot { font-size: 12px; }
+}
+</style>

@@ -2,6 +2,8 @@
 
 Build the UI in `.rv` with CSS Lite. Preserve the project’s script language. For `<script lang="rust">` follow [Native Rust views](docs/native-views.md) and the `rustView` subset of `ruvue capabilities --json`. Use named Rust actions and getters. Keep the view document separate from compiled behavior. Run `ruvue prepare` before Cargo for projects using `ruvue::prepared!()`. JS and erasable TypeScript run on a worker in QuickJS or V8 and can use a native adapter. Cargo owns dependencies, package identities and linking.
 
+[Templates and reactive values](docs/guide/templates.md) covers writable models, derived values, list identity and a shared Rust and TypeScript test scenario.
+
 ## Start with the current project
 
 1. Locate the owning `Cargo.toml`, its `[package.metadata.ruvue]`, entry and direct dependencies. Keep existing aliases, engine, renderer, styles and component conventions. Use `--manifest-path path/to/Cargo.toml` or `-p NAME` when selection is ambiguous.

@@ -1,0 +1,6 @@
+[
+  {"screenshot":"docs/media/dashboard.png"},
+  {"click":"Dark theme"},
+  {"click":"Previous week"},
+  {"screenshot":"docs/media/dashboard-dark.png"}
+]

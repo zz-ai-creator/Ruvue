@@ -258,13 +258,20 @@ for zh in (False, True):
 docs = [*ROOT.glob("README*.md"), *(ROOT / "examples").glob("README*.md"), *DOC.rglob("*.md")]
 for path in docs:
     text = path.read_text(encoding="utf8")
-    if path.parent == ROOT and "```vue\n" + counter + "\n```" not in text:
+    if path.parent == ROOT / "examples" and "```vue\n" + counter + "\n```" not in text:
         errors.append(f"Counter example out of sync: {path}")
     if path.parent == ROOT:
         targets = re.findall(r"docs/reference/elements(?:\.zh-CN)?\.md#([a-z0-9]+)", text)
         if sorted(targets) != sorted(contracts):
             errors.append(f"Element navigation out of sync: {path}")
-    if (path.parent == DOC / "guide" and path.name.startswith("scripts.")) or (
+    if path.parent == DOC / "guide" and path.name.startswith("templates."):
+        for file in ("Rust.rv", "Counter.rv"):
+            example = (ROOT / "examples/counter" / file).read_text(encoding="utf8")
+            for section in ("script", "template"):
+                snippet = re.search(fr"<{section}\b.*?</{section}>", example, re.S)
+                if not snippet or snippet[0] not in text:
+                    errors.append(f"{file} {section} out of sync: {path}")
+    if path.parent == ROOT / "examples" or (path.parent == DOC / "guide" and path.name.startswith("scripts.")) or (
             path.parent == DOC and path.name.startswith("language.")):
         for lang in ("Rust", "TypeScript"):
             if (ROOT / f"examples/languages/{lang}.rv").read_text(encoding="utf8").strip() not in text:

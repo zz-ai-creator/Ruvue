@@ -10,15 +10,15 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 
 **纯 Rust 应用无需 JavaScript 引擎。** 也可以用 TypeScript 或 JavaScript 编写组件，在同一工程中与 Rust 组件混用。
 
-[English](README.md) · [快速开始](#快速开始) · [Studio](#示例与-css-生态) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [路线图](#路线图)
+[English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [路线图](#路线图)
 
-[![Still 专注计时器，背景为暮色中的山湖](docs/media/focus.png)](examples/focus/App.rv)
+[![Pulse 深色音乐看板，展示播放量、收听时长、收藏趋势与设备占比](docs/media/dashboard-dark.png)](examples/dashboard/App.rv)
 
-**Still** · 纯 Rust 专注计时器，使用 [Tailwind CSS 工具类](examples/focus/utilities.css)布局。 [源码](examples/focus/App.rv) · [交互测试](examples/focus/test.json) · [复现截图](examples/focus/showcase.json)
+**Pulse Dashboard** · Rust + daisyUI　[源码](examples/dashboard/App.rv) · [复现封面](examples/dashboard/showcase.json) · [浅色与窄屏效果](examples/README.zh-CN.md#pulse-dashboard)
 
 ## 为什么选择 Ruvue
 
-**用状态驱动界面。** 在 Still 中，Rust 定时任务更新 `seconds`，`display` 方法把秒数格式化为倒计时，模板中的 `{{ display }}` 随之更新。条件渲染、带键列表和表单绑定也沿用这套方式。
+**[用状态驱动界面](docs/guide/templates.zh-CN.md)。** 在 Pulse 中点击某个星期，Rust 方法 `choose` 更新 `selected`。柱状图随之高亮当天的数据，`{{ detail }}` 同时显示当天的播放量、时长与收藏数。
 
 **在运行中调整界面。** 开启 `--watch` 后，兼容的模板和 CSS 修改可保留组件状态，无需重新编译 Rust、链接或重启进程。即使一次更新被拒绝，修正错误前仍可操作原界面。
 
@@ -32,14 +32,14 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 
 ## 快速开始
 
-准备稳定版 Rust、Cargo 和桌面链接器，在仓库根目录运行 Still。首次启动可能需要下载依赖并构建原生宿主。[安装与排错](docs/guide/start.zh-CN.md)
+准备稳定版 Rust、Cargo 和桌面链接器，在仓库根目录运行 Pulse。首次启动可能需要下载依赖并构建原生宿主。[安装与排错](docs/guide/start.zh-CN.md)
 
 ```sh
 cargo build --locked -p ruvue-cli
-target/debug/ruvue run examples/focus/App.rv --watch
+target/debug/ruvue run examples/dashboard/App.rv --watch
 ```
 
-点击 **Start**，再点击 **Pause**。打开 [App.rv](examples/focus/App.rv)，将 `.actions` 的 `gap` 从 `16px` 改成 `24px` 并保存。按钮间距随即增大，再点 **Start** 即可从暂停的时间继续。
+点击 **Dark theme**，再选 **Previous week**，即可复现封面。点击柱下的星期按钮查看明细，缩窄窗口观察卡片重排。数据来自两周固定样本。
 
 要创建自己的 Rust 工程，先把 `target/debug` 的绝对路径加入 `PATH`，再执行以下命令。
 
@@ -51,123 +51,13 @@ ruvue run --watch
 
 ## 单文件组件
 
-`.rv` 将模板、行为和样式放在一个文件里。这个[计数器](examples/rust-counter/Counter.rv)将按钮绑定到 Rust 方法，同时显示原始状态和计算值。
-
-<details>
-<summary>Rust · 展开完整计数器和作用域样式</summary>
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <div class="stack">
-      <text>Count {{ state }}</text>
-      <text>Double {{ doubled }}</text>
-      <button @click="increment">Increment</button>
-    </div>
-  </window>
-</template>
-<script lang="rust">
-type State = i32;
-
-fn increment(n: &mut State) {
-    *n = n.saturating_add(1);
-}
-
-fn doubled(n: &State) -> i32 {
-    n.saturating_mul(2)
-}
-</script>
-<style scoped>
-.stack { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
-</style>
-```
-
-[查看计数器测试](examples/rust-counter/test.json)
-
-</details>
-
-<details>
-<summary>Rust 与 TypeScript · 对比同一个按钮的两种写法</summary>
-
-[**Rust**](examples/languages/Rust.rv)
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
-  </window>
-</template>
-<script lang="rust">
-#[derive(Default)]
-struct State {
-    count: i32,
-}
-
-impl State {
-    fn add(&mut self) {
-        self.count += 1;
-    }
-}
-</script>
-```
-
-[**TypeScript**](examples/languages/TypeScript.rv)
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
-  </window>
-</template>
-<script setup lang="ts">
-const count = ref(0)
-function add(): void {
-    count.value++
-}
-</script>
-```
-
-两者使用[同一套测试](examples/languages/test.json)。[更多语法对照](docs/reference/syntax.zh-CN.md)
-
-</details>
+`.rv` 将模板、脚本与样式放在同一个文件中。默认使用 `<script lang="rust">`，也可以选择 `<script setup lang="ts">` 或 JavaScript。[查看 Rust 与 TypeScript 对照](examples/README.zh-CN.md#组件写法) · [模板与响应式数据](docs/guide/templates.zh-CN.md)
 
 **混合模式。** [TypeScript 父组件](apps/cli/tests/fixtures/rust/mixed/App.rv)向 [Rust 编辑器](apps/cli/tests/fixtures/rust/mixed/ClearField.rv)传入标签。用户点击 Clear 后，编辑器通过事件传回清空前的值，由父组件显示。[脚本支持范围](docs/guide/scripts.zh-CN.md)
 
-## 示例与 CSS 生态
+## CSS 生态
 
-### Forma Studio · 矢量海报编辑器
-
-[![Forma Studio 原生窗口，左侧为图层，中间是花卉海报，右侧为选中花朵的颜色、位置与缩放属性](docs/media/studio.png)](examples/studio/App.rv)
-
-**Rust + Drawing**　[组件源码](examples/studio/App.rv) · [交互测试](examples/studio/test.json) · [复现两张截图](examples/studio/showcase.json)
-
-双击黄色雏菊，在右侧换色、移动或缩放，再用 **Undo** 和 **Redo** 比较效果。工具栏的缩放只改变视口，右侧的缩放改变选中对象。Rust 为每条矢量路径分配稳定的 ID，[Drawing](docs/guide/graphics.zh-CN.md) 用它识别双击的对象，缩放后也能选中同一朵花。
-
-<details>
-<summary>查看改色、移动雏菊并将视口放大到 110% 后的 Preview 效果</summary>
-
-![Forma Studio 原生预览，紫色雏菊、黄色紫菀和深蓝花瓶](docs/media/studio-preview.png)
-
-</details>
-
-```sh
-ruvue run examples/studio/App.rv --watch
-```
-
-### 更多示例与样式库
-
-从[任务列表](examples/rust-tasks/App.rv)了解带键列表与子组件事件，在 [Rust 工作台](examples/rust-workbench/README.md)中查看跨包组件复用，或运行[图形示例](apps/cli/tests/fixtures/rust/graphics/App.rv)体验平移、缩放与命中测试。
-
-推荐使用 [Tailwind CSS](https://tailwindcss.com/) 管理布局、间距与字体，用 [daisyUI](https://daisyui.com/) 快速搭配主题、按钮和徽章。在本地生成 CSS 后，用 `<style src="./app.css"></style>` 引入。
-
-<details>
-<summary>展开六库原生渲染与 Chrome 对照图 · Tailwind CSS、daisyUI、Bulma、Bootstrap、Pico CSS、Pure.css</summary>
-
-[![Chrome、Ruvue 与像素差异](docs/media/css-gallery.png)](docs/media/css-gallery.png)
-
-</details>
-
-Ruvue 支持部分 HTML 和 CSS。[六库展示](examples/css-gallery/README.md)验证的是具体示例，Pure.css 按钮组布局和 Pico CSS 键盘焦点仍有局部差异。[对照结果与限制](docs/compatibility/libraries.zh-CN.md)
+推荐用 [Tailwind CSS](https://tailwindcss.com/) 管理布局与间距，用 [daisyUI](https://daisyui.com/) 搭配主题与组件样式。通过 `<style src="./app.css"></style>` 引入本地 CSS。Ruvue 支持部分 HTML 和 CSS，详见[六库对照与已知差异](docs/compatibility/libraries.zh-CN.md)。
 
 ## VS Code
 
