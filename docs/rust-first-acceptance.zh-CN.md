@@ -42,3 +42,21 @@
 
 - [计数器发布版](m25-workbench.zh-CN.md#计数器-gles-实窗发布版对照)另测 270 次启动和 18,360 次操作。保留 TS 混合 QuickJS 的一次 16.8245 ms 超线记录。数据使用与开发版相同的冻结 CLI。
 - [混合 Cargo 入口](m24-mixed.zh-CN.md#混合应用的-cargo-构建)覆盖四个工程，16 次桌面冒烟，12 次视图编辑无宿主重编译或链接。验证采用独立引擎特性，没有启用两个引擎。
+
+## 混合 Cargo 接入后的复审
+
+对应源码 `9bc157f`。测试运行在 Windows 本机，命令中的 CLI 为开发构建。准备工程、迁移、编辑器、旧脚本和身份测试使用独立拷贝 `mp1.exe`（SHA-256 前缀 `4888dd74276e`），纯 Rust 视图检查使用同源重新构建的 CLI（`eb254e961489`）。两份程序不主张二进制相同。
+
+| 检查 | 结果 |
+| --- | --- |
+| `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked` | 格式和严格检查通过，202 项通过，39 项默认忽略 |
+| `cargo test -p ruvue-cli --locked --no-fail-fast --tests -- --ignored --test-threads=1 --skip native_list_` | 按名称核对 34 项通过，余下 5 项均为暂停的长列表专项 |
+| `cargo test --locked -p ruvue-runtime --no-default-features` 与同配置 `cargo tree --edges normal,build` | 34 项通过，依赖树未发现 Ruvis、QuickJS 或 V8 |
+| 两个引擎分别执行 `--test contract` | QuickJS 16 项、独立 V8 工作区 14 项通过 |
+| `tools/check-rust-view.py CLI --cargo` | 62 条检查记录。模板和 CSS 编辑没有重建宿主，Rust 函数变化重建 rust_counter |
+| `tools/check-mixed-prepare.py CLI 新目录` | 两轮独立目录通过，第二轮加入 Cargo 实际适配器断言。四个工程每轮共 16 次启动 |
+| `tools/check-rust-no-vm.py`、`tools/check-rust-migration.py` | 原生宿主链接和输入无 VM，双引擎正对照创建成功。迁移 64 次、5 个宿主键，回退成功。两项复用了各自的 Cargo 缓存 |
+| `tools/check-script-compat.py`、`tools/check-instance-identity.py` | 旧脚本 578 步通过。两引擎按清空和活动退出分别匹配 36/32 个快照、16/14 次动作 |
+| `tools/check-rust-editor.py` | 内联与外部源码的补全、跳转、三处重命名、格式化和 Cargo 检查通过。保留 rust-analyzer 临时路径监听警告 |
+
+混合组件矩阵、应用工作台、计数器与时间轴性能仍按各自上述版本记录。尚无独立人工与 AI 配对数据或真实屏幕阅读器播报结果。
