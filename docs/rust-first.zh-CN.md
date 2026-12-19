@@ -2,7 +2,7 @@
 
 [English](rust-first.md) · 简体中文 · [当前设计](design.zh-CN.md) · [现行语言规范](language.zh-CN.md)
 
-**当前第一优先级是 Rust 默认、TS/JS 可选。** [M23.0 新建应用复审](m23-starter-review.zh-CN.md)后依次推进 M23.1～23.3、M24、M25、M26。M22.13～22.14 已开始的验证暂停，保留交互夹具、焦点差异和性能证据。M22.15～22.18 另行排期。窗口化、GPU 优化和 Rufluent 联调均不作为主线前置条件。
+**下一阶段提案为 [M27 开发态热更新](m27-hot-update.zh-CN.md)**。M23～M26 的 Rust 默认、脚本可选路线及验收见[阶段台账](rust-first-acceptance.zh-CN.md)。以下保留原实施顺序。M22.13～22.18 与 Rufluent 联调继续暂停。
 
 ### M23.0 实施顺序与验收
 
