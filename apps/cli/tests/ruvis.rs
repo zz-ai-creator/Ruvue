@@ -939,3 +939,21 @@ input { width: 100px; height: 24px; border: 1px solid black; padding: 4px; }
     cli(&dir, &["test", "App.rv", "--scenario", "test.json"], true);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn emit_uses_the_selected_renderer_contract() {
+    for json in [false, true] {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_ruvue"));
+        cmd.current_dir(root())
+            .env_remove("RUVIS_PATH")
+            .args(["emit", "tools/css-compat/Interaction.rv"]);
+        if json {
+            cmd.arg("--json");
+        }
+        let output = cmd.output().unwrap();
+        assert!(output.status.success(), "{:?}", output.stderr);
+        let source = String::from_utf8(output.stdout).unwrap();
+        assert!(source.contains("const CSS_TRACKS: bool = false;"));
+        assert!(!source.contains("ui::MotionProperty"));
+    }
+}

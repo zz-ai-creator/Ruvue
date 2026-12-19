@@ -537,7 +537,10 @@ pub fn execute(o: &Options) -> Result<Value> {
             result["view"] = json!(path.with_extension("rvui"));
         }
         "emit" => {
-            let code = generate(false)?;
+            let mut code = generate(false)?;
+            if !supports_motion_tracks(crate_dir(o)?.as_deref()) {
+                code = ruvue_backend_ruvis::registry_02_host(&code);
+            }
             let mut inputs = program.sources.clone();
             if let Some(project) = &o.project {
                 inputs.extend(project.inputs());
@@ -1033,6 +1036,24 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
     out
 }
 
+fn supports_motion_tracks(root: Option<&Path>) -> bool {
+    root.is_some_and(|path| {
+        fs::read_to_string(path.join("Cargo.toml"))
+            .ok()
+            .and_then(|text| text.parse::<toml::Table>().ok())
+            .and_then(|manifest| {
+                manifest
+                    .get("package")?
+                    .get("metadata")?
+                    .get("ruvis")?
+                    .get("capabilities")?
+                    .get("motion-tracks")?
+                    .as_integer()
+            })
+            .is_some_and(|revision| revision >= 1)
+    })
+}
+
 fn crate_dir(o: &Options) -> Result<Option<PathBuf>> {
     let configured = o
         .ruvis_path
@@ -1197,21 +1218,7 @@ fn build(
     };
     let ruvis = crate_dir(o)?;
     let compatible;
-    let source = if ruvis.as_ref().is_some_and(|path| {
-        fs::read_to_string(path.join("Cargo.toml"))
-            .ok()
-            .and_then(|text| text.parse::<toml::Table>().ok())
-            .and_then(|manifest| {
-                manifest
-                    .get("package")?
-                    .get("metadata")?
-                    .get("ruvis")?
-                    .get("capabilities")?
-                    .get("motion-tracks")?
-                    .as_integer()
-            })
-            .is_some_and(|revision| revision >= 1)
-    }) {
+    let source = if supports_motion_tracks(ruvis.as_deref()) {
         source
     } else {
         if probe && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("motion") {
