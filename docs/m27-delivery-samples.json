@@ -1,0 +1,358 @@
+{
+  "Mixedquickjs-Pure-Languagejs-Saves1000-Payload90000-Preview": {
+    "cli": 21560,
+    "cliStart": 639333149204981226,
+    "host": 4756,
+    "hostStart": 639333149354144135,
+    "handle": 39649366,
+    "processes": 2,
+    "sha": "AA886E6F94A9CDBAFF2D1E9DB840A42F991D55ABC3886CA17AC15EFFDACD42D2",
+    "written": 639332861350191085,
+    "wrapper": true,
+    "unitBytes": 329,
+    "commits": 1004,
+    "audited": 1004,
+    "bytes": 144352444,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      5390,
+      22804,
+      4148
+    ],
+    "idle": {
+      "private": 11902976,
+      "cli": 12951552,
+      "handles": 279
+    }
+  },
+  "Mixedquickjs-Pure-Saves1000-Payload90000": {
+    "cli": 18016,
+    "cliStart": 639333144644141264,
+    "host": 21752,
+    "hostStart": 639333144820573573,
+    "handle": 82054160,
+    "processes": 2,
+    "sha": "A5816627A9DE516C12E57C464D63BA6FD2BCEEF3FCA33283EFF94874D9BBAD9B",
+    "written": 639332856815380565,
+    "wrapper": true,
+    "unitBytes": 67,
+    "commits": 1005,
+    "audited": 0,
+    "bytes": 144501250,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      4652,
+      18101,
+      3711
+    ],
+    "idle": {
+      "private": 11780096,
+      "cli": 4612096,
+      "handles": 282
+    }
+  },
+  "Mixedquickjs-RootScript-Languagejs-Saves30-Preview": {
+    "cli": 30348,
+    "cliStart": 639333148895088058,
+    "host": 25196,
+    "hostStart": 639333148968262995,
+    "handle": 27659716,
+    "processes": 2,
+    "sha": "8DB47FAF02F707C02298FD1346298827F813A4FD06552E4309C23E833FF108E8",
+    "written": 639332860965950877,
+    "wrapper": true,
+    "unitBytes": 263,
+    "commits": 91,
+    "audited": 91,
+    "bytes": 3072456,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      2102,
+      14192,
+      1610
+    ]
+  },
+  "Mixedquickjs-RootScript-Languagejs-Saves30": {
+    "cli": 21960,
+    "cliStart": 639333148534510313,
+    "host": 7544,
+    "hostStart": 639333148668907966,
+    "handle": 110430944,
+    "processes": 2,
+    "sha": "5E8800CC6A34FEF338B5753C6052C2530512CDAFB5B631E794377025FDA5BAAE",
+    "written": 639332860666143648,
+    "wrapper": true,
+    "unitBytes": 198,
+    "commits": 91,
+    "audited": 91,
+    "bytes": 3072456,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      1866,
+      13126,
+      1450
+    ]
+  },
+  "Mixedquickjs-RootScript-Languagets-Saves30-Preview": {
+    "cli": 29644,
+    "cliStart": 639333148228680319,
+    "host": 28144,
+    "hostStart": 639333148292126998,
+    "handle": 82185232,
+    "processes": 2,
+    "sha": "BC8B8A7853AF058CFD56FAB9237F6C6144B45C2B0D47972090F91FA4E8DD1B36",
+    "written": 639332860289798233,
+    "wrapper": true,
+    "unitBytes": 132,
+    "commits": 91,
+    "audited": 0,
+    "bytes": 3072456,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      2078,
+      13830,
+      1523
+    ]
+  },
+  "Mixedquickjs-RootScript-Languagets-Saves30": {
+    "cli": 18444,
+    "cliStart": 639333147900609267,
+    "host": 27480,
+    "hostStart": 639333148009521082,
+    "handle": 29624882,
+    "processes": 2,
+    "sha": "7EB2977DAC586076816112993E703EF4575C833CEF0AA43933B2A69F77A77085",
+    "written": 639332860007168804,
+    "wrapper": true,
+    "unitBytes": 66,
+    "commits": 91,
+    "audited": 0,
+    "bytes": 3072456,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      1504,
+      8903,
+      978
+    ]
+  },
+  "Mixedquickjs-Saves1000": {
+    "cli": 28092,
+    "cliStart": 639333149166912971,
+    "host": 11784,
+    "hostStart": 639333149292299653,
+    "handle": 82447376,
+    "processes": 2,
+    "sha": "942827FDD89CD666D90BE0ECFA854027AA9B6CDDA68DBF0514F5D4AAAAEBA5D3",
+    "written": 639332861289492922,
+    "wrapper": true,
+    "unitBytes": 66,
+    "commits": 1005,
+    "audited": 0,
+    "bytes": 44220026,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      4184,
+      22397,
+      3694
+    ]
+  },
+  "Mixedv8-Pure-Languagejs-Preview-Saves1000-Payload90000": {
+    "cli": 30072,
+    "cliStart": 639333144773668195,
+    "host": 18412,
+    "hostStart": 639333144984784515,
+    "handle": 43323698,
+    "processes": 2,
+    "sha": "BFDA6FE75678A10A2A95E6BA9D07C2276F3C30ED890AC357F7ED56B555B2DC31",
+    "written": 639332856975074849,
+    "wrapper": true,
+    "unitBytes": 67,
+    "commits": 1004,
+    "audited": 0,
+    "bytes": 144347424,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      4449,
+      17603,
+      3661
+    ],
+    "idle": {
+      "private": 26472448,
+      "cli": 12984320,
+      "handles": 303
+    }
+  },
+  "Mixedv8-Pure-Languagets-Saves1000-Payload90000": {
+    "cli": 21788,
+    "cliStart": 639333149279309510,
+    "host": 6024,
+    "hostStart": 639333149383459182,
+    "handle": 27922222,
+    "processes": 2,
+    "sha": "54CF90C29F7F1B9474B54F35E9C4DEE6B5AD19757181A8A2AA2601C588889D26",
+    "written": 639332861378880374,
+    "wrapper": true,
+    "unitBytes": 330,
+    "commits": 1005,
+    "audited": 1005,
+    "bytes": 144496225,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      5123,
+      190238,
+      4719
+    ],
+    "idle": {
+      "private": 30048256,
+      "cli": 13451264,
+      "handles": 300
+    }
+  },
+  "Mixedv8-RootScript-Languagejs-Saves30-Preview": {
+    "cli": 15948,
+    "cliStart": 639333148929915468,
+    "host": 27136,
+    "hostStart": 639333149034932100,
+    "handle": 82381840,
+    "processes": 2,
+    "sha": "B7AC32B780B9E8038D3D2270CCD1192B7799C84977F6951E148B87120E439BFA",
+    "written": 639332861029670600,
+    "wrapper": true,
+    "unitBytes": 264,
+    "commits": 91,
+    "audited": 91,
+    "bytes": 3072001,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      1902,
+      14351,
+      1483
+    ]
+  },
+  "Mixedv8-RootScript-Languagejs-Saves30": {
+    "cli": 19120,
+    "cliStart": 639333148592533432,
+    "host": 16272,
+    "hostStart": 639333148707547233,
+    "handle": 119146450,
+    "processes": 2,
+    "sha": "238019E810874FEF7BC094D8BBAEA32ED9CE1E97340536E383092F217EC0C495",
+    "written": 639332860703578241,
+    "wrapper": true,
+    "unitBytes": 198,
+    "commits": 91,
+    "audited": 91,
+    "bytes": 3072001,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      1704,
+      11618,
+      1466
+    ]
+  },
+  "Mixedv8-RootScript-Languagets-Saves30-Preview": {
+    "cli": 22044,
+    "cliStart": 639333148244596348,
+    "host": 3096,
+    "hostStart": 639333148323205487,
+    "handle": 27463108,
+    "processes": 2,
+    "sha": "175233D1672AD645AA6FDDF56E1A9F8977A4C67AC2D998037F1D0E9AEFA4A399",
+    "written": 639332860319439497,
+    "wrapper": true,
+    "unitBytes": 132,
+    "commits": 91,
+    "audited": 0,
+    "bytes": 3072001,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      2051,
+      38412,
+      1506
+    ]
+  },
+  "Mixedv8-RootScript-Languagets-Saves30": {
+    "cli": 29240,
+    "cliStart": 639333147900609513,
+    "host": 27896,
+    "hostStart": 639333148024596552,
+    "handle": 95685296,
+    "processes": 2,
+    "sha": "E01F6971201E3745C57E2E51EAEAEFE3832BCB89951667C0CEA70CDC42F75861",
+    "written": 639332860020885020,
+    "wrapper": true,
+    "unitBytes": 66,
+    "commits": 91,
+    "audited": 0,
+    "bytes": 3072001,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      1520,
+      9009,
+      940
+    ]
+  },
+  "Mixedv8-Saves1000": {
+    "cli": 20052,
+    "cliStart": 639333149167102414,
+    "host": 29208,
+    "hostStart": 639333149306906630,
+    "handle": 74974920,
+    "processes": 2,
+    "sha": "FB116A671D9B98650FCA1E978CCA2B72F337F0664B2C5919796EDEED2A1D05D4",
+    "written": 639332861301768586,
+    "wrapper": true,
+    "unitBytes": 66,
+    "commits": 1005,
+    "audited": 0,
+    "bytes": 44215001,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      4139,
+      191375,
+      4281
+    ]
+  },
+  "Preview-Saves30": {
+    "cli": 30344,
+    "cliStart": 639333148697252208,
+    "host": 26292,
+    "hostStart": 639333148762118824,
+    "handle": 32443766,
+    "processes": 2,
+    "sha": "879F525F04C9F586CEA501D2326B99A02F9B3B62AF3A5D20E553ABBBDB6CB229",
+    "written": 639332860759970283,
+    "wrapper": true,
+    "unitBytes": 131,
+    "commits": 31,
+    "audited": 0,
+    "bytes": 419296,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      1554,
+      10566,
+      1956
+    ]
+  },
+  "Saves30": {
+    "cli": 6124,
+    "cliStart": 639333148508882427,
+    "host": 13956,
+    "hostStart": 639333148583240034,
+    "handle": 74647240,
+    "processes": 2,
+    "sha": "AF5D74D99FF5191D8E09DA3E9EB8E2807711B45F4F282CB8F3EF98ACC07062CC",
+    "written": 639332860578153586,
+    "wrapper": true,
+    "unitBytes": 66,
+    "commits": 31,
+    "audited": 0,
+    "bytes": 419296,
+    "max_clocks": 0,
+    "decode_trial_apply_p95_us": [
+      2678,
+      16766,
+      3406
+    ]
+  }
+}

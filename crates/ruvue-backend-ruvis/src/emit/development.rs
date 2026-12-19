@@ -654,13 +654,18 @@ fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
             .replace("/* @event_name */", "format!(\"__rvEvent_{s}\")")
             .replace("// @check_engine\n", include_str!("engine_check.inc"))
     };
-    let reader = if rust {
-        r#"{
-        let input: Box<dyn Read>=if std::env::var_os("RUVUE_VIEW_WATCH").is_some(){
+    let watch_input = if can_watch {
+        r#"if std::env::var_os("RUVUE_VIEW_WATCH").is_some(){
             let mut line=String::new();
             std::io::stdin().read_line(&mut line).map_err(|e|e.to_string())?;
             Box::new(std::io::Cursor::new(line.into_bytes()))
-        }else if std::env::var_os("RUVUE_VIEW_STDIN").is_some(){
+        }else "#
+    } else {
+        ""
+    };
+    let reader = if rust {
+        r#"{
+        let input: Box<dyn Read>=/* @watch_input */if std::env::var_os("RUVUE_VIEW_STDIN").is_some(){
             Box::new(std::io::stdin())
         }else{
             let path=/* @view_path */;
@@ -688,6 +693,7 @@ fn store_document(doc: Document) -> Result<(), Document> { DOCUMENT.set(doc) }"#
     loader
         .replace("// @document_store", store)
         .replace("/* @document_reader */", reader)
+        .replace("/* @watch_input */", watch_input)
         .replace("/* @view_path */", path)
 }
 

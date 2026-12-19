@@ -154,7 +154,7 @@ Syntax, setup and trial projection failures retain the previous view for correct
 
 Re-run the command after changing Rust implementations, signatures or imports. Cargo rebuilds affected compilation units and may relink the application. For projects using `ruvue::prepared!()`, run `ruvue prepare` after each edit before running Cargo. Cargo alone uses the previous preparation.
 
-The development host retains static tables of installed views. Restart after 256 updates or 128 MiB of cumulative input, whichever comes first. This limit counts input bytes. Parsed data also occupies memory.
+Each document is limited to 128 MiB. The previous session limits of 256 updates and 128 MiB cumulative input have been removed. Old documents can be released. Interned symbols have a separate budget. See the [long-session review](m27-delivery-review.zh-CN.md).
 
 ## Native incremental updates
 

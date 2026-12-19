@@ -24,6 +24,15 @@ function add() {{ {body} }}
             let p = compile_watch(&entry, None).unwrap();
             let host = p.development_host("quickjs", "software", "desktop", "");
             assert!(host.contains("mod watch_wire"));
+            assert!(host.contains("RUVUE_VIEW_WATCH"));
+            assert!(
+                !p.release_host("quickjs", "software", "desktop", "")
+                    .contains("RUVUE_VIEW_WATCH")
+            );
+            assert!(
+                !p.prepared_host_with_engine("quickjs", "software", "")
+                    .contains("RUVUE_VIEW_WATCH")
+            );
             assert!(
                 !p.release_host("quickjs", "software", "desktop", "")
                     .contains("mod watch_wire")
