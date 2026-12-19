@@ -8,10 +8,34 @@ use std::{
 };
 type Map<T> = BTreeMap<String, T>;
 fn metadata(manifest: &Path, full: bool) -> Result<Value> {
+    read_metadata(manifest, full, false)
+}
+
+pub(super) fn locked_renderer(root: &Path) -> Result<PathBuf> {
+    // Resolve only the CLI's own workspace, never the user's Cargo project.
+    let data = read_metadata(&root.join("Cargo.toml"), true, true)?;
+    let packages = data["packages"]
+        .as_array()
+        .ok_or("Missing Cargo packages")?;
+    let mut matches = packages.iter().filter(|pkg| pkg["name"] == "ruvis");
+    let renderer = matches.next().ok_or("Workspace has no Ruvis dependency")?;
+    if matches.next().is_some() {
+        return Err("Multiple Ruvis dependencies. Set --ruvis-path or RUVIS_PATH".into());
+    }
+    Ok(Path::new(field(renderer, "manifest_path")?)
+        .parent()
+        .ok_or("Invalid Ruvis manifest path")?
+        .to_owned())
+}
+
+fn read_metadata(manifest: &Path, full: bool, locked: bool) -> Result<Value> {
     let mut cmd = Command::new("cargo");
     cmd.current_dir(manifest.parent().unwrap())
         .args(["metadata", "--format-version", "1", "--manifest-path"])
         .arg(manifest);
+    if locked {
+        cmd.arg("--locked");
+    }
     if !full {
         cmd.arg("--no-deps");
     } else {

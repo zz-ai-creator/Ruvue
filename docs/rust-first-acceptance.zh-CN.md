@@ -67,7 +67,8 @@ Windows 上使用 PowerShell 7 在仓库根运行。CLI 开发宿主使用源码
 
 ```powershell
 cargo build --locked -p ruvue-cli
-$metadata = cargo metadata --locked --format-version 1 | ConvertFrom-Json
+$platform = (rustc -vV | Select-String '^host: ').Line.Substring(6)
+$metadata = cargo metadata --locked --format-version 1 --filter-platform $platform | ConvertFrom-Json
 $renderer = ($metadata.packages | Where-Object name -eq ruvis).manifest_path
 python tools/check-workbench-uia.py $cli $out --ruvis-path (Split-Path $renderer)
 ```
@@ -77,3 +78,9 @@ python tools/check-workbench-uia.py $cli $out --ruvis-path (Split-Path $renderer
 - 原 Ruvis `208a6ae` 在输入框已聚焦时五组均失败，每组 31 条记录中 3 次 SetValue 未送达。选区动作不能替代编辑器写入。
 - 独立分支 `codex/uia-value` 的 `d0f28da` 在 AccessKit 路由完整文本替换，使用受控编辑器检查点。Ruvis desktop、gles 测试 289 项通过、24 项默认忽略，严格全目标 Clippy 通过。拒绝密码、只读、禁用、隐藏及组字中的请求。覆盖单步撤销、多行换行归一化和失焦目标写入。
 - 远端检出与隔离副本分别完成 5 × 31 条记录，无失败。工作区与三个示例锁均指向同一提交。Ruvue 格式、严格 Clippy 通过，工作区 202 项通过、39 项默认忽略。该测试没有录制屏幕阅读器语音。
+
+### M26 无相邻渲染器仓库的开发宿主
+
+在没有同级 Ruvis、未设置 `RUVIS_PATH` 的工作树中复现旧 CLI 构建工作台时报 RV0001。新 CLI 按宿主平台从自身工作区执行锁定的 Cargo 元数据查询，不修改消费方的锁。已验证显式配置错误不回退。宿主路径选择仍优先使用已有配置和相邻仓库。首次解析依赖可能需要联网，测试机器已有当前平台的缓存。
+
+同条件下重跑 `tools/check-workbench-uia.py` 五组各 31 条记录通过。`tools/check-rust-view.py CLI --cargo` 共 62 条记录，独立 Cargo 冷构建记录 161 个编译单元，模板、CSS 编辑各零个，函数体修改只重建 rust_counter。目标平台查询单列。格式和严格 Clippy 通过，工作区 203 项通过、39 项默认忽略。

@@ -790,11 +790,20 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
 }
 
 fn crate_dir(o: &Options) -> Result<PathBuf> {
-    let root = o
+    let configured = o
         .ruvis_path
         .clone()
-        .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from))
-        .unwrap_or_else(|| dynamic::root().parent().unwrap().join("Ruvis"));
+        .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from));
+    resolve_crate_dir(configured, &dynamic::root().parent().unwrap().join("Ruvis"))
+}
+fn resolve_crate_dir(configured: Option<PathBuf>, sibling: &Path) -> Result<PathBuf> {
+    let root = match configured {
+        Some(path) => path,
+        None if sibling.try_exists()? => sibling.to_owned(),
+        None => packages::locked_renderer(&dynamic::root()).map_err(|err| {
+            format!("Cannot resolve locked Ruvis. Set --ruvis-path or RUVIS_PATH. {err}")
+        })?,
+    };
     for path in [root.clone(), root.join("crates/ruvis")] {
         if path.join("Cargo.toml").is_file() && path.join("src/lib.rs").is_file() {
             return Ok(path.canonicalize()?);
@@ -1306,6 +1315,21 @@ ruvis={{path={},features=["{api}"]}}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_sibling_uses_locked_renderer_but_explicit_paths_never_fall_back() {
+        let absent = env::temp_dir().join(format!("ruvue-missing-renderer-{}", std::process::id()));
+        assert!(!absent.exists());
+        assert!(resolve_crate_dir(Some(absent.clone()), &absent).is_err());
+        let locked = resolve_crate_dir(None, &absent).unwrap();
+        assert!(locked.join("src/lib.rs").is_file());
+        assert!(locked.join("LICENSE").is_file());
+        assert_eq!(
+            resolve_crate_dir(Some(locked.clone()), &absent).unwrap(),
+            locked
+        );
+        assert_eq!(resolve_crate_dir(None, &locked).unwrap(), locked);
+    }
 
     #[test]
     fn angle_staging_requires_both_files_before_writing() {
