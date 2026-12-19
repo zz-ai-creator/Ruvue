@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-quickjs"
-version = "0.1.1-dev.1"
+version = "0.2.0"
 dependencies = [
  "rquickjs",
  "ruvue-runtime",
@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-runtime"
-version = "0.1.1-dev.1"
+version = "0.2.0"
 dependencies = [
  "ruvue-view",
  "serde",
@@ -575,7 +575,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-v8"
-version = "0.1.1-dev.1"
+version = "0.2.0"
 dependencies = [
  "ruvue-quickjs",
  "ruvue-runtime",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-view"
-version = "0.1.0-alpha.2"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]

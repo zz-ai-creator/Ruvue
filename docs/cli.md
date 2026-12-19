@@ -22,7 +22,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Bindings.rv --engine quickjs --sc
 
 [Ruvue language and components](language.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
 
-Use a Ruvis development checkout with `desktop::run_with_frame`. Set the source directory using `--ruvis-path`, manifest-relative `ruvis-path`, or `RUVIS_PATH`, in descending priority. The CLI then looks for a sibling `Ruvis` checkout. If that directory is absent, the CLI runs `cargo metadata --locked` for the host platform in its own workspace and uses the resolved `ruvis` crate. A first run may need network access. An invalid explicit path or broken sibling checkout remains an error. Build the CLI with `cargo build --locked -p ruvue-cli` and put its binary on PATH.
+The default host resolves Ruvis 0.2 from crates.io. For local development use `--ruvis-path`, manifest-relative `ruvis-path` or `RUVIS_PATH` in descending priority. Invalid overrides fail. Neighboring repositories do not participate in resolution. A first run may need network access. Build from source using `cargo build --locked -p ruvue-cli`.
 
 ```sh
 ruvue new Desk

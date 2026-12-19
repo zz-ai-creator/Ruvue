@@ -22,7 +22,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Bindings.rv --engine quickjs --sc
 
 [Ruvue 语言与组件](language.zh-CN.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
 
-需要提供 `desktop::run_with_frame` 的 Ruvis 开发版源码。依次从 `--ruvis-path`、相对清单目录的 `ruvis-path`、`RUVIS_PATH` 查找，再尝试与 Ruvue 同级的 `Ruvis` 仓库。若同级目录不存在，CLI 在自己的工作区按当前宿主平台运行 `cargo metadata --locked`，使用解析出的 `ruvis` 源码。首次获取依赖可能需要联网。显式路径有误或同级仓库损坏仍会报错。执行 `cargo build --locked -p ruvue-cli` 后，将生成的 CLI 所在目录加入 PATH。
+默认从 crates.io 解析 Ruvis 0.2。本地联调按优先级读取 `--ruvis-path`、清单相对路径 `ruvis-path`、`RUVIS_PATH`。指定错误路径会直接失败。相邻仓库不参与自动查找。 首次运行可能需要网络。源码开发通过 `cargo build --locked -p ruvue-cli` 构建。
 
 ```sh
 ruvue new Desk

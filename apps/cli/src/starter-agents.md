@@ -1,0 +1,8 @@
+# Ruvue UI-first workflow
+
+- Read the entry in Cargo.toml and its state, actions and bindings. Preserve the script language and engine.
+- Before editing, run `ruvue check --ui --json`. Save `hostFingerprint`. Use `ruvue inspect TAG --json` for native capabilities.
+- Keep .rv scripts focused on UI state, derived display values and event handlers. Put pricing, validation rules, storage and I/O in independently testable modules. Use ordinary Rust dependencies for shared business logic. Keep getters pure.
+- For a visual change, edit the .rv template and CSS first. Reuse existing actions, keys, models and accessible names. Keep a single `ruvue run --watch` session open. Initial launch may build the host.
+- After saving, run `ruvue check --ui --expect-host HASH --json` with the baseline hash. Check diagnostics and verify the live window, focus, edits and behavior. A matching host checks generated source only. Native dependencies, external Rust files and build settings need separate review.
+- Avoid Cargo, prepare, build or relaunch on each UI save. For new behavior implement real state and actions, then run a full `ruvue check` and `ruvue test`. Rust changes require a deliberate rebuild. Compatible TS/JS script changes may remount instances. Never replace missing logic with static output.

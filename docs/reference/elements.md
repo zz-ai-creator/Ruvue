@@ -16,9 +16,9 @@ Overlays and graphics · [dialog](#dialog) [img](#img) [svg](#svg) [canvas](#can
 
 ### window
 
-Attributes · `title` `width` `height` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `title` `width` `height` `tab-boundary` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
 
-- defaults · `{"display": "flex", "flexDirection": "column"}`
+- defaults · `{"display": "flex", "flexDirection": "column", "tab-boundary": "exit"}`
 - content · `{"elements": true, "mixed": false, "text": false}`
 
 Use one application root. Set window dimensions in integer pixels.

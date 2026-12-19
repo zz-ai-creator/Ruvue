@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (67)
+## 使用与工程文档 (69)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -29,6 +29,8 @@
 - [组件、事件与生命周期](guide/components.zh-CN.md) · `guide/components.zh-CN.md`
 - [Native graphics](guide/graphics.md) · `guide/graphics.md`
 - [原生绘图](guide/graphics.zh-CN.md) · `guide/graphics.zh-CN.md`
+- [Install and run Ruvue 0.2](guide/install.md) · `guide/install.md`
+- [安装并运行 Ruvue 0.2](guide/install.zh-CN.md) · `guide/install.zh-CN.md`
 - [Platforms and measurements](guide/platforms.md) · `guide/platforms.md`
 - [平台与实测](guide/platforms.zh-CN.md) · `guide/platforms.zh-CN.md`
 - [Live updates and recovery](guide/reload.md) · `guide/reload.md`
@@ -72,7 +74,7 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (84)
+## 历史记录和计划 (86)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -140,6 +142,8 @@
 - [Ruvis UI declaration index d0f28da5bc7b10fe8174342415968c5700be4d2b](m29-ruvis-ui.md) · `m29-ruvis-ui.md`
 - [M31 文档工程复审](m31-review.zh-CN.md) · `m31-review.zh-CN.md`
 - [M31 面向开发者和 AI 的文档工程](m31.zh-CN.md) · `m31.zh-CN.md`
+- [M32 · Ruvue 0.2 独立分发](m32.zh-CN.md) · `m32.zh-CN.md`
+- [M33 · 优先修改界面](m33.zh-CN.md) · `m33.zh-CN.md`
 - [Script adapters](m4.md) · `m4.md`
 - [脚本适配器](m4.zh-CN.md) · `m4.zh-CN.md`
 - [M6 · Asynchronous script runtime](m6.md) · `m6.md`

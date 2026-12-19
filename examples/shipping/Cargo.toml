@@ -1,0 +1,19 @@
+[workspace]
+members = ["rates"]
+
+[package]
+name = "shipping"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.ruvue]
+entry = "src/App.rv"
+scenario = "test.json"
+
+[package.metadata.ruvue.runtime]
+engine = "native"
+
+[dependencies]
+ruvue = { path = "../../crates/ruvue", default-features = false }
+rates = { path = "rates" }

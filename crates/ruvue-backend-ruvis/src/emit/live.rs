@@ -2313,6 +2313,12 @@ pub(super) fn standalone(ui: &StaticUi) -> String {
 fn generate(ui: &StaticUi, links: &[Link]) -> String {
     let root = &ui.nodes[0];
     let mut out = runtime(ui, links, false);
+    writeln!(
+        out,
+        "const TAB_BOUNDARY:ui::TabBoundary=ui::TabBoundary::{};",
+        ui.tab_boundary()
+    )
+    .unwrap();
     let title = root.resource("title").map_or("Ruvue", |i| &ui.resources[i]);
     writeln!(
         out,

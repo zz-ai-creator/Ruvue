@@ -15,11 +15,12 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     let layout = ruvue_compiler::layout_tag(tag);
     let (fields, text, elements, mut data) = match layout {
         "window" => (
-            "title width height",
+            "title width height tab-boundary",
             false,
             true,
             json!({
-                "defaults":{"display":"flex","flexDirection":"column"},
+                "defaults":{"display":"flex","flexDirection":"column","tab-boundary":"exit"},
+                "tabBoundaries":["exit","cycle","stop"],
                 "limitations":["Use one application root. Set window dimensions in integer pixels."]
             }),
         ),

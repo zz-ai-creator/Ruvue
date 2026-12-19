@@ -158,6 +158,22 @@ def tr(en, cn):
 
 for zh in (False, True):
     suffix = ".zh-CN" if zh else ""
+    guide = DOC / "guide" / f"templates{suffix}.md"
+    source = guide.read_text(encoding="utf8")
+    start, end = "<!-- native-tags -->", "<!-- /native-tags -->"
+    before, sep, rest = source.partition(start)
+    _, close, after = rest.partition(end)
+    if not sep or not close:
+        raise SystemExit(f"Missing tag inventory in {guide}")
+    inventory = [tr("| Category | Native tags |", "| 类别 | 原生标签 |"), "| --- | --- |"]
+    for en, cn, tags in groups:
+        links = " ".join(f"[`{tag}`](../reference/elements{suffix}.md#{tag})"
+                         for tag in tags.split())
+        inventory.append(f"| {tr(en, cn)} | {links} |")
+    output(guide, before + start + "\n\n" + "\n".join(inventory) + "\n\n" + end + after)
+    documented = re.findall(r"^\| `(v-[a-z-]+)` \|", after, re.M)
+    if sorted(documented) != sorted(cap["rustView"]["directives"]):
+        errors.append(f"Update the Rust directive inventory in {guide}")
     lines = page("elements", tr("Element reference", "标签参考"))
     lines.append(tr("Generated from `ruvue inspect`. Content flags describe the grammar. "
                     "See each restriction before combining children. The CLI examples are fragments.",
@@ -260,7 +276,7 @@ docs = [*ROOT.glob("README*.md"), *(ROOT / "examples").glob("README*.md"), *DOC.
 # Include tracked package, example and editor guides without walking build trees.
 tracked = subprocess.check_output(["git", "ls-files", "-z", "*.md"], cwd=ROOT).decode().split("\0")
 docs = sorted(set(docs) | {ROOT / name for name in tracked if name})
-for name in ("workflow", "components", "graphics", "tooling", "templates", "reload"):
+for name in ("install", "workflow", "components", "graphics", "tooling", "templates", "reload"):
     pair = [DOC / "guide" / f"{name}{suffix}.md" for suffix in ("", ".zh-CN")]
     blocks = [re.findall(r"```.*?```", p.read_text(encoding="utf8"), re.S) for p in pair]
     if blocks[0] != blocks[1]:
@@ -341,7 +357,7 @@ if args.smoke:
         "hello-world": "App", "counter": "Counter", "bindings": "Bindings",
         "events": "Events", "registry": "RegistryDemo", "people": "People",
         "layouts": "LayoutDemo", "images": "App", "languages": "TypeScript",
-        "rust-counter": None, "rust-tasks": None,
+        "rust-counter": None, "rust-tasks": None, "template-syntax": None,
     }
     runs = actions = 0
     for folder, alt in examples.items():
@@ -352,6 +368,7 @@ if args.smoke:
                     if engine == "native" else alt)
             result = cli("test", base / f"{stem}.rv", "--engine", engine, "--scenario", scenario)
             if (not result["ok"] or result["engine"] != engine
+                    or result["requiresVm"] != (engine != "native")
                     or len(result["steps"]) != len(json.loads(scenario.read_text(encoding="utf8")))
                     or not all(step["ok"] for step in result["steps"])):
                 raise SystemExit(f"Smoke failed: {folder}/{stem} {engine}")

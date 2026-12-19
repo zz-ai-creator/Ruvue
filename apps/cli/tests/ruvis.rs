@@ -858,3 +858,84 @@ fn motion_preference_and_sampling_time() {
     assert_eq!(sample("reduce", "0"), Some(200.));
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+#[ignore = "Builds a native Rust window and swaps its view document"]
+fn window_navigation_and_editor_sizing() {
+    use serde_json::json;
+    let dir = root().join(format!("target/window-contract-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let mut host = None;
+    for (attribute, end) in [
+        ("", Value::Null),
+        (" tab-boundary=\"exit\"", Value::Null),
+        (" tab-boundary=\"cycle\"", json!("One")),
+        (" tab-boundary=\"stop\"", json!("Two")),
+    ] {
+        fs::write(
+            dir.join("App.rv"),
+            format!(
+                r#"<script lang="rust">
+type State = i32;
+fn init() -> State {{ 0 }}
+fn add(n: &mut State) {{ *n += 1; }}
+</script>
+<template><window{attribute}>
+<button @click="add">One</button><button @click="add">Two</button>
+</window></template>"#
+            ),
+        )
+        .unwrap();
+        fs::write(dir.join("test.json"),json!([
+            {"key":"Tab"},{"assertFocused":"One"},
+            {"key":"Tab"},{"assertFocused":"Two"},
+            {"key":"Tab"},{"assertFocused":end},
+            {"key":"Shift+Tab"},{"assertFocused":if end.is_null() || end=="One" {"Two"} else {"One"}}
+        ]).to_string()).unwrap();
+        let data = cli(&dir, &["test", "App.rv", "--scenario", "test.json"], true);
+        assert_eq!(data["requiresVm"], false);
+        if let Some(prev) = host.replace(data["executable"].clone()) {
+            assert_eq!(prev, data["executable"]);
+            assert_eq!(data["rebuilt"], json!([]));
+        }
+    }
+    fs::write(
+        dir.join("App.rv"),
+        r#"<template><window tab-boundary="wrap"/></template>"#,
+    )
+    .unwrap();
+    let bad = cli(&dir, &["check", "App.rv"], false);
+    assert!(
+        bad["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("tab-boundary")
+    );
+    fs::write(
+        dir.join("App.rv"),
+        r#"<script lang="rust">
+type State = String;
+fn init() -> State { String::new() }
+</script>
+<template><window>
+<input v-model="state" aria-label="Content"/>
+<input v-model="state" class="outer" aria-label="Border"/>
+</window></template>
+<style scoped>
+input { width: 100px; height: 24px; border: 1px solid black; padding: 4px; }
+.outer { box-sizing: border-box; }
+</style>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("test.json"),
+        json!([
+            {"assertBounds":{"label":"Content","width":110,"height":34}},
+            {"assertBounds":{"label":"Border","width":100,"height":24}}
+        ])
+        .to_string(),
+    )
+    .unwrap();
+    cli(&dir, &["test", "App.rv", "--scenario", "test.json"], true);
+    fs::remove_dir_all(dir).unwrap();
+}

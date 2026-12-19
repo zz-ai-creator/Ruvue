@@ -1,5 +1,7 @@
 # Ruvue guide for coding agents
 
+For UI work follow the [UI-first workflow](docs/guide/reload.md). Record `ruvue check --ui --json` before editing, then pass its hostFingerprint to `ruvue check --ui --expect-host HASH --json`. Keep the same watch process. Prefer template and CSS edits. Keep reactive state, display adapters and event handlers in the component, and put business rules in testable Rust modules as in [Shipping](examples/shipping/src/App.rv). Do not change script language to avoid a rebuild. Run full verification when logic or dependencies change.
+
 Build the UI in `.rv` with CSS Lite. Preserve the project’s script language. For `<script lang="rust">` follow [Native Rust views](docs/native-views.md) and the `rustView` subset of `ruvue capabilities --json`. Use named Rust actions and getters. Keep the view document separate from compiled behavior. Run `ruvue prepare` before Cargo for projects using `ruvue::prepared!()`. JS and erasable TypeScript run on a worker in QuickJS or V8 and can use a native adapter. Cargo owns dependencies, package identities and linking.
 
 [Templates and reactive values](docs/guide/templates.md) covers writable models, derived values, list identity and a shared Rust and TypeScript test scenario.
@@ -21,7 +23,7 @@ Build the UI in `.rv` with CSS Lite. Preserve the project’s script language. F
 | Native calling convention and limits | `ruvue exports ruvue/bridge --json` |
 | Configuration keys | `ruvue schema --json` |
 
-In this repository build the CLI with `cargo build --locked -p ruvue-cli`. Use `target/debug/ruvue` (Windows `ruvue.exe`) if PATH points to another version. CLI host builds use `--ruvis-path`, manifest `ruvis-path`, `RUVIS_PATH` or a sibling Ruvis checkout. Cargo desktop builds use the Cargo dependency graph. For a new app run `ruvue new desk` and enter the generated directory. Use `--git URL` for a portable Git source. Keep the generated main.rs and build.rs hooks.
+In this repository build the CLI with `cargo build --locked -p ruvue-cli`. Use `target/debug/ruvue` (Windows `ruvue.exe`) if PATH points to another version. CLI host builds resolve Ruvis 0.2 from crates.io. Only explicit `--ruvis-path`, manifest `ruvis-path` or `RUVIS_PATH` overrides use local source. Cargo desktop builds use the Cargo dependency graph. For a new app run `ruvue new desk` and enter the generated directory. Use `--git URL` for a portable Git source. Keep the generated main.rs and build.rs hooks.
 
 ## Minimal Rust application
 

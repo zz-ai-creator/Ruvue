@@ -4,6 +4,80 @@
 
 新文件使用 `.rv`，仍可显式引用 `.vue` 和旧版 `.ruvue`。组件使用一个外层模板，可选脚本和样式。应用根使用 `window`，子组件返回内容。
 
+`window` 的静态属性 `tab-boundary` 控制非模态窗口中 Tab 和 Shift+Tab 到达首尾控件后的行为。默认 `exit` 清除焦点，`cycle` 回绕到另一端，`stop` 保持当前焦点。模态对话框保留独立焦点范围。
+
+## 模板速查与 Vue 对照
+
+Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/template-syntax.html)、[内置指令](https://cn.vuejs.org/api/built-in-directives.html)、[特殊元素](https://cn.vuejs.org/api/built-in-special-elements.html)和[特殊属性](https://cn.vuejs.org/api/built-in-special-attributes.html)。下表按 Ruvue 的 `lang="rust"` 组件列出支持范围。`.vue` 文件沿用原生模板规则。选择 TS 不会引入浏览器 DOM。
+
+| Vue 官方写法 | Ruvue 原生模板 | 迁移建议 |
+| --- | --- | --- |
+| `{{ message }}`、`:disabled`、`@click` | 支持 | 将表达式中的业务逻辑提取为 getter 和动作。 |
+| `v-if` 与 `v-for` 同节点 | 分开声明 | 将其中一个指令移到外层 `<template>`。 |
+| 无键列表、遍历对象 | 需要带键的行 | 在脚本中产生带稳定 ID 的记录向量。 |
+| `v-model.trim`、`v-model.number` | Rust 模板不接受修饰符 | 用 `@input` 校验、转换后写入。 |
+| `<slot :item="row"/>` | 只支持静态默认和具名内容 | 通过组件输入传递记录或在调用方读取已有状态。 |
+| `<component :is="kind">` | 不支持运行时切换组件类型 | 静态导入候选组件，再用条件分支切换。 |
+| `v-html` | 无浏览器 DOM | 显示纯文字或组合受支持的行内标签。 |
+
+### 38 个原生标签
+
+点击标签可查属性、事件、默认值和子节点限制。标签名区分大小写。
+
+<!-- native-tags -->
+
+| 类别 | 原生标签 |
+| --- | --- |
+| 窗口与布局 | [`window`](../reference/elements.zh-CN.md#window) [`div`](../reference/elements.zh-CN.md#div) [`section`](../reference/elements.zh-CN.md#section) [`article`](../reference/elements.zh-CN.md#article) [`header`](../reference/elements.zh-CN.md#header) [`footer`](../reference/elements.zh-CN.md#footer) [`main`](../reference/elements.zh-CN.md#main) [`aside`](../reference/elements.zh-CN.md#aside) |
+| 文字与导航 | [`nav`](../reference/elements.zh-CN.md#nav) [`a`](../reference/elements.zh-CN.md#a) [`text`](../reference/elements.zh-CN.md#text) [`span`](../reference/elements.zh-CN.md#span) [`strong`](../reference/elements.zh-CN.md#strong) [`b`](../reference/elements.zh-CN.md#b) [`p`](../reference/elements.zh-CN.md#p) [`br`](../reference/elements.zh-CN.md#br) [`hr`](../reference/elements.zh-CN.md#hr) [`h1`](../reference/elements.zh-CN.md#h1) [`h2`](../reference/elements.zh-CN.md#h2) [`h3`](../reference/elements.zh-CN.md#h3) [`h4`](../reference/elements.zh-CN.md#h4) [`h5`](../reference/elements.zh-CN.md#h5) [`h6`](../reference/elements.zh-CN.md#h6) |
+| 表单与状态 | [`form`](../reference/elements.zh-CN.md#form) [`label`](../reference/elements.zh-CN.md#label) [`input`](../reference/elements.zh-CN.md#input) [`textarea`](../reference/elements.zh-CN.md#textarea) [`button`](../reference/elements.zh-CN.md#button) [`switch`](../reference/elements.zh-CN.md#switch) [`select`](../reference/elements.zh-CN.md#select) [`option`](../reference/elements.zh-CN.md#option) [`progress`](../reference/elements.zh-CN.md#progress) |
+| 浮层与图形 | [`dialog`](../reference/elements.zh-CN.md#dialog) [`img`](../reference/elements.zh-CN.md#img) [`svg`](../reference/elements.zh-CN.md#svg) [`canvas`](../reference/elements.zh-CN.md#canvas) [`drawing`](../reference/elements.zh-CN.md#drawing) [`surface`](../reference/elements.zh-CN.md#surface) |
+
+<!-- /native-tags -->
+
+`<template>` 用于外层模板和内部结构分组，`<slot>` 是插槽出口。两者不占布局盒。`<Panel>` 等名称来自组件导入。`<script>` 和 `<style>` 是文件区块。以上名称均不计入原生标签。
+
+`div` 默认按块布局，横排可写 `display: flex; flex-direction: row`。句内混排可用 `p` 配合 `span`、`strong`、`b` 和 `br`。`canvas` 用于即时绘图，`drawing` 用于保留式图形，`surface` 承载外部窗口、位图或纹理。详见[图形](graphics.zh-CN.md)。
+
+### Rust 模板的 10 条指令
+
+运行[纯 Rust 示例](../../examples/template-syntax/Rust.rv)，先看到 `Empty`，点击 **Save** 后显示 `Ready` 和第一行，再点击 **Again** 后总计为 2。
+
+```sh
+ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/template-syntax/smoke.json
+```
+
+| 指令 | 示例片段 | 行为与限制 |
+| --- | --- | --- |
+| `v-text` | `<text v-text="summary"/>` | 在空的文字元素上显示值。拼接固定文字可用 `<text>合计 {{ count }}</text>`。 |
+| `v-bind` | `v-bind:disabled="busy"`、`:disabled="busy"` | 同名可写 `:disabled`。对象写法 `v-bind="{ disabled: busy }"` 的键必须静态可知。 |
+| `v-on` | `v-on:click="save"`、`@click="save"` | 支持动作参数和 `v-on="{ click: save }"`。事件名和键盘修饰符取决于控件。 |
+| `v-model` | `<input v-model="draft"/>`、`<Editor v-model:title="title"/>` | 目标可写且类型匹配。默认子模型对应 `Models.model_value`。具名模型需要子组件声明。 |
+| `v-if` | `<template v-if="ready">…</template>` | 条件为布尔值，分支退出时卸载。不能与 `v-for` 写在同一节点。 |
+| `v-else-if` | `<text v-else-if="busy">加载中</text>` | 紧跟 `v-if` 或上一个 `v-else-if`。 |
+| `v-else` | `<text v-else>空</text>` | 无表达式，作为相邻分支链的最后一项。 |
+| `v-show` | `<div v-show="expanded">…</div>` | 隐藏时保留实例和局部状态，不能放在根窗口。 |
+| `v-for` | `v-for="(row, i) in rows" :key="row.id"` | 可用 `in` 或 `of`。支持标量和记录向量、嵌套行、整数范围。必须提供稳定键。 |
+| `v-slot` | `<template #hint>…</template>` | 完整写法 `v-slot:hint`。子组件用 `<slot name="hint"/>` 接收，`<slot/>` 接收默认内容，`$slots.hint` 判断是否提供。 |
+
+### 表达式、特殊属性和 Vue 差异
+
+| 功能 | Ruvue 写法和边界 |
+| --- | --- |
+| 读取 | `{{ row.title }}`、`{{ rows.length }}`、`{{ rows[0].title }}`。索引前检查范围，字符串长度按 UTF-16 代码单元计算。 |
+| 运算 | `count + 1`、`count === 0`、`!busy`、`ready && enabled`、`ok ? 'Yes' : 'No'`。 |
+| 类与样式 | `:class="[tone, { active: selected }]"`、`:style="{ width: width, color: ink }"`。数字长度按逻辑 px 解释，动态属性范围见[能力清单](../reference/capabilities.json)。 |
+| 循环身份 | `v-for="(n, i) of count" :key="n"` 中 `n` 从 1 开始、`i` 从 0 开始。每个范围声明每次更新累计最多 65,536 行。禁止负数、对象遍历、解构和索引键。 |
+| 组件 | `ref="panel"` 对应组件引用，读取已提交的快照。`Props` 传入、`Models` 回写、`Emit` 发事件。见[组件与插槽](components.zh-CN.md)。 |
+| 暂不支持 | `v-html`、`v-pre`、`v-once`、`v-memo`、`v-cloak`、自定义指令、动态指令参数、模型修饰符、通用点击修饰符、动态插槽名、插槽参数、DOM 元素引用和 `<component :is="…">`。 |
+| 替代方案 | 可选链、空值合并、任意方法调用和赋值放在脚本中。复杂显示值用 Rust getter 或 TS `computed`。输入转换用 `:value` 和 `@input`。条件组件用静态导入和分支。 |
+
+### 选择脚本
+
+纯 Rust 组件无需 JS 引擎。TS 和 JS 使用 QuickJS 或 V8。两边共用插值、属性、事件和模型等基本写法。脚本入口的 CLI 通用清单列出 `v-bind`、`v-on`、`v-model`、`v-if`、`v-for`、`v-show`。使用其他能力时请核对具体入口。TS 嵌套列表可拆成子组件，派生条件可用 `computed`。参见[成对语法示例](../reference/syntax.zh-CN.md)和[完整 Rust 模板约束](../native-views.md)。
+
+运行 `ruvue capabilities --json` 查看 `rustView`，运行 `ruvue inspect input --json` 查询单个控件。验证组件时同时运行 `ruvue check` 和带交互场景的 `ruvue test`。
+
 ## 状态怎样改变界面
 
 点击 **Increment** 时，`@click` 调用 `increment`，它修改 `count`。模板读取 `{{ summary }}` 显示派生值。打开 **Double** 时，`v-model` 将 `true` 写回 `enabled`，`:class` 使开关获得 `on` 类，`summary` 也随之更新。此时 `count` 本身没有翻倍。
@@ -106,17 +180,5 @@ Rust 支持嵌套带键循环。键使用同级唯一、稳定的整数或非空
 ```
 
 在[任务示例](../../examples/rust-tasks/App.rv)中，动作修改 Rust 状态，模板将值投影到文字和属性。重排时键应跟随任务，位置可变时避免用索引作身份。复杂计算放入 Rust 只读方法。
-
-- `v-if`、`v-else-if`、`v-else` 决定挂载分支。`v-show` 隐藏时保留实例。
-- `v-text` 或插值显示数据。`v-bind`（`:`）读取属性，`v-on`（`@`）调用动作，`v-model` 写入类型兼容的字段。
-- `v-for` 重复带键的行。`v-slot`（`#`）投影具名内容。内部 `template` 可对分支或循环分组。
-
-表达式有受检范围，参见[交互计数器](../../examples/rust-counter/Interactive.rv)。控件旁的文字需要独立文字节点。句内混排可用 `p` 配合 `span`、`strong`、`b` 和 `br`。参见[标签参考](../reference/elements.zh-CN.md)。
-
-[Rust 与 TS 完整写法](../reference/syntax.zh-CN.md)
-
-## 表达式在哪个阶段生效
-
-Rust 宿主通过相邻的 `v-if`、`v-else-if`、`v-else` 选择一个分支。隐藏时要保留局部状态，用 `v-show`。可重排行用 `v-for` 和 `:key="task.id"`，嵌套循环的键在各自同级内唯一。`v-slot` 向插槽传递内容。`v-text` 读取显示文本，`v-bind` 读取属性，`v-on` 调用动作，`v-model` 需要类型兼容的可写目标。
 
 视图读取派生值时调用 getter。不要依赖具体求值次数，也不要在其中执行 I/O。动作完成后验证提交到界面的值。watch 时修改 CSS 验证文档替换，改变窗口宽度验证布局，二者都无法验证模型回写。试试[写入失败示例](workflow.zh-CN.md)。

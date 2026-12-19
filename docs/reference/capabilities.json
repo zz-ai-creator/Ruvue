@@ -2419,6 +2419,7 @@
         "title",
         "width",
         "height",
+        "tab-boundary",
         "id",
         "class",
         "style",
@@ -2436,13 +2437,19 @@
       },
       "defaults": {
         "display": "flex",
-        "flexDirection": "column"
+        "flexDirection": "column",
+        "tab-boundary": "exit"
       },
       "limitations": [
         "Use one application root. Set window dimensions in integer pixels."
       ],
       "name": "window",
-      "semantics": "native"
+      "semantics": "native",
+      "tabBoundaries": [
+        "exit",
+        "cycle",
+        "stop"
+      ]
     }
   },
   "elements": [
@@ -2721,6 +2728,12 @@
       "parameter": "&mut Tasks<State>"
     },
     "templateLiterals": true,
+    "uiCheck": {
+      "command": "check --ui --json",
+      "compare": "--expect-host",
+      "field": "hostFingerprint",
+      "nativeChecked": false
+    },
     "viewDocument": true,
     "viewEdits": {
       "linking": false,

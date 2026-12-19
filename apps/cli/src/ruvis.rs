@@ -61,6 +61,7 @@ pub(super) fn capabilities() -> Value {
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"dblclick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["after","every","ordered","latest","cancel"],"checkpoint":"awaitTasks"},
         "watch": true,
+        "uiCheck":{"command":"check --ui --json","compare":"--expect-host","field":"hostFingerprint","nativeChecked":false},
         "scriptWatch":{"entry":["ts","js"],"engines":["quickjs","v8"],"optIn":"--watch","scriptState":"remount"},
         "mixedWatch":{"languages":["ts","js"],"engines":["quickjs","v8"],"preserveRustState":true,"changedScriptState":"remount","requiresStableNativeHost":true},
         "components": ["Props", "Models", "Emit", "slot"],
@@ -134,6 +135,7 @@ pub(super) fn capabilities() -> Value {
         "font-variation-settings"
     ]);
     capabilities["tabBoundary"] = json!("exit");
+    capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
     capabilities
 }
 
@@ -232,7 +234,7 @@ pub fn execute(o: &Options) -> Result<Value> {
     if o.watch && !eligible {
         return Err("--watch requires the development host".into());
     }
-    let compiled = if o.watch {
+    let compiled = if o.watch || o.ui {
         ruvue_backend_ruvis::compile_watch(&o.entry, o.project.as_ref().map(|p| p.resolver()))
     } else if eligible {
         ruvue_backend_ruvis::compile_development(
@@ -399,6 +401,54 @@ pub fn execute(o: &Options) -> Result<Value> {
             result["manifest"] = json!(o.manifest);
             result["registered"] = json!(TAGS);
         }
+        "check" if o.ui => {
+            if has_rs
+                || o.project
+                    .as_ref()
+                    .map(|p| p.native())
+                    .transpose()?
+                    .flatten()
+                    .is_some()
+            {
+                return Err("Native extensions require a compiled host".into());
+            }
+            let view =
+                serde_json::to_vec(&program.development_ir(engine, &o.renderer, "desktop")?)?;
+            if view.len() > 128 << 20 {
+                return Err("Development document exceeds 128 MiB".into());
+            }
+            let host = if rust {
+                generate(false)?
+            } else {
+                desktop_script_host(&program, engine, &o.renderer)
+            };
+            let mut hash = Sha256::new();
+            for field in [engine, &o.renderer, &host] {
+                hash.update(field.as_bytes());
+                hash.update([0]);
+            }
+            let fingerprint = format!("{:x}", hash.finalize());
+            result["hostFingerprint"] = json!(fingerprint);
+            result["viewFingerprint"] = json!(format!("{:x}", Sha256::digest(&view)));
+            result["checkMode"] = json!("ui");
+            result["nativeChecked"] = json!(false);
+            if let Some(before) = &o.expect_host {
+                if before.len() != 64 || !before.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err("Expected a SHA256 hostFingerprint".into());
+                }
+                let same = before.eq_ignore_ascii_case(&fingerprint);
+                result["hostMatches"] = json!(same);
+                if !same {
+                    result["ok"] = json!(false);
+                    let error = json!({
+                        "code": "RV9017",
+                        "severity": "error",
+                        "message": "Development host changed. Review Rust, bindings and engine before restarting."
+                    });
+                    result["diagnostics"].as_array_mut().unwrap().push(error);
+                }
+            }
+        }
         "check" => {
             if rust {
                 program.development_ir(engine, "software", "inspect")?;
@@ -512,6 +562,8 @@ pub fn execute(o: &Options) -> Result<Value> {
             }
             let code = if rust {
                 generate(probe)?
+            } else if shared && !offline {
+                desktop_script_host(&program, engine, &o.renderer)
             } else if shared {
                 let tail = host_tail(&program, offline, false, true);
                 format!(
@@ -878,6 +930,14 @@ fn execute_host(
     }
     Ok(child.wait_with_output()?)
 }
+fn desktop_script_host(program: &Program, engine: &str, renderer: &str) -> String {
+    let tail = host_tail(program, false, false, true);
+    format!(
+        "#![allow(dead_code, unused_imports)]\n{}",
+        program.development_host(engine, renderer, "desktop", &tail)
+    )
+}
+
 fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
     let mut out = String::new();
     out.push_str("fn external_image(_: &str) -> Result<std::borrow::Cow<'static,[u8]>,String>{Err(String::from(\"No external image loader\"))}\n");
@@ -922,21 +982,14 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
     out
 }
 
-fn crate_dir(o: &Options) -> Result<PathBuf> {
+fn crate_dir(o: &Options) -> Result<Option<PathBuf>> {
     let configured = o
         .ruvis_path
         .clone()
         .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from));
-    resolve_crate_dir(configured, &dynamic::root().parent().unwrap().join("Ruvis"))
+    configured.map(resolve_crate_dir).transpose()
 }
-fn resolve_crate_dir(configured: Option<PathBuf>, sibling: &Path) -> Result<PathBuf> {
-    let root = match configured {
-        Some(path) => path,
-        None if sibling.try_exists()? => sibling.to_owned(),
-        None => packages::locked_renderer(&dynamic::root()).map_err(|err| {
-            format!("Cannot resolve locked Ruvis. Set --ruvis-path or RUVIS_PATH. {err}")
-        })?,
-    };
+fn resolve_crate_dir(root: PathBuf) -> Result<PathBuf> {
     for path in [root.clone(), root.join("crates/ruvis")] {
         if path.join("Cargo.toml").is_file() && path.join("src/lib.rs").is_file() {
             return Ok(path.canonicalize()?);
@@ -1119,7 +1172,7 @@ fn build(
         o.release,
         &ruvis,
         &native,
-        dynamic::root(),
+        (dynamic::root(), dynamic::VERSION),
         &target,
         &policy.root,
     ))?);
@@ -1181,9 +1234,12 @@ path="main.rs"
 debug=0
 incremental=false
 [dependencies]
-ruvis={{path={},features=["{api}"]}}
+ruvis={{{},features=["{api}"]}}
 "#,
-        toml_path(&ruvis)?
+        match &ruvis {
+            Some(path) => format!("path={}", toml_path(path)?),
+            None => "version=\"0.2\"".to_string(),
+        }
     );
 
     if let Some((package, path)) = native {
@@ -1203,8 +1259,12 @@ ruvis={{path={},features=["{api}"]}}
         manifest.push_str("serde_json=\"1\"\n")
     }
     if engine == "native" && runtime {
-        let path = dynamic::root().join("crates/ruvue-runtime");
-        writeln!(manifest, "ruvue-runtime={{path={}}}", toml_path(&path)?)?;
+        let (key, value) = dynamic::dependency("ruvue-runtime")?;
+        writeln!(
+            manifest,
+            "ruvue-runtime={{{key}={}}}",
+            toml::Value::String(value)
+        )?;
     }
     if rust.is_some() && engine == "native" {
         features.push("script");
@@ -1216,8 +1276,12 @@ ruvis={{path={},features=["{api}"]}}
             features.push("v8")
         }
         for name in ["runtime", engine] {
-            let path = dynamic::root().join(format!("crates/ruvue-{name}"));
-            writeln!(manifest, "ruvue-{name}={{path={}}}", toml_path(&path)?)?;
+            let (key, value) = dynamic::dependency(&format!("ruvue-{name}"))?;
+            writeln!(
+                manifest,
+                "ruvue-{name}={{{key}={}}}",
+                toml::Value::String(value)
+            )?;
         }
     }
     writeln!(
@@ -1250,9 +1314,13 @@ ruvis={{path={},features=["{api}"]}}
         writeln!(manifest, "[profile.dev.package.rquickjs-sys]\nopt-level=2")?;
     }
     builder::notices(&host)?;
-    let license = ruvis.join("LICENSE");
-    let notice = fs::read_to_string(&license)
-        .map_err(|e| format!("Cannot read Ruvis license {}: {e}", license.display()))?;
+    let notice = if let Some(path) = &ruvis {
+        let license = path.join("LICENSE");
+        fs::read_to_string(&license)
+            .map_err(|e| format!("Cannot read Ruvis license {}: {e}", license.display()))?
+    } else {
+        include_str!("../LICENSE-Ruvis.txt").to_owned()
+    };
     builder::update(&host.join("LICENSE-Ruvis.txt"), &notice)?;
     let path = host.join("Cargo.toml");
     let manifest_changed = builder::update_changed(&path, &manifest)?;
@@ -1450,18 +1518,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn missing_sibling_uses_locked_renderer_but_explicit_paths_never_fall_back() {
+    fn renderer_override_requires_a_real_crate_and_never_falls_back() {
         let absent = env::temp_dir().join(format!("ruvue-missing-renderer-{}", std::process::id()));
         assert!(!absent.exists());
-        assert!(resolve_crate_dir(Some(absent.clone()), &absent).is_err());
-        let locked = resolve_crate_dir(None, &absent).unwrap();
-        assert!(locked.join("src/lib.rs").is_file());
-        assert!(locked.join("LICENSE").is_file());
+        assert!(resolve_crate_dir(absent).is_err());
+        let local = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/ruvue");
         assert_eq!(
-            resolve_crate_dir(Some(locked.clone()), &absent).unwrap(),
-            locked
+            resolve_crate_dir(local.clone()).unwrap(),
+            local.canonicalize().unwrap()
         );
-        assert_eq!(resolve_crate_dir(None, &locked).unwrap(), locked);
     }
 
     #[test]

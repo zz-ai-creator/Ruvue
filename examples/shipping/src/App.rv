@@ -1,0 +1,33 @@
+<template>
+  <window title="Delivery estimate" width="360px" height="200px">
+    <div class="estimate">
+      <text>Items {{ items }}</text>
+      <text>{{ delivery }}</text>
+      <button @click="add">Add item</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+type State = u32;
+
+fn init() -> State {
+    1
+}
+
+fn add(count: &mut State) {
+    *count = count.saturating_add(1);
+}
+
+fn items(count: &State) -> String {
+    count.to_string()
+}
+
+fn delivery(count: &State) -> String {
+    let cents = rates::item_delivery_cents(*count);
+    format!("Delivery ${}.{:02}", cents / 100, cents % 100)
+}
+</script>
+<style scoped>
+.estimate { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+button { padding: 8px; background: #146353; color: white; }
+</style>

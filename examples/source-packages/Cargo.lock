@@ -2616,8 +2616,9 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "ruvis"
-version = "0.1.0"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=a0bcbdca11ffd68ec8751d973e22eea276216dca#a0bcbdca11ffd68ec8751d973e22eea276216dca"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a8b1547edf9f477f03876f0cbef533227e8b34afa050c479b914379af4cce0c4"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -2641,7 +2642,8 @@ dependencies = [
 [[package]]
 name = "ruvis-accesskit-windows"
 version = "0.35.3"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=a0bcbdca11ffd68ec8751d973e22eea276216dca#a0bcbdca11ffd68ec8751d973e22eea276216dca"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c1987823a4680e2788eed3f7134fb28c03599cfa2cf5cc65456928eb595fadc"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -2653,8 +2655,9 @@ dependencies = [
 
 [[package]]
 name = "ruvis-dwrite"
-version = "0.1.0"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=a0bcbdca11ffd68ec8751d973e22eea276216dca#a0bcbdca11ffd68ec8751d973e22eea276216dca"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67c8655989c2d828eb838bc36bee5e5a98957a9128f1b90f0571c3e42260b491"
 dependencies = [
  "windows",
 ]
@@ -2662,7 +2665,8 @@ dependencies = [
 [[package]]
 name = "ruvis-surface-win"
 version = "0.1.0"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=a0bcbdca11ffd68ec8751d973e22eea276216dca#a0bcbdca11ffd68ec8751d973e22eea276216dca"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca34f529503fa32678088110a442103d0e09161f60513c9bd0933e61f127821f"
 dependencies = [
  "raw-window-handle",
  "windows-sys 0.61.2",
@@ -2670,7 +2674,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue"
-version = "0.1.0-alpha.2"
+version = "0.2.0"
 dependencies = [
  "ruvis",
  "ruvue-quickjs",
@@ -2681,7 +2685,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-backend-ruvis"
-version = "0.1.0-alpha.2"
+version = "0.2.0"
 dependencies = [
  "cssparser",
  "cssparser-color",
@@ -2693,7 +2697,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-build"
-version = "0.1.0-alpha.2"
+version = "0.2.0"
 dependencies = [
  "ruvue-backend-ruvis",
  "ruvue-compiler",
@@ -2705,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-compiler"
-version = "0.1.0-alpha.2"
+version = "0.2.0"
 dependencies = [
  "cssparser",
  "oxc_allocator",
@@ -2725,11 +2729,11 @@ dependencies = [
 
 [[package]]
 name = "ruvue-parser"
-version = "0.1.0-alpha.2"
+version = "0.2.0"
 
 [[package]]
 name = "ruvue-quickjs"
-version = "0.1.1-dev.1"
+version = "0.2.0"
 dependencies = [
  "rquickjs",
  "ruvue-runtime",
@@ -2737,7 +2741,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-runtime"
-version = "0.1.1-dev.1"
+version = "0.2.0"
 dependencies = [
  "ruvue-view",
  "serde",
@@ -2746,7 +2750,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-view"
-version = "0.1.0-alpha.2"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]

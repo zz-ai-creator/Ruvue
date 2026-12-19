@@ -1,6 +1,8 @@
 [package]
 name = "ruvue-quickjs"
-version = "0.1.1-dev.1"
+description = "Optional QuickJS script adapter for Ruvue"
+rust-version.workspace = true
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

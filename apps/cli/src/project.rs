@@ -19,6 +19,8 @@ pub struct Options {
     pub release: bool,
     pub watch: bool,
     pub fast: bool,
+    pub ui: bool,
+    pub expect_host: Option<String>,
     pub stdin: bool,
     pub format: bool,
     pub json: bool,
@@ -44,6 +46,10 @@ impl Options {
             match arg.as_str() {
                 "--stdin" if command == "editor" && !opts.stdin => opts.stdin = true,
                 "--format" if command == "editor" && !opts.format => opts.format = true,
+                "--ui" if command == "check" && !opts.ui => opts.ui = true,
+                "--expect-host" if command == "check" && opts.expect_host.is_none() => {
+                    opts.expect_host = Some(value()?);
+                }
                 "--fast" if command == "check" && !opts.fast => opts.fast = true,
                 "--manifest-path" => opts.manifest = Some(value()?.into()),
                 "--package" | "-p" => opts.package = Some(value()?),
@@ -156,6 +162,15 @@ impl Options {
         }
         if command == "new" && !explicit {
             return Err("Pass a new project directory".into());
+        }
+        if opts.expect_host.is_some() && !opts.ui {
+            return Err("--expect-host requires check --ui".into());
+        }
+        if opts.ui {
+            if opts.fast || opts.release || opts.texture || opts.workspace {
+                return Err("Use check --ui on one development application without --fast, --release or textures".into());
+            }
+            opts.fast = true;
         }
         if opts.backend != "ruvis" {
             return Err(format!("Unavailable UI backend {}. Use ruvis", opts.backend).into());
@@ -270,7 +285,6 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
                 "\n[package.metadata.ruvue.runtime]\nengine = {engine:?}\n"
             ));
         }
-        let root = dynamic::root();
         for (kind, name) in [
             ("dependencies", "ruvue"),
             ("build-dependencies", "ruvue-build"),
@@ -281,18 +295,12 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
             let (key, source) = if let Some(url) = git {
                 ("git", url.to_owned())
             } else {
-                let path = root.join("crates").join(name);
-                (
-                    "path",
-                    path.to_str()
-                        .ok_or("Expected UTF-8 toolchain path")?
-                        .replace('\\', "/"),
-                )
+                dynamic::dependency(name)?
             };
             let value = toml::Value::String(source);
             let features = match name {
                 "ruvue" if lang == "rust" => ", default-features = false".to_string(),
-                "ruvue" if !init => format!(", default-features = false, features = [{engine:?}]"),
+                "ruvue" => format!(", default-features = false, features = [{engine:?}]"),
                 _ => String::new(),
             };
             text.push_str(&format!(
@@ -300,9 +308,15 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
             ));
         }
     }
+    if native && engine == "v8" {
+        text.push_str("\n[features]\ndefault = [\"v8\"]\nv8 = [\"ruvue/v8\"]\n");
+    }
     let data: toml::Value = toml::from_str(&text)?;
     for d in ["src", "assets"] {
         fs::create_dir_all(dir.join(d))?
+    }
+    if !init {
+        fs::write(dir.join("AGENTS.md"), include_str!("starter-agents.md"))?;
     }
     if native && lang == "rust" {
         fs::write(

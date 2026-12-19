@@ -95,6 +95,16 @@ fn profile() -> Capabilities {
                 },
             );
         }
+        if name == "window" {
+            contract.properties.insert(
+                "tab-boundary".into(),
+                Property {
+                    access: Access::Input,
+                    required: false,
+                    ty: ValueType::String,
+                },
+            );
+        }
         primitives.insert(
             name.into(),
             Primitive {
@@ -217,6 +227,19 @@ fn validate_switches(switches: &[&str]) -> Result<(), String> {
 }
 
 impl StaticUi {
+    fn tab_boundary(&self) -> &'static str {
+        match self
+            .nodes
+            .first()
+            .and_then(|root| root.resource("tab-boundary"))
+            .map(|i| self.resources[i].as_str())
+        {
+            Some("cycle") => "Cycle",
+            Some("stop") => "Stop",
+            _ => "Exit",
+        }
+    }
+
     pub fn nodes(&self) -> &[StaticNode] {
         &self.nodes
     }
@@ -308,7 +331,13 @@ impl StaticUi {
                     format!("Unsupported static attribute {}", attr.spelling),
                 ));
             }
-            let prop = if matches!(key, "title" | "text") {
+            if key == "tab-boundary" && !matches!(attr.value.as_str(), "exit" | "cycle" | "stop") {
+                return Err((
+                    attr.byte,
+                    "Expected tab-boundary exit, cycle or stop".into(),
+                ));
+            }
+            let prop = if matches!(key, "title" | "text" | "tab-boundary") {
                 intern(&attr.value)
             } else {
                 let v = attr.value.trim();
@@ -646,6 +675,7 @@ impl StaticUi {
         let title = root
             .resource("title")
             .map_or_else(|| "\"Ruvue\"".into(), |i| format!("STRINGS[{i}]"));
+        let boundary = self.tab_boundary();
         let width = root.px("width", 480.) as u32;
         let height = root.px("height", 240.) as u32;
         let (root_layout, root_visual) = root.values(0);
@@ -655,6 +685,7 @@ impl StaticUi {
 const STRINGS: &[&str] = &{:?};
 fn build() -> (Scene, Vec<ui::Handle>) {{
     let mut scene = Scene::new({width}, {height}, 1.0).unwrap();
+    scene.set_tab_boundary(ui::TabBoundary::{boundary});
     let _n0 = scene.root();
     scene.apply(vec![Change::Layout(_n0, Box::new({root_layout})), Change::Visual(_n0,{root_visual})]).unwrap();
 "#,

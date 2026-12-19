@@ -1,0 +1,26 @@
+[
+  {
+    "assertVisible": "Empty"
+  },
+  {
+    "assertHidden": "Shown"
+  },
+  {
+    "click": "Save"
+  },
+  {
+    "assertVisible": "Ready"
+  },
+  {
+    "assertVisible": "Shown"
+  },
+  {
+    "assertVisible": "Row 1 at 0"
+  },
+  {
+    "click": "Again"
+  },
+  {
+    "assertVisible": "Total 2"
+  }
+]

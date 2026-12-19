@@ -4,6 +4,8 @@
 
 [Pulse Dashboard](#pulse-dashboard) · [Forma Studio](#forma-studio) · [Still](#still) · [Component syntax](#component-syntax)
 
+[Delivery estimate](shipping/src/App.rv) · [Business rules](shipping/rates/src/lib.rs) · [UI-first workflow](../docs/guide/reload.md)
+
 ## Pulse Dashboard
 
 **Rust + daisyUI** · Music analytics dashboard. [Component source](dashboard/App.rv) · [Interaction test](dashboard/test.json) · [Layout checks and screenshots](dashboard/README.md)

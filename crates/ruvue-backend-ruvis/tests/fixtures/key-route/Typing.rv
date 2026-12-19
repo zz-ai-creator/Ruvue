@@ -6,4 +6,4 @@ const value = ref("")
     <input aria-label="Entry" class="entry" v-model="value"/>
   </window>
 </template>
-<style scoped>.entry { width: 133.25px; height: 32px; }</style>
+<style scoped>.entry { box-sizing: border-box; width: 133.25px; height: 32px; }</style>

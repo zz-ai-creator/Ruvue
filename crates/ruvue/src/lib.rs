@@ -1,4 +1,4 @@
-//! Desktop runtime for applications compiled by ruvue-build.
+#![doc = include_str!("../README.md")]
 pub use ruvis;
 #[cfg(feature = "quickjs")]
 pub use ruvue_quickjs;
@@ -31,3 +31,15 @@ macro_rules! run {
 }
 
 pub use ruvue_runtime::images::{ImageLoader, external_image, set_image_loader};
+
+/// Include the self-contained application emitted by `ruvue_build::compile_rust`.
+/// Call this macro once at the crate root in `src/main.rs`.
+#[macro_export]
+macro_rules! app {
+    () => {
+        include!(concat!(env!("OUT_DIR"), "/app.rs"));
+        fn main() {
+            run();
+        }
+    };
+}

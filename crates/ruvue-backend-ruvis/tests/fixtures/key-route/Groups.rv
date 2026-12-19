@@ -13,7 +13,7 @@ function week() { daily.value = false }
 function finish() { amount.value = 100 }
 </script>
 <template>
-  <window width="320px" height="340px">
+  <window tab-boundary="cycle" width="320px" height="340px">
     <div class="flexLayout" role="tablist" aria-label="Pages">
       <div class="flexLayout" :id="optionalId" role="tab" aria-label="Home" :aria-selected="first" @click="home"><text>Home</text></div>
       <div class="flexLayout" role="tab" aria-label="Disabled" aria-selected="false" disabled @click="home"><text>Disabled</text></div>

@@ -23,3 +23,21 @@ Changing a supported script setup remounts affected instances. A root setup edit
 | Change a Rust method or native dependency | Stop and rerun the command to rebuild. |
 
 Try the [JS recorder](../../examples/recorder-js/Recorder.rv) and the [TS parent with Rust child](../../apps/cli/tests/fixtures/rust/mixed/App.rv). For mixed inputs check `rustView.scriptAdapter` and `rustView.mixedWatch` before choosing QuickJS or V8. A pure Rust event calls a native action without a JS VM.
+
+## Edit the UI first and keep the host running
+
+`ruvue new` generates an `AGENTS.md` for coding agents. `ruvue init` leaves existing project instructions alone. Open two terminals in the [shipping example](../../examples/shipping/src/App.rv) directory. Run `ruvue run --watch` in one and wait for the first frame. In the other, use PowerShell.
+
+```powershell
+$before = ruvue check --ui --json | ConvertFrom-Json
+if (!$before.ok) { throw "Invalid baseline" }
+# Items -> Quantity, gap: 12px -> 16px
+ruvue check --ui --expect-host $before.hostFingerprint --json
+```
+
+Click Add item once before editing. Check that the window still shows 2 items and Delivery $0.00 after saving. Review visible-name assertions when changing copy. Restore the example and run `ruvue test`.
+
+- `hostMatches: true` means the generated development host source, engine and renderer match. `viewFingerprint` identifies the view document. A mismatch returns `RV9017` and a nonzero exit code. Keep the baseline and review changes before restarting.
+- This check skips host builds. Cargo projects may query metadata and compiler versions. `nativeChecked: false` means Rust type checking was skipped. No scripts execute and no live window is inspected. Review external dependencies, native files and build settings separately. Use one development app without native extensions or shared textures.
+- Keep reactive quantity, display text and handlers in the component. Put prices and thresholds in [rates](../../examples/shipping/rates/src/lib.rs). Keep getters pure. Call storage and network services from actions or tasks. Longer UI logic can use an [external Rust script](../../examples/rust-app/src/Counter.rv). Editing that script still requires compilation.
+- After business changes run `cargo test -p rates`, `ruvue check` and `ruvue test`, then restart the host. Internal dependency changes can leave the host fingerprint unchanged.

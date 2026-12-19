@@ -1,6 +1,8 @@
 # 运行第一个组件
 
-[English](start.md) · [文档](../README.zh-CN.md)
+[English](start.md) · [文档](../README.zh-CN.md) · [安装与 Cargo 集成](install.zh-CN.md)
+
+## 仓库示例
 
 在仓库根目录操作。准备稳定版 Rust、Cargo 和平台链接器。Windows 使用 MSVC 工具链，并安装带 Windows SDK 的 Visual Studio C++ 构建工具。首次拉取依赖需要联网。将构建后的 `target/debug` 目录加入 PATH，便于执行后续命令。
 
@@ -23,5 +25,4 @@ ruvue run --watch
 ```
 
 由 `Cargo.toml` 管理依赖和入口。工作区内用 `-p NAME` 选择包。直接使用 `ruvue::prepared!()` 时，修改源码后先运行 `ruvue prepare`，再运行 Cargo。参见 [Rust 工程](../../examples/rust-app)和 [CLI](../cli.zh-CN.md)。
-
-解析 Ruvis 失败时，依次检查 `--ruvis-path`、清单的 `ruvis-path`、`RUVIS_PATH` 和相邻 Ruvis 仓库。显式路径错误会直接失败。未找到相邻仓库时 CLI 可解析锁定依赖。请使用与 Cargo.lock 匹配的版本。
+默认从 crates.io 解析 Ruvis 0.2。本地联调按优先级读取 `--ruvis-path`、清单相对路径 `ruvis-path`、`RUVIS_PATH`。指定错误路径会直接失败。相邻仓库不参与自动查找。

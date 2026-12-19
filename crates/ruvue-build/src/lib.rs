@@ -1,4 +1,4 @@
-//! Compile component sources inside Cargo without spawning another build.
+#![doc = include_str!("../README.md")]
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -163,6 +163,35 @@ pub fn prepare_library(project: &project::Project) -> Result<PathBuf> {
     Ok(file)
 }
 
+/// Build a Rust component declared by `package.metadata.ruvue.entry`.
+/// Invoke in build.rs and use `ruvue::app!()` at the binary crate root.
+/// This embeds the view for distribution. For live edits use `ruvue run --watch`.
+pub fn compile_rust() -> Result<()> {
+    let project = registry::application()?;
+    let pkg = project.package();
+    let cfg = &pkg.config;
+    let entry = project::view(
+        &pkg.root,
+        &pkg.root.join(
+            cfg.entry
+                .as_ref()
+                .ok_or("Missing package.metadata.ruvue.entry")?,
+        ),
+    )?;
+    check_marker(&pkg.root, "src/main.rs")?;
+    let program = ruvue_backend_ruvis::compile_project(&entry, false, project.resolver())
+        .map_err(|e| e.to_string())?;
+    for file in program.sources.iter().chain(project.inputs().iter()) {
+        watch(file)?;
+    }
+    let engine = cfg.runtime.engine.as_deref().unwrap_or("native");
+    let renderer = cfg.renderer.backend.as_deref().unwrap_or("software");
+    let (module, view) = rust_application(&entry, &program, renderer, engine, true)?;
+    output("app.rvui", &view)?;
+    output("app.rs", module.as_bytes())?;
+    Ok(())
+}
+
 /// Generate the Rust module and independent view document before Cargo starts.
 pub fn prepare(
     root: &Path,
@@ -183,6 +212,25 @@ pub fn prepare_with_engine(
     engine: &str,
 ) -> Result<PathBuf> {
     check_marker(root, "src/main.rs")?;
+    let (body, view) = rust_application(entry, program, renderer, engine, false)?;
+    let dest = root.join("target/ruvue");
+    fs::create_dir_all(&dest)?;
+    for (name, bytes) in [("app.rs", body.as_bytes()), ("app.rvui", &view)] {
+        let path = dest.join(name);
+        if fs::read(&path).as_deref().ok() != Some(bytes) {
+            fs::write(path, bytes)?;
+        }
+    }
+    Ok(dest.join("app.rs"))
+}
+
+fn rust_application(
+    entry: &Path,
+    program: &ruvue_backend_ruvis::Program,
+    renderer: &str,
+    engine: &str,
+    embedded: bool,
+) -> Result<(String, Vec<u8>)> {
     let module = program
         .behavior
         .as_ref()
@@ -197,18 +245,15 @@ pub fn prepare_with_engine(
     if view.len() > 128 << 20 {
         return Err("Rust view exceeds 128 MiB".into());
     }
-    let host = program.prepared_host_with_engine(engine, renderer, &desktop(true, None));
+    let tail = desktop(true, None);
+    let host = if embedded {
+        program.cargo_host(engine, renderer, &tail)
+    } else {
+        program.prepared_host_with_engine(engine, renderer, &tail)
+    };
     let body = format!(
         "{}#[allow(dead_code,unused_imports,clippy::all)]\nmod ruvue_ui {{\nuse ::ruvue::*;\n{host}\npub(super) fn run() {{ main() }}\n}}\npub fn run() {{ruvue_ui::run()}}\n",
         module.marker(entry)
     );
-    let dest = root.join("target/ruvue");
-    fs::create_dir_all(&dest)?;
-    for (name, bytes) in [("app.rs", body.as_bytes()), ("app.rvui", &view)] {
-        let path = dest.join(name);
-        if fs::read(&path).as_deref().ok() != Some(bytes) {
-            fs::write(path, bytes)?;
-        }
-    }
-    Ok(dest.join("app.rs"))
+    Ok((body, view))
 }

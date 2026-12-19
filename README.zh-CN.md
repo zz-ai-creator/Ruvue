@@ -32,6 +32,8 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 
 ## 快速开始
 
+[0.2 安装与 Cargo 集成](docs/guide/install.zh-CN.md) · [本地发布预演](docs/m32.zh-CN.md)。完整框架 0.2 尚未公开发布。
+
 准备稳定版 Rust、Cargo 和桌面链接器，在仓库根目录运行 Pulse。首次启动可能需要下载依赖并构建原生宿主。[安装与排错](docs/guide/start.zh-CN.md)
 
 ```sh

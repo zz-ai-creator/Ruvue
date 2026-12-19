@@ -1,5 +1,7 @@
 [package]
 name = "ruvue-cli"
+description = "Create, check, run and build Ruvue native applications"
+rust-version.workspace = true
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,7 +13,7 @@ name = "ruvue"
 path = "src/main.rs"
 
 [dependencies]
-ruvue-build = { path = "../../crates/ruvue-build" }
+ruvue-build = { version = "=0.2.0", path = "../../crates/ruvue-build" }
 ruvue-backend-ruvis.workspace = true
 ruvue-parser.workspace = true
 serde_json.workspace = true

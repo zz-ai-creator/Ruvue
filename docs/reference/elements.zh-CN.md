@@ -16,11 +16,11 @@
 
 ### window
 
-属性 · `title` `width` `height` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `title` `width` `height` `tab-boundary` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
 
 单个根窗口，宽高使用整数像素。
 
-- 默认值 · `{"display": "flex", "flexDirection": "column"}`
+- 默认值 · `{"display": "flex", "flexDirection": "column", "tab-boundary": "exit"}`
 - 内容 · `{"elements": true, "mixed": false, "text": false}`
 
 Use one application root. Set window dimensions in integer pixels.

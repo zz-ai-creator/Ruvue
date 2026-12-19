@@ -1,6 +1,8 @@
 # Run your first component
 
-[简体中文](start.zh-CN.md) · [Docs](../README.md)
+[简体中文](start.zh-CN.md) · [Docs](../README.md) · [Installation and Cargo integration](install.md)
+
+## Repository examples
 
 Start in the repository root. Install stable Rust with Cargo and the native linker for your platform. On Windows use the MSVC toolchain and Visual Studio C++ build tools with a Windows SDK. Allow network access for the initial dependency fetch. Put the built `target/debug` directory on PATH for subsequent commands.
 
@@ -23,5 +25,4 @@ ruvue run --watch
 ```
 
 `Cargo.toml` owns dependencies and the Ruvue entry. In a workspace use `-p NAME` to disambiguate. When using `ruvue::prepared!()` directly, run `ruvue prepare` again before Cargo after edits. See the [Rust app](../../examples/rust-app) and [CLI](../cli.md).
-
-If Ruvis resolution fails, check `--ruvis-path`, manifest `ruvis-path`, `RUVIS_PATH` and the sibling Ruvis checkout in that order. A wrong explicit path fails. When no checkout is present the CLI can resolve its locked dependency. Use a Ruvis revision matching Cargo.lock.
+The default host resolves Ruvis 0.2 from crates.io. For local development use `--ruvis-path`, manifest-relative `ruvis-path` or `RUVIS_PATH` in descending priority. Invalid overrides fail. Neighboring repositories do not participate in resolution.

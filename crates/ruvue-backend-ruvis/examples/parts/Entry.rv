@@ -6,5 +6,5 @@ const props = withDefaults(defineProps<{ locked?: boolean }>(), { locked: false 
   <input v-model="value" :disabled="locked" accessible-label="User name" class="field"/>
 </template>
 <style scoped>
-.field { height: 36px; background: #fff; border: 1px solid #acc0ca; border-radius: 6px; padding: 6px; }
+.field { box-sizing: border-box; height: 36px; background: #fff; border: 1px solid #acc0ca; border-radius: 6px; padding: 6px; }
 </style>

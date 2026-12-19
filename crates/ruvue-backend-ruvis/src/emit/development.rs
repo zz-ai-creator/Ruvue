@@ -183,6 +183,7 @@ enum HostKind {
     Development,
     Release,
     Prepared,
+    Cargo,
 }
 impl Program {
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
@@ -287,6 +288,7 @@ impl Program {
         drop(dictionary);
         let mut document = json!({
             "version":VERSION,"contract":1,"engine":engine,"renderer":renderer,"mode":mode,
+            "tabBoundary":ui.tab_boundary(),
             "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
             "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
             "strings":ui.resources,"motionMedia":ui.motion_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
@@ -324,6 +326,11 @@ impl Program {
         self.view_host(engine, renderer, "desktop", tail, HostKind::Prepared)
     }
 
+    /// Standalone Cargo build with the view stored in the build script output.
+    pub fn cargo_host(&self, engine: &str, renderer: &str, tail: &str) -> String {
+        self.view_host(engine, renderer, "desktop", tail, HostKind::Cargo)
+    }
+
     fn view_host(
         &self,
         engine: &str,
@@ -332,7 +339,7 @@ impl Program {
         tail: &str,
         kind: HostKind,
     ) -> String {
-        let prepared = matches!(kind, HostKind::Prepared);
+        let prepared = matches!(kind, HostKind::Prepared | HostKind::Cargo);
         let mut code = runtime(&self.ui, &self.links, true);
         let rust = self.behavior.is_some();
         if self.script.is_some() || rust {
@@ -465,6 +472,7 @@ impl Program {
             .replace("fn main() {", "fn run_document() {");
         for (name, expr) in [
             ("SIZE.", "document().size."),
+            ("TAB_BOUNDARY", "document().tab_boundary"),
             ("TITLE,", "development_title(),"),
             ("TAGS[", "document().tags["),
             ("STRINGS[", "document().strings["),
@@ -485,7 +493,12 @@ impl Program {
         )
         .unwrap();
         let can_watch = rust && mode == "desktop" && matches!(kind, HostKind::Development);
-        host.push_str(&loader(rust, prepared, can_watch));
+        host.push_str(&loader(
+            rust,
+            prepared,
+            can_watch,
+            matches!(kind, HostKind::Cargo),
+        ));
         host.push_str(include_str!("development_style.inc"));
         if prepared {
             for (name, enabled) in [
@@ -617,7 +630,7 @@ impl Bridge {
     }
 }
 
-fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
+fn loader(rust: bool, prepared: bool, can_watch: bool, embedded: bool) -> String {
     let loader = include_str!("development.inc").replace("\r\n", "\n");
     let loader = if rust {
         loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan, adapter: Option<String>,")
@@ -665,7 +678,9 @@ fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
     } else {
         ""
     };
-    let reader = if rust {
+    let reader = if embedded {
+        r#"std::io::Cursor::new(include_bytes!(concat!(env!("OUT_DIR"), "/app.rvui")).as_slice()).take(128 << 20)"#
+    } else if rust {
         r#"{
         let input: Box<dyn Read>=/* @watch_input */if std::env::var_os("RUVUE_VIEW_STDIN").is_some(){
             Box::new(std::io::stdin())

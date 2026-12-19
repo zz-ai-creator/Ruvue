@@ -2242,7 +2242,7 @@ impl Live {
     }
 
     fn configure_navigation(&self, scene: &mut Scene, mut opening: Option<usize>) -> Result<(), String> {
-        scene.set_tab_boundary(ui::TabBoundary::Exit);
+        scene.set_tab_boundary(TAB_BOUNDARY);
         let mut nav = self.navigation.borrow_mut();
         nav.routes.clear();
         nav.horizontal.clear();

@@ -1,0 +1,7 @@
+[
+  {"assertVisible":"Items 1"},
+  {"assertVisible":"Delivery $5.00"},
+  {"click":"Add item"},
+  {"assertVisible":"Items 2"},
+  {"assertVisible":"Delivery $0.00"}
+]

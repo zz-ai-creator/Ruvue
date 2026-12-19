@@ -1,5 +1,7 @@
 [package]
 name = "ruvue"
+description = "Rust-first reactive native UI framework for single-file components"
+rust-version.workspace = true
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
-default = ["quickjs"]
+default = []
 network-images = ["ruvue-runtime/network-images"]
 quickjs = ["dep:ruvue-quickjs"]
 v8 = ["dep:ruvue-v8"]
@@ -15,12 +17,16 @@ gles = ["ruvis/gles"]
 texture-d3d11 = ["gles", "ruvue-runtime/texture"]
 
 [dependencies]
-ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "a0bcbdca11ffd68ec8751d973e22eea276216dca", features = ["desktop"] }
+ruvis = { version = "0.2", features = ["desktop"] }
 ruvue-runtime.workspace = true
-ruvue-quickjs = { path = "../ruvue-quickjs", optional = true }
-ruvue-v8 = { path = "../ruvue-v8", optional = true }
+ruvue-quickjs = { version = "=0.2.0", path = "../ruvue-quickjs", optional = true }
+ruvue-v8 = { version = "=0.2.0", path = "../ruvue-v8", optional = true }
 serde = "1"
 serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+default-target = "x86_64-pc-windows-msvc"
+targets = ["x86_64-pc-windows-msvc"]

@@ -356,7 +356,12 @@ fn init_preserves_sources_and_tasks_are_explicit() {
     .unwrap();
     fs::write(root.join("src/lib.rs"), "pub fn keep() {}").unwrap();
     fs::write(root.join("App.vue"), "<template><window/></template>").unwrap();
+    fs::write(root.join("AGENTS.md"), "Keep project rules").unwrap();
     cli(&root, &["init"], true);
+    assert_eq!(
+        fs::read_to_string(root.join("AGENTS.md")).unwrap(),
+        "Keep project rules"
+    );
     cli(&root, &["init"], false);
     assert_eq!(
         fs::read_to_string(root.join("src/lib.rs")).unwrap(),
@@ -929,4 +934,49 @@ async function run() {
         );
     }
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn ui_only_host_contract() {
+    let root = fixture("ui-only");
+    for lang in ["rust", "ts", "js"] {
+        cli(&root, &["new", lang, "--lang", lang], true);
+        let dir = root.join(lang);
+        assert!(
+            fs::read_to_string(dir.join("AGENTS.md"))
+                .unwrap()
+                .contains("--expect-host")
+        );
+        let before = cli(&dir, &["check", "--ui"], true);
+        assert_eq!(before["nativeChecked"], false);
+        let hash = before["hostFingerprint"].as_str().unwrap();
+        let guard = ["check", "--ui", "--expect-host", hash];
+        let entry = dir.join("src/App.rv");
+        let original = fs::read_to_string(&entry).unwrap();
+        let css = original.replace("24px", "18px");
+        fs::write(&entry, &css).unwrap();
+        let styled = cli(&dir, &guard, true);
+        assert_ne!(styled["viewFingerprint"], before["viewFingerprint"]);
+        let view = css.replace("Increment", "Add");
+        fs::write(&entry, &view).unwrap();
+        let changed = cli(&dir, &guard, true);
+        assert_ne!(changed["viewFingerprint"], styled["viewFingerprint"]);
+        fs::write(
+            &entry,
+            view.replace("saturating_add(1)", "saturating_add(2)")
+                .replace("ref(0)", "ref(2)"),
+        )
+        .unwrap();
+        let edited = cli(&dir, &guard, lang != "rust");
+        assert_eq!(edited["hostMatches"], lang != "rust");
+        if lang == "rust" {
+            assert_eq!(edited["diagnostics"][0]["code"], "RV9017");
+        } else {
+            assert_ne!(edited["viewFingerprint"], changed["viewFingerprint"]);
+        }
+        fs::write(&entry, "<template><window>").unwrap();
+        cli(&dir, &guard, false);
+        fs::write(&entry, original).unwrap();
+        cli(&dir, &guard, true);
+    }
 }

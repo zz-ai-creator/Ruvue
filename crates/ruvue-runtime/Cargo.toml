@@ -1,6 +1,8 @@
 [package]
 name = "ruvue-runtime"
-version = "0.1.1-dev.1"
+description = "Reactive component runtime and graphics sources for Ruvue"
+rust-version.workspace = true
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -11,7 +13,7 @@ texture = []
 network-images = ["dep:reqwest", "dep:tokio"]
 
 [dependencies]
-ruvue-view = { path = "../ruvue-view" }
+ruvue-view = { version = "=0.2.0", path = "../ruvue-view" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"], optional = true }
 tokio = { version = "1", features = ["rt", "time", "net"], optional = true }
 serde = "1"

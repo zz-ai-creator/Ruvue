@@ -45,6 +45,7 @@ impl Binding for usize {fn decode(v:Data)->Self{read_wire(v)}}
 struct Document {
     size: (u32, u32),
     title: &'static str,
+    tab_boundary: ui::TabBoundary,
     tags: ViewTable<&'static str>,
     strings: ViewTable<String>,
     motion_media: bool,
@@ -123,6 +124,12 @@ fn decode_document(value:Wire)->Result<Document,String>{
     }
     let doc = Document {
         title: binding(&data["title"]),
+        tab_boundary: match data.get("tabBoundary").and_then(|v|v.as_str()) {
+            Some("Cycle") => ui::TabBoundary::Cycle,
+            Some("Stop") => ui::TabBoundary::Stop,
+            Some("Exit") | None => ui::TabBoundary::Exit,
+            _ => return Err("Unknown window tab boundary".into()),
+        },
         size: read_wire(&data["size"]),
         switches: read_wire(&data["switches"]),
         styles: data["styles"].clone(),

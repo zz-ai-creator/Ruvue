@@ -4,6 +4,80 @@
 
 Use `.rv` for new work. Explicit `.vue` and legacy `.ruvue` paths remain valid. A component has one outer template, an optional script and optional styles. Use `window` at the app root. Child components return content.
 
+The literal `window` attribute `tab-boundary` controls non-modal Tab and Shift+Tab at the first and last focusable controls. The default `exit` clears focus. Use `cycle` to wrap to the other end, or `stop` to keep focus at the boundary. Modal dialogs retain their own focus scope.
+
+## Template reference and Vue comparison
+
+See Vue’s [template syntax](https://vuejs.org/guide/essentials/template-syntax.html), [built-in directives](https://vuejs.org/api/built-in-directives.html), [special elements](https://vuejs.org/api/built-in-special-elements.html) and [special attributes](https://vuejs.org/api/built-in-special-attributes.html). The tables describe Ruvue components with `lang="rust"`. Files ending in `.vue` follow the same native template rules. Choosing TS does not add a browser DOM.
+
+| Vue pattern | Native Ruvue support | Migration |
+| --- | --- | --- |
+| `{{ message }}`, `:disabled`, `@click` | Supported | Move business logic into getters and actions. |
+| `v-if` and `v-for` on one node | Separate nodes required | Move one directive onto a surrounding `<template>`. |
+| Unkeyed lists or object iteration | Keyed rows required | Prepare a vector of records with stable IDs in the script. |
+| `v-model.trim`, `v-model.number` | No Rust model modifiers | Validate and convert in `@input` before committing. |
+| `<slot :item="row"/>` | Static default and named content only | Pass data through component inputs or read state in the caller. |
+| `<component :is="kind">` | No dynamic component types | Import candidates statically and choose a branch. |
+| `v-html` | No browser DOM | Display text or compose supported inline tags. |
+
+### 38 native tags
+
+Follow a tag link for attributes, events, defaults and permitted children. Tag names are case-sensitive.
+
+<!-- native-tags -->
+
+| Category | Native tags |
+| --- | --- |
+| Window and layout | [`window`](../reference/elements.md#window) [`div`](../reference/elements.md#div) [`section`](../reference/elements.md#section) [`article`](../reference/elements.md#article) [`header`](../reference/elements.md#header) [`footer`](../reference/elements.md#footer) [`main`](../reference/elements.md#main) [`aside`](../reference/elements.md#aside) |
+| Text and navigation | [`nav`](../reference/elements.md#nav) [`a`](../reference/elements.md#a) [`text`](../reference/elements.md#text) [`span`](../reference/elements.md#span) [`strong`](../reference/elements.md#strong) [`b`](../reference/elements.md#b) [`p`](../reference/elements.md#p) [`br`](../reference/elements.md#br) [`hr`](../reference/elements.md#hr) [`h1`](../reference/elements.md#h1) [`h2`](../reference/elements.md#h2) [`h3`](../reference/elements.md#h3) [`h4`](../reference/elements.md#h4) [`h5`](../reference/elements.md#h5) [`h6`](../reference/elements.md#h6) |
+| Forms and state | [`form`](../reference/elements.md#form) [`label`](../reference/elements.md#label) [`input`](../reference/elements.md#input) [`textarea`](../reference/elements.md#textarea) [`button`](../reference/elements.md#button) [`switch`](../reference/elements.md#switch) [`select`](../reference/elements.md#select) [`option`](../reference/elements.md#option) [`progress`](../reference/elements.md#progress) |
+| Overlays and graphics | [`dialog`](../reference/elements.md#dialog) [`img`](../reference/elements.md#img) [`svg`](../reference/elements.md#svg) [`canvas`](../reference/elements.md#canvas) [`drawing`](../reference/elements.md#drawing) [`surface`](../reference/elements.md#surface) |
+
+<!-- /native-tags -->
+
+`<template>` encloses the view or groups children. `<slot>` projects content. Neither adds a layout box. Names such as `<Panel>` come from component imports. `<script>` and `<style>` are file blocks. These names are outside the native tag count.
+
+`div` defaults to block layout. For a row use `display: flex; flex-direction: row`. Use `p` with `span`, `strong`, `b` and `br` for inline text. Use `canvas` for immediate drawing, `drawing` for retained graphics, and `surface` for external windows, bitmaps or textures. See [graphics](graphics.md).
+
+### 10 Rust template directives
+
+Run the [pure Rust example](../../examples/template-syntax/Rust.rv). It starts at `Empty`. Click **Save** to see `Ready` and the first row, then **Again** to bring the total to 2.
+
+```sh
+ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/template-syntax/smoke.json
+```
+
+| Directive | Fragment | Behavior and limits |
+| --- | --- | --- |
+| `v-text` | `<text v-text="summary"/>` | Display a value on an empty text-bearing element. Use `<text>Total {{ count }}</text>` for mixed text. |
+| `v-bind` | `v-bind:disabled="busy"` or `:disabled="busy"` | Use `:disabled` for a field of the same name. Object syntax such as `v-bind="{ disabled: busy }"` needs static keys. |
+| `v-on` | `v-on:click="save"` or `@click="save"` | Accepts action arguments and `v-on="{ click: save }"`. Events and keyboard modifiers depend on the control. |
+| `v-model` | `<input v-model="draft"/>` or `<Editor v-model:title="title"/>` | Bind a writable target of the expected type. The default child model maps to `Models.model_value`. Declare named models on the child. |
+| `v-if` | `<template v-if="ready">…</template>` | Requires a boolean. Leaving the branch unmounts its children. Keep `v-for` on a separate node. |
+| `v-else-if` | `<text v-else-if="busy">Loading</text>` | Place immediately after `v-if` or `v-else-if`. |
+| `v-else` | `<text v-else>Empty</text>` | End an adjacent branch chain without an expression. |
+| `v-show` | `<div v-show="expanded">…</div>` | Hiding preserves the instance and local state. Unavailable on the root window. |
+| `v-for` | `v-for="(row, i) in rows" :key="row.id"` | Use `in` or `of` with scalar or record vectors, nested rows or integer ranges. Stable keys are required. |
+| `v-slot` | `<template #hint>…</template>` | Long form `v-slot:hint`. Use `<slot name="hint"/>` for named content, `<slot/>` for default content and `$slots.hint` to check presence. |
+
+### Expressions, special attributes and Vue differences
+
+| Feature | Ruvue syntax and limits |
+| --- | --- |
+| Reading | `{{ row.title }}`, `{{ rows.length }}`, `{{ rows[0].title }}`. Guard indices. String length counts UTF-16 code units. |
+| Operators | `count + 1`, `count === 0`, `!busy`, `ready && enabled`, `ok ? 'Yes' : 'No'`. |
+| Classes and styles | `:class="[tone, { active: selected }]"`, `:style="{ width: width, color: ink }"`. Numeric lengths use logical pixels. See [dynamic style properties](../reference/capabilities.json). |
+| List identity | In `v-for="(n, i) of count" :key="n"`, `n` starts at 1 and `i` at 0. Each range declaration allows 65,536 rows per update across all parents. Negative counts, object iteration, destructuring and index keys are unsupported. |
+| Components | `ref="panel"` references a component and reads committed snapshots. Use `Props` for inputs, `Models` for writes and `Emit` for events. See [components and slots](components.md). |
+| Unsupported | `v-html`, `v-pre`, `v-once`, `v-memo`, `v-cloak`, custom directives, dynamic arguments, model modifiers, general click modifiers, dynamic slot names, slot props, DOM element references and `<component :is="…">`. |
+| Alternatives | Keep optional chaining, nullish coalescing, arbitrary calls and assignments in scripts. Derive display values with a Rust getter or TS `computed`. Convert input through `:value` and `@input`. Select statically imported components with branches. |
+
+### Choosing a script
+
+Pure Rust components need no JS engine. TS and JS use QuickJS or V8. Both paths support interpolation, bindings, events and models. The CLI lists `v-bind`, `v-on`, `v-model`, `v-if`, `v-for` and `v-show` for the general script path. Check the script contract before using other Rust features in TS. Extract a child for nested TS lists and derive conditions with `computed`. See [paired examples](../reference/syntax.md) and [Rust template constraints](../native-views.md).
+
+Run `ruvue capabilities --json` to inspect `rustView` and `ruvue inspect input --json` for an individual control. Run `ruvue check` followed by `ruvue test` with an interaction scenario.
+
 ## How state updates the view
 
 Click **Increment**. The `@click` binding calls `increment`, which changes `count`. The template reads `{{ summary }}` to display the derived value. Turn on **Double**. The `v-model` binding writes `true` to `enabled`, `:class` adds the `on` class and `summary` updates. The stored count stays the same.
@@ -106,17 +180,5 @@ Rust supports nested keyed loops. Keys must be stable integers or nonempty strin
 ```
 
 In [Tasks](../../examples/rust-tasks/App.rv), the action mutates Rust state. The template projects values into text and attributes. Use a stable key that follows the task during reordering. Avoid an index as identity when items can move. Keep complex calculations in read-only Rust getters.
-
-- `v-if`, `v-else-if`, `v-else` select mounted branches. `v-show` keeps a hidden instance.
-- `v-text` or interpolation displays data. `v-bind` (`:`) reads attributes, `v-on` (`@`) calls actions, `v-model` writes a compatible field.
-- `v-for` repeats keyed rows. `v-slot` (`#`) projects named content. Group branches or loops in an inner `template`.
-
-Expressions use a checked subset. Try the [interactive counter](../../examples/rust-counter/Interactive.rv). Put separate controls beside explicit text leaves. For one sentence use `p` with `span`, `strong`, `b` and `br`. See [elements](../reference/elements.md).
-
-[Full Rust and TS syntax](../reference/syntax.md)
-
-## Which expression runs where?
-
-With the Rust host, `v-if`, `v-else-if` and `v-else` choose one branch. Keep the chain adjacent. Use `v-show` when local state should survive hiding. Use `v-for` with `:key="task.id"` for reorderable rows. Inside a nested loop choose a key unique within its own siblings. `v-slot` passes content to an outlet. `v-text` reads display text, `v-bind` reads a property, `v-on` invokes an action and `v-model` requires a compatible writable target.
 
 A getter derives a value when the view reads it. Do not rely on a particular evaluation count or perform I/O there. Test the committed view after the action. Editing CSS during watch exercises document replacement, while changing window width exercises layout. Neither checks a model write. Try the [write failure](workflow.md).

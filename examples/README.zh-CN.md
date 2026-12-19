@@ -4,6 +4,8 @@
 
 [Pulse Dashboard](#pulse-dashboard) · [Forma Studio](#forma-studio) · [Still](#still) · [组件写法](#组件写法)
 
+[运费估算](shipping/src/App.rv) · [独立业务规则](shipping/rates/src/lib.rs) · [UI 优先工作流](../docs/guide/reload.zh-CN.md)
+
 ## Pulse Dashboard
 
 **Rust + daisyUI** · 音乐数据看板　[组件源码](dashboard/App.rv) · [交互测试](dashboard/test.json) · [布局验证与截图复现](dashboard/README.md)
