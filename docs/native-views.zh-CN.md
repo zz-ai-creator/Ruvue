@@ -20,6 +20,16 @@ Windows CLI 图形发布和新建 Cargo 项目默认使用 GUI 子系统。通�
 
 默认发布保留 Cargo 的速度优先和栈展开设置。体积优先可用 `ruvue build --size` 或 `cargo build --release --config /path/to/Ruvue/apps/cli/size-profile.toml`。[体积配置](../apps/cli/size-profile.toml) 启用 s、fat LTO、单代码生成单元和 panic abort。panic 将终止整个进程，无法捕获并转为任务错误，也不会展开栈或执行栈展开期间的析构清理。普通 Result 错误不受影响。
 
+### Windows MSVC 运行库
+
+安装版用 `ruvue build --release` 沿用 Cargo 配置，通常动态链接 CRT。便携版用 `ruvue build --release --static-crt` 或 `ruvue build --size --static-crt`。CRT 链接与 UI 编译方式、`--console` 和体积优化独立。CLI 选择自身的 MSVC 目标和独立缓存，在 Cargo 解析目标端 rustflags 后追加参数。环境变量 `RUSTC_WRAPPER` 指定的包装器会串联执行。若仅在 Cargo 配置文件中设置了包装器，需显式设置该环境变量以保留它。用 `dumpbin /dependents` 核对直接导入项。第三方 DLL 仍可能依赖额外运行库。
+
+Cargo 应用可在生效的参数列表中追加 `-Ctarget-feature=+crt-static`。x64 没有其他参数时可直接执行以下命令。
+
+```powershell
+cargo build --release --target x86_64-pc-windows-msvc --config 'target.x86_64-pc-windows-msvc.rustflags=["-Ctarget-feature=+crt-static"]'
+```
+
 将 `RUVUE_STARTUP_TRACE` 设为可写文件路径即可记录一次桌面启动。记录以生成入口为起点的纳秒时间戳、首次回调和已挂载应用状态的首次提交。布局计算为耗时。动态视图另记录文档读取、解析和解码。外部计时和独立的字体探针见 [M1 实测](native-release-m1.md)。
 
 ## 运行示例

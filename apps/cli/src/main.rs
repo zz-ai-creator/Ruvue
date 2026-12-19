@@ -21,6 +21,7 @@ Use inspect TAG --json for defaults, content rules, attributes and limitations.\
 ruvue ir|check|emit|prepare|build|run|preview|tree|render|test [FILE] [--json]
 ruvue editor FILE [--stdin] [--format] --json returns a mapped Rust module and optional edit.\ncheck --ui [--expect-host SHA256] compares development host source without building.\ncheck --fast validates structure and contracts only. Plain check also type-checks Rust with Cargo.
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run, prepare, emit, test, render and tree accept --release. Rust native Release defaults to static UI. Use --dynamic-view for binary RVUI, emit --json for debug JSON, --console for Windows console or --size for a compact release.
+Windows MSVC: build --release or build --size accepts --static-crt for portable apps. Otherwise Cargo controls CRT linkage.
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE). Add --texture-d3d11 for shared textures.
 Use --network-images for HTTP/HTTPS images in build, run, preview, tree, render or test.
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke and Rust and script --watch.
@@ -29,6 +30,9 @@ render [--output preview.png] | test --scenario FILE.json
 RUVUE_DEV_HOST=auto|required|off selects the development host.
 Default entry: Cargo.toml [package.metadata.ruvue], App.rv or App.vue.";
 fn main() -> ExitCode {
+    if let Some(target) = env::var_os("RUVUE_INTERNAL_CRT_TARGET") {
+        return project::wrap_rustc(target);
+    }
     let args = env::args().skip(1).collect::<Vec<_>>();
     if args.iter().any(|x| matches!(x.as_str(), "--help" | "-h")) {
         println!("{USAGE}");

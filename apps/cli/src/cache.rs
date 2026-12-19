@@ -82,6 +82,8 @@ struct Entry {
     id: String,
     engine: String,
     release: bool,
+    #[serde(default)]
+    static_crt: bool,
     last_used: u64,
     #[serde(default)]
     mode: String,
@@ -231,6 +233,7 @@ impl Cache {
         id: &str,
         engine: &str,
         release: bool,
+        static_crt: bool,
         mode: &str,
         extra: u64,
     ) -> Result<()> {
@@ -239,6 +242,7 @@ impl Cache {
             id: id.into(),
             engine: engine.into(),
             release,
+            static_crt,
             last_used: now(),
             mode: mode.to_owned(),
             bytes: size(&host)?
@@ -304,6 +308,16 @@ impl Cache {
             return Err("Unrecognized host".into());
         }
         let target = self.target(&e.engine);
+        let target = if e.static_crt {
+            let crt = target.join("static-crt");
+            if regular_dir(&crt) {
+                crt.join(crate::project::crt_target()?)
+            } else {
+                crt
+            }
+        } else {
+            target
+        };
         let profile = target.join(if e.release { "release" } else { "debug" });
         let mut paths = vec![];
         // Never sweep arbitrary Cargo projects or a separately configured external target.

@@ -20,6 +20,7 @@ pub struct Options {
     pub dynamic_view: bool,
     pub console: bool,
     pub size: bool,
+    pub static_crt: bool,
     pub watch: bool,
     pub fast: bool,
     pub ui: bool,
@@ -113,6 +114,7 @@ impl Options {
                 "--console" if matches!(command.as_str(), "build" | "run" | "emit") => {
                     opts.console = true
                 }
+                "--static-crt" if command == "build" => opts.static_crt = true,
                 "--size" if matches!(command.as_str(), "build" | "run") => {
                     opts.size = true;
                     opts.release = true;
@@ -206,6 +208,12 @@ impl Options {
         }
         if command == "init" && !explicit {
             opts.entry = env::current_dir()?
+        }
+        if opts.static_crt {
+            if !opts.release {
+                return Err("--static-crt requires build --release or build --size".into());
+            }
+            crt_target()?;
         }
         Ok(opts)
     }
@@ -456,4 +464,71 @@ function increment() { count.value++ }
         }
     }
     Ok(json!({"backend":"ruvis","project":dir,"entry":app}))
+}
+
+pub fn crt_target() -> crate::Result<&'static str> {
+    match (cfg!(all(windows, target_env = "msvc")), env::consts::ARCH) {
+        (true, "x86_64") => Ok("x86_64-pc-windows-msvc"),
+        (true, "x86") => Ok("i686-pc-windows-msvc"),
+        (true, "aarch64") => Ok("aarch64-pc-windows-msvc"),
+        _ => Err("--static-crt requires Windows MSVC".into()),
+    }
+}
+
+// Cargo has already resolved encoded, environment and configuration flags.
+// Apply the override to target probes and dependencies, never host proc macros.
+pub fn wrap_rustc(target: std::ffi::OsString) -> std::process::ExitCode {
+    use std::process::{Command, ExitCode};
+    let mut args = env::args_os().skip(1);
+    let Some(compiler) = args.next() else {
+        return ExitCode::FAILURE;
+    };
+    let mut cmd = if let Some(next) = env::var_os("RUVUE_INTERNAL_CRT_NEXT") {
+        let mut wrapper = Command::new(next);
+        wrapper.arg(compiler);
+        wrapper
+    } else {
+        Command::new(compiler)
+    };
+    let mut flags: Vec<_> = args.collect();
+    append_crt(&mut flags, &target);
+    cmd.args(flags)
+        .env_remove("RUVUE_INTERNAL_CRT_TARGET")
+        .env_remove("RUVUE_INTERNAL_CRT_NEXT");
+    match cmd.status() {
+        Ok(status) => std::process::exit(status.code().unwrap_or(1)),
+        Err(error) => {
+            eprintln!("Could not run Rust compiler: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn append_crt(flags: &mut Vec<std::ffi::OsString>, target: &std::ffi::OsStr) {
+    if flags
+        .windows(2)
+        .any(|w| w[0] == "--target" && w[1] == target)
+    {
+        flags.push("-Ctarget-feature=+crt-static".into());
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn crt_override_preserves_target_flags_and_skips_host() {
+    use std::ffi::{OsStr, OsString};
+    let target = OsStr::new("x86_64-pc-windows-msvc");
+    let mut args = vec![
+        OsString::from("--cfg"),
+        "value=\"a b\"".into(),
+        "-Ctarget-feature=-crt-static".into(),
+    ];
+    let host = args.clone();
+    append_crt(&mut args, target);
+    assert_eq!(args, host);
+    args.extend([OsString::from("--target"), target.into()]);
+    let original = args.clone();
+    append_crt(&mut args, target);
+    assert_eq!(&args[..original.len()], original);
+    assert_eq!(args.last().unwrap(), "-Ctarget-feature=+crt-static");
 }

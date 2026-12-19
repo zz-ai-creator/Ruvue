@@ -20,6 +20,16 @@ Windows CLI desktop releases and new Cargo starters use the GUI subsystem. Selec
 
 The default release keeps Cargo's speed and unwind settings. For size, use `ruvue build --size` or `cargo build --release --config /path/to/Ruvue/apps/cli/size-profile.toml`. The [profile](../apps/cli/size-profile.toml) selects s, fat LTO, one codegen unit and panic abort. A panic terminates the process. Task panic recovery, stack unwinding and destructor cleanup on panic are unavailable. Ordinary Result errors are unaffected. Measure the cost on your workload.
 
+### Windows MSVC runtime
+
+Installers can keep Cargo defaults (normally dynamic CRT) with `ruvue build --release`. For portable apps use `ruvue build --release --static-crt` or `ruvue build --size --static-crt`. CRT linkage is independent of UI compilation, `--console` and size optimization. The CLI selects its own MSVC triple and a separate cache. It appends the feature after Cargo resolves rustflags for target crates. It chains an existing environment `RUSTC_WRAPPER`. Set that variable explicitly if your wrapper is configured only in a Cargo file. Check direct imports with `dumpbin /dependents`. Third-party DLLs can still require additional runtimes.
+
+In a Cargo application append `-Ctarget-feature=+crt-static` to the active flags. For x64 with no other flags run the following command.
+
+```powershell
+cargo build --release --target x86_64-pc-windows-msvc --config 'target.x86_64-pc-windows-msvc.rustflags=["-Ctarget-feature=+crt-static"]'
+```
+
 Set `RUVUE_STARTUP_TRACE` to a writable file path for one desktop launch. The trace records nanoseconds from generated main, the first callback and the first presented frame with mounted state. Layout computation is a duration. Dynamic views also record document read, parse and decode milestones. See [M1 measurements](native-release-m1.md) for external timing and the isolated font probe.
 
 ## Run the example

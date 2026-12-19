@@ -121,7 +121,7 @@ pub(super) fn capabilities() -> Value {
             "linking": false,
         },
     });
-    rust_view["release"] = json!({"viewFormat":"rvui-binary-v2","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size"});
+    rust_view["release"] = json!({"viewFormat":"rvui-binary-v2","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size","staticCrt":"--static-crt"});
     let mut capabilities = json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}});
     capabilities["cssLite"]["documentCascade"] = json!({
         "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
@@ -1273,7 +1273,10 @@ fn build(
     } else {
         None
     };
-    let target = policy.target(engine);
+    let mut target = policy.target(engine);
+    if o.static_crt {
+        target.push("static-crt");
+    }
     // Identical generated programs share a Cargo unit regardless of their source directory.
     let mut digest = Sha256::new();
     digest.update(serde_json::to_vec(&(
@@ -1471,6 +1474,15 @@ ruvis={{{},features=["{api}"]}}
     if o.release {
         cmd.arg("--release");
     }
+    if o.static_crt {
+        let triple = crate::project::crt_target()?;
+        cmd.args(["--target", triple])
+            .env("RUVUE_INTERNAL_CRT_TARGET", triple)
+            .env("RUSTC_WRAPPER", env::current_exe()?);
+        if let Some(wrapper) = env::var_os("RUSTC_WRAPPER").filter(|v| !v.is_empty()) {
+            cmd.env("RUVUE_INTERNAL_CRT_NEXT", wrapper);
+        }
+    }
     if !checking && cfg!(target_env = "msvc") && !o.release {
         cmd.args([
             "--",
@@ -1482,7 +1494,7 @@ ruvis={{{},features=["{api}"]}}
     }
     // Keep failed hosts discoverable so they can be pruned after an interrupted build.
     if !host.join(".ruvue-host-v1.json").is_file() {
-        policy.record(&hash, engine, o.release, mode, 0)?;
+        policy.record(&hash, engine, o.release, o.static_crt, mode, 0)?;
     }
     let out = cmd.output()?;
     let stdout = String::from_utf8_lossy(&out.stdout);
@@ -1584,7 +1596,7 @@ ruvis={{{},features=["{api}"]}}
     } else {
         artifact.metadata()?.len()
     };
-    policy.record(&hash, engine, o.release, mode, extra)?;
+    policy.record(&hash, engine, o.release, o.static_crt, mode, extra)?;
     let binary = if let Some(dest) = export {
         fs::create_dir_all(&dest)?;
         let executable = dest.join(format!("{stem}{}", env::consts::EXE_SUFFIX));
@@ -1628,7 +1640,7 @@ ruvis={{{},features=["{api}"]}}
         binary,
         cached: fresh && assets_fresh && !missing,
         cache_info: json!({"key":hash,"mode":mode,"engine":engine,"renderer":o.renderer,
-            "profile":if o.size {"size"}else if o.release {"release"}else{"dev"},"cargoFresh":fresh,"changes":reasons}),
+            "profile":if o.size {"size"}else if o.release {"release"}else{"dev"},"staticCrtRequested":o.static_crt,"cargoFresh":fresh,"changes":reasons}),
         rebuilt,
         _lease: lease,
         _lock: rust.is_some().then_some(lock),

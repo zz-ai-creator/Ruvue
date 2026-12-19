@@ -999,3 +999,20 @@ fn ui_only_host_contract() {
         cli(&dir, &guard, true);
     }
 }
+
+#[test]
+fn static_crt_requires_release_build() {
+    let dir = fixture("crt");
+    let error = cli(&dir, &["build", "--static-crt"], false);
+    assert!(error.to_string().contains("--static-crt requires build"));
+    cli(&dir, &["run", "--release", "--static-crt"], false);
+    for profile in ["--release", "--size"] {
+        let error = cli(&dir, &["build", "--static-crt", profile], false);
+        let message = error.to_string();
+        assert!(!message.contains("--static-crt requires build"));
+        assert_eq!(
+            message.contains("--static-crt requires Windows MSVC"),
+            !cfg!(all(windows, target_env = "msvc"))
+        );
+    }
+}
