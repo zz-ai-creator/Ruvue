@@ -2,7 +2,9 @@
 
 [English](m22-scaling.md) · [路线图](rust-first.zh-CN.md) · [M22.6 复审](m22-final-review.zh-CN.md) · [实施清单](superpowers/plans/2026-12-19-rust-list-scaling.md)
 
-**M22.7 与 M22.8 已实施并暂停。** [架构与性能复审](m22-reorder-review.zh-CN.md)列出实测数据和适用范围。后续阶段尚未开始。 M22.6 已推送至 [d233443](https://github.com/zz-ai-creator/Ruvue/commit/d2334439f7379bbe653203006180bed29a5a273f)。本方案沿用 [Ruvis 8375f75](https://github.com/zz-ai-creator/Ruvis/commit/8375f756742f397fa04bec557da6911bd3806543) 和 Taffy 0.16.1 作为对照。下文保留制定方案时的基线与验收目标。M23 继续负责组件组合与跨包能力。
+**M22.10 完成后暂停。** [布局与可见区复审](m22-viewport-review.zh-CN.md)记录了屏外裁剪、布局失效、实窗和万行测量结果。[批量重排复审](m22-reorder-review.zh-CN.md)保留 M22.8 的实测对照。M22.11 与 M22.12 尚未开始。
+
+M22.6 已推送至 [d233443](https://github.com/zz-ai-creator/Ruvue/commit/d2334439f7379bbe653203006180bed29a5a273f)。本方案沿用 [Ruvis 8375f75](https://github.com/zz-ai-creator/Ruvis/commit/8375f756742f397fa04bec557da6911bd3806543) 和 Taffy 0.16.1 作为对照。下文保留制定方案时的基线与验收目标。M23 继续负责组件组合与跨包能力。
 
 ## 一、建议
 

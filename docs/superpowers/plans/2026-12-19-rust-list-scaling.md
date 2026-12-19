@@ -1,6 +1,6 @@
 # Rust 组件长列表优化实施计划 · M22.7～M22.12
 
-> **执行方式**　后续获准实施时，用 `superpowers:executing-plans` 按勾选项逐段推进。本轮完成 M22.7、M22.8 后暂停，见[批量重排复审](../../m22-reorder-review.zh-CN.md)。
+> **执行方式**　后续获准实施时，用 `superpowers:executing-plans` 按勾选项逐段推进。已执行至 M22.10 并暂停，见[布局与可见区复审](../../m22-viewport-review.zh-CN.md)与[批量重排复审](../../m22-reorder-review.zh-CN.md)。
 
 **目标**　让稳定键的移动保留原生控件，减少无关布局与视口外的工作，用可回放的数据决定哪些优化可以默认开启。
 
@@ -53,17 +53,19 @@
 
 ### M22.9　布局失效与文字度量
 
-- [ ] 在 `U/crates/ruvis/tests/performance.rs` 补充 `scene.rs` 中已有的 `intrinsic_text_cache` 覆盖，新增 `unchanged_metrics_survive_parent_reorder` 和 `metrics_match_after_constraint_changes`。1,000 行无序号反转后不应为原约束下完全未变的叶重新整形。分别改变宽度、长短文字、字号、字重、字体族、行高、折行、截断与方向，比较干净场景的尺寸、首末基线、换行和像素。再测颜色单改、图片加载、显式高度与自动拉伸切换、1×→1.25×→2×。
-- [ ] 对照 M22.8 数据选路径。若同一输入反复重新整形，在 `U/crates/ruvis/src/ui/paint.rs` 的 `Fonts::leaf_metrics` 外优先试验节点最近一次度量。复用原缓存的可缓存条件，排除行内片段和浮动绕排。每叶至多一项，使用节点修订、有效宽度、字体环境代次校验，值只含尺寸和首末基线。按窗口设置 8 MiB 额外预算，计入索引和保留容量，超限走原路径，删除时释放。用超过 1,024 个不同字符串的往返序列检验驱逐。
-- [ ] 若时间集中在无关布局，先用 `ui.rs` 的 `Scene::apply`、`resolve_layout` 和 `ui/flow.rs` 定位重复置脏的写入或额外计算轮次。纯绘制变化只失效绘制。父约束、内容固有尺寸及绕排依赖变化仍向上失效。候选路径分别测量，已经足够快的分支不另建缓存。
-- [ ] 执行 `cargo test -p ruvis --features ui --test performance` 和配对测试。检查缓存关闭与开启逐帧一致，单行切换仍仅求值 1 行、规划 6 个行内节点，草稿列表求值、编码与行内规划均为 0。分别提交有收益且通过正确性测试的路径或记录跳过依据。
+实测未改内容和约束时，1,100 个不同文字叶往返重排的整形数均为零。沿用已有缓存，条件分支中的每叶缓存与 8 MiB 预算没有启用。
+
+- [x] 在 `U/crates/ruvis/tests/performance.rs` 补充 `scene.rs` 中已有的 `intrinsic_text_cache` 覆盖，新增 `unchanged_metrics_survive_parent_reorder` 和 `metrics_match_after_constraint_changes`。1,000 行无序号反转后不应为原约束下完全未变的叶重新整形。分别改变宽度、长短文字、字号、字重、字体族、行高、折行、截断与方向，比较干净场景的尺寸、首末基线、换行和像素。再测颜色单改、图片加载、显式高度与自动拉伸切换、1×→1.25×→2×。
+- [x] 对照 M22.8 数据选路径。若同一输入反复重新整形，在 `U/crates/ruvis/src/ui/paint.rs` 的 `Fonts::leaf_metrics` 外优先试验节点最近一次度量。复用原缓存的可缓存条件，排除行内片段和浮动绕排。每叶至多一项，使用节点修订、有效宽度、字体环境代次校验，值只含尺寸和首末基线。按窗口设置 8 MiB 额外预算，计入索引和保留容量，超限走原路径，删除时释放。用超过 1,024 个不同字符串的往返序列检验驱逐。
+- [x] 若时间集中在无关布局，先用 `ui.rs` 的 `Scene::apply`、`resolve_layout` 和 `ui/flow.rs` 定位重复置脏的写入或额外计算轮次。纯绘制变化只失效绘制。父约束、内容固有尺寸及绕排依赖变化仍向上失效。候选路径分别测量，已经足够快的分支不另建缓存。
+- [x] 执行 `cargo test -p ruvis --features ui --test performance` 和配对测试。检查缓存关闭与开启逐帧一致，单行切换仍仅求值 1 行、规划 6 个行内节点，草稿列表求值、编码与行内规划均为 0。分别提交有收益且通过正确性测试的路径或记录跳过依据。
 
 ### M22.10　可见区裁剪与滚动
 
-- [ ] 在 `R/apps/cli/tests/rust_views.rs` 增加 `native_list_viewport`，新建 `R/apps/cli/tests/fixtures/rust/viewport/App.rv`、`Row.rv` 和 `test.json`。独立纵向视口高 240 逻辑像素、行高 24、无行间隙和压缩。固定 1,000 行，滚动到 0、1、24、末端、返回顶部。另测嵌套滚动、宽度变化和视口缩放。屏外更新行内容和计时，返回后检查值、句柄和任务次数。原 `rust-tasks` 保持不变。
-- [ ] 在 `U/crates/ruvis/tests/scene.rs` 增加 `clipped_subtree_reentry_matches_full_collection`。比较每步的 `display_list`、`layout_bounds`、`bounds`、命中、Tab、指针捕获、滚动范围、旧新损伤覆盖及像素。增加 `overflow:visible`、变换、阴影、焦点外描边、挂靠弹层和隐藏恢复反例。原始实现预期收集访问数仍随深度增长。
-- [ ] 在 `Scene::collect` 中只对可证明的空硬裁剪分支跳过后代。首次退出正常处理清理，后续保持空裁剪时才跳过。结构、可见性及安全条件变化使判定失效。检查父级显示列表区间、焦点恢复和锚点清理。无法保证语义等价时完整收集。第一版允许访问全部行根，不承诺成本只与可见行数成正比。
-- [ ] 执行视口单项测试和桌面无障碍测试。稳定滚动时，安全且连续两帧被完全裁剪的行，内部后代访问为零。比较 CPU 局部绘制和完整重绘，另测真实窗口缩放与滚动。提交裁剪与复验记录后暂停。用 1,000 行和 10,000 行同尺寸视口判断是否需要下一项。
+- [x] 在 `R/apps/cli/tests/rust_views.rs` 增加 `native_list_viewport`，新建 `R/apps/cli/tests/fixtures/rust/viewport/App.rv`、`Row.rv` 和 `test.json`。独立纵向视口高 240 逻辑像素、行高 24、无行间隙和压缩。固定 1,000 行，滚动到 0、1、24、末端、返回顶部。另测嵌套滚动、宽度变化和视口缩放。屏外更新行内容和计时，返回后检查值、句柄和任务次数。原 `rust-tasks` 保持不变。
+- [x] 在 `U/crates/ruvis/tests/scene.rs` 增加 `clipped_subtree_reentry_matches_full_collection`。比较每步的 `display_list`、`layout_bounds`、`bounds`、命中、Tab、指针捕获、滚动范围、旧新损伤覆盖及像素。增加 `overflow:visible`、变换、阴影、焦点外描边、挂靠弹层和隐藏恢复反例。原始实现预期收集访问数仍随深度增长。
+- [x] 在 `Scene::collect` 中只对可证明的空硬裁剪分支跳过后代。首次退出正常处理清理，后续保持空裁剪时才跳过。结构、可见性及安全条件变化使判定失效。检查父级显示列表区间、焦点恢复和锚点清理。无法保证语义等价时完整收集。第一版允许访问全部行根，不承诺成本只与可见行数成正比。
+- [x] 执行视口单项测试和桌面无障碍测试。稳定滚动时，安全且连续两帧被完全裁剪的行，内部后代访问为零。比较 CPU 局部绘制和完整重绘，另测真实窗口缩放与滚动。提交裁剪与复验记录后暂停。用 1,000 行和 10,000 行同尺寸视口判断是否需要下一项。
 
 ### M22.11　窗口化实验的进入条件
 
@@ -80,7 +82,7 @@
 
 ## 统一验收命令
 
-以下在相应仓库根目录运行。`native_list_` 为新增真实宿主测试的统一前缀，`--scaling` 是 M22.7 拟增加的入口。指定 `RUVIS_PATH` 为对应的已核对检出目录，预览与 Cargo 必须验证实际使用的 Ruvis 修订。命令采用默认 Cargo 输出目录。
+以下在相应仓库根目录运行。`native_list_` 为新增真实宿主测试的统一前缀，`--scaling` 运行规模矩阵。冻结对照的两项环境变量指向 M22.8 的 CLI 和 Ruvis 检出目录，详见[复现步骤](../../m22-viewport-review.zh-CN.md#7-复现)。指定 `RUVIS_PATH` 为对应的已核对检出目录，预览与 Cargo 必须验证实际使用的 Ruvis 修订。命令采用默认 Cargo 输出目录。
 
 ```powershell
 # Ruvis
@@ -100,7 +102,10 @@ python tools/check-rust-updates.py $cli --compare --repeat 3
 python tools/check-rust-updates.py $cli --stress --repeat 3
 python tools/check-rust-updates.py $cli --lifetime
 python tools/check-rust-updates.py $cli --scaling --repeat 5
+python tools/check-rust-viewport.py $cli --frozen $env:M228_CLI --frozen-ruvis $env:M228_RUVIS --repeat 3
+python tools/check-rust-viewport.py $cli --sizes small clear --repeat 5
 python tools/check-rust-view.py $cli --cargo
+.\tools\check-rust-watch.ps1 -Binary $cli -Viewport
 ```
 
 既有全量对照、执行轨迹和热更新断言须保持通过。首轮协议变化造成的冷构建另计。模板与 CSS 分别修改，要求结果实际变化，预热后的编译单元数和链接次数均为零。再修改 Rust 函数体验证能检测到重新编译。
