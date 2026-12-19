@@ -178,6 +178,85 @@ pub fn rollback(factory: Factory) {
     );
 }
 
+/// A normal removal runs cleanup, while root cancellation must release the
+/// engine and its host functions without calling back into a stopped worker.
+pub fn release(factory: Factory) {
+    fn tracked(props: &[Scalar]) -> Result<Box<dyn Component>> {
+        ScriptRoot::create(
+            || BUILD.take().unwrap()(),
+            r#"
+            const active = new Set()
+            function __rvMount(id) {
+                if (active.size) throw Error("Previous child still active")
+                active.add(id)
+                notify(id)
+                return "[[],[],[]]"
+            }
+            function __rvUnmount(id) {
+                if (!active.delete(id)) throw Error("Unknown child")
+                notify(-id)
+                return "[]"
+            }
+            function __rvRelease(id) { notify(0) }
+            function __rvDispatch() { return "[[],[],[]]" }
+            "#,
+            1,
+            &[],
+            props,
+            &[],
+        )
+    }
+    fn settle(worker: &mut Worker) {
+        worker.checkpoint(WAIT).unwrap();
+        while worker.commit_view().unwrap() {
+            worker.checkpoint(WAIT).unwrap();
+        }
+    }
+    let (notice, rx) = mpsc::channel();
+    let mut worker = Worker::mount(
+        move |inputs| {
+            BUILD.set(Some(Box::new(move || {
+                let mut engine = factory()?;
+                engine.register(
+                    "notify",
+                    Box::new(move |args| {
+                        notice.send(args[0].clone()).unwrap();
+                        Ok(Value::Undefined)
+                    }),
+                )?;
+                Ok(engine)
+            })));
+            NativeView::mount_worker(
+                plan(),
+                &[|_| Ok(Box::new(Root(true))), tracked],
+                false,
+                TaskPort::default(),
+                inputs,
+            )
+        },
+        &[Kind::Bool, Kind::Bool],
+        vec![Value::Bool(false); 2],
+        || {},
+    )
+    .unwrap();
+    settle(&mut worker);
+    assert_eq!(rx.recv_timeout(WAIT).unwrap(), Value::Number(1.0));
+    for expected in [-1.0, 2.0] {
+        worker.push("show", vec![], Policy::Ordered).unwrap();
+        worker.submit().unwrap();
+        settle(&mut worker);
+        assert_eq!(rx.recv_timeout(WAIT).unwrap(), Value::Number(expected));
+    }
+    let old = worker.instance();
+    drop(worker);
+    assert!(old.is_closed());
+    // The only sender belongs to the registered host function.
+    assert_eq!(
+        rx.recv_timeout(WAIT),
+        Err(mpsc::RecvTimeoutError::Disconnected)
+    );
+}
+
 pub fn run(factory: Factory) {
     for eager in [true, false] {
         for before_registration in [true, false] {

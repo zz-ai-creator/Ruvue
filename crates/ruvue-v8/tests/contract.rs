@@ -50,6 +50,10 @@ fn mixed_failure_recovery() {
     shared::mixed_cancel::rollback(|| Ok(Box::new(V8::new()?)));
 }
 #[test]
+fn mixed_session_release() {
+    shared::mixed_cancel::release(|| Ok(Box::new(V8::new()?)));
+}
+#[test]
 fn mixed_cancellation() {
     shared::mixed_cancel::run(|| Ok(Box::new(V8::new()?)));
 }
