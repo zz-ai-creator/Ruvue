@@ -1,3 +1,4 @@
+type ViewTable<T> = &'static [T];
 use ruvis::ui::{self, Change, Handle, Role, Scene, Visual, taffy::prelude::*};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -30,7 +31,7 @@ enum Extras {
         [bool; 2],
         [bool; 2],
         Option<[ui::Ink; 4]>,
-        &'static [ui::Shadow],
+        ViewTable<ui::Shadow>,
     ),
     Text(ui::TextStyle, [bool; 2]),
 }
@@ -312,8 +313,8 @@ struct Template {
     choice_model: Option<&'static str>,
     radio_group: Option<&'static str>,
     native_choice: bool,
-    runs: &'static [(u8, &'static str)],
-    run_styles: &'static [&'static [RunPaint]],
+    runs: ViewTable<(u8, &'static str)>,
+    run_styles: ViewTable<ViewTable<RunPaint>>,
     href: Option<&'static str>,
     image: Option<ImageSpec>,
     aria_current: Option<(bool, &'static str)>,
@@ -349,40 +350,40 @@ struct Template {
     described_by: Option<(bool, &'static str)>,
     literal_text: Option<usize>,
     placeholder: Option<(bool, &'static str)>,
-    placeholder_inks: &'static [ui::Ink],
-    keys: &'static [KeyBinding],
+    placeholder_inks: ViewTable<ui::Ink>,
+    keys: ViewTable<KeyBinding>,
     effects: fn(usize) -> Effects,
     language: Option<&'static str>,
     generation: Option<&'static str>,
     label_field: Option<&'static str>,
     vector: Option<&'static str>,
-    inline: &'static [(&'static str, &'static str)],
+    inline: ViewTable<(&'static str, &'static str)>,
     disabled: Option<&'static str>,
     mask: usize,
-    class_fields: &'static [&'static str],
+    class_fields: ViewTable<&'static str>,
     system: bool,
     motion_sensitive: bool,
     select: fn(usize, usize, usize) -> usize,
     parent: Option<usize>,
     label: Option<&'static str>,
-    transition: &'static [u64],
+    transition: ViewTable<u64>,
     editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
-    editor_inks: &'static [ui::Ink],
-    outlines: &'static [bool],
-    inset_outlines: &'static [Option<(f32, ui::Ink)>],
-    outer_outlines: &'static [Option<(f32, ui::Ink)>],
-    inset_shadows: &'static [&'static [(f32, ui::Ink)]],
-    important: &'static [&'static [&'static str]],
-    local_colors: &'static [bool],
+    editor_inks: ViewTable<ui::Ink>,
+    outlines: ViewTable<bool>,
+    inset_outlines: ViewTable<Option<(f32, ui::Ink)>>,
+    outer_outlines: ViewTable<Option<(f32, ui::Ink)>>,
+    inset_shadows: ViewTable<ViewTable<(f32, ui::Ink)>>,
+    important: ViewTable<ViewTable<&'static str>>,
+    local_colors: ViewTable<bool>,
     model_owner: Option<(usize, &'static str)>,
     editor: Option<&'static str>,
     multiline: bool,
     password: bool,
     button_action: Option<&'static str>,
     form_events: [Option<&'static str>; 3],
-    resize: &'static [u8],
+    resize: ViewTable<u8>,
     popup: Option<(&'static str, u32, u32, bool)>,
-    fragments: &'static [(usize, bool, &'static str)],
+    fragments: ViewTable<(usize, bool, &'static str)>,
     list: Option<&'static str>,
     key: Option<&'static str>,
     condition: Option<&'static str>,
@@ -558,7 +559,7 @@ struct Live {
     appearance: ui::Appearance,
     watched: Vec<Key>,
     layout_keys: Vec<Key>,
-    specs: &'static [Template],
+    specs: ViewTable<Template>,
     order: Vec<Key>,
     mounted: BTreeMap<Key, Mounted>,
     focus_listeners: HashMap<Handle, Key>,
@@ -668,7 +669,8 @@ impl Live {
         Ok(())
     }
 
-    fn new() -> Self {
+    fn new() -> Self {Self::with_specs(templates())}
+    fn with_specs(specs:ViewTable<Template>) -> Self {
         Self {
             flat:None,
             // @graphics_init
@@ -679,7 +681,7 @@ impl Live {
             profile: None,
             editors: vec![],
             popups: vec![],
-            specs: templates(),
+            specs,
             reduce_motion: MOTION_MEDIA && ui::prefers_reduced_motion(),
             viewport: [0.; 2],
             appearance: ui::Appearance::Light,
@@ -718,7 +720,7 @@ impl Live {
                     .map(|(k, r)| (Some(k.clone()), *r, Vec::new()))
                     .collect(),
             };
-            for &(start, repeat, field) in t.fragments {
+            for &(start, repeat, field) in t.fragments.iter() {
                 if repeat {
                     let mut next = vec![];
                     for (parent, row, path) in parents {
@@ -771,7 +773,7 @@ impl Live {
                         }
                     }
                     let key = Key(i, key /* @native_epoch */);
-                    let sections = shape_content(t.runs, read)?;
+                    let sections = shape_content(t.runs.as_ref(), read)?;
                     let text = if sections.is_empty() {
                         t.editor.or(t.text).map(read).transpose()?
                     } else {
@@ -792,7 +794,7 @@ impl Live {
                         return Err("Expected a nonempty accessible label".into());
                     }
                     let mut inline = Vec::new();
-                    for &(key, field) in t.inline {
+                    for &(key, field) in t.inline.iter() {
                         if let Some(name)=key.strip_prefix("$reset=") {
                             if field.is_empty() || read(field)?=="true" {
                                 inline.retain(|item|match item {
@@ -1203,7 +1205,7 @@ impl Live {
             ..Default::default()
         };
         let mut scope: Vec<Option<&'static str>> = Vec::new();
-        for t in self.specs {
+        for t in self.specs.iter() {
             // Relationships, composite navigation, grouped fragments and ordinal
             // selectors can influence nodes outside a changed row.
             if !t.fragments.is_empty()
@@ -1445,9 +1447,10 @@ impl Live {
         let mut widths = vec![];
         let mut heights = vec![];
         let mut extras = vec![];
+        let specs=Clone::clone(&self.specs);
         let mut styled_text = vec![];
         for mut d in desired {
-            let t = &self.specs[d.key.0];
+            let t = &specs[d.key.0];
             if !partial {
                 if t.editor.is_some() {
                     self.editors.push(d.key.clone());
@@ -1478,7 +1481,7 @@ impl Live {
                 parent,
                 (flags & t.mask) | d.classes,
             );
-            let important = t.important[variant];
+            let important = t.important[variant].as_ref();
             if !important.is_empty() {
                 d.inline.retain(|item| {
                     let name = match item {
@@ -1857,7 +1860,7 @@ impl Live {
                 )
             {
                 let nav = self.navigation.clone();
-                let handlers = t.keys;
+                let handlers = Clone::clone(&t.keys);
                 let versions = d.versions.clone();
                 let row = d.key.1.clone();
                 let queue = self.keys.clone();
@@ -1893,7 +1896,7 @@ impl Live {
             }
             extras.push((h, extra, d.disabled, clip_children));
             if !d.sections.is_empty() {
-                styled_text.push((h, d.sections.clone(), t.run_styles[variant]));
+                styled_text.push((h, d.sections.clone(), t.run_styles[variant].as_ref()));
             }
             if t.editor.is_some() {
                 let value = d.text.as_deref().unwrap();
@@ -2054,7 +2057,7 @@ impl Live {
             if !t.inset_shadows[variant].is_empty()
                 || prev.as_ref().is_some_and(|m| !t.inset_shadows[m.variant].is_empty())
             {
-                scene.set_inset_shadows(h, t.inset_shadows[variant])
+                scene.set_inset_shadows(h, t.inset_shadows[variant].as_ref())
                     .map_err(|e| format!("Inset shadow: {e:?}"))?;
             }
             if t.aria_hidden.is_some() {

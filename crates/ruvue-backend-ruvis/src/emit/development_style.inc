@@ -95,7 +95,7 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
         return (
             style,
             Visual::Text(
-                document().strings[i].into(),
+                document().strings[i].clone().into(),
                 read_wire::<Option<_>>(&v["size"]).unwrap_or(22.),
                 read_wire::<Option<_>>(&v["weight"]).unwrap_or(400),
                 text_ink(v),
@@ -146,7 +146,7 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
         Visual::Empty
     };
     let (shadow, layers) = if shadows.len() == 1 {
-        (Some(shadows[0]), &[][..])
+        (Some(shadows[0]), std::sync::Arc::from([]))
     } else {
         (None, shadows)
     };

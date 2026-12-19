@@ -152,7 +152,7 @@ enum Message {
     Shutdown,
     Commit,
     Events(Request),
-    Reproject(&'static crate::view::Plan, &'static [Kind], Receiver<bool>),
+    Reproject(Box<crate::view::Plan>, Arc<[Kind]>, Receiver<bool>),
 }
 struct Request {
     events: Vec<Event>,
@@ -242,7 +242,7 @@ pub trait Behavior {
     fn finish_reproject(&mut self, _commit: bool) -> Result<()> {
         Ok(())
     }
-    fn reproject(&mut self, _plan: &'static crate::view::Plan) -> Result<Patch> {
+    fn reproject(&mut self, _plan: &crate::view::Plan) -> Result<Patch> {
         Err(Error::Unsupported("This behavior cannot replace its view"))
     }
     fn edit(&mut self, _index: usize, _value: &Value) -> Result<()> {
@@ -274,7 +274,7 @@ impl<B: Behavior> Drop for Mounted<B> {
 }
 
 struct Mirror {
-    types: &'static [Kind],
+    types: Arc<[Kind]>,
     values: Rc<RefCell<Vec<Value>>>,
     revisions: Vec<u64>,
     changed: Vec<bool>,
@@ -404,7 +404,7 @@ pub struct Worker {
     profile: WorkerProfile,
     stop: Arc<AtomicBool>,
     interrupt: Arc<OnceLock<Interrupt>>,
-    types: &'static [Kind],
+    types: Arc<[Kind]>,
     revisions: Vec<u64>,
     inputs: Vec<(usize, u64, Value)>,
     events: Vec<Event>,
@@ -414,7 +414,7 @@ pub struct Worker {
 impl Worker {
     pub fn mount<B: Behavior + 'static>(
         factory: impl FnOnce(Inputs) -> Result<(B, Patch)> + Send + 'static,
-        types: &'static [Kind],
+        types: &[Kind],
         initial: Vec<Value>,
         wake: impl Fn() + Send + 'static,
     ) -> Result<Self> {
@@ -432,6 +432,7 @@ impl Worker {
         let stop = Arc::new(AtomicBool::new(false));
         let interrupt = Arc::new(OnceLock::new());
         let handle = interrupt.clone();
+        let worker_types: Arc<[Kind]> = types.into();
         let cancelled = stop.clone();
         std::thread::Builder::new()
             .name("ruvue-component".into())
@@ -448,8 +449,9 @@ impl Worker {
                     if cancelled.load(Ordering::Acquire) {
                         return Ok(());
                     }
+                    let types = worker_types;
                     let mut mirror = Mirror {
-                        types,
+                        types: types.clone(),
                         values: Rc::new(RefCell::new(initial)),
                         revisions: vec![0; types.len()],
                         changed: vec![false; types.len()],
@@ -491,9 +493,9 @@ impl Worker {
                             Message::Events(batch) => batch,
                             Message::Reproject(plan, types, decision) => {
                                 let result = (|| {
-                                    let patch = root.0.reproject(plan)?;
+                                    let patch = root.0.reproject(&plan)?;
                                     let mut next = Mirror {
-                                        types,
+                                        types: types.clone(),
                                         values: Rc::new(RefCell::new(vec![
                                             Value::Undefined;
                                             types.len()
@@ -558,7 +560,7 @@ impl Worker {
             executing: None,
             profile: WorkerProfile::default(),
             interrupt,
-            types,
+            types: types.into(),
             revisions: vec![0; types.len()],
             inputs: vec![],
             events: vec![],
@@ -650,18 +652,14 @@ impl Worker {
         Ok(())
     }
     /// Development only. Rebind between batches on the original component worker.
-    pub fn reproject(
-        &mut self,
-        plan: &'static crate::view::Plan,
-        types: &'static [Kind],
-    ) -> Result<Output> {
+    pub fn reproject(&mut self, plan: &crate::view::Plan, types: &[Kind]) -> Result<Output> {
         self.try_reproject(plan, types, |_| Ok(()))
     }
     /// Validate the candidate on the UI thread before retiring any old instances.
     pub fn try_reproject(
         &mut self,
-        plan: &'static crate::view::Plan,
-        types: &'static [Kind],
+        plan: &crate::view::Plan,
+        types: &[Kind],
         validate: impl FnOnce(&Output) -> Result<()>,
     ) -> Result<Output> {
         if self.busy || self.pending_commit || !self.events.is_empty() || !self.inputs.is_empty() {
@@ -669,7 +667,11 @@ impl Worker {
         }
         let (ack, decision) = mpsc::sync_channel(1);
         self.tx
-            .try_send(Message::Reproject(plan, types, decision))
+            .try_send(Message::Reproject(
+                Box::new(plan.clone()),
+                types.into(),
+                decision,
+            ))
             .map_err(|_| Error::Closed)?;
         let (values, _, publication, pending_commit) =
             self.rx.recv_timeout(Duration::from_secs(2)).map_err(|_| {
@@ -681,7 +683,7 @@ impl Worker {
         checked?;
         self.publication = publication;
         self.pending_commit = pending_commit;
-        self.types = types;
+        self.types = types.into();
         self.revisions = vec![0; types.len()];
         Ok(values)
     }

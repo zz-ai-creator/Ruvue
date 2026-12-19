@@ -1,6 +1,7 @@
 //! Portable contract checks and static Rust generation for Ruvis.
 mod emit;
 mod style;
+pub mod watch_wire;
 pub use emit::{
     Program, StaticNode, StaticProperty, StaticUi, compile_development, compile_live,
     compile_program, compile_project, compile_static, compile_test_program, compile_with_switches,

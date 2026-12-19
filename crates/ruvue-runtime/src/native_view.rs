@@ -130,7 +130,7 @@ pub trait Component {
     fn bind_projection(&mut self, _eager: String) -> Result<bool> {
         Ok(false)
     }
-    fn bind_listeners(&mut self, _payloads: &'static BTreeMap<String, Vec<Type>>) -> Result<()> {
+    fn bind_listeners(&mut self, _payloads: &BTreeMap<String, Vec<Type>>) -> Result<()> {
         Ok(())
     }
     fn bind_script(
@@ -312,7 +312,7 @@ type Rows = BTreeMap<usize, Table>;
 struct PreviousView {
     hooks: BTreeSet<Key>,
     detached: BTreeMap<Key, Instance>,
-    plan: &'static Plan,
+    plan: Rc<Plan>,
     rows: Rows,
     active: BTreeSet<Key>,
     version: u64,
@@ -361,7 +361,7 @@ pub struct NativeView {
     version: u64,
     previous: Option<PreviousView>,
     profile: Profiler,
-    plan: &'static Plan,
+    plan: Rc<Plan>,
     factories: &'static [Factory],
     instances: BTreeMap<Key, Instance>,
     rows: Rows,
@@ -371,14 +371,14 @@ impl NativeView {
     /// Only generated hosts opt into versioned list updates. Existing embedders
     /// continue to receive complete JSON arrays through mount.
     pub fn mount_host(
-        plan: &'static Plan,
+        plan: &Plan,
         factories: &'static [Factory],
         full: bool,
     ) -> Result<(Self, Patch)> {
         Self::mount_with_tasks(plan, factories, full, TaskPort::default())
     }
     pub fn mount_with_tasks(
-        plan: &'static Plan,
+        plan: &Plan,
         factories: &'static [Factory],
         full: bool,
         tasks: TaskPort,
@@ -386,7 +386,7 @@ impl NativeView {
         Self::with_mode(plan, factories, full, !full, tasks, None, None)
     }
     pub fn mount_worker(
-        plan: &'static Plan,
+        plan: &Plan,
         factories: &'static [Factory],
         full: bool,
         tasks: TaskPort,
@@ -404,7 +404,7 @@ impl NativeView {
     }
     /// Keep native bindings on this worker and create its VM only on demand.
     pub fn mount_with_engine(
-        plan: &'static Plan,
+        plan: &Plan,
         factories: &'static [Factory],
         full: bool,
         tasks: TaskPort,
@@ -421,7 +421,7 @@ impl NativeView {
             Some(factory),
         )
     }
-    pub fn mount(plan: &'static Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
+    pub fn mount(plan: &Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
         Self::with_mode(
             plan,
             factories,
@@ -434,7 +434,7 @@ impl NativeView {
     }
     /// Full mode reevaluates every instance for differential tests.
     fn with_mode(
-        plan: &'static Plan,
+        plan: &Plan,
         factories: &'static [Factory],
         full: bool,
         deltas: bool,
@@ -466,7 +466,7 @@ impl NativeView {
             version: 0,
             previous: None,
             profile: Profiler::default(),
-            plan,
+            plan: Rc::new(plan.clone()),
             factories,
             instances: Default::default(),
             rows: Default::default(),
@@ -589,7 +589,7 @@ impl NativeView {
             if self.last.is_empty() {
                 instance.restore_props |=
                     self.projections
-                        .bind(instance.component.as_mut(), self.plan, site)?;
+                        .bind(instance.component.as_mut(), &self.plan, site)?;
                 instance
                     .component
                     .bind_listeners(&self.plan.sites[site].script_payloads)?;
@@ -639,7 +639,8 @@ impl NativeView {
                         .ok_or_else(|| error("Missing script context parent"))
                 })
                 .transpose()?;
-            self.projections.bind(component.as_mut(), self.plan, site)?;
+            self.projections
+                .bind(component.as_mut(), &self.plan, site)?;
             component.bind_listeners(&self.plan.sites[site].script_payloads)?;
             component.bind_script(
                 &mut self.scripts,
@@ -698,7 +699,8 @@ impl NativeView {
         value: Scalar,
     ) -> Result<()> {
         loop {
-            let binding = &self.plan.sites[site];
+            let plan = self.plan.clone();
+            let binding = &plan.sites[site];
             match target {
                 Target::Field(index) => {
                     if let Some(listener) = binding.model_events.iter().find_map(|(name, id)| {
@@ -793,8 +795,8 @@ impl NativeView {
         if self.origin < self.version {
             return Ok(());
         }
-        let event = self
-            .plan
+        let plan = self.plan.clone();
+        let event = plan
             .events
             .get(handler)
             .ok_or_else(|| error("Unknown native event"))?;
@@ -833,8 +835,8 @@ impl NativeView {
         result
     }
     fn invoke_one(&mut self, handler: &str, row: &Row, params: &[Scalar]) -> Result<()> {
-        let event = self
-            .plan
+        let plan = self.plan.clone();
+        let event = plan
             .events
             .get(handler)
             .ok_or_else(|| error("Unknown native event"))?;
@@ -881,7 +883,8 @@ impl NativeView {
     fn route_emissions(&mut self, site: usize, row: &Row, events: Emissions) -> Result<()> {
         self.profile.record(|p| p.component_events += events.len());
         for (name, args) in events {
-            let binding = &self.plan.sites[site];
+            let plan = self.plan.clone();
+            let binding = &plan.sites[site];
             if let Some(index) = binding.model_events.get(name) {
                 let [value] = args.as_slice() else {
                     return Err(error("Expected one model value"));
@@ -955,7 +958,8 @@ impl NativeView {
                 }
                 self.last[i].clone()
             } else if let Some(child) = slot.mount {
-                let site = &self.plan.sites[child];
+                let plan = self.plan.clone();
+                let site = &plan.sites[child];
                 let parent = self.instance(site.parent, row)?;
                 let mut inputs = site
                     .props
@@ -1079,7 +1083,7 @@ impl NativeView {
                     && (!changed
                         || !self.deps[index]
                             .columns
-                            .in_row(&self.dirty, self.plan, &row))
+                            .in_row(&self.dirty, &self.plan, &row))
                     && let Some(prev) = previous_row
                     && prev.born == row.born
                     && prev.locals == row.locals
@@ -1216,11 +1220,11 @@ impl Behavior for NativeView {
     fn native_profile(&mut self) -> NativeProfile {
         self.profile.0.take().unwrap_or_default()
     }
-    fn reproject(&mut self, plan: &'static Plan) -> Result<Patch> {
+    fn reproject(&mut self, plan: &Plan) -> Result<Patch> {
         if self.previous.is_some() {
             return Err(Error::Busy);
         }
-        let mut unstable = ambiguous(self.plan);
+        let mut unstable = ambiguous(&self.plan);
         unstable.extend(ambiguous(plan));
         // A projected child can keep its lexical parent and key while its
         // render ancestor changes. Its setup closure still holds the old refs.
@@ -1257,7 +1261,7 @@ impl Behavior for NativeView {
         self.previous = Some(PreviousView {
             hooks: std::mem::take(&mut self.hooks),
             detached,
-            plan: std::mem::replace(&mut self.plan, plan),
+            plan: std::mem::replace(&mut self.plan, Rc::new(plan.clone())),
             rows: std::mem::take(&mut self.rows),
             active: std::mem::take(&mut self.active),
             version: self.version,
@@ -1413,7 +1417,7 @@ impl NativeView {
     fn reset_projection(&mut self) -> Result<()> {
         self.pending.clear();
         self.projections = Default::default();
-        self.deps = dependencies(self.plan);
+        self.deps = dependencies(&self.plan);
         self.has_refs = self.plan.sites.iter().any(|s| s.reference.is_some());
         self.last.clear();
         self.dirty = Changes::default();
@@ -1478,7 +1482,8 @@ impl NativeView {
         let mut passes = 0;
         let values = loop {
             self.refresh_scripts()?;
-            let values = self.evaluate(&self.plan.slots, &root, &[])?;
+            let plan = self.plan.clone();
+            let values = self.evaluate(&plan.slots, &root, &[])?;
             if !self.script_updates() {
                 break values;
             }

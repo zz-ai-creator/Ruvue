@@ -1243,12 +1243,17 @@ impl Module {
                     })
                     .unwrap_or_default();
                 format!(
-                    "{fields:?}/{actions:?}{adapter}/{:?}/{:?}/{:?}/{:?}/{:?}",
+                    "{identity}/{fields:?}/{actions:?}{adapter}/{:?}/{:?}/{:?}/{:?}/{:?}",
                     m.lists,
                     m.writes,
                     (&m.props, &m.inject, &m.exposed, &m.refs),
                     m.emits,
-                    m.optional
+                    m.optional,
+                    identity = if m.adapter.is_some() {
+                        "adapter"
+                    } else {
+                        &m.factory
+                    }
                 )
             })
             .collect::<Vec<_>>()

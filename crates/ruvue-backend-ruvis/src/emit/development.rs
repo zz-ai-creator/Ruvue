@@ -387,8 +387,41 @@ impl Program {
             .replace("enum Extras {", "#[derive(Clone)]\nenum Extras {")
             .replace(
                 "fn() -> ImageBytes",
-                "&'static (dyn Fn() -> ImageBytes + Send + Sync)",
+                "std::sync::Arc<dyn Fn() -> ImageBytes + Send + Sync>",
             )
+            .replace(
+                "type ViewTable<T> = &'static [T];",
+                "type ViewTable<T> = std::sync::Arc<[T]>;",
+            )
+            .replace(
+                "image: Option<ImageSpec>",
+                "image: Option<std::rc::Rc<ImageSpec>>",
+            )
+            .replace("spec: &'static ImageSpec", "spec: std::rc::Rc<ImageSpec>")
+            .replace("specs: &'static [Template]", "specs: &[Template]")
+            .replace(
+                "styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)]",
+                "styles: ViewTable<(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)>",
+            )
+            .replace(
+                "                spec,",
+                "                spec: spec.clone(),",
+            )
+            .replace("file.map_or(slot.src", "file.as_ref().map_or(slot.src")
+            .replace(
+                "&self.mounted, self.specs)?",
+                "&self.mounted, &self.specs)?",
+            )
+            .replace("h, _layers)", "h, &_layers)")
+            .replace(
+                "let mut parts = Vec::new();",
+                "let strings_doc=document(); let mut parts = Vec::new();",
+            )
+            .replace(
+                "                file,\n",
+                "                file:file.clone(),\n",
+            )
+            .replace("STRINGS[i]", "strings_doc.strings[i].as_str()")
             .replace("fn main() {", "fn run_document() {");
         for (name, expr) in [
             ("SIZE.", "document().size."),
@@ -399,7 +432,7 @@ impl Program {
             ("BREAKPOINTS.", "document().breakpoints."),
             ("SWITCH_COUNT", "document().switches"),
             ("SCRIPT,", "document().script,"),
-            ("KINDS", "document().kinds"),
+            ("KINDS", "document().kinds.as_ref()"),
             ("ARRAYS.", "document().arrays."),
             ("SLOTS", "document().slots"),
             ("FLAGS.", "document().flags."),
@@ -432,6 +465,9 @@ impl Program {
                 host=host.replace("// @watch_state","watch:Option<ViewUpdates>,")
                     .replace("// @watch_init","watch:ViewUpdates::new(wake.clone()),")
                     .replace("// @watch_update",r#"if let Err(e)=view.reload(scene){eprintln!("Ruvue view rejected: {e}");}"#);
+                host.push_str("mod watch_wire {\n");
+                host.push_str(include_str!("../watch_wire.rs"));
+                host.push_str("}\n");
                 host.push_str(include_str!("watch.inc"));
             }
             host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
@@ -447,7 +483,12 @@ impl Program {
                 } else {
                     host.push_str(factory);
                 }
-                host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents,exposed:&'static [usize])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create_with_exposed(engine,document().adapter.ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events,exposed)}");
+                if !can_watch {
+                    host.push_str(
+                        "fn initial_adapter()->Option<&'static str>{document().adapter.as_deref()}",
+                    );
+                }
+                host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents,exposed:&'static [usize])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create_with_exposed(engine,initial_adapter().ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events,exposed)}");
             }
             host.push_str(&rust_module(module));
         }
@@ -534,8 +575,8 @@ impl Bridge {
 fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
     let loader = include_str!("development.inc").replace("\r\n", "\n");
     let loader = if rust {
-        loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan, adapter: Option<&\x27static str>,")
-        .replace("// @behavior_init","adapter:bridge[\"adapter\"].as_str(),plan: serde_json::from_value(bridge[\"plan\"].clone()).map_err(|e|e.to_string())?,")
+        loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan, adapter: Option<String>,")
+        .replace("// @behavior_init","adapter:bridge[\"adapter\"].as_str().map(str::to_owned),plan: serde_json::from_value(bridge[\"plan\"].clone()).map_err(|e|e.to_string())?,")
         .replace("/* @behavior_check */","!data[\"script\"].is_null() || data[\"bridge\"][\"catalog\"]!=CATALOG")
         .replace("/* @event_name */",r#"{if bridge["plan"]["events"].get(s).is_none(){return Err(format!("Unknown Rust action {s}"))} s.to_string()}"#)
         .replace("// @check_engine\n","")
@@ -544,7 +585,7 @@ fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
         loader
             .replace("// @validate_plan", "")
             .replace("// @behavior_field", "script: &'static str,")
-            .replace("// @behavior_init", "script: read_wire(&data[\"script\"]),")
+            .replace("// @behavior_init", "script: binding(&data[\"script\"]),")
             .replace(
                 "/* @behavior_check */",
                 "data[\"script\"].is_string() != cfg!(feature = \"script\")",
@@ -580,6 +621,7 @@ fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
     } else {
         r#"static DOCUMENT: std::sync::OnceLock<Document> = std::sync::OnceLock::new();
 fn document() -> &'static Document { DOCUMENT.get().unwrap() }
+
 fn store_document(doc: Document) -> Result<(), Document> { DOCUMENT.set(doc) }"#
     };
     loader

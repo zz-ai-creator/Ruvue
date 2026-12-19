@@ -216,7 +216,7 @@ pub struct ScriptRoot {
     session: Option<Rc<ScriptSession>>,
     props: Vec<Scalar>,
     events: ScriptEvents,
-    listener_payloads: Option<&'static BTreeMap<String, Vec<Type>>>,
+    listener_payloads: Option<BTreeMap<String, Vec<Type>>>,
     pending: Emissions,
     suspended: bool,
     types: &'static [Type],
@@ -308,9 +308,12 @@ impl ScriptRoot {
                     .events
                     .get(id)
                     .ok_or_else(|| error("Unknown script event"))?;
-                let Some(types) =
-                    types.or_else(|| self.listener_payloads?.get(name).map(Vec::as_slice))
-                else {
+                let Some(types) = types.or_else(|| {
+                    self.listener_payloads
+                        .as_ref()?
+                        .get(name)
+                        .map(Vec::as_slice)
+                }) else {
                     // A names-only event with no consuming listener needs no
                     // conversion. Still route it for ordering and event limits.
                     return Ok((name, Vec::new()));
@@ -445,7 +448,7 @@ impl Component for ScriptRoot {
         self.eager = eager;
         Ok(true)
     }
-    fn bind_listeners(&mut self, payloads: &'static BTreeMap<String, Vec<Type>>) -> Result<()> {
+    fn bind_listeners(&mut self, payloads: &BTreeMap<String, Vec<Type>>) -> Result<()> {
         for name in payloads.keys() {
             if !self
                 .events
@@ -455,7 +458,7 @@ impl Component for ScriptRoot {
                 return Err(error("Invalid script listener override"));
             }
         }
-        self.listener_payloads = Some(payloads);
+        self.listener_payloads = Some(payloads.clone());
         Ok(())
     }
     fn bind_script(

@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [int]$Saves=0)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -229,7 +229,25 @@ try {
     $job.Attach($cliProcess)
     $job.Attach($process)
     $identity = Get-WatchIdentity
-    if ($Projection) {
+    if ($Saves -gt 0) {
+        $before=$process.MainWindowHandle
+        $null=Wait-WatchControl 'Count 0'
+        $measurements=for ($i=0; $i -le $Saves; $i++) {
+            $next=$init.Replace('Count {{ state }}',"Revision $i {{ state }}").Replace('gap: 8px', ('gap: '+(8+$i%2)+'px'))
+            $timer.Restart()
+            [IO.File]::WriteAllText($source,$next)
+            $null=Wait-WatchControl "Revision $i 0"
+            $process.Refresh()
+            [pscustomobject]@{ revision=$i;ms=$timer.ElapsedMilliseconds;private=$process.PrivateMemorySize64;handles=$process.HandleCount }
+        }
+        $measurements | Export-Csv (Join-Path $folder 'samples.csv') -NoTypeInformation
+        $sorted=@($measurements.ms | Select-Object -Skip 1 | Sort-Object)
+        $p95=$sorted[[Math]::Ceiling($Saves*.95)-1]
+        if ($p95 -gt 500 -or $sorted[-1] -gt 2000) { throw "Budget exceeded, see $folder" }
+        Invoke-WatchAction (Wait-WatchControl 'Increment')
+        $null=Wait-WatchControl "Revision $Saves 1"
+        $final="p50=$($sorted[[Math]::Ceiling($Saves*.5)-1]) p95=$p95 max=$($sorted[-1])"
+    } elseif ($Projection) {
         $null = Wait-WatchControl 'History /0'
         $before = $process.MainWindowHandle
         [IO.File]::WriteAllText($edit, $panel.Replace('History {{ history }}', 'Hidden'))

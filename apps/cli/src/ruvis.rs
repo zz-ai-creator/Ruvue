@@ -649,12 +649,48 @@ fn watch(
     // Check once after the initial build too. A save during a cold Cargo
     // build might otherwise be missed until the next edit.
     let mut previous = Vec::new();
-    let mut last_sent = initial.to_vec();
+    let mut accepted = initial.to_vec();
+    let session = format!(
+        "{}-{:x}-{:x}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos(),
+        ruvue_backend_ruvis::watch_wire::checksum(code.as_bytes())
+    );
+    let mut revision = 0;
+    let mut retry = None;
+    let mut invalid = String::new();
     let mut child = cmd
         .env("RUVUE_VIEW_WATCH", "1")
+        .env("RUVUE_WATCH_SESSION", &session)
+        .stdout(Stdio::piped())
         .stdin(Stdio::piped())
         .spawn()?;
     let result = (|| {
+        use std::io::{BufRead, BufReader};
+        let output = child.stdout.take().unwrap();
+        let prefix = format!("@ruvue-watch {session} ");
+        let (send, acks) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for row in BufReader::new(output)
+                .split(b'\n')
+                .map_while(std::result::Result::ok)
+            {
+                if let Some(status) = row.strip_prefix(prefix.as_bytes()) {
+                    if send
+                        .send(String::from_utf8_lossy(status).trim().to_string())
+                        .is_err()
+                    {
+                        break;
+                    }
+                } else {
+                    let mut out = std::io::stdout().lock();
+                    let _ = out.write_all(&row);
+                    let _ = out.write_all(b"\n");
+                }
+            }
+        });
         let mut input = child.stdin.take().unwrap();
         input.write_all(initial)?;
         input.write_all(b"\n")?;
@@ -664,10 +700,11 @@ fn watch(
                 return Ok(status);
             }
             let now = snapshot(&paths);
-            if previous == now {
+            if previous == now && retry.is_none_or(|at| std::time::Instant::now() < at) {
                 continue;
             }
             previous = now;
+            retry = None;
             let p = match ruvue_backend_ruvis::compile_development(
                 &o.entry,
                 false,
@@ -675,10 +712,16 @@ fn watch(
             ) {
                 Ok(program) => program,
                 Err(e) => {
-                    eprintln!("{e}");
+                    // A missing import may be created without another edit to its importer.
+                    if invalid != e.to_string() {
+                        invalid = e.to_string();
+                        eprintln!("{e}");
+                    }
+                    retry = Some(std::time::Instant::now() + Duration::from_secs(1));
                     continue;
                 }
             };
+            invalid.clear();
             if paths != p.sources {
                 paths = p.sources.clone();
                 previous.clear();
@@ -711,10 +754,46 @@ fn watch(
                 eprintln!("Rust view exceeds 128 MiB");
                 continue;
             }
-            if data != last_sent {
-                input.write_all(&data)?;
-                input.write_all(b"\n")?;
-                last_sent = data;
+            if data != accepted {
+                let frame = ruvue_backend_ruvis::watch_wire::header(
+                    &session,
+                    revision,
+                    revision + 1,
+                    &data,
+                );
+                let mut transmit = || -> std::io::Result<()> {
+                    write!(input, "{frame} ")?;
+                    input.write_all(&data)?;
+                    input.write_all(b"\n")?;
+                    input.flush()
+                };
+                transmit()?;
+                let mut sent = std::time::Instant::now();
+                // One outstanding complete snapshot. A save during processing is
+                // picked up by the next source scan, including a revert.
+                loop {
+                    match acks.recv_timeout(Duration::from_millis(250)) {
+                        Ok(reply) if reply == format!("{frame} ok") => {
+                            revision += 1;
+                            accepted = data;
+                            break;
+                        }
+                        Ok(reply) if reply == format!("{frame} reject") => break,
+                        Ok(reply) => {
+                            eprintln!("Unexpected view reply {reply}");
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                            if sent.elapsed() >= Duration::from_secs(3) {
+                                transmit()?;
+                                sent = std::time::Instant::now();
+                            }
+                            if let Some(status) = child.try_wait()? {
+                                return Ok(status);
+                            }
+                        }
+                        Err(_) => return Ok(child.wait()?),
+                    }
+                }
             }
         }
     })();
