@@ -443,6 +443,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 && cmd == "build"
                 && match env::var("RUVUE_DESKTOP_PROBE").as_deref() {
                     Ok("timeline") => program.behavior.is_some(),
+                    Ok("counter") => program.behavior.is_some() || program.script.is_some(),
                     Ok("1") => program.script.is_some() && program.behavior.is_none(),
                     _ => false,
                 };
@@ -777,7 +778,9 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
         out.push_str(&ruvue_build::desktop(
             p.script.is_some() || p.behavior.is_some(),
             probe.then_some((
-                if p.behavior.is_some() {
+                if env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("counter") {
+                    include_str!("ruvis_counter.inc")
+                } else if p.behavior.is_some() {
                     include_str!("ruvis_timeline.inc")
                 } else {
                     include_str!("ruvis_probe.inc")
