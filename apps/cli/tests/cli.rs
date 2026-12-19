@@ -140,7 +140,17 @@ fn new_application_uses_default_commands() {
         true,
     );
     let typed = root.join("typed");
-    assert_eq!(cli(&typed, &["context"], true)["engine"], "v8");
+    let context = cli(&typed, &["context"], true);
+    assert_eq!(context["engine"], "v8");
+    assert_eq!(context["requiresVm"], true);
+    assert_eq!(context["behavior"], "script");
+    assert!(!context["vmSources"].as_array().unwrap().is_empty());
+    for cmd in ["check", "emit"] {
+        let data = cli(&typed, &[cmd], true);
+        for key in ["behavior", "requiresVm", "vmSources"] {
+            assert_eq!(data[key], context[key], "{cmd} {key}");
+        }
+    }
     assert!(
         fs::read_to_string(typed.join("Cargo.toml"))
             .unwrap()
@@ -174,6 +184,10 @@ fn starter_engine_matrix() {
         let dir = root.join(name);
         let result = cli(&dir, &["test"], true);
         assert_eq!(result["engine"], engine);
+        let context = cli(&dir, &["context"], true);
+        for key in ["behavior", "requiresVm", "vmSources"] {
+            assert_eq!(result[key], context[key], "{name} {key}");
+        }
         assert_eq!(result["steps"].as_array().unwrap().len(), 3);
         if engine == "native" {
             assert_eq!(result["requiresVm"], false);

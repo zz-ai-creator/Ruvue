@@ -235,3 +235,9 @@ Add `--format` for a rustfmt edit with range and newText. The command leaves the
 ### Script dependencies in native mode
 
 With `--engine native`, the CLI reports `RV9003` before building when a reachable component needs a VM. The JSON field `diagnostics[0].chain` lists the path from the entry to the script component. `file` and `byte` locate the start of the script body, and `range` is a zero-width UTF-16 range. Migrate reachable scripts to Rust or choose `--engine quickjs` or `--engine v8`. Check again after fixing the first chain.
+
+Successful `context`, `check`, `emit`, `build` and `test` commands share three JSON fields after behavior selection.
+
+- `behavior` is `static`, `rust`, `script` or `mixed`.
+- `requiresVm` records whether the application entry needs a script engine. Static and pure Rust applications return `false`.
+- `vmSources` lists the component sources with script adapters for mixed roots or the dependency path for legacy script roots. Entries without a VM return an empty array. Use runtime instrumentation to count engine creation and teardown.

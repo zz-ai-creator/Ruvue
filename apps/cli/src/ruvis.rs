@@ -310,8 +310,35 @@ pub fn execute(o: &Options) -> Result<Value> {
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
     if rust {
         result["behavior"] = json!(if mixed { "mixed" } else { "rust" });
-        result["requiresVm"] = json!(mixed);
         result["catalog"] = json!(program.behavior.as_ref().unwrap().catalog());
+    }
+    result["requiresVm"] = json!(engine != "native");
+    result["vmSources"] = if let Some(root) = &program.behavior {
+        json!(
+            root.declarations()
+                .filter(|m| m.adapter.is_some())
+                .map(|m| if m.path.as_os_str().is_empty() {
+                    &o.entry
+                } else {
+                    &m.path
+                })
+                .collect::<Vec<_>>()
+        )
+    } else if program.script.is_some() {
+        if program.script_chain.is_empty() {
+            json!([o.entry])
+        } else {
+            json!(program.script_chain)
+        }
+    } else {
+        json!([])
+    };
+    if !rust {
+        result["behavior"] = json!(if program.script.is_some() {
+            "script"
+        } else {
+            "static"
+        });
     }
     for warning in &program.layout_warnings {
         let mut d = json!(warning);
@@ -350,34 +377,6 @@ pub fn execute(o: &Options) -> Result<Value> {
     };
     match cmd {
         "context" => {
-            result["requiresVm"] = json!(engine != "native");
-            result["vmSources"] = if let Some(root) = &program.behavior {
-                json!(
-                    root.declarations()
-                        .filter(|m| m.adapter.is_some())
-                        .map(|m| if m.path.as_os_str().is_empty() {
-                            &o.entry
-                        } else {
-                            &m.path
-                        })
-                        .collect::<Vec<_>>()
-                )
-            } else if program.script.is_some() {
-                if program.script_chain.is_empty() {
-                    json!([o.entry])
-                } else {
-                    json!(program.script_chain)
-                }
-            } else {
-                json!([])
-            };
-            if !rust {
-                result["behavior"] = json!(if program.script.is_some() {
-                    "script"
-                } else {
-                    "static"
-                });
-            }
             result["files"] = json!(program.sources);
             result["components"] = json!(program.contracts);
             result["capabilities"] = capabilities();
