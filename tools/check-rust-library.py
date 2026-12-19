@@ -324,6 +324,32 @@ scenario="test.json"
               .replace('defineEmits(["sent"])', 'defineEmits<{sent:[]}>()'))
         failure = run(app, "check", "--engine", "quickjs", ok=False)
         assert "text requires 1 arguments" in str(failure["diagnostics"]), failure["diagnostics"]
+        for suite in ("lazy", "subscriptions"):
+            folder = mixed / suite
+            for file in folder.glob("*.rv"):
+                write(app / "src" / file.name, file.read_text())
+            scenario = (folder / "test.json").read_text()
+            write(app / "test.json", scenario)
+            panel = app / "src/Panel.rv"
+            original = panel.read_text()
+            for engine in ("quickjs", "v8"):
+                write(panel, original)
+                result = run(app, "test", "--engine", engine)
+                assert result["requiresVm"] and len(result["steps"]) == 20
+                if suite == "subscriptions":
+                    calls, _, packets = measure(result, scenario, engine)
+                    # A source change on a hidden/inactive branch needs only
+                    # the source action. Active readers refresh and read once.
+                    assert calls == [1, 1, 2, 0, 1, 0, 3, 0, 2, 0, 1, 0, 3, 0, 1, 1, 1, 1, 2, 0], calls
+                    assert packets == calls, packets
+                else:
+                    write(panel, original.replace(
+                        'const guarded = computed<string>((previous = "") => [previous, n.value].join("/"))',
+                        'const guarded = computed<string>(() => { throw Error("bad branch") })'))
+                    failure = run(app, "test", "--engine", engine, ok=False)
+                    first = failure["diagnostics"][0]
+                    assert first["step"] == 4 and "bad branch" in first["message"], first
+                print(suite, engine, len(result["steps"]), flush=True)
         raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>

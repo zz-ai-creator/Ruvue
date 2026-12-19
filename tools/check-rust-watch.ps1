@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -9,7 +9,29 @@ $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
 $extra = ''
-if ($ModelBinding) {
+if ($Projection) {
+    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
+    $extra = ' --engine ' + $Mixed
+    $source = Join-Path $folder 'App.rv'
+    $outer = '<template><window width="380px" height="320px"><Panel/></window></template><script lang="rust">use crate::views::Panel; #[derive(Default)] struct State { n:i32 }</script>'
+    $panel = @'
+<template><div><button @click="step">Step {{ n }}</button><button>History {{ history }}</button></div></template>
+<script setup lang="ts">
+const n = ref(0)
+const history = computed<string>((previous = "") => [previous, n.value].join("/"))
+function step() { n.value++ }
+</script>
+'@
+    $edit = Join-Path $folder 'Panel.rv'
+    if ($ScriptParent) {
+        [IO.File]::WriteAllText($edit, '<template><text>Native</text></template><script lang="rust">#[derive(Default)] struct State { n:i32 }</script>')
+        $edit = $source
+        $panel = $panel.Replace('<template><div>', '<template><window width="380px" height="320px"><div><Panel/>').Replace('</div></template>', '</div></window></template>').Replace('const n =', "import Panel from './Panel.rv'`nconst n =")
+    } else {
+        [IO.File]::WriteAllText($source, $outer)
+    }
+    [IO.File]::WriteAllText($edit, $panel)
+} elseif ($ModelBinding) {
     if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
     $extra = ' --engine ' + $Mixed
     $source = Join-Path $folder 'App.rv'
@@ -196,7 +218,20 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($ModelBinding) {
+    if ($Projection) {
+        $null = Wait-WatchControl 'History /0'
+        $before = $process.MainWindowHandle
+        [IO.File]::WriteAllText($edit, $panel.Replace('History {{ history }}', 'Hidden'))
+        Wait-WatchMessage 'applied view revision 1'
+        $null = Wait-WatchControl 'Hidden'
+        Invoke-WatchAction (Wait-WatchControl 'Step 0')
+        Invoke-WatchAction (Wait-WatchControl 'Step 1')
+        $null = Wait-WatchControl 'Step 2'
+        [IO.File]::WriteAllText($edit, $panel)
+        Wait-WatchMessage 'applied view revision 2'
+        $final = 'History /0/2'
+        $null = Wait-WatchControl $final
+    } elseif ($ModelBinding) {
         $null = Wait-WatchControl 'Seed bound B'
         $before = $process.MainWindowHandle
         $local = $init.Replace(' :model-value="fixed"', '')

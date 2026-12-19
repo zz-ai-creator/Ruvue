@@ -2,8 +2,8 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-// v24 includes per-site payload types for script events bound to Rust.
-const VERSION: u32 = 24;
+// v25 adds the eager projection mask and deferred scalar reads.
+const VERSION: u32 = 25;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;
@@ -124,6 +124,17 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
         )
         .replace("/* @props */", &props)
         .replace("/* @fields */", &fields)
+        .replace(
+            "/* @computed */",
+            &json!(
+                m.reads
+                    .keys()
+                    .enumerate()
+                    .filter_map(|(i, name)| m.getters.contains(name).then_some(i))
+                    .collect::<Vec<_>>()
+            )
+            .to_string(),
+        )
         .replace("/* @actions */", &actions)
         .replace("/* @types */", &json!(types).to_string())
         .replace("/* @setup */", setup);

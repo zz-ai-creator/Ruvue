@@ -2,6 +2,61 @@
 use super::*;
 use crate::ScriptEngine;
 
+// Guarded slots and short-circuit arms must not advance computed(previous)
+// until the evaluator actually requests them. Keep unconditional UI reads in
+// the ordinary single-packet action path.
+#[derive(Default)]
+pub(super) struct Projections(std::cell::OnceCell<BTreeMap<usize, BTreeSet<usize>>>);
+impl Projections {
+    pub(super) fn bind(
+        &self,
+        component: &mut dyn Component,
+        plan: &Plan,
+        site: usize,
+    ) -> Result<bool> {
+        if component.script_id().is_none() {
+            return Ok(false);
+        }
+        let sites = self.0.get_or_init(|| eager_fields(plan));
+        let fields = sites.get(&site);
+        let eager = match fields {
+            Some(fields) => {
+                serde_json::to_string(fields).map_err(|_| error("Invalid script projection"))?
+            }
+            None => "[]".into(),
+        };
+        component.bind_projection(eager)
+    }
+}
+fn eager_fields(plan: &Plan) -> BTreeMap<usize, BTreeSet<usize>> {
+    fn collect(expr: &Expr, fields: &mut BTreeSet<usize>) {
+        use crate::view::Op;
+        match expr {
+            Expr::Read(i) => {
+                fields.insert(*i);
+            }
+            Expr::Text(parts) => parts.iter().for_each(|part| collect(part, fields)),
+            Expr::Not(x)
+            | Expr::Length(x)
+            | Expr::HasClass(x, _)
+            | Expr::Choose(x, _, _)
+            | Expr::Binary(Op::And | Op::Or, x, _) => collect(x, fields),
+            Expr::Binary(_, a, b) | Expr::Index(a, b, ..) => {
+                collect(a, fields);
+                collect(b, fields);
+            }
+            Expr::Local(..) | Expr::Const(_) => {}
+        }
+    }
+    let mut sites = BTreeMap::new();
+    for slot in &plan.slots {
+        if slot.guard.is_none() && slot.mount.is_none() && slot.each.is_none() {
+            collect(&slot.expr, sites.entry(slot.site).or_default());
+        }
+    }
+    sites
+}
+
 type Timer = (u64, u64, bool);
 #[derive(serde::Deserialize)]
 struct Packet(
@@ -134,7 +189,8 @@ pub struct ScriptRoot {
     pending: Emissions,
     suspended: bool,
     types: &'static [Type],
-    values: Vec<Scalar>,
+    values: Vec<Option<Scalar>>,
+    eager: String,
 }
 
 impl Drop for ScriptRoot {
@@ -168,6 +224,7 @@ impl ScriptRoot {
             suspended: false,
             types,
             values: vec![],
+            eager: String::new(),
         }))
     }
     fn accept(&mut self, value: Value, initial: bool) -> Result<()> {
@@ -188,7 +245,12 @@ impl ScriptRoot {
                     .types
                     .get(index)
                     .ok_or_else(|| error("Invalid script field index"))?;
-                let value = scalar(v, ty)?;
+                // An empty array is reserved for an unprojected scalar.
+                let value = if v.as_array().is_some_and(Vec::is_empty) {
+                    None
+                } else {
+                    Some(scalar(v, ty)?)
+                };
                 Ok((index, value))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -318,6 +380,19 @@ impl Component for ScriptRoot {
         }
         Ok(())
     }
+    fn bind_projection(&mut self, eager: String) -> Result<bool> {
+        if self.eager == eager {
+            return Ok(false);
+        }
+        if let Some(session) = &self.session {
+            session.call(
+                "__rvProjection",
+                &[Value::Number(self.id as f64), Value::String(eager.clone())],
+            )?;
+        }
+        self.eager = eager;
+        Ok(true)
+    }
     fn bind_listeners(&mut self, payloads: &'static BTreeMap<String, Vec<Type>>) -> Result<()> {
         for name in payloads.keys() {
             if !self
@@ -364,6 +439,7 @@ impl Component for ScriptRoot {
             Value::Number(self.module as f64),
             parent.map_or(Value::Null, |id| Value::Number(id as f64)),
             Value::Number(context.len() as f64),
+            Value::String(self.eager.clone()),
         ];
         args.extend(context.iter().cloned().map(Value::String));
         for p in self.props.drain(..) {
@@ -374,7 +450,25 @@ impl Component for ScriptRoot {
         self.accept(initial, true)
     }
     fn read(&self, index: usize) -> Result<Scalar> {
-        self.values.get(index).cloned().ok_or(Error::Closed)
+        if let Some(value) = self.values.get(index).ok_or(Error::Closed)? {
+            return Ok(value.clone());
+        }
+        let session = self.session.as_ref().ok_or(Error::Closed)?;
+        let Value::String(packet) = session.call(
+            "__rvRead",
+            &[Value::Number(self.id as f64), Value::Number(index as f64)],
+        )?
+        else {
+            return Err(error("Missing deferred script field"));
+        };
+        let mut stats = session.stats.get();
+        stats.vm_response_bytes += packet.len();
+        stats.vm_packets += 1;
+        session.stats.set(stats);
+        scalar(
+            serde_json::from_str(&packet).map_err(|_| error("Invalid deferred script value"))?,
+            &self.types[index],
+        )
     }
     fn update(&mut self, props: &[Scalar]) -> Result<()> {
         let mut args = vec![Value::Bool(false)];

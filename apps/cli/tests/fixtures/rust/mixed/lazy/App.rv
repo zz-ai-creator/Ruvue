@@ -1,0 +1,8 @@
+<template>
+  <window width="420px" height="400px"><Panel/></window>
+</template>
+<script lang="rust">
+use crate::views::Panel;
+#[derive(Default)]
+struct State { ready:bool }
+</script>

@@ -73,11 +73,24 @@
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});
     const __rvlast = [];
+    const __rvcomputed = /* @computed */;
+    const __rvdeferred = new Set();
+    const __rvskip = Object.freeze([]);
+    function projection(eager) {
+        const required = new Set(JSON.parse(eager));
+        __rvdeferred.clear();
+        for (const index of __rvcomputed) if (!required.has(index)) __rvdeferred.add(index);
+    }
+    function read(index) {
+        if (!__rvdeferred.has(index)) throw Error("Not a deferred script field");
+        // Add dependencies of fields actually requested by this projection.
+        return __rvprojectFields(__rvid, () => JSON.stringify(__rvfields[index].value), true);
+    }
     const __rvsnapshot = () => __rvprojectFields(__rvid, () => {
         if (__rvfailure) throw __rvfailure;
         const changes = [];
         for (const [index, field] of __rvfields.entries()) {
-            const value = field.value;
+            const value = __rvdeferred.has(index) ? __rvskip : field.value;
             if (index >= __rvlast.length || !Object.is(value, __rvlast[index])) {
                 changes.push([index, value]);
             }
@@ -127,7 +140,7 @@
         }
         return __rvpending ? null : __rvsnapshot();
     };
-    return {resume: __rvresume, snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
+    return {projection, read, resume: __rvresume, snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
         unmount() { for (const fn of __rvcleanup.splice(0)) fn(); }
     };
 }

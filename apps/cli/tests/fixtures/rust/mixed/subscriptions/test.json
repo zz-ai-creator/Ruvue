@@ -1,0 +1,8 @@
+[
+  {"click":"Left"}, {"click":"Right"}, {"click":"Toggle"}, {"assertVisible":"Log /1"},
+  {"click":"Right"}, {"assertVisible":"Log /1"}, {"click":"Left"}, {"assertVisible":"Log /1/2"},
+  {"click":"Swap"}, {"assertVisible":"Log /1/2"}, {"click":"Left"}, {"assertVisible":"Log /1/2"},
+  {"click":"Right"}, {"assertVisible":"Log /1/2/3"}, {"click":"Toggle"},
+  {"click":"Right"}, {"click":"Right"}, {"click":"Left"}, {"click":"Toggle"},
+  {"assertVisible":"Log /1/2/3/5"}
+]

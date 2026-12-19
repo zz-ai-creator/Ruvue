@@ -1,0 +1,9 @@
+[
+  {"assertVisible":"Choice off"}, {"click":"Step"}, {"click":"Step"},
+  {"click":"Toggle"}, {"assertVisible":"Guard /2"}, {"assertVisible":"Choice /2"},
+  {"click":"Step"}, {"assertVisible":"Guard /2/3"}, {"assertVisible":"Choice /2/3"},
+  {"click":"Toggle"}, {"click":"Step"}, {"click":"Step"}, {"click":"Inspect"},
+  {"assertVisible":"Manual /5"}, {"click":"Toggle"},
+  {"assertVisible":"Guard /2/3/5"}, {"assertVisible":"Choice /2/3/5"},
+  {"click":"Step"}, {"click":"Inspect"}, {"assertVisible":"Manual /5/6"}
+]

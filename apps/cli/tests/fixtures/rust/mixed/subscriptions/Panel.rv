@@ -1,0 +1,16 @@
+<template>
+  <div>
+    <button @click="swap">Swap</button>
+    <button @click="toggle">Toggle</button>
+    <text v-if="shown">Log {{ history }}</text>
+  </div>
+</template>
+<script setup lang="ts">
+const channels = inject("channels")
+const first = ref(true)
+const shown = ref(false)
+const selected = computed<number>(() => first.value ? channels.a.value : channels.b.value)
+const history = computed<string>((previous = "") => [previous, selected.value].join("/"))
+function swap() { first.value = !first.value }
+function toggle() { shown.value = !shown.value }
+</script>

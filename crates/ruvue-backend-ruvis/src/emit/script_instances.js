@@ -20,13 +20,13 @@
     }
     // Validation of cached computed values may read obsolete inputs. Subscribe
     // only to the graph left by the final, successful projection.
-    function __rvprojectFields(id, fn) {
+    function __rvprojectFields(id, fn, extend = false) {
         const previous = __reading;
         const roots = new Map();
         __reading = roots;
         let value;
         try { value = fn(); } finally { __reading = previous; }
-        const next = new Set();
+        const next = new Set(extend ? links.get(id) : undefined);
         const seen = new Set(roots.keys());
         for (const cell of seen) {
             const deps = dependencies.get(cell);
@@ -51,7 +51,7 @@
     }
     const create = [/* @factories */];
     const live = new Map();
-    globalThis.__rvMount = (id, module, parent, count, ...props) => {
+    globalThis.__rvMount = (id, module, parent, count, eager, ...props) => {
         let inherited = parent === null ? null : live.get(parent).context;
         let update;
         if (count) {
@@ -78,6 +78,7 @@
         links.set(id, new Set());
         try {
             const instance = create[module](props, context, id, update);
+            instance.projection(eager);
             const initial = instance.snapshot();
             live.set(id, instance);
             return initial;
@@ -93,6 +94,8 @@
         return JSON.stringify(__rvchanged(id));
     };
     globalThis.__rvRelease = id => { live.delete(id); unlink(id); };
+    globalThis.__rvProjection = (id, eager) => live.get(id).projection(eager);
+    globalThis.__rvRead = (id, field) => live.get(id).read(field);
     globalThis.__rvResume = id => live.get(id).resume();
     globalThis.__rvSnapshot = id => live.get(id).snapshot();
     globalThis.__rvDispatch = (id, ...args) => live.get(id).dispatch(...args);

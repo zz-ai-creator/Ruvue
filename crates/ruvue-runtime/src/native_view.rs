@@ -85,6 +85,9 @@ pub trait Component {
     fn script_id(&self) -> Option<u64> {
         None
     }
+    fn bind_projection(&mut self, _eager: String) -> Result<bool> {
+        Ok(false)
+    }
     fn bind_listeners(&mut self, _payloads: &'static BTreeMap<String, Vec<Type>>) -> Result<()> {
         Ok(())
     }
@@ -196,17 +199,20 @@ impl Instance {
         Ok(v)
     }
     fn eval(&mut self, expr: &Expr, args: &[Scalar]) -> Result<Scalar> {
+        let mut failure = None;
         expr.evaluate(&mut |i| {
             if i >= LOCAL {
                 args.get(i - LOCAL)
                     .cloned()
                     .ok_or("Missing row or event operand")
             } else {
-                self.get(i)
-                    .map_err(|_| "Expected a registered Rust field with finite values")
+                self.get(i).map_err(|cause| {
+                    failure = Some(cause);
+                    "Component field read failed"
+                })
             }
         })
-        .map_err(error)
+        .map_err(|message| failure.unwrap_or_else(|| error(message)))
     }
 }
 #[derive(Clone)]
@@ -283,6 +289,7 @@ type Snapshots = BTreeMap<ReferenceKey, Vec<Scalar>>;
 pub struct NativeView {
     cancellation: Option<crate::ScriptCancellation>,
     scripts: Option<Rc<ScriptSession>>,
+    projections: script::Projections,
     event_depth: usize,
     refs: Snapshots,
     staged_refs: Option<Snapshots>,
@@ -355,6 +362,7 @@ impl NativeView {
         let mut view = Self {
             cancellation,
             scripts: None,
+            projections: Default::default(),
             event_depth: 0,
             refs: Snapshots::new(),
             staged_refs: None,
@@ -422,6 +430,9 @@ impl NativeView {
             // A new view can replace listeners without changing the component
             // or any input. Rebind before the fast path, also during rollback.
             if self.last.is_empty() {
+                instance.restore_props |=
+                    self.projections
+                        .bind(instance.component.as_mut(), self.plan, site)?;
                 instance
                     .component
                     .bind_listeners(&self.plan.sites[site].script_payloads)?;
@@ -471,6 +482,7 @@ impl NativeView {
                         .ok_or_else(|| error("Missing script context parent"))
                 })
                 .transpose()?;
+            self.projections.bind(component.as_mut(), self.plan, site)?;
             component.bind_listeners(&self.plan.sites[site].script_payloads)?;
             component.bind_script(
                 &mut self.scripts,
@@ -1095,7 +1107,7 @@ impl Behavior for NativeView {
             active: std::mem::take(&mut self.active),
             version: self.version,
         });
-        self.reset_projection();
+        self.reset_projection()?;
         self.version = self.serial + 1;
         self.settle()
     }
@@ -1109,7 +1121,7 @@ impl Behavior for NativeView {
             self.version = previous.version;
             self.rows = previous.rows;
             self.active = previous.active;
-            self.reset_projection();
+            self.reset_projection()?;
             // Restore public inputs in place. Private state was never cloned.
             self.settle()?;
             self.hooks = previous.hooks;
@@ -1212,8 +1224,9 @@ impl NativeView {
             .collect::<Vec<_>>();
         Self::dispose(retired.into_iter().rev())
     }
-    fn reset_projection(&mut self) {
+    fn reset_projection(&mut self) -> Result<()> {
         self.pending.clear();
+        self.projections = Default::default();
         self.deps = dependencies(self.plan);
         self.has_refs = self.plan.sites.iter().any(|s| s.reference.is_some());
         self.last.clear();
@@ -1221,6 +1234,11 @@ impl NativeView {
         for instance in self.instances.values_mut() {
             instance.cache.clear();
         }
+        // The root has no mount slot to rebind its projection on view edits.
+        if self.scripts.is_some() {
+            self.ensure(0, &Row::default(), &[])?;
+        }
+        Ok(())
     }
     fn stage_references(&mut self) -> Result<()> {
         self.staged_refs = None;

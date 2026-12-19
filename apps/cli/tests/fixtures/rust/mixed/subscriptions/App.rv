@@ -1,0 +1,18 @@
+<template>
+  <window width="420px" height="400px">
+    <div>
+      <button @click="left">Left</button>
+      <button @click="right">Right</button>
+      <Bridge><Panel/></Bridge>
+    </div>
+  </window>
+</template>
+<script setup lang="js">
+import Bridge from "./Bridge.rv"
+import Panel from "./Panel.rv"
+const a = ref(0)
+const b = ref(0)
+provide("channels", { a, b })
+function left() { a.value++ }
+function right() { b.value++ }
+</script>

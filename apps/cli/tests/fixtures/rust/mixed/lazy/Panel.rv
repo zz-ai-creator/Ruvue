@@ -1,0 +1,21 @@
+<template>
+  <div>
+    <button @click="step">Step</button>
+    <button @click="toggle">Toggle</button>
+    <button @click="observe">Inspect</button>
+    <text v-if="shown">Guard {{ guarded }}</text>
+    <text>Choice {{ shown ? choice : "off" }}</text>
+    <text>Manual {{ report }}</text>
+  </div>
+</template>
+<script setup lang="ts">
+const shown = ref(false)
+const n = ref(0)
+const report = ref("pending")
+const guarded = computed<string>((previous = "") => [previous, n.value].join("/"))
+const choice = computed<string>((previous = "") => [previous, n.value].join("/"))
+const internal = computed<string>((previous = "") => [previous, n.value].join("/"))
+function step() { n.value++ }
+function toggle() { shown.value = !shown.value }
+function observe() { report.value = internal.value }
+</script>
