@@ -303,7 +303,8 @@ fn progress(n: &mut UiNode) -> ResultAt<()> {
     }
     Ok(())
 }
-fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
+type OptionRow = (UiNode, String, String, bool);
+fn option_rows(n: &mut UiNode) -> ResultAt<Vec<OptionRow>> {
     let at = n.byte;
     let _ = literal(n, "name")?;
     if n.attributes
@@ -315,7 +316,7 @@ fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
     let mut options = vec![];
 
     let mut values = BTreeSet::new();
-    let mut data = vec![];
+
     for mut option in std::mem::take(&mut n.children) {
         if matches!(&option.content,Some(Content::Literal(s)) if s.trim().is_empty()) {
             continue;
@@ -343,12 +344,21 @@ fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
         {
             return Err((option.byte, "Expected static option disabled state".into()));
         }
-        data.push(json!([value, label, disabled]));
-        options.push((option, value, label));
+
+        options.push((option, value, label, disabled));
     }
     if options.is_empty() {
         return Err((at, "Expected at least one option".into()));
     }
+    Ok(options)
+}
+fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
+    let at = n.byte;
+    let options = option_rows(n)?;
+    let data = options
+        .iter()
+        .map(|(_, v, l, d)| json!([v, l, d]))
+        .collect::<Vec<_>>();
     let m = model(n, setup, ValueType::String)?;
     let open = format!("__rvOpen{at}");
     let pending = format!("__rvPending{at}");
@@ -431,36 +441,16 @@ function {step}(delta,edge) {{
         ";const {shown}=__rv.computed({shown:?},()=>{list}.find(o=>o[0]==={m}.value)?.[1]??'');"
     )
     .unwrap();
-    n.attributes.push(attr(":aria-valuetext", &shown, at));
-    let mut text = element("text", at);
-    text.source_tag = "$select-value".into();
-    text.attributes.push(attr(":text", &shown, at));
-    n.children.push(text);
-    let mut popup = element("dialog", at);
-    popup.attributes = vec![
-        attr("v-model", &open, at),
-        attr("popover", "auto", at),
-        attr("width", "100%", at),
-        attr("height", format!("{}px", options.len() * 28), at),
-        attr("class", "rvOptionListDefault", at),
-    ];
+    let mut popup = choice_popup(n, &open, &shown, options.len());
     handler(
         &mut popup,
         setup,
         "close",
         &format!("{commit}({pending}.value);"),
     )?;
-    for (mut option, value, label) in options {
+    for (mut option, value, label, _) in options {
         let pos = option.byte;
-        role(&mut option, "option")?;
-        class(&mut option, "rvOptionDefault");
-        if !option
-            .attributes
-            .iter()
-            .any(|a| matches!(a.name.as_str(), "aria-label" | "accessible-label"))
-        {
-            option.attributes.push(attr("aria-label", label, pos));
-        }
+        prepare_option(&mut option, label)?;
         let value = json!(value);
         option
             .attributes
@@ -506,11 +496,10 @@ fn walk(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups, used: &mut bool)
     Ok(())
 }
 pub(super) fn native_styles(c: &mut Component) {
-    if c.root
-        .descendants()
-        .iter()
-        .any(|n| matches!(n.attribute("type"), Some("checkbox" | "radio")))
-        || c.rust.as_ref().is_some_and(|m| !m.modules.is_empty())
+    if c.root.descendants().iter().any(|n| {
+        matches!(n.tag.as_str(), "progress" | "select")
+            || matches!(n.attribute("type"), Some("checkbox" | "radio"))
+    }) || c.rust.as_ref().is_some_and(|m| !m.modules.is_empty())
     {
         let defaults = ruvue_compiler::parse_stylesheet(include_str!("choices.css"), 0).unwrap();
         c.styles.splice(
@@ -541,6 +530,96 @@ pub(super) fn normalize(c: &mut Component) -> ResultAt<()> {
     Ok(())
 }
 
+fn choice_popup(n: &mut UiNode, open: &str, shown: &str, count: usize) -> UiNode {
+    let at = n.byte;
+    n.attributes.push(attr(":aria-valuetext", shown, at));
+    let mut text = element("text", at);
+    text.source_tag = "$select-value".into();
+    text.attributes.push(attr(":text", shown, at));
+    n.children.push(text);
+    let mut popup = element("dialog", at);
+    popup.attributes = vec![
+        attr("v-model", open, at),
+        attr("popover", "auto", at),
+        attr("width", "100%", at),
+        attr("height", format!("{}px", count * 28), at),
+        attr("class", "rvOptionListDefault", at),
+    ];
+    popup
+}
+fn prepare_option(option: &mut UiNode, label: String) -> ResultAt<()> {
+    let pos = option.byte;
+    role(option, "option")?;
+    class(option, "rvOptionDefault");
+    if !option
+        .attributes
+        .iter()
+        .any(|a| matches!(a.name.as_str(), "aria-label" | "accessible-label"))
+    {
+        option.attributes.push(attr("accessible-label", label, pos));
+    }
+    Ok(())
+}
+pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
+    fn visit(
+        n: &mut UiNode,
+        setup: &mut Setup,
+        m: &mut ruvue_compiler::rust::Module,
+    ) -> ResultAt<()> {
+        let mut out = Vec::new();
+        for mut child in std::mem::take(&mut n.children) {
+            let at = child.byte;
+            match child.tag.as_str() {
+                "progress" => progress(&mut child)?,
+                "option" => return Err((at, "Place option inside select".into())),
+                "select" => {
+                    let rows = option_rows(&mut child)?;
+                    let field = model(&mut child, setup, ValueType::String)?;
+                    let change = take(&mut child, "change").map(|a| a.value);
+                    let data = rows
+                        .iter()
+                        .map(|(_, v, l, d)| (v.clone(), l.clone(), *d))
+                        .collect();
+                    let b = m
+                        .select_bindings(setup, &field, data, change, at)
+                        .map_err(|e| (e.offset, e.message))?;
+                    role(&mut child, "combobox")?;
+                    class(&mut child, "rvSelectDefault");
+                    for (key, id) in b.events {
+                        if child.attributes.iter().any(|a| a.name == key) {
+                            return Err((at, format!("Reserved select event {key}")));
+                        }
+                        child.attributes.push(attr(&format!("@{key}"), id, at));
+                    }
+                    child.attributes.push(attr(":aria-expanded", &b.open, at));
+                    let mut popup = choice_popup(&mut child, &b.open, &b.shown, rows.len());
+                    popup.attributes.push(attr("@close", b.close, at));
+                    for ((mut option, _, label, _), (selected, click)) in
+                        rows.into_iter().zip(b.options)
+                    {
+                        prepare_option(&mut option, label)?;
+                        option
+                            .attributes
+                            .push(attr(":aria-selected", selected, option.byte));
+                        option.attributes.push(attr("@click", click, option.byte));
+                        popup.children.push(option);
+                    }
+                    out.push(child);
+                    out.push(popup);
+                    continue;
+                }
+                _ => visit(&mut child, setup, m)?,
+            }
+            out.push(child)
+        }
+        n.children = out;
+        Ok(())
+    }
+    if let Some(m) = &mut c.rust {
+        visit(&mut c.root, &mut c.setup, m)?;
+    }
+    Ok(())
+}
 #[cfg(test)]
 mod tests {
     use super::*;

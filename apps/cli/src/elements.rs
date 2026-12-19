@@ -1,11 +1,7 @@
 //! Template vocabulary shared by list, inspect, capabilities and context.
 use serde_json::{Value, json};
 
-pub(crate) const TAGS: &[&str] = &[
-    "window", "switch", "div", "button", "text", "input", "textarea", "label", "dialog", "svg",
-    "surface", "img", "span", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "a", "form",
-    "select", "option", "progress", "canvas", "drawing",
-];
+pub(crate) use ruvue_compiler::TAGS;
 
 pub(crate) fn contracts() -> Value {
     Value::Object(

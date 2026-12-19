@@ -1301,3 +1301,11 @@ impl Module {
             .join(";")
     }
 }
+
+pub struct SelectBindings {
+    pub open: String,
+    pub shown: String,
+    pub events: Vec<(&'static str, String)>,
+    pub options: Vec<(String, String)>,
+    pub close: String,
+}

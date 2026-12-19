@@ -124,7 +124,28 @@ impl Op {
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Selection {
+    Label(Vec<(String, String, bool)>),
+    Open,
+    Selected(String),
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub enum SelectAction {
+    Toggle,
+    Close,
+    Previous,
+    Next,
+    First,
+    Last,
+    Pick(usize),
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Expr {
+    Select {
+        field: usize,
+        slot: usize,
+        read: Selection,
+    },
     Read(usize),
     Local(usize, Type),
     Length(Box<Expr>),
@@ -149,6 +170,7 @@ impl Expr {
     /// Row locals are supplied separately by the keyed iteration.
     pub fn visit_reads(&self, visit: &mut impl FnMut(usize)) {
         match self {
+            Self::Select { field, .. } => visit(*field),
             Self::Read(i) => visit(*i),
             Self::Const(_) | Self::Local(..) => {}
             Self::Length(x) | Self::Not(x) | Self::HasClass(x, _) => x.visit_reads(visit),
@@ -168,6 +190,16 @@ impl Expr {
     pub fn ty(&self, fields: &[Type]) -> Result<Type> {
         use Type::*;
         match self {
+            Self::Select { field, read, .. } => {
+                if fields.get(*field) != Some(&Type::String) {
+                    return Err("Expected select string");
+                }
+                Ok(if matches!(read, Selection::Label(_)) {
+                    Type::String
+                } else {
+                    Type::Bool
+                })
+            }
             Self::Local(_, ty) => Ok(*ty),
             Self::Length(source) if matches!(source.ty(fields)?, Rows | String) => Ok(Int),
             Self::Index(source, key, _, ty)
@@ -206,6 +238,31 @@ impl Expr {
         use Op::*;
         use Scalar::*;
         match self {
+            Self::Select {
+                field,
+                slot,
+                read: projection,
+            } => {
+                let pending = || SELECT.checked_add(*slot).ok_or("Invalid select slot");
+                match projection {
+                    Selection::Label(options) => {
+                        let String(current) = read(*field)? else {
+                            return Err("Expected select string");
+                        };
+                        Ok(String(
+                            options
+                                .iter()
+                                .find(|(v, _, _)| *v == current)
+                                .map(|(_, label, _)| label.clone())
+                                .unwrap_or_default(),
+                        ))
+                    }
+                    Selection::Open => Ok(Bool(matches!(read(pending()?)?, String(_)))),
+                    Selection::Selected(value) => {
+                        Ok(Bool(matches!(read(pending()?)?,String(s) if s==*value)))
+                    }
+                }
+            }
             Self::Read(i) => read(*i),
             Self::Local(i, _) => read(LOCAL + *i),
             Self::Length(source) => match source.evaluate(read)? {
@@ -334,10 +391,13 @@ mod tests {
 /// Local operands follow the component field address space.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum Target {
+    Select(usize, SelectAction),
     Field(usize),
     Column { list: usize, column: usize },
 }
 pub const LOCAL: usize = 1 << 24;
+/// Disjoint operand namespace for transient picker state.
+pub const SELECT: usize = 1 << 25;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ScriptFactory {
@@ -507,6 +567,32 @@ impl Plan {
             }
         }
         for event in self.events.values() {
+            if let Some(Target::Select(id, action)) = event.assign {
+                let Some(Slot {
+                    site,
+                    expr:
+                        Expr::Select {
+                            slot,
+                            read: Selection::Label(options),
+                            ..
+                        },
+                    ..
+                }) = self.slots.get(id)
+                else {
+                    return Err("Invalid selection table");
+                };
+                if *slot != id
+                    || *site != event.site
+                    || matches!(action,SelectAction::Pick(i) if i>=options.len())
+                    || event.list.is_some()
+                    || !event.args.is_empty()
+                    || event.next.as_ref().is_some_and(|key| {
+                        self.events.get(key).is_none_or(|e| e.site != event.site)
+                    })
+                {
+                    return Err("Invalid selection event");
+                }
+            }
             for arg in &event.args {
                 arg.ty(field(event.site)?)?;
             }
@@ -517,6 +603,35 @@ impl Plan {
                 .filter_map(|s| s.each.as_ref().map(|e| &e.columns)),
         ) {
             for (i, slot) in group.iter().enumerate() {
+                if let Expr::Select {
+                    field,
+                    slot: id,
+                    read,
+                } = &slot.expr
+                {
+                    let Some(Slot {
+                        site,
+                        expr:
+                            Expr::Select {
+                                slot: base,
+                                field: source,
+                                read: Selection::Label(options),
+                            },
+                        ..
+                    }) = self.slots.get(*id)
+                    else {
+                        return Err("Invalid selection source");
+                    };
+                    if *site != slot.site
+                        || source != field
+                        || id != base
+                        || *id > i
+                        || options.is_empty()
+                        || matches!(read,Selection::Label(_) if *id!=i)
+                    {
+                        return Err("Invalid selection projection");
+                    }
+                }
                 if slot
                     .guard
                     .is_some_and(|g| g >= i || group[g].ty != Type::Bool)

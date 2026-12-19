@@ -285,6 +285,7 @@ fn read_source(
             .map(|p| p.ty.clone())
     })
     .map_err(diagnostic)?;
+    choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     // A single text run becomes an anonymous text leaf. Preserve the
     // original interpolation and source location through component expansion.
     fn text_runs(n: &mut UiNode) -> Result<(), (usize, &'static str)> {

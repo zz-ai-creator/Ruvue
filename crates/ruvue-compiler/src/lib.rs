@@ -1,5 +1,12 @@
 //! Backend-independent component frontend. Offsets are UTF-8 bytes in the source file.
 pub const SETUP_RUNTIME: &str = concat!(include_str!("setup.js"), "\n", include_str!("bridge.js"));
+/// Public element vocabulary for native templates and tooling.
+pub const TAGS: &[&str] = &[
+    "window", "switch", "div", "button", "text", "input", "textarea", "label", "dialog", "svg",
+    "surface", "img", "span", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "a", "form",
+    "select", "option", "progress", "canvas", "drawing",
+];
+
 mod flow;
 pub use flow::Flow;
 mod css;

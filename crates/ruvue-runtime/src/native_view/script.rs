@@ -32,7 +32,7 @@ fn eager_fields(plan: &Plan) -> BTreeMap<usize, BTreeSet<usize>> {
     fn collect(expr: &Expr, fields: &mut BTreeSet<usize>) {
         use crate::view::Op;
         match expr {
-            Expr::Read(i) => {
+            Expr::Read(i) | Expr::Select { field: i, .. } => {
                 fields.insert(*i);
             }
             Expr::Text(parts) => parts.iter().for_each(|part| collect(part, fields)),

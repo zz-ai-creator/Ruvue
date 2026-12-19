@@ -225,6 +225,7 @@ fn output(v: Scalar) -> Result<Value> {
 }
 type Key = (String, String);
 struct Instance {
+    pending_choice: Option<(usize, String)>,
     committed_inputs: Option<Vec<Scalar>>,
     born: u64,
     profile: Profiler,
@@ -253,7 +254,15 @@ impl Instance {
     fn eval(&mut self, expr: &Expr, args: &[Scalar]) -> Result<Scalar> {
         let mut failure = None;
         expr.evaluate(&mut |i| {
-            if i >= LOCAL {
+            if i >= crate::view::SELECT {
+                Ok(self
+                    .pending_choice
+                    .as_ref()
+                    .filter(|(id, _)| *id == i - crate::view::SELECT)
+                    .map_or(Scalar::Absent(Type::String), |(_, v)| {
+                        Scalar::String(v.clone())
+                    }))
+            } else if i >= LOCAL {
                 args.get(i - LOCAL)
                     .cloned()
                     .ok_or("Missing row or event operand")
@@ -311,6 +320,7 @@ struct Table {
 }
 type Rows = BTreeMap<usize, Table>;
 struct PreviousView {
+    choices: BTreeMap<Key, (usize, String)>,
     hooks: BTreeSet<Key>,
     detached: BTreeMap<Key, Instance>,
     plan: Rc<Plan>,
@@ -667,6 +677,7 @@ impl NativeView {
             self.instances.insert(
                 key,
                 Instance {
+                    pending_choice: None,
                     committed_inputs: None,
                     born: self.serial,
                     profile: self.profile.clone(),
@@ -709,6 +720,7 @@ impl NativeView {
             let plan = self.plan.clone();
             let binding = &plan.sites[site];
             match target {
+                Target::Select(..) => return Err(error("Expected select action")),
                 Target::Field(index) => {
                     if let Some(listener) = binding.model_events.iter().find_map(|(name, id)| {
                         (*id == index)
@@ -865,7 +877,84 @@ impl NativeView {
             .iter()
             .map(|x| instance.eval(x, &locals))
             .collect::<Result<Vec<_>>>()?;
-        if let Some(index) = event.assign {
+        if let Some(Target::Select(slot, action)) = event.assign {
+            let Some(Slot {
+                site,
+                expr:
+                    Expr::Select {
+                        field,
+                        read: crate::view::Selection::Label(options),
+                        ..
+                    },
+                ..
+            }) = plan.slots.get(slot)
+            else {
+                return Err(error("Invalid selection table"));
+            };
+            if *site != event.site {
+                return Err(error("Invalid selection owner"));
+            }
+            let Scalar::String(current) = instance.get(*field)? else {
+                return Err(error("Expected selection string"));
+            };
+            let pending = instance
+                .pending_choice
+                .as_ref()
+                .filter(|(id, _)| *id == slot)
+                .map(|(_, v)| v.clone());
+            use crate::view::SelectAction::*;
+            let value = match action {
+                Toggle if pending.is_none() => {
+                    instance.pending_choice = Some((slot, current));
+                    return self.invalidate(*site, row, None);
+                }
+                Toggle | Close => {
+                    let Some(value) = pending else { return Ok(()) };
+                    value
+                }
+                Pick(i) => {
+                    let Some((value, _, false)) = options.get(i) else {
+                        return Ok(());
+                    };
+                    value.clone()
+                }
+                Previous | Next | First | Last => {
+                    let values = options
+                        .iter()
+                        .filter(|o| !o.2)
+                        .map(|o| &o.0)
+                        .collect::<Vec<_>>();
+                    if values.is_empty() {
+                        return Ok(());
+                    }
+                    let pos = values
+                        .iter()
+                        .position(|v| *v == pending.as_ref().unwrap_or(&current));
+                    let last = values.len() - 1;
+                    let i = match action {
+                        First => 0,
+                        Last => last,
+                        Next => pos.map_or(0, |x| (x + 1).min(last)),
+                        _ => pos.unwrap_or(0).saturating_sub(1),
+                    };
+                    let value = values[i].clone();
+                    if pending.is_some() {
+                        instance.pending_choice = Some((slot, value));
+                        return self.invalidate(*site, row, None);
+                    }
+                    value
+                }
+            };
+            instance.pending_choice = None;
+            self.invalidate(*site, row, None)?;
+            if current != value {
+                let value = Scalar::String(value);
+                self.assign(*site, row, Target::Field(*field), value.clone())?;
+                if let Some(next) = &event.next {
+                    self.invoke_with(next, row, &[value])?;
+                }
+            }
+        } else if let Some(index) = event.assign {
             self.assign(event.site, row, index, args[0].clone())?;
             if let Some(next) = &event.next {
                 self.invoke_with(next, row, &args)?;
@@ -1198,6 +1287,11 @@ impl Behavior for NativeView {
     fn unmount(&mut self) {
         if let Some(previous) = self.previous.take() {
             self.instances.extend(previous.detached);
+            for (key, choice) in previous.choices {
+                if let Some(i) = self.instances.get_mut(&key) {
+                    i.pending_choice = Some(choice);
+                }
+            }
         }
         self.active.clear();
         if let Err(err) = self.retire() {
@@ -1275,7 +1369,13 @@ impl Behavior for NativeView {
                 }
             }
         }
+        let choices = self
+            .instances
+            .iter_mut()
+            .filter_map(|(k, i)| i.pending_choice.take().map(|p| (k.clone(), p)))
+            .collect();
         self.previous = Some(PreviousView {
+            choices,
             hooks: std::mem::take(&mut self.hooks),
             detached,
             plan: std::mem::replace(&mut self.plan, Rc::new(plan.clone())),

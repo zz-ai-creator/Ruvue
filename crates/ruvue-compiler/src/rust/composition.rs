@@ -321,6 +321,7 @@ impl Module {
             // Group by the model owner, not by the individual option's loop.
             let site = self.scope.site;
             let group = match i {
+                Target::Select(..) => unreachable!(),
                 Target::Field(field) => format!("{}:{site}:f{field}", self.plan.sites[site].depth),
                 Target::Column { list, column } => {
                     let depth = self
@@ -966,4 +967,82 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
         root.modules.push(m);
     }
     Ok(())
+}
+
+impl Module {
+    pub fn select_bindings(
+        &mut self,
+        setup: &mut Setup,
+        model: &str,
+        data: Vec<(String, String, bool)>,
+        change: Option<String>,
+        at: usize,
+    ) -> Result<SelectBindings> {
+        use ruvue_view::{SelectAction::*, Selection};
+        let base = model
+            .strip_prefix("rvView")
+            .and_then(|s| s.parse::<usize>().ok())
+            .and_then(|i| self.plan.slots.get(i))
+            .cloned()
+            .ok_or_else(|| Error::new(at, "Expected a Rust select model"))?;
+        let Some(Target::Field(field)) = base.write else {
+            return Err(Error::new(at, "Expected writable select field"));
+        };
+        let slot = self.plan.slots.len();
+        let mut bind = |read, ty| {
+            self.push(
+                setup,
+                Slot {
+                    expr: Expr::Select { field, slot, read },
+                    ty,
+                    write: None,
+                    ..base.clone()
+                },
+                value_type(ty),
+            )
+        };
+        let shown = bind(Selection::Label(data.clone()), Type::String);
+        let open = bind(Selection::Open, Type::Bool);
+        let selected = data
+            .into_iter()
+            .map(|(v, _, _)| bind(Selection::Selected(v), Type::Bool))
+            .collect::<Vec<_>>();
+        setup.interface.properties.get_mut(&open).unwrap().access = Access::Private;
+        let mut action = |a| {
+            let key = self.register(
+                setup,
+                String::new(),
+                vec![],
+                Some(Target::Select(slot, a)),
+                change.clone(),
+            );
+            self.plan.events.get_mut(&key).unwrap().site = base.site;
+            key
+        };
+        let events = [
+            ("click", Toggle),
+            ("keydown.down.prevent", Next),
+            ("keydown.right.prevent", Next),
+            ("keydown.up.prevent", Previous),
+            ("keydown.left.prevent", Previous),
+            ("keydown.home.prevent", First),
+            ("keydown.end.prevent", Last),
+            ("keydown.tab", Close),
+        ]
+        .into_iter()
+        .map(|(k, a)| (k, action(a)))
+        .collect();
+        let options = selected
+            .into_iter()
+            .enumerate()
+            .map(|(i, s)| (s, action(Pick(i))))
+            .collect();
+        Ok(SelectBindings {
+            open,
+            shown,
+            events,
+            options,
+            close: action(Close),
+        })
+    }
 }

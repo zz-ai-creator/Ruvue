@@ -1158,7 +1158,7 @@ impl Pass<'_> {
                 }
                 Role::Model if self.rust.is_some() => {
                     let ty = match n.tag.as_str() {
-                        "input" | "textarea" => ruvue_view::Type::String,
+                        "input" | "textarea" | "select" => ruvue_view::Type::String,
                         "dialog" => ruvue_view::Type::Bool,
                         _ => return Err(Error::new(a.byte, "Unsupported Rust model target")),
                     };
@@ -1166,6 +1166,15 @@ impl Pass<'_> {
                 }
                 Role::Event => {
                     if let Some(m) = self.rust.as_deref_mut() {
+                        if n.tag == "select" && a.name == "change" {
+                            a.value = m.handler(
+                                self.setup,
+                                &a.value,
+                                &[ruvue_view::Type::String],
+                                a.byte,
+                            )?;
+                            continue;
+                        }
                         if matches!(a.name.as_str(), "click" | "input")
                             && m.plan
                                 .events
@@ -1329,6 +1338,7 @@ impl Pass<'_> {
                         continue;
                     }
                     let ty = match a.name.as_str() {
+                        "value" | "max" if n.tag == "progress" => Some(ValueType::Float),
                         "src" if self.rust.is_some() => Some(ValueType::String),
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
