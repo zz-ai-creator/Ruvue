@@ -136,7 +136,7 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
     } else if let Some(color) = background(v) {
         Visual::Panel(color, radius)
     } else if gradient.is_some()
-        || !fx["overlay"].is_null()
+        || effects.overlay.is_some()
         || border.is_some()
         || !shadows.is_empty()
         || !v["inset_outline"].is_null()
