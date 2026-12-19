@@ -1,5 +1,14 @@
 # Ruvue UI-first workflow
 
+## Architecture and review
+
+1. Build the smallest usable UI first, including its interactions. For updates and fixes aim for zero Rust compilation, linking or host restarts after launch.
+2. Keep `.rv` scripts focused on reactivity. If a rule applies independently of the screen, put it in a testable business module. Keep presentation helpers local.
+
+Review both rules for each change. Explain any necessary native rebuild and report actual verification. A fingerprint alone cannot prove zero compiler invocations.
+
+## Editing
+
 - Read the entry in Cargo.toml and its state, actions and bindings. Preserve the script language and engine.
 - Before editing, run `ruvue check --ui --json`. Save `hostFingerprint`. Use `ruvue inspect TAG --json` for native capabilities.
 - Keep .rv scripts focused on UI state, derived display values and event handlers. Put pricing, validation rules, storage and I/O in independently testable modules. Use ordinary Rust dependencies for shared business logic. Keep getters pure.

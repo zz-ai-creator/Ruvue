@@ -2,6 +2,13 @@
 
 [English](reload.md) · [文档](../README.zh-CN.md)
 
+## 长期架构原则
+
+1. **优先实现可交互的界面。** 新功能先用现有状态和动作完成最小可用界面。更新和修复先检查模板、绑定与 CSS，尽量让首帧之后的迭代保持零 Rust 编译、零链接、零宿主重启。确实缺少原生能力时，补齐接口并验证构建。
+2. **`.rv` 脚本尽量只负责响应式逻辑。** 保留状态、展示计算和事件入口。判断一条规则离开界面后是否仍然成立。例如金额如何展示属于视图，订单能否免运费属于业务模块。把持久化、网络访问和权限判断交给可独立测试的服务。
+
+开发和评审都应说明实际验证的交互及必要的重编译原因。仅凭指纹相同无法证明编译次数。
+
 ```sh
 ruvue run examples/rust-counter/Tags.rv --watch
 ruvue preview examples/languages/TypeScript.rv --engine quickjs --watch

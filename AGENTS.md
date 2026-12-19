@@ -1,5 +1,14 @@
 # Ruvue guide for coding agents
 
+## Standing architecture and review rules
+
+1. **Build the UI first.** Start a feature with its smallest usable screen and interaction, using the existing state and action contracts. For UI updates and fixes, prefer template and CSS edits in a running watch session. Aim for zero Rust compilation, linking and host restarts after startup. If a change needs a new native contract, explain why and validate the necessary rebuild.
+2. **Keep `.rv` scripts focused on reactivity.** Bind state, derive presentation and delegate events. Put business decisions, authorization, persistence and network operations behind independently testable Rust APIs. A useful review question is whether a rule would still apply without a screen. If so, move it out of the view. Small presentation helpers can stay local.
+
+Review both boundaries for features, fixes, examples and generated projects. Report which checks ran, what was observed in the live UI, and why any rebuild was necessary. Never infer a compiler count from matching fingerprints alone.
+
+## Development workflow
+
 For UI work follow the [UI-first workflow](docs/guide/reload.md). Record `ruvue check --ui --json` before editing, then pass its hostFingerprint to `ruvue check --ui --expect-host HASH --json`. Keep the same watch process. Prefer template and CSS edits. Keep reactive state, display adapters and event handlers in the component, and put business rules in testable Rust modules as in [Shipping](examples/shipping/src/App.rv). Do not change script language to avoid a rebuild. Run full verification when logic or dependencies change.
 
 Build the UI in `.rv` with CSS Lite. Preserve the project’s script language. For `<script lang="rust">` follow [Native Rust views](docs/native-views.md) and the `rustView` subset of `ruvue capabilities --json`. Use named Rust actions and getters. Keep the view document separate from compiled behavior. Run `ruvue prepare` before Cargo for projects using `ruvue::prepared!()`. JS and erasable TypeScript run on a worker in QuickJS or V8 and can use a native adapter. Cargo owns dependencies, package identities and linking.

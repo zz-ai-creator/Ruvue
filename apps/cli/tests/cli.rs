@@ -942,11 +942,10 @@ fn ui_only_host_contract() {
     for lang in ["rust", "ts", "js"] {
         cli(&root, &["new", lang, "--lang", lang], true);
         let dir = root.join(lang);
-        assert!(
-            fs::read_to_string(dir.join("AGENTS.md"))
-                .unwrap()
-                .contains("--expect-host")
-        );
+        let rules = fs::read_to_string(dir.join("AGENTS.md")).unwrap();
+        assert!(rules.contains("--expect-host"));
+        assert!(rules.contains("zero Rust compilation"));
+        assert!(rules.contains("testable business module"));
         let before = cli(&dir, &["check", "--ui"], true);
         assert_eq!(before["nativeChecked"], false);
         let hash = before["hostFingerprint"].as_str().unwrap();

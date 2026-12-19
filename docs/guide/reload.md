@@ -2,6 +2,13 @@
 
 [简体中文](reload.zh-CN.md) · [Docs](../README.md)
 
+## Long-term architecture principles
+
+1. **Build the interactive UI first.** Start with the smallest usable screen using existing state and actions. For updates and fixes, check templates, bindings and CSS first. Aim for zero Rust compilation, linking and host restarts after launch. When a native capability is missing, implement the contract and verify the build.
+2. **Keep `.rv` scripts focused on reactivity.** Keep state, display calculations and event handlers local. Ask whether a rule would still apply without the screen. Formatting a price belongs in the view. Free shipping eligibility belongs in the business module. Delegate storage, networking and authorization to independently testable services.
+
+During development and review, report the interactions verified and why any rebuild was needed. Matching fingerprints alone cannot prove compiler counts.
+
 ```sh
 ruvue run examples/rust-counter/Tags.rv --watch
 ruvue preview examples/languages/TypeScript.rv --engine quickjs --watch
