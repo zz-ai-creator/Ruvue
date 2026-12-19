@@ -84,3 +84,19 @@ python tools/check-workbench-uia.py $cli $out --ruvis-path (Split-Path $renderer
 在没有同级 Ruvis、未设置 `RUVIS_PATH` 的工作树中复现旧 CLI 构建工作台时报 RV0001。新 CLI 按宿主平台从自身工作区执行锁定的 Cargo 元数据查询，不修改消费方的锁。已验证显式配置错误不回退。宿主路径选择仍优先使用已有配置和相邻仓库。首次解析依赖可能需要联网，测试机器已有当前平台的缓存。
 
 同条件下重跑 `tools/check-workbench-uia.py` 五组各 31 条记录通过。`tools/check-rust-view.py CLI --cargo` 共 62 条记录，独立 Cargo 冷构建记录 161 个编译单元，模板、CSS 编辑各零个，函数体修改只重建 rust_counter。目标平台查询单列。格式和严格 Clippy 通过，工作区 203 项通过、39 项默认忽略。
+
+### 1540f10 依赖切换后复验
+
+Windows 上使用 Ruvis Git 检出 `d0f28da`。CLI 的源码与 1540f10 相同。主矩阵使用提交前冻结的二进制 SHA-256 前缀 `BC6A9C916E99`，绘图专项用提交后重新构建的 `CB45D17B20A9`。下表路径相对 `tools/`，涉及输出目录的命令使用各自的新目录。开发宿主允许复用 Cargo 缓存，迁移、无 VM 两组使用各自的专用缓存。
+
+| 复验 | 本轮结果 |
+| --- | --- |
+| 纯核心关闭默认特性、两个引擎分别跑 contract | 核心 34 项，普通和构建依赖均未发现 Ruvis、QuickJS、V8。QuickJS 16 项，V8 14 项 |
+| `check-rust-no-vm.py`、`check-rust-migration.py` | test 和 build 原生链接、输入、退出无 VM。两引擎正对照通过。64 次迁移场景，5 个宿主键，回退通过 |
+| `check-instance-identity.py`、`check-script-compat.py` | 两引擎各覆盖清空和活动退出，36/32 个快照、16/14 次动作。旧脚本 578 步通过 |
+| `check-rust-library.py` 分别不带选项、带 `--mixed`、带 `--parity` | 公开导入、别名、私有依赖和导入负例通过，原生四档各 38 步。跨包改文字或 CSS 零编译、零链接。改脚本重建 real_kit 和宿主。双引擎同步回调、双向嵌套及异步通过。输入框对照 100 张截图一致 |
+| `check-mixed-prepare.py`、`check-rust-editor.py` | 四工程 16 次启动，12 次视图变更零编译、零链接。内联和外部脚本通过补全、定义、重命名、格式及 Cargo 检查。保留两次 rust-analyzer 临时路径监听警告 |
+| `check-rust-workbench.py` 默认与 `--timeline` | 各 20 组，工作台 1860 步 120 图、时间轴 1200 步 180 图。按主题和倍率与原生行为、结构及 PNG 对照通过。五配置浅色 1× 各 207 条追踪，连续拖动各 100 次，每次 3 项补丁共 144～145 字节，无列表快照与 VM 调用 |
+| `check-rust-graphics.py --gles` | 离线 96 个精确裁区、12 个动画宽度通过。Intel UHD Graphics，ANGLE D3D11，实窗 paths=2、readback=0、uploads=29192，Drawing bitmap=0，Canvas 直接路径。硬件调用记录未做屏幕像素比较 |
+
+没有把以前的独立宿主 34 项和实窗大样本分位数计入本版本复测。实际读屏与独立人工、AI 配对修复仍缺数据。M22.13～18 和 Rufluent 联调保持暂停。
