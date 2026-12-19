@@ -40,6 +40,7 @@
 - [工作区](workspace.zh-CN.md)
 - [分发许可](licensing.zh-CN.md)
 - [维护与审查](development/m30.zh-CN.md)
+- [M34 原生脚本 API 计划](m34.zh-CN.md)
 - [文档与里程碑清单](archive.zh-CN.md)
 
 以当前检出的参考页为准。早期仅解析器阶段的描述和旧脚本默认值随历史里程碑保留。部分工程记录仅有中文。
