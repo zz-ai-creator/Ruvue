@@ -232,4 +232,4 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 ### 原生模式遇到脚本依赖
 
-指定 §--engine native§ 后，可达组件需要脚本引擎时，CLI 在构建前返回 §RV9003§。JSON 的 §diagnostics[0].chain§ 从入口列到需要引擎的组件，§file§ 和 §byte§ 指向脚本块正文起点，§range§ 为 UTF-16 零宽位置。将链中的脚本组件逐个迁至 Rust，或显式选择 §--engine quickjs§、§--engine v8§。修复第一条链后再次检查其余依赖。
+指定 `--engine native` 后，可达组件需要脚本引擎时，CLI 在构建前返回 `RV9003`。JSON 的 `diagnostics[0].chain` 从入口列到需要引擎的组件，`file` 和 `byte` 指向脚本块正文起点，`range` 为 UTF-16 零宽位置。将链中的脚本组件逐个迁至 Rust，或显式选择 `--engine quickjs`、`--engine v8`。修复第一条链后再次检查其余依赖。

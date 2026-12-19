@@ -234,4 +234,4 @@ Add `--format` for a rustfmt edit with range and newText. The command leaves the
 
 ### Script dependencies in native mode
 
-With §--engine native§, the CLI reports §RV9003§ before building when a reachable component needs a VM. The JSON field §diagnostics[0].chain§ lists the path from the entry to the script component. §file§ and §byte§ locate the start of the script body, and §range§ is a zero-width UTF-16 range. Migrate reachable scripts to Rust or choose §--engine quickjs§ or §--engine v8§. Check again after fixing the first chain.
+With `--engine native`, the CLI reports `RV9003` before building when a reachable component needs a VM. The JSON field `diagnostics[0].chain` lists the path from the entry to the script component. `file` and `byte` locate the start of the script body, and `range` is a zero-width UTF-16 range. Migrate reachable scripts to Rust or choose `--engine quickjs` or `--engine v8`. Check again after fixing the first chain.

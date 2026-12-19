@@ -26,11 +26,11 @@
 
 ## 本轮复核
 
-- §e21e3bb§ 的 CLI 实际运行 §python tools/check-rust-library.py <cli> --mixed§ 成功。QuickJS 和 V8 均覆盖形参转发后即时读取父状态、普通回调执行一次，以及同步迭代回调的诊断。§2cacdca§ 的旧脚本兼容矩阵共 578 步，不能代替当前版本的全部负例。
-- §e0ca4bd§ 新增默认选择与显式 native 的比较。§python tools/check-rust-no-vm.py <cli> <空目录>§ 通过。test 和 build 各自使用同一路径的宿主，分别检查了 Cargo 的普通依赖、包含构建依赖的树、特性及 rustc 最终链接参数。重链接后运行三步输入和桌面冒烟，各记录 mount 0、unmount 0。强制纯原生加载混合依赖失败，QuickJS、V8 正对照各出现一次 create、mount 1、unmount 1。
-- §cargo fmt --all --check§、§cargo clippy --workspace --all-targets --locked -- -D warnings§ 通过。§cargo test --workspace --locked§ 197 项通过，39 项默认忽略。上轮纯核心 §cargo test --locked -p ruvue-runtime --no-default-features§ 34 项通过，普通依赖无 Ruvis、QuickJS 或 V8。
-- 按 §tools/report-timeline-matrix.py§ 对保留的 10 组样本重新计算，逐配置核对验证文件和仓库统计，300 次启动和 10,000 次拖动结果一致。本次为离线复算，未更换计时对象。
-- §612238d§ 为原生模式新增 §RV9003§，三层混合链与旧脚本链测试通过。使用新 CLI 和上一轮缓存重跑无 VM 审计，实际命中 §Panel.rv§ 第 11 行第 25 列。独立目标目录中的格式检查、严格 Clippy 和工作区测试通过，198 项通过，39 项默认忽略。
-- 诊断改动前的 §e0ca4bd§ 执行 §cargo test -p ruvue-cli --locked --no-fail-fast --tests -- --ignored --test-threads=1 --skip native_list_§。按测试名称与 39 项忽略清单比对，34 项真实宿主测试通过。另 5 项 §native_list_§ 长列表专项未运行，继续保持窗口化路线暂停。
-- §3903d93§ 通过内联闭包和嵌套回调的 QuickJS/V8 完整混合矩阵。工作区 199 项通过、39 项默认忽略，格式及严格 Clippy 通过。另运行[计数器离线执行路径对照](m25-workbench.zh-CN.md)，九配置各 30 次，混合路径的额外耗时保留。
-- §9d3d712§ 的混合写入通知合并候选通过工作区 200 项测试、严格 Clippy、QuickJS 16 项和 V8 14 项契约、旧脚本 578 步及完整混合矩阵。[交错测量](m25-workbench.zh-CN.md#拆分计数器耗时与合并同批通知)覆盖 540 个进程，另以 18 个宿主复核 14 帧的元素、事件和画面哈希。旧版短进程的时间差记录保留。原始样本使用提交前的本机工作树，换行规范化后重跑两种引擎的契约均通过。
+- `e21e3bb` 的 CLI 实际运行 `python tools/check-rust-library.py <cli> --mixed` 成功。QuickJS 和 V8 均覆盖形参转发后即时读取父状态、普通回调执行一次，以及同步迭代回调的诊断。`2cacdca` 的旧脚本兼容矩阵共 578 步，不能代替当前版本的全部负例。
+- `e0ca4bd` 新增默认选择与显式 native 的比较。`python tools/check-rust-no-vm.py <cli> <空目录>` 通过。test 和 build 各自使用同一路径的宿主，分别检查了 Cargo 的普通依赖、包含构建依赖的树、特性及 rustc 最终链接参数。重链接后运行三步输入和桌面冒烟，各记录 mount 0、unmount 0。强制纯原生加载混合依赖失败，QuickJS、V8 正对照各出现一次 create、mount 1、unmount 1。
+- `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` 通过。`cargo test --workspace --locked` 197 项通过，39 项默认忽略。上轮纯核心 `cargo test --locked -p ruvue-runtime --no-default-features` 34 项通过，普通依赖无 Ruvis、QuickJS 或 V8。
+- 按 `tools/report-timeline-matrix.py` 对保留的 10 组样本重新计算，逐配置核对验证文件和仓库统计，300 次启动和 10,000 次拖动结果一致。本次为离线复算，未更换计时对象。
+- `612238d` 为原生模式新增 `RV9003`，三层混合链与旧脚本链测试通过。使用新 CLI 和上一轮缓存重跑无 VM 审计，实际命中 `Panel.rv` 第 11 行第 25 列。独立目标目录中的格式检查、严格 Clippy 和工作区测试通过，198 项通过，39 项默认忽略。
+- 诊断改动前的 `e0ca4bd` 执行 `cargo test -p ruvue-cli --locked --no-fail-fast --tests -- --ignored --test-threads=1 --skip native_list_`。按测试名称与 39 项忽略清单比对，34 项真实宿主测试通过。另 5 项 `native_list_` 长列表专项未运行，继续保持窗口化路线暂停。
+- `3903d93` 通过内联闭包和嵌套回调的 QuickJS/V8 完整混合矩阵。工作区 199 项通过、39 项默认忽略，格式及严格 Clippy 通过。另运行[计数器离线执行路径对照](m25-workbench.zh-CN.md)，九配置各 30 次，混合路径的额外耗时保留。
+- `9d3d712` 的混合写入通知合并候选通过工作区 200 项测试、严格 Clippy、QuickJS 16 项和 V8 14 项契约、旧脚本 578 步及完整混合矩阵。[交错测量](m25-workbench.zh-CN.md#拆分计数器耗时与合并同批通知)覆盖 540 个进程，另以 18 个宿主复核 14 帧的元素、事件和画面哈希。旧版短进程的时间差记录保留。原始样本使用提交前的本机工作树，换行规范化后重跑两种引擎的契约均通过。
