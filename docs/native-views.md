@@ -4,6 +4,22 @@
 
 Use `.rv` for new components. The same parser reads `.vue` and existing `.ruvue` files. Within a directory, automatic entry and sibling Rust component lookup tries `.rv`, `.vue`, then `.ruvue`. Explicit paths must match the actual file. Update paths in imports, manifests and export tables when renaming. Keep `[package.metadata.ruvue]`, `ruvue.json`, the `ruvue` command and generated `.rvui` view documents.
 
+## Release builds
+
+`ruvue build --release` compiles Rust view templates, styles and the typed binding plan into the application. The executable needs no RVUI file. Mixed components still require their selected JavaScript engine. The CLI reports `execution = static-rust`. Use `--dynamic-view` with Release to package an external RVUI beside the CLI executable. Keep the pair together. Development builds and `run --watch` retain the document path.
+
+With `ruvue::prepared!()`, run `ruvue prepare` before Cargo. Builds with debug assertions read the development document. Standard `cargo build --release` includes only the static source. New projects can select `--features dynamic-view` to read the prepared document from the project's target directory. For a release-only build directory, `ruvue prepare --release` writes a standalone `target/ruvue/app.rs`. Run ordinary `prepare` again before returning to development. For the `compile_rust()` build script, Release defaults to static and `RUVUE_DYNAMIC_VIEW=1` opts into the embedded document.
+
+Windows CLI desktop releases and new Cargo starters use the GUI subsystem. Select `--console` or Cargo `--features console` for terminal output. Existing Cargo entry points are user-owned. Add the following crate attribute before `ruvue::prepared!()` and declare empty `console` and `dynamic-view` features in Cargo.toml.
+
+```rust
+#![cfg_attr(all(windows, not(debug_assertions), not(feature = "console")), windows_subsystem = "windows")]
+```
+
+The default release keeps Cargo's speed and unwind settings. For size, use `ruvue build --size` or `cargo build --release --config /path/to/Ruvue/apps/cli/size-profile.toml`. The [profile](../apps/cli/size-profile.toml) selects s, fat LTO, one codegen unit and panic abort. A panic terminates the process. Task panic recovery, stack unwinding and destructor cleanup on panic are unavailable. Ordinary Result errors are unaffected. Measure the cost on your workload.
+
+Set `RUVUE_STARTUP_TRACE` to a writable file path for one desktop launch. The trace records nanoseconds from generated main, the first callback and the first presented frame with mounted state. Layout computation is a duration. Dynamic views also record document read, parse and decode milestones. See [M1 measurements](native-release-m1.md) for external timing and the isolated font probe.
+
 ## Run the example
 
 Use a matching CLI and configure Ruvis as described in the [CLI guide](cli.md). Run these commands at the repository root.

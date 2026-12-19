@@ -2423,8 +2423,12 @@ pub(super) fn standalone(ui: &StaticUi) -> String {
     code
 }
 fn generate(ui: &StaticUi, links: &[Link]) -> String {
-    let root = &ui.nodes[0];
     let mut out = runtime(ui, links, false);
+    append_templates(&mut out, ui, links);
+    out
+}
+fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
+    let root = &ui.nodes[0];
     writeln!(
         out,
         "const TAB_BOUNDARY:ui::TabBoundary=ui::TabBoundary::{};",
@@ -2501,7 +2505,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
-        inline::emit_runs(&mut out, node, link);
+        inline::emit_runs(out, node, link);
         writeln!(out, "vector:{:?},", link.vector).unwrap();
         writeln!(
             out,
@@ -2694,7 +2698,6 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         writeln!(out, "fn effect_{id}()->Effects{{{body}}}").unwrap();
     }
     out.push_str("DATA}\n");
-    out
 }
 
 fn script_module(

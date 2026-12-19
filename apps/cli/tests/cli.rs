@@ -132,6 +132,21 @@ fn new_application_uses_default_commands() {
     let manifest = fs::read_to_string(dir.join("Cargo.toml")).unwrap();
     assert!(manifest.contains("default-features = false"));
     assert!(!manifest.contains("ruvue-build"));
+    assert!(manifest.contains("console = []"));
+    assert!(manifest.contains("dynamic-view = []"));
+    let main = fs::read_to_string(dir.join("src/main.rs")).unwrap();
+    assert!(main.contains("windows_subsystem = \"windows\""));
+    let release = cli(&dir, &["prepare", "--release"], true);
+    assert_eq!(release["execution"], "static-rust");
+    let generated = dir.join("target/ruvue");
+    assert!(!generated.join("app.rvui").exists());
+    let source = fs::read_to_string(generated.join("app.rs")).unwrap();
+    assert!(source.contains("fn binding_plan()"));
+    assert!(!source.contains("decode_document"));
+    cli(&dir, &["prepare"], true);
+    assert!(generated.join("app.rvui").exists());
+    let selector = fs::read_to_string(generated.join("app.rs")).unwrap();
+    assert!(selector.contains("dynamic.rs") && selector.contains("static.rs"));
     let supported = cli(&root, &["capabilities"], true);
     assert_eq!(supported["starter"]["defaultLanguage"], "rust");
     cli(

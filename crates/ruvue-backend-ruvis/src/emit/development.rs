@@ -1,5 +1,7 @@
 //! Versioned data sent to one-shot development hosts.
 use super::*;
+#[path = "static_view.rs"]
+mod static_view;
 use serde_json::{Value as Json, json};
 
 // v29 moves mixed desktop script contracts and factories into the development plan.
@@ -182,6 +184,8 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
 enum HostKind {
     Development,
     Release,
+    Static,
+    StaticCargo,
     Prepared,
     Cargo,
 }
@@ -331,6 +335,12 @@ impl Program {
         self.view_host(engine, renderer, "desktop", tail, HostKind::Cargo)
     }
 
+    pub fn static_host(&self, engine: &str, renderer: &str, mode: &str, tail: &str) -> String {
+        self.view_host(engine, renderer, mode, tail, HostKind::Static)
+    }
+    pub fn static_cargo_host(&self, engine: &str, renderer: &str, tail: &str) -> String {
+        self.view_host(engine, renderer, "desktop", tail, HostKind::StaticCargo)
+    }
     fn view_host(
         &self,
         engine: &str,
@@ -340,7 +350,8 @@ impl Program {
         kind: HostKind,
     ) -> String {
         let prepared = matches!(kind, HostKind::Prepared | HostKind::Cargo);
-        let mut code = runtime(&self.ui, &self.links, true);
+        let compiled = matches!(kind, HostKind::Static | HostKind::StaticCargo);
+        let mut code = runtime(&self.ui, &self.links, !compiled);
         let rust = self.behavior.is_some();
         if self.script.is_some() || rust {
             code.push_str(&worker_source(rust, !self.native.is_empty()));
@@ -413,6 +424,44 @@ impl Program {
             );
         } else {
             code.push_str(tail);
+        }
+        if rust && mode == "desktop" {
+            code.push_str(include_str!("startup.inc"));
+            code = code
+                .replace(
+                    "// @startup_scene",
+                    r#"if startup::mark("scene_ready"){scene.set_render_timing(true);}"#,
+                )
+                .replace("// @startup_state", r#"startup::mark("worker_started");"#)
+                .replace("self.mounted = true;",r#"if !self.mounted {startup::mark("state_ready");} self.mounted = true;"#)
+                .replace("// @startup_window", r#"startup::mark("window_begin");"#)
+                .replace("// @startup_prepare", r#"startup::mark("before_render");"#)
+                .replace(
+                    "// @startup_present",
+                    r#"startup::mark("first_callback");if presented.borrow().bridge.mounted {startup::finish(stats.compute_time);}"#,
+                )
+                .replace("fn main() {", r#"fn main() { startup::mark("main");"#);
+        }
+        if compiled {
+            let module = self.behavior.as_ref().expect("Rust view");
+            code = code.replace("&document().plan", "binding_plan()");
+            if matches!(kind, HostKind::StaticCargo) {
+                for (name, enabled) in [
+                    ("script", true),
+                    ("gles", renderer == "gles"),
+                    ("texture-d3d11", false),
+                    ("texture-tree", false),
+                ] {
+                    code = code.replace(
+                        &format!("feature = {name:?}"),
+                        if enabled { "all()" } else { "any()" },
+                    );
+                }
+            }
+            append_templates(&mut code, &self.ui, &self.links);
+            code.push_str(&static_view::bindings(&module.plan));
+            append_behavior(&mut code, module, engine, kind, mode);
+            return code;
         }
         // Generated applications have static function tables. A development
         // host binds the same operations to the current document instead.
@@ -493,13 +542,21 @@ impl Program {
         )
         .unwrap();
         let can_watch = rust && mode == "desktop" && matches!(kind, HostKind::Development);
-        host.push_str(&loader(
+        let mut load = loader(
             rust,
             prepared,
             can_watch,
             rust && matches!(kind, HostKind::Development),
             matches!(kind, HostKind::Cargo),
-        ));
+        );
+        if rust && mode == "desktop" {
+            load = load
+                .replace("fn main() {", r#"fn main() { startup::mark("main");"#)
+                .replace("// @startup_read", r#"startup::mark("rvui_read");"#)
+                .replace("// @startup_parse", r#"startup::mark("rvui_parse");"#)
+                .replace("// @startup_decode", r#"startup::mark("rvui_decode");"#);
+        }
+        host.push_str(&load);
         host.push_str(include_str!("development_style.inc"));
         if prepared {
             for (name, enabled) in [
@@ -529,30 +586,54 @@ impl Program {
                 host.push_str("}\n");
                 host.push_str(include_str!("watch.inc"));
             }
-            host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
-            if module.declarations().any(|m| m.adapter.is_some()) {
-                host.push_str("use ruvue_runtime::ScriptEngine;\n");
-                let factory = include_str!("engine.inc");
-                if prepared {
-                    // A dependency feature does not set cfg(feature) in the app.
-                    host.push_str(&factory.replace(
-                        "feature = \"v8\"",
-                        if engine == "v8" { "all()" } else { "any()" },
-                    ));
-                } else {
-                    host.push_str(factory);
-                }
-                if !can_watch {
-                    host.push_str(
-                        "fn initial_adapter()->Option<&'static str>{document().adapter.as_deref()}",
-                    );
-                }
-                host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents,exposed:&'static [usize])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create_with_exposed(engine,initial_adapter().ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events,exposed)}");
-            }
-            host.push_str(&rust_module(module, mode == "desktop"));
+            append_behavior(&mut host, module, engine, kind, mode);
         }
         host
     }
+}
+
+fn append_behavior(
+    host: &mut String,
+    module: &ruvue_compiler::rust::Module,
+    engine: &str,
+    kind: HostKind,
+    mode: &str,
+) {
+    let prepared = matches!(
+        kind,
+        HostKind::Prepared | HostKind::Cargo | HostKind::StaticCargo
+    );
+    let compiled = matches!(kind, HostKind::Static | HostKind::StaticCargo);
+    let dynamic = !compiled && mode == "desktop";
+    let can_watch = dynamic && matches!(kind, HostKind::Development);
+    host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
+    if module.declarations().any(|m| m.adapter.is_some()) {
+        host.push_str("use ruvue_runtime::ScriptEngine;\n");
+        let factory = include_str!("engine.inc");
+        if prepared {
+            // A dependency feature does not set cfg(feature) in the app.
+            host.push_str(&factory.replace(
+                "feature = \"v8\"",
+                if engine == "v8" { "all()" } else { "any()" },
+            ));
+        } else {
+            host.push_str(factory);
+        }
+        if compiled {
+            let adapter = script_adapter(module).expect("mixed view");
+            writeln!(
+                host,
+                "fn initial_adapter()->Option<&'static str>{{Some({adapter:?})}}"
+            )
+            .unwrap();
+        } else if !can_watch {
+            host.push_str(
+                "fn initial_adapter()->Option<&'static str>{document().adapter.as_deref()}",
+            );
+        }
+        host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents,exposed:&'static [usize])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create_with_exposed(engine,initial_adapter().ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events,exposed)}");
+    }
+    host.push_str(&rust_module(module, dynamic));
 }
 
 pub(super) fn worker_source(rust: bool, bindings: bool) -> String {

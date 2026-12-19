@@ -75,9 +75,14 @@ fn handler(name: &str) -> &'static str {
 }
 fn install() -> Result<(), String> {
     use std::io::Read;
-    let value: Wire = serde_json::from_reader(/* @document_reader */)
+    let mut bytes=Vec::new();
+    (/* @document_reader */).read_to_end(&mut bytes).map_err(|e|e.to_string())?;
+    // @startup_read
+    let value: Wire = serde_json::from_slice(&bytes)
         .map_err(|e| format!("Development IR: {e}"))?;
+    // @startup_parse
     let doc=decode_document(value)?;
+    // @startup_decode
     store_document(doc)
         .map_err(|_| "Document already loaded".to_string())
 }

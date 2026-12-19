@@ -3341,6 +3341,7 @@ dependencies = [
  "cssparser",
  "cssparser-color",
  "ruvue-compiler",
+ "ruvue-view",
  "serde",
  "serde_json",
  "svgtypes",

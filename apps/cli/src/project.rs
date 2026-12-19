@@ -17,6 +17,9 @@ pub struct Options {
     pub entry: PathBuf,
     pub tag: Option<String>,
     pub release: bool,
+    pub dynamic_view: bool,
+    pub console: bool,
+    pub size: bool,
     pub watch: bool,
     pub fast: bool,
     pub ui: bool,
@@ -99,7 +102,27 @@ impl Options {
                 }
                 "--ruvis-path" => opts.ruvis_path = Some(value()?.into()),
                 "--target" => target = Some(value()?),
-                "--release" if matches!(command.as_str(), "build" | "run" | "tree") => {
+                "--dynamic-view"
+                    if matches!(
+                        command.as_str(),
+                        "build" | "run" | "tree" | "test" | "emit" | "render"
+                    ) =>
+                {
+                    opts.dynamic_view = true
+                }
+                "--console" if matches!(command.as_str(), "build" | "run" | "emit") => {
+                    opts.console = true
+                }
+                "--size" if matches!(command.as_str(), "build" | "run") => {
+                    opts.size = true;
+                    opts.release = true;
+                }
+                "--release"
+                    if matches!(
+                        command.as_str(),
+                        "build" | "run" | "tree" | "test" | "emit" | "render" | "prepare"
+                    ) =>
+                {
                     opts.release = true
                 }
                 "--watch" if matches!(command.as_str(), "run" | "preview") => opts.watch = true,
@@ -308,8 +331,14 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
             ));
         }
     }
-    if native && engine == "v8" {
-        text.push_str("\n[features]\ndefault = [\"v8\"]\nv8 = [\"ruvue/v8\"]\n");
+    if native {
+        text.push_str("\n[features]\nconsole = []\n");
+        if lang == "rust" {
+            text.push_str("dynamic-view = []\n");
+        }
+        if engine == "v8" {
+            text.push_str("default = [\"v8\"]\nv8 = [\"ruvue/v8\"]\n");
+        }
     }
     let data: toml::Value = toml::from_str(&text)?;
     for d in ["src", "assets"] {
@@ -321,7 +350,7 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
     if native && lang == "rust" {
         fs::write(
             dir.join("src/main.rs"),
-            "ruvue::prepared!();\n\nfn main() {\n    run();\n}\n",
+            "#![cfg_attr(all(windows, not(debug_assertions), not(feature = \"console\")), windows_subsystem = \"windows\")]\nruvue::prepared!();\n\nfn main() {\n    run();\n}\n",
         )?;
     } else if native {
         fs::write(
@@ -330,7 +359,7 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
         )?;
         fs::write(
             dir.join("src/main.rs"),
-            "fn main() {\n    ruvue::run!();\n}\n",
+            "#![cfg_attr(all(windows, not(debug_assertions), not(feature = \"console\")), windows_subsystem = \"windows\")]\nfn main() {\n    ruvue::run!();\n}\n",
         )?;
     } else if data.get("lib").is_none()
         && !dir.join("src/lib.rs").exists()
