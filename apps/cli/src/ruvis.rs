@@ -6,6 +6,7 @@ use std::fmt::Write;
 const COMMANDS: &[&str] = &[
     "new",
     "context",
+    "editor",
     "capabilities",
     "list",
     "inspect",
@@ -129,6 +130,7 @@ pub fn execute(o: &Options) -> Result<Value> {
         return Err(USAGE.into());
     }
     match cmd {
+        "editor" => return editor::module(o),
         "capabilities" => return Ok(capabilities()),
         "list" => {
             return Ok(if o.json {
@@ -833,11 +835,7 @@ fn rust_diagnostic(
     let input = fs::read_to_string(path).ok()?;
     let before = input.get(..byte)?;
     let end_byte = byte + (end - relative);
-    let position = |s: &str| {
-        let line = s.bytes().filter(|&c| c == b'\n').count();
-        let prefix = s.rsplit('\n').next().unwrap_or_default();
-        json!({"line":line, "character":prefix.encode_utf16().count()})
-    };
+    use editor::position;
     Some(json!({"file":path,"byte":byte,"endByte":end_byte,
         "line":before.bytes().filter(|&c|c==b'\n').count()+1,
         "column":before.rsplit('\n').next()?.chars().count()+1,

@@ -1,6 +1,7 @@
 mod builder;
 mod cache;
 mod dynamic;
+mod editor;
 mod elements;
 mod packages;
 mod project;
@@ -18,7 +19,7 @@ const USAGE: &str =
 ruvue exports [PACKAGE] [--json]\nruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
 Use inspect TAG --json for defaults, content rules, attributes and limitations.\nExample: ruvue inspect textarea --json. Use input for single-line text and textarea for multiline text.
 ruvue ir|check|emit|prepare|build|run|preview|tree|render|test [FILE] [--json]
-check --fast validates structure and contracts only. Plain check also type-checks Rust with Cargo.
+ruvue editor FILE [--stdin] [--format] --json returns a mapped Rust module and optional edit.\ncheck --fast validates structure and contracts only. Plain check also type-checks Rust with Cargo.
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run and Ruvis tree accept --release.
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE). Add --texture-d3d11 for shared textures.
 Use --network-images for HTTP/HTTPS images in build, run, preview, tree, render or test.

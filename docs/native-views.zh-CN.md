@@ -221,3 +221,11 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 - `ruvue check App.rv --fast --json` 检查结构、模板和组件契约。返回 `checkMode: "contracts"`、`nativeChecked: false`。项目发现仍可能读取 Cargo 元数据。快速检查可以接受函数体内的类型错误。
 - `ruvue check App.rv --json` 默认使用完整检查。Rust 应用对生成的检查宿主执行 `cargo check`，成功后报告 `checkMode: "full"`、`nativeChecked: true`。该命令不会链接最终应用，发布前仍应运行 build 和 test。纯脚本应用没有原生模块时，nativeChecked 为 false。库项目先运行 prepare 保持生成模块与来源同步。
 - Rust 应用中可映射的 RV9002 错误优先返回用户脚本位置。file 指向 .rv 或外部 .rs，byte 至 endByte 为从零开始、右端不含的 UTF-8 字节范围。line 与 column 从 1 开始，列按 Unicode 标量计数。编辑器使用 range，行和 UTF-16 列从 0 开始。rustcCode 保存错误编号，related 列出可映射的其他位置，rustc 保存原始诊断对象及展开信息。依赖和生成代码中的位置可能仅有原始诊断。
+
+### 编辑器中的 Rust 模块
+
+运行 `ruvue editor App.rv --json` 读取脚本。加 `--stdin` 时标准输入是完整未保存的组件，文件名仍用于模块解析。外部 src 继续读取磁盘上的 .rs。命令沿用编译器的脚本头和路径检查，允许 Rust 函数体尚未写完。组件外层必须能解析。
+
+将 text 作为 Rust 2024 模块提供给 rust-analyzer。内联模块需要编辑器在匹配的 Cargo 上下文中提供虚拟 .rs 文件。外部模块直接使用 file。将虚拟模块位置映射到原文时，行号加 range.start.line，只有模块第零行的列号需要加 range.start.character。列按 UTF-16 计数。若使用 UTF-8 字节，直接加 byte。写入前确认目标文件完整内容的 SHA-256 等于 sourceHash，再按倒序应用编辑。跨模块重命名仍需检查模板绑定和公开接口。
+
+`ruvue editor App.rv --format --json` 通过 rustfmt 生成 edit，包含原文范围和 newText，不直接写入文件。格式化保留 CRLF 或 LF。可用 `python tools/check-rust-editor.py <CLI>` 在安装了 rust-analyzer、rust-src、rustfmt 和 Clippy 的机器上测试。测试用独立 Cargo 包承载虚拟模块，验证字段补全、定义跳转、三处重命名、格式化幂等和完整检查。外部模块另跑 Clippy。实测 rust-analyzer 1.100.1，临时目录仍有文件监听警告。此接口未提供 IDE 插件或自动跨模板重命名。

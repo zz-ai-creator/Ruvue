@@ -19,6 +19,8 @@ pub struct Options {
     pub release: bool,
     pub watch: bool,
     pub fast: bool,
+    pub stdin: bool,
+    pub format: bool,
     pub json: bool,
     pub manifest: Option<PathBuf>,
     pub preview: Value,
@@ -40,6 +42,8 @@ impl Options {
         while let Some(arg) = args.next() {
             let mut value = || args.next().ok_or(USAGE);
             match arg.as_str() {
+                "--stdin" if command == "editor" && !opts.stdin => opts.stdin = true,
+                "--format" if command == "editor" && !opts.format => opts.format = true,
                 "--fast" if command == "check" && !opts.fast => opts.fast = true,
                 "--manifest-path" => opts.manifest = Some(value()?.into()),
                 "--package" | "-p" => opts.package = Some(value()?),

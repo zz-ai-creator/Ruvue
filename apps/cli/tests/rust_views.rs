@@ -52,6 +52,27 @@ fn invoke(dir: &Path, args: &[&str], success: bool) -> Value {
     value
 }
 
+#[test]
+fn editor_maps_incomplete_rust_and_rejects_script_language_mismatch() {
+    let f = Fixture::new();
+    let prefix = "<template><window>🖌</window></template><script lang=\"rust\">";
+    let body = "impl State {\r\n  // </script>\r\n  self.";
+    let text = format!("{prefix}{body}</script>");
+    fs::write(f.0.join("App.rv"), &text).unwrap();
+    let projection = invoke(&f.0, &["editor", "App.rv"], true);
+    assert_eq!(projection["byte"], prefix.len());
+    assert_eq!(projection["endByte"], prefix.len() + body.len());
+    assert_eq!(
+        projection["range"]["start"]["character"],
+        prefix.encode_utf16().count()
+    );
+    assert_eq!(projection["range"]["end"]["line"], 2);
+    assert_eq!(projection["text"], body);
+    assert!(projection.get("edit").is_none());
+    fs::write(f.0.join("App.rv"), text.replace("rust", "js")).unwrap();
+    invoke(&f.0, &["editor", "App.rv"], false);
+}
+
 const TYPE_ERROR: &str = r#"#[derive(Default)] struct State { n: i32 }
 impl State {
     fn go(&mut self) { /* 文案🖌 */ self.n = "错误"; }

@@ -141,6 +141,42 @@ fn conditional(attrs: &[syn::Attribute]) -> bool {
         .iter()
         .any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr"))
 }
+/// Resolve a script with the compiler's path rules, including incomplete editor buffers.
+pub fn script_source(
+    attributes: &str,
+    body: &str,
+    at: usize,
+    dir: &Path,
+    resolver: &Resolver,
+) -> Result<(Option<PathBuf>, String)> {
+    let err = |msg: &str| Error::new(at, msg);
+    let header = format!("<script {attributes}/>");
+    let doc = roxmltree::Document::parse(&header)
+        .map_err(|_| err("Expected <script lang=\"rust\"> with optional src"))?;
+    let tag = doc.root_element();
+    if tag.attribute("lang") != Some("rust")
+        || tag
+            .attributes()
+            .any(|a| !matches!(a.name(), "src" | "lang"))
+    {
+        return Err(err("Expected <script lang=\"rust\"> with optional src"));
+    }
+    let external = tag
+        .attribute("src")
+        .map(|name| resolver.resolve(dir, ResourceKind::Native, name))
+        .transpose()
+        .map_err(|e| err(&e))?;
+    let source = if let Some(path) = &external {
+        if !body.trim().is_empty() {
+            return Err(err("Rust src and inline code are mutually exclusive"));
+        }
+        std::fs::read_to_string(path).map_err(|e| err(&e.to_string()))?
+    } else {
+        body.to_owned()
+    };
+    Ok((external, source))
+}
+
 impl Module {
     fn root_site(&mut self) {
         self.plan.sites.push(Site {
@@ -169,30 +205,7 @@ impl Module {
         resolver: &Resolver,
     ) -> Result<Self> {
         let err = |msg: &str| Error::new(at, msg);
-        let header = format!("<script {attributes}/>");
-        let doc = roxmltree::Document::parse(&header)
-            .map_err(|_| err("Expected <script lang=\"rust\"> with optional src"))?;
-        let tag = doc.root_element();
-        if tag.attribute("lang") != Some("rust")
-            || tag
-                .attributes()
-                .any(|a| !matches!(a.name(), "src" | "lang"))
-        {
-            return Err(err("Expected <script lang=\"rust\"> with optional src"));
-        }
-        let external = tag
-            .attribute("src")
-            .map(|name| resolver.resolve(dir, ResourceKind::Native, name))
-            .transpose()
-            .map_err(|e| err(&e))?;
-        let source = if let Some(path) = &external {
-            if !body.trim().is_empty() {
-                return Err(err("Rust src and inline code are mutually exclusive"));
-            }
-            std::fs::read_to_string(path).map_err(|e| err(&e.to_string()))?
-        } else {
-            body.to_owned()
-        };
+        let (external, source) = script_source(attributes, body, at, dir, resolver)?;
         let file = syn::parse_file(&source).map_err(|e| {
             let pos = e.span().start();
             let start = source
