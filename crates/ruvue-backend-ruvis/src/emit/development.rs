@@ -2,8 +2,8 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-// v27 adds typed native canvas and drawing sources.
-const VERSION: u32 = 27;
+// v28 adds object picking on native drawings.
+const VERSION: u32 = 28;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;
@@ -298,6 +298,13 @@ impl Program {
             code.push_str(include_str!("graphics.inc"));
             code = code.replace("// @native_drafts","drafts: HashMap<Handle,String>, graphics:ruvue_runtime::graphics::GraphicsPort,")
                 .replace("// @graphics_state","graphics:BTreeMap<Key,NativeGraphic>,")
+                .replace("// @pick_variant","Pick(Key, Handle, [i32; 2]),")
+                .replace("// @pick_dispatch",r#"RoutedCall::Pick(key,host,point) => {
+                    if let Some(args) = live.pick_graphic(scene, &key, host, point) {
+                        self.session.worker.push("__rvPick",args,Policy::Ordered)?;
+                    }
+                    continue;
+                }"#)
                 .replace("// @graphics_init","graphics:BTreeMap::new(),")
                 .replace("// @graphics_sync","self.sync_graphics(scene)?;")
                 .replace("// @graphics_remove","self.remove_graphics(scene, |k| positions.contains_key(k) && !keep.contains(k))?;")

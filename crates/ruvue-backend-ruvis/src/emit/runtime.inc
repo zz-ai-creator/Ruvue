@@ -196,6 +196,7 @@ struct KeyBinding {
     generation: Option<&'static str>,
 }
 enum RoutedCall {
+    // @pick_variant
     Key(&'static str, String, Option<String>),
     Drag(&'static str, String, Option<[i32; 2]>),
 }
@@ -305,6 +306,7 @@ fn names_from_content(role: Option<&str>) -> bool {
     matches!(role, Some("alert" | "tooltip" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
 struct Template {
+    pick: Option<(&'static str,&'static str)>,
     graphics: Option<(bool, &'static str)>,
     source_tag: &'static str,
     choice_model: Option<&'static str>,

@@ -320,6 +320,7 @@ fn template(node: Data) -> Template {
         pointer_enter: read_wire(&b["pointer_enter"]),
         drag: read_wire(&b["drag"]),
         graphics: read_wire(&b["graphics"]),
+        pick: read_wire(&b["pick"]),
         pointer_leave: read_wire(&b["pointer_leave"]),
         hint: read_wire(&b["hint"]),
         slot_label: read_wire(&b["slot_label"]),

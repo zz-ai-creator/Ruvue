@@ -24,7 +24,9 @@ let meter = CanvasSource::new([bar]);
 
 验证时运行 `python tools/check-rust-graphics.py CLI 新目录`。切换来源、平移、隐藏后换源、恢复、条件卸载重建、模板和 CSS 热编辑在 1× 和 2× 下对照 96 个完整裁区。检查实际 rustc 调用和宿主哈希及修改时间。另用 `python tools/check-rust-workbench.py CLI 新目录 --timeline` 检查跨语言消费和提交类型。设置 `RUVUE_GRAPHICS_TRACE=1` 可从宿主标准错误读取 Paths 与 Bitmap 提交计数。直接路径提交不证明 GPU 后端无回退。
 
-尚未覆盖完整 Canvas2D API、绘图对象点击命中、设备丢失和实窗 GPU 性能。现有 surface 来源单独维护。
+Rust 视口可写 `<drawing :source="world" aria-label="Artwork" @dblclick="pick"/>`。双击命中调用 `fn pick(&mut self, id: String, x: f64, y: f64)`。ID 使用十进制字符串以完整传递 u64。坐标为经 viewport_point 逆变换的世界坐标。空白处不派发。带双击监听的视口需要静态非空名称，使用 Ruvis ScrollArea 接收手势，跳过 Tab 停留。无监听的视口不注册控件。
+
+尚未覆盖完整 Canvas2D API、单击命中、设备丢失和实窗 GPU 性能。现有 surface 来源单独维护。
 
 ## 原定范围
 

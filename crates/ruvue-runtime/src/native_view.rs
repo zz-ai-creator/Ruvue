@@ -1239,6 +1239,26 @@ impl Behavior for NativeView {
         Ok(())
     }
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        if name == "__rvPick" {
+            if let [
+                Value::String(event),
+                Value::String(key),
+                Value::String(id),
+                Value::Number(x),
+                Value::Number(y),
+            ] = args
+                && x.is_finite()
+                && y.is_finite()
+                && id.parse::<u64>().is_ok()
+            {
+                return self.invoke(
+                    event,
+                    key,
+                    &[Scalar::String(id.clone()), Scalar::F64(*x), Scalar::F64(*y)],
+                );
+            }
+            return Err(error("Invalid drawing hit payload"));
+        }
         if name == "__rvDrag" {
             return match args {
                 [

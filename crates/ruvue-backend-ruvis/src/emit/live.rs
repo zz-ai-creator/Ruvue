@@ -45,6 +45,7 @@ struct Link {
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
+    pick: Option<(String, String)>,
     load: Option<String>,
     layout_event: Option<(String, Option<String>)>,
     error: Option<String>,
@@ -811,6 +812,44 @@ impl Pass<'_> {
                 ));
             }
             link.graphics = Some((n.tag == "drawing", binding(&source.value, source.byte)?));
+            if n.tag == "drawing"
+                && n.attributes
+                    .iter()
+                    .any(|a| a.role == Role::Event && a.name == "dblclick")
+            {
+                let mut listeners = n
+                    .attributes
+                    .iter()
+                    .filter(|a| a.role == Role::Event && a.name == "dblclick");
+                let event = listeners
+                    .next()
+                    .filter(|a| name(&a.value))
+                    .ok_or_else(|| error(n.byte, "Expected a drawing handler".into()))?;
+                if listeners.next().is_some() {
+                    return Err(error(
+                        n.byte,
+                        "Duplicate drawing double-click listener".into(),
+                    ));
+                }
+                let label = n
+                    .attributes
+                    .iter()
+                    .find(|a| {
+                        a.name == "accessible-label"
+                            && a.role == Role::Literal
+                            && !a.value.trim().is_empty()
+                    })
+                    .ok_or_else(|| {
+                        error(
+                            n.byte,
+                            "Interactive drawing requires a static aria-label".into(),
+                        )
+                    })?;
+                link.pick = Some((event.value.clone(), label.value.clone()));
+                n.attributes.retain(|a| {
+                    a.name != "accessible-label" && !(a.role == Role::Event && a.name == "dblclick")
+                });
+            }
             n.attributes.retain(|a| a.name != "source");
             n.tag = "div".into();
         }
@@ -2291,7 +2330,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "graphics:{:?},drag:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            "pick:{:?},graphics:{:?},drag:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            link.pick,
             link.graphics,
             link.drag,
             link.pointer_enter,link.pointer_leave,link.hint,link.slot_label,link.slot_description,link.edge_versions,link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input

@@ -210,6 +210,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             json!({
                 "defaults":{},
                 "requiredAttributes":[":source"],
+                "events": if tag == "drawing" { vec!["dblclick"] } else { vec![] },
                 "sourceType": if tag == "canvas" { "CanvasSource" } else { "DrawingSource" },
                 "limitations":["Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported."]
             }),

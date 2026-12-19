@@ -1174,6 +1174,16 @@ impl Pass<'_> {
                         {
                             continue;
                         }
+                        if a.name == "dblclick" && n.tag == "drawing" {
+                            use ruvue_view::Type;
+                            a.value = m.handler(
+                                self.setup,
+                                &a.value,
+                                &[Type::String, Type::F64, Type::F64],
+                                a.byte,
+                            )?;
+                            continue;
+                        }
                         if a.name == "drag" && n.tag == "button" {
                             a.value = m.handler(
                                 self.setup,

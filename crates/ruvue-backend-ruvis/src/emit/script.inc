@@ -164,6 +164,7 @@ impl Bridge {
     fn keyboard(&mut self, live: &Live, scene: &mut Scene) -> ScriptResult<()> {
         for routed in live.keys.borrow_mut().drain(..) {
             let (event, key, version) = match routed {
+                // @pick_dispatch
                 RoutedCall::Key(event, key, version) => (event, key, version),
                 RoutedCall::Drag(event, key, delta) => {
                     let mut args = vec![Value::String(event.into()), Value::String(key)];

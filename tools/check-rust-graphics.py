@@ -61,10 +61,22 @@ def main():
             log.write_text("")
             scenario = case / "test.json"
             steps = []
+            for target in ("Swap", "Pan", "Hide", "Mount", "Zoom", "Swap"):
+                steps.extend([{"key": "Tab"}, {"assertFocused": target}])
             for i, action in enumerate([None, "Swap", "Pan", "Hide", "Swap", "Hide", "Mount", "Mount"]):
                 if action:
                     steps.append({"click": action})
+                if i in (0, 2, 7):
+                    dx = 40 if i == 2 else 0
+                    shape = 2**64 - 1 if i == 2 else 1
+                    steps.extend([{"doubleClick": [18 + pad + dx, 58 + pad]},
+                                  {"assertVisible": f"Hit {shape} at 16.0,16.0"},
+                                  {"doubleClick": [145, 80]},
+                                  {"assertVisible": f"Hit {shape} at 16.0,16.0"}])
                 steps.append({"screenshot": str(case / f"{i}.png")})
+            steps.extend([{"click": "Swap"}, {"click": "Zoom"},
+                          {"doubleClick": [74 + pad, 74 + pad]},
+                          {"assertVisible": f"Hit {2**64 - 1} at 16.0,16.0"}])
             scenario.write_text(json.dumps(steps))
             result = subprocess.run([args.cli.resolve(), "test", entry, "--engine", "native", "--scale",
                                      str(scale), "--scenario", scenario, "--json"],

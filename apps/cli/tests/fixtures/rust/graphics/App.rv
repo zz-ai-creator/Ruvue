@@ -6,17 +6,20 @@
         <button @click="pan">Pan</button>
         <button @click="hide">Hide</button>
         <button @click="toggle">Mount</button>
+        <button @click="zoom">Zoom</button>
       </div>
       <div v-if="mounted" v-show="visible" class="images">
-        <drawing class="box" :source="alternate ? second : first"/>
+        <drawing class="box" :source="alternate ? second : first" aria-label="Artwork" @dblclick="pick"/>
         <canvas class="box" :source="alternate ? blue : red"/>
       </div>
+      <text class="result">Hit {{ picked }}</text>
     </div>
   </window>
 </template>
 <script lang="rust">
 use ruvue_runtime::graphics::{CanvasSource, DrawingSource, Path};
 struct State {
+    picked: String,
     first: DrawingSource,
     second: DrawingSource,
     red: CanvasSource,
@@ -31,21 +34,26 @@ fn init() -> State {
     let mut first = DrawingSource::default();
     let mut second = DrawingSource::default();
     first.set(1, red.clone());
-    second.set(2, blue.clone());
+    second.set(u64::MAX, blue.clone());
     State {
-        first, second, red: CanvasSource::new([red]), blue: CanvasSource::new([blue]),
+        first, second, picked: "none".into(), red: CanvasSource::new([red]), blue: CanvasSource::new([blue]),
         mounted: true, visible: true, alternate: false,
     }
 }
 impl State {
+    fn pick(&mut self, id: String, x: f64, y: f64) {
+        self.picked = format!("{id} at {x:.1},{y:.1}");
+    }
     fn swap(&mut self) { self.alternate = !self.alternate; }
     fn hide(&mut self) { self.visible = !self.visible; }
     fn toggle(&mut self) { self.mounted = !self.mounted; }
+    fn zoom(&mut self) { self.second.camera([40., 0.], 2.); }
     fn pan(&mut self) { self.second.camera([40., 0.], 1.); }
 }
 </script>
 <style scoped>
 .page { display:flex; flex-direction:column; background:#ffffff; width:400px; height:280px; }
+.result { position:absolute; top:235px; left:0px; }
 .tools { height:40px; display:flex; flex-direction:row; }
 button { width:88px; height:32px; }
 .images { display:flex; flex-direction:column; }
