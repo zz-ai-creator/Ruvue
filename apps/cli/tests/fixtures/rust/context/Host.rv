@@ -1,0 +1,5 @@
+<template><div><slot/></div></template>
+<script lang="rust">
+struct Props { base: i32 }
+fn provide_tone(props: &Props) -> i32 { props.base + 10 }
+</script>

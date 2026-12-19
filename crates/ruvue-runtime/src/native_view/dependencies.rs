@@ -16,6 +16,7 @@ impl Reads {
         if let Some(child) = slot.mount {
             let binding = &plan.sites[child];
             self.mounts.insert(child);
+            self.fields.extend(binding.context.iter().copied());
             for input in &binding.props {
                 self.expr(binding.parent, input);
             }

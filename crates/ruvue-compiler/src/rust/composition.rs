@@ -452,12 +452,42 @@ impl Module {
             identity,
             keyed: n.attribute("key").is_some(),
             props: vec![],
+            context: vec![],
             models: Default::default(),
             model_events: Default::default(),
             local_models: Default::default(),
             listeners: Default::default(),
             depth: self.scope.rows.len(),
         };
+        for (name, ty) in &child.inject {
+            let getter = format!("provide_{name}");
+            let (host, source) = self
+                .scope
+                .hosts
+                .iter()
+                .rev()
+                .copied()
+                .chain([0])
+                .find_map(|id| {
+                    let provider = if id == 0 {
+                        &*self
+                    } else {
+                        &self.modules[self.plan.sites[id].module - 1]
+                    };
+                    provider.getters.contains(&getter).then_some((id, provider))
+                })
+                .ok_or_else(|| Error::new(n.byte, format!("Missing context provider {getter}")))?;
+            if source.reads[&getter].0 != *ty {
+                return Err(Error::new(
+                    n.byte,
+                    format!("Wrong context type for {getter}"),
+                ));
+            }
+            site.context.push((
+                host,
+                source.reads.keys().position(|k| k == &getter).unwrap(),
+            ));
+        }
         let mut props = BTreeMap::new();
         let mut handlers = vec![];
         for a in &n.attributes {
@@ -636,6 +666,12 @@ pub fn load_children(c: &mut Component, path: &Path, resolver: &Resolver) -> Res
         return Ok(());
     };
     root.path = path.to_owned();
+    if !root.inject.is_empty() {
+        return Err(Error::new(
+            root.offset,
+            "An application root cannot require Inject",
+        ));
+    }
     if !root.props.is_empty() {
         return Err(Error::new(
             root.offset,

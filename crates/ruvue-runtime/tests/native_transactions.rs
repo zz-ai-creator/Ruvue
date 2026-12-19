@@ -234,6 +234,7 @@ fn plan() -> Plan {
             keyed: module != 2,
             parent: 0,
             props: vec![],
+            context: vec![],
             models: Default::default(),
             listeners: Default::default(),
             model_events: Default::default(),

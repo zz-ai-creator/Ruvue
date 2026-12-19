@@ -36,6 +36,12 @@ ruvue run examples/rust-tasks/App.rv --watch
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
 - 原生组件图目前限同目录 Rust 组件和静态组件。尚无完整 Vue 运行时、跨包 Rust 组件或同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 默认创建 Rust 工程，可用 `--lang ts` 或 `--lang js` 选择脚本。
 
+## Rust 只读上下文
+
+[可运行示例](../apps/cli/tests/fixtures/rust/context/App.rv)中，祖先声明 `fn provide_tone(&self) -> i32`，后代声明 `struct Inject { tone: i32 }`。后代模板可直接读取 `tone`，派生值、事件和生命周期方法可接收 `&Inject`。提供者也可以是读取 `&Props` 的自由函数。键按 Rust 字段名匹配，类型限已有标量，值变化参与增量更新。应用根不能要求注入。
+
+编译器沿渲染祖先选择最近的同名提供者，包括承接插槽的组件。缺少提供者或最近提供者的类型不匹配都会在组件使用处报错。插槽表达式仍由声明方求值。当前仅传只读值，不传服务对象或命令。
+
 ## Rust 生命周期
 
 按需声明钩子，见[父组件](../apps/cli/tests/fixtures/rust/lifecycle/App.rv)与[子组件](../apps/cli/tests/fixtures/rust/lifecycle/Panel.rv)。这些名称保留给框架，模板不能将其当作普通事件调用。

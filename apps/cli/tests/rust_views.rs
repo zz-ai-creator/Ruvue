@@ -437,6 +437,29 @@ fn nested_templates_validate_lexical_scopes_and_keys() {
 }
 
 #[test]
+fn injected_inputs_are_resolved_against_render_ancestors() {
+    let dir = Fixture::new();
+    fs::write(dir.0.join("Reader.rv"),r#"<template><text>{{ tone }}</text></template><script lang="rust">struct Inject {tone:i32}</script>"#).unwrap();
+    for (provider, message) in [
+        ("", "Missing context provider"),
+        ("fn provide_tone()->bool{true}", "Wrong context type"),
+        ("struct Inject {tone:i32}", "cannot require Inject"),
+    ] {
+        let doc = format!(
+            r#"<template><window><Reader/></window></template><script lang="rust">use crate::views::Reader;type State=i32; {provider}</script>"#
+        );
+        let result = dir.emit(&doc, false);
+        assert!(
+            result["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains(message),
+            "{result}"
+        );
+    }
+}
+
+#[test]
 fn lifecycle_hooks_are_reserved_and_checked() {
     let dir = Fixture::new();
     for code in [
@@ -716,6 +739,7 @@ fn native_task_scenarios() {
         ("apps/cli/tests/fixtures/rust/public-names", 6),
         ("apps/cli/tests/fixtures/rust/float-ports", 4),
         ("apps/cli/tests/fixtures/rust/lifecycle", 24),
+        ("apps/cli/tests/fixtures/rust/context", 5),
     ] {
         let dir = root().join(folder);
         for (theme, scale) in [("light", "1"), ("light", "2"), ("dark", "1"), ("dark", "2")] {

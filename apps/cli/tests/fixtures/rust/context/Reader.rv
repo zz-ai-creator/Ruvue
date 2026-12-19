@@ -1,0 +1,6 @@
+<template><text>{{ label }} {{ tone }} {{ doubled }}</text></template>
+<script lang="rust">
+struct Props { label: String }
+struct Inject { tone: i32 }
+fn doubled(ctx: &Inject) -> i32 { ctx.tone * 2 }
+</script>

@@ -612,11 +612,14 @@ impl NativeView {
             } else if let Some(child) = slot.mount {
                 let site = &self.plan.sites[child];
                 let parent = self.instance(site.parent, row)?;
-                let inputs = site
+                let mut inputs = site
                     .props
                     .iter()
                     .map(|x| parent.eval(x, locals))
                     .collect::<Result<Vec<_>>>()?;
+                for &(host, index) in &site.context {
+                    inputs.push(self.instance(host, row)?.get(index)?);
+                }
                 self.ensure(child, row, &inputs)?;
                 Scalar::Bool(true)
             } else {

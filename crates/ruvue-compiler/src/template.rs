@@ -799,6 +799,7 @@ impl Pass<'_> {
         m.supplied.insert(site, slots.keys().cloned().collect());
         self.outlets.push(slots);
         m.scope.site = site;
+        m.scope.hosts.push(site);
         let child = &m.modules[module - 1];
         let file = child.path.clone();
         let mut root = child.template.clone().unwrap();

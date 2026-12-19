@@ -36,6 +36,12 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 - Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
 - Native component graphs currently accept local Rust and static siblings. The full Vue runtime, cross-package Rust components and TS/JS children of native components remain unsupported. Existing TS/JS apps continue to use QuickJS or V8. `ruvue new` defaults to Rust. Choose `--lang ts` or `--lang js` for a script worker.
 
+## Read-only Rust context
+
+In the [example](../apps/cli/tests/fixtures/rust/context/App.rv), an ancestor defines `fn provide_tone(&self) -> i32` and a descendant declares `struct Inject { tone: i32 }`. Bind `tone` in the template or accept `&Inject` in getters, actions and hooks. A free provider function may take `&Props`. The application root cannot require injection.
+
+The compiler resolves each scalar by Rust field name against the nearest rendering ancestor, including slot hosts. Missing providers and incompatible types are errors at the component use site. Slot expressions retain their lexical owner. Updates participate in incremental evaluation. Service objects and commands are outside this contract.
+
 ## Rust lifecycle
 
 Declare only the callbacks you need. See the [parent](../apps/cli/tests/fixtures/rust/lifecycle/App.rv) and [child](../apps/cli/tests/fixtures/rust/lifecycle/Panel.rv) fixtures. These names are reserved and cannot be invoked as template actions.

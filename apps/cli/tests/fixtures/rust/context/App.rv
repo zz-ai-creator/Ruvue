@@ -1,0 +1,20 @@
+<template>
+  <window width="400px" height="300px">
+    <div>
+      <button @click="advance">Advance</button>
+      <Reader label="Outer"/>
+      <Host :base="count"><Reader :label="caption"/></Host>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::{Host,Reader};
+#[derive(Default)]
+struct State { count: i32 }
+impl State {
+    fn provide_tone(&self) -> i32 { self.count }
+    fn caption(&self) -> String { "Projected".into() }
+    fn advance(&mut self) { self.count += 1; }
+}
+</script>
+<style scoped>button { height: 32px; }</style>

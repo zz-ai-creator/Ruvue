@@ -353,6 +353,9 @@ pub struct Site {
     pub keyed: bool,
     pub parent: usize,
     pub props: Vec<Expr>,
+    /// Render ancestor site and registered getter for each injected input.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub context: Vec<(usize, usize)>,
     pub listeners: std::collections::BTreeMap<String, String>,
     pub models: std::collections::BTreeMap<usize, Target>,
     /// Local model field to incoming prop index. Only changed seeds replace local edits.
@@ -419,6 +422,11 @@ impl Plan {
         for (i, s) in self.sites.iter().enumerate() {
             if i > 0 && s.parent >= i {
                 return Err("Invalid component parent");
+            }
+            for &(host, index) in &s.context {
+                if host >= i || self.sites[host].depth > s.depth || index >= field(host)?.len() {
+                    return Err("Invalid native context source");
+                }
             }
             for expr in &s.props {
                 expr.ty(field(s.parent)?)?;

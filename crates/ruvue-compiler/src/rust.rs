@@ -50,6 +50,7 @@ pub(crate) struct Loop {
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Scope {
+    pub hosts: Vec<usize>,
     pub site: usize,
     pub rows: Vec<Loop>,
     pub guard: Option<usize>,
@@ -72,6 +73,7 @@ pub struct Module {
     pub writes: BTreeSet<String>,
     pub lists: BTreeMap<String, Vec<Column>>,
     pub props: BTreeMap<String, Type>,
+    pub inject: BTreeMap<String, Type>,
     pub optional: BTreeSet<String>,
     pub models: BTreeSet<String>,
     pub emits: BTreeMap<String, (String, Vec<Type>)>,
@@ -179,6 +181,7 @@ impl Module {
             identity: "root".into(),
             keyed: true,
             props: vec![],
+            context: vec![],
             listeners: Default::default(),
             models: Default::default(),
             model_events: Default::default(),
@@ -200,6 +203,15 @@ impl Module {
                 Item::Struct(s) if s.ident == "State" && !conditional(&s.attrs) => {
                     found = true;
                     m.collect(s, "", "self.0", &records, 0)?;
+                }
+                Item::Struct(s) if s.ident == "Inject" && !conditional(&s.attrs) => {
+                    for f in &s.fields {
+                        let Some((id, ty)) = f.ident.as_ref().zip(owned(&f.ty)) else {
+                            return Err(err("Expected named scalar Inject fields"));
+                        };
+                        m.inject.insert(id.to_string(), ty);
+                        m.read(id.to_string(), ty, format!("self.1.inject.{id}"))?;
+                    }
                 }
                 Item::Struct(s)
                     if (s.ident == "Props" || s.ident == "Models") && !conditional(&s.attrs) =>
@@ -267,7 +279,7 @@ impl Module {
             }
         }
         m.has_state = found;
-        if !found && m.props.is_empty() {
+        if !found && m.props.is_empty() && m.inject.is_empty() {
             return Err(err(
                 "Declare type State, struct State or enum State in the Rust module",
             ));
@@ -397,6 +409,10 @@ impl Module {
                         if r.mutability.is_none()
                             && let SynType::Path(t) = &*r.elem
                         {
+                            if t.path.is_ident("Inject") {
+                                params.push("&self.1.inject".into());
+                                continue;
+                            }
                             if t.path.is_ident("Props") {
                                 params.push("&self.1.props".into());
                                 continue;
@@ -1033,7 +1049,11 @@ impl Module {
                     .collect::<Vec<_>>();
                 format!(
                     "{fields:?}/{actions:?}/{:?}/{:?}/{:?}/{:?}/{:?}",
-                    m.lists, m.writes, m.props, m.emits, m.optional
+                    m.lists,
+                    m.writes,
+                    (&m.props, &m.inject),
+                    m.emits,
+                    m.optional
                 )
             })
             .collect::<Vec<_>>()

@@ -514,6 +514,15 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             writeln!(write, "({i},Scalar::{ty}(v))=>{{{code}={rhs};Ok(())}},").unwrap();
         }
     }
+    if !m.inject.is_empty() {
+        let mut init = String::new();
+        for (j, (name, ty)) in m.inject.iter().enumerate() {
+            let i = m.props.len() + j;
+            writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
+        }
+        writeln!(fields, "inject:super::Inject,").unwrap();
+        writeln!(params, "inject:super::Inject{{{init}}},").unwrap();
+    }
     for (model, key, tag) in [(false, "props", "Props"), (true, "models", "Models")] {
         let mut init = String::new();
         for (i, (name, ty)) in m.props.iter().enumerate() {

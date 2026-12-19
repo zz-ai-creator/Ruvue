@@ -1,0 +1,7 @@
+[
+ {"assertVisible":"Outer 0 0"},
+ {"assertVisible":"Projected 10 20"},
+ {"click":"Advance"},
+ {"assertVisible":"Outer 1 2"},
+ {"assertVisible":"Projected 11 22"}
+]
