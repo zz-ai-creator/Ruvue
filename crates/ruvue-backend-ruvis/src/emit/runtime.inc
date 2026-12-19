@@ -346,6 +346,7 @@ struct Template {
     value_min: Option<(bool, &'static str)>,
     value_max: Option<(bool, &'static str)>,
     value_now: Option<(bool, &'static str)>,
+    native_ref: Option<&'static str>,
     element_id: Option<(bool, &'static str)>,
     label_for: Option<(bool, &'static str)>,
     role: Option<&'static str>,

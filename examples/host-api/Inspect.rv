@@ -1,0 +1,59 @@
+<template>
+  <window title="Inspect notes" width="420px" height="460px">
+    <div id="panel" class="panel">
+      <text id="caption">Notes</text>
+      <div class="gap"/>
+      <button id="end" @click="read">Last</button>
+    </div>
+    <input id="field" v-model="value" aria-label="Value"/>
+    <button @click="probe">Probe</button>
+    <button @click="read">Inspect</button>
+    <button @click="copy">Cut offline</button>
+    <button @click="verify">Check text</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script setup lang="ts">
+import { elements, takeResult, watchHost } from "ruvue/host"
+const value = ref("xy")
+const status = ref("Ready")
+const measure = ref("")
+const cut = ref("")
+const selected = ref("")
+const reveal = ref("")
+function probe() {
+  const field = elements("field")[0]
+  const caption = elements("caption")[0]
+  measure.value = caption.request({measure:null}) || ""
+  reveal.value = elements("end")[0].request("reveal") || ""
+  field.request("focus")
+  field.request("end")
+  field.request("extendLeft")
+  selected.value = field.request("selected") || ""
+  caption.request({announce:["Notes",false]})
+  watchHost(() => elements("panel")[0].snapshot()?.scroll, scroll => {
+    if (scroll && scroll[0] > 0) status.value = "Scrolled"
+  }, 50)
+}
+function read() {
+  const metric = takeResult(measure.value)
+  const range = takeResult(selected.value)
+  const move = takeResult(reveal.value)
+  if (metric?.status === "metrics" && metric.value[0] > 0 && range?.status === "text") {
+    status.value = metric.status + " " + range.value + " " + move?.status
+  }
+}
+function copy() {
+  const field = elements("field")[0]
+  field.request("focus")
+  field.request("selectAll")
+  cut.value = field.request("cut") || ""
+}
+function verify() {
+  status.value = takeResult(cut.value)?.status + " " + value.value
+}
+</script>
+<style>
+.panel { height: 80px; overflow-y: auto; display:flex; flex-direction:column; }
+.gap { height: 180px; flex-shrink: 0; }
+</style>

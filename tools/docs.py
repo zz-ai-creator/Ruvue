@@ -46,6 +46,17 @@ def dump(data):
 
 
 cap = cli("capabilities")
+host = cap["scriptHost"]
+actions = host["element"]["commands"]
+params = host["arguments"]
+assert set(params) <= set(actions) and len(actions) == len(set(actions))
+union = ["{" + name + ": " + params[name] + "}" if name in params else json.dumps(name) for name in actions]
+types = (ROOT / "tools/host-types.d.ts.in").read_text(encoding="utf8")
+types = types.replace("@ACTIONS@", "\n    | ".join(union))
+for name in cap["modules"]["ruvue/host"]:
+    if not re.search(r"\b" + name + r"\b", types):
+        raise SystemExit(f"Missing host export {name}")
+output(ROOT / "types/ruvue.d.ts", types)
 contracts = cap["elementContracts"]
 if set(cap["elements"]) != set(contracts) or cli("list")["registered"] != cap["elements"]:
     raise SystemExit("Inconsistent element registry")

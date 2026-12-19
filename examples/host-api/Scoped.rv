@@ -1,0 +1,30 @@
+<template>
+  <window title="Scoped notes" width="400px" height="380px">
+    <div id="first"><input native-ref="note" aria-label="First" v-model="first" /></div>
+    <div id="second"><input native-ref="note" aria-label="Second" v-model="second" /></div>
+    <button @click="edit">Select emoji</button>
+    <button @click="read">Read result</button>
+    <text id="summary">{{ status }}</text>
+  </window>
+</template>
+
+<script lang="rust">
+struct State { first:String, second:String, status:String, ticket:u64 }
+fn init()->State { State { first:"Left".into(), second:"A🙂B".into(), status:"Ready".into(), ticket:0 } }
+impl State {
+    fn edit(&mut self, tasks:&mut Tasks<Self>) {
+        let host=tasks.host();
+        if host.elements("note",None).len()!=2 {return}
+        let Some(root)=host.reference("second") else {return};
+        let [editor]=&root.children("note")[..] else {return};
+        editor.focus();
+        editor.request(app::Action::Select([1,3]));
+        self.ticket=editor.request(app::Action::Selected).unwrap_or_default();
+    }
+    fn read(&mut self,tasks:&mut Tasks<Self>) {
+        if let Some(app::Reply::Text(text))=tasks.host().take_result(self.ticket) {
+            self.status=format!("Selection {text}");
+        }
+    }
+}
+</script>

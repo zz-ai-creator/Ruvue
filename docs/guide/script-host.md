@@ -90,3 +90,44 @@ Use `host.viewport()` / `viewport()` and `host.element(id)` / `element(id).snaps
 ## Verification and limits
 
 Run `python tools/host-api.py target/debug/ruvue.exe` after building the CLI. This covers five language/engine combinations and native picking. Real focus, decorations, drag, monitor selection and clipboard permissions depend on the system. S3 still needs authoritative window-manager acknowledgements, live monitor/state queries and editor composition control. No guessed values are returned. Keep UI changes in templates and CSS. A changed host contract requires rebuilding the host.
+
+## Contract 2 · Native references and results
+
+See [Scoped.rv](../../examples/host-api/Scoped.rv), [ScopedScript.rv](../../examples/host-api/ScopedScript.rv) and [Inspect.rv](../../examples/host-api/Inspect.rv). Static `native-ref="note"` may repeat. IDs stay unique. Rust `host.reference` looks up a unique ID. `host.elements(name, None)` and TS `elements(name)` return matches in live order. Choose an explicit root. `children` includes all matching descendants across nested components. References pin one mount. Query again for the new order after a move. Component refs are unchanged. The optional RVUI v2 bit 62 requires a matching host when used.
+
+```vue
+<script lang="rust">
+fn select(state: &mut State, tasks: &mut Tasks<State>) {
+    if let Some(root) = tasks.host().reference("second") {
+        if let [editor] = &root.children("note")[..] {
+            editor.focus();
+            editor.request(app::Action::Select([1, 3]));
+            state.ticket = editor.request(app::Action::Selected).unwrap_or_default();
+        }
+    }
+}
+</script>
+```
+
+```vue
+<script setup lang="ts">
+import { elements, takeResult } from "ruvue/host"
+const ticket = ref("")
+function select() {
+  const editor = elements("second")[0]?.children("note")[0]
+  if (!editor) return
+  editor.request("focus")
+  editor.request({select:[1,3]})
+  ticket.value = editor.request("selected") || ""
+}
+function read() {
+  const reply = takeResult(ticket.value)
+  if (reply?.status === "text") return reply.value
+}
+</script>
+```
+
+- `request` returns None or null on refusal. Consume a ticket once in a later event via `host.take_result` or `takeResult`. The window keeps 256 replies. Pending, consumed and evicted tickets return no result. Applied means processed on the UI thread. Other outcomes include unchanged, cancelled on stale mount, rejected on invalid state and unsupported for unavailable clipboard. OS confirmation and presentation remain separate.
+- `tasks.watch_host` and `watchHost` sample on component timers in milliseconds. The callback runs on first sample and changes, coalescing intermediate values. Use comparable snapshots or JSON data. Cancel by key in Rust or via the returned function in TS. Unmount disposes the timer. Polling wakes the host. Use `revision()` for manual comparisons.
+- `horizontal` and `scroll` give current and maximum offsets. `smooth` takes a logical destination and milliseconds. `reveal` scrolls ancestors. `firstFocus` targets the first eligible descendant. `local` maps a physical window pixel to a clipped local physical point. `measure` takes positive logical width or null and returns width, height and first baseline for text. `caret` gives physical x, y and height.
+- `selectText` selects ordinary text. `selectionText` reads scene selection and `selected` reads editor selection. `placeCaret` takes physical coordinates and an extend flag. `type` groups typing for undo, `insert` commits independently. Cut deletes only on successful copy. The second `announce` argument enables assertive announcements. See [types](../../types/ruvue.d.ts).

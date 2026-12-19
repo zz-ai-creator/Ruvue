@@ -44,7 +44,24 @@ function __newTimers(observe) {
                 keyed.set(key, id);
                 return true;
             }
+            const refs = (id, parent="") => live ? call("refs", id, parent).map(token => ({
+                token,
+                snapshot: () => live ? call("snapshot", id, token) : null,
+                children: name => refs(name,token),
+                request: op => live ? call("request", id, token, JSON.stringify(op)) : null
+            })) : [];
             return {
+                get elements(){call("track");return refs},
+                get watchHost(){call("track");return (read,update,ms) => {
+                    let previous;
+                    const id=add(() => {
+                        const value=read(), key=JSON.stringify(value);
+                        if(key!==previous){previous=key;update(value);}
+                    },ms,true);
+                    return () => clear(id);
+                }},
+                get revision(){call("track");return () => live ? call("revision") : 0},
+                takeResult: ticket => live ? call("takeResult", ticket) : null,
                 get platform(){return call("env").platform}, get arch(){return call("env").arch},
                 get family(){return call("env").family}, get debug(){return call("env").debug},
                 currentWindow: op => send("window", JSON.stringify(op)),

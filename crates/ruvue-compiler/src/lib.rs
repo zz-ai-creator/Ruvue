@@ -1,4 +1,19 @@
 //! Backend-independent component frontend. Offsets are UTF-8 bytes in the source file.
+pub const HOST_EXPORTS: &[&str] = &[
+    "platform",
+    "arch",
+    "family",
+    "debug",
+    "currentWindow",
+    "viewport",
+    "element",
+    "elements",
+    "clipboard",
+    "takeClipboard",
+    "takeResult",
+    "watchHost",
+    "revision",
+];
 pub const SETUP_RUNTIME: &str = concat!(include_str!("setup.js"), "\n", include_str!("bridge.js"));
 /// Public element vocabulary for native templates and tooling.
 pub const TAGS: &[&str] = &[

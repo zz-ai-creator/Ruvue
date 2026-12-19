@@ -297,6 +297,7 @@ fn template(node:&rvui::Node)->Template{
         value_min: b.value_min.bind(),
         value_max: b.value_max.bind(),
         value_now: b.value_now.bind(),
+        native_ref: b.native_ref.bind(),
         element_id: b.element_id.bind(),
         label_for: b.label_for.bind(),
         value_text: b.value_text.bind(),

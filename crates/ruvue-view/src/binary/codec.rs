@@ -413,7 +413,8 @@ bindings!(
     58: label,
     59: editor,
     60: button_action,
-    61: popup;
+    61: popup,
+    62: native_ref;
     runs,
     inline,
     byte,

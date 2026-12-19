@@ -236,6 +236,22 @@ impl<S> Tasks<S> {
     pub fn host(&self) -> &crate::app::Host {
         self.port.host()
     }
+    /// Sample on the existing component clock. Only changed values reach state.
+    pub fn watch_host<T: PartialEq + Clone + 'static>(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        read: impl Fn(&crate::app::Host) -> Option<T> + 'static,
+        mut update: impl FnMut(&mut S, Option<T>) + 'static,
+    ) -> Outcome<()> {
+        let host = self.host().clone();
+        let mut last = crate::app::Changes::default();
+        self.every(key, ms, move |state| {
+            if let Some(value) = last.poll(read(&host)) {
+                update(state, value)
+            }
+        })
+    }
     pub fn pending(&self, key: &str) -> bool {
         self.entries.values().any(|e| e.key == key)
     }

@@ -371,7 +371,7 @@ impl Program {
                 .replace("// @host_pick",r#"
                     if let Some(world)=live.graphics.get(_key).and_then(|g|g.world.as_ref())
                         && let Some(point)=world.viewport_point(scene,_position) {
-                        self.app.picked(&id,instance,ruvue_runtime::app::Pick{point,shape:world.hit(point).map(|id|id.to_string())});
+                        self.app.picked(&id,instance,ruvue_runtime::app::Pick{point,shape:world.hit(point).map(|id|id.to_string())});return Some(R::Applied);
                     }
                 "#)
                 .replace("// @graphics_state","graphics:BTreeMap<Key,NativeGraphic>,")

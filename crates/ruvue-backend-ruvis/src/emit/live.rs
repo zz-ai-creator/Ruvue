@@ -75,6 +75,7 @@ struct Link {
     keys: Vec<KeyBinding>,
     role: Option<String>,
     element_id: Option<(bool, String)>,
+    native_ref: Option<String>,
     label_for: Option<(bool, String)>,
     aria_current: Option<(bool, String)>,
     aria_pressed: Option<(bool, String)>,
@@ -1018,6 +1019,14 @@ impl Pass<'_> {
                     link.label_field = Some(binding(&a.value, a.byte)?)
                 }
                 Role::Literal if image && a.name == "alt" => link.label = Some(a.value),
+                Role::Literal if a.name == "native-ref" => {
+                    if !name(&a.value) || link.native_ref.replace(a.value).is_some() {
+                        return Err(error(
+                            a.byte,
+                            "Expected a single literal native-ref name".into(),
+                        ));
+                    }
+                }
                 Role::Event if a.name == "layout" => {
                     if !matches!(n.source_tag.as_str(), "div" | "surface") || !name(&a.value) {
                         return Err(error(
@@ -2523,8 +2532,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "element_id:{:?},label_for:{:?},generation:{:?},label_field:{:?},",
-            link.element_id, link.label_for, link.generation, link.label_field
+            "native_ref:{:?},element_id:{:?},label_for:{:?},generation:{:?},label_field:{:?},",
+            link.native_ref, link.element_id, link.label_for, link.generation, link.label_field
         )
         .unwrap();
         writeln!(out, "language:{:?},", node.styles[0].language).unwrap();

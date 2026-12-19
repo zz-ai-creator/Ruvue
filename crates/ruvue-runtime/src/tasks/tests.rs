@@ -220,3 +220,31 @@ fn keyed_timing_helpers_replace_suppress_and_retire() {
     assert!(!t.deliver(&mut v, 4, true));
     assert_eq!(v, 3);
 }
+
+#[test]
+fn host_watch_coalesces_and_cancels() {
+    let port = TaskPort::default();
+    let mut t = scope::<Vec<usize>>(&port);
+    let mut state = vec![];
+    t.watch_host(
+        "viewport",
+        20,
+        |h| h.viewport().map(|v| v.mounted),
+        |values, v| values.push(v.unwrap_or_default()),
+    )
+    .unwrap();
+    for count in [1, 2, 3] {
+        port.host().publish(
+            crate::app::Viewport {
+                mounted: count,
+                ..Default::default()
+            },
+            BTreeMap::new(),
+        );
+    }
+    assert!(t.deliver(&mut state, 1, true));
+    t.deliver(&mut state, 1, true);
+    assert_eq!(state, vec![3]);
+    t.cancel("viewport");
+    assert!(!t.deliver(&mut state, 1, true));
+}

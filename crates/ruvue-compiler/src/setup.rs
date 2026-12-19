@@ -233,18 +233,7 @@ impl Setup {
                             let key = spec.local.name.as_str();
                             if spec.imported.span().source_text(body) != key
                                 || !(if host {
-                                    matches!(
-                                        key,
-                                        "platform"
-                                            | "arch"
-                                            | "family"
-                                            | "debug"
-                                            | "currentWindow"
-                                            | "viewport"
-                                            | "element"
-                                            | "clipboard"
-                                            | "takeClipboard"
-                                    )
+                                    crate::HOST_EXPORTS.contains(&key)
                                 } else {
                                     matches!(
                                         key,

@@ -35,12 +35,20 @@ for mod in ("ruvue/host", "ruvue/timers"):
         assert name in types, name
 exercise(example / "App.rv", "native", example / "smoke.json")
 exercise(example / "Drawing.rv", "native", example / "drawing.json")
+exercise(example / "Scoped.rv", "native", example / "scoped.json")
+exercise(example / "Rows.rv", "native", example / "rows.json")
 with tempfile.TemporaryDirectory() as temp:
     js = Path(temp) / "JavaScript.rv"
     ts = example / "Script.rv"
     js.write_text(ts.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")
     for engine in ("quickjs", "v8"):
         exercise(example / "Limits.rv", engine, example / "limits.json")
+        for name, scenario in (("ScopedScript", "scoped"), ("Inspect", "inspect")):
+            source = example / (name + ".rv")
+            converted = Path(temp) / (name + ".rv")
+            converted.write_text(source.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")
+            for script in (source, converted):
+                exercise(script, engine, example / (scenario + ".json"))
         steps = exercise(example / "Controlled.rv", engine, example / "controlled.json")
         assert steps[-1]["semantics"]["value"] == "Ada", steps
         for path in (ts, js):

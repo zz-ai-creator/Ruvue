@@ -1,0 +1,11 @@
+[
+  {"click":"Reverse"},
+  {"click":"Inspect"},
+  {"assertVisible":"Moved"},
+  {"click":"Clear"},
+  {"click":"Inspect"},
+  {"assertVisible":"Empty"},
+  {"click":"Restore"},
+  {"click":"Inspect"},
+  {"assertVisible":"Remounted"}
+]

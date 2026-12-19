@@ -48,6 +48,31 @@ impl Window {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
+    FirstFocus,
+    ScrollBy([f64; 2]),
+    Smooth([f64; 2], u32),
+    StopScroll,
+    Top,
+    Bottom,
+    Reveal,
+    Local([i32; 2]),
+    Measure(Option<f32>),
+    ExtendLeft,
+    ExtendRight,
+    ExtendUp,
+    ExtendDown,
+    ExtendHome,
+    ExtendEnd,
+    Type(String),
+    PlaceCaret([i32; 2], bool),
+    Copy,
+    Cut,
+    Paste,
+    Selected,
+    SelectText([usize; 2]),
+    ClearSelection,
+    SelectionText,
+    Announce(String, bool),
     Focus,
     Pick([f32; 2]),
     Scroll([f64; 2]),
@@ -65,7 +90,7 @@ pub enum Action {
     Up,
     Down,
 }
-#[derive(Default, Clone, Debug, Serialize)]
+#[derive(Default, Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Element {
     pub instance: u64,
@@ -78,9 +103,14 @@ pub struct Element {
     pub selection: Option<[usize; 2]>,
     pub composing: bool,
     pub read_only: bool,
+    pub horizontal: Option<(f64, f64)>,
+    pub hovered: bool,
+    pub pressed: bool,
+    pub invalid: bool,
+    pub caret: Option<[i32; 3]>,
     pub scroll: Option<(f64, f64)>,
 }
-#[derive(Default, Clone, Debug, Serialize)]
+#[derive(Default, Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Viewport {
     pub logical: [f32; 2],
@@ -90,6 +120,14 @@ pub struct Viewport {
     pub mounted: usize,
 }
 impl Viewport {
+    pub fn physical_point(&self, p: [f32; 2]) -> Option<[f32; 2]> {
+        if self.logical.iter().any(|v| *v <= 0.) {
+            return None;
+        }
+        Some(std::array::from_fn(|i| {
+            p[i] * self.physical[i] as f32 / self.logical[i]
+        }))
+    }
     pub fn logical_point(&self, p: [f32; 2]) -> Option<[f32; 2]> {
         if self.physical.contains(&0) {
             return None;
@@ -110,8 +148,14 @@ pub enum Clipboard {
     Read,
     Write(String),
 }
+mod references;
+pub use references::*;
 #[derive(Default)]
 struct State {
+    revision: u64,
+    index: Vec<MountedElement>,
+    next: u64,
+    results: BTreeMap<u64, Reply>,
     track: bool,
     clipboard: Option<Clipboard>,
     processing: bool,
@@ -119,7 +163,7 @@ struct State {
     picks: BTreeMap<String, (u64, Pick)>,
     view: Option<Viewport>,
     nodes: BTreeMap<String, Element>,
-    queue: VecDeque<(String, u64, Action)>,
+    queue: VecDeque<(String, u64, Action, u64)>,
     window: Option<Box<dyn Fn(Window) -> bool + Send + Sync>>,
 }
 /// Last presented data and bounded requests for one application window.
@@ -196,9 +240,17 @@ impl Host {
         self.0.lock().unwrap().nodes.get(id).cloned()
     }
     pub fn act(&self, id: &str, op: Action) -> bool {
+        self.enqueue(id, None, op, false).is_some()
+    }
+    fn enqueue(&self, id: &str, instance: Option<u64>, op: Action, receipt: bool) -> Option<u64> {
         let mut s = self.0.lock().unwrap();
-        let Some(node) = s.nodes.get(id) else {
-            return false;
+        let node = if let Some(i) = instance {
+            &s.index
+                .iter()
+                .find(|m| m.node.instance == i && m.id == id)?
+                .node
+        } else {
+            s.nodes.get(id)?
         };
         if s.queue.len() >= 256
             || node.hidden
@@ -206,7 +258,24 @@ impl Host {
             || node.composing
             || match &op {
                 Action::Pick(point) => !node.drawing || !point.iter().all(|v| v.is_finite()),
-                Action::Focus | Action::Scroll(_) => false,
+                Action::Focus
+                | Action::Scroll(_)
+                | Action::ScrollBy(_)
+                | Action::Top
+                | Action::Bottom
+                | Action::StopScroll
+                | Action::Reveal
+                | Action::FirstFocus
+                | Action::Local(_)
+                | Action::ClearSelection
+                | Action::SelectionText
+                | Action::SelectText(_) => false,
+                Action::Announce(t, _) => t.is_empty() || t.len() > 65536,
+                Action::Smooth(p, ms) => *ms == 0 || !p.iter().all(|x| x.is_finite()),
+                Action::Measure(w) => w.is_some_and(|x| !x.is_finite() || x < 0.),
+                Action::Copy | Action::Selected => node.selection.is_none(),
+                Action::Cut => node.selection.is_none() || node.read_only,
+                Action::Paste | Action::Type(_) => !node.editor || node.read_only,
                 Action::Insert(_)
                 | Action::Backspace
                 | Action::Delete
@@ -215,33 +284,60 @@ impl Host {
                 Action::Select(_) => node.selection.is_none(),
                 _ => !node.editor,
             }
-            || matches!(&op,Action::Insert(t) if t.len()>65536)
-            || matches!(op,Action::Scroll(p) if !p.iter().all(|x|x.is_finite()))
+            || matches!(&op,Action::Insert(t)|Action::Type(t) if t.len()>65536)
+            || matches!(op,Action::Scroll(p)|Action::ScrollBy(p) if !p.iter().all(|x|x.is_finite()))
         {
-            return false;
+            return None;
         }
         let instance = node.instance;
         if let Some(send) = &s.window
             && !send(Window::Redraw)
         {
-            return false;
+            return None;
         }
         if matches!(op, Action::Pick(_)) {
             s.picks.remove(id);
         }
-        s.queue.push_back((id.into(), instance, op));
-        true
+        let ticket = if receipt {
+            s.next += 1;
+            s.next
+        } else {
+            0
+        };
+        s.queue.push_back((id.into(), instance, op, ticket));
+        Some(ticket)
     }
     #[doc(hidden)]
     pub fn publish(&self, view: Viewport, nodes: BTreeMap<String, Element>) {
+        let index = nodes
+            .iter()
+            .map(|(id, node)| MountedElement {
+                id: id.clone(),
+                node: node.clone(),
+                parents: vec![],
+            })
+            .collect();
+        self.publish_frame(view, nodes, index)
+    }
+    #[doc(hidden)]
+    pub fn publish_frame(
+        &self,
+        view: Viewport,
+        nodes: BTreeMap<String, Element>,
+        index: Vec<MountedElement>,
+    ) {
         let mut s = self.0.lock().unwrap();
+        if s.index != index || s.view.as_ref() != Some(&view) {
+            s.revision += 1;
+        }
+        s.index = index;
         s.picks
             .retain(|id, (instance, _)| nodes.get(id).is_some_and(|n| n.instance == *instance));
         s.view = Some(view);
         s.nodes = nodes;
     }
     #[doc(hidden)]
-    pub fn drain(&self) -> VecDeque<(String, u64, Action)> {
+    pub fn drain(&self) -> VecDeque<(String, u64, Action, u64)> {
         std::mem::take(&mut self.0.lock().unwrap().queue)
     }
     #[doc(hidden)]
@@ -268,12 +364,30 @@ impl Host {
         if trial
             && matches!(
                 name.as_str(),
-                "act" | "window" | "clipboard" | "takeClipboard"
+                "request" | "takeResult" | "act" | "window" | "clipboard" | "takeClipboard"
             )
         {
             return Ok(Text(if args.is_empty() { "null" } else { "false" }.into()));
         }
         let value = match (name.as_str(), args) {
+            ("revision", []) => serde_json::json!(self.revision()),
+            ("refs", [Text(id), Text(scope)]) => serde_json::json!(
+                self.elements(id, scope.parse().ok())
+                    .iter()
+                    .map(|e| e.instance().to_string())
+                    .collect::<Vec<_>>()
+            ),
+            ("snapshot", [Text(id), Text(token)]) => serde_json::json!(self.lookup(id, token)),
+            ("request", [Text(id), Text(token), Text(raw)]) => serde_json::json!(
+                token
+                    .parse()
+                    .ok()
+                    .and_then(|i| self.enqueue(id, Some(i), serde_json::from_str(raw).ok()?, true))
+                    .map(|n| n.to_string())
+            ),
+            ("takeResult", [Text(token)]) => {
+                serde_json::json!(token.parse().ok().and_then(|i| self.take_result(i)))
+            }
             ("track", []) => {
                 self.track();
                 serde_json::Value::Null

@@ -90,3 +90,44 @@ function schedule() {
 ## 验证与限制
 
 编译 CLI 后运行 `python tools/host-api.py target/debug/ruvue.exe`，覆盖五种语言和引擎组合以及原生拾取。实际窗口焦点、装饰、拖动、显示器和剪贴板权限受平台影响。S3 保留窗口管理器确认回执、实时显示器与窗口状态查询、IME 组合控制等缺口，不返回猜测的状态。界面调整优先修改模板和 CSS。宿主契约变更需要重新编译。
+
+## 契约 2 · 原生引用与执行结果
+
+见 [Scoped.rv](../../examples/host-api/Scoped.rv)、[ScopedScript.rv](../../examples/host-api/ScopedScript.rv) 和 [Inspect.rv](../../examples/host-api/Inspect.rv)。静态 `native-ref="note"` 可重复，ID 仍须唯一。Rust 用 `host.reference` 查找唯一 ID，`host.elements(name, None)` 和 TS `elements(name)` 返回当前顺序的所有匹配项。显式选定组件根后，`children` 查找全部同名后代，可穿过嵌套组件。原引用跟随挂载实例，重排后重新查询顺序，卸载后失效。组件 ref 保留原语义。RVUI v2 使用可选位 62，有新字段时需要配套宿主。
+
+```vue
+<script lang="rust">
+fn select(state: &mut State, tasks: &mut Tasks<State>) {
+    if let Some(root) = tasks.host().reference("second") {
+        if let [editor] = &root.children("note")[..] {
+            editor.focus();
+            editor.request(app::Action::Select([1, 3]));
+            state.ticket = editor.request(app::Action::Selected).unwrap_or_default();
+        }
+    }
+}
+</script>
+```
+
+```vue
+<script setup lang="ts">
+import { elements, takeResult } from "ruvue/host"
+const ticket = ref("")
+function select() {
+  const editor = elements("second")[0]?.children("note")[0]
+  if (!editor) return
+  editor.request("focus")
+  editor.request({select:[1,3]})
+  ticket.value = editor.request("selected") || ""
+}
+function read() {
+  const reply = takeResult(ticket.value)
+  if (reply?.status === "text") return reply.value
+}
+</script>
+```
+
+- `request` 拒绝入队时返回 None 或 null，成功后在后续事件用 `host.take_result` 或 `takeResult` 消费一次。每窗口保留最近 256 条结果。待执行、已消费和淘汰均返回空。applied 表示 UI 已处理，unchanged 表示未变化，cancelled 表示目标失效，rejected 表示执行条件不满足，unsupported 包括剪贴板不可用。此回执不保证最终呈现或系统确认。
+- `tasks.watch_host` 和 `watchHost` 按指定毫秒间隔使用组件定时器，首次和变化后回调，同间隔内合并。读取可比较的快照或可 JSON 序列化值。Rust 按键取消，TS 调用返回函数，卸载自动清理。采样会唤醒宿主。可用 `revision()` 主动比对。
+- `horizontal` 与 `scroll` 分别提供横纵当前位置与上限。`smooth` 使用逻辑目标和毫秒数，`reveal` 滚动祖先，`firstFocus` 聚焦首个可用后代。`local` 将窗口物理像素映射到裁剪内局部物理坐标。`measure` 对文本接受正逻辑宽度或 null，返回宽、高及首行基线。`caret` 为物理 x、y 和高度。
+- `selectText` 选择普通文字，`selectionText` 读取场景普通选区，`selected` 读取编辑器选区。`placeCaret` 接受物理位置和扩选标志。`type` 连续键入合并撤销，`insert` 独立提交。剪切仅在复制成功后删除。`announce` 第二参数表示紧急播报。完整参数见[类型声明](../../types/ruvue.d.ts)。

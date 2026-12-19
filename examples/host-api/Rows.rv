@@ -1,0 +1,36 @@
+<template>
+  <window title="Rows" width="360px" height="300px">
+    <div v-for="row in rows" :key="row.id" native-ref="row"><text>{{ row.id }}</text></div>
+    <button @click="reverse">Reverse</button>
+    <button @click="inspect">Inspect</button>
+    <button @click="clear">Clear</button>
+    <button @click="restore">Restore</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script lang="rust">
+struct Row { id: String }
+struct State { rows: Vec<Row>, pinned: u64, status: String }
+fn init() -> State {
+    State { rows: vec![Row { id:"A".into() }, Row { id:"B".into() }], pinned:0, status:"Ready".into() }
+}
+impl State {
+    fn reverse(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(row) = tasks.host().elements("row", None).first() {
+            self.pinned = row.instance();
+            self.rows.reverse();
+        }
+    }
+    fn inspect(&mut self, tasks: &mut Tasks<Self>) {
+        let refs = tasks.host().elements("row", None);
+        self.status = match refs.as_slice() {
+            [] => "Empty",
+            [_, item] if item.instance() == self.pinned => "Moved",
+            [a,b] if a.instance() != self.pinned && b.instance() != self.pinned => "Remounted",
+            _ => "Unexpected",
+        }.into();
+    }
+    fn clear(&mut self) { self.rows.clear(); }
+    fn restore(&mut self) { self.rows = init().rows; }
+}
+</script>

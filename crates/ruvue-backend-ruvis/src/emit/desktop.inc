@@ -62,9 +62,9 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     // @watch_update
     {
         let WindowState {
-            bridge, clipboard, ..
+            bridge, clipboard, live, ..
         } = &mut *view;
-        bridge.app.service_clipboard(|op| {
+        let mut transfer=|op| {
             use ruvue_runtime::app::Clipboard as Request;
             use ui::{Clipboard, Transfer};
             if clipboard.is_none() {
@@ -78,10 +78,9 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
                     _ => Err("Expected at most 1 MiB of text".into()),
                 },
             }
-        });
-    }
-    if view.bridge.apply_host(&view.live, scene) {
-        observe(&mut view, scene);
+        };
+        bridge.app.service_clipboard(&mut transfer);
+        if bridge.apply_host(live,scene,&mut transfer){observe(&mut view,scene);}
     }
     if view.live.needs_refresh(scene, &view.bridge.model) {
         view.sync(scene);

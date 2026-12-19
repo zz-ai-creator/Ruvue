@@ -1,0 +1,11 @@
+[
+  {"click":"Probe"},
+  {"assertFocused":"Value"},
+  {"advanceMs":60},
+  {"assertVisible":"Scrolled"},
+  {"click":"Inspect"},
+  {"assertVisible":"metrics y applied"},
+  {"click":"Cut offline"},
+  {"click":"Check text"},
+  {"assertVisible":"unsupported xy"}
+]

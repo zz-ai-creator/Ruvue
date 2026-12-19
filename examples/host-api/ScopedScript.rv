@@ -1,0 +1,28 @@
+<template>
+  <window title="Scoped notes" width="400px" height="380px">
+    <div id="first"><input native-ref="note" aria-label="First" v-model="first" /></div>
+    <div id="second"><input native-ref="note" aria-label="Second" v-model="second" /></div>
+    <button @click="edit">Select emoji</button>
+    <button @click="read">Read result</button>
+    <text id="summary">{{ status }}</text>
+  </window>
+</template>
+
+<script setup lang="ts">
+import { elements, takeResult } from "ruvue/host"
+const first = ref("Left")
+const second = ref("A🙂B")
+const status = ref("Ready")
+const ticket = ref("")
+function edit() {
+  if (elements("note").length !== 2) return
+  const editor = elements("second")[0].children("note")[0]
+  editor.request("focus")
+  editor.request({select:[1,3]})
+  ticket.value = editor.request("selected") || ""
+}
+function read() {
+  const reply = takeResult(ticket.value)
+  if (reply?.status === "text") status.value = "Selection " + reply.value
+}
+</script>

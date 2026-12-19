@@ -31,11 +31,68 @@ declare module "ruvue/host" {
     selection: Pair | null
     composing: boolean
     readOnly: boolean
+    horizontal: Pair | null
+    hovered: boolean
+    pressed: boolean
+    invalid: boolean
+    caret: [number,number,number] | null
     scroll: Pair | null
   }
-  export type Action = "focus" | "selectAll" | "undo" | "redo" | "backspace"
-    | "delete" | "home" | "end" | "left" | "right" | "up" | "down"
-    | {scroll: Pair} | {select: Pair} | {insert: string} | {pick: Pair}
+  export type Action =
+    "focus"
+    | {scroll: Pair}
+    | {select: Pair}
+    | "selectAll"
+    | {insert: string}
+    | "undo"
+    | "redo"
+    | "backspace"
+    | "delete"
+    | "home"
+    | "end"
+    | "left"
+    | "right"
+    | "up"
+    | "down"
+    | {pick: Pair}
+    | "firstFocus"
+    | {scrollBy: Pair}
+    | {smooth: [Pair,number]}
+    | "stopScroll"
+    | "top"
+    | "bottom"
+    | "reveal"
+    | {local: Pair}
+    | {measure: number | null}
+    | "extendLeft"
+    | "extendRight"
+    | "extendUp"
+    | "extendDown"
+    | "extendHome"
+    | "extendEnd"
+    | {type: string}
+    | {placeCaret: [Pair,boolean]}
+    | "copy"
+    | "cut"
+    | "paste"
+    | "selected"
+    | {selectText: Pair}
+    | "clearSelection"
+    | "selectionText"
+    | {announce: [string,boolean]}
+  export type Reply = {status:"applied"|"unchanged"|"rejected"|"cancelled"|"unsupported"}
+    | {status:"point",value:Pair} | {status:"metrics",value:[number,number,number]}
+    | {status:"text",value:string}
+  export interface ElementRef {
+    readonly token: string
+    snapshot(): ElementSnapshot | null
+    children(id:string): ElementRef[]
+    request(action:Action): string | null
+  }
+  export function elements(id:string): ElementRef[]
+  export function takeResult(ticket:string): Reply | null
+  export function watchHost<T>(read:()=>T,update:(value:T)=>void,ms:number):()=>void
+  export function revision(): number
   export function element(id: string): {
     snapshot(): ElementSnapshot | null
     act(action: Action): boolean

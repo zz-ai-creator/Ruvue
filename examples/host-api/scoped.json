@@ -1,0 +1,6 @@
+[
+  {"click":"Select emoji"},
+  {"assertFocused":"Second"},
+  {"click":"Read result"},
+  {"assertVisible":"Selection 🙂"}
+]

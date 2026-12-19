@@ -5,12 +5,14 @@ impl Bridge {
         if !self.app.tracking() {
             return;
         }
+        let mut index=Vec::new();
         let mut duplicates = BTreeSet::new();
         for key in &live.order {
             let Some(n) = live.mounted.get(key) else {
                 continue;
             };
-            let Some(id) = n.semantics.element_id.as_ref() else {
+            let alias=live.specs[key.0].native_ref;
+            if alias.is_none() && n.semantics.element_id.is_none() {
                 continue;
             };
             let h = n.handle;
@@ -32,8 +34,24 @@ impl Bridge {
                 selection,
                 composing: editor.is_some_and(ui::Editor::composing),
                 read_only: editor.is_some_and(ui::Editor::is_read_only),
+                horizontal: scene.horizontal_range(h),
+                hovered: scene.hovered_node()==Some(h),
+                pressed: scene.pressed_node()==Some(h),
+                invalid: n.invalid,
+                caret: if scene.focused()==Some(h) && selection.is_some(){scene.caret_area()}else{None},
                 scroll: scene.scroll_range(h),
             };
+            let mut parents=Vec::new();
+            let mut next=n.parent.as_ref();
+            while let Some(p)=next.and_then(|key|live.mounted.get(key)) {
+                parents.push(p.instance);
+                next=p.parent.as_ref();
+            }
+            if let Some(id)=alias && n.semantics.element_id.as_deref()!=Some(id){
+                index.push(ruvue_runtime::app::MountedElement{id:id.to_owned(),node:node.clone(),parents:parents.clone()});
+            }
+            let Some(id)=n.semantics.element_id.as_ref() else {continue};
+            index.push(ruvue_runtime::app::MountedElement{id:id.clone(),node:node.clone(),parents});
             if nodes.insert(id.clone(), node).is_some() {
                 duplicates.insert(id.clone());
             }
@@ -41,7 +59,7 @@ impl Bridge {
         for id in duplicates {
             nodes.remove(&id);
         }
-        self.app.publish(
+        self.app.publish_frame(
             Viewport {
                 logical: scene.logical_size(),
                 physical: scene.physical_size(),
@@ -49,7 +67,7 @@ impl Bridge {
                 reduced_motion: live.reduce_motion,
                 mounted: live.mounted.len(),
             },
-            nodes,
+            nodes,index,
         );
     }
     fn host_flags(live: &Live, n: &Mounted) -> (bool, bool) {
@@ -62,40 +80,82 @@ impl Bridge {
         }
         (hidden, disabled)
     }
-    fn apply_host(&self, live: &Live, scene: &mut Scene) -> bool {
+    fn apply_host(&self, live: &Live, scene: &mut Scene, mut clipboard:impl FnMut(ruvue_runtime::app::Clipboard)->Result<Option<String>,String>) -> bool {
         use ruvue_runtime::app::{Action as A, byte_offset};
         let mut changed = false;
-        for (id, instance, op) in self.app.drain() {
-            let Some((_key, n)) = live.mounted.iter().find(|(_, n)| {
-                n.instance == instance && n.semantics.element_id.as_ref() == Some(&id)
+        use ruvue_runtime::app::{Reply as R,Clipboard as C};
+        for (id, instance, op,ticket) in self.app.drain() {
+            let result=(|| -> Option<R>{
+            let Some((_key, n)) = live.mounted.iter().find(|(key, n)| {
+                n.instance == instance && (n.semantics.element_id.as_ref() == Some(&id)||live.specs[key.0].native_ref==Some(id.as_str()))
             }) else {
-                continue;
+                return Some(R::Cancelled);
             };
-            let h = n.handle;
-            if Self::host_flags(live, n) != (false, false)
-                || scene.editor(h).is_some_and(ui::Editor::composing)
-            {
-                continue;
-            }
-            changed |= match op {
-                A::Focus => scene.focus_preserving_modality(h).is_ok(),
+            let h=n.handle;
+            let editor=scene.editor(h);
+            if Self::host_flags(live,n)!=(false,false)||editor.is_some_and(ui::Editor::composing){return None}
+            let focused=scene.focused()==Some(h);
+            let dirty=match op {
+                A::FirstFocus=>{scene.focus_first_descendant(h).ok()??;true},
+                A::Top|A::Bottom=>scene.scroll_to(h,if matches!(op,A::Bottom){scene.scroll_range(h)?.1}else{0.}).ok()?,
+                A::ScrollBy([x,y])=>scene.scroll_xy(h,scene.horizontal_range(h)?.0+x,scene.scroll_range(h)?.0+y).ok()?,
+                A::Smooth(to,ms)=>{scene.smooth_scroll(h,to,[0.,0.],std::time::Duration::from_millis(ms.into())).ok()?;true}
+                A::StopScroll=>scene.stop_scroll(h),
+                A::Reveal=>{
+                    let mut parent=n.parent.as_ref();
+                    let mut did=None;
+                    while let Some(p)=parent.and_then(|k|live.mounted.get(k)){
+                        if scene.scroll_range(p.handle).is_some(){
+                            did=Some(scene.reveal(p.handle,h).ok()?||did.unwrap_or(false));
+                        }
+                        parent=p.parent.as_ref();
+                    }
+                    did?
+                }
+                A::Local([x,y])=>return Some(R::Point(scene.local_point(h,x,y)?)),
+                A::Measure(width)=>{let m=scene.text_metrics(h,width).ok()?;return Some(R::Metrics([m.width,m.height,m.baseline]))}
+                A::Announce(text,urgent)=>{scene.announce(text,urgent);true}
+                A::SelectText([a,b])=>{
+                    let text=n.text.as_deref()?;
+                    scene.select_text((h,byte_offset(text,a)?),(h,byte_offset(text,b)?)).ok()?;true
+                }
+                A::SelectionText=>return Some(R::Text(scene.selected_text("\n"))),
+                A::ClearSelection=>{scene.clear_text_selection();true}
+                A::Selected=>return Some(R::Text(editor.filter(|e|!e.is_password())?.selected().into())),
+                A::Copy|A::Cut=>{
+                    if matches!(op,A::Cut) && (!focused||editor?.is_read_only()){return None}
+                    let text=editor?.clipboard_text()?.to_owned();
+                    if text.len()>1048576{return None}
+                    if clipboard(C::Write(text)).is_err(){return Some(R::Unsupported)}
+                    if matches!(op,A::Copy){return Some(R::Applied)}
+                    scene.edit(ui::Edit::Cut)
+                }
+                A::Paste=>{
+                    if !focused || editor?.is_read_only(){return None}
+                    let Ok(Some(t))=clipboard(C::Read) else{return Some(R::Unsupported)};
+                    if t.len()>1048576{return None}
+                    scene.edit(ui::Edit::Paste(t))
+                }
+                A::Focus => {scene.focus_preserving_modality(h).ok()?;true}
                 A::Pick(_position) => {
                     // @host_pick
-                    false
+                    return Some(R::Unsupported);
                 }
-                A::Scroll([x, y]) => scene.scroll_xy(h, x, y).unwrap_or(false),
-                A::Select([a, b]) => {
-                    let Some(e) = scene.editor(h).filter(|e| !e.is_password()) else {
-                        continue;
-                    };
-                    let (Some(a), Some(b)) = (byte_offset(e.text(), a), byte_offset(e.text(), b))
-                    else {
-                        continue;
-                    };
-                    scene.set_editor_selection(h, a, b).is_ok()
+                A::Scroll([x,y])=>scene.scroll_xy(h,x,y).ok()?,
+                A::Select([a,b])=>{
+                    let t=editor.filter(|e|!e.is_password())?.text();
+                    scene.set_editor_selection(h,byte_offset(t,a)?,byte_offset(t,b)?).ok()?;true
                 }
-                _ if scene.focused() != Some(h) || scene.editor(h).is_none() => false,
+                _ if !focused || editor.is_none()=>return None,
+                A::PlaceCaret([x,y],extend)=>{scene.place_caret_at(x,y,extend);true}
                 edit => scene.edit(match edit {
+                    A::Type(t)=>ui::Edit::Type(t),
+                    A::ExtendLeft=>ui::Edit::Left(true),
+                    A::ExtendRight=>ui::Edit::Right(true),
+                    A::ExtendHome=>ui::Edit::Home(true),
+                    A::ExtendEnd=>ui::Edit::End(true),
+                    A::ExtendUp=>ui::Edit::Up(true),
+                    A::ExtendDown=>ui::Edit::Down(true),
                     A::SelectAll => ui::Edit::All,
                     A::Insert(t) => ui::Edit::Commit(t),
                     A::Undo => ui::Edit::Undo,
@@ -111,6 +171,10 @@ impl Bridge {
                     _ => unreachable!(),
                 }),
             };
+            changed|=dirty;
+            Some(if dirty{R::Applied}else{R::Unchanged})
+            })();
+            self.app.finish(ticket,result.unwrap_or(R::Rejected));
         }
         changed
     }

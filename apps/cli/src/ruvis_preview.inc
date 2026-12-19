@@ -225,7 +225,7 @@ impl Preview {
                 published=true;
             }
             for round in 0..32 {
-                if !self.bridge.apply_host(&self.live,&mut self.scene) {break}
+                if !self.bridge.apply_host(&self.live,&mut self.scene,|_| Err("No desktop clipboard".into())) {break}
                 if round==31 {return Err("Host commands did not settle".into())}
                 self.bridge.keyboard(&self.live,&mut self.scene).map_err(|e|e.to_string())?;
                 self.bridge.edits(&self.live,&self.scene).map_err(|e|e.to_string())?;

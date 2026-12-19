@@ -108,6 +108,7 @@ pub struct Bindings {
     pub keys: Vec<KeyBinding>,
     pub role: Option<String>,
     pub element_id: Option<(bool, String)>,
+    pub native_ref: Option<String>,
     pub label_for: Option<(bool, String)>,
     pub aria_current: Option<(bool, String)>,
     pub aria_pressed: Option<(bool, String)>,
