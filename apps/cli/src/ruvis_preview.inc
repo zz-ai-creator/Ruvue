@@ -88,6 +88,10 @@ impl Preview {
             p.trace = Some(Trace::default());
             p.live.profile = Some(SyncProfile::default());
             p.scene.set_render_timing(true);
+            // Independent controls for paired native measurements only.
+            let enabled = |name: &str| std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new("0"));
+            p.scene.set_paint_only_updates(enabled("RUVUE_NATIVE_PAINT_ONLY"));
+            p.scene.set_collection_pruning(enabled("RUVUE_NATIVE_PRUNE"));
             #[cfg(feature = "script")]
             p.bridge.session.worker.set_profiling(true);
         }

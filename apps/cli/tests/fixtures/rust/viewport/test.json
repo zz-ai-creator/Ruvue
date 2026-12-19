@@ -1,0 +1,23 @@
+[
+  {"assertVisible":"Row 1 edits 0 ticks 0"},
+  {"assertVisible":"Row 10"},
+  {"assertHidden":"Row 11"},
+  {"click":"Row 1"},
+  {"wheel":{"at":[80,120],"deltaY":1}},
+  {"assertVisible":"Row 11"},
+  {"wheel":{"at":[80,120],"deltaY":23}},
+  {"assertHidden":"Row 1"},
+  {"assertVisible":"Row 2"},
+  {"wheel":{"at":[80,120],"deltaY":999999}},
+  {"assertVisible":"Row 1000"},
+  {"assertHidden":"Row 990"},
+  {"click":"Update first"},
+  {"advanceMs":100},
+  {"wheel":{"at":[80,120],"deltaY":-999999}},
+  {"assertVisible":"Row 1 edits 1 ticks 1"},
+  {"assertHidden":"Row 11"},
+  {"advanceMs":500},
+  {"assertVisible":"Row 1 edits 1 ticks 1"},
+  {"hover":"Update first"},
+  {"hover":"Row 1"}
+]

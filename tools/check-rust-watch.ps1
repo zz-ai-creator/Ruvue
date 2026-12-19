@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -8,7 +8,31 @@ $root = Split-Path -Parent $PSScriptRoot
 $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
-if ($Jobs) {
+if ($Viewport) {
+    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/viewport'
+    $source = Join-Path $folder 'App.rv'
+    foreach ($file in 'App.rv', 'Row.rv') {
+        Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $folder
+    }
+    # Send events to this process's window only. Do not move the system cursor.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ViewportEvents {
+    [DllImport("user32.dll")]
+    public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr arg, IntPtr pos);
+    [DllImport("user32.dll")]
+    public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int left, int top, int w, int h, uint flags);
+    public static void Wheel(IntPtr hwnd, int delta) {
+        // winit deduplicates consecutive moves to identical positions.
+        var pos = new IntPtr((140 << 16) | (delta < 0 ? 80 : 81));
+        if (!PostMessage(hwnd, 0x200, IntPtr.Zero, pos) ||
+            !PostMessage(hwnd, 0x20A, new IntPtr(delta << 16), pos))
+            throw new InvalidOperationException("Could not post wheel event");
+    }
+}
+'@
+} elseif ($Jobs) {
     $source = Join-Path $folder 'App.rv'
     $component = Join-Path $folder 'Clock.rv'
     $init = Get-Content -LiteralPath (Join-Path $root 'examples/rust-jobs/App.rv') -Raw -Encoding utf8
@@ -73,7 +97,31 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($Jobs) {
+    if ($Viewport) {
+        $firstId = (Wait-WatchControl 'Row 1').GetRuntimeId() -join ','
+        $before = $process.MainWindowHandle
+        $null = Wait-WatchControl 'Row 10'
+        $originalWidth = (Wait-WatchControl 'Update first').Current.BoundingRectangle.Width
+        [ViewportEvents]::Wheel($before, -240)
+        $null = Wait-WatchControl 'Row 13'
+        Invoke-WatchAction (Wait-WatchControl 'Update first')
+        $bounds = [Windows.Automation.AutomationElement]::FromHandle($before).Current.BoundingRectangle
+        if (![ViewportEvents]::SetWindowPos($before, [IntPtr]::Zero, 0, 0, ($bounds.Width+96), ($bounds.Height+24), 0x16)) {
+            throw 'Could not resize viewport window'
+        }
+        $timer.Restart()
+        do {
+            Start-Sleep -Milliseconds 100
+            $width = (Wait-WatchControl 'Update first').Current.BoundingRectangle.Width
+        } until ($width -gt $originalWidth -or $timer.ElapsedMilliseconds -gt 8000)
+        if ($width -le $originalWidth) { throw 'Viewport width did not change' }
+        $null = Wait-WatchControl 'Row 13'
+        [ViewportEvents]::Wheel($before, 240)
+        $null = Wait-WatchControl 'Row 1 edits 1 ticks 0'
+        $lastId = (Wait-WatchControl 'Row 1').GetRuntimeId() -join ','
+        if (!$firstId -or $firstId -ne $lastId) { throw 'Row identity changed' }
+        $final = "Row 1 -> Row 13 -> Row 1, width $originalWidth -> $width"
+    } elseif ($Jobs) {
         $button = Wait-WatchControl 'Convert'
         $before = $process.MainWindowHandle
         Invoke-WatchAction $button

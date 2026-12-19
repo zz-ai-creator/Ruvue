@@ -415,35 +415,46 @@ def list_memory(cli):
     return report
 
 
+def stress_view(folder, n):
+    shutil.copytree(ROOT / "examples/rust-tasks", folder)
+    app = folder / "App.rv"
+    original = app.read_text(encoding="utf8")
+    assert original.count("tasks: vec![]") == 1
+    seeded = ('tasks: (1..=' + str(n) + ').map(|id| Task { id, '
+              'title: format!("Row{id:04}"), done: false }).collect()')
+    app.write_text(original.replace("tasks: vec![]", seeded).replace(
+        "serial: 0,", f"serial: {n},"), encoding="utf8")
+    check = {"assertVisible": f"Tasks ({n})"}
+    (folder / "test.json").write_text(json.dumps([check]))
+    return app
+
+
+def stress_actions():
+    toggle = [{"click": "Finish Row0001"}, {"click": "Undo Row0001"}]
+    edit = [{"click": "Tasks"}, {"type": "x"}, {"key": "Backspace"}]
+    reverse = [{"click": "Reverse"}, {"assertVisible": "First Row1000"},
+               {"click": "Reverse"}, {"assertVisible": "First Row0001"}]
+    # Repeated edits include both creation and removal of the draft branch.
+    typing = ([{"type": c} for c in "ABCDE"] + [{"key": "Backspace"}] * 5) * 10
+    return toggle, edit, reverse, typing
+
+
 def stress(cli, repeat):
     # Start with the same Rust task list already populated. Benchmark the
     # steady state, excluding O(n²) setup by repeated UI clicks.
     n = 1000
     with tempfile.TemporaryDirectory(dir=ROOT / "target") as temp:
         folder = Path(temp) / "tasks"
-        shutil.copytree(ROOT / "examples/rust-tasks", folder)
-        app = folder / "App.rv"
-        original = app.read_text(encoding="utf8")
-        assert original.count("tasks: vec![]") == 1
-        seeded = ('tasks: (1..=' + str(n) + ').map(|id| Task { id, '
-                  'title: format!("Row{id:04}"), done: false }).collect()')
-        app.write_text(original.replace("tasks: vec![]", seeded).replace(
-            "serial: 0,", f"serial: {n},"), encoding="utf8")
+        app = stress_view(folder, n)
         check = {"assertVisible": f"Tasks ({n})"}
-        (folder / "test.json").write_text(json.dumps([check]))
         collect = probe(cli, app)
-        toggle = [{"click": "Finish Row0001"}, {"click": "Undo Row0001"}]
-        edit = [{"click": "Tasks"}, {"type": "x"}, {"key": "Backspace"}]
-        reverse = [{"click": "Reverse"}, {"assertVisible": "First Row1000"},
-                   {"click": "Reverse"}, {"assertVisible": "First Row0001"}]
+        toggle, edit, reverse, typing = stress_actions()
         verification = [check] + toggle + edit + reverse
         a, b = (collect(verification, full=m, verify=True) for m in (True, False))
         for index, (left, right) in enumerate(zip(a, b, strict=True)):
             for k in ("events", "frame", "elements"):
                 assert left[k] == right[k], (index, k)
         del a, b
-        # Repeated edits include both creation and removal of the draft branch.
-        typing = ([{"type": c} for c in "ABCDE"] + [{"key": "Backspace"}] * 5) * 10
         samples = {(mode, k): [] for mode in (False, True) for k in ("toggle","type","reverse")}
         steps = toggle * 5 + [edit[0]] + typing + [reverse[0]] * 10 + [reverse[-1]]
         for turn in range(repeat):

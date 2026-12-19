@@ -53,6 +53,10 @@ fn invoke(dir: &Path, args: &[&str], success: bool) -> Value {
 }
 
 fn measure_native(dir: &Path, steps: Value) -> Vec<Value> {
+    measure_collection(dir, steps, true)
+}
+
+fn measure_collection(dir: &Path, steps: Value, prune: bool) -> Vec<Value> {
     use std::{io::Write, process::Stdio};
     fs::write(dir.join("initial.json"), r#"[{"advanceMs":1}]"#).unwrap();
     let host = invoke(dir, &["test", "App.rv", "--scenario", "initial.json"], true);
@@ -62,6 +66,8 @@ fn measure_native(dir: &Path, steps: Value) -> Vec<Value> {
     view["mode"] = "inspect".into();
     let mut process = Command::new(host["executable"].as_str().unwrap())
         .arg(r#"{"command":"measure","theme":"light","scale":1,"verifyFrames":true}"#)
+        .env("RUVUE_NATIVE_PAINT_ONLY", "1")
+        .env("RUVUE_NATIVE_PRUNE", if prune { "1" } else { "0" })
         .env("RUVUE_TRACE", "1")
         .env("RUVUE_VIEW_WATCH", "1")
         .stdin(Stdio::piped())
@@ -178,10 +184,14 @@ fn native_list_trace_partitions_work() {
         (&numbered.replace("{{ index + 1 }}. ", ""), "Row1000"),
     ] {
         fs::write(dir.0.join("App.rv"), template).unwrap();
-        let rows = measure_native(
-            &dir.0,
-            serde_json::json!([{"click":"Reverse"},{"assertVisible":first},{"click":"Finish Row1000"},{"assertVisible":"Undo Row1000"}]),
-        );
+        let steps = serde_json::json!([{"click":"Reverse"},{"assertVisible":first},{"click":"Finish Row1000"},{"assertVisible":"Undo Row1000"}]);
+        let control = measure_collection(&dir.0, steps.clone(), false);
+        let rows = measure_native(&dir.0, steps);
+        for (all, fast) in control.iter().zip(&rows) {
+            for field in ["frame", "elements", "events", "pixels"] {
+                assert_eq!(all[field], fast[field]);
+            }
+        }
         let t = &rows[0]["trace"];
         for k in [
             "mounted",
@@ -206,7 +216,12 @@ fn native_list_trace_partitions_work() {
             assert!(t[k].is_number(), "missing {k}");
         }
         assert!(t["layoutPasses"].as_u64().unwrap() > 0);
-        assert!(t["collected"].as_u64().unwrap() > 6000);
+        let full = control[0]["trace"]["collected"].as_u64().unwrap();
+        assert!(full > 6000);
+        assert_eq!(control[0]["trace"]["culledRoots"], 0);
+        let skipped = t["culledRoots"].as_u64().unwrap();
+        assert!(skipped > 900);
+        assert_eq!(t["collected"].as_u64().unwrap() + 5 * skipped, full);
         assert_eq!(t["moved"], 1000);
         assert_eq!(t["mounted"], 0);
         assert_eq!(t["disposed"], 0);
@@ -728,4 +743,55 @@ fn init()->State{ State{items:vec!["x".into(),"x".into()]} }
             .unwrap()
             .contains("duplicate key")
     );
+}
+
+#[test]
+#[ignore = "builds and drives a native Rust component host"]
+fn native_list_viewport() {
+    let fixture = Fixture::new();
+    let source = root().join("apps/cli/tests/fixtures/rust/viewport");
+    for file in ["App.rv", "Row.rv"] {
+        fs::copy(source.join(file), fixture.0.join(file)).unwrap();
+    }
+    let steps: Value =
+        serde_json::from_slice(&fs::read(source.join("test.json")).unwrap()).unwrap();
+    let all = measure_collection(&fixture.0, steps.clone(), false);
+    let fast = measure_collection(&fixture.0, steps, true);
+    for (step, (before, after)) in all.iter().zip(&fast).enumerate() {
+        for field in ["frame", "elements", "events", "pixels"] {
+            assert_eq!(before[field], after[field], "step {step} {field}");
+        }
+        for count in ["mounted", "disposed"] {
+            assert_eq!(after["trace"][count], 0);
+        }
+    }
+    let row = |i: usize| {
+        fast[i]["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["role"] == "Button" && e["label"] == "Row 1")
+            .unwrap()
+    };
+    assert_eq!(row(0)["id"], row(15)["id"]);
+    assert_eq!(row(0)["key"], row(15)["key"]);
+    assert_ne!(fast[19]["frame"], fast[20]["frame"]);
+    for entry in &fast[19..=20] {
+        assert!(entry["pixels"].as_u64().unwrap() > 0);
+        assert_eq!(entry["trace"]["collected"], 0);
+        assert_eq!(entry["trace"]["layoutPasses"], 0);
+    }
+    for (i, skipped) in [
+        (4, 989),
+        (6, 989),
+        (9, 980),
+        (12, 990),
+        (13, 990),
+        (14, 980),
+    ] {
+        assert_eq!(all[i]["trace"]["collected"], 4005);
+        assert_eq!(all[i]["trace"]["culledRoots"], 0);
+        assert_eq!(fast[i]["trace"]["culledRoots"], skipped);
+        assert_eq!(fast[i]["trace"]["collected"], 4005 - 3 * skipped);
+    }
 }
