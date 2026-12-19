@@ -54,9 +54,11 @@ fn decode_document(value:Wire)->Result<Document,String>{
         || data["engine"] != HOST.1
         || data["renderer"] != HOST.2
         || data["mode"] != HOST.3
-        || /* @behavior_check */
     {
         return Err("Incompatible development IR version, engine, renderer or mode".into());
+    }
+    if /* @behavior_check */ {
+        return Err("Incompatible development IR behavior contract. Restore the matching executable and view.".into());
     }
     let nodes = &data["nodes"];
     if !nodes.as_array().is_some_and(|a| !a.is_empty()) {
