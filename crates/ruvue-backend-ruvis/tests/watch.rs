@@ -33,3 +33,62 @@ fn registered_factories_are_independent_of_template_order() {
     assert_ne!(a.1, b.1);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn mixed_desktop_uses_data_for_script_contracts_and_code_for_rust() {
+    let root = std::env::temp_dir().join(format!("rv-mixed-edit-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let entry = root.join("App.rv");
+    let component = root.join("Counter.rv");
+    let native = r#"<template><window><Counter/></window></template><script lang="rust">use crate::views::Counter; type State=i32;</script>"#;
+    let script = r#"<template><button @click="step">{{ n }}</button></template>
+    <script setup lang="ts">
+    const n = ref(0)
+    function step() { n.value++ }
+    </script>"#;
+    let compile = |parent: &str, child: &str| {
+        std::fs::write(&entry, parent).unwrap();
+        std::fs::write(&component, child).unwrap();
+        let p = compile_development(&entry, false, None).unwrap();
+        let view = p.development_ir("quickjs", "software", "desktop").unwrap();
+        let modules = &view["bridge"]["plan"]["script_factories"];
+        assert!(modules[0].is_null());
+        let revision = modules[1]["revision"].as_str().unwrap().to_owned();
+        (
+            p.development_host("quickjs", "software", "desktop", ""),
+            revision,
+        )
+    };
+    let initial = compile(native, script);
+    let erased = compile(native, &script.replace("step() {", "step(): void {"));
+    assert!(initial == erased);
+    for changed in [
+        script.replace("n.value++", "n.value += 5"),
+        script
+            .replace("step", "advance")
+            .replace("ref(0)", "ref<number>(0)"),
+        script.replace("const n", "const extra = ref(true)\nconst n"),
+    ] {
+        let next = compile(native, &changed);
+        assert!(initial.0 == next.0);
+        assert_ne!(initial.1, next.1);
+    }
+    compile(native, script);
+    let before = compile_development(&entry, false, None)
+        .unwrap()
+        .behavior
+        .unwrap()
+        .catalog();
+    let changed = compile(
+        &native.replace("type State=i32;", "type State=i32; fn init()->State{1}"),
+        script,
+    );
+    assert!(initial.0 != changed.0);
+    let after = compile_development(&entry, false, None)
+        .unwrap()
+        .behavior
+        .unwrap()
+        .catalog();
+    assert_eq!(before, after);
+    std::fs::remove_dir_all(root).unwrap();
+}

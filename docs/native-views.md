@@ -144,7 +144,11 @@ Remaining gaps include unkeyed loops, object iteration, destructuring, dynamic d
 
 ## What happens on save
 
-Development `run --watch` and `preview --watch` monitor the discovered source files. With the same build configuration and registered scripts, edits to templates, expressions, event bindings, uses of existing components and CSS regenerate the view document only. Syntax and binding failures report diagnostics and keep the previous view. The host retains the window and Rust state. It recreates native widgets, so focus, selection and scroll offsets can be lost. Give repeated occurrences of the same component distinct static `key` values to distinguish them across structural edits.
+Development `run --watch` and `preview --watch` monitor discovered sources and public package indexes. With a stable native host, edits to templates, expressions, event bindings, uses of registered components and CSS regenerate the view document. Give repeated siblings distinct static `key` values for reuse. Stable controls retain their native state where supported. Removal, ambiguity and incompatible changes can reset it.
+
+Mixed Rust views on QuickJS and V8 also reload JS and erasable TS setup bodies, helper imports and named re-exports. For example, start `ruvue run apps/cli/tests/fixtures/rust/mixed/reverse/App.rv --engine quickjs --watch`, click First and change `count.value++` to `count.value += 5` in Counter.rv. Each changed Counter starts at zero. Clicking First now adds five. The Rust parent keeps its state. Consumers of a replaced script context also remount. Matching executable tokens and contracts keep the existing closure. A script contract and its template can change together within the same registered module table.
+
+Syntax, setup and trial projection failures retain the previous view for correction. The VM is shared by trusted code. Avoid irreversible effects in setup, including global writes and native I/O. The transaction cannot undo those effects. Pure script entry points and release builds do not support this watch path yet. Changes to the registered native host, Cargo graph, component table or selected engine require an explicit rebuild.
 
 Re-run the command after changing Rust implementations, signatures or imports. Cargo rebuilds affected compilation units and may relink the application. For projects using `ruvue::prepared!()`, run `ruvue prepare` after each edit before running Cargo. Cargo alone uses the previous preparation.
 

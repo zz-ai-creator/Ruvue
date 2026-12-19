@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$Modules, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -11,7 +11,10 @@ $log = Join-Path $folder 'watch.log'
 $extra = ''
 $env:RUVUE_WATCH_AUDIT='1'
 $env:RUVUE_VM_AUDIT='1'
-if ($Projection) {
+if ($Modules) {
+    . (Join-Path $PSScriptRoot 'watch-modules.ps1')
+    . New-ModuleFixture
+} elseif ($Projection) {
     if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
     $extra = ' --engine ' + $Mixed
     $source = Join-Path $folder 'App.rv'
@@ -96,6 +99,7 @@ function send() { count.value++; emit("sent", count.value) }
     if ($Language -eq 'js') { $init=$init.Replace('lang="ts"','lang="js"').Replace('<string>','').Replace('value: string','value').Replace('computed(() => "Previous " + previous.value + "/" + count.value)','computed(() => String("Previous " + previous.value + "/" + count.value))').Replace('"x".repeat(4096)','"x"') }
     $field = [IO.File]::ReadAllText((Join-Path $fixture 'ClearField.rv')).Replace('enum Emit', 'fn init() -> State { State { name: "Ada".into() } } enum Emit')
     [IO.File]::WriteAllText($source, $init)
+    $field=$field.Replace('<text>Hello {{ name }}</text>','<button>Hello {{ name }}</button>')
     [IO.File]::WriteAllText($component, $field)
 } elseif ($Mixed) {
     $extra = ' --engine ' + $Mixed
@@ -245,8 +249,9 @@ function Wait-WatchMessage([string]$Pattern) {
 }
 
 $action=if ($Preview) { 'preview' } else { 'run' }
+$entry=if ($Modules){' --manifest-path "'+(Join-Path $folder 'Cargo.toml')+'"'}else{' "'+$source+'"'}
 $cliProcess = Start-Process -FilePath (Resolve-Path -LiteralPath $Binary).Path -WindowStyle Hidden `
-    -ArgumentList ($action + ' "' + $source + '" --watch' + $extra) -PassThru -RedirectStandardError $log
+    -ArgumentList ($action + $entry + ' --watch' + $extra) -PassThru -RedirectStandardError $log
 $process = $null
 $job = $null
 . (Join-Path $PSScriptRoot 'watch-job.ps1')
@@ -268,7 +273,11 @@ try {
     $job.Attach($cliProcess)
     $job.Attach($process)
     $identity = Get-WatchIdentity
-    if ($Saves -gt 0 -and !$Mixed) {
+    if ($Modules) {
+        $before=$process.MainWindowHandle
+        Test-ModuleRevision
+        $final='Updated modules and recovered'
+    } elseif ($Saves -gt 0 -and !$Mixed) {
         $before=$process.MainWindowHandle
         $null=Wait-WatchControl 'Count 0'
         if ($Payload -gt 0) {
@@ -361,15 +370,21 @@ try {
         Invoke-WatchAction $button
         Invoke-WatchAction (Wait-WatchControl 'Saved Previous /0')
         $null=Wait-WatchControl 'Saved Previous /1'
+        $editor=(Wait-WatchControl 'Name').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+        $editor.SetValue('Grace')
+        # SetValue returns before worker publication. Observe the Rust field first.
+        $null=Wait-WatchControl 'Hello Grace'
         foreach ($step in 5,1) {
             $next=$init.Replace('count.value++',"count.value += $step")
             [IO.File]::WriteAllText($source,$next)
             $null=Wait-WatchControl 'Previous /0'
+            $expected=if ($step -eq 5){'Grace'}else{''}
+            if ($step -eq 5) { $null=Wait-WatchControl 'Hello Grace' }
             Invoke-WatchAction (Wait-WatchControl 'Clear')
-            Invoke-WatchAction (Wait-WatchControl 'Previous /0')
-            $null=Wait-WatchControl "Previous /$step"
+            Invoke-WatchAction (Wait-WatchControl "Previous $expected/0")
+            $null=Wait-WatchControl "Previous $expected/$step"
         }
-        $final = 'Previous /1'
+        $final = 'script parent 1-5-1'
     } elseif ($Mixed) {
         Invoke-WatchAction (Wait-WatchControl 'First 0')
         $null = Wait-WatchControl 'First 1'
@@ -396,18 +411,6 @@ try {
             Start-Sleep -Milliseconds 650
             Invoke-WatchAction (Wait-WatchControl 'Changed 1')
             $null=Wait-WatchControl 'Changed 2'
-        }
-        if ($Saves -gt 0) {
-            $measurements=foreach ($i in 1..$Saves) {
-                $next=$styled.Replace('count.value++',"count.value += $i")
-                $timer.Restart()
-                [IO.File]::WriteAllText($component,$next)
-                Invoke-WatchAction (Wait-WatchControl 'Changed 0')
-                $null=Wait-WatchControl "Changed $i"
-                $process.Refresh()
-                [pscustomobject]@{ revision=$i;ms=$timer.ElapsedMilliseconds;private=$process.PrivateMemorySize64;handles=$process.HandleCount }
-            }
-            $measurements | Export-Csv (Join-Path $folder 'samples.csv') -NoTypeInformation
         }
         if (Select-String -LiteralPath $log -Pattern 'Restart|rejected|error|Expected' -Quiet) {throw "Rejected script edit in $log"}
         $final = 'script 1-5-1'
@@ -652,6 +655,21 @@ try {
         $null = Wait-WatchControl 'Double 4'
         $final = 'Current 2, Double 4'
     }
+    if ($Mixed -and $Saves -gt 0) {
+        $baseText,$file,$prefix=if($ScriptParent){$init,$source,'Previous /'}else{$styled,$component,'Changed '}
+        $measurements=foreach ($i in 2..($Saves+1)) {
+            $next=$baseText.Replace('count.value++',"count.value += $i")
+            $timer.Restart()
+            [IO.File]::WriteAllText($file,$next)
+            Invoke-WatchAction (Wait-WatchControl "${prefix}0")
+            $null=Wait-WatchControl "$prefix$i"
+            $process.Refresh()
+            [pscustomobject]@{ revision=$i;ms=$timer.ElapsedMilliseconds;private=$process.PrivateMemorySize64;handles=$process.HandleCount }
+        }
+        $measurements | Export-Csv (Join-Path $folder 'samples.csv')
+        if (Select-String -LiteralPath $log -Pattern 'Restart|rejected|error|Expected|prior_refs=[1-9]' -Quiet) {throw "Rejected script or retained document in $log"}
+    }
+    if ($Mixed -and @(Select-String -LiteralPath $log -Pattern '^ruvue-vm create$').Count -ne 1) {throw "Unexpected VM creation count in $log"}
     $process.Refresh()
     if ($before -ne $process.MainWindowHandle) { throw 'Window replaced' }
     if ($identity -cne (Get-WatchIdentity)) { throw "Changed process, window, binary or compiler log: $identity -> $(Get-WatchIdentity)" }

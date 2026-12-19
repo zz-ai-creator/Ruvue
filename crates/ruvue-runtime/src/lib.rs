@@ -38,6 +38,11 @@ pub trait ScriptEngine {
     /// Share an engine's execution budget across all calls in one synchronous
     /// component action, including continuations after parent callbacks.
     fn set_action_start(&mut self, _start: Option<std::time::Instant>) {}
+    /// A recoverable development transaction. Cancellation of a worker is permanent.
+    fn revision_budget(&mut self, active: bool) -> Result<()> {
+        self.set_action_start(active.then(std::time::Instant::now));
+        Ok(())
+    }
     fn interrupt(&self) -> Option<Interrupt> {
         None
     }

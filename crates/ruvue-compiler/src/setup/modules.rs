@@ -246,8 +246,42 @@ impl Modules {
                 Statement::TSTypeAliasDeclaration(_) | Statement::TSInterfaceDeclaration(_) => {
                     blank(&mut bytes, span)
                 }
-                Statement::ExportFromDeclaration(_) | Statement::ExportAllDeclaration(_) => {
-                    return Err("Import helpers directly instead of re-exporting modules".into());
+                Statement::ExportFromDeclaration(export) => {
+                    if export.with_clause.is_some() {
+                        return Err("Unsupported export attributes".into());
+                    }
+                    let path = export
+                        .source
+                        .value
+                        .as_str()
+                        .ok_or("Invalid re-export source")?;
+                    let dir = file.parent().unwrap();
+                    for spec in &export.specifiers {
+                        if export.export_kind.is_type() || spec.export_kind.is_type() {
+                            continue;
+                        }
+                        let name = spec.exported.span().source_text(&src);
+                        let key = spec.local.span().source_text(&src);
+                        let (target, item) = if path.ends_with(".ts") || path.ends_with(".js") {
+                            (
+                                resolver.resolve(dir, ResourceKind::Script, path)?,
+                                key.to_string(),
+                            )
+                        } else {
+                            resolver
+                                .symbol(dir, path, key)?
+                                .ok_or_else(|| format!("Unknown re-export {key} from {path}"))?
+                        };
+                        let local = format!("__rvExport{}", exports.len());
+                        imports.push_str(&self.named(target, &item, &local, resolver)?);
+                        if exports.insert(name.to_string(), local).is_some() {
+                            return Err(format!("Duplicate export {name}"));
+                        }
+                    }
+                    blank(&mut bytes, span);
+                }
+                Statement::ExportAllDeclaration(_) => {
+                    return Err("Use named script re-exports".into());
                 }
                 _ => {}
             }

@@ -121,8 +121,22 @@ pub fn load_package(p: &Value) -> Result<Package> {
         .parent()
         .unwrap()
         .canonicalize()?;
-    let mut config: Config = serde_json::from_value(p["metadata"]["ruvue"].clone())
+    let config: Config = serde_json::from_value(p["metadata"]["ruvue"].clone())
         .map_err(|e| format!("{} [package.metadata.ruvue]: {e}", root.display()))?;
+    package_from_config(
+        root,
+        config,
+        field(p, "name")?.into(),
+        field(p, "version")?.into(),
+    )
+}
+
+fn package_from_config(
+    root: PathBuf,
+    mut config: Config,
+    name: String,
+    version: String,
+) -> Result<Package> {
     if config.exports.is_none() && root.join("src/index.ts").is_file() {
         config.exports = Some("src/index.ts".into())
     }
@@ -279,8 +293,8 @@ pub fn load_package(p: &Value) -> Result<Package> {
         }
     }
     Ok(Package {
-        name: field(p, "name")?.into(),
-        version: field(p, "version")?.into(),
+        name,
+        version,
         root,
         config,
         exports,
@@ -372,6 +386,41 @@ impl Project {
             }
         }
         seen
+    }
+    pub fn watch_indexes(&self) -> Vec<PathBuf> {
+        self.reachable()
+            .into_iter()
+            .flat_map(|id| {
+                let p = &self.packages[id];
+                p.config
+                    .exports
+                    .iter()
+                    .chain(p.config.modules.values())
+                    .map(|path| p.root.join(path))
+            })
+            .collect()
+    }
+    /// Re-read public source indexes against the original Cargo graph. This
+    /// never invokes Cargo or changes the set of linked native dependencies.
+    pub fn refresh_indexes(&self) -> Result<Self> {
+        let mut packages = Map::new();
+        for id in self.reachable() {
+            let old = &self.packages[id];
+            let mut p = package_from_config(
+                old.root.clone(),
+                old.config.clone(),
+                old.name.clone(),
+                old.version.clone(),
+            )?;
+            p.dependencies.clone_from(&old.dependencies);
+            p.rust_names.clone_from(&old.rust_names);
+            packages.insert(id.to_owned(), p);
+        }
+        link_exports(&mut packages)?;
+        Ok(Self {
+            packages: Arc::new(packages),
+            ..self.clone()
+        })
     }
     pub fn resolver(&self) -> Resolver {
         let mut packages = BTreeMap::new();

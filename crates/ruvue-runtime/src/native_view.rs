@@ -133,7 +133,7 @@ pub trait Component {
     fn bind_listeners(&mut self, _payloads: &BTreeMap<String, Vec<Type>>) -> Result<()> {
         Ok(())
     }
-    fn bind_factory(&mut self, _source: &str) {}
+    fn bind_factory(&mut self, _factory: &crate::view::ScriptFactory, _trial: bool) {}
     fn bind_script(
         &mut self,
         _session: &mut Option<Rc<ScriptSession>>,
@@ -528,6 +528,9 @@ impl NativeView {
                 continue;
             };
             if let Some(instance) = self.instances.get_mut(&key) {
+                if instance.component.script_id() != Some(id) {
+                    continue;
+                }
                 instance.component.refresh_script()?;
                 instance.cache.clear();
                 let events = instance.component.take_events();
@@ -642,10 +645,10 @@ impl NativeView {
                 .transpose()?;
             self.projections
                 .bind(component.as_mut(), &self.plan, site)?;
-            component.bind_listeners(&self.plan.sites[site].script_payloads)?;
-            if let Some(Some(source)) = self.plan.script_factories.get(module) {
-                component.bind_factory(&source.source);
+            if let Some(Some(factory)) = self.plan.script_factories.get(module) {
+                component.bind_factory(factory, self.previous.is_some());
             }
+            component.bind_listeners(&self.plan.sites[site].script_payloads)?;
             component.bind_script(
                 &mut self.scripts,
                 &mut self.script_factory,
@@ -1280,9 +1283,17 @@ impl Behavior for NativeView {
             active: std::mem::take(&mut self.active),
             version: self.version,
         });
-        self.reset_projection()?;
-        self.version = self.serial + 1;
-        self.settle()
+        if let Some(session) = &self.scripts {
+            session.revision_budget(true)?;
+        }
+        let result = self.reset_projection().and_then(|()| {
+            self.version = self.serial + 1;
+            self.settle()
+        });
+        if let Some(session) = &self.scripts {
+            session.revision_budget(false)?;
+        }
+        result
     }
     fn finish_reproject(&mut self, commit: bool) -> Result<()> {
         let Some(previous) = self.previous.take() else {
@@ -1301,7 +1312,12 @@ impl Behavior for NativeView {
         } else {
             self.hooks.extend(previous.hooks);
             let detached = Self::dispose(previous.detached.into_values().rev());
-            detached.and(self.retire())?;
+            if let Err(e) = detached.and(self.retire()) {
+                eprintln!("Committed view cleanup failed: {e:?}");
+            }
+        }
+        if self.audit_instances {
+            self.trace_instances(if commit { "accepted" } else { "rejected" }, None)?;
         }
         Ok(())
     }

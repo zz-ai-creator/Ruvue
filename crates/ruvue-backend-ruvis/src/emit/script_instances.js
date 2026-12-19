@@ -2,7 +2,7 @@
 (() => {
     // Publish immutable scalar snapshots only after the native view commits.
     const __rvExposed = /* @exposed */;
-    function __rvReferences() {
+    function __rvReferences(fieldsByModule = __rvExposed) {
         const refs = new Map();
         return {
             get(key) {
@@ -14,7 +14,7 @@
             },
             update(key, module, values) {
                 const ref = refs.get(key);
-                const fields = module === null ? [] : __rvExposed[module];
+                const fields = module === null ? [] : fieldsByModule[module];
                 if (!ref || !fields || values.length !== fields.length)
                     throw TypeError("Invalid component reference snapshot");
                 ref.current = module !== null
@@ -83,6 +83,8 @@
         create[index] = build(__rvtrack, __rvReferences, __rvprojectFields, __rvchanged);
     };
     const live = new Map();
+    // Termination in V8 can bypass JS catch and finally blocks.
+    const mounting = new Map();
     globalThis.__rvLiveInstances = () => JSON.stringify([...live.keys()]);
     globalThis.__rvMount = (id, module, parent, count, eager, ...props) => {
         let inherited = parent === null ? null : live.get(parent).context;
@@ -110,13 +112,16 @@
         const context = __context(inherited);
         links.set(id, new Set());
         const scope = globalThis.__rvBridgeScope(() => dirty.add(id));
+        mounting.set(id, scope);
         try {
             const instance = create[module](props, context, id, update, scope);
             instance.projection(eager);
             const initial = instance.snapshot();
             live.set(id, instance);
+            mounting.delete(id);
             return initial;
         } catch (error) {
+            mounting.delete(id);
             scope.close();
             unlink(id);
             throw error;
@@ -131,7 +136,9 @@
     globalThis.__rvReleaseInstance = id => {
         const instance = live.get(id);
         live.delete(id);
-        try { instance?.release(); } finally { unlink(id); }
+        const pending = mounting.get(id);
+        mounting.delete(id);
+        try { pending?.close(); instance?.release(); } finally { unlink(id); }
     };
     globalThis.__rvProjection = (id, eager) => live.get(id).projection(eager);
     globalThis.__rvRead = (id, field) => live.get(id).read(field);

@@ -796,7 +796,7 @@ pub fn load_children(c: &mut Component, path: &Path, resolver: &Resolver) -> Res
     }
     load_library(c, path, resolver)
 }
-fn factory_name(module: &Module, resolver: &Resolver) -> Result<String> {
+fn identify_module(module: &mut Module, resolver: &Resolver) -> Result<()> {
     use sha2::{Digest, Sha256};
     let owner = resolver
         .package(&module.path)
@@ -811,9 +811,13 @@ fn factory_name(module: &Module, resolver: &Resolver) -> Result<String> {
     hash.update(&owner.rust_identity);
     hash.update([0]);
     hash.update(path);
+    // The view binds to a module and its declared ABI. The linked library
+    // symbol additionally guards against stale generated implementations.
+    module.view_identity = format!("module_{:x}", hash.clone().finalize());
     hash.update([0]);
     hash.update(module.source.replace("\r\n", "\n"));
-    Ok(format!("__factory_{:x}", hash.finalize()))
+    module.factory = format!("__factory_{:x}", hash.finalize());
+    Ok(())
 }
 
 pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Result<()> {
@@ -821,7 +825,7 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
         return Ok(());
     };
     root.path = path.to_owned();
-    root.factory = factory_name(root, resolver)?;
+    identify_module(root, resolver)?;
     let mut files = BTreeMap::from([(path.to_owned(), 0usize)]);
     let mut pending = root
         .imports
@@ -931,7 +935,7 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
         c.setup.files.push(file.clone());
         m.path = file;
         m.library = library;
-        m.factory = factory_name(&m, resolver)?;
+        identify_module(&mut m, resolver)?;
         component.root.root = false;
         fn mark(node: &mut UiNode, id: usize, path: &Path) {
             node.scopes = vec![id];

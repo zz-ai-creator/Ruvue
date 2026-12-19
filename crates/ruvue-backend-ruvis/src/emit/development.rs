@@ -2,15 +2,15 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-// v28 adds object picking on native drawings.
-const VERSION: u32 = 28;
+// v29 moves mixed desktop script contracts and factories into the development plan.
+const VERSION: u32 = 29;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;
     }
     let factories = m
         .declarations()
-        .map(|d| script_factory(d).unwrap_or_else(|| "null".into()))
+        .map(|d| script_factory(d, "").unwrap_or_else(|| "null".into()))
         .collect::<Vec<_>>()
         .join(",\n");
     Some(registry(m, &factories))
@@ -26,7 +26,30 @@ fn registry(m: &ruvue_compiler::rust::Module, factories: &str) -> String {
     format!("{}\n{registry}", ruvue_compiler::SETUP_RUNTIME)
 }
 
-fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
+fn development_factories(root: &ruvue_compiler::rust::Module) -> Json {
+    let names = root
+        .declarations()
+        .map(|m| m.exposed.keys().collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    let names = json!(names).to_string();
+    let modules=root.declarations().map(|m| {
+        let Some(source)=script_factory(m,&names) else { return Json::Null };
+        let types=m.reads.values().map(|(ty,_)|ty).collect::<Vec<_>>();
+        let events=m.emits.iter().map(|(name,(_,params))| {
+            let payload=(!m.script_untyped_events.contains(name)).then_some(params);
+            (name,payload)
+        }).collect::<Vec<_>>();
+        let exposed=m.script_exposed.values().map(|local| {
+            m.reads.keys().position(|name|name==local).expect("checked script exposure")
+        }).collect::<Vec<_>>();
+        let signature=(&m.view_identity,&types,&events,&exposed,&m.script_args,&m.script_ports,&m.script_exposed);
+        let revision=format!("{}:{signature:?}",ruvue_compiler::rust::script_revision(&source));
+        json!({"revision":revision,"source":source,"types":types,"events":events,"exposed":exposed})
+    }).collect();
+    Json::Array(modules)
+}
+
+fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<String> {
     let setup = m.adapter.as_ref()?;
     let mut props = String::new();
     let mut updates = String::new();
@@ -126,12 +149,12 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
         )
     };
     let references = if m.script_refs.is_empty() {
-        "null"
+        "null".to_owned()
     } else {
-        "__rvReferences()"
+        format!("__rvReferences({exposed})")
     };
     let adapter = include_str!("script_root.js")
-        .replace("/* @references */", references)
+        .replace("/* @references */", &references)
         .replace("/* @timers */", &timers)
         .replace(
             "/* @events */",
@@ -268,8 +291,8 @@ impl Program {
             && document["bridge"]["adapter"].is_string()
         {
             document["bridge"]["adapter"] = Json::String(registry(root, ""));
-            let modules = root.declarations().map(|m| script_factory(m).map(|source|json!({"revision":ruvue_compiler::rust::script_revision(&source),"source":source}))).collect::<Vec<_>>();
-            document["bridge"]["plan"]["script_factories"] = json!(modules);
+            document["bridge"]["catalog"] = Json::String(root.host_catalog(true));
+            document["bridge"]["plan"]["script_factories"] = development_factories(root);
         }
         // Move the two largest tables instead of serializing their JSON trees again.
         document["styles"] = Json::Array(pool);
@@ -501,7 +524,7 @@ impl Program {
                 }
                 host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents,exposed:&'static [usize])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create_with_exposed(engine,initial_adapter().ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events,exposed)}");
             }
-            host.push_str(&rust_module(module));
+            host.push_str(&rust_module(module, mode == "desktop"));
         }
         host
     }
@@ -591,7 +614,25 @@ fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
         .replace("/* @behavior_check */","!data[\"script\"].is_null() || data[\"bridge\"][\"catalog\"]!=CATALOG")
         .replace("/* @event_name */",r#"{if bridge["plan"]["events"].get(s).is_none(){return Err(format!("Unknown Rust action {s}"))} s.to_string()}"#)
         .replace("// @check_engine\n","")
-        .replace("// @validate_plan","doc.plan.validate(FIELDS,doc.kinds.len())?;")
+        .replace("// @validate_plan",r#"
+        let mut doc=doc;
+        let mut fields=FIELDS.to_vec();
+        let modules=&mut doc.plan.script_factories;
+        if modules.len()!=if SCRIPT_MODULES.contains(&true){FIELDS.len()}else{0}{
+            return Err("Invalid script module count".into());
+        }
+        for (i,module) in modules.iter_mut().enumerate(){
+            if module.is_some()!=SCRIPT_MODULES[i]{return Err("Invalid native module boundary".into());}
+            if let Some(m)=module{
+                if m.exposed.iter().any(|&j|j>=m.types.len()){return Err("Invalid exposed field".into());}
+                m.symbols=m.events.iter().map(|(name,_)|symbol(name)).collect();
+            }
+        }
+        for (i,module) in doc.plan.script_factories.iter().enumerate(){
+            if let Some(m)=module{fields[i]=&m.types;}
+        }
+        doc.plan.validate(&fields,doc.kinds.len())?;
+        "#)
     } else {
         loader
             .replace("// @validate_plan", "")
@@ -641,7 +682,7 @@ fn store_document(doc: Document) -> Result<(), Document> { DOCUMENT.set(doc) }"#
         .replace("/* @view_path */", path)
 }
 
-fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
+fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
     let mut code = String::new();
     let mut factories = vec![];
     let mut fields = vec![];
@@ -651,6 +692,11 @@ fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
         } else {
             format!("rv_component_{i}")
         };
+        if dynamic && m.adapter.is_some() {
+            fields.push("&[]".to_owned());
+            factories.push(format!("|props|script_root::<{i}>(props,&[],&[])"));
+            continue;
+        }
         let types = m
             .reads
             .values()
@@ -698,7 +744,12 @@ fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
         factories.push(format!("{name}::binding::create"));
         emit_factory(&mut code, &name, m);
     }
-    writeln!(code,"const CATALOG:&str={:?};\nconst FIELDS:&[&[ruvue_runtime::view::Type]]=&[{}];\nconst FACTORIES:&[ruvue_runtime::native_view::Factory]=&[{}];",root.catalog(),fields.join(","),factories.join(",")).unwrap();
+    writeln!(code,"const CATALOG:&str={:?};\nconst FIELDS:&[&[ruvue_runtime::view::Type]]=&[{}];\nconst FACTORIES:&[ruvue_runtime::native_view::Factory]=&[{}];",root.host_catalog(dynamic),fields.join(","),factories.join(",")).unwrap();
+    let scripts = root
+        .declarations()
+        .map(|m| dynamic && m.adapter.is_some())
+        .collect::<Vec<_>>();
+    writeln!(code, "const SCRIPT_MODULES:&[bool]=&{scripts:?};").unwrap();
     code
 }
 

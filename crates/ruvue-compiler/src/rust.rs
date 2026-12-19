@@ -113,6 +113,7 @@ pub struct Module {
     /// Rust path to the declaring library, empty for modules compiled here.
     pub library: String,
     pub factory: String,
+    pub view_identity: String,
     pub template: Option<UiNode>,
     pub path: PathBuf,
     pub plan: Plan,
@@ -1252,8 +1253,14 @@ impl Module {
         )
     }
     pub fn catalog(&self) -> String {
+        self.host_catalog(false)
+    }
+    pub fn host_catalog(&self, dynamic: bool) -> String {
         self.declarations()
             .map(|m| {
+                if dynamic && m.adapter.is_some() {
+                    return "script".into();
+                }
                 let fields = m
                     .reads
                     .iter()
@@ -1286,7 +1293,7 @@ impl Module {
                     identity = if m.adapter.is_some() {
                         "adapter"
                     } else {
-                        &m.factory
+                        &m.view_identity
                     }
                 )
             })

@@ -61,6 +61,7 @@ pub(super) fn capabilities() -> Value {
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"dblclick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["after","every","ordered","latest","cancel"],"checkpoint":"awaitTasks"},
         "watch": true,
+        "mixedWatch":{"languages":["ts","js"],"engines":["quickjs","v8"],"preserveRustState":true,"changedScriptState":"remount","requiresStableNativeHost":true},
         "components": ["Props", "Models", "Emit", "slot"],
         "scriptAdapter": {
             "engines": ["quickjs", "v8"],
@@ -645,6 +646,13 @@ fn watch(
             .map(|p| fs::read(p).ok().map(Sha256::digest))
             .collect::<Vec<_>>()
     };
+    let indexes = o
+        .project
+        .as_ref()
+        .map(|p| p.watch_indexes())
+        .unwrap_or_default();
+    let mut project = o.project.clone();
+    let mut index_state = Vec::new();
     let mut paths = program.sources.clone();
     // Check once after the initial build too. A save during a cold Cargo
     // build might otherwise be missed until the next edit.
@@ -699,16 +707,36 @@ fn watch(
             if let Some(status) = child.try_wait()? {
                 return Ok(status);
             }
-            let now = snapshot(&paths);
+            let mut now = snapshot(&paths);
+            let index = snapshot(&indexes);
+            now.extend_from_slice(&index);
             if previous == now && retry.is_none_or(|at| std::time::Instant::now() < at) {
                 continue;
             }
             previous = now;
             retry = None;
+            if index != index_state
+                && let Some(base) = &o.project
+            {
+                match base.refresh_indexes() {
+                    Ok(next) => {
+                        project = Some(next);
+                        index_state = index;
+                    }
+                    Err(error) => {
+                        if invalid != error.to_string() {
+                            invalid = error.to_string();
+                            eprintln!("{error}");
+                        }
+                        retry = Some(std::time::Instant::now() + Duration::from_secs(1));
+                        continue;
+                    }
+                }
+            }
             let p = match ruvue_backend_ruvis::compile_development(
                 &o.entry,
                 false,
-                o.project.as_ref().map(|p| p.resolver()),
+                project.as_ref().map(|p| p.resolver()),
             ) {
                 Ok(program) => program,
                 Err(e) => {

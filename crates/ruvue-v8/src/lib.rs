@@ -14,6 +14,7 @@ impl Drop for Guard {
 pub struct V8 {
     context: v8::Global<v8::Context>,
     isolate: v8::OwnedIsolate,
+    revision: Option<(std::sync::mpsc::Sender<()>, std::thread::JoinHandle<bool>)>,
     _guard: Guard,
 }
 
@@ -96,6 +97,7 @@ impl V8 {
         Ok(Self {
             context,
             isolate,
+            revision: None,
             _guard: guard,
         })
     }
@@ -122,6 +124,39 @@ pub fn check(src: &str) -> Result<()> {
     })
 }
 impl ScriptEngine for V8 {
+    fn revision_budget(&mut self, active: bool) -> Result<()> {
+        if active {
+            if self.revision.is_some() {
+                return Err(Error::Busy);
+            }
+            let handle = self.isolate.thread_safe_handle();
+            let (stop, rx) = std::sync::mpsc::channel();
+            let timer = std::thread::Builder::new()
+                .name("ruvue-v8-revision".into())
+                .spawn(move || {
+                    if matches!(
+                        rx.recv_timeout(std::time::Duration::from_millis(200)),
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                    ) {
+                        handle.terminate_execution();
+                        return true;
+                    }
+                    false
+                })
+                .map_err(|e| Error::Script(e.to_string()))?;
+            self.revision = Some((stop, timer));
+        } else if let Some((stop, timer)) = self.revision.take() {
+            // Join before clearing termination so a late timer cannot hit the next action.
+            drop(stop);
+            if timer.join().map_err(|_| Error::Closed)? {
+                self.isolate
+                    .thread_safe_handle()
+                    .cancel_terminate_execution();
+                return Err(Error::Script("V8 revision budget exhausted".into()));
+            }
+        }
+        Ok(())
+    }
     fn interrupt(&self) -> Option<ruvue_runtime::Interrupt> {
         let handle = self.isolate.thread_safe_handle();
         Some(std::sync::Arc::new(move || {

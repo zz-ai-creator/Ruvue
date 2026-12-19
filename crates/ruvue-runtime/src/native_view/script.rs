@@ -137,6 +137,7 @@ pub struct ScriptSession {
     worker: Option<crate::InstanceId>,
     engine: std::cell::RefCell<Box<dyn ScriptEngine>>,
     serial: Cell<u64>,
+    mounting: Cell<Option<u64>>,
     pub(super) owners: std::cell::RefCell<std::collections::BTreeMap<u64, (usize, Key)>>,
     pub(super) dirty: std::cell::RefCell<BTreeSet<u64>>,
     profile: Profiler,
@@ -152,6 +153,17 @@ impl ScriptSession {
         self.worker
             .as_ref()
             .is_some_and(crate::InstanceId::is_closed)
+    }
+    pub(super) fn revision_budget(&self, active: bool) -> Result<()> {
+        let result = self
+            .engine
+            .try_borrow_mut()
+            .map_err(|_| Error::Busy)?
+            .revision_budget(active);
+        if !active && let Some(id) = self.mounting.take() {
+            self.call("__rvReleaseInstance", &[Value::Number(id as f64)])?;
+        }
+        result
     }
     pub(super) fn set_action_start(&self, start: Option<std::time::Instant>) -> Result<()> {
         self.engine
@@ -216,13 +228,14 @@ pub struct ScriptRoot {
     id: u64,
     session: Option<Rc<ScriptSession>>,
     props: Vec<Scalar>,
-    events: ScriptEvents,
+    events: Vec<(&'static str, Option<Vec<Type>>)>,
     listener_payloads: Option<BTreeMap<String, Vec<Type>>>,
     pending: Emissions,
     suspended: bool,
-    types: &'static [Type],
-    exposed: &'static [usize],
+    types: Vec<Type>,
+    exposed: Vec<usize>,
     values: Vec<Option<Scalar>>,
+    trial: bool,
     replacement: Option<String>,
     eager: String,
 }
@@ -263,13 +276,17 @@ impl ScriptRoot {
             id: 0,
             session: None,
             props: props.to_vec(),
-            events,
+            events: events
+                .iter()
+                .map(|&(name, tys)| (name, tys.map(<[Type]>::to_vec)))
+                .collect(),
             listener_payloads: None,
             pending: vec![],
             suspended: false,
-            types,
-            exposed,
+            types: types.to_vec(),
+            exposed: exposed.to_vec(),
             values: vec![],
+            trial: false,
             replacement: None,
             eager: "[]".into(),
         }))
@@ -307,11 +324,11 @@ impl ScriptRoot {
         let events = emissions
             .into_iter()
             .map(|(id, args)| {
-                let &(name, types) = self
+                let &(name, ref types) = self
                     .events
                     .get(id)
                     .ok_or_else(|| error("Unknown script event"))?;
-                let Some(types) = types.or_else(|| {
+                let Some(types) = types.as_deref().or_else(|| {
                     self.listener_payloads
                         .as_ref()?
                         .get(name)
@@ -464,8 +481,17 @@ impl Component for ScriptRoot {
         self.listener_payloads = Some(payloads.clone());
         Ok(())
     }
-    fn bind_factory(&mut self, source: &str) {
-        self.replacement = Some(source.to_owned());
+    fn bind_factory(&mut self, factory: &crate::view::ScriptFactory, trial: bool) {
+        self.trial = trial;
+        self.types.clone_from(&factory.types);
+        self.exposed.clone_from(&factory.exposed);
+        self.events = factory
+            .symbols
+            .iter()
+            .zip(&factory.events)
+            .map(|(&name, (_, types))| (name, types.clone()))
+            .collect();
+        self.replacement = Some(factory.source.clone());
     }
     fn bind_script(
         &mut self,
@@ -488,11 +514,15 @@ impl Component for ScriptRoot {
                 cancel.attach(engine.as_ref())?;
             }
             engine.eval(self.script)?;
+            if self.trial {
+                engine.revision_budget(true)?;
+            }
             *slot = Some(Rc::new(ScriptSession {
                 worker: cancel.map(crate::ScriptCancellation::instance),
                 installed: Default::default(),
                 engine: std::cell::RefCell::new(engine),
                 serial: Cell::new(0),
+                mounting: Cell::new(None),
                 owners: Default::default(),
                 dirty: Default::default(),
                 profile: profile.clone(),
@@ -525,7 +555,11 @@ impl Component for ScriptRoot {
         for p in self.props.drain(..) {
             args.push(prop(p)?);
         }
+        if self.trial {
+            session.mounting.set(Some(self.id));
+        }
         let initial = session.call("__rvMount", &args)?;
+        session.mounting.set(None);
         self.session = Some(session.clone());
         self.accept(initial, true)
     }
