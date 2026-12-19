@@ -18,7 +18,7 @@ function reject(value: string) { rejected.value++; }
 </script>"""
 
 
-def profile(cli, desk, engine, executable, folder):
+def profile(cli, desk, engine, executable, folder, timeline):
     # The parent owns shown and title. Rows, timers and review state live in Rust.
     actions = [{"click": "Add A"}, {"click": "Toggle B"}, {"click": "Name"},
                {"type": "A"}, {"click": "Review"}, {"key": "Escape"},
@@ -26,6 +26,10 @@ def profile(cli, desk, engine, executable, folder):
                {"click": "Reverse"}, {"advanceMs": 100}, {"click": "Reverse"},
                {"assertVisible": "Task 1 checks 1"}, {"click": "Remove Task 1"},
                {"click": "Restore"}, {"click": "New task"}]
+    if timeline:
+        actions = [{"click": label} for label in ("Last", "First") * 50]
+        actions += [{"click": "Gain up"}, {"click": "Undo"}, {"click": "Redo"},
+                    {"assertVisible": "Clip 0 / gain 1"}]
     wire = json.loads(subprocess.check_output(
         [cli, "emit", "--engine", engine, "--json"], cwd=desk))["view"]
     wire["mode"] = "inspect"
@@ -37,7 +41,22 @@ def profile(cli, desk, engine, executable, folder):
     assert not process.returncode, process.stderr[-900:]
     _, rows, done = map(json.loads, process.stdout.splitlines())
     assert done["done"]
+    if timeline:
+        validate_timeline(rows)
+        return
     validate_profile(actions, rows, engine)
+
+
+def validate_timeline(rows):
+    assert len(rows) == 104
+    for index, row in enumerate(rows):
+        worker = row["trace"]["worker"]
+        stats = worker["native"]
+        for field in ("vmCalls", "vmPackets", "vmArgumentBytes", "vmResponseBytes",
+                      "listSnapshots", "listDeltas", "rows", "encodedBytes"):
+            assert stats[field] == 0, (index, stats)
+        if index < 100:
+            assert worker["patchEntries"] == 1 and 0 < worker["patchBytes"] <= 128, worker
 
 
 def validate_profile(actions, rows, engine):
@@ -52,8 +71,15 @@ def validate_profile(actions, rows, engine):
             assert stats["vmArgumentBytes"] == stats["vmResponseBytes"] == 0
 
 
-def check(cli, output, root):
-    desk = root / "desk"
+def check(cli, output, root, timeline):
+    desk = root / ("timeline" if timeline else "desk")
+    parent = SCRIPT
+    if timeline:
+        parent = """<script setup lang="ts">
+import { Timeline } from "kit";
+const shown = ref(true);
+function toggle() { shown.value = !shown.value; }
+</script>"""
     entry = desk / "src/App.rv"
     template, tail = entry.read_text().split('<script lang="rust">')
     style = tail.split("</script>")[1]
@@ -63,7 +89,7 @@ def check(cli, output, root):
     for lang, vm in [("rust", "native"), ("ts", "quickjs"), ("js", "quickjs"),
                      ("ts", "v8"), ("js", "v8")]:
         if lang != "rust":
-            script = SCRIPT if lang == "ts" else SCRIPT.replace('"ts"', '"js"').replace(": string", "")
+            script = parent if lang == "ts" else parent.replace('"ts"', '"js"').replace(": string", "")
             entry.write_text(template + script + style, encoding="utf-8")
         for theme in ("light", "dark"):
             for scale in (1, 2):
@@ -75,7 +101,8 @@ def check(cli, output, root):
                 frames = []
                 for i, step in enumerate(original):
                     steps.append(step)
-                    if step.get("assertFocused") == "Done" or i in (0, 28, len(original)-1):
+                    capture = (0, 7, 15, 25, 28, 32) if timeline else (0, 28, len(original)-1)
+                    if step.get("assertFocused") == "Done" or i in capture:
                         frames.append(f"{i}.png")
                         steps.append({"screenshot": str(folder / frames[-1])})
                 scenario.write_text(json.dumps(steps))
@@ -99,7 +126,7 @@ def check(cli, output, root):
                 for frame in frames:
                     checks[frame] = (folder / frame).read_bytes() == (ref / frame).read_bytes()
                 if theme == "light" and scale == 1:
-                    profile(cli, desk, vm, data["executable"], folder)
+                    profile(cli, desk, vm, data["executable"], folder, timeline)
                 print(case, len(steps), [key for key in checks if not checks[key]], flush=True)
                 report.append(dict(case=case, checks=checks, steps=len(steps)))
                 (output / "report.json").write_text(json.dumps(report, indent=2))
@@ -110,6 +137,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("cli", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--timeline", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -119,4 +147,4 @@ if __name__ == "__main__":
             manifest.write_text(manifest.read_text().replace("../../../crates/", (ROOT / "crates").as_posix() + "/"),
                                 encoding="utf-8")
         subprocess.run([args.cli.resolve(), "prepare"], cwd=workspace / "kit", check=True)
-        check(args.cli.resolve(), args.output.resolve(), workspace)
+        check(args.cli.resolve(), args.output.resolve(), workspace, args.timeline)

@@ -1,0 +1,13 @@
+[
+  {"assertVisible":"Clip 0 / gain 0"}, {"click":"Gain up"},
+  {"assertVisible":"Clip 0 / gain 1"}, {"click":"Preview peak"}, {"click":"Last"},
+  {"advanceMs":50}, {"assertVisible":"Preview -1"}, {"assertVisible":"Clip 99999 / gain 0"},
+  {"click":"Gain up"}, {"click":"First"}, {"click":"Undo"}, {"assertVisible":"Clip 0 / gain 1"},
+  {"click":"Last"}, {"assertVisible":"Clip 99999 / gain 0"}, {"click":"Redo"},
+  {"assertVisible":"Clip 99999 / gain 1"}, {"click":"Preview peak"}, {"click":"Cancel"},
+  {"advanceMs":50}, {"assertVisible":"Preview -1"}, {"click":"First"},
+  {"click":"Preview peak"}, {"advanceMs":49}, {"assertVisible":"Preview -1"},
+  {"advanceMs":1}, {"assertVisible":"Preview 2033"}, {"click":"Preview peak"},
+  {"click":"Toggle timeline"}, {"assertHidden":"Gain up"}, {"click":"Toggle timeline"},
+  {"advanceMs":50}, {"assertVisible":"Preview -1"}, {"assertVisible":"Clip 0 / gain 0"}
+]

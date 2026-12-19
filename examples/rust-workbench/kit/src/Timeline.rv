@@ -1,0 +1,52 @@
+<template>
+  <div class="timeline">
+    <text>Clip {{ selected }} / gain {{ gain }}</text>
+    <text>Preview {{ peak }}</text>
+    <div class="row">
+      <button @click="start">First</button>
+      <button @click="end">Last</button>
+      <button @click="raise">Gain up</button>
+      <button @click="undo">Undo</button>
+      <button @click="redo">Redo</button>
+    </div>
+    <div class="row">
+      <button @click="preview">Preview peak</button>
+      <button @click="cancel">Cancel</button>
+    </div>
+  </div>
+</template>
+<script lang="rust">
+struct State { project: crate::project::Project, peak: i32 }
+fn init() -> State { State { project: crate::project::Project::demo(), peak: -1 } }
+impl State {
+    fn selected(&self) -> i32 { self.project.index() }
+    fn gain(&self) -> i32 { self.project.gain() }
+    fn start(&mut self, tasks: &mut Tasks<Self>) {
+        self.cancel(tasks);
+        self.project.seek(0);
+    }
+    fn end(&mut self, tasks: &mut Tasks<Self>) {
+        self.cancel(tasks);
+        self.project.seek(2_399_999);
+    }
+    fn raise(&mut self) { self.project.raise(); }
+    fn undo(&mut self) { self.project.undo(); }
+    fn redo(&mut self) { self.project.redo(); }
+    fn cancel(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.cancel("peak");
+        self.peak = -1;
+    }
+    fn preview(&mut self, tasks: &mut Tasks<Self>) {
+        self.peak = -1;
+        if tasks.after("peak", 50, |s| s.peak = s.project.peak()).is_err() {
+            self.peak = -2;
+        }
+    }
+}
+</script>
+<style scoped>
+.timeline { display:flex; flex-direction:column; gap:16px; }
+.row { display:flex; gap:8px; flex-direction:row; }
+button { background:#e1f3ef; color:#085448; border-radius:5px; width:120px; height:32px; }
+button:focus-visible { border:2px solid #158274; }
+</style>

@@ -1,0 +1,20 @@
+<template>
+  <window title="Timeline" width="720px" height="420px">
+    <div class="desk">
+      <button @click="toggle">Toggle timeline</button>
+      <Timeline v-if="shown"/>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use kit::views::Timeline;
+struct State { shown: bool }
+fn init() -> State { State { shown: true } }
+impl State {
+    fn toggle(&mut self) { self.shown = !self.shown; }
+}
+</script>
+<style scoped>
+.desk { display:flex; flex-direction:column; padding:24px; gap:24px; font-size:14px; line-height:20px; }
+button { width:150px; height:32px; border-radius:4px; background:#085448; color:white; }
+</style>

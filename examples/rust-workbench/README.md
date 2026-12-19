@@ -34,3 +34,24 @@ replaces only the parent script, and compares each consumer with the native
 baseline at both scales and themes. It records the initial tree, the full
 scenario result and six PNGs per case. This checks parity within Ruvue.
 It does not measure presentation latency or establish a browser pixel baseline.
+
+## Timeline
+
+After preparing kit, run the separate timeline consumer from this directory.
+
+```sh
+(cd timeline && ruvue prepare && ruvue test --engine native)
+cargo test --locked -p workbench-kit
+cargo run --locked -p timeline-desk
+```
+
+The demo stores 100,000 clips with waveform samples in the kit. First and Last
+seek by frame. Gain up records a reversible edit against the selected clip.
+Preview peak schedules a delayed read that is cancelled by a seek or Cancel.
+Toggle timeline removes and recreates the component.
+
+Pass `--timeline` to the comparison tool with a fresh output directory. It runs
+the same five consumers and records 100 alternating seeks followed by an edit,
+undo, redo and a display assertion. The trace checks a single small patch per
+seek and no list or VM traffic. This covers button navigation only. Pointer
+scrubbing and a native drawing viewport still need separate validation.
