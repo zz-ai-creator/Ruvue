@@ -104,10 +104,48 @@ def analyze(root, file, text, content, origin):
             target = mapped(edit["range"], origin)
             assert extract(content, target) == "count"
             content = replace(content, target, edit["newText"])
+        # Exercise the same open buffer before either projection reaches disk.
+        send(method="textDocument/didChange", params={
+            "textDocument": dict(doc, version=2), "contentChanges": [{"text": text}]})
+        before = text[:text.index("self.total") + len("self.to")]
+        position = dict(line=before.count("\n"),
+                        character=len(before.split("\n")[-1].encode("utf-16-le")) // 2)
+        params = dict(textDocument=doc, position=position)
+        items = request("textDocument/completion", params)
+        if isinstance(items, dict):
+            items = items["items"]
+        labels = {x["label"] for x in items or []}
+        assert "total" in labels and "count" not in labels
+        location = request("textDocument/definition", params)
+        if isinstance(location, list):
+            location = location[0]
+        assert location["uri"].lower() == uri.lower()
+        assert extract(text, location["range"]) == "total"
+        assert extract(content, mapped(location["range"], origin)) == "total"
+        # Change a sibling module without sending an LSP file-change notification.
+        probe = text + "\r\nmod disk;\r\nfn probe() { disk::value(); }"
+        send(method="textDocument/didChange", params={
+            "textDocument": dict(doc, version=3), "contentChanges": [{"text": probe}]})
+        params = dict(textDocument=doc, position=dict(line=probe.count("\n"),
+                                                     character=len("fn probe() { disk::va")))
+        sibling = file.with_name("disk.rs")
+        for line in (0, 2):
+            if line:
+                sibling.write_text("\n\npub fn value() {}\n", encoding="utf-8")
+            for _ in range(100):
+                loc = request("textDocument/definition", params)
+                if isinstance(loc, list) and loc:
+                    loc = loc[0]
+                if (loc and loc["uri"].lower() == sibling.as_uri().lower()
+                        and loc["range"]["start"]["line"] == line):
+                    break
+                time.sleep(.1)
+            else:
+                raise AssertionError(("sibling definition not refreshed", line, loc))
         request("shutdown", None)
         send(method="exit", params=None)
         assert proc.wait(timeout=10) == 0
-        print(init.get("serverInfo"), "completion, definition, three rename spans")
+        print(init.get("serverInfo"), "completion, definition, three rename spans, live rename and disk refresh")
         return text, content
     finally:
         if proc.poll() is None:
@@ -135,6 +173,7 @@ def exercise(cli, root, inline):
     (root / "Cargo.toml").write_text('[workspace]\n[package]\nname="projection"\nversion="0.1.0"\nedition="2024"\n')
     component = source / "App.rv"
     module = source / "lib.rs"
+    (source / "disk.rs").write_text("pub fn value() {}\n", encoding="utf-8")
     rust = ('#[derive(Default)] struct State{count:i32}\r\n'
             'impl State{fn step(&mut self){/* 🖌 */self.count+=1;}\r\n'
             'fn display(&self)->i32{self.count}}\r\n')

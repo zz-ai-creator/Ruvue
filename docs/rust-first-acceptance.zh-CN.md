@@ -116,3 +116,7 @@ Windows 上使用 Ruvis Git 检出 `d0f28da`。CLI 的源码与 1540f10 相同�
 - check-rust-no-vm.py 在 589-nvm 独立缓存验证原生 test 和 build 无 VM，混合对照能检测到引擎。
 - check-rust-edits.py 在 589-edits 和 589-edits-alone 各运行一次。并行期间 CSS、模板文字、事件改绑分别耗时 6193、7605、2371 ms，单独运行分别为 1365、1357、1360 ms，两次均无 Rust 编译或链接。单独运行首次准备有构建，改函数体重建 edit_kit 和宿主，修改依赖追加 edit_math，两次最终链接分别 597、589 ms。以上确认耗时含 prepare、check、test，不能代表帧延迟或稳定分位数。
 - [修复试验](m26-repair-trial.zh-CN.md)已补时间与原始输出核验，协议第二版试跑通过，已知答案不计正式配对。[读屏记录](m26-reader.zh-CN.md)五种宿主共 40 项待听测。
+
+### M26 编辑中刷新与磁盘监听
+
+用 `python tools/check-rust-editor.py <CLI>` 对内联和外部 Rust 各启动一个 rust-analyzer 1.100.1。每个会话在保存前用 didChange 应用三处 count → total，补全中只保留新字段，定义位置映射回两种原文均为 total。随后引入同目录 disk.rs，将其定义从第 1 行移至第 3 行，仅写磁盘，不发送文件变动通知。两个会话的定义跳转均更新至第 3 行，格式化幂等和 CLI 检查通过。两次初始化仍各有一条 notify 路径警告，预生成 Cargo.lock 也可复现。证据仅覆盖已存在的同目录模块，不推断所有路径都能被监听。
