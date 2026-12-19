@@ -102,6 +102,9 @@ def compare(left, right):
     require(a["operator"] == "human" and b["operator"] == "ai", "expected human then ai, no pilots")
     require(a["environment"] == b["environment"], "incompatible trials")
     require(a["environment"].get("protocol") == 3 and a["cacheId"] != b["cacheId"], "expected distinct trial caches")
+    revision = a["environment"].get("rendererCommit")
+    require(isinstance(revision, str) and len(revision) == 40
+            and all(c in "0123456789abcdef" for c in revision), "missing renderer revision")
     return dict(human=a, ai=b)
 
 

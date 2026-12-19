@@ -36,6 +36,15 @@ def save(path, data):
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def renderer_identity(path):
+    def git(*args):
+        return subprocess.check_output(["git", "-C", path, *args], text=True).strip()
+
+    if git("status", "--porcelain", "--untracked-files=normal"):
+        raise ValueError("Use a clean Ruvis checkout")
+    return git("rev-parse", "HEAD")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
@@ -48,6 +57,12 @@ def main():
     fingerprint = dict(protocol=3, cache="empty-per-trial", cli=digest(cli.read_bytes()), task=digest(START.encode()),
                        scenario=digest(json.dumps(STEPS).encode()),
                        rustc=subprocess.check_output(["rustc", "-Vv"], text=True))
+    renderer = os.environ.get("RUVIS_PATH")
+    if renderer:
+        renderer = Path(renderer).resolve(strict=True)
+        fingerprint["rendererCommit"] = renderer_identity(renderer)
+    elif args.start in ("human", "ai"):
+        parser.error("Set RUVIS_PATH to a clean Ruvis checkout for participant trials")
     cache = folder / ".trial-cache"
     marker = cache / "trial-id"
     if args.start:
@@ -65,6 +80,8 @@ def main():
             or marker.read_text(encoding="ascii") != trial["cacheId"]):
         parser.error("Missing or replaced trial cache")
     child_env = dict(os.environ, RUVUE_CACHE_DIR=str(cache), CARGO_TARGET_DIR=str(cache / "target"))
+    if renderer:
+        child_env["RUVIS_PATH"] = str(renderer)
     print("Edit only App.rv Rust functions. Start at zero, Add increases by two, Reset returns to zero.")
     step_file = folder / "steps.json"
     save(step_file, STEPS)
@@ -103,6 +120,8 @@ def main():
     if source.read_bytes() != snapshot:
         raise SystemExit("Source changed during measurement. Discard this trial.")
     end_tick = perf_counter_ns()
+    if renderer and renderer_identity(renderer) != fingerprint["rendererCommit"]:
+        raise SystemExit("Renderer changed during measurement. Discard this trial.")
     trial.update(passed=ok, repairs=len(trial["attempts"]) - 1, endTick=end_tick,
                  elapsedMs=(end_tick - trial["startTick"]) / 1e6)
     save(report, trial)

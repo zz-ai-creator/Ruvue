@@ -2,9 +2,10 @@
 
 用于[架构验收第 8.2 节](rust-first.zh-CN.md)的同任务比较。每位参与者只接触一次题目。操作者不得提前查看生成器、试跑日志或另一位参与者的解法。主持人在相同机器、工具链、CLI、渲染器及缓存条件下分别启动两场，交替安排先后顺序。不得让一方在另一方刚编译过的同一缓存中直接复测。第三版统一从各自的空构建缓存启动。另记操作系统、硬件、编辑器及可用辅助工具、AI 型号和设置。
 
-主持人分配新目录并执行以下命令，人工场使用 `human`，独立 AI 场使用 `ai`。
+主持人将 `$renderer` 指向独立、干净的 Ruvis Git 检出，分配新目录并执行以下命令，人工场使用 `human`，独立 AI 场使用 `ai`。
 
 ```powershell
+$env:RUVIS_PATH = (Resolve-Path $renderer).Path
 python tools/rust-repair-trial.py $cli $trial --start human
 ```
 
@@ -49,3 +50,5 @@ python tools/check-repair-audit.py $pilot
 每次 `--start` 在全新试验目录下创建 `.trial-cache`，对子进程设置 `RUVUE_CACHE_DIR` 和 `CARGO_TARGET_DIR`。同场修复复用该目录，续测前检查标识。两场正式比较要求第三版、不同标识以及相同的工具链与任务指纹。第一、二版可单独审计。归档时可以省略构建缓存，保留 trial.json 和逐轮原始记录。标识只能检测误复用，不能证明缓存内容从未被人为替换。Cargo 下载缓存和系统文件缓存仍然共享，主持人需提前备齐依赖并记录运行顺序。
 
 第三版试跑 rp3 使用固定 CLI budget24.exe 和 Ruvis d0f28da。显式指定的外部缓存目录运行后仍不存在。首次检查报 RV9002，修复后通过 11 步。第二、三版各自拒绝 11、12 个失真副本，另以合成输入确认配对拒绝缺失或相同的缓存标识。这些记录仅验证工具。
+
+正式场每轮开始和结束检查 Ruvis 工作树与 HEAD，传给 CLI 的 RUVIS_PATH 使用绝对路径。配对需要相同的 rendererCommit。缺少该字段的历史记录仍可单场核验。Git 默认忽略的文件及机器全局配置仍需主持人核对。
