@@ -206,9 +206,21 @@ impl Setup {
             match stmt {
                 Statement::ImportDeclaration(import) => {
                     blank(&mut js, span);
-                    if import.source.value.as_str() == Some("ruvue/timers") {
-                        let invalid =
-                            || Error::new(at, "Expected named timer imports from ruvue/timers");
+                    if matches!(
+                        import.source.value.as_str(),
+                        Some("ruvue/timers" | "ruvue/host")
+                    ) {
+                        let host = import.source.value.as_str() == Some("ruvue/host");
+                        let invalid = || {
+                            Error::new(
+                                at,
+                                if host {
+                                    "Expected named imports from ruvue/host"
+                                } else {
+                                    "Expected named timer imports from ruvue/timers"
+                                },
+                            )
+                        };
                         for spec in import
                             .specifiers
                             .as_ref()
@@ -220,10 +232,33 @@ impl Setup {
                             };
                             let key = spec.local.name.as_str();
                             if spec.imported.span().source_text(body) != key
-                                || !matches!(
-                                    key,
-                                    "setInterval" | "clearInterval" | "setTimeout" | "clearTimeout"
-                                )
+                                || !(if host {
+                                    matches!(
+                                        key,
+                                        "platform"
+                                            | "arch"
+                                            | "family"
+                                            | "debug"
+                                            | "currentWindow"
+                                            | "viewport"
+                                            | "element"
+                                            | "clipboard"
+                                            | "takeClipboard"
+                                    )
+                                } else {
+                                    matches!(
+                                        key,
+                                        "setInterval"
+                                            | "clearInterval"
+                                            | "setTimeout"
+                                            | "clearTimeout"
+                                            | "once"
+                                            | "delay"
+                                            | "debounce"
+                                            | "throttle"
+                                            | "cancel"
+                                    )
+                                })
                                 || !script.timers.insert(key.to_string())
                             {
                                 return Err(invalid());

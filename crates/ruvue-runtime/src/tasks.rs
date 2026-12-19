@@ -59,6 +59,7 @@ struct Registry {
 }
 
 struct Shared {
+    app: crate::app::Host,
     graphics: crate::graphics::GraphicsPort,
     registry: Mutex<Registry>,
     dirty: AtomicBool,
@@ -76,12 +77,16 @@ impl Default for TaskPort {
     }
 }
 impl TaskPort {
+    pub fn host(&self) -> &crate::app::Host {
+        &self.0.app
+    }
     pub fn graphics(&self) -> &crate::graphics::GraphicsPort {
         &self.0.graphics
     }
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
         Self(Arc::new(Shared {
             graphics: Default::default(),
+            app: Default::default(),
             registry: Mutex::default(),
             dirty: AtomicBool::new(false),
             available: Condvar::new(),
@@ -228,12 +233,57 @@ fn delay(ms: u64) -> Outcome<u64> {
     }
 }
 impl<S> Tasks<S> {
+    pub fn host(&self) -> &crate::app::Host {
+        self.port.host()
+    }
+    pub fn pending(&self, key: &str) -> bool {
+        self.entries.values().any(|e| e.key == key)
+    }
+    pub fn once(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        tick: impl FnOnce(&mut S) + 'static,
+    ) -> Outcome<()> {
+        self.after(key, ms, tick)
+    }
+    pub fn delay(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        tick: impl FnOnce(&mut S) + 'static,
+    ) -> Outcome<()> {
+        self.after(key, ms, tick)
+    }
+    pub fn debounce(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        tick: impl FnOnce(&mut S) + 'static,
+    ) -> Outcome<()> {
+        self.after(key, ms, tick)
+    }
+    /// Trailing throttle. The first callback wins until the deadline.
+    pub fn throttle(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        tick: impl FnOnce(&mut S) + 'static,
+    ) -> Outcome<bool> {
+        delay(ms)?;
+        if self.pending(key) {
+            return Ok(false);
+        }
+        self.after(key, ms, tick)?;
+        Ok(true)
+    }
     #[doc(hidden)]
     pub fn graphics(&self) -> &crate::graphics::GraphicsPort {
         self.port.graphics()
     }
     #[doc(hidden)]
     pub fn attach(port: &TaskPort, owner: &(String, String)) -> Self {
+        port.host().track();
         Self {
             port: port.clone(),
             owner: Arc::new(owner.clone()),

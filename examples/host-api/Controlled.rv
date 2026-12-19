@@ -1,0 +1,22 @@
+<template>
+  <window title="Controlled edit" width="400px" height="260px">
+    <input id="editor" aria-label="Editor" :value="value" @input="reject"/>
+    <button @click="attempt">Attempt</button>
+    <text>Requested {{ seen }}</text>
+  </window>
+</template>
+
+<script setup lang="ts">
+import { element } from "ruvue/host"
+const value = ref("Ada")
+const seen = ref("None")
+function reject(text: string) {
+  seen.value = text
+}
+function attempt() {
+  const editor = element("editor")
+  editor.act("focus")
+  editor.act("selectAll")
+  editor.act({ insert: "Bob" })
+}
+</script>

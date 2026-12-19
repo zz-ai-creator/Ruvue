@@ -1,0 +1,34 @@
+<template>
+  <window title="Script host" width="400px" height="260px">
+    <input id="note" aria-label="Note" v-model="note"/>
+    <button @click="edit">Replace emoji</button>
+    <button @click="undo">Undo</button>
+    <button @click="schedule">Schedule</button>
+    <text>Value {{ note }}</text>
+    <text>{{ status }}</text>
+  </window>
+</template>
+
+<script lang="rust">
+struct State { note: String, status: String }
+fn init() -> State { State { note: "A🙂B".into(), status: "Ready".into() } }
+impl State {
+    fn edit(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        host.window(app::Window::Title(format!("Notes on {}", app::PLATFORM)));
+        host.act("note", app::Action::Focus);
+        host.act("note", app::Action::Select([1, 3]));
+        host.act("note", app::Action::Insert("x".into()));
+    }
+    fn undo(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.host().act("note", app::Action::Focus);
+        tasks.host().act("note", app::Action::Undo);
+    }
+    fn schedule(&mut self, tasks: &mut Tasks<Self>) {
+        if tasks.host().element("note").is_some_and(|e| e.bounds.is_some()) {
+            self.status = "Waiting".into();
+            let _ = tasks.debounce("save", 100, |s| s.status = "Saved".into());
+        }
+    }
+}
+</script>

@@ -133,6 +133,7 @@ pub trait Component {
     fn bind_listeners(&mut self, _payloads: &BTreeMap<String, Vec<Type>>) -> Result<()> {
         Ok(())
     }
+    fn bind_host(&mut self, _host: &crate::app::Host) {}
     fn bind_factory(&mut self, _factory: &crate::view::ScriptFactory, _trial: bool) {}
     fn bind_script(
         &mut self,
@@ -659,6 +660,7 @@ impl NativeView {
                 component.bind_factory(factory, self.previous.is_some());
             }
             component.bind_listeners(&self.plan.sites[site].script_payloads)?;
+            component.bind_host(self.tasks.host());
             component.bind_script(
                 &mut self.scripts,
                 &mut self.script_factory,

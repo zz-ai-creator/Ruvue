@@ -1,2 +1,9 @@
         let _bindings=native.port();
-        let worker = Worker::spawn(/*ruvue-native-factory*/factory, script, KINDS, Host.snapshot(&slots)?, move || notifier.notify())?;
+        let app=ruvue_runtime::app::Host::default();
+        let port=app.clone();
+        let create=/*ruvue-native-factory*/factory;
+        let worker = Worker::spawn(move || {
+            let mut engine=create()?;
+            port.install(engine.as_mut())?;
+            Ok(engine)
+        }, script, KINDS, Host.snapshot(&slots)?, move || notifier.notify())?;

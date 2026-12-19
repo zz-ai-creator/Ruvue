@@ -1,6 +1,6 @@
 # Ruvue 文档
 
-[English](README.md) · [首页](../README.zh-CN.md) · [示例](../examples/README.zh-CN.md) · [JSON](reference/capabilities.json)
+[English](README.md) · [首页](../README.zh-CN.md) · [示例](../examples/README.zh-CN.md) · [JSON](reference/capabilities.json) · [脚本宿主 API](guide/script-host.zh-CN.md)
 
 初次使用时，先运行计数器并修改 CSS，再跟随任务列表示例了解输入和事件流。通用示例优先使用 Rust，语法对照页同时给出 Rust 和 TypeScript 写法。
 

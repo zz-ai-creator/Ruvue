@@ -1,0 +1,47 @@
+"""Run the same script-host contract in Rust, TypeScript and JavaScript."""
+from pathlib import Path
+import json
+import subprocess
+import sys
+import tempfile
+
+cli = Path(sys.argv[1]).resolve()
+example = Path(__file__).resolve().parents[1] / "examples/host-api"
+
+
+def run(*args):
+    proc = subprocess.run([cli, *args, "--json"], capture_output=True, encoding="utf-8")
+    if proc.returncode:
+        raise RuntimeError(proc.stdout + proc.stderr)
+    data = json.loads(proc.stdout)
+    assert data["ok"], data
+    return data
+
+
+def exercise(entry, engine, scenario):
+    result = run("test", entry, "--engine", engine, "--scenario", scenario)
+    assert result["requiresVm"] == (engine != "native")
+    assert len(result["steps"]) == len(json.loads(scenario.read_text(encoding="utf-8")))
+    assert all(s["ok"] for s in result["steps"])
+    print(entry.name, engine, len(result["steps"]))
+    return result["steps"]
+
+
+cap = run("capabilities")
+assert cap["scriptHost"]["window"]["returns"] == "queued"
+types = (example.parents[1] / "types/ruvue.d.ts").read_text(encoding="utf-8")
+for mod in ("ruvue/host", "ruvue/timers"):
+    for name in cap["modules"][mod]:
+        assert name in types, name
+exercise(example / "App.rv", "native", example / "smoke.json")
+exercise(example / "Drawing.rv", "native", example / "drawing.json")
+with tempfile.TemporaryDirectory() as temp:
+    js = Path(temp) / "JavaScript.rv"
+    ts = example / "Script.rv"
+    js.write_text(ts.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")
+    for engine in ("quickjs", "v8"):
+        exercise(example / "Limits.rv", engine, example / "limits.json")
+        steps = exercise(example / "Controlled.rv", engine, example / "controlled.json")
+        assert steps[-1]["semantics"]["value"] == "Ada", steps
+        for path in (ts, js):
+            exercise(path, engine, example / "smoke.json")

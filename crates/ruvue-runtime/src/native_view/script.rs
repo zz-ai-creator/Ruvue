@@ -133,6 +133,7 @@ impl Drop for Timers {
 }
 type EngineFactory = fn() -> Result<Box<dyn ScriptEngine>>;
 pub struct ScriptSession {
+    trial: Rc<Cell<bool>>,
     installed: std::cell::RefCell<std::collections::BTreeMap<usize, String>>,
     worker: Option<crate::InstanceId>,
     engine: std::cell::RefCell<Box<dyn ScriptEngine>>,
@@ -155,6 +156,7 @@ impl ScriptSession {
             .is_some_and(crate::InstanceId::is_closed)
     }
     pub(super) fn revision_budget(&self, active: bool) -> Result<()> {
+        self.trial.set(active);
         let result = self
             .engine
             .try_borrow_mut()
@@ -221,6 +223,7 @@ impl ScriptSession {
 }
 
 pub struct ScriptRoot {
+    host: crate::app::Host,
     timers: Timers,
     engine: EngineFactory,
     script: &'static str,
@@ -269,6 +272,7 @@ impl ScriptRoot {
         exposed: &'static [usize],
     ) -> Result<Box<dyn Component>> {
         Ok(Box::new(Self {
+            host: Default::default(),
             timers: Timers::default(),
             engine,
             script,
@@ -481,6 +485,9 @@ impl Component for ScriptRoot {
         self.listener_payloads = Some(payloads.clone());
         Ok(())
     }
+    fn bind_host(&mut self, host: &crate::app::Host) {
+        self.host = host.clone();
+    }
     fn bind_factory(&mut self, factory: &crate::view::ScriptFactory, trial: bool) {
         self.trial = trial;
         self.types.clone_from(&factory.types);
@@ -513,11 +520,14 @@ impl Component for ScriptRoot {
             if let Some(cancel) = cancel {
                 cancel.attach(engine.as_ref())?;
             }
+            let trial = Rc::new(Cell::new(self.trial));
+            self.host.install_guarded(engine.as_mut(), trial.clone())?;
             engine.eval(self.script)?;
             if self.trial {
                 engine.revision_budget(true)?;
             }
             *slot = Some(Rc::new(ScriptSession {
+                trial,
                 worker: cancel.map(crate::ScriptCancellation::instance),
                 installed: Default::default(),
                 engine: std::cell::RefCell::new(engine),

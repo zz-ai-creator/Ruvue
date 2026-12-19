@@ -1,0 +1,6 @@
+[
+  {"click":"Query center"},
+  {"assertVisible":"Queued"},
+  {"click":"Read result"},
+  {"assertVisible":"Tile 42 at 40, 40"}
+]

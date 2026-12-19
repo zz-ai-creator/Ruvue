@@ -98,6 +98,25 @@ impl Default for DrawingSource {
 }
 
 impl DrawingSource {
+    pub fn len(&self) -> usize {
+        self.shapes().len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.shapes().is_empty()
+    }
+    pub fn shapes(&self) -> &BTreeMap<u64, Path> {
+        let Frame::Drawing { shapes, .. } = &self.0.frame else {
+            unreachable!()
+        };
+        shapes
+    }
+    pub fn camera_state(&self) -> ([f32; 2], f32) {
+        let Frame::Drawing { offset, zoom, .. } = &self.0.frame else {
+            unreachable!()
+        };
+        (*offset, *zoom)
+    }
+
     pub fn set(&mut self, id: u64, path: Path) {
         self.edit(|shapes| {
             shapes.insert(id, path);

@@ -224,6 +224,14 @@ impl Preview {
                 self.bridge.settle().map_err(|e|e.to_string())?;
                 published=true;
             }
+            for round in 0..32 {
+                if !self.bridge.apply_host(&self.live,&mut self.scene) {break}
+                if round==31 {return Err("Host commands did not settle".into())}
+                self.bridge.keyboard(&self.live,&mut self.scene).map_err(|e|e.to_string())?;
+                self.bridge.edits(&self.live,&self.scene).map_err(|e|e.to_string())?;
+                self.bridge.settle().map_err(|e|e.to_string())?;
+                published=true;
+            }
             self.due.retain(|i, _| self.bridge.timers.contains_key(i));
             for (&i, &(ms, _)) in &self.bridge.timers {
                 self.due.entry(i).or_insert(self.now + ms);
@@ -255,6 +263,8 @@ impl Preview {
         self.live.present_bitmaps(&mut self.scene)?;
         let start = self.trace.as_ref().map(|_| std::time::Instant::now());
         let stats = self.scene.render().map_err(|e| format!("Render failed: {e:?}"))?;
+        #[cfg(feature="script")]
+        self.bridge.capture_host(&self.live,&self.scene);
         if let (Some(t), Some(start)) = (&mut self.trace, start) {
             t.render += start.elapsed();
             t.layout += stats.layout_time;

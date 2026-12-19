@@ -23,6 +23,7 @@ function __newTimers(observe) {
             if (dispose) dispose(() => {
                 live = false;
                 for (const id of owned) clear(id);
+                keyed.clear();
             });
             function add(fn, ms, repeat) {
                 if (!live || typeof fn !== "function" || !Number.isInteger(ms) || ms < 1 || ms > 2147483647)
@@ -32,7 +33,33 @@ function __newTimers(observe) {
                 tasks.set(id, { fn, ms, repeat, clear });
                 return id;
             }
+            const call = (...args) => JSON.parse(__rvHost(...args));
+            const send = (name, ...args) => live && call(name, ...args);
+            const keyed = new Map();
+            function schedule(key, fn, ms, throttle) {
+                if (typeof key !== "string" || typeof fn !== "function") throw TypeError("Expected timer key and callback");
+                if (throttle && keyed.has(key)) return false;
+                const id = add(() => { keyed.delete(key); return fn(); }, ms, false);
+                clear(keyed.get(key));
+                keyed.set(key, id);
+                return true;
+            }
             return {
+                get platform(){return call("env").platform}, get arch(){return call("env").arch},
+                get family(){return call("env").family}, get debug(){return call("env").debug},
+                currentWindow: op => send("window", JSON.stringify(op)),
+                clipboard: op => send("clipboard",JSON.stringify(op)),
+                takeClipboard: () => live ? call("takeClipboard") : null,
+                get viewport(){call("track");return () => live ? call("viewport") : null},
+                get element(){call("track");return id => ({
+                    pick: () => live ? call("pick",id) : null,
+                    snapshot: () => live ? call("element", id) : null,
+                    act: op => send("act", id, JSON.stringify(op))
+                })},
+                delay: (fn,ms) => add(fn,ms,false), once: (fn,ms) => add(fn,ms,false),
+                debounce: (key,fn,ms) => schedule(key,fn,ms,false),
+                throttle: (key,fn,ms) => schedule(key,fn,ms,true),
+                cancel: key => { if (typeof key==="string") {clear(keyed.get(key)); keyed.delete(key);} else clear(key); },
                 setTimeout: (fn, ms) => add(fn, ms, false),
                 setInterval: (fn, ms) => add(fn, ms, true),
                 clearTimeout: clear,

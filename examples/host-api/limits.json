@@ -1,0 +1,10 @@
+[
+  {"click":"Hide"},
+  {"click":"Verify"},
+  {"advanceMs":10},
+  {"assertVisible":"Pending"},
+  {"advanceMs":29},
+  {"assertVisible":"Pending"},
+  {"advanceMs":1},
+  {"assertVisible":"First"}
+]

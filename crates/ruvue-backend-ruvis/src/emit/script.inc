@@ -40,6 +40,7 @@ impl UiHost for Host {
     }
 }
 struct Bridge {
+    app:ruvue_runtime::app::Host,
     // @task_field
     native: ruvue_runtime::NativeHub,
     timers: BTreeMap<usize, (u64, bool)>,
@@ -69,6 +70,7 @@ impl Bridge {
         let notifier=native.port();
 // @mount
         Ok(Self {
+            app,
             // @task_init
             native,
             session: HostSession { worker, host: Host },

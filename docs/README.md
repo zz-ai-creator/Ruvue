@@ -1,6 +1,6 @@
 # Ruvue documentation
 
-[简体中文](README.zh-CN.md) · [Home](../README.md) · [Examples](../examples/README.md) · [JSON](reference/capabilities.json)
+[简体中文](README.zh-CN.md) · [Home](../README.md) · [Examples](../examples/README.md) · [JSON](reference/capabilities.json) · [Script host API](guide/script-host.md)
 
 New here? Run the counter, change its CSS, then follow the task list from editor to event handler. Prefer the Rust example first. The syntax guide keeps a TypeScript equivalent next to each Rust script.
 

@@ -367,6 +367,13 @@ impl Program {
         if rust {
             code.push_str(include_str!("graphics.inc"));
             code = code.replace("// @native_drafts","drafts: HashMap<Handle,String>, graphics:ruvue_runtime::graphics::GraphicsPort,")
+                .replace("false /* @host_drawing */","live.graphics.get(key).is_some_and(|g|g.world.is_some())")
+                .replace("// @host_pick",r#"
+                    if let Some(world)=live.graphics.get(_key).and_then(|g|g.world.as_ref())
+                        && let Some(point)=world.viewport_point(scene,_position) {
+                        self.app.picked(&id,instance,ruvue_runtime::app::Pick{point,shape:world.hit(point).map(|id|id.to_string())});
+                    }
+                "#)
                 .replace("// @graphics_state","graphics:BTreeMap<Key,NativeGraphic>,")
                 .replace("// @pick_variant","Pick(Key, Handle, [i32; 2]),")
                 .replace("// @pick_dispatch",r#"RoutedCall::Pick(key,host,point) => {
@@ -649,7 +656,12 @@ fn append_behavior(
 }
 
 pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
-    let shared = include_str!("script.inc").replace("\r\n", "\n");
+    let shared = concat!(
+        include_str!("script.inc"),
+        "\n",
+        include_str!("script_host.inc")
+    )
+    .replace("\r\n", "\n");
     if rust {
         shared.replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
@@ -695,6 +707,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         .replace("// @mount\n",r#"
         let signal=native.port();
         let tasks=ruvue_runtime::tasks::TaskPort::new(move || signal.notify());
+        let app=tasks.host().clone();
         let port=tasks.clone();
         // @factory
         let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
@@ -818,7 +831,17 @@ fn store_document(doc: Document) -> Result<(), Document> { DOCUMENT.set(doc) }"#
             if rust && !framed_input {
                 "rvui::decode(&bytes)?"
             } else {
-                r#"serde_json::from_slice(&bytes).map_err(|e|format!("Development IR: {e}"))?"#
+                r#"serde_json::from_slice(&bytes).map_err(|e| {
+                    // Old protocols can lack required fields. Diagnose the version before
+                    // a schema error, without re-parsing a valid frame.
+                    #[derive(serde::Deserialize)]
+                    struct Header { version: u64 }
+                    match serde_json::from_slice::<Header>(&bytes) {
+                        Ok(h) if h.version != u64::from(HOST.0) =>
+                            format!("Incompatible development IR version {} (expected {})",h.version,HOST.0),
+                        _ => format!("Development IR: {e}"),
+                    }
+                })?"#
             },
         )
         .replace("// @document_store", store)
@@ -901,7 +924,7 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
 fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module) {
     let glue = component_binding(m);
     let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
-        "#[allow(unused_imports)] use super::ruvue_runtime::tasks::{Tasks,TaskError,Cancellation};"
+        "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation},app};"
     } else {
         ""
     };

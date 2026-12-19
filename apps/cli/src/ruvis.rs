@@ -184,6 +184,36 @@ pub(super) fn capabilities() -> Value {
     capabilities["cssLite"]["animations"] = motion.clone();
     capabilities["cssLite"]["transitions"] = motion;
     capabilities["cssLite"]["motionTracks"] = json!({"revision":1,"requires":"Ruvis motion-tracks 1","registryDefault":true,"keyframes":"per-property","clock":"nanoseconds","multiple":true,"playState":true});
+    capabilities["modules"]["ruvue/host"] = json!([
+        "platform",
+        "arch",
+        "family",
+        "debug",
+        "currentWindow",
+        "viewport",
+        "element",
+        "clipboard",
+        "takeClipboard"
+    ]);
+    capabilities["modules"]["ruvue/timers"] = json!([
+        "setInterval",
+        "clearInterval",
+        "setTimeout",
+        "clearTimeout",
+        "once",
+        "delay",
+        "debounce",
+        "throttle",
+        "cancel"
+    ]);
+    capabilities["scriptHost"] = json!({
+        "revision":1,"rust":"Tasks::host","runtime":["native","quickjs","v8"],
+        "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending"],
+        "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
+        "clipboard":{"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
+        "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick"],"pick":"Rust Drawing viewport"},
+        "snapshots":["viewport","element","pick"],"snapshotClock":"last presented frame"
+    });
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
     capabilities

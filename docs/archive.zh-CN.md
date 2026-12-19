@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (72)
+## 使用与工程文档 (78)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -38,6 +38,8 @@
 - [平台与实测](guide/platforms.zh-CN.md) · `guide/platforms.zh-CN.md`
 - [Live updates and recovery](guide/reload.md) · `guide/reload.md`
 - [热更新与恢复](guide/reload.zh-CN.md) · `guide/reload.zh-CN.md`
+- [Script host API](guide/script-host.md) · `guide/script-host.md`
+- [脚本宿主 API](guide/script-host.zh-CN.md) · `guide/script-host.zh-CN.md`
 - [Choosing Rust, TS or JS](guide/scripts.md) · `guide/scripts.md`
 - [选择 Rust、TS 或 JS](guide/scripts.zh-CN.md) · `guide/scripts.zh-CN.md`
 - [Run your first component](guide/start.md) · `guide/start.md`
@@ -58,6 +60,7 @@
 - [Layout events](layout-events.md) · `layout-events.md`
 - [Licensing and distribution](licensing.md) · `licensing.md`
 - [许可与分发](licensing.zh-CN.md) · `licensing.zh-CN.md`
+- [RV Explorer M1 发布与启动回归](native-release-m1.md) · `native-release-m1.md`
 - [Native Rust views](native-views.md) · `native-views.md`
 - [原生 Rust 视图](native-views.zh-CN.md) · `native-views.zh-CN.md`
 - [M10-8 performance baseline](performance.md) · `performance.md`
@@ -74,6 +77,9 @@
 - [Rust-first Ruvue architecture and milestones](rust-first.md) · `rust-first.md`
 - [Ruvue Rust-first 架构改造方案与里程碑](rust-first.zh-CN.md) · `rust-first.zh-CN.md`
 - [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
+- [RVUI Binary v1 验收](rvui-binary.md) · `rvui-binary.md`
+- [RVUI Native Binary v2](rvui-native-v2.md) · `rvui-native-v2.md`
+- [Windows 静态 CRT 与 RV-Explorer M1](static-crt-m1.md) · `static-crt-m1.md`
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
@@ -166,7 +172,7 @@
 - [Vue 3 and CSS syntax audit](syntax-audit.md) · `syntax-audit.md`
 - [Vue 3 与 CSS 语法审查](syntax-audit.zh-CN.md) · `syntax-audit.zh-CN.md`
 
-## 数据和证据 (13)
+## 数据和证据 (17)
 
 - [m25-counter-paths.json](m25-counter-paths.json) · `m25-counter-paths.json`
 - [m25-counter-stages.json](m25-counter-stages.json) · `m25-counter-stages.json`
@@ -179,5 +185,9 @@
 - [m27-delivery-samples.json](m27-delivery-samples.json) · `m27-delivery-samples.json`
 - [m27-mixed-samples.csv](m27-mixed-samples.csv) · `m27-mixed-samples.csv`
 - [css-gallery.json](media/css-gallery.json) · `media/css-gallery.json`
+- [native-release-m1.csv](native-release-m1.csv) · `native-release-m1.csv`
 - [capabilities.json](reference/capabilities.json) · `reference/capabilities.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
+- [rvui-binary.csv](rvui-binary.csv) · `rvui-binary.csv`
+- [rvui-native-v2.csv](rvui-native-v2.csv) · `rvui-native-v2.csv`
+- [static-crt-m1.csv](static-crt-m1.csv) · `static-crt-m1.csv`

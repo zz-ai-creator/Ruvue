@@ -1,0 +1,14 @@
+[
+  {"click":"Replace emoji"},
+  {"assertFocused":"Note"},
+  {"assertVisible":"Value AxB"},
+  {"click":"Undo"},
+  {"assertVisible":"Value A🙂B"},
+  {"click":"Schedule"},
+  {"advanceMs":60},
+  {"click":"Schedule"},
+  {"advanceMs":99},
+  {"assertVisible":"Waiting"},
+  {"advanceMs":1},
+  {"assertVisible":"Saved"}
+]

@@ -199,3 +199,24 @@ fn failure_is_local_and_cancelled_threads_still_count_until_exit() {
     drop(gates);
     assert!(port.0.registry.lock().unwrap().slots.is_empty());
 }
+
+#[test]
+fn keyed_timing_helpers_replace_suppress_and_retire() {
+    let port = TaskPort::default();
+    let mut t = scope::<i32>(&port);
+    t.once("work", 10, |v| *v = 1).unwrap();
+    t.debounce("work", 20, |v| *v = 2).unwrap();
+    let mut v = 0;
+    assert!(!t.deliver(&mut v, 1, true));
+    assert!(t.deliver(&mut v, 2, true));
+    assert_eq!(v, 2);
+    assert!(!t.pending("work"));
+    assert!(t.throttle("work", 20, |v| *v += 1).unwrap());
+    assert!(!t.throttle("work", 20, |v| *v += 10).unwrap());
+    assert!(t.deliver(&mut v, 3, true));
+    assert_eq!(v, 3);
+    t.delay("work", 10, |v| *v = 0).unwrap();
+    t.cancel("work");
+    assert!(!t.deliver(&mut v, 4, true));
+    assert_eq!(v, 3);
+}

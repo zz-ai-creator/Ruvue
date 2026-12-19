@@ -6046,6 +6046,33 @@
     "legend",
     "output"
   ],
+  "modules": {
+    "ruvue/bridge": [
+      "on"
+    ],
+    "ruvue/host": [
+      "platform",
+      "arch",
+      "family",
+      "debug",
+      "currentWindow",
+      "viewport",
+      "element",
+      "clipboard",
+      "takeClipboard"
+    ],
+    "ruvue/timers": [
+      "setInterval",
+      "clearInterval",
+      "setTimeout",
+      "clearTimeout",
+      "once",
+      "delay",
+      "debounce",
+      "throttle",
+      "cancel"
+    ]
+  },
   "rustView": {
     "bindingShorthand": true,
     "buttonDrag": {
@@ -6215,6 +6242,15 @@
       "literal": "String"
     },
     "rangeRowLimit": 65536,
+    "release": {
+      "console": "--console",
+      "debugView": "emit --json",
+      "dynamic": "--dynamic-view",
+      "native": "static",
+      "size": "--size",
+      "staticCrt": "--static-crt",
+      "viewFormat": "rvui-binary-v2"
+    },
     "scalars": [
       "i32",
       "bool",
@@ -6297,5 +6333,82 @@
     },
     "watch": true
   },
-  "schemaVersion": 1
+  "schemaVersion": 1,
+  "scriptHost": {
+    "clipboard": {
+      "desktopOnly": true,
+      "explicit": true,
+      "format": "text/plain",
+      "maxBytes": 1048576
+    },
+    "element": {
+      "bounds": "logical px",
+      "commands": [
+        "focus",
+        "scroll",
+        "select",
+        "selectAll",
+        "insert",
+        "undo",
+        "redo",
+        "backspace",
+        "delete",
+        "home",
+        "end",
+        "left",
+        "right",
+        "up",
+        "down",
+        "pick"
+      ],
+      "lookup": "unique mounted id",
+      "pick": "Rust Drawing viewport",
+      "selection": "UTF-16"
+    },
+    "revision": 1,
+    "runtime": [
+      "native",
+      "quickjs",
+      "v8"
+    ],
+    "rust": "Tasks::host",
+    "rustTasks": [
+      "once",
+      "delay",
+      "after",
+      "every",
+      "debounce",
+      "throttle",
+      "cancel",
+      "pending"
+    ],
+    "snapshotClock": "last presented frame",
+    "snapshots": [
+      "viewport",
+      "element",
+      "pick"
+    ],
+    "window": {
+      "commands": [
+        "title",
+        "minimize",
+        "maximize",
+        "restore",
+        "visible",
+        "focus",
+        "close",
+        "fullscreen",
+        "decorations",
+        "resizable",
+        "resize",
+        "limits",
+        "monitor",
+        "drag",
+        "redraw",
+        "updateInterval"
+      ],
+      "desktopOnly": true,
+      "returns": "queued"
+    }
+  }
 }

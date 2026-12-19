@@ -1,0 +1,92 @@
+# 脚本宿主 API
+
+[English](script-host.md) · [类型声明](../../types/ruvue.d.ts) · [机器可读清单](../reference/capabilities.json)
+
+Rust 动作接收 `&mut Tasks<Self>` 时，生成模块会导入 `app`。外部 Rust 模块可用 `ruvue::app`。纯 Rust 无需 VM。JS 和 TS 通过同一窗口命令通道访问宿主。可将声明文件加入 TypeScript 项目。请配套使用同一工作树的 CLI 和运行时。
+
+## 替换选中文字
+
+[App.rv](../../examples/host-api/App.rv) 和 [Script.rv](../../examples/host-api/Script.rv) 将 `A🙂B` 中的 emoji 替换为 x，随后撤销。给原生输入框指定唯一的 `id="note"`。组件 `ref` 和 `useTemplateRef` 保持原语义。
+
+```vue
+<script lang="rust">
+struct State { note: String, status: String }
+fn init() -> State { State { note: "A🙂B".into(), status: "Ready".into() } }
+impl State {
+    fn edit(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        host.window(app::Window::Title(format!("Notes on {}", app::PLATFORM)));
+        host.act("note", app::Action::Focus);
+        host.act("note", app::Action::Select([1, 3]));
+        host.act("note", app::Action::Insert("x".into()));
+    }
+    fn undo(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.host().act("note", app::Action::Focus);
+        tasks.host().act("note", app::Action::Undo);
+    }
+    fn schedule(&mut self, tasks: &mut Tasks<Self>) {
+        if tasks.host().element("note").is_some_and(|e| e.bounds.is_some()) {
+            self.status = "Waiting".into();
+            let _ = tasks.debounce("save", 100, |s| s.status = "Saved".into());
+        }
+    }
+}
+</script>
+```
+
+```vue
+<script setup lang="ts">
+import { currentWindow, element, platform } from "ruvue/host"
+import { debounce } from "ruvue/timers"
+const note = ref("A🙂B")
+const status = ref("Ready")
+function edit() {
+  currentWindow({ title: "Notes on " + platform })
+  element("note").act("focus")
+  element("note").act({ select: [1, 3] })
+  element("note").act({ insert: "x" })
+}
+function undo() {
+  element("note").act("focus")
+  element("note").act("undo")
+}
+function schedule() {
+  if (element("note").snapshot()?.bounds) {
+    status.value = "Waiting"
+    debounce("save", () => { status.value = "Saved" }, 100)
+  }
+}
+</script>
+```
+
+## S0 · 环境和定时器
+
+- Rust 使用 `app::{PLATFORM, ARCH, FAMILY, DEBUG}`。JS/TS 从 `ruvue/host` 导入 `platform, arch, family, debug`。调试标志反映 Rust 调试断言是否启用。
+- Rust 的 `once`、`delay` 等价于 `after(key, ms, callback)`。重复执行用 `every`。JS/TS 的 `once(fn, ms)`、`delay(fn, ms)` 等价于 `setTimeout`。Rust 用键取消，JS 的 `cancel` 可接收键或定时器编号。
+- `debounce` 覆盖同键待执行回调并重置期限。`throttle` 保留首次回调，在期限到达时执行，期间再次提交返回 false。Rust 参数顺序为 `(key, ms, callback)`，JS/TS 从 `ruvue/timers` 导入，参数为 `(key, callback, ms)`。跨语言使用 1～2147483647 整数毫秒。不同任务使用不同键，组件卸载时清理。
+
+## S1 · 桌面命令
+
+`host.window(app::Window::Title("Notes".into()))` 和 `currentWindow({title:"Notes"})` 的返回值只表示是否入队。窗口管理器决定实际结果。首次呈现后调用，离屏测试拒绝桌面命令。类型声明列出各命令参数。
+
+| 命令 | 含义 |
+|---|---|
+| title、visible、focus、close、redraw | 当前窗口标题、显隐、聚焦、关闭及重绘 |
+| minimize、maximize、restore | 还原操作依次取消最小化和最大化 |
+| fullscreen、decorations、resizable、drag | 无边框全屏、装饰、允许调整大小和拖动。拖动须在指针按下期间请求 |
+| resize、limits、monitor | 正数逻辑客户区尺寸、可选上下限、显示器序号和逻辑偏移 |
+| updateInterval | 后台更新间隔，单位毫秒，零表示不限制 |
+
+显式调用 `host.clipboard(app::Clipboard::Read)` 或 `clipboard("read")` 读取文本。写入使用 `Clipboard::Write(text)` 或 `clipboard({write:text})`。后续事件用 `take_clipboard()` 或 `takeClipboard()` 取走结果。每个窗口只允许一个未完成请求或未取走的结果，文本上限 1 MiB。不会自动读取。尚无结果时返回空值，成功读取返回文本，写成功返回空载荷，失败附带错误。受系统权限限制。
+
+## S2 · 已呈现的状态和交互
+
+`host.viewport()` / `viewport()` 和 `host.element(id)` / `element(id).snapshot()` 读取上一帧，挂载前可能为空，读取本身不会建立响应式订阅。视口含逻辑和物理尺寸、明暗、减弱动态与挂载数。`logical_point` 将物理坐标转为逻辑坐标。元素几何依次为逻辑 x、y、宽、高。滚动快照为纵向当前位置与上限。隐藏状态考虑祖先，不判断遮挡。
+
+`act` 队列最多容纳 256 项。元素 ID 必须唯一。UI 线程执行前再次检查实例和祖先状态，卸载及替换后的节点不会收到旧请求。返回值仅表示入队，效果需读后续快照。编辑操作要求焦点，使用原生撤销栈和已有模型回写流程。选区为有方向的 UTF-16 偏移，拒绝拆开代理对及无效字素边界。IME 组合期间拒绝编辑。密码框不暴露文本和选区。单次插入上限 64 KiB。
+
+[Drawing.rv](../../examples/host-api/Drawing.rv) 将窗口逻辑坐标发送给已挂载的 Rust Drawing 视口，下次事件读取 `pick`。命中返回十进制字符串 ID 和世界坐标，视口内未命中时图元为空。Rust `DrawingSource` 支持 `shapes`、`len`、`is_empty`、`camera_state`。纯 JS 不能直接构造 Rust Drawing 来源。
+
+## 验证与限制
+
+编译 CLI 后运行 `python tools/host-api.py target/debug/ruvue.exe`，覆盖五种语言和引擎组合以及原生拾取。实际窗口焦点、装饰、拖动、显示器和剪贴板权限受平台影响。S3 保留窗口管理器确认回执、实时显示器与窗口状态查询、IME 组合控制等缺口，不返回猜测的状态。界面调整优先修改模板和 CSS。宿主契约变更需要重新编译。

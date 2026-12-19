@@ -3,6 +3,7 @@ struct WindowState {
     // @watch_state
     bridge: Bridge,
     live: Live,
+    clipboard: Option<desktop::SystemClipboard>,
     armed: bool,
     clocks: BTreeMap<usize, ui::ClockId>,
     failure: Option<String>,
@@ -59,6 +60,29 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
         if view.failure.is_some() { return; }
     }
     // @watch_update
+    {
+        let WindowState {
+            bridge, clipboard, ..
+        } = &mut *view;
+        bridge.app.service_clipboard(|op| {
+            use ruvue_runtime::app::Clipboard as Request;
+            use ui::{Clipboard, Transfer};
+            if clipboard.is_none() {
+                *clipboard = Some(desktop::SystemClipboard::open()?);
+            }
+            let system = clipboard.as_mut().unwrap();
+            match op {
+                Request::Write(text) => system.write(Transfer::Text(text)).map(|_| None),
+                Request::Read => match system.read("text/plain")? {
+                    Transfer::Text(text) if text.len() <= 1048576 => Ok(Some(text)),
+                    _ => Err("Expected at most 1 MiB of text".into()),
+                },
+            }
+        });
+    }
+    if view.bridge.apply_host(&view.live, scene) {
+        observe(&mut view, scene);
+    }
     if view.live.needs_refresh(scene, &view.bridge.model) {
         view.sync(scene);
     }
@@ -173,6 +197,7 @@ fn run_desktop_with(
         bridge,
         live: Live::new(),
         // @watch_init
+        clipboard: None,
         armed: false,
         clocks: BTreeMap::new(),
         failure: None,
@@ -215,12 +240,40 @@ fn run_desktop_with(
         if wake.get().is_none() && wake.set(w.clone()).is_ok(){
             let mut host=presented.borrow_mut();
             host.bridge.native.attach(w.clone());
+            let proxy = w.clone();
+            host.bridge.app.connect(move |op| {
+                use desktop::WindowCommand as W;
+                use ruvue_runtime::app::Window::*;
+                proxy.command(match op {
+                    Title(t) => W::Title(t),
+                    Minimize(b) => W::Minimize(b),
+                    Maximize(b) => W::Maximize(b),
+                    Restore => {
+                        return proxy.command(W::Minimize(false)) && proxy.command(W::Maximize(false));
+                    }
+                    Focus => W::Focus,
+                    Visible(b) => W::Visible(b),
+                    Drag => W::Drag,
+                    Decorations(b) => W::Decorations(b),
+                    Resizable(b) => W::Resizable(b),
+                    Fullscreen(b) => W::Fullscreen(b),
+                    Monitor(i, p) => W::Monitor(i, p),
+                    Limits(a, b) => W::Limits(a, b),
+                    Resize([x, y]) => return proxy.resize(x, y),
+                    Close => return proxy.close(),
+                    UpdateInterval(ms) => {
+                        return proxy.set_update_interval(Duration::from_millis(ms.into()));
+                    }
+                    Redraw => return proxy.request_redraw(),
+                })
+            });
             match host.bridge.native_message(None){
                 Err(e)=>host.fail(e),
                 Ok(pending)=>if pending||host.live.images.pending()||host.live.has_bitmaps(){w.update(Vec::new);}
             }
         }
         let mut view = presented.borrow_mut();
+        view.bridge.capture_host(&view.live,s);
         if view.failure.is_none() && view.bridge.mounted {
             let WindowState { bridge, live, .. } = &mut *view;
             match bridge.layout_events(live, s) {

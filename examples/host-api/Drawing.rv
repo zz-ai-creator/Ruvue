@@ -1,0 +1,36 @@
+<template>
+  <window title="Drawing query" width="360px" height="300px">
+    <drawing id="art" class="art" :source="art" aria-label="Blue tile"/>
+    <button @click="query">Query center</button>
+    <button @click="result">Read result</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script lang="rust">
+use ruvue_runtime::graphics::{DrawingSource,Path};
+struct State { art: DrawingSource, status: String }
+fn init() -> State {
+    let mut art = DrawingSource::default();
+    art.set(42, Path::rect([0.,0.,80.,80.], 0x1655ca).unwrap());
+    art.camera([10.,10.], 2.);
+    State { art, status: "Ready".into() }
+}
+impl State {
+    fn query(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        if let Some([x,y,w,h]) = host.element("art").and_then(|node| node.bounds) {
+            if host.act("art", app::Action::Pick([x+w/2.,y+h/2.])) {
+                self.status = "Queued".into();
+            }
+        }
+    }
+    fn result(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(hit) = tasks.host().pick("art") {
+            self.status = format!("Tile {} at {}, {}", hit.shape.unwrap_or_default(), hit.point[0], hit.point[1]);
+        }
+    }
+}
+</script>
+<style>
+.art { width: 180px; height: 180px; }
+</style>

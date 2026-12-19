@@ -23,6 +23,7 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 pub type Result<T> = std::result::Result<T, Error>;
 pub type HostFunction = Box<dyn Fn(&[Value]) -> Result<Value>>;
+pub mod app;
 mod host;
 pub use host::{HostSession, UiHost};
 pub use ruvue_view as view;

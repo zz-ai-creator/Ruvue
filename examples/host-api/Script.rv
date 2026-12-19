@@ -1,0 +1,33 @@
+<template>
+  <window title="Script host" width="400px" height="260px">
+    <input id="note" aria-label="Note" v-model="note"/>
+    <button @click="edit">Replace emoji</button>
+    <button @click="undo">Undo</button>
+    <button @click="schedule">Schedule</button>
+    <text>Value {{ note }}</text>
+    <text>{{ status }}</text>
+  </window>
+</template>
+
+<script setup lang="ts">
+import { currentWindow, element, platform } from "ruvue/host"
+import { debounce } from "ruvue/timers"
+const note = ref("A🙂B")
+const status = ref("Ready")
+function edit() {
+  currentWindow({ title: "Notes on " + platform })
+  element("note").act("focus")
+  element("note").act({ select: [1, 3] })
+  element("note").act({ insert: "x" })
+}
+function undo() {
+  element("note").act("focus")
+  element("note").act("undo")
+}
+function schedule() {
+  if (element("note").snapshot()?.bounds) {
+    status.value = "Waiting"
+    debounce("save", () => { status.value = "Saved" }, 100)
+  }
+}
+</script>
