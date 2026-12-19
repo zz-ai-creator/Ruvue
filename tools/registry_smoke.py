@@ -97,8 +97,8 @@ ruvue-build = "={VERSION}"
     check(len(locks) > 4, "Missing generated host locks")
     official = next(p for p in tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
                     if p["name"] == "ruvis")
-    check(official["source"].startswith("registry+") and official["version"] == "0.2.0",
-          "Expected the official Ruvis 0.2.0 release")
+    check(official["source"].startswith("registry+") and official["version"] == "0.2.1",
+          "Expected the official Ruvis 0.2.1 release")
     for lock in locks:
         packages = tomllib.loads(lock.read_text())["package"]
         actual = [p for p in packages if p["name"] == "ruvis"]

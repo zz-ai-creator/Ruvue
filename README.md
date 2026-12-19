@@ -32,7 +32,7 @@ Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change app
 
 ## Quick start
 
-[Installing the 0.2 release candidate and building with Cargo](docs/guide/install.md) · [Local rehearsal](docs/m32.zh-CN.md). The full 0.2 framework has not yet been published.
+[Install Ruvue 0.2 and build with Cargo](docs/guide/install.md) · [CLI on crates.io](https://crates.io/crates/ruvue-cli/0.2.0) · [Rust API](https://docs.rs/ruvue/0.2.0/ruvue/)
 
 From the repository root, with stable Rust, Cargo and a desktop linker installed, run Pulse. The first launch may download dependencies and build the native host. [Setup and troubleshooting](docs/guide/start.md)
 

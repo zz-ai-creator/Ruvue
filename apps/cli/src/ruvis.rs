@@ -1238,7 +1238,7 @@ ruvis={{{},features=["{api}"]}}
 "#,
         match &ruvis {
             Some(path) => format!("path={}", toml_path(path)?),
-            None => "version=\"0.2\"".to_string(),
+            None => "version=\"0.2.1\"".to_string(),
         }
     );
 

@@ -25,4 +25,4 @@ ruvue run --watch
 ```
 
 `Cargo.toml` owns dependencies and the Ruvue entry. In a workspace use `-p NAME` to disambiguate. When using `ruvue::prepared!()` directly, run `ruvue prepare` again before Cargo after edits. See the [Rust app](../../examples/rust-app) and [CLI](../cli.md).
-The default host resolves Ruvis 0.2 from crates.io. For local development use `--ruvis-path`, manifest-relative `ruvis-path` or `RUVIS_PATH` in descending priority. Invalid overrides fail. Neighboring repositories do not participate in resolution.
+The default host resolves Ruvis 0.2 (minimum 0.2.1) from crates.io. For local development use `--ruvis-path`, manifest-relative `ruvis-path` or `RUVIS_PATH` in descending priority. Invalid overrides fail. Neighboring repositories do not participate in resolution.
