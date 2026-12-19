@@ -1,0 +1,10 @@
+/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
+.flex {
+  display: flex;
+}
+.flex-col {
+  flex-direction: column;
+}
+.items-start {
+  align-items: flex-start;
+}

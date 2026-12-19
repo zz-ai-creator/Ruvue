@@ -1,0 +1,23 @@
+[
+  {"assertVisible":"25:00"},
+  {"click":"Start"},
+  {"advanceMs":1000},
+  {"assertVisible":"24:59"},
+  {"click":"Pause"},
+  {"advanceMs":1000},
+  {"assertVisible":"24:59"},
+  {"click":"Start"},
+  {"advanceMs":1000},
+  {"assertVisible":"24:58"},
+  {"click":"Short break"},
+  {"advanceMs":1000},
+  {"assertVisible":"05:00"},
+  {"click":"Long break"},
+  {"assertVisible":"15:00"},
+  {"click":"Start"},
+  {"advanceMs":1000},
+  {"click":"Reset"},
+  {"assertVisible":"15:00"},
+  {"click":"Focus"},
+  {"assertVisible":"25:00"}
+]

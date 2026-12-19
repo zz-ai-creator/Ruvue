@@ -4,23 +4,35 @@
 
 **Build native apps with Vue-style templates, CSS and Rust.**
 
-Write the UI and its behavior in one `.rv` file. [Ruvis](https://github.com/zz-ai-creator/Ruvis) handles layout, text, drawing and input directly. Desktop apps need no WebView. A pure Rust app ships without a JavaScript engine.
+<sub>Implemented by OpenAI Codex.</sub>
+
+An `.rv` file brings a template, styles and script together. Write components in [Rust](examples/languages/Rust.rv) by default, or use [TypeScript](examples/languages/TypeScript.rv) or JavaScript. In **mixed mode**, a [TypeScript parent](apps/cli/tests/fixtures/rust/mixed/App.rv) can import a [Rust child](apps/cli/tests/fixtures/rust/mixed/ClearField.rv) and exchange data through typed props and events.
+
+[Ruvis](https://github.com/zz-ai-creator/Ruvis) handles layout, text, drawing and input directly. Desktop apps need no WebView. A pure Rust app ships without a JavaScript engine.
 
 **Edit a template or style while the app is running.** Save to update the window and keep compatible Rust state, with no Rust compilation, linking or process restart.
 
 [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Docs](docs/README.md) · [Elements](docs/reference/elements.md) · [CSS](docs/reference/css.md) · [Examples](examples/README.md)
 
+[![Still focus timer showing 25 minutes against a mountain lake at sunset](docs/media/focus.png)](examples/focus/App.rv)
+
+**Still · Focus timer** — Built with Rust and styled with [Tailwind CSS](examples/focus/utilities.css) layout utilities.
+
+[Rust component](examples/focus/App.rv) · [Interaction test](examples/focus/test.json) · [Capture the screenshot](examples/focus/showcase.json)
+
+Choose a 25-minute focus session or a 5- or 15-minute break. Press Start, pause the timer, edit a button style and resume from the same second.
+
+```sh
+ruvue run examples/focus/App.rv --watch
+```
+
 ## Preview .rv files in VS Code
 
 The **Ruvue extension for VS Code** provides syntax highlighting and a side-by-side design preview. Install the [VSIX](docs/guide/vscode.md), open an `.rv` file, then click the preview icon or run **Ruvue: Open Design Preview to the Side**. Template and CSS edits appear as you type, even before saving. Use `ruvue run --watch` to execute Rust and check native rendering.
 
-## In action
+## Choosing a CSS library
 
-[![Two tasks with the first marked complete](docs/media/tasks.png)](examples/rust-tasks/App.rv)
-
-[Task list](examples/rust-tasks/App.rv) · [Editor component](examples/rust-tasks/Entry.rv) · [Replay the screenshot](examples/rust-tasks/showcase.json)
-
-Type a task, add a second one and reverse their order. Each row keeps its identity through a stable key. The editor sends the title to its parent with a typed Rust event.
+We recommend [Tailwind CSS](https://tailwindcss.com/) for layout, spacing and typography. Try [daisyUI](https://daisyui.com/) for ready-made button styles, badges and themes. Save the generated CSS locally and load it in your `.rv` file with `<style src="./app.css"></style>`. Ruvue supports a subset of CSS. Check the [native and Chrome comparisons](docs/compatibility/libraries.md) for the styles you plan to use.
 
 ## Quick start
 

@@ -12,6 +12,7 @@ ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events
 
 | Task | Rust | Script comparison | Test |
 |---|---|---|---|
+| Still focus timer | [App.rv](focus/App.rv) | Rust only | [JSON](focus/test.json) |
 | First click | [Rust.rv](languages/Rust.rv) | [TypeScript.rv](languages/TypeScript.rv) | [JSON](languages/test.json) |
 | Edit and reset | [Rust.rv](hello-world/Rust.rv) | [App.rv](hello-world/App.rv) | [JSON](hello-world/smoke.json) |
 | Switch and derived label | [Rust.rv](counter/Rust.rv) | [Counter.rv](counter/Counter.rv) | [JSON](counter/smoke.json) |

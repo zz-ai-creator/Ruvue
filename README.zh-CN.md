@@ -4,23 +4,35 @@
 
 **用 Vue 风格的模板、CSS 和 Rust 构建原生应用。**
 
-在一个 `.rv` 文件中编写界面与行为。[Ruvis](https://github.com/zz-ai-creator/Ruvis) 直接负责布局、文字、绘制和输入。桌面应用无需 WebView，纯 Rust 应用无需携带 JavaScript 引擎。
+<sub>由 OpenAI Codex 实现。</sub>
+
+一个 `.rv` 文件可以把模板、样式和脚本写在一起。默认用 [Rust](examples/languages/Rust.rv) 编写组件，也可以用 [TypeScript](examples/languages/TypeScript.rv) 或 JavaScript。**混合模式**下，[TypeScript 父组件](apps/cli/tests/fixtures/rust/mixed/App.rv)可以导入 [Rust 子组件](apps/cli/tests/fixtures/rust/mixed/ClearField.rv)，通过带类型的属性和事件传递数据。
+
+[Ruvis](https://github.com/zz-ai-creator/Ruvis) 直接负责布局、文字、绘制和输入。桌面应用无需 WebView，纯 Rust 应用无需携带 JavaScript 引擎。
 
 **应用运行时即可修改模板和样式。** 保存后窗口原地更新，保留兼容的 Rust 状态，无需重新编译 Rust、链接或重启进程。
 
 [English](README.md) · [快速开始](#快速开始) · [技术文档](docs/README.zh-CN.md) · [标签参考](docs/reference/elements.zh-CN.md) · [CSS 参考](docs/reference/css.zh-CN.md) · [示例](examples/README.md)
 
+[![Still 专注计时器，暮色山湖前的 25 分钟倒计时](docs/media/focus.png)](examples/focus/App.rv)
+
+**Still · 专注计时器**　使用 Rust 开发，采用 [Tailwind CSS](examples/focus/utilities.css) 工具类布局。
+
+[查看 Rust 组件](examples/focus/App.rv) · [交互测试](examples/focus/test.json) · [复现截图](examples/focus/showcase.json)
+
+在 25 分钟专注、5 分钟短休和 15 分钟长休之间切换。点击 Start 开始倒计时，试试在暂停时修改按钮样式，再继续计时。
+
+```sh
+ruvue run examples/focus/App.rv --watch
+```
+
 ## 在 VS Code 直接预览 .rv 文件
 
 Ruvue 提供 **VS Code 插件**，支持语法高亮和并排设计预览。[从 VSIX 安装](docs/guide/vscode.zh-CN.md)后打开 `.rv`，点击编辑器右上角的预览图标，或运行 **Ruvue: Open Design Preview to the Side**。编辑模板和 CSS 时，未保存的修改也能实时预览。执行 Rust 和验证原生渲染请用 `ruvue run --watch`。
 
-## 实际效果
+## 选择样式库
 
-[![任务列表中两项任务的第一项已经完成](docs/media/tasks.png)](examples/rust-tasks/App.rv)
-
-[任务列表源码](examples/rust-tasks/App.rv) · [输入组件](examples/rust-tasks/Entry.rv) · [截图复现步骤](examples/rust-tasks/showcase.json)
-
-输入两项任务，然后反转列表。每行通过稳定的键保留身份。输入组件使用带类型的 Rust 事件把任务标题交给父组件。
+推荐用 [Tailwind CSS](https://tailwindcss.com/) 的工具类控制布局、间距和字体。想快速搭配按钮、徽章和主题，可以从 [daisyUI](https://daisyui.com/) 开始。将生成的 CSS 保存到本地，在 `.rv` 中用 `<style src="./app.css"></style>` 引入。Ruvue 支持部分 CSS，选型前可查看[原生与 Chrome 对照](docs/compatibility/libraries.zh-CN.md)。
 
 ## 快速开始
 

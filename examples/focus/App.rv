@@ -1,0 +1,94 @@
+<template>
+  <window title="Still • Focus timer" class="sky" width="960px" height="480px">
+    <img class="landscape" src="./lake.svg" alt="" width="960px" height="480px" />
+    <div class="controls flex flex-col items-start">
+      <img class="sun" src="./sun.svg" alt="" width="34px" height="34px" />
+      <text class="brand">Still</text>
+      <div class="modes flex">
+        <button :class="{ active: minutes === 25 }" @click="focus">Focus</button>
+        <button :class="{ active: minutes === 5 }" @click="short">Short break</button>
+        <button :class="{ active: minutes === 15 }" @click="long">Long break</button>
+      </div>
+      <text class="clock">{{ display }}</text>
+      <div class="flex actions">
+        <button class="start" @click="toggle">{{ running ? 'Pause' : 'Start' }}</button>
+        <button class="reset" @click="reset">Reset</button>
+      </div>
+    </div>
+  </window>
+</template>
+
+<script lang="rust">
+struct State {
+    minutes: i32,
+    seconds: i32,
+    running: bool,
+}
+
+fn init() -> State {
+    State { minutes: 25, seconds: 1500, running: false }
+}
+
+impl State {
+    fn display(&self) -> String {
+        format!("{:02}:{:02}", self.seconds / 60, self.seconds % 60)
+    }
+
+    fn toggle(&mut self, tasks: &mut Tasks<Self>) {
+        if self.running {
+            tasks.cancel("tick");
+            self.running = false;
+            return;
+        }
+        if self.seconds == 0 {
+            self.seconds = self.minutes * 60;
+        }
+        self.running = tasks.every("tick", 1000, |s| {
+            if s.seconds > 0 {
+                s.seconds -= 1;
+                s.running = s.seconds > 0;
+            }
+        }).is_ok();
+    }
+
+    fn reset(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.cancel("tick");
+        self.running = false;
+        self.seconds = self.minutes * 60;
+    }
+
+    fn focus(&mut self, tasks: &mut Tasks<Self>) {
+        self.minutes = 25;
+        self.reset(tasks);
+    }
+
+    fn short(&mut self, tasks: &mut Tasks<Self>) {
+        self.minutes = 5;
+        self.reset(tasks);
+    }
+
+    fn long(&mut self, tasks: &mut Tasks<Self>) {
+        self.minutes = 15;
+        self.reset(tasks);
+    }
+}
+</script>
+
+<style src="./utilities.css"></style>
+<style scoped>
+.sky { background: #121531; color: #fff9f1; font-family: "Segoe UI"; }
+.landscape { position: absolute; left: 0px; top: 0px; }
+.controls { padding: 44px 60px; }
+.sun { position: absolute; top: 49px; left: 60px; }
+.brand { font-size: 30px; font-weight: 700; line-height: 42px; margin-left: 43px; }
+.modes { margin-top: 54px; padding: 4px; background: #282945; border-radius: 26px; }
+button { color: #eee9ff; background: transparent; padding: 10px 19px; border-radius: 24px; font-size: 15px; font-weight: 600; }
+button:hover { background: #474667; }
+.active { color: #161932; background: #ffdfbe; }
+.clock { font-size: 116px; font-weight: 600; line-height: 154px; }
+.actions { gap: 16px; margin-top: 22px; }
+.start { width: 168px; height: 54px; background: #ffdfbe; color: #1b1831; font-size: 19px; border-radius: 28px; }
+.start:hover { background: #fff0d7; }
+.reset { width: 124px; height: 54px; background: #30304d; font-size: 18px; border-radius: 28px; }
+.reset:hover { background: #454568; }
+</style>
