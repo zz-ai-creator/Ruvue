@@ -38,6 +38,8 @@ ruvue run examples/rust-tasks/App.rv --watch
 
 ## 受控模型与编辑历史
 
+`Props` 与 `Models` 的字段可声明为 `Option<bool>`、`Option<i32>` 或 `Option<String>`。省略时 Rust 收到 `None`，传入零值仍为 `Some`。省略模型值时，子组件本地保存更新，`@update:checked` 仍可监听。模板直接读缺省字段时使用类型零值，需区分存在性或给出自定义默认值时请用接收 `&Props` 或 `&Models` 的 Rust 取值函数。见[可选输入测试](../apps/cli/tests/fixtures/rust/optional/Choice.rv)。
+
 子组件在 `Models` 中声明 `model_value: String`。父级可用 `<Field v-model="title" />` 直接写入，也可把决定权留给 Rust 动作。
 
 ```vue

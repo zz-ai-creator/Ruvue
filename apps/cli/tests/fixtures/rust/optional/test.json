@@ -1,0 +1,44 @@
+[
+  {
+    "assertVisible": "Local 0 None None None"
+  },
+  {
+    "assertVisible": "Bound 0 Some(false) Some(0) Some(\"\")"
+  },
+  {
+    "click": "Refresh"
+  },
+  {
+    "assertVisible": "Local 1 None None None"
+  },
+  {
+    "click": "Local"
+  },
+  {
+    "assertVisible": "Local 1 Some(true) None None"
+  },
+  {
+    "click": "Refresh"
+  },
+  {
+    "assertVisible": "Local 2 Some(true) None None"
+  },
+  {
+    "click": "Local"
+  },
+  {
+    "assertVisible": "Local 2 Some(false) None None"
+  },
+  {
+    "click": "Bound"
+  },
+  {
+    "click": "Bound"
+  },
+  {
+    "assertVisible": "Bound 2 Some(false) Some(0) Some(\"\")"
+  },
+  {
+    "assertVisible": "Log TFDD"
+  }
+]

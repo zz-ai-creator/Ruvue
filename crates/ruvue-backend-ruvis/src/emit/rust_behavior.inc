@@ -22,6 +22,10 @@ impl Component for Instance {
             _=>Err(invalid())
         }
     }
+    fn model_value(&self,index:usize)->Result<Scalar>{
+        // @optional_model
+        self.read(index)
+    }
     fn write(&mut self,index:usize,value:Scalar)->Result<()>{
         match (index,value) {
             // @write

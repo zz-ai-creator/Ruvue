@@ -542,6 +542,12 @@ impl Module {
             site.props.push(
                 props
                     .remove(k)
+                    .or_else(|| {
+                        child
+                            .optional
+                            .contains(k)
+                            .then(|| Expr::Const(Scalar::Absent(child.props[k])))
+                    })
                     .ok_or_else(|| Error::new(n.byte, format!("Missing prop {k}")))?,
             );
         }
@@ -557,8 +563,10 @@ impl Module {
                 ));
             }
             let listener = handlers.iter().any(|(_, name, _)| name == &event);
-            if !listener && !site.models.contains_key(&field) {
-                let port = child.props.keys().position(|k| k == key).unwrap();
+            let port = child.props.keys().position(|k| k == key).unwrap();
+            if !site.models.contains_key(&field)
+                && (!listener || matches!(site.props[port], Expr::Const(Scalar::Absent(_))))
+            {
                 site.local_models.insert(field, port);
             }
             site.model_events.insert(event, field);

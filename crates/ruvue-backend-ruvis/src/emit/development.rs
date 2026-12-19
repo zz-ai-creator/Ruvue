@@ -480,6 +480,7 @@ fn row_bindings(
     )
 }
 fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
+    let mut optional_model = String::new();
     let mut getters = String::new();
     let mut read = String::new();
     let mut write = String::new();
@@ -493,20 +494,35 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         }
         let ty = format!("{ty:?}");
         let value = match ty.as_str() {
+            _ if m.optional.contains(name) => {
+                if m.models.contains(name) {
+                    writeln!(optional_model,"if index=={i} && {code}.is_none() {{ return Ok(Scalar::Absent(super::super::ruvue_runtime::view::Type::{ty})); }}").unwrap();
+                }
+                format!("{code}.clone().unwrap_or_default()")
+            }
             "String" => format!("({code}).to_string()"),
             "Rows" => row_bindings(&m.lists[name], i, code, code, "", 0, &mut rows),
             _ => code.to_owned(),
         };
         writeln!(read, "{i}=>Ok(Scalar::{ty}({value})),").unwrap();
         if m.writes.contains(name) {
-            writeln!(write, "({i},Scalar::{ty}(v))=>{{{code}=v;Ok(())}},").unwrap();
+            let rhs = if m.optional.contains(name) {
+                "Some(v)"
+            } else {
+                "v"
+            };
+            writeln!(write, "({i},Scalar::{ty}(v))=>{{{code}={rhs};Ok(())}},").unwrap();
         }
     }
     for (model, key, tag) in [(false, "props", "Props"), (true, "models", "Models")] {
         let mut init = String::new();
         for (i, (name, ty)) in m.props.iter().enumerate() {
             if m.models.contains(name) == model {
-                writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
+                if m.optional.contains(name) {
+                    writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>Some(v.clone()),Some(Scalar::Absent(super::super::ruvue_runtime::view::Type::{ty:?}))=>None,_=>return Err(invalid())}},").unwrap();
+                } else {
+                    writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
+                }
             }
         }
         if !init.is_empty() {
@@ -581,6 +597,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
     }"#} else {""})
         .replace("/* @getters */", &getters)
         .replace("// @read", &read)
+        .replace("// @optional_model", &optional_model)
         .replace("// @write", &write)
         .replace("// @rows", &rows)
         .replace("// @actions", &actions)

@@ -632,7 +632,7 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
                 Property {
                     ty: rust::value_type(*t),
                     access: if model { Access::Model } else { Access::Input },
-                    required: true,
+                    required: !module.optional.contains(key),
                 },
             );
         }

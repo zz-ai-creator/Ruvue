@@ -1,0 +1,16 @@
+<template>
+  <div>
+    <text>{{ summary }}</text>
+    <button @click="toggle">{{ label }}</button>
+  </div>
+</template>
+<script lang="rust">
+struct Props { label: String, tick: i32, amount: Option<i32>, note: Option<String> }
+struct Models { checked: Option<bool> }
+enum Emit { UpdateChecked(bool) }
+fn summary(p: &Props, m: &Models) -> String {
+    format!("{} {} {:?} {:?} {:?}", p.label, p.tick, m.checked, p.amount, p.note)
+}
+fn toggle(m: &Models) -> Emit { Emit::UpdateChecked(!m.checked.unwrap_or(false)) }
+</script>
+<style scoped>button { height: 32px; }</style>

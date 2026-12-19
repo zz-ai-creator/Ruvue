@@ -71,6 +71,7 @@ pub struct Module {
     pub writes: BTreeSet<String>,
     pub lists: BTreeMap<String, Vec<Column>>,
     pub props: BTreeMap<String, Type>,
+    pub optional: BTreeSet<String>,
     pub models: BTreeSet<String>,
     pub emits: BTreeMap<String, (String, Vec<Type>)>,
     pub init_props: bool,
@@ -202,10 +203,16 @@ impl Module {
                 {
                     let model = s.ident == "Models";
                     for f in &s.fields {
-                        let Some((id, ty)) = f.ident.as_ref().zip(owned(&f.ty)) else {
+                        let optional = optional_input(&f.ty);
+                        let Some((id, ty)) =
+                            f.ident.as_ref().zip(optional.or_else(|| owned(&f.ty)))
+                        else {
                             return Err(err("Expected named scalar props and models"));
                         };
                         let key = id.to_string();
+                        if optional.is_some() {
+                            m.optional.insert(key.clone());
+                        }
                         m.props.insert(key.clone(), ty);
                         if model {
                             m.models.insert(key.clone());
@@ -485,6 +492,20 @@ fn list_columns(
             .into_iter()
             .collect()
     }
+}
+fn optional_input(t: &SynType) -> Option<Type> {
+    let SynType::Path(p) = t else { return None };
+    let segment = p.path.segments.last()?;
+    if segment.ident != "Option" {
+        return None;
+    }
+    let syn::PathArguments::AngleBracketed(args) = &segment.arguments else {
+        return None;
+    };
+    let syn::GenericArgument::Type(inner) = args.args.first()? else {
+        return None;
+    };
+    owned(inner).filter(|_| args.args.len() == 1)
 }
 fn owned(t: &SynType) -> Option<Type> {
     match t {
@@ -885,8 +906,8 @@ impl Module {
                     .map(|(k, a)| (k, &a.args))
                     .collect::<Vec<_>>();
                 format!(
-                    "{fields:?}/{actions:?}/{:?}/{:?}/{:?}/{:?}",
-                    m.lists, m.writes, m.props, m.emits
+                    "{fields:?}/{actions:?}/{:?}/{:?}/{:?}/{:?}/{:?}",
+                    m.lists, m.writes, m.props, m.emits, m.optional
                 )
             })
             .collect::<Vec<_>>()

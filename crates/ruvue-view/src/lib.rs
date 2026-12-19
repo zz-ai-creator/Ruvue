@@ -10,6 +10,8 @@ pub enum Type {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Scalar {
+    /// An omitted optional input. Only valid at component boundaries.
+    Absent(Type),
     Bool(bool),
     Int(i32),
     String(String),
@@ -22,6 +24,7 @@ impl Scalar {
     pub fn ty(&self) -> Type {
         match self {
             Self::Bool(_) => Type::Bool,
+            Self::Absent(ty) => *ty,
             Self::Int(_) => Type::Int,
             Self::String(_) => Type::String,
             Self::Rows(_) => Type::Rows,
@@ -30,6 +33,7 @@ impl Scalar {
     pub fn text(self) -> String {
         match self {
             Self::Bool(b) => b.to_string(),
+            Self::Absent(_) => String::new(),
             Self::Int(i) => i.to_string(),
             Self::String(s) => s,
             Self::Rows(_) => unreachable!("list is not scalar text"),
@@ -373,7 +377,11 @@ impl Plan {
                 let observer = s.listeners.get(name);
                 if i == 0
                     || *id >= types.len()
-                    || (s.local_models.contains_key(id) == (direct || observer.is_some()))
+                    || (!direct && observer.is_none() && !s.local_models.contains_key(id))
+                    || (observer.is_some()
+                        && s.local_models.get(id).is_some_and(|port| {
+                            !matches!(s.props.get(*port), Some(Expr::Const(Scalar::Absent(_))))
+                        }))
                     || observer.is_some_and(|event| {
                         self.events.get(event).is_none_or(|e| e.site != s.parent)
                     })

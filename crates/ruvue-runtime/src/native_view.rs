@@ -67,6 +67,9 @@ pub trait Component {
         false
     }
     fn read(&self, index: usize) -> Result<Scalar>;
+    fn model_value(&self, index: usize) -> Result<Scalar> {
+        self.read(index)
+    }
     fn write(&mut self, index: usize, value: Scalar) -> Result<()>;
     fn write_row(&mut self, source: usize, path: &[(usize, usize)], value: Scalar) -> Result<()>;
     fn call(&mut self, name: &str, args: &[Scalar]) -> Result<Emissions>;
@@ -89,7 +92,7 @@ fn output(v: Scalar) -> Result<Value> {
         Scalar::Bool(x) => Value::Bool(x),
         Scalar::Int(x) => Value::Number(x.into()),
         Scalar::String(x) => Value::String(x),
-        Scalar::Rows(_) => return Err(error("Select a scalar column")),
+        Scalar::Rows(_) | Scalar::Absent(_) => return Err(error("Select a scalar column")),
     })
 }
 type Key = (String, String);
@@ -294,7 +297,7 @@ impl NativeView {
                         .to_mut()
                         .get_mut(port)
                         .ok_or_else(|| error("Invalid model port"))? =
-                        instance.component.read(field)?;
+                        instance.component.model_value(field)?;
                 }
             }
             instance.component.update(&effective)?;
@@ -362,11 +365,14 @@ impl NativeView {
                     }) {
                         // With v-model the listener observes the new parent value.
                         // With a bound prop only the listener decides whether to accept.
-                        if let Some(parent) = binding.models.get(&index) {
+                        let parent = binding.models.get(&index);
+                        if parent.is_some() || binding.local_models.contains_key(&index) {
                             let instance = self.instance(site, row)?;
                             instance.component.write(index, value.clone())?;
-                            instance.restore_props = true;
+                            instance.restore_props |= parent.is_some();
                             self.invalidate(site, row, Some(index))?;
+                        }
+                        if let Some(parent) = parent {
                             self.assign(binding.parent, row, *parent, value.clone())?;
                         }
                         return self.invoke_with(listener, row, &[value]);

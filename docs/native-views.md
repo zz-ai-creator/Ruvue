@@ -38,6 +38,8 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 
 ## Controlled models and editor history
 
+Use `Option<bool>`, `Option<i32>` or `Option<String>` in `Props` and `Models`. Omission passes `None` to Rust. Zero values remain `Some`. With an omitted model, updates stay local and an optional `@update:checked` observer still runs. A direct template read uses the type's default value when absent. For custom defaults or presence checks, write a Rust getter accepting `&Props` or `&Models`. See the [optional input fixture](../apps/cli/tests/fixtures/rust/optional/Choice.rv).
+
 For a child with `struct Models { model_value: String }`, use `<Field v-model="title" />` for direct assignment. To let a parent action accept, transform or decline each request, bind the value and its update listener together.
 
 ```vue
