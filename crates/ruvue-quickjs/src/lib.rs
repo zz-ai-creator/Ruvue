@@ -17,6 +17,7 @@ pub struct QuickJs {
     context: Context,
     cancelled: Arc<AtomicBool>,
     deadline: Rc<Cell<Instant>>,
+    action_start: Option<Instant>,
 }
 fn error(e: impl std::fmt::Display) -> Error {
     Error::Script(e.to_string())
@@ -62,11 +63,16 @@ impl QuickJs {
             context: Context::full(&rt).map_err(error)?,
             deadline,
             cancelled,
+            action_start: None,
         })
     }
     fn with<T>(&self, f: impl for<'a> FnOnce(Ctx<'a>) -> Result<T>) -> Result<T> {
-        self.deadline
-            .set(Instant::now() + Duration::from_millis(200));
+        let now = Instant::now();
+        let end = self.action_start.unwrap_or(now) + Duration::from_millis(200);
+        if now >= end {
+            return Err(Error::Script("interrupted: action budget exhausted".into()));
+        }
+        self.deadline.set(end);
         self.context.with(f)
     }
 }
@@ -82,6 +88,9 @@ fn install<'a>(c: Ctx<'a>, name: &str, f: HostFunction) -> Result<()> {
     c.globals().set(name, fun).catch(&c).map_err(error)
 }
 impl ScriptEngine for QuickJs {
+    fn set_action_start(&mut self, start: Option<Instant>) {
+        self.action_start = start;
+    }
     fn interrupt(&self) -> Option<ruvue_runtime::Interrupt> {
         let flag = self.cancelled.clone();
         Some(Arc::new(move || flag.store(true, Ordering::Release)))

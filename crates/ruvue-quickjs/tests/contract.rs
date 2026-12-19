@@ -28,6 +28,25 @@ fn failures() {
 }
 
 #[test]
+fn continuations_share_deadline_and_next_action_recovers() {
+    use std::time::{Duration, Instant};
+    let mut engine = QuickJs::new().unwrap();
+    engine
+        .eval("globalThis.calls=0; globalThis.step=()=>++calls;void 0")
+        .unwrap();
+    engine.set_action_start(Some(Instant::now() - Duration::from_millis(201)));
+    assert!(
+        engine
+            .call("step", &[])
+            .unwrap_err()
+            .to_string()
+            .contains("interrupted")
+    );
+    engine.set_action_start(None);
+    assert_eq!(engine.call("step", &[]).unwrap(), Value::Number(1.0));
+}
+
+#[test]
 fn predictive_reads() {
     shared::predictive_reads(Box::new(QuickJs::new().unwrap()));
 }

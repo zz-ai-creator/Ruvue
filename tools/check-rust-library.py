@@ -193,6 +193,12 @@ scenario="test.json"
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)
             assert "Component action event limit exceeded" in str(failure["diagnostics"]), failure["diagnostics"]
+        # Individual segments are under QuickJS's 200ms budget. Three
+        # synchronous continuations together must still be interrupted.
+        write(pulse, (sync / "Pulse.rv").read_text().replace(
+            "const before =", "const until=Date.now()+90; while(Date.now()<until) {} const before ="))
+        failure = run(app, "test", "--engine", "quickjs", ok=False)
+        assert "interrupted" in str(failure["diagnostics"]), failure["diagnostics"]
         nested = mixed / "nested"
         for file in nested.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())

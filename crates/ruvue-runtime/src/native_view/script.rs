@@ -73,6 +73,13 @@ pub struct ScriptSession {
     pub(super) stats: Cell<NativeProfile>,
 }
 impl ScriptSession {
+    pub(super) fn set_action_start(&self, start: Option<std::time::Instant>) -> Result<()> {
+        self.engine
+            .try_borrow_mut()
+            .map_err(|_| Error::Busy)?
+            .set_action_start(start);
+        Ok(())
+    }
     fn call(&self, name: &str, args: &[Value]) -> Result<Value> {
         let mut stats = self.stats.get();
         stats.vm_calls += 1;

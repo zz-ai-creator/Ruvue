@@ -592,9 +592,20 @@ impl NativeView {
         if self.event_depth >= 64 {
             return Err(error("Component event nesting exceeds 64"));
         }
+        let outer = self
+            .scripts
+            .as_ref()
+            .filter(|_| self.event_depth == 0)
+            .cloned();
+        if let Some(session) = &outer {
+            session.set_action_start(Some(std::time::Instant::now()))?;
+        }
         self.event_depth += 1;
         let result = self.invoke_one(handler, row, params);
         self.event_depth -= 1;
+        if let Some(session) = outer {
+            session.set_action_start(None)?;
+        }
         result
     }
     fn invoke_one(&mut self, handler: &str, row: &Row, params: &[Scalar]) -> Result<()> {

@@ -33,6 +33,9 @@ pub use worker::{
     Behavior, Inputs, InstanceId, Interrupt, MAX_BYTES, MAX_EVENTS, Policy, Worker, WorkerProfile,
 };
 pub trait ScriptEngine {
+    /// Share an engine's execution budget across all calls in one synchronous
+    /// component action, including continuations after parent callbacks.
+    fn set_action_start(&mut self, _start: Option<std::time::Instant>) {}
     fn interrupt(&self) -> Option<Interrupt> {
         None
     }
