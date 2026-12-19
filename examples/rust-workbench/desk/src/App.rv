@@ -1,0 +1,36 @@
+<template>
+  <window title="Task review" width="800px" height="640px">
+    <div class="desk">
+      <div class="strip">
+        <Counter label="A"/>
+        <Counter v-if="shown" label="B"/>
+        <button @click="toggle">Toggle B</button>
+      </div>
+      <div class="strip">
+        <Field name="Name" v-model="title"/>
+        <Field name="Rejected" :model-value="title" @update:modelValue="reject"/>
+        <Field name="Read only" v-model="title" :locked="true"/>
+        <Field name="Disabled" v-model="title" :inactive="true"/>
+      </div>
+      <text>Title {{ title }} / rejected {{ rejected }}</text>
+      <Review><text>Reviewing {{ title }}</text></Review>
+      <Board/>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use kit::views::{Counter, Field, Review, Board};
+struct State { title: String, rejected: i32, shown: bool }
+fn init() -> State { State { title: String::new(), rejected: 0, shown: true } }
+impl State {
+    fn toggle(&mut self) { self.shown = !self.shown; }
+    fn reject(&mut self, _value: String) { self.rejected += 1; }
+}
+</script>
+<style scoped>
+.desk { font-size:14px; line-height:20px; display:flex; flex-direction:column; gap:16px; padding:20px; }
+.strip { display:flex; flex-direction:row; align-items:center; gap:12px; }
+button { background:#e1f3ef; color:#085448; border-radius:5px; width:90px; height:32px; }
+button:hover { background:#c9eae2; }
+button:focus-visible { border:2px solid #158274; }
+</style>

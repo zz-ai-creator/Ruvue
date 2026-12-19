@@ -1,0 +1,48 @@
+<template>
+  <div class="board">
+    <div class="toolbar">
+      <button @click="reverse">Reverse</button>
+      <button @click="add">New task</button>
+      <button @click="restore" :disabled="!removed">Restore</button>
+      <text>Tasks {{ items.length }}</text>
+    </div>
+    <div class="rows">
+      <TaskRow v-for="item in items" :key="item.id" :title="item.title" @remove="remove(item.id)"/>
+    </div>
+  </div>
+</template>
+<script lang="rust">
+use crate::views::TaskRow;
+struct Item { id: i32, title: String }
+struct State { items: Vec<Item>, serial: i32, removed: bool, previous: i32 }
+fn item(id: i32) -> Item { Item { id, title: format!("Task {id}") } }
+fn init() -> State {
+    State { items: (1..=100).map(item).collect(), serial: 100, removed: false, previous: 0 }
+}
+impl State {
+    fn reverse(&mut self) { self.items.reverse(); }
+    fn add(&mut self) {
+        self.serial += 1;
+        self.items.insert(0, item(self.serial));
+    }
+    fn remove(&mut self, id: i32) {
+        self.items.retain(|v| v.id != id);
+        self.previous = id;
+        self.removed = true;
+    }
+    fn restore(&mut self) {
+        if self.removed {
+            self.items.insert(0, item(self.previous));
+            self.removed = false;
+        }
+    }
+}
+</script>
+<style scoped>
+.board { display:flex; flex-direction:column; gap:8px; }
+.toolbar { display:flex; flex-direction:row; align-items:center; gap:8px; }
+.toolbar button { background:#e1f3ef; color:#085448; border-radius:5px; height:32px; width:108px; }
+.rows { display:flex; flex-direction:column; overflow:scroll; height:280px; }
+button:hover { background:#c9eae2; }
+button:focus-visible { border:2px solid #158274; }
+</style>

@@ -1,0 +1,28 @@
+<template>
+  <div class="item">
+    <button @click="toggle">{{ done ? 'Undo ' : 'Finish ' }}{{ title }}</button>
+    <text>{{ title }} checks {{ checks }}</text>
+    <button @click="queue">Queue {{ title }}</button>
+    <button @click="remove">Remove {{ title }}</button>
+  </div>
+</template>
+<script lang="rust">
+struct Props { title: String }
+#[derive(Default)]
+struct State { done: bool, checks: i32 }
+enum Emit { Remove }
+impl State {
+    fn toggle(&mut self) { self.done = !self.done; }
+    fn queue(&mut self, tasks: &mut Tasks<Self>) {
+        if tasks.after("check", 100, |s| s.checks += 1).is_err() { self.checks = -1; }
+    }
+    fn remove(&mut self) -> Emit { Emit::Remove }
+}
+</script>
+<style scoped>
+.item { flex-shrink:0; display:flex; flex-direction:row; gap:8px; height:40px; align-items:center; }
+button { background:#e1f3ef; color:#085448; border-radius:5px; height:32px; width:160px; }
+text { width:146px; }
+button:hover { background:#c9eae2; }
+button:focus-visible { border:2px solid #158274; }
+</style>

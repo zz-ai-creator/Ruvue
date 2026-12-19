@@ -1,0 +1,15 @@
+<template>
+  <div class="field">
+    <text>{{ name }}</text>
+    <input :aria-label="name" v-model="model_value" :readonly="locked" :disabled="inactive"/>
+  </div>
+</template>
+<script lang="rust">
+struct Props { name: String, locked: Option<bool>, inactive: Option<bool> }
+struct Models { model_value: String }
+</script>
+<style scoped>
+.field { display:flex; flex-direction:column; gap:4px; }
+input { width:170px; height:32px; border:1px solid #708195; border-radius:4px; padding:4px 8px; }
+input:focus { border-color:#158274; }
+</style>
