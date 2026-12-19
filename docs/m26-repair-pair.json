@@ -1,0 +1,119 @@
+{
+  "human": {
+    "cacheId": "08760db61d644062892710f6b97468b1",
+    "operator": "human",
+    "environment": {
+      "protocol": 3,
+      "cache": "empty-per-trial",
+      "cli": "cb45d17b20a999ef4fc93cad66196d703da20d1762e7864cc850ef9aa2131177",
+      "task": "864e87eaa671fd15c86c52dcd90ead080b176b7c446a7b7dfa05799ff246d8f4",
+      "scenario": "717f6f7d4151e6330ad53bc9f412becb6801cfd8281e7720bb5cdd1dca57aca9",
+      "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-pc-windows-msvc\nrelease: 1.100.1\nLLVM version: 23.1.5\n",
+      "rendererCommit": "d0f28da5bc7b10fe8174342415968c5700be4d2b"
+    },
+    "attempts": [
+      {
+        "ms": {
+          "check": 34101.8845
+        },
+        "diagnostics": [
+          {
+            "code": "RV9002",
+            "line": 12,
+            "column": 36
+          }
+        ],
+        "source": "864e87eaa671fd15c86c52dcd90ead080b176b7c446a7b7dfa05799ff246d8f4"
+      },
+      {
+        "ms": {
+          "check": 1226.7305
+        },
+        "diagnostics": [
+          {
+            "code": "RV9002",
+            "line": 12,
+            "column": 36
+          }
+        ],
+        "source": "3623b770333bef35af353abe7f6e1a5d77ec2928faba572704c0a47d7a3b7344"
+      },
+      {
+        "ms": {
+          "check": 1182.5171
+        },
+        "diagnostics": [
+          {
+            "code": "RV9002",
+            "line": 12,
+            "column": 36
+          }
+        ],
+        "source": "4a24b6a7d260947a9d19335d2e7c882cd4261dc7bb86de97f27f6e48b2e62e8c"
+      },
+      {
+        "ms": {
+          "check": 1393.6324
+        },
+        "diagnostics": [
+          {
+            "code": "RV9002",
+            "line": 12,
+            "column": 36
+          }
+        ],
+        "source": "d479b7d576c6419dd07fe7303af378c989c1bb28770edba0fa61e10bf3ce0437"
+      },
+      {
+        "ms": {
+          "check": 1326.1465,
+          "test": 45763.0485
+        },
+        "diagnostics": [],
+        "source": "8d48a0ed43779a0c30e0ebf3e5d619719bb5bf214d1b8749ff877c0ae290d06f"
+      }
+    ],
+    "firstCheckMs": 34101.8845,
+    "repairs": 4,
+    "elapsedMs": 257854.4512
+  },
+  "ai": {
+    "cacheId": "85a5ea4e6ded4ccfacf2e2565cb69341",
+    "operator": "ai",
+    "environment": {
+      "protocol": 3,
+      "cache": "empty-per-trial",
+      "cli": "cb45d17b20a999ef4fc93cad66196d703da20d1762e7864cc850ef9aa2131177",
+      "task": "864e87eaa671fd15c86c52dcd90ead080b176b7c446a7b7dfa05799ff246d8f4",
+      "scenario": "717f6f7d4151e6330ad53bc9f412becb6801cfd8281e7720bb5cdd1dca57aca9",
+      "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-pc-windows-msvc\nrelease: 1.100.1\nLLVM version: 23.1.5\n",
+      "rendererCommit": "d0f28da5bc7b10fe8174342415968c5700be4d2b"
+    },
+    "attempts": [
+      {
+        "ms": {
+          "check": 38767.352
+        },
+        "diagnostics": [
+          {
+            "code": "RV9002",
+            "line": 12,
+            "column": 36
+          }
+        ],
+        "source": "864e87eaa671fd15c86c52dcd90ead080b176b7c446a7b7dfa05799ff246d8f4"
+      },
+      {
+        "ms": {
+          "check": 1306.4749,
+          "test": 55534.5298
+        },
+        "diagnostics": [],
+        "source": "8d48a0ed43779a0c30e0ebf3e5d619719bb5bf214d1b8749ff877c0ae290d06f"
+      }
+    ],
+    "firstCheckMs": 38767.352,
+    "repairs": 1,
+    "elapsedMs": 101778.1789
+  }
+}

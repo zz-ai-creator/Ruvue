@@ -132,3 +132,7 @@ Windows 上使用 Ruvis Git 检出 `d0f28da`。CLI 的源码与 1540f10 相同�
 测试由 UIA 定位起点，随后按键间隔约 5 秒。首次纯 Rust 输入重放因前台保护未发键，恢复前台后完成。JavaScript + QuickJS 首次按名称定位到非编辑节点，改为按 Edit 角色定位。该组和 TypeScript + V8 在 Done 处丢失前台，停止按键，重新聚焦 Done 后继续 Tab 和两次 Escape，听测者确认两段。两组均不计作无中断连续运行。其余配置未发现该中断。仅覆盖本次工作台、语音环境和操作序列。
 
 可用 `python tools/workbench-reader.py <原工作台构建目录> docs/m26-reader-results.json` 核对五份程序及视图指纹与记录完整性。该命令不重现语音。
+
+## M26 正式修复对照
+
+[独立配对](m26-repair-trial.zh-CN.md)已完成。人工第四次、独立 AI 第一次修复通过。两场均通过审计，源文件终态一致。此前的待测说明记录当时状态，五轮预演不计入正式样本。当前结论保留各阶段的版本边界和历史差异。
