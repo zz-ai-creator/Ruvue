@@ -98,6 +98,15 @@ impl ScriptSession {
         }
         let mut stats = self.stats.get();
         stats.vm_calls += 1;
+        stats.vm_argument_bytes += args
+            .iter()
+            .map(|arg| match arg {
+                Value::Undefined | Value::Null => 0,
+                Value::Bool(_) => 1,
+                Value::Number(_) => 8,
+                Value::String(s) => s.len(),
+            })
+            .sum::<usize>();
         self.stats.set(stats);
         self.engine
             .try_borrow_mut()
@@ -222,6 +231,9 @@ impl ScriptRoot {
         let packet = if matches!(result, Value::Null) {
             // A pending promise may have resumed from this timer or action.
             // Keep the synchronous path at one boundary call.
+            let mut stats = session.stats.get();
+            stats.vm_job_checkpoints += 1;
+            session.stats.set(stats);
             session
                 .engine
                 .try_borrow_mut()

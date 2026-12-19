@@ -6,7 +6,8 @@ const emit = defineEmits<{sent:[value:string]}>()
 const history = inject("history")
 function send() {
   const before = history.value
-  emit("sent", props.label)
+  const result = emit("sent", props.label)
+  if (result !== undefined) throw Error("unexpected emit return")
   if (history.value === before) throw Error("parent has not run yet")
   emit("sent", "B")
   setTimeout(() => emit("sent", props.label), 20)

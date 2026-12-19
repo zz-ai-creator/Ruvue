@@ -88,7 +88,7 @@ scenario="test.json"
             out.write('ClearField="src/ClearField.rv"\n')
         write(kit / "src/ClearField.rv", (mixed / "ClearField.rv").read_text())
         run(kit, "prepare")
-        def measure(test, scenario, engine):
+        def measure(test, scenario, engine, *, checkpoints=()):
             wire = run(app, "emit", "--engine", engine)["view"]
             wire["mode"] = "inspect"
             result = subprocess.run([test["executable"], '{"command":"measure","theme":"light","scale":1}'],
@@ -100,6 +100,13 @@ scenario="test.json"
             calls = [row["trace"]["worker"]["native"]["vmCalls"] for row in rows]
             sizes = [row["trace"]["worker"]["native"]["vmResponseBytes"] for row in rows]
             packets = [row["trace"]["worker"]["native"]["vmPackets"] for row in rows]
+            profiles = [row["trace"]["worker"]["native"] for row in rows]
+            for i, (action, profile) in enumerate(zip(json.loads(scenario), profiles, strict=True)):
+                assert profile["vmJobCheckpoints"] == int(i in checkpoints), profile
+                assert (profile["vmArgumentBytes"] > 0) == (profile["vmCalls"] > 0), profile
+                if action.get("click") == "Clear" or action.get("key") == "Enter":
+                    assert profile["componentEvents"] == profile["componentListeners"] == 1, profile
+                    assert profile["vmCalls"] == (0 if engine == "native" else profile["vmJobCheckpoints"] + 1), profile
             assert done["done"]
             return calls, sizes, packets
 
@@ -118,7 +125,7 @@ scenario="test.json"
             for engine in engines:
                 test = run(app, "test", "--engine", engine)
                 assert len(test["steps"]) == len(json.loads(scenario))
-                calls, sizes, packets = measure(test, scenario, engine)
+                calls, sizes, packets = measure(test, scenario, engine, checkpoints=expected if case == "async" else ())
                 assert packets == [int(n > 0) for n in calls], (calls, packets)
                 print(parent, engine, calls, sizes, flush=True)
                 assert max(sizes) < 128, "Unchanged state crossed the VM boundary"
@@ -155,6 +162,28 @@ scenario="test.json"
                 result = run(app, "test", "--engine", engine)
                 assert result["behavior"] == "mixed" and len(result["steps"]) == 8
                 print("optional props", file, engine, len(result["steps"]), flush=True)
+                host = Path(result["executable"])
+                before = trace["fingerprint"](host)
+                caption = app / "src/Caption.rv"
+                original = (defaults / file).read_text()
+                steps = (defaults / "test.json").read_text()
+                updated = original.replace(" direct ", " updated ")
+                scenario = json.loads(steps.replace(" direct ", " updated "))
+                for kind in ("template", "css"):
+                    if kind == "css":
+                        updated += "\n<style scoped>text { color: #234567; }</style>\n"
+                        scenario[1] = {"assertStyle": {"label": scenario[1]["assertVisible"], "color": "#234567"}}
+                    write(caption, updated)
+                    write(app / "test.json", json.dumps(scenario))
+                    log.write_bytes(b"")
+                    edited = run(app, "test", "--engine", engine)
+                    units = [s for s in log.read_text().splitlines() if s.endswith(" false")]
+                    assert not units, units
+                    assert edited["cached"] and len(edited["steps"]) == 8
+                    assert Path(edited["executable"]) == host and before == trace["fingerprint"](host)
+                    print("Zero rustc units and links", file, engine, kind, flush=True)
+                write(caption, original)
+                write(app / "test.json", steps)
             write(entry, (defaults / "App.rv").read_text().replace(' :label="label"', ''))
             failure = run(app, "check", "--engine", "quickjs", ok=False)
             assert "Missing prop label" in str(failure["diagnostics"]), failure["diagnostics"]

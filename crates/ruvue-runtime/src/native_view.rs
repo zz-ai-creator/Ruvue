@@ -22,7 +22,13 @@ pub struct NativeProfile {
     pub list_snapshots: usize,
     pub encoded_bytes: usize,
     pub settlements: usize,
+    pub component_events: usize,
+    pub component_listeners: usize,
     pub vm_calls: usize,
+    /// Logical scalar payload, excluding function names, tags and engine overhead.
+    pub vm_argument_bytes: usize,
+    /// Jobs drains, not the number of individual promise reactions.
+    pub vm_job_checkpoints: usize,
     pub vm_response_bytes: usize,
     pub vm_packets: usize,
 }
@@ -40,7 +46,11 @@ impl std::ops::AddAssign for NativeProfile {
         self.list_snapshots += rhs.list_snapshots;
         self.encoded_bytes += rhs.encoded_bytes;
         self.settlements += rhs.settlements;
+        self.component_events += rhs.component_events;
+        self.component_listeners += rhs.component_listeners;
         self.vm_calls += rhs.vm_calls;
+        self.vm_argument_bytes += rhs.vm_argument_bytes;
+        self.vm_job_checkpoints += rhs.vm_job_checkpoints;
         self.vm_response_bytes += rhs.vm_response_bytes;
         self.vm_packets += rhs.vm_packets;
     }
@@ -682,6 +692,7 @@ impl NativeView {
         Ok(())
     }
     fn route_emissions(&mut self, site: usize, row: &Row, events: Emissions) -> Result<()> {
+        self.profile.record(|p| p.component_events += events.len());
         for (name, args) in events {
             let binding = &self.plan.sites[site];
             if let Some(index) = binding.model_events.get(name) {
@@ -690,6 +701,7 @@ impl NativeView {
                 };
                 self.assign(site, row, Target::Field(*index), value.clone())?;
             } else if let Some(listener) = binding.listeners.get(name) {
+                self.profile.record(|p| p.component_listeners += 1);
                 self.invoke_with(listener, row, &args)?;
             }
         }
