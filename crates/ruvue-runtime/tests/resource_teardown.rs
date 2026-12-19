@@ -7,6 +7,63 @@ use std::{collections::BTreeMap, sync::mpsc, time::Duration};
 
 const WAIT: Duration = Duration::from_secs(5);
 
+struct Shutdown {
+    id: ruvue_runtime::InstanceId,
+    closed: mpsc::Sender<bool>,
+    release: mpsc::Receiver<()>,
+}
+impl Behavior for Shutdown {
+    fn action(&mut self, _: &str, _: &[Value]) -> Result<()> {
+        unreachable!()
+    }
+    fn settle(&mut self) -> Result<Patch> {
+        Ok(Patch::default())
+    }
+    fn unmount(&mut self) {
+        self.closed.send(self.id.is_closed()).unwrap();
+        self.release.recv_timeout(WAIT).unwrap();
+    }
+}
+
+#[test]
+fn shutdown_waits_for_cleanup_without_invalidating_the_script_session_early() {
+    for stall in [false, true] {
+        let (closed, status) = mpsc::channel();
+        let (resume, release) = mpsc::channel();
+        let mut worker = Worker::mount(
+            move |inputs| {
+                Ok((
+                    Shutdown {
+                        id: inputs.instance().clone(),
+                        closed,
+                        release,
+                    },
+                    Patch::default(),
+                ))
+            },
+            &[],
+            vec![],
+            || {},
+        )
+        .unwrap();
+        worker.checkpoint(WAIT).unwrap();
+        let id = worker.instance();
+        if stall {
+            assert!(worker.shutdown(Duration::from_millis(100)).is_err());
+            assert!(id.is_closed());
+        }
+        resume.send(()).unwrap();
+        worker.shutdown(WAIT).unwrap();
+        assert!(!status.try_recv().unwrap());
+        assert!(id.is_closed());
+        worker.shutdown(WAIT).unwrap();
+        assert!(matches!(
+            status.try_recv(),
+            Err(mpsc::TryRecvError::Disconnected)
+        ));
+    }
+}
+
 struct Resources {
     _tasks: Tasks<()>,
     _canvas: CanvasSource,

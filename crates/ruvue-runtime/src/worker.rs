@@ -149,6 +149,7 @@ impl Trace {
 }
 
 enum Message {
+    Shutdown,
     Commit,
     Events(Request),
     Reproject(&'static crate::view::Plan, &'static [Kind], Receiver<bool>),
@@ -473,6 +474,7 @@ impl Worker {
                             break;
                         }
                         let batch = match batch {
+                            Message::Shutdown => break,
                             Message::Commit => {
                                 root.0.after_commit()?;
                                 mirror.flush(&mut root.0, None, true)?;
@@ -790,6 +792,33 @@ impl Worker {
         }
         values.retain(|(i, v, _)| self.revisions[*i] == *v);
         Ok(values)
+    }
+    /// Terminal, bounded close for a host after its UI loop exits. Leave the
+    /// script session live for unmount hooks unless cancellation is necessary.
+    /// Drop and cancel remain nonblocking for ordinary ownership changes.
+    pub fn shutdown(&mut self, limit: Duration) -> Result<()> {
+        let start = Instant::now();
+        if self.tx.try_send(Message::Shutdown).is_err() {
+            self.cancel();
+        }
+        let mut result = Ok(());
+        loop {
+            // Drain outstanding replies without publishing them. The only
+            // sender belongs to the worker and outlives its mounted root.
+            match self.rx.recv_timeout(limit.saturating_sub(start.elapsed())) {
+                Ok(Ok(_)) => {}
+                Ok(Err(error)) => result = Err(error),
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    self.stop.store(true, Ordering::Release);
+                    self.busy = false;
+                    return result;
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    self.cancel();
+                    return Err(Error::Script("Component shutdown timed out".into()));
+                }
+            }
+        }
     }
     pub fn cancel(&self) {
         if self.stop.swap(true, Ordering::AcqRel) {

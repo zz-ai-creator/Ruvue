@@ -248,8 +248,11 @@ fn run_desktop_with(
         None => desktop::run_with_frame(TITLE, scene, activate, prepare_frame, presented_frame),
     }
     .unwrap();
-    let view = state.borrow();
-    view.bridge.session.worker.cancel();
+    let mut view = state.borrow_mut();
+    if let Err(error) = view.bridge.session.worker.shutdown(std::time::Duration::from_secs(2)) {
+        eprintln!("Component shutdown: {error:?}");
+        std::process::exit(1)
+    }
     if view.failure.is_some() {
         std::process::exit(1)
     }
