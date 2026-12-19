@@ -34,7 +34,13 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 - Nest `v-for` over scalar or record vectors, vector fields on a row, or integer ranges. Use a stable nonempty string or integer key unique among siblings. Index keys are rejected. Guard `tasks[0].title` with `v-if="tasks.length > 0"`. Child state and writes follow keys on reorder. Key fields cannot be edited via two-way bindings.
 - Bind text inputs and textareas to strings, checkboxes and switches to booleans. Radios accept a literal string `value` or a dynamic `:value` of type `String` or `i32` matching the writable model. For controlled text, use `:value="label" @input="edit($event)"`. The argument is the submitted value.
 - Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
-- Native component graphs currently accept local Rust and static siblings. The full Vue runtime, cross-package Rust components and TS/JS children of native components remain unsupported. Existing TS/JS apps continue to use QuickJS or V8. `ruvue new` defaults to Rust. Choose `--lang ts` or `--lang js` for a script worker.
+- Native component graphs accept local Rust and static siblings and prepared Rust component libraries. The full Vue runtime and TS/JS children of native components remain unsupported. Existing TS/JS apps continue to use QuickJS or V8. `ruvue new` defaults to Rust. Choose `--lang ts` or `--lang js` for a script worker.
+
+## Rust component packages
+
+In a library package, add a direct `ruvue-runtime` dependency matching the host. Declare `[package.metadata.ruvue.components]` with entries such as `Counter = "src/Widget.rv"`. An existing static `src/index.ts` export table can coexist with these entries. Each public name must be unique. Add `include!("../ruvue-generated/views.rs");` at the root of `src/lib.rs`. Run `ruvue prepare` in the library and ship the generated Rust module and component sources with the package. Repeat preparation after changing Rust or the registered component set.
+
+In the application add a direct Cargo dependency named `kit`, then write `use kit::views::Counter as Editor;` and use `<Editor/>`. The application links factories compiled by the library. Library-local `crate::` paths, features and dependencies retain their original meaning. Keep `views` reserved at crate root. See [the two-package test](../tools/check-rust-library.py).
 
 ## Rust component references
 
@@ -132,7 +138,7 @@ Place the fragment below inside a layout container. The [working fixture](../app
 | `:class="[tone, { bold: wide }]"` | Strings, boolean objects, arrays and conditionals can be combined. A string field selects whitespace-separated tokens among applicable classes in scope. Explicit classes still undergo style validation. Use explicit objects to stay within eight local class conditions per node. |
 | `<template #hint>`, `<template v-slot:hint>`, `$slots.hint` | Static slot presence at the call site, with named and default content. Dynamic slot names and slot props are unsupported. |
 
-Remaining gaps include unkeyed loops, object iteration, destructuring, dynamic directive arguments, model modifiers, general click modifiers, `v-once`, `v-pre`, `v-memo`, `ref`, dynamic components and built-in transition components. The native renderer has no HTML target for `v-html`. Expressions exclude optional chaining, nullish coalescing, arbitrary method calls and inline assignment. Use Rust getters, named actions, or `:value` with `@input` for application logic.
+Remaining gaps include unkeyed loops, object iteration, destructuring, dynamic directive arguments, model modifiers, general click modifiers, `v-once`, `v-pre`, `v-memo`, element refs, dynamic components and built-in transition components. The native renderer has no HTML target for `v-html`. Expressions exclude optional chaining, nullish coalescing, arbitrary method calls and inline assignment. Use Rust getters, named actions, or `:value` with `@input` for application logic.
 
 ## What happens on save
 

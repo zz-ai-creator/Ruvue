@@ -50,16 +50,16 @@ impl Module {
         let UseTree::Path(views) = &*root.tree else {
             return Ok(());
         };
-        if root.ident != "crate" || views.ident != "views" {
+        if views.ident != "views" || matches!(root.ident.to_string().as_str(), "self" | "super") {
             return Ok(());
         }
-        fn collect(m: &mut Module, t: &UseTree) -> Result<()> {
+        fn collect(m: &mut Module, t: &UseTree, dep: &str) -> Result<()> {
             let (name, alias) = match t {
                 UseTree::Name(n) => (n.ident.to_string(), n.ident.to_string()),
                 UseTree::Rename(n) => (n.ident.to_string(), n.rename.to_string()),
                 UseTree::Group(g) => {
                     for i in &g.items {
-                        collect(m, i)?;
+                        collect(m, i, dep)?;
                     }
                     return Ok(());
                 }
@@ -70,12 +70,17 @@ impl Module {
                     ));
                 }
             };
+            let name = if dep == "crate" {
+                name
+            } else {
+                format!("{dep}::{name}")
+            };
             if m.imports.insert(alias, name).is_some() {
                 return Err(Error::new(m.offset, "Duplicate component alias"));
             }
             Ok(())
         }
-        collect(self, &views.tree)
+        collect(self, &views.tree, &root.ident.to_string())
     }
     pub(crate) fn parse_expr(&self, s: &str, at: usize) -> Result<Expr> {
         let arena = Allocator::default();
@@ -700,22 +705,99 @@ pub fn load_children(c: &mut Component, path: &Path, resolver: &Resolver) -> Res
             "An application root cannot require Props or Models",
         ));
     }
-    let dir = path.parent().unwrap_or(Path::new("."));
-    let mut pending = root.imports.values().cloned().collect::<BTreeSet<_>>();
-    while let Some(name) = pending.pop_first() {
-        if root.module_ids.contains_key(&name)
-            || Some(name.as_str()) == path.file_stem().and_then(|s| s.to_str())
-        {
+    load_library(c, path, resolver)
+}
+fn factory_name(module: &Module, resolver: &Resolver) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let owner = resolver
+        .package(&module.path)
+        .map_err(|e| Error::new(module.offset, e))?;
+    let path = module
+        .path
+        .strip_prefix(&owner.root)
+        .unwrap_or(&module.path)
+        .to_string_lossy()
+        .replace('\\', "/");
+    let mut hash = Sha256::new();
+    hash.update(&owner.rust_identity);
+    hash.update([0]);
+    hash.update(path);
+    hash.update([0]);
+    hash.update(module.source.replace("\r\n", "\n"));
+    Ok(format!("__factory_{:x}", hash.finalize()))
+}
+
+pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Result<()> {
+    let Some(root) = &mut c.rust else {
+        return Ok(());
+    };
+    root.path = path.to_owned();
+    root.factory = factory_name(root, resolver)?;
+    let mut files = BTreeMap::from([(path.to_owned(), 0usize)]);
+    let mut pending = root
+        .imports
+        .values()
+        .map(|n| (0usize, n.clone()))
+        .collect::<BTreeSet<_>>();
+    while let Some((owner, name)) = pending.pop_first() {
+        let parent = if owner == 0 {
+            &*root
+        } else {
+            &root.modules[owner - 1]
+        };
+        let dir = parent.path.parent().unwrap_or(Path::new("."));
+        let (file, library) = if let Some((dep, public)) = name.split_once("::") {
+            let package = resolver
+                .package(dir)
+                .map_err(|e| Error::new(parent.offset, e))?;
+            let alias = package
+                .rust_names
+                .iter()
+                .find_map(|(alias, key)| (key == dep).then_some(alias.as_str()))
+                .unwrap_or(dep);
+            let spec = ComponentImport {
+                alias: None,
+                imported: Some(public.into()),
+                source: alias.into(),
+                byte: parent.offset,
+            };
+            let file = resolver
+                .component(dir, &spec)
+                .map_err(|e| Error::new(parent.offset, e))?;
+            let library = if parent.library.is_empty() {
+                format!("::{dep}")
+            } else {
+                parent.library.clone()
+            };
+            (file, library)
+        } else {
+            let child = ["rv", "vue", "ruvue"]
+                .into_iter()
+                .map(|ext| format!("./{name}.{ext}"))
+                .find(|file| dir.join(file).is_file())
+                .ok_or_else(|| {
+                    Error::new(parent.offset, format!("Missing sibling component {name}"))
+                })?;
+            (
+                resolver
+                    .resolve(dir, ResourceKind::Component, &child)
+                    .map_err(|e| Error::new(parent.offset, e))?,
+                parent.library.clone(),
+            )
+        };
+        let id = files.get(&file).copied().unwrap_or(root.modules.len() + 1);
+        let target = if owner == 0 {
+            &mut *root
+        } else {
+            &mut root.modules[owner - 1]
+        };
+        if id != 0 {
+            target.module_ids.insert(name, id);
+        }
+        if files.insert(file.clone(), id).is_some() {
             continue;
         }
-        let child = ["rv", "vue", "ruvue"]
-            .into_iter()
-            .map(|ext| format!("./{name}.{ext}"))
-            .find(|file| dir.join(file).is_file())
-            .ok_or_else(|| Error::new(root.offset, format!("Missing sibling component {name}")))?;
-        let file = resolver
-            .resolve(dir, ResourceKind::Component, &child)
-            .map_err(|e| Error::new(root.offset, e))?;
+        let dir = file.parent().unwrap();
         let src =
             std::fs::read_to_string(&file).map_err(|e| Error::new(root.offset, e.to_string()))?;
         let mut component = compile_with_resolver(&src, dir, resolver).map_err(|mut e| {
@@ -738,12 +820,12 @@ pub fn load_children(c: &mut Component, path: &Path, resolver: &Resolver) -> Res
                 ));
             }
         };
-        pending.extend(m.imports.values().cloned());
+        pending.extend(m.imports.values().map(|n| (id, n.clone())));
         c.setup.files.extend(component.setup.files);
         c.setup.files.push(file.clone());
-        let id = root.modules.len() + 1;
-        root.module_ids.insert(name, id);
         m.path = file;
+        m.library = library;
+        m.factory = factory_name(&m, resolver)?;
         component.root.root = false;
         fn mark(node: &mut UiNode, id: usize, path: &Path) {
             node.scopes = vec![id];

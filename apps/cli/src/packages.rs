@@ -240,7 +240,21 @@ impl Commands for Project {
                     .compile_source(file, &fs::read_to_string(file)?)
                     .map_err(|e| e.message)?
                     .public_api();
-                entries.push(export_info(alias, key, "component", json!(api)));
+                let mut entry = export_info(alias, key, "component", json!(api));
+                if api.rust_abi.is_some() && !key.contains('/') {
+                    let dep = owner
+                        .rust_names
+                        .get(alias)
+                        .cloned()
+                        .unwrap_or_else(|| alias.replace('-', "_"));
+                    let prefix = if owner.root == p.root {
+                        "crate"
+                    } else {
+                        dep.as_str()
+                    };
+                    entry["import"] = json!(format!("use {prefix}::views::{key};"));
+                }
+                entries.push(entry);
             }
             for (key, (file, item)) in &p.symbols {
                 ruvue_compiler::validate_symbol(file, item, &self.resolver())?;
@@ -338,6 +352,10 @@ impl Commands for Project {
             }
         }
         if o.entry.as_os_str().is_empty() {
+            if o.command == "prepare" {
+                let file = ruvue_build::prepare_library(self)?;
+                return Ok(json!({"library":true,"generated":file}));
+            }
             if matches!(o.command.as_str(), "build" | "check" | "test") {
                 let result = Command::new("cargo")
                     .current_dir(&p.root)

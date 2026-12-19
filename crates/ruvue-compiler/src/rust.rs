@@ -2,7 +2,17 @@
 use super::*;
 use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot, Type};
 mod composition;
-pub use composition::load_children;
+pub use composition::{load_children, load_library};
+pub fn has_views_module(source: &str) -> bool {
+    syn::parse_file(source).is_ok_and(|file| {
+        file.items
+            .iter()
+            .any(|item| matches!(item,Item::Mod(m) if m.ident=="views"))
+    })
+}
+pub fn valid_marker(name: &str) -> bool {
+    syn::parse_str::<syn::Ident>(name).is_ok() && !name.starts_with("r#")
+}
 pub(crate) use composition::value_type;
 use syn::Type as SynType;
 #[derive(Clone, Debug)]
@@ -85,6 +95,9 @@ pub struct Module {
     pub imports: BTreeMap<String, String>,
     pub modules: Vec<Module>,
     pub module_ids: BTreeMap<String, usize>,
+    /// Rust path to the declaring library, empty for modules compiled here.
+    pub library: String,
+    pub factory: String,
     pub template: Option<UiNode>,
     pub path: PathBuf,
     pub plan: Plan,
@@ -1109,7 +1122,13 @@ impl Module {
             .and_then(|s| s.to_str())
             .filter(|s| syn::parse_str::<syn::Ident>(s).is_ok())
             .unwrap_or("Root");
-        let mut names = self.module_ids.keys().cloned().collect::<BTreeSet<_>>();
+        let mut names = self
+            .declarations()
+            .filter(|m| m.library.is_empty())
+            .flat_map(|m| m.imports.values())
+            .filter(|n| !n.contains("::"))
+            .cloned()
+            .collect::<BTreeSet<_>>();
         names.insert(name.into());
         format!(
             "#[allow(non_camel_case_types)] pub mod views {{ {} }}\n",

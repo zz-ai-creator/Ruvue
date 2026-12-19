@@ -735,6 +735,7 @@ impl Pass<'_> {
         m.begin_loop(n, self.setup)?;
         if let Some(name) = m.current().imports.get(&n.tag) {
             let module = *m
+                .current()
                 .module_ids
                 .get(name)
                 .ok_or_else(|| Error::new(n.byte, "Recursive component import"))?;

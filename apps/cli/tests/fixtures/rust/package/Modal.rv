@@ -1,0 +1,23 @@
+<template><div>
+  <button @click="show">Open</button>
+  <dialog v-model="opened" width="100%" height="100%">
+    <div class="stack">
+      <button @click="more">More</button>
+      <button @click="close">Back</button>
+      <dialog v-model="inner" width="100%" height="100%">
+        <div><button @click="done">Done</button></div>
+      </dialog>
+    </div>
+  </dialog>
+</div></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { opened:bool, inner:bool }
+impl State {
+    fn show(&mut self){self.opened=true;}
+    fn more(&mut self){self.inner=true;}
+    fn done(&mut self){self.inner=false;}
+    fn close(&mut self){self.opened=false;}
+}
+</script>
+<style scoped>.stack {display:flex;flex-direction:column;} button{height:32px;}</style>

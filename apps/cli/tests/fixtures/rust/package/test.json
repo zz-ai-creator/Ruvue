@@ -1,0 +1,12 @@
+[
+  {"assertVisible":"From library"},{"click":"Value 41"},{"assertVisible":"Value 42"},
+  {"click":"Locked"},{"type":"a"},{"type":"a"},
+  {"assertVisible":"Rejected 2"},{"assertVisible":"Owner 2"},{"assertSelection":{"label":"Locked","display":"","caret":0}},
+  {"key":"Tab"},{"assertFocused":"Open"},{"key":"Enter"},{"assertFocused":"More"},
+  {"key":"Shift+Tab"},{"assertFocused":"Back"},{"key":"Tab"},{"assertFocused":"More"},
+  {"key":"Enter"},{"assertFocused":"Done"},{"key":"Tab"},{"assertFocused":"Done"},
+  {"key":"Escape"},{"assertFocused":"More"},{"key":"Escape"},{"assertFocused":"Open"},
+  {"key":"Enter"},{"assertFocused":"More"},{"key":"Enter"},{"assertFocused":"Done"},
+  {"key":"Enter"},{"assertFocused":"More"},{"key":"Tab"},{"key":"Enter"},{"assertFocused":"Open"},
+  {"click":"Toggle"},{"assertHidden":"Value 42"},{"click":"Toggle"},{"assertVisible":"Value 41"}
+]

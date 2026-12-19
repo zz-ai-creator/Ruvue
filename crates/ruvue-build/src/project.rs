@@ -13,6 +13,7 @@ type Map<T> = BTreeMap<String, T>;
 pub struct Config {
     pub entry: Option<String>,
     pub exports: Option<String>,
+    pub components: Map<String>,
     pub modules: Map<String>,
     pub styles: Map<String>,
     pub scripts: Map<String>,
@@ -125,13 +126,14 @@ pub fn load_package(p: &Value) -> Result<Package> {
     if config.exports.is_none() && root.join("src/index.ts").is_file() {
         config.exports = Some("src/index.ts".into())
     }
-    if config.entry.is_none() && config.exports.is_none() {
+    if config.entry.is_none() && config.exports.is_none() && config.components.is_empty() {
         config.entry = ["src/App.rv", "src/App.vue", "src/App.ruvue"]
             .into_iter()
             .find(|p| root.join(p).is_file())
             .map(str::to_owned);
     }
     if config.entry.is_none()
+        && config.components.is_empty()
         && config.modules.is_empty()
         && config.exports.is_none()
         && config.styles.is_empty()
@@ -213,6 +215,12 @@ pub fn load_package(p: &Value) -> Result<Package> {
         }
     }
     let mut exports = Map::new();
+    for (name, relative) in &config.components {
+        if !ruvue_compiler::rust::valid_marker(name) || Path::new(relative).is_absolute() {
+            return Err(format!("Invalid Rust component export {name}").into());
+        }
+        exports.insert(name.clone(), view(&root, &root.join(relative))?);
+    }
     if config.modules.contains_key("") {
         return Err("Empty public module name".into());
     }
@@ -373,8 +381,10 @@ impl Project {
             if id != self.id {
                 paths.namespace = format!("{}@{}/", p.name, p.version);
             }
+            paths.rust_identity = format!("{}@{}", p.name, p.version);
             paths.symbols = p.symbols.clone();
             paths.dependencies = p.dependencies.clone();
+            paths.rust_names = p.rust_names.clone();
             paths
                 .exports
                 .insert(ResourceKind::Component, p.exports.clone());

@@ -34,7 +34,13 @@ ruvue run examples/rust-tasks/App.rv --watch
 - `v-for` 可以嵌套，数据源可用 `Vec` 标量列表、记录列表、记录中的列表或整数范围。键在同一父项内必须是唯一的非空字符串或整数，不能使用位置索引。先用 `v-if="tasks.length > 0"` 保护 `tasks[0].title`。列表重排时，子实例和表单写回跟随键。不要通过双向绑定改键。
 - `input` 与 `textarea` 绑定字符串，复选框与 `switch` 绑定布尔值。单选框的静态 `value` 为字符串，动态 `:value` 支持 `String` 或 `i32`，必须与可写模型同型。受控文本输入用 `:value="label" @input="edit($event)"`。事件参数是传入的值。
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
-- 原生组件图目前限同目录 Rust 组件和静态组件。尚无完整 Vue 运行时、跨包 Rust 组件或同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 默认创建 Rust 工程，可用 `--lang ts` 或 `--lang js` 选择脚本。
+- 原生组件图支持同目录 Rust 和静态组件，以及已准备的跨包 Rust 组件库。尚不支持完整 Vue 运行时或在同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 默认创建 Rust 工程，可用 `--lang ts` 或 `--lang js` 选择脚本。
+
+## Rust 组件包
+
+库直接依赖与宿主同源同版本的 `ruvue-runtime`。在 `[package.metadata.ruvue.components]` 中声明 `Counter = "src/Widget.rv"`。已有 `src/index.ts` 静态导出可以同时使用，公开名重复会报错。库的 `src/lib.rs` 根部加入 `include!("../ruvue-generated/views.rs");`。在库目录运行 `ruvue prepare`，分发时带上生成的 Rust 模块和组件源文件。Rust 行为或注册列表变化后重新准备。
+
+应用通过 Cargo 直接依赖 `kit`，脚本中写 `use kit::views::Counter as Editor;`，模板用 `<Editor/>`。工厂在库内编译，库的 `crate::`、特性和依赖保持原义。crate 根的 `views` 名称留给生成模块。参见[两包实测](../tools/check-rust-library.py)。
 
 ## Rust 组件引用
 
@@ -132,7 +138,7 @@ fn edit(value: String) -> Vec<Emit> {
 | `:class="[tone, { bold: wide }]"` | 支持字符串、布尔条件对象、数组与三元组合。字符串字段按空白分词，在当前样式作用域中筛选适用的类。显式类仍校验样式。每个节点最多 8 个局部类条件，类很多时优先用显式对象。 |
 | `<template #hint>`、`<template v-slot:hint>`、`$slots.hint` | 在调用点判断是否传入静态插槽，支持默认和具名内容。暂不支持动态插槽名、插槽参数。 |
 
-目前不支持无键循环、对象枚举和解构、动态指令参数、`v-model` 修饰符、通用点击修饰符、`v-once`、`v-pre`、`v-memo`、`ref`、动态组件和内置过渡组件。`v-html` 没有原生 HTML 渲染目标。表达式仍是类型检查过的子集，暂无可选链、空值合并、任意方法调用和内联赋值。可用 Rust getter、具名动作或 `:value` 搭配 `@input` 表达业务逻辑。
+目前不支持无键循环、对象枚举和解构、动态指令参数、`v-model` 修饰符、通用点击修饰符、`v-once`、`v-pre`、`v-memo`、元素引用、动态组件和内置过渡组件。`v-html` 没有原生 HTML 渲染目标。表达式仍是类型检查过的子集，暂无可选链、空值合并、任意方法调用和内联赋值。可用 Rust getter、具名动作或 `:value` 搭配 `@input` 表达业务逻辑。
 
 ## 保存后的行为
 

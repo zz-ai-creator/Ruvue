@@ -41,6 +41,8 @@ pub struct PackagePaths {
     pub mode: String,
     pub aliases: BTreeMap<String, PathBuf>,
     pub dependencies: BTreeMap<String, String>,
+    pub rust_identity: String,
+    pub rust_names: BTreeMap<String, String>,
     pub symbols: BTreeMap<String, (PathBuf, String)>,
     pub exports: BTreeMap<ResourceKind, BTreeMap<String, PathBuf>>,
 }
