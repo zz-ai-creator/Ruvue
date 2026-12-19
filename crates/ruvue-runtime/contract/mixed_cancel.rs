@@ -74,6 +74,7 @@ fn plan() -> &'static Plan {
                 parent: 0,
                 props: vec![],
                 context: vec![],
+                script_context: vec![],
                 script_parent: None,
                 reference: None,
                 depth: 0,

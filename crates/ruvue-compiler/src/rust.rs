@@ -78,6 +78,8 @@ pub struct Module {
     pub adapter: Option<String>,
     pub script_props: Option<String>,
     pub script_defaults: BTreeMap<String, String>,
+    /// Static provide(key, ref) declarations. None shadows a non-scalar provider.
+    pub script_providers: BTreeMap<String, Option<String>>,
     pub script_ports: BTreeMap<String, String>,
     pub script_timers: BTreeSet<String>,
     pub script_args: BTreeMap<String, Vec<String>>,
@@ -144,6 +146,7 @@ impl Module {
             keyed: true,
             props: vec![],
             context: vec![],
+            script_context: vec![],
             script_parent: None,
             reference: None,
             listeners: Default::default(),

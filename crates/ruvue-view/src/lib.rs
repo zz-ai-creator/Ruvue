@@ -356,6 +356,9 @@ pub struct Site {
     /// Render ancestor site and registered getter for each injected input.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub context: Vec<(usize, usize)>,
+    /// Keys for the native inputs inserted between two script contexts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub script_context: Vec<String>,
     /// Nearest script render ancestor, including slot outlets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script_parent: Option<usize>,
@@ -435,6 +438,9 @@ impl Plan {
                 .is_some_and(|host| host >= i || self.sites[host].depth > s.depth)
             {
                 return Err("Invalid script context parent");
+            }
+            if !s.script_context.is_empty() && s.script_context.len() != s.context.len() {
+                return Err("Invalid script context keys");
             }
             for &(host, index) in &s.context {
                 if host >= i || self.sites[host].depth > s.depth || index >= field(host)?.len() {

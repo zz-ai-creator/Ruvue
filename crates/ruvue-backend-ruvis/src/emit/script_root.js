@@ -1,4 +1,4 @@
-(__rvinitial, __rvcontext, __rvid) => {
+(__rvinitial, __rvcontext, __rvid, __rvcontextUpdate) => {
     "use strict";
     let __rvpending = 0;
     let __rvfailure;
@@ -77,6 +77,7 @@
         if (target === null) {
             __rvclock.tick(args[0]);
         } else if (target === false) {
+            __rvcontextUpdate?.(args);
             __rvupdate(args);
         } else if (typeof target === "number") {
             __rvfields[target].value = args[0];

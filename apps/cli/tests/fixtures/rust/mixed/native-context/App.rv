@@ -1,0 +1,22 @@
+<template>
+  <window width="400px" height="360px">
+    <div>
+      <Reader/>
+      <Panel v-if="shown"><Reader/><Native/></Panel>
+      <button @click="rename">Rename</button>
+      <button @click="toggle">Toggle</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::{Reader,Panel,Native};
+#[derive(Default)]
+struct State { changed: bool, hidden: bool }
+impl State {
+    fn provide_title(&self) -> String { if self.changed { "Updated" } else { "Original" }.into() }
+    fn provide_accent(&self) -> bool { self.changed }
+    fn shown(&self) -> bool { !self.hidden }
+    fn toggle(&mut self) { self.hidden = !self.hidden; }
+    fn rename(&mut self) { self.changed = !self.changed; }
+}
+</script>

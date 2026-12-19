@@ -1,0 +1,6 @@
+<template><text>{{ caption }}</text></template>
+<script setup lang="ts">
+const title = inject("title")
+const accent = inject("accent")
+const caption = computed<string>(() => title.value + (accent.value ? " bold" : " normal"))
+</script>

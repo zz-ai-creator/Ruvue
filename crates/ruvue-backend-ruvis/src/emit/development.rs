@@ -2,7 +2,8 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-const VERSION: u32 = 22;
+// v23 carries named Rust context inputs in mixed component mounts.
+const VERSION: u32 = 23;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;

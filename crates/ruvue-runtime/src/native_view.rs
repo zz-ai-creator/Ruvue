@@ -89,6 +89,7 @@ pub trait Component {
         &mut self,
         _session: &mut Option<Rc<ScriptSession>>,
         _parent: Option<u64>,
+        _context: &[String],
         _cancel: Option<&crate::ScriptCancellation>,
     ) -> Result<()> {
         Ok(())
@@ -454,7 +455,12 @@ impl NativeView {
                         .ok_or_else(|| error("Missing script context parent"))
                 })
                 .transpose()?;
-            component.bind_script(&mut self.scripts, parent, self.cancellation.as_ref())?;
+            component.bind_script(
+                &mut self.scripts,
+                parent,
+                &self.plan.sites[site].script_context,
+                self.cancellation.as_ref(),
+            )?;
             component.bind_tasks(&self.tasks, &key)?;
             if let (Some(session), Some(id)) = (&self.scripts, component.script_id()) {
                 session.owners.borrow_mut().insert(id, (site, key.clone()));
@@ -1032,6 +1038,28 @@ impl Behavior for NativeView {
         }
         let mut unstable = ambiguous(self.plan);
         unstable.extend(ambiguous(plan));
+        // A projected child can keep its lexical parent and key while its
+        // render ancestor changes. Its setup closure still holds the old refs.
+        let old_sites: BTreeMap<_, _> = self
+            .plan
+            .sites
+            .iter()
+            .map(|s| (s.identity.as_str(), s))
+            .collect();
+        for site in &plan.sites {
+            let parent = site.script_parent.map(|i| plan.sites[i].identity.as_str());
+            if parent.is_some_and(|id| unstable.contains(id))
+                || old_sites.get(site.identity.as_str()).is_some_and(|old| {
+                    old.script_context != site.script_context
+                        || old
+                            .script_parent
+                            .map(|i| self.plan.sites[i].identity.as_str())
+                            != parent
+                })
+            {
+                unstable.insert(site.identity.as_str());
+            }
+        }
         let mut detached = BTreeMap::new();
         if !unstable.is_empty() {
             for (key, instance) in std::mem::take(&mut self.instances) {

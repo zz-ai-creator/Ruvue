@@ -1,0 +1,11 @@
+<template>
+  <div>
+    <slot/>
+    <button @click="change">Change</button>
+  </div>
+</template>
+<script setup lang="js">
+const own = ref("Inside")
+provide("title", own)
+function change() { own.value = "Local" }
+</script>

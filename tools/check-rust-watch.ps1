@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -9,7 +9,19 @@ $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
 $extra = ''
-if ($ScriptParent) {
+if ($Context) {
+    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
+    $extra = ' --engine ' + $Mixed
+    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/mixed/native-context'
+    $source = Join-Path $folder 'App.rv'
+    $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('      <Reader/>','')
+    $reader = [IO.File]::ReadAllText((Join-Path $fixture 'Reader.rv')).Replace('<text>', '<button>').Replace('</text>', '</button>')
+    [IO.File]::WriteAllText($source, $init)
+    [IO.File]::WriteAllText((Join-Path $folder 'Reader.rv'), $reader)
+    foreach ($file in 'Native.rv','Panel.rv') {
+        Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $folder
+    }
+} elseif ($ScriptParent) {
     if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
     $extra = ' --engine ' + $Mixed
     $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/mixed'
@@ -144,7 +156,20 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($ScriptParent) {
+    if ($Context) {
+        $null = Wait-WatchControl 'Inside normal'
+        $before = $process.MainWindowHandle
+        Invoke-WatchAction (Wait-WatchControl 'Change')
+        $null = Wait-WatchControl 'Local normal'
+        Invoke-WatchAction (Wait-WatchControl 'Rename')
+        $null = Wait-WatchControl 'Local bold'
+        $moved = $init.Replace('<Reader/><Native/></Panel>', '<Native/></Panel><Reader/>')
+        [IO.File]::WriteAllText($source, $moved)
+        $null = Wait-WatchControl 'Updated bold'
+        [IO.File]::WriteAllText($source, $init)
+        $null = Wait-WatchControl 'Local bold'
+        $final = 'Local bold'
+    } elseif ($ScriptParent) {
         Invoke-WatchAction (Wait-WatchControl 'Clear')
         $button = Wait-WatchControl 'Previous Ada'
         $before = $process.MainWindowHandle

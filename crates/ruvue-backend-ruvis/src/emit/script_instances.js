@@ -51,11 +51,33 @@
     }
     const create = [/* @factories */];
     const live = new Map();
-    globalThis.__rvMount = (id, module, parent, ...props) => {
-        const context = __context(parent === null ? null : live.get(parent).context);
+    globalThis.__rvMount = (id, module, parent, count, ...props) => {
+        let inherited = parent === null ? null : live.get(parent).context;
+        let update;
+        if (count) {
+            const keys = props.splice(0, count);
+            const offset = props.length - count;
+            if (offset < 0) throw TypeError("Missing native context");
+            const layer = __context(inherited);
+            const tracker = __rvtrack(id);
+            const setters = keys.map((key, i) => {
+                let value = props[offset + i];
+                const cell = Object.freeze({get value() { return __track(cell, value); }});
+                tracker.register(cell);
+                layer.provide(key, cell);
+                return next => {
+                    if (Object.is(value, next)) return;
+                    value = next;
+                    tracker.write(cell);
+                };
+            });
+            update = next => setters.forEach((set, i) => set(next[offset + i]));
+            inherited = layer;
+        }
+        const context = __context(inherited);
         links.set(id, new Set());
         try {
-            const instance = create[module](props, context, id);
+            const instance = create[module](props, context, id, update);
             const initial = instance.snapshot();
             live.set(id, instance);
             return initial;

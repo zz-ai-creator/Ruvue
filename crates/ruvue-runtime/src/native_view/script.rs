@@ -307,6 +307,7 @@ impl Component for ScriptRoot {
         &mut self,
         slot: &mut Option<Rc<ScriptSession>>,
         parent: Option<u64>,
+        context: &[String],
         cancel: Option<&crate::ScriptCancellation>,
     ) -> Result<()> {
         if slot.is_none() {
@@ -334,7 +335,9 @@ impl Component for ScriptRoot {
             Value::Number(self.id as f64),
             Value::Number(self.module as f64),
             parent.map_or(Value::Null, |id| Value::Number(id as f64)),
+            Value::Number(context.len() as f64),
         ];
+        args.extend(context.iter().cloned().map(Value::String));
         for p in self.props.drain(..) {
             args.push(prop(p)?);
         }

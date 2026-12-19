@@ -214,6 +214,23 @@ scenario="test.json"
             # Rename with a subscriber, freeze, rename without a subscriber, thaw.
             assert calls[15:23] == [2, 0, 0, 2, 0, 1, 0, 2], calls
             print("script context through Rust slots", engine, len(result["steps"]), flush=True)
+        native_context = mixed / "native-context"
+        for file in native_context.glob("*.rv"):
+            write(app / "src" / file.name, file.read_text())
+        write(app / "test.json", (native_context / "test.json").read_text())
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert result["requiresVm"] and len(result["steps"]) == 26
+            print("Rust and script context", engine, len(result["steps"]), flush=True)
+        panel = (native_context / "Panel.rv").read_text()
+        for bad, message in [('ref(false)', 'Wrong context type for provide_title'),
+                             ('{ value: "object" }', 'Expected a scalar ref for context title')]:
+            source = (panel.replace('ref("Inside")', bad) if bad == 'ref(false)'
+                      else panel.replace('provide("title", own)', f'provide("title", {bad})'))
+            write(app / "src/Panel.rv", source)
+            failure = run(app, "check", "--engine", "quickjs", ok=False)
+            assert message in str(failure["diagnostics"]), failure["diagnostics"]
+        write(app / "src/Panel.rv", panel)
         lifetime = mixed / "lifetime"
         for file in lifetime.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())

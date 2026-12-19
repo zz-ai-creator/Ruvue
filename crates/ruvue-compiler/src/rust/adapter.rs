@@ -191,6 +191,27 @@ pub(super) fn adapt(
             m.getters.insert(name.clone());
         }
     }
+    // The ordinary script provide() call still runs. Export only direct,
+    // statically named scalar cells to typed Rust descendants.
+    let arena = oxc_allocator::Allocator::default();
+    let parsed = oxc_parser::Parser::new(&arena, &setup.code, oxc_span::SourceType::mjs()).parse();
+    for stmt in &parsed.program.body {
+        use oxc_ast::ast::{Argument, Expression, Statement};
+        if let Statement::ExpressionStatement(stmt) = stmt
+            && let Expression::CallExpression(call) = &stmt.expression
+            && matches!(&call.callee, Expression::Identifier(id) if id.name == "provide")
+            && let [Argument::StringLiteral(key), value] = call.arguments.as_slice()
+            && let Some(key) = key.value.as_str()
+        {
+            let field = match value {
+                Argument::Identifier(id) if m.reads.contains_key(id.name.as_str()) => {
+                    Some(id.name.to_string())
+                }
+                _ => None,
+            };
+            m.script_providers.insert(key.to_owned(), field);
+        }
+    }
     for (name, params) in &setup.functions {
         m.script_args.insert(name.clone(), params.clone());
     }

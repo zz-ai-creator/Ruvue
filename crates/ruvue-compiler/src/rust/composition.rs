@@ -476,6 +476,7 @@ impl Module {
             keyed: n.attribute("key").is_some(),
             props: vec![],
             context: vec![],
+            script_context: vec![],
             script_parent: if child.adapter.is_some() {
                 self.scope
                     .hosts
@@ -501,34 +502,62 @@ impl Module {
             listeners: Default::default(),
             depth: self.scope.rows.len(),
         };
+        let ancestors = || {
+            self.scope.hosts.iter().rev().copied().chain([0]).map(|id| {
+                let provider = if id == 0 {
+                    &*self
+                } else {
+                    &self.modules[self.plan.sites[id].module - 1]
+                };
+                (id, provider)
+            })
+        };
+        // Bridge only the Rust portion between this instance and the nearest
+        // script ancestor. That ancestor already owns its inherited context.
+        if child.adapter.is_some() {
+            let mut keys = BTreeSet::new();
+            for (host, provider) in ancestors().take_while(|(_, p)| p.adapter.is_none()) {
+                for (index, (field, (ty, _))) in provider.reads.iter().enumerate() {
+                    if let Some(key) = field.strip_prefix("provide_")
+                        && provider.getters.contains(field)
+                        && *ty != Type::Rows
+                        && keys.insert(key)
+                    {
+                        site.script_context.push(key.to_owned());
+                        site.context.push((host, index));
+                    }
+                }
+            }
+        }
         for (name, ty) in &child.inject {
             let getter = format!("provide_{name}");
-            let (host, source) = self
-                .scope
-                .hosts
-                .iter()
-                .rev()
-                .copied()
-                .chain([0])
-                .find_map(|id| {
-                    let provider = if id == 0 {
-                        &*self
+            let (host, source, field) = ancestors()
+                .find_map(|(id, provider)| {
+                    if provider.adapter.is_some() {
+                        provider
+                            .script_providers
+                            .get(name)
+                            .map(|f| (id, provider, f.as_deref()))
                     } else {
-                        &self.modules[self.plan.sites[id].module - 1]
-                    };
-                    provider.getters.contains(&getter).then_some((id, provider))
+                        provider.getters.contains(&getter).then_some((
+                            id,
+                            provider,
+                            Some(getter.as_str()),
+                        ))
+                    }
                 })
                 .ok_or_else(|| Error::new(n.byte, format!("Missing context provider {getter}")))?;
-            if source.reads[&getter].0 != *ty {
+            let field = field.ok_or_else(|| {
+                Error::new(n.byte, format!("Expected a scalar ref for context {name}"))
+            })?;
+            if source.reads[field].0 != *ty {
                 return Err(Error::new(
                     n.byte,
                     format!("Wrong context type for {getter}"),
                 ));
             }
-            site.context.push((
-                host,
-                source.reads.keys().position(|k| k == &getter).unwrap(),
-            ));
+            site.context
+                .push((host, source.reads.keys().position(|k| k == field).unwrap()));
         }
         let mut props = BTreeMap::new();
         let mut handlers = vec![];
