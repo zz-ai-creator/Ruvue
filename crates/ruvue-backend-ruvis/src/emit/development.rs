@@ -31,7 +31,7 @@ pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String>
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "{}\nconst __rvclock = __newTimers(); const {{{imports}}} = __rvclock.scope();",
+            "{}\nconst __rvclock = __newTimers(__rvobserve); const {{{imports}}} = __rvclock.scope();",
             include_str!("timers.js")
         )
     };

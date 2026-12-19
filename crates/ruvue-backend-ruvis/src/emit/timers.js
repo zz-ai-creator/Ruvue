@@ -1,12 +1,13 @@
 // Native clocks own deadlines. Only the script worker invokes callbacks.
-function __newTimers() {
+function __newTimers(observe) {
     const tasks = new Map();
     let serial = 0;
     globalThis.__rvClockTick = id => {
         const task = tasks.get(id);
         if (!task) return;
         if (!task.repeat) task.clear(id);
-        task.fn();
+        const result = task.fn();
+        if (observe) observe(result);
     };
     const entries = () => Array.from(tasks, ([id, t]) => [id, t.ms, t.repeat]);
     return {

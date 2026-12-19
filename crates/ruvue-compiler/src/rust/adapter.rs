@@ -47,7 +47,7 @@ pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) 
     {
         return Err(Error::new(
             offset,
-            "Mixed script root requires scalar local state and synchronous actions",
+            "Mixed script root requires scalar local state without native imports, template refs, props or models",
         ));
     }
     let mut m = Module {

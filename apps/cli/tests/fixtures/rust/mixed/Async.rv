@@ -1,0 +1,18 @@
+<template>
+  <window width="340px" height="260px">
+    <div>
+      <ClearField label="Name" @cleared="remember"/>
+      <text>Status {{ status }}</text>
+    </div>
+  </window>
+</template>
+<script setup lang="ts">
+import ClearField from "./ClearField.rv"
+import { setTimeout } from "ruvue/timers"
+const status = ref("idle")
+async function remember(value: string) {
+    status.value = "loading"
+    await new Promise(resolve => setTimeout(resolve, 25))
+    status.value = await Promise.resolve(value)
+}
+</script>

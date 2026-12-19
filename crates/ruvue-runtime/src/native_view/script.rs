@@ -116,7 +116,16 @@ impl ScriptRoot {
     }
     fn dispatch(&mut self, args: &[Value]) -> Result<()> {
         let result = self.engine.call("__rvDispatch", args)?;
-        self.accept(result, false)
+        let packet = if matches!(result, Value::Null) {
+            // A pending promise may have resumed from this timer or action.
+            // Keep the synchronous path at one boundary call.
+            self.calls += 1;
+            self.engine.jobs()?;
+            self.engine.call("__rvSnapshot", &[])?
+        } else {
+            result
+        };
+        self.accept(packet, false)
     }
 }
 impl Component for ScriptRoot {

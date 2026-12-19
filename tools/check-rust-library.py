@@ -89,11 +89,13 @@ scenario="test.json"
         write(kit / "src/ClearField.rv", (mixed / "ClearField.rv").read_text())
         run(kit, "prepare")
         for parent, engines in [("Native", ["native"]), ("App", ["quickjs", "v8"]),
-                                ("Plain", ["quickjs", "v8"]), ("Timer", ["quickjs", "v8"])]:
-            timed = parent == "Timer"
-            scenario = (mixed / ("timer.json" if timed else "test.json")).read_text()
+                                ("Plain", ["quickjs", "v8"]), ("Timer", ["quickjs", "v8"]),
+                                ("Async", ["quickjs", "v8"])]:
+            case = parent.lower() if parent in ("Timer", "Async") else "test"
+            scenario = (mixed / f"{case}.json").read_text()
             write(app / "test.json", scenario)
-            expected = (3, 8, 12, 14, 16) if timed else (7, 13)
+            expected = {"timer": (3, 8, 12, 14, 16), "async": (4, 8)}.get(case, (7, 13))
+            calls_per_action = 2 if case == "async" else 1
             write(entry, (mixed / f"{parent}.rv").read_text()
                   .replace("crate::views", "kit::views")
                   .replace('ClearField from "./ClearField.rv"', '{ ClearField } from "kit"'))
@@ -112,8 +114,15 @@ scenario="test.json"
                 sizes = [row["trace"]["worker"]["native"]["vmResponseBytes"] for row in rows]
                 print(parent, engine, calls, max(sizes), flush=True)
                 assert max(sizes) < 128, "Unchanged state crossed the VM boundary"
-                assert done["done"] and calls == [int(engine != "native" and i in expected)
-                                                  for i in range(len(test['steps']))]
+                assert done["done"] and calls == [
+                    calls_per_action if engine != "native" and i in expected else 0
+                    for i in range(len(test["steps"]))
+                ]
+            if case == "async":
+                write(entry, entry.read_text().replace("Promise.resolve(value)", 'Promise.reject("denied")'))
+                for engine in engines:
+                    failure = run(app, "test", "--engine", engine, ok=False)
+                    assert "Script action rejected: denied" in str(failure["diagnostics"]), failure["diagnostics"]
         raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>
