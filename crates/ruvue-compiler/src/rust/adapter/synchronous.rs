@@ -145,8 +145,7 @@ impl<'a> Visit<'a> for Frame<'a> {
                 }
                 Expression::FunctionExpression(f) if !f.r#async && !f.generator => {
                     if let Some(body) = &f.body {
-                        self.callbacks
-                            .push(Action::block(f.params.span, body).frame);
+                        self.callbacks.push(Action::block(&f.params, body).frame);
                     }
                 }
                 Expression::Identifier(id) => {
@@ -236,17 +235,29 @@ impl Frame<'_> {
 
 struct Action<'a> {
     params: Span,
+    arguments: BTreeSet<&'a str>,
     body: Span,
     expression: bool,
     frame: Frame<'a>,
 }
 
 impl<'a> Action<'a> {
-    fn block(params: Span, body: &FunctionBody<'a>) -> Self {
+    fn arguments(params: &FormalParameters<'a>) -> BTreeSet<&'a str> {
+        params
+            .items
+            .iter()
+            .filter_map(|param| match &param.pattern {
+                BindingPattern::BindingIdentifier(id) => Some(id.name.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+    fn block(params: &FormalParameters<'a>, body: &FunctionBody<'a>) -> Self {
         let mut frame = Frame::default();
         walk::walk_function_body(&mut frame, body);
         Self {
-            params,
+            params: params.span,
+            arguments: Self::arguments(params),
             body: body.span,
             expression: false,
             frame,
@@ -254,13 +265,14 @@ impl<'a> Action<'a> {
     }
     fn arrow(f: &ArrowFunctionExpression<'a>) -> Self {
         if let ArrowFunctionBody::FunctionBody(body) = &f.body {
-            return Self::block(f.params.span, body);
+            return Self::block(&f.params, body);
         }
         let expr = f.body.as_expression().expect("concise arrow expression");
         let mut frame = Frame::default();
         frame.visit_expression(expr);
         Self {
             params: f.params.span,
+            arguments: Self::arguments(&f.params),
             body: expr.span(),
             expression: true,
             frame,
@@ -327,7 +339,7 @@ pub(super) fn checked_actions(
             Statement::ExpressionStatement(stmt) => outer.visit_expression_statement(stmt),
             Statement::FunctionDeclaration(f) if !f.r#async && !f.generator => {
                 if let (Some(name), Some(body)) = (&f.id, &f.body) {
-                    frames.insert(name.name.as_str(), Action::block(f.params.span, body));
+                    frames.insert(name.name.as_str(), Action::block(&f.params, body));
                 }
             }
             Statement::VariableDeclaration(decl) => {
@@ -344,7 +356,7 @@ pub(super) fn checked_actions(
                             if f.id.is_none() && !f.r#async && !f.generator =>
                         {
                             let Some(body) = &f.body else { continue };
-                            Action::block(f.params.span, body)
+                            Action::block(&f.params, body)
                         }
                         _ => continue,
                     };
@@ -359,6 +371,19 @@ pub(super) fn checked_actions(
     for (&key, action) in &frames {
         for call in &action.frame.calls {
             let mut candidates = targets(call.name, &action.frame, &outer);
+            // A synchronous helper can receive a callback from any caller.
+            // Resolve the actual function at invocation, including local aliases.
+            // Ordinary callbacks return without yielding to the native owner.
+            if call.callee.is_some()
+                && call.receiver.is_none()
+                && !action.arguments.is_disjoint(&candidates)
+            {
+                let sites = checkpoints.entry(key).or_default();
+                if sites.is_empty() {
+                    pending.push(key);
+                }
+                sites.insert(call.span.start);
+            }
             if call.receiver.is_some() {
                 let receivers = std::mem::take(&mut candidates);
                 for receiver in receivers {
@@ -549,6 +574,23 @@ fn checkpoints_only_for_model_writes_in_the_current_frame() {
     assert!(js.contains("__rvmodelResult(++draft.value)"));
     assert!(js.contains("yield* __rvresolve(step)"));
     assert!(js.contains("later(() => draft.value++)"));
+}
+
+#[test]
+fn passed_callbacks_use_runtime_function_identity() {
+    let js = actions(
+        r#"
+        function invoke(callback) { const call = callback; return call() }
+        const forward = fn => invoke(fn)
+        const fire = () => notify("tick")
+        function run() { forward(fire); forward(() => 42) }
+        "#,
+        "notify",
+        &BTreeMap::new(),
+    );
+    assert!(js.contains("yield* __rvresolve(call)"), "{js}");
+    assert!(js.contains("yield* __rvresolve(invoke)"));
+    assert_eq!(js.matches("yield* __rvresolve(forward)").count(), 2);
 }
 
 #[test]

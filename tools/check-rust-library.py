@@ -380,6 +380,17 @@ scenario="test.json"
               'for (const name of ["tick"].map(x => x)) notify(name); return total.value'))
         for engine in ("quickjs", "v8"):
             assert len(run(app, "test", "--engine", engine)["steps"]) == 5
+        write(pulse, original.replace("const tick = () => fire()", """
+function invoke(callback) { const f = callback; return f() }
+const forward = fn => invoke(fn)
+const tick = () => {
+    let n = 0
+    if (forward(() => ++n) !== 1 || n !== 1) throw Error("callback replayed")
+    return forward(fire)
+}"""))
+        for engine in ("quickjs", "v8"):
+            assert len(run(app, "test", "--engine", engine)["steps"]) == 5
+            print("Higher-order callback", engine, flush=True)
         write(pulse, original.replace("i<3", "i<1025"))
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)
