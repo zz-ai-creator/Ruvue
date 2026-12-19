@@ -52,7 +52,10 @@ fn failing_child(props: &[Scalar]) -> Result<Box<dyn Component>> {
         || BUILD.take().unwrap()(),
         r#"
         function __rvMount(){return "[[],[],[]]"}
-        function __rvDispatch(){throw Error("failed after native edit")}
+        function __rvDispatch(){
+            if (globalThis.stall) stall()
+            throw Error("failed after native edit")
+        }
         function __rvUnmount(){return "[]"}
         function __rvReleaseInstance(){}
     "#,
@@ -124,6 +127,10 @@ fn plan() -> &'static Plan {
 /// An intermediate native projection was evaluated, but the UI must receive
 /// no part of the failed batch. Only a new worker may accept further input.
 pub fn rollback(factory: Factory) {
+    rollback_after(factory, "failed after native edit")
+}
+
+pub fn rollback_after(factory: Factory, expected: &str) {
     fn fresh(factory: Factory) -> Worker {
         let mut worker = Worker::mount(
             move |inputs| {
@@ -161,7 +168,7 @@ pub fn rollback(factory: Factory) {
     let Err(Error::Script(reason)) = worker.checkpoint(WAIT) else {
         panic!("expected script failure")
     };
-    assert!(reason.contains("failed after native edit"), "{reason}");
+    assert!(reason.contains(expected), "{reason}");
     assert!(old.is_closed());
     assert_eq!(worker.submit(), Err(Error::Closed));
     let mut replacement = fresh(factory);

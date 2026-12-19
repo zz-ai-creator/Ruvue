@@ -71,6 +71,17 @@ fn mixed_failure_recovery() {
     shared::mixed_cancel::rollback(|| Ok(Box::new(QuickJs::new()?)));
 }
 #[test]
+fn mixed_deadline_recovery() {
+    shared::mixed_cancel::rollback_after(
+        || {
+            let mut engine = QuickJs::new()?;
+            engine.eval("function stall(){const end=Date.now()+1500;while(Date.now()<end){}}")?;
+            Ok(Box::new(engine))
+        },
+        "interrupted",
+    );
+}
+#[test]
 fn mixed_session_release() {
     shared::mixed_cancel::release(|| Ok(Box::new(QuickJs::new()?)));
 }
