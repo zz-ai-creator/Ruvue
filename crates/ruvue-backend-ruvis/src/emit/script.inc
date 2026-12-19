@@ -162,7 +162,19 @@ impl Bridge {
         Ok(())
     }
     fn keyboard(&mut self, live: &Live, scene: &mut Scene) -> ScriptResult<()> {
-        for (event, key, version) in live.keys.borrow_mut().drain(..) {
+        for routed in live.keys.borrow_mut().drain(..) {
+            let (event, key, version) = match routed {
+                RoutedCall::Key(event, key, version) => (event, key, version),
+                RoutedCall::Drag(event, key, delta) => {
+                    let mut args = vec![Value::String(event.into()), Value::String(key)];
+                    if let Some(offset) = delta {
+                        let units = f64::from(scene.logical_size()[0]) / f64::from(scene.physical_size()[0]);
+                        args.extend(offset.map(|v| Value::Number(f64::from(v) * units)));
+                    }
+                    self.session.worker.push("__rvDrag", args, Policy::Ordered)?;
+                    continue;
+                }
+            };
             let args = if let Some(generation) = version {
                 vec![Value::String(key), Value::String(generation)]
             } else if !key.is_empty() && event.starts_with("__rvRowExpr") {

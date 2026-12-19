@@ -69,6 +69,33 @@ impl Drop for Project {
     }
 }
 #[test]
+fn captured_drag_has_typed_offsets_and_requires_a_move_handler() {
+    let p = Project::new("native-drag");
+    let src = r#"<template><window><button @click="done" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { offset: f64 }
+impl State {
+    fn move_by(&mut self, x: f64, _y: f64) { self.offset = x; }
+    fn done(&mut self) {}
+}
+</script>"#;
+    let compile = |s: &str| {
+        p.write("App.rv", s);
+        ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+    };
+    let program = compile(src).unwrap();
+    let ir = program
+        .development_ir("native", "software", "inspect")
+        .unwrap();
+    let handlers = ir["nodes"][1]["bindings"]["drag"].as_array().unwrap();
+    assert_eq!(handlers.len(), 3);
+    assert!(handlers.iter().all(serde_json::Value::is_string));
+    assert!(compile(&src.replace("x: f64", "x: String")).is_err());
+    assert!(compile(&src.replace(r#"@drag="move_by""#, "")).is_err());
+}
+
+#[test]
 fn version_and_catalog_validation() {
     for version in [0, 2, u32::MAX] {
         let mut c = catalog();

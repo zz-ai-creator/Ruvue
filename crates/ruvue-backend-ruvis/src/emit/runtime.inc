@@ -195,7 +195,10 @@ struct KeyBinding {
     handler: &'static str,
     generation: Option<&'static str>,
 }
-type KeyCall = (&'static str, String, Option<String>);
+enum RoutedCall {
+    Key(&'static str, String, Option<String>),
+    Drag(&'static str, String, Option<[i32; 2]>),
+}
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
     popup_height: Option<f32>,
@@ -387,6 +390,7 @@ struct Template {
     focus: Option<&'static str>,
     blur: Option<&'static str>,
     pointer_enter: Option<&'static str>,
+    drag: [Option<&'static str>; 3],
     pointer_leave: Option<&'static str>,
     hint: bool,
     slot_label: Option<(bool,&'static str)>,
@@ -555,7 +559,7 @@ struct Live {
     focus_listeners: HashMap<Handle, Key>,
     listeners: HashMap<Handle, Key>,
     navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
-    keys: std::rc::Rc<std::cell::RefCell<Vec<KeyCall>>>,
+    keys: std::rc::Rc<std::cell::RefCell<Vec<RoutedCall>>>,
     serial: u64,
     motion: HashMap<(Handle, usize), ui::ClockId>,
     animations: HashMap<(Handle,u8), PaintClock>,
@@ -1815,6 +1819,25 @@ impl Live {
                     self.motion.insert((h,4),id);
                 }
             }
+            if t.drag[0].is_some() {
+                let handlers = t.drag;
+                let row = d.key.1.clone();
+                let queue = self.keys.clone();
+                let disabled = d.disabled;
+                scene.on_gesture(h, move |target, event| {
+                    if disabled || target != h { return false; }
+                    let (index, delta) = match event {
+                        ui::Gesture::Drag(dx, dy) => (0, Some([*dx, *dy])),
+                        ui::Gesture::Drop(..) => (1, None),
+                        ui::Gesture::Cancel => (2, None),
+                        _ => return false,
+                    };
+                    if let Some(action) = handlers[index] {
+                        queue.borrow_mut().push(RoutedCall::Drag(action, row.clone(), delta));
+                    }
+                    true
+                }).map_err(|e| format!("Drag listener: {e:?}"))?;
+            }
             let implicit_submit = t.editor.is_some() && !t.multiline && self.form_owner_for_parent(d.parent.as_ref()).is_some();
             if implicit_submit || !t.keys.is_empty()
                 || matches!(
@@ -1838,7 +1861,7 @@ impl Live {
                         }
                         for (i, b) in handlers.iter().enumerate() {
                             if b.pressed == event.pressed && b.key == event.key {
-                                queue.borrow_mut().push((
+                                queue.borrow_mut().push(RoutedCall::Key(
                                     b.handler,
                                     row.clone(),
                                     versions[i].clone(),

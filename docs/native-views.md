@@ -181,6 +181,22 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 Desktop windows wake automatically. In offline tests, use `{"awaitTasks":true}` to deliver results with a five-second wait limit. This leaves virtual time unchanged. Use `{"advanceMs":100}` to advance only the clock. Advancing to the deadline first times out an undelivered job even if it has finished computing. See the [scenario](../examples/rust-jobs/test.json).
 
+## Captured dragging
+
+Keep a click action for ordinary clicks and keyboard activation on a native Rust button.
+
+```html
+<button @click="start" @drag="scrub" @dragend="commit" @dragcancel="revert">Scrub</button>
+```
+
+The handler `fn scrub(&mut self, dx: f64, dy: f64)` receives logical pixel offsets
+from the original press. Ruvis starts the drag at four physical pixels on either
+axis. Capture continues outside the button and release suppresses click.
+Optional zero-argument handlers `@dragend` and `@dragcancel` handle release and
+cancellation. [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv) saves
+the starting value on the first move and restores it when Tab cancels the drag.
+Development protocol 26 requires a one-time rebuild of older hosts.
+
 ## Verify
 
 - `python tools/check-rust-updates.py <CLI> --stress` compares the two paths with 1,000 rows. Run separately with `--lifetime` to sample memory over repeated cancellation and unmount cycles using Python's `psutil`. On Windows, run `powershell -NoProfile -File tools/check-rust-watch.ps1 <CLI> -Jobs` to verify desktop wakeups and timer continuity across reloads.

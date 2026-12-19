@@ -1174,6 +1174,15 @@ impl Pass<'_> {
                         {
                             continue;
                         }
+                        if a.name == "drag" && n.tag == "button" {
+                            a.value = m.handler(
+                                self.setup,
+                                &a.value,
+                                &[ruvue_view::Type::F64; 2],
+                                a.byte,
+                            )?;
+                            continue;
+                        }
                         if a.name == "input" {
                             a.value = m.handler(
                                 self.setup,

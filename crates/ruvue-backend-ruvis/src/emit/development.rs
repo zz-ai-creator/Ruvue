@@ -2,8 +2,8 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-// v25 adds the eager projection mask and deferred scalar reads.
-const VERSION: u32 = 25;
+// v26 adds captured drag callbacks on native buttons.
+const VERSION: u32 = 26;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;

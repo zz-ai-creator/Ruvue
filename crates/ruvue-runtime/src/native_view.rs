@@ -1239,6 +1239,20 @@ impl Behavior for NativeView {
         Ok(())
     }
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        if name == "__rvDrag" {
+            return match args {
+                [
+                    Value::String(event),
+                    Value::String(key),
+                    Value::Number(dx),
+                    Value::Number(dy),
+                ] if dx.is_finite() && dy.is_finite() => {
+                    self.invoke(event, key, &[Scalar::F64(*dx), Scalar::F64(*dy)])
+                }
+                [Value::String(event), Value::String(key)] => self.invoke(event, key, &[]),
+                _ => Err(error("Invalid drag payload")),
+            };
+        }
         if name == "__rvNativeDeliver" {
             self.scripts.as_ref().ok_or(Error::Closed)?.deliver(args)?;
             return self.refresh_scripts();

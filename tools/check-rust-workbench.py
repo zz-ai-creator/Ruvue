@@ -30,6 +30,9 @@ def profile(cli, desk, engine, executable, folder, timeline):
         actions = [{"click": label} for label in ("Last", "First") * 50]
         actions += [{"click": "Gain up"}, {"click": "Undo"}, {"click": "Redo"},
                     {"assertVisible": "Clip 0 / gain 1"}]
+        actions += [{"pointerDown": [70, 130]}]
+        actions += [{"pointerMove": [x, 130]} for x in range(75, 575, 5)]
+        actions += [{"pointerUp": [570, 130]}, {"assertVisible": "Clip 99999 / gain 0"}]
     wire = json.loads(subprocess.check_output(
         [cli, "emit", "--engine", engine, "--json"], cwd=desk))["view"]
     wire["mode"] = "inspect"
@@ -48,14 +51,14 @@ def profile(cli, desk, engine, executable, folder, timeline):
 
 
 def validate_timeline(rows):
-    assert len(rows) == 104
+    assert len(rows) == 207
     for index, row in enumerate(rows):
         worker = row["trace"]["worker"]
         stats = worker["native"]
         for field in ("vmCalls", "vmPackets", "vmArgumentBytes", "vmResponseBytes",
                       "listSnapshots", "listDeltas", "rows", "encodedBytes"):
             assert stats[field] == 0, (index, stats)
-        if index < 100:
+        if index < 100 or 105 <= index < 205:
             assert worker["patchEntries"] == 1 and 0 < worker["patchBytes"] <= 128, worker
 
 
@@ -101,7 +104,7 @@ function toggle() { shown.value = !shown.value; }
                 frames = []
                 for i, step in enumerate(original):
                     steps.append(step)
-                    capture = (0, 7, 15, 25, 28, 32) if timeline else (0, 28, len(original)-1)
+                    capture = (0, 7, 15, 25, 28, 32, 37, 45, 48) if timeline else (0, 28, len(original)-1)
                     if step.get("assertFocused") == "Done" or i in capture:
                         frames.append(f"{i}.png")
                         steps.append({"screenshot": str(folder / frames[-1])})

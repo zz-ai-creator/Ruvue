@@ -63,6 +63,7 @@ struct Link {
     focus: Option<String>,
     blur: Option<String>,
     pointer_enter: Option<String>,
+    drag: [Option<String>; 3],
     pointer_leave: Option<String>,
     hint: bool,
     slot_label: Option<(bool, String)>,
@@ -1282,6 +1283,21 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate pointer listener".into()));
                     }
                 }
+                Role::Event
+                    if self.native
+                        && button
+                        && name(&a.value)
+                        && matches!(a.name.as_str(), "drag" | "dragend" | "dragcancel") =>
+                {
+                    let index = match a.name.as_str() {
+                        "drag" => 0,
+                        "dragend" => 1,
+                        _ => 2,
+                    };
+                    if link.drag[index].replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate drag listener".into()));
+                    }
+                }
                 Role::Event if a.name == "focus" && name(&a.value) => {
                     if link.focus.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate focus listener".into()));
@@ -1336,6 +1352,12 @@ impl Pass<'_> {
         }
         if label_element {
             link.label_for.get_or_insert_with(|| (false, String::new()));
+        }
+        if link.drag[0].is_none() && link.drag[1..].iter().any(Option::is_some) {
+            return Err(error(
+                n.byte,
+                "Use @dragend and @dragcancel with @drag".into(),
+            ));
         }
         if label_element && (link.click.is_some() || link.role.is_some()) {
             return Err(error(
@@ -2250,7 +2272,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            "drag:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            link.drag,
             link.pointer_enter,link.pointer_leave,link.hint,link.slot_label,link.slot_description,link.edge_versions,link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
         )
         .unwrap();

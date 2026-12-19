@@ -52,6 +52,7 @@ Toggle timeline removes and recreates the component.
 
 Pass `--timeline` to the comparison tool with a fresh output directory. It runs
 the same five consumers and records 100 alternating seeks followed by an edit,
-undo, redo and a display assertion. The trace checks a single small patch per
-seek and no list or VM traffic. This covers button navigation only. Pointer
-scrubbing and a native drawing viewport still need separate validation.
+undo, redo and a display assertion, then 100 pointer moves during a captured
+drag. The trace checks a single small patch per seek or move and no list or VM
+traffic. Drag Scrub to seek, press Tab during a drag to revert, or activate
+Scrub to return to the beginning. A native drawing viewport remains to be tested.

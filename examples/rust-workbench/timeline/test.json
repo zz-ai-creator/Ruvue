@@ -9,5 +9,13 @@
   {"click":"Preview peak"}, {"advanceMs":49}, {"assertVisible":"Preview -1"},
   {"advanceMs":1}, {"assertVisible":"Preview 2033"}, {"click":"Preview peak"},
   {"click":"Toggle timeline"}, {"assertHidden":"Gain up"}, {"click":"Toggle timeline"},
-  {"advanceMs":50}, {"assertVisible":"Preview -1"}, {"assertVisible":"Clip 0 / gain 0"}
+  {"advanceMs":50}, {"assertVisible":"Preview -1"}, {"assertVisible":"Clip 0 / gain 0"},
+  {"pointerDown":[70,130]}, {"pointerMove":[80,130]}, {"assertVisible":"Clip 2000 / gain 0"},
+  {"pointerMove":[170,170]}, {"assertVisible":"Clip 20000 / gain 0"},
+  {"pointerUp":[170,170]}, {"assertVisible":"Clip 20000 / gain 0"},
+  {"drag":[[170,130],[140,130],[130,130]]}, {"assertVisible":"Clip 12000 / gain 0"},
+  {"pointerDown":[70,130]}, {"pointerMove":[80,130]}, {"key":"Tab"},
+  {"assertVisible":"Clip 12000 / gain 0"}, {"pointerUp":[80,130]},
+  {"drag":[[70,130],[710,130]]}, {"assertVisible":"Clip 99999 / gain 0"},
+  {"clickAt":[70,130]}, {"assertVisible":"Clip 0 / gain 0"}
 ]
