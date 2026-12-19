@@ -4,7 +4,19 @@
     /* @setup */
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});
-    const __rvsnapshot = () => JSON.stringify(__rvfields.map(field => field.value));
+    const __rvlast = [];
+    const __rvsnapshot = () => {
+        const changes = [];
+        for (const [index, field] of __rvfields.entries()) {
+            const value = field.value;
+            if (index >= __rvlast.length || !Object.is(value, __rvlast[index])) {
+                changes.push([index, value]);
+            }
+        }
+        const packet = JSON.stringify(changes);
+        for (const [index, value] of changes) __rvlast[index] = value;
+        return packet;
+    };
     globalThis.__rvDispatch = (target, ...args) => {
         if (typeof target === "number") {
             __rvfields[target].value = args[0];

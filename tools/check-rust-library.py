@@ -107,7 +107,9 @@ scenario="test.json"
                 assert not result.returncode, result.stderr[-900:]
                 _, rows, done = map(json.loads, result.stdout.splitlines())
                 calls = [row["trace"]["worker"]["native"]["vmCalls"] for row in rows]
-                print(parent, engine, calls, flush=True)
+                sizes = [row["trace"]["worker"]["native"]["vmResponseBytes"] for row in rows]
+                print(parent, engine, calls, max(sizes), flush=True)
+                assert max(sizes) < 128, "Unchanged state crossed the VM boundary"
                 assert done["done"] and calls == [int(engine != "native" and i in (7, 13))
                                                   for i in range(15)]
         raise SystemExit(0)

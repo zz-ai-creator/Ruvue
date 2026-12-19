@@ -2,12 +2,14 @@
   <window width="340px" height="260px">
     <div>
       <ClearField label="Name" @cleared="remember"/>
-      <text>Previous {{ previous }}</text>
+      <text>{{ caption }}</text>
     </div>
   </window>
 </template>
 <script setup lang="ts">
 import ClearField from "./ClearField.rv"
 const previous = ref("")
+const caption = computed<string>(() => "Previous " + previous.value)
+const unchanged = ref<string>("x".repeat(4096))
 function remember(value: string) { previous.value = value }
 </script>

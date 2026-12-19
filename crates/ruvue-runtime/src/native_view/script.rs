@@ -24,40 +24,52 @@ impl ScriptRoot {
             bytes: 0,
         };
         let initial = root.engine.eval(script)?;
-        root.accept(initial)?;
+        root.accept(initial, true)?;
         Ok(Box::new(root))
     }
-    fn accept(&mut self, value: Value) -> Result<()> {
+    fn accept(&mut self, value: Value, initial: bool) -> Result<()> {
         let Value::String(packet) = value else {
             return Err(error("Missing script state packet"));
         };
-        let values: Vec<serde_json::Value> =
+        let values: Vec<(usize, serde_json::Value)> =
             serde_json::from_str(&packet).map_err(|_| error("Invalid script state packet"))?;
-        if values.len() != self.types.len() {
+        if (initial && values.len() != self.types.len())
+            || values.windows(2).any(|w| w[0].0 >= w[1].0)
+        {
             return Err(error("Script state arity mismatch"));
         }
         let next = values
-            .iter()
-            .zip(self.types)
-            .map(|(v, ty)| {
-                match ty {
+            .into_iter()
+            .map(|(index, v)| {
+                let ty = self
+                    .types
+                    .get(index)
+                    .ok_or_else(|| error("Invalid script field index"))?;
+                let value = match ty {
                     Type::Bool => v.as_bool().map(Scalar::Bool),
                     Type::String => v.as_str().map(|s| Scalar::String(s.into())),
                     Type::Int => v.as_i64().and_then(|i| i.try_into().ok()).map(Scalar::Int),
                     Type::F64 => v.as_f64().map(Scalar::F64),
                     _ => None,
                 }
-                .ok_or_else(|| error("Script state type mismatch"))
+                .ok_or_else(|| error("Script state type mismatch"))?;
+                Ok((index, value))
             })
-            .collect::<Result<_>>()?;
-        self.values = next;
+            .collect::<Result<Vec<_>>>()?;
+        for (index, value) in next {
+            if initial {
+                self.values.push(value);
+            } else {
+                self.values[index] = value;
+            }
+        }
         self.calls += 1;
         self.bytes += packet.len();
         Ok(())
     }
     fn dispatch(&mut self, args: &[Value]) -> Result<()> {
         let result = self.engine.call("__rvDispatch", args)?;
-        self.accept(result)
+        self.accept(result, false)
     }
 }
 impl Component for ScriptRoot {
