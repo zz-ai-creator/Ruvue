@@ -121,8 +121,7 @@ pub(super) fn capabilities() -> Value {
             "linking": false,
         },
     });
-    rust_view["release"] =
-        json!({"native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size"});
+    rust_view["release"] = json!({"viewFormat":"rvui-binary-v1","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size"});
     let mut capabilities = json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}});
     capabilities["cssLite"]["documentCascade"] = json!({
         "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
@@ -441,7 +440,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             probe,
             &o.renderer,
             engine,
-            o.release,
+            o.release || (o.dynamic_view && !o.watch),
             compiled,
         );
         if o.release && !offline && !o.console {
@@ -564,6 +563,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 )?;
                 result["source"] = json!(path);
                 result["view"] = json!(path.with_extension("rvui"));
+                result["viewFormat"] = json!("rvui-binary-v1");
             }
         }
         "emit" => {
@@ -598,12 +598,14 @@ pub fn execute(o: &Options) -> Result<Value> {
             let mode = if offline { "inspect" } else { "desktop" };
             let mut document = None;
             if rust && !compiled {
-                let data = program.development_ir(
-                    engine,
-                    if offline { "software" } else { &o.renderer },
-                    mode,
-                )?;
-                let bytes = serde_json::to_vec(&data)?;
+                let renderer = if offline { "software" } else { &o.renderer };
+                // Watch uses line-framed JSON. Packaged views never pass through UTF-8.
+                let bytes = if !o.watch && o.dynamic_view {
+                    result["viewFormat"] = json!("rvui-binary-v1");
+                    program.binary_view(engine, renderer, mode)?
+                } else {
+                    serde_json::to_vec(&program.development_ir(engine, renderer, mode)?)?
+                };
                 if bytes.len() > 128 << 20 {
                     return Err("Rust view exceeds 128 MiB".into());
                 }
@@ -674,7 +676,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             .ok_or("Missing build artifact")?;
             if rust && !compiled && cmd == "build" {
                 let view = binary.with_extension("rvui");
-                builder::update(&view, std::str::from_utf8(document.as_ref().unwrap())?)?;
+                builder::update_bytes(&view, document.as_deref().unwrap())?;
                 result["view"] = json!(view);
             }
             result["execution"] = json!(if compiled {

@@ -1,5 +1,5 @@
-fn ink(v: &Wire) -> Option<ui::Ink> {
-    let (kind, n) = v.as_str()?.strip_suffix(')')?.split_once('(')?;
+fn ink(v: Option<&str>) -> Option<ui::Ink> {
+    let (kind, n) = v?.strip_suffix(')')?.split_once('(')?;
     let c = n.parse().unwrap();
     Some(if kind.ends_with("Rgba") {
         ui::Ink::Rgba(c)
@@ -7,97 +7,85 @@ fn ink(v: &Wire) -> Option<ui::Ink> {
         ui::Ink::Rgb(c)
     })
 }
-fn text_ink(v: Data) -> ui::Ink {
-    read_wire::<Option<_>>(&v["text_alpha"])
+fn text_ink(v: &ViewPaint) -> ui::Ink {
+    v.text_alpha
         .map(ui::Ink::Rgba)
-        .unwrap_or_else(|| ui::Ink::Rgb(read_wire::<Option<_>>(&v["color"]).unwrap_or(0x000000)))
+        .unwrap_or_else(|| ui::Ink::Rgb(v.color.unwrap_or(0x000000)))
 }
-fn background(v: Data) -> Option<ui::Ink> {
-    read_wire::<Option<_>>(&v["background"])
+fn background(v: &ViewPaint) -> Option<ui::Ink> {
+    v.background
         .map(ui::Ink::Rgb)
-        .or_else(|| read_wire::<Option<_>>(&v["alpha"]).map(ui::Ink::Rgba))
+        .or_else(|| v.alpha.map(ui::Ink::Rgba))
 }
-fn text_style(v: Data) -> ui::TextStyle {
-    let align = match v["align"].as_str() {
+fn text_style(v: &ViewPaint) -> ui::TextStyle {
+    let align = match v.align.as_deref() {
         Some("Center") => ui::TextAlign::Center,
         Some("Right") => ui::TextAlign::Right,
-        None if v["layout"]["direction"] == "Rtl" => ui::TextAlign::Right,
+        None if matches!(v.layout.get("direction"),Some(rvui::LayoutValue::Literal(value)) if value=="Rtl") => ui::TextAlign::Right,
         _ => ui::TextAlign::Left,
     };
     ui::TextStyle {
-        families: read_wire(&v["families"]),
-        line_height: read_wire(&v["line"]),
+        families: v.families.clone(),
+        line_height: v.line,
         align,
-        wrap: read_wire(&v["wrap"]),
-        ellipsis: read_wire(&v["ellipsis"]),
+        wrap: v.wrap,
+        ellipsis: v.ellipsis,
     }
 }
-fn image_style(v: Data) -> (ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>) {
-    let fit = match v["object_fit"].as_str() {
+fn image_style(v: &ViewPaint) -> (ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>) {
+    let fit = match v.object_fit.as_deref() {
         Some("Cover") => ui::ImageFit::Cover,
         Some("Contain") => ui::ImageFit::Contain,
         Some("Natural") => ui::ImageFit::Natural,
         Some("ScaleDown") => ui::ImageFit::ScaleDown,
         _ => ui::ImageFit::Stretch,
     };
-    let radius: Option<f32> = read_wire(&v["image_radius"]);
+    let radius: Option<f32> = v.image_radius;
     (
         fit,
-        read_wire::<Option<_>>(&v["object_position"]).unwrap_or([0.5, 0.5]),
-        radius.unwrap_or_else(|| read_wire(&v["radii"][0])),
+        v.object_position.unwrap_or([0.5, 0.5]),
+        radius.unwrap_or_else(|| v.radii[0]),
         radius.is_some(),
         background(v),
     )
 }
-fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effects) {
-    let fx = &v["effects"];
-    let easing: [Option<[f32; 4]>; 7] = read_wire(&fx["easing"]);
-    let g = &fx["gradient"];
-    let m = &fx["transform"];
-    let gradient = (!g.is_null()).then(|| ui::LinearGradient {
-        start: read_wire(&g["start"]),
-        end: read_wire(&g["end"]),
-        from: ink(&g["from"]).unwrap(),
-        to: ink(&g["to"]).unwrap(),
+fn decode_style(v: &ViewPaint, literal: Option<usize>) -> (Style, Visual, Extras, Effects) {
+    let fx=&v.effects;
+    let easing=fx.easing;
+    let gradient=fx.gradient.as_ref().map(|g|ui::LinearGradient{
+        start:g.start,end:g.end,
+        from:ink(Some(&g.from)).unwrap(),
+        to:ink(Some(&g.to)).unwrap(),
     });
-    let transform = if m.is_null() {
-        ui::Affine::default()
-    } else {
-        ui::Affine {
-            translate: read_wire(&m["translate"]),
-            degrees: read_wire(&m["degrees"]),
-            scale: read_wire(&m["scale"]),
-        }
-    };
-    let effects = Effects {
-        plan: (!fx["motion"].is_null()).then(||std::sync::Arc::new(read_wire(&fx["motion"]))),
-        animation: read_wire(&fx["animation"]),
-        overlay: read_wire(&fx["overlay"]),
-        mask: read_wire(&fx["mask"]),
+    let transform=fx.transform.as_ref().map_or_else(ui::Affine::default,|m|ui::Affine{
+        translate:m.translate,degrees:m.degrees,scale:m.scale,
+    });
+    let effects=Effects{
+        plan:fx.motion.clone().map(std::sync::Arc::new),
+        animation:fx.animation,
+        overlay:fx.overlay,
+        mask:fx.mask,
         gradient,
-        z: read_wire(&fx["z"]),
-        opacity: read_wire::<Option<_>>(&fx["opacity"]).unwrap_or(1.),
+        z:fx.z,
+        opacity:fx.opacity.unwrap_or(1.),
         transform,
-        ink: text_ink(v),
-        border_ns: read_wire(&fx["border_ns"]),
-        color_ns: read_wire(&fx["color_ns"]),
-        opacity_ns: read_wire(&fx["opacity_ns"]),
-        transform_ns: read_wire(&fx["transform_ns"]),
-        width_ns: read_wire(&fx["width_ns"]),
-        height_ns: read_wire(&fx["height_ns"]),
+        ink:text_ink(v),
+        border_ns:fx.border_ns,color_ns:fx.color_ns,
+        opacity_ns:fx.opacity_ns,transform_ns:fx.transform_ns,
+        width_ns:fx.width_ns,height_ns:fx.height_ns,
         easing: easing.map(|x| {
             x.map_or(ui::Easing::Linear, |[a, b, c, d]| {
                 ui::Easing::CubicBezier(a, b, c, d)
             })
         }),
     };
-    let style = decode_layout(&v["layout"], [0., 0.]);
-    let mut border = ink(&v["border"]);
-    let sides = items(&v["sides"]);
-    let colors = if sides.clone().any(|x| !x.is_null()) {
+    let style = decode_layout(&v.layout, [0., 0.]);
+    let mut border = ink(v.border.as_deref());
+    let sides=v.sides.iter();
+    let colors = if sides.clone().any(|x| x.is_some()) {
         let default = *border.get_or_insert_with(|| text_ink(v));
         Some(std::array::from_fn(|i| {
-            ink(&v["sides"][i]).unwrap_or(default)
+            ink(v.sides[i].as_deref()).unwrap_or(default)
         }))
     } else {
         None
@@ -107,40 +95,40 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
             style,
             Visual::Text(
                 document().strings[i].clone().into(),
-                read_wire::<Option<_>>(&v["size"]).unwrap_or(16.),
-                read_wire::<Option<_>>(&v["weight"]).unwrap_or(400),
+                v.size.unwrap_or(16.),
+                v.weight.unwrap_or(400),
                 text_ink(v),
             ),
-            Extras::Text(text_style(v), read_wire(&v["visible_overflow"]), border, colors),
+            Extras::Text(text_style(v), v.visible_overflow, border, colors),
             effects,
         );
     }
-    let shadows = table(items(&v["shadows"]).map(|x| {
-        let n = |i: usize| x[i].as_str().unwrap().parse::<f32>().unwrap();
+    let shadows = table(v.shadows.iter().map(|x| {
+        let n = |i: usize| x[i].parse::<f32>().unwrap();
         ui::Shadow {
             x: n(0),
             y: n(1),
             blur: n(2),
             spread: n(3),
-            color: ink(&x[4]).unwrap(),
+            color: ink(Some(&x[4])).unwrap(),
         }
     }));
-    let radii: [f32; 4] = read_wire(&v["radii"]);
+    let radii: [f32; 4] = v.radii;
     let radius = if radii.iter().all(|r| *r == radii[0]) {
         radii[0]
     } else {
         0.
     };
-    let visual = if let Some(svg) = v["svg"].as_str() {
+    let visual = if let Some(svg) = v.svg.as_deref() {
         Visual::Picture(ui::Image::svg(svg.as_bytes()).expect("validated vector"))
     } else if let Some(color) = background(v) {
         Visual::Panel(color, radius)
     } else if gradient.is_some()
         || border.is_some()
         || !shadows.is_empty()
-        || !v["inset_outline"].is_null()
-        || !v["outer_outline"].is_null()
-        || items(&v["inset_shadows"]).next().is_some()
+        || v.inset_outline.is_some()
+        || v.outer_outline.is_some()
+        || !v.inset_shadows.is_empty()
     {
         Visual::Panel(ui::Ink::Rgba(0), radius)
     } else {
@@ -160,17 +148,17 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
                 border,
                 shadow,
             },
-            read_wire(&v["scroll"]),
-            read_wire(&v["visible_overflow"]),
+            v.scroll,
+            v.visible_overflow,
             colors,
             layers,
-            v["themed_button"].as_bool().unwrap_or(false),
+            v.themed_button,
         ),
         effects,
     )
 }
 
-fn decode_layout(input: Data, vp: [f32; 2]) -> Style {
+fn decode_layout(input: &rvui::Layout, vp: [f32; 2]) -> Style {
     use ui::taffy::{Clear, Contain, Direction, Float, Overflow, TextAlign};
     let mut s = Style::default();
     macro_rules! choice {($v:expr,$ty:ident,$($name:ident),+)=>{match $v {$(stringify!($name)=>$ty::$name,)+_=>panic!("Invalid layout enum {}",$v)}}}
@@ -181,16 +169,15 @@ fn decode_layout(input: Data, vp: [f32; 2]) -> Style {
         _=>panic!("Invalid length {}",$v)
     }}}
     macro_rules! track {($v:expr)=>{measure!($v,("auto",_)=>auto(),("fr",x)=>fr(x.trim_end_matches(')').parse::<f32>().unwrap()),)}}
-    for (key, value) in input.as_object().unwrap() {
+    for (key,value) in input {
         let computed;
-        let v = if let Some(raw) = value.as_str() {
-            raw
-        } else {
-            let f = &value[0];
-            let n = |k: &str| read_wire::<f32>(&f[k]);
-            let x = n("px") + vp[0] * n("vw") + vp[1] * n("vh");
-            computed = format!("length({})", if value[1] == true { x.max(0.) } else { x });
-            &computed
+        let v:&str=match value {
+            rvui::LayoutValue::Literal(raw)=>raw,
+            rvui::LayoutValue::Formula(f,clamp)=>{
+                let x=f.px+vp[0]*f.vw+vp[1]*f.vh;
+                computed=format!("length({})",if *clamp{x.max(0.)}else{x});
+                &computed
+            }
         };
         let tracks = || {
             let mut depth = 0;

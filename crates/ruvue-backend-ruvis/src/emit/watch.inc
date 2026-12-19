@@ -213,8 +213,8 @@ fn template_mapping(old: &Document, new: &Document) -> BTreeMap<usize, usize> {
     fn groups(doc: &Document) -> BTreeMap<Option<usize>, BTreeMap<String, Vec<usize>>> {
         let mut result: BTreeMap<_, BTreeMap<_, Vec<_>>> = BTreeMap::new();
         let slots: HashMap<_, _> = doc.slots.iter().copied().zip(&doc.plan.slots).collect();
-        for (i, n) in items(&doc.nodes).enumerate() {
-            let mut bindings = n["bindings"].clone();
+        for (i, n) in doc.nodes.iter().enumerate() {
+            let mut bindings = serde_json::to_value(&n.bindings).expect("serializable bindings");
             if let Some(obj) = bindings.as_object_mut() {
                 // Content and inline styling are projected anew. Preserve
                 // editor identity and listener installation requirements.
@@ -240,13 +240,13 @@ fn template_mapping(old: &Document, new: &Document) -> BTreeMap<usize, usize> {
                     }
                 }
                 if obj.get("click").is_some_and(|v| !v.is_null()) {
-                    obj.insert("click".into(), Wire::Bool(true));
+                    obj.insert("click".into(), serde_json::Value::Bool(true));
                 }
             }
             let identity =
-                serde_json::to_string(&(&n["tag"], &n["source_tag"], &n["switch"], bindings))
+                serde_json::to_string(&(&n.tag, &n.source_tag, &n.switch, bindings))
                     .unwrap();
-            let parent: Option<usize> = read_wire(&n["parent"]);
+            let parent: Option<usize> = n.parent;
             result
                 .entry(parent)
                 .or_default()

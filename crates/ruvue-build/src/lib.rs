@@ -325,7 +325,7 @@ fn rust_application(
     embedded: bool,
 ) -> Result<(String, Vec<u8>)> {
     let module = checked_module(program, engine)?;
-    let view = serde_json::to_vec(&program.development_ir(engine, renderer, "desktop")?)?;
+    let view = program.binary_view(engine, renderer, "desktop")?;
     if view.len() > 128 << 20 {
         return Err("Rust view exceeds 128 MiB".into());
     }

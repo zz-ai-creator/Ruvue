@@ -3,7 +3,10 @@ pub(super) fn update(path: &Path, data: &str) -> std::io::Result<()> {
     update_changed(path, data).map(|_| ())
 }
 pub(super) fn update_changed(path: &Path, data: &str) -> std::io::Result<bool> {
-    if fs::read_to_string(path).as_deref().ok() == Some(data) {
+    update_bytes(path, data.as_bytes())
+}
+pub(super) fn update_bytes(path: &Path, data: &[u8]) -> std::io::Result<bool> {
+    if fs::read(path).as_deref().ok() == Some(data) {
         return Ok(false);
     }
     fs::write(path, data)?;

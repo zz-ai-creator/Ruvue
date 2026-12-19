@@ -20,6 +20,19 @@ user.IsWindowVisible.argtypes = [w.HWND]
 user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
 
 
+class ProcessMemory(c.Structure):
+    _fields_ = [("cb", w.DWORD), ("faults", w.DWORD)] + [
+        (name, c.c_size_t) for name in (
+            "peak_working_set", "working_set", "peak_paged", "paged",
+            "peak_nonpaged", "nonpaged", "pagefile", "peak_commit")
+    ]
+
+
+get_memory = c.WinDLL("psapi", use_last_error=True).GetProcessMemoryInfo
+get_memory.argtypes = [w.HANDLE, c.POINTER(ProcessMemory), w.DWORD]
+get_memory.restype = w.BOOL
+
+
 def run(exe, trace):
     env = dict(os.environ, RUVUE_STARTUP_TRACE=str(trace))
     start = time.perf_counter_ns()
@@ -39,8 +52,12 @@ def run(exe, trace):
                 deadline = time.monotonic() + 4
                 while not trace.exists() and time.monotonic() < deadline:
                     time.sleep(.005)
+                memory = ProcessMemory()
+                memory.cb = c.sizeof(memory)
+                if not get_memory(int(p._handle), c.byref(memory), memory.cb):
+                    raise c.WinError(c.get_last_error())
                 user.PostMessageW(h, 16, 0, 0)
-                _, err = p.communicate(timeout=4)
+                _, err = p.communicate(timeout=20)
                 assert p.returncode == 0 and trace.exists(), (exe, err)
                 data = {}
                 for line in (trace.read_text() + err.decode(errors="replace")).splitlines():
@@ -51,12 +68,18 @@ def run(exe, trace):
                 data["visible"] = visible
                 data["launch_to_present"] = data["process_init"] + data["first_present"]
                 if "rvui_read" in data:
+                    data["load_duration"] = data["rvui_decode"] - data["main"]
+                    if "plan_begin" in data:
+                        data["plan_duration"] = data["plan_end"] - data["plan_begin"]
                     data["read_duration"] = data["rvui_read"] - data["main"]
                     data["parse_duration"] = data["rvui_parse"] - data["rvui_read"]
                     data["decode_duration"] = data["rvui_decode"] - data["rvui_parse"]
                 assert data["process_init"] > 0
                 assert data["first_present"] >= data["state_ready"]
-                return {k: round(v / 1e6, 4) for k, v in data.items()}
+                sample = {k: round(v / 1e6, 4) for k, v in data.items()}
+                sample["peak_working_set_bytes"] = memory.peak_working_set
+                sample["peak_commit_bytes"] = memory.peak_commit
+                return sample
             time.sleep(.001)
         raise RuntimeError((exe, p.poll()))
     finally:
@@ -86,9 +109,11 @@ def measure(exes, rounds):
                     row["warmup"] = sample
     for name, row in results.items():
         row["ms"] = {}
+        row["bytes"] = {}
         for key in row["samples"][0]:
             values = sorted(s[key] for s in row["samples"])
-            row["ms"][key] = dict(median=round(statistics.median(values), 4),
+            unit = "bytes" if key.endswith("_bytes") else "ms"
+            row[unit][key] = dict(median=round(statistics.median(values), 4),
                                   p90=values[math.ceil(.9 * rounds) - 1])
         print(name, row["exe"], row["subsystem"], row["ms"]["visible"], row["ms"]["launch_to_present"])
     return results

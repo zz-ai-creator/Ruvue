@@ -200,6 +200,14 @@ impl Program {
         source.push_str(&self.rust);
         std::borrow::Cow::Owned(source)
     }
+    /// Keep the debug IR exporter independent of the packaged wire format.
+    pub fn binary_view(&self, engine: &str, renderer: &str, mode: &str) -> Result<Vec<u8>, String> {
+        let data = self.development_ir(engine, renderer, mode)?;
+        let view: ruvue_view::binary::View<Json> =
+            serde_json::from_value(data).map_err(|e| format!("RVUI lowering: {e}"))?;
+        view.validate_tables()?;
+        ruvue_view::binary::encode(view)
+    }
     pub fn development_ir(&self, engine: &str, renderer: &str, mode: &str) -> Result<Json, String> {
         let ui = &self.ui;
         let root = &ui.nodes[0];
@@ -552,6 +560,10 @@ impl Program {
         if rust && mode == "desktop" {
             load = load
                 .replace("fn main() {", r#"fn main() { startup::mark("main");"#)
+                .replace(
+                    "rvui::decode(&bytes)?",
+                    "rvui::decode_measured(&bytes,|stage|{startup::mark(stage);})?",
+                )
                 .replace("// @startup_read", r#"startup::mark("rvui_read");"#)
                 .replace("// @startup_parse", r#"startup::mark("rvui_parse");"#)
                 .replace("// @startup_decode", r#"startup::mark("rvui_decode");"#);
@@ -722,9 +734,9 @@ fn loader(
     let loader = include_str!("development.inc").replace("\r\n", "\n");
     let loader = if rust {
         loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan, adapter: Option<String>,")
-        .replace("// @behavior_init","adapter:bridge[\"adapter\"].as_str().map(str::to_owned),plan: serde_json::from_value(bridge[\"plan\"].clone()).map_err(|e|e.to_string())?,")
-        .replace("/* @behavior_check */","!data[\"script\"].is_null() || data[\"bridge\"][\"catalog\"]!=CATALOG")
-        .replace("/* @event_name */",r#"{if bridge["plan"]["events"].get(s).is_none(){return Err(format!("Unknown Rust action {s}"))} s.to_string()}"#)
+        .replace("// @behavior_init","adapter:bridge.adapter,plan:bridge.plan.ok_or(\"Missing binding plan\")?,")
+        .replace("/* @behavior_check */","data.script.is_some() || data.bridge.as_ref().and_then(|b|b.catalog.as_deref())!=Some(CATALOG)")
+        .replace("/* @event_name */",r#"{if !bridge.plan.as_ref().is_some_and(|p|p.events.contains_key(s)){return Err(format!("Unknown Rust action {s}"))} s.to_string()}"#)
         .replace("// @check_engine\n","")
         .replace("// @validate_plan",r#"
         let mut doc=doc;
@@ -749,10 +761,13 @@ fn loader(
         loader
             .replace("// @validate_plan", "")
             .replace("// @behavior_field", "script: &'static str,")
-            .replace("// @behavior_init", "script: binding(&data[\"script\"]),")
+            .replace(
+                "// @behavior_init",
+                "script: symbol(data.script.as_deref().ok_or(\"Missing script\")?),",
+            )
             .replace(
                 "/* @behavior_check */",
-                "data[\"script\"].is_string() != cfg!(feature = \"script\")",
+                "data.script.is_some() != cfg!(feature = \"script\")",
             )
             .replace("/* @event_name */", "format!(\"__rvEvent_{s}\")")
             .replace("// @check_engine\n", include_str!("engine_check.inc"))
@@ -769,7 +784,7 @@ fn loader(
         ""
     };
     let reader = if embedded {
-        r#"std::io::Cursor::new(include_bytes!(concat!(env!("OUT_DIR"), "/app.rvui")).as_slice()).take(128 << 20)"#
+        r#"std::io::Cursor::new(include_bytes!(concat!(env!("OUT_DIR"), "/app.rvui")).as_slice()).take((128 << 20)+1)"#
     } else if rust {
         r#"{
         let input: Box<dyn Read>=/* @watch_input */if std::env::var_os("RUVUE_VIEW_STDIN").is_some(){
@@ -778,10 +793,10 @@ fn loader(
             let path=/* @view_path */;
             Box::new(std::fs::File::open(&path).map_err(|e|format!("Cannot load {}: {e}",path.display()))?)
         };
-        input.take(128 << 20)
+        input.take((128 << 20)+1)
     }"#
     } else {
-        "std::io::stdin().lock().take(128 << 20)"
+        "std::io::stdin().lock().take((128 << 20)+1)"
     };
     let path = if prepared {
         r#"std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"),"/target/ruvue/app.rvui"))"#
@@ -798,6 +813,14 @@ fn document() -> &'static Document { DOCUMENT.get().unwrap() }
 fn store_document(doc: Document) -> Result<(), Document> { DOCUMENT.set(doc) }"#
     };
     loader
+        .replace(
+            "/* @read_view */",
+            if rust && !framed_input {
+                "rvui::decode(&bytes)?"
+            } else {
+                r#"serde_json::from_slice(&bytes).map_err(|e|format!("Development IR: {e}"))?"#
+            },
+        )
         .replace("// @document_store", store)
         .replace("/* @document_reader */", reader)
         .replace("/* @watch_input */", watch_input)

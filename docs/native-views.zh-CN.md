@@ -8,6 +8,8 @@
 
 `ruvue build --release` 将 Rust 视图的模板、样式和类型化绑定计划编译到应用中，运行时无需 RVUI。混合组件仍需所选脚本引擎。CLI 返回 `execution = static-rust`。发布时加 `--dynamic-view` 可继续使用外置 RVUI，分发时保留同名配套文件。开发构建和 `run --watch` 继续使用动态文档。
 
+Rust 视图显式指定 `--dynamic-view` 构建或执行普通 `prepare` 时写入 [RVUI 二进制 v1](rvui-binary.md)。旧 JSON 文件需与宿主一起重新构建。调试时查看 `ruvue emit --release --dynamic-view --json` 的 `view` 字段。热更新继续使用 JSON。
+
 使用 `ruvue::prepared!()` 时，先运行 `ruvue prepare`。启用调试断言的构建读取开发文档，标准 `cargo build --release` 仅编译静态源码。新项目可通过 `--features dynamic-view` 读取项目 target 目录中的文档。仅发布时可运行 `ruvue prepare --release`，只生成独立的 `target/ruvue/app.rs`。返回开发模式前重新运行普通 `prepare`。使用 `compile_rust()` 构建脚本时，Release 默认静态，`RUVUE_DYNAMIC_VIEW=1` 可切换到内嵌文档。
 
 Windows CLI 图形发布和新建 Cargo 项目默认使用 GUI 子系统。通过 CLI `--console` 或 Cargo `--features console` 开启控制台。已有 Cargo 工程自行管理入口，可在 `ruvue::prepared!()` 前加入下列属性，并在 Cargo.toml 的 features 中声明 `console = []` 和 `dynamic-view = []`。

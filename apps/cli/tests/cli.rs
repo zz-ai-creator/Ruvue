@@ -143,8 +143,13 @@ fn new_application_uses_default_commands() {
     let source = fs::read_to_string(generated.join("app.rs")).unwrap();
     assert!(source.contains("fn binding_plan()"));
     assert!(!source.contains("decode_document"));
-    cli(&dir, &["prepare"], true);
-    assert!(generated.join("app.rvui").exists());
+    let prepared = cli(&dir, &["prepare"], true);
+    assert_eq!(prepared["viewFormat"], "rvui-binary-v1");
+    assert!(
+        fs::read(generated.join("app.rvui"))
+            .unwrap()
+            .starts_with(b"RVUI")
+    );
     let selector = fs::read_to_string(generated.join("app.rs")).unwrap();
     assert!(selector.contains("dynamic.rs") && selector.contains("static.rs"));
     let supported = cli(&root, &["capabilities"], true);
