@@ -497,6 +497,7 @@ impl Program {
             rust,
             prepared,
             can_watch,
+            rust && matches!(kind, HostKind::Development),
             matches!(kind, HostKind::Cargo),
         ));
         host.push_str(include_str!("development_style.inc"));
@@ -630,7 +631,13 @@ impl Bridge {
     }
 }
 
-fn loader(rust: bool, prepared: bool, can_watch: bool, embedded: bool) -> String {
+fn loader(
+    rust: bool,
+    prepared: bool,
+    can_watch: bool,
+    framed_input: bool,
+    embedded: bool,
+) -> String {
     let loader = include_str!("development.inc").replace("\r\n", "\n");
     let loader = if rust {
         loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan, adapter: Option<String>,")
@@ -669,7 +676,9 @@ fn loader(rust: bool, prepared: bool, can_watch: bool, embedded: bool) -> String
             .replace("/* @event_name */", "format!(\"__rvEvent_{s}\")")
             .replace("// @check_engine\n", include_str!("engine_check.inc"))
     };
-    let watch_input = if can_watch {
+    // Desktop watch and offline measurement share the one-line startup frame.
+    // Leave the following scenario lines unread. Only desktop watch can swap documents.
+    let watch_input = if framed_input {
         r#"if std::env::var_os("RUVUE_VIEW_WATCH").is_some(){
             let mut line=String::new();
             std::io::stdin().read_line(&mut line).map_err(|e|e.to_string())?;

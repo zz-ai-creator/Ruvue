@@ -80,6 +80,9 @@ def main():
                     if record["cached"]:
                         assert record["cache"]["cargoFresh"] and not record["cache"]["changes"], record
                     record["steps"] = len(data.get("steps", []))
+                if name == "external CSS recovery":
+                    assert "skipped declaration" in p.stderr and "invalid-template-property" in p.stderr, p.stderr
+                    assert "counter.css" in p.stderr, p.stderr
                 if not check:
                     record["error"] = data["diagnostics"][0]
             return record
@@ -125,7 +128,13 @@ fn doubled(n: &State) -> i32 { n * 2 }
         run("expression", template, module, "Total", 7, 18)
         run("unknown field", template.replace("doubled", "missing"), module, "", 0, error="missing")
         run("unknown handler", template.replace('"jump"', '"missing"'), module, "", 0, error="missing")
-        entry.write_text(template + module + '<style scoped src="./counter.css"></style>', encoding="utf-8")
+        # Restore a valid scenario after the missing-handler probe. Direct style src
+        # recovers with a diagnostic. The same declaration in an import is strict.
+        run("valid before invalid CSS", template, module, "Total", 7, 18)
+        style.write_text(".row { invalid-template-property: 18px; font-size: 18px; }", encoding="utf-8")
+        invoke("external CSS recovery", [cli, "test", entry, "--scenario", scenario,
+                                         "--engine", "native", "--json"])
+        entry.write_text(template + module + '<style scoped>@import "./counter.css";</style>', encoding="utf-8")
         style.write_text(".row { invalid-template-property: 18px; }", encoding="utf-8")
         bad_css = invoke("invalid CSS", [cli, "test", entry, "--scenario", scenario,
                                         "--engine", "native", "--json"], False)

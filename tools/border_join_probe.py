@@ -49,6 +49,34 @@ def capture(browser, mode, width, scale):
                 positions=POSITIONS, bottomRight=lines, operations=counts)
 
 
+def composition_grid(browser, mode, scale, isolate):
+    """Hold the corner angle and colors fixed while varying the opposite edge and layer."""
+    heights = range(64, 43, -4)
+    name = f"{mode}-grid-{scale}-{'isolated' if isolate else 'normal'}"
+    page = browser.new_page(viewport=dict(width=448, height=512), device_scale_factor=scale)
+    try:
+        cells = [(x, 16 + 84 * row, h) for row, h in enumerate(heights) for x in POSITIONS]
+        css = "will-change:transform" if isolate else ""
+        page.set_content("""<!doctype html><style>
+            div {position:absolute; width:64px; box-sizing:border-box; border:4px solid;
+                 border-color:red green blue magenta;""" + css + "}</style>" + "".join(
+            f'<div style="left:{x}px;top:{y}px;height:{h}px"></div>' for x, y, h in cells))
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        frames = [page.screenshot() for _ in range(5)]
+        hashes = [hashlib.sha256(frame).hexdigest() for frame in frames]
+        for i, frame in enumerate(frames):
+            (OUT / f"{name}-{i}.png").write_bytes(frame)
+        image = Image.open(io.BytesIO(frames[0])).convert("RGB")
+        samples = []
+        for x, y, h in cells:
+            right, bottom = (x + 64) * scale, (y + h) * scale
+            samples.append(dict(x=x, y=y, height=h, bottomRight=[
+                image.getpixel((right - 1 - i, bottom - 1 - i)) for i in range(4 * scale)]))
+        return dict(name=name, hashes=hashes, stable=len(set(hashes)) == 1, cells=samples)
+    finally:
+        page.close()
+
+
 def main():
     OUT.mkdir(parents=True)
     results = {}
@@ -57,12 +85,15 @@ def main():
             browser = pw.chromium.launch(channel="chrome", args=flags)
             gpu = browser.new_browser_cdp_session().send("SystemInfo.getInfo")["gpu"]
             cases = [capture(browser, mode, w, s) for w in (3, 4, 5) for s in (1, 2)]
-            results[mode] = dict(browser=browser.version, gpu=gpu["auxAttributes"], cases=cases)
+            grids = [composition_grid(browser, mode, scale, isolate)
+                     for scale in (1, 2) for isolate in (False, True)]
+            results[mode] = dict(browser=browser.version, gpu=gpu["auxAttributes"],
+                                 cases=cases, grids=grids)
             browser.close()
     report = OUT / "report.json"
     report.write_text(json.dumps(results, indent=2), encoding="utf8")
     print(report)
-    if not all(c["stable"] for group in results.values() for c in group["cases"]):
+    if not all(c["stable"] for group in results.values() for c in group["cases"] + group["grids"]):
         raise SystemExit("Unstable Chrome reference")
 
 

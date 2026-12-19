@@ -58,6 +58,22 @@ function add() {{ {body} }}
 }
 
 #[test]
+fn native_measurement_reads_one_document_without_a_reload_receiver() {
+    let entry = std::env::temp_dir().join(format!("rv-measure-{}.rv", std::process::id()));
+    std::fs::write(&entry, r#"<template><window><text>Ready</text></window></template><script lang="rust">type State=i32;</script>"#).unwrap();
+    let program = compile_development(&entry, false, None).unwrap();
+    std::fs::remove_file(&entry).unwrap();
+    let host = program.development_host("native", "software", "inspect", "");
+    assert!(host.contains("RUVUE_VIEW_WATCH"));
+    assert!(!host.contains("mod watch_wire"));
+    assert!(
+        !program
+            .release_host("native", "software", "inspect", "")
+            .contains("RUVUE_VIEW_WATCH")
+    );
+}
+
+#[test]
 fn revisions_include_session_base_target_and_bytes() {
     let value = header("a", 0, 1, b"view");
     for other in [
