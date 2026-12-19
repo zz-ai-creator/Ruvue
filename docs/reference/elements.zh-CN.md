@@ -4,11 +4,11 @@
 
 由 `ruvue inspect` 生成。内容标志描述语法入口，组合子节点还须遵循各项限制。示例为片段，英文限制原文与 CLI 一致。
 
-窗口与布局 · [window](#window) [div](#div) [section](#section) [article](#article) [header](#header) [footer](#footer) [main](#main) [aside](#aside)
+窗口与布局 · [window](#window) [div](#div) [section](#section) [article](#article) [header](#header) [footer](#footer) [main](#main) [aside](#aside) [figure](#figure) [figcaption](#figcaption) [blockquote](#blockquote) [address](#address) [hgroup](#hgroup) [dl](#dl) [dt](#dt) [dd](#dd) [search](#search) [ul](#ul) [ol](#ol) [li](#li)
 
-文字与导航 · [nav](#nav) [a](#a) [text](#text) [span](#span) [strong](#strong) [b](#b) [p](#p) [br](#br) [hr](#hr) [h1](#h1) [h2](#h2) [h3](#h3) [h4](#h4) [h5](#h5) [h6](#h6)
+文字与导航 · [nav](#nav) [a](#a) [text](#text) [span](#span) [strong](#strong) [b](#b) [em](#em) [i](#i) [u](#u) [ins](#ins) [small](#small) [mark](#mark) [code](#code) [kbd](#kbd) [samp](#samp) [var](#var) [cite](#cite) [abbr](#abbr) [time](#time) [data](#data) [dfn](#dfn) [p](#p) [br](#br) [hr](#hr) [h1](#h1) [h2](#h2) [h3](#h3) [h4](#h4) [h5](#h5) [h6](#h6)
 
-表单与状态 · [form](#form) [label](#label) [input](#input) [textarea](#textarea) [button](#button) [switch](#switch) [select](#select) [option](#option) [progress](#progress)
+表单与状态 · [form](#form) [label](#label) [input](#input) [textarea](#textarea) [button](#button) [switch](#switch) [select](#select) [option](#option) [progress](#progress) [fieldset](#fieldset) [legend](#legend) [output](#output)
 
 浮层与图形 · [dialog](#dialog) [img](#img) [svg](#svg) [canvas](#canvas) [drawing](#drawing) [surface](#surface)
 
@@ -16,27 +16,38 @@
 
 ### window
 
-属性 · `title` `width` `height` `tab-boundary` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `title` `width` `height` `tab-boundary` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `className`
 
 单个根窗口，宽高使用整数像素。
 
 - 默认值 · `{"display": "flex", "flexDirection": "column", "tab-boundary": "exit"}`
 - 内容 · `{"elements": true, "mixed": false, "text": false}`
+- 布局分类 · `window`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Use one application root. Set window dimensions in integer pixels.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### div
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `aria-level` `className`
 
 默认块布局。弹性布局需声明 display:flex，控件旁的独立文字用 text。
 
 - 默认值 · `{"display": "block", "position": "static"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- 标题级别 · `[1, 2, 3, 4, 5, 6]`
 
 Use display: flex for flex layout. Inline content supports text, span and br.
 
 Use separate text nodes when combining text with child elements.
+
+A noninteractive role=heading defaults to level 2. Literal aria-level accepts 1 through 6.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <div><div>First</div><div>Second</div></div>
@@ -44,97 +55,311 @@ Use separate text nodes when combining text with child elements.
 
 ### section
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 提供块布局和类型选择器，无隐式地标角色。
 
 - 默认值 · `{"display": "block", "position": "static"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### article
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 提供块布局和类型选择器，无隐式地标角色。
 
 - 默认值 · `{"display": "block", "position": "static"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### header
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 提供块布局和类型选择器，无隐式地标角色。
 
 - 默认值 · `{"display": "block", "position": "static"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### footer
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 提供块布局和类型选择器，无隐式地标角色。
 
 - 默认值 · `{"display": "block", "position": "static"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### main
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 提供块布局和类型选择器，无隐式地标角色。
 
 - 默认值 · `{"display": "block", "position": "static"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### aside
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 提供块布局和类型选择器，无隐式地标角色。
 
 - 默认值 · `{"display": "block", "position": "static"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
 
-## 文字与导航
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
-### nav
+### figure
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
-默认 Navigation，禁止重复指定角色和直接激活。
+提供块布局和类型选择器，无隐式地标角色。
 
-- 默认值 · `{"display": "block", "position": "static", "role": "navigation"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### figcaption
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+提供块布局和类型选择器，无隐式地标角色。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### blockquote
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `cite` `className`
+
+提供块布局和类型选择器，无隐式地标角色。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### address
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+提供块布局和类型选择器，无隐式地标角色。
+
+- 默认值 · `{"display": "block", "fontStyle": "italic", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Use display: flex for flex layout. Inline content supports text, span and br.
 
 Use separate text nodes when combining text with child elements.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### hgroup
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+提供块布局和类型选择器，无隐式地标角色。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### dl
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+提供块布局和类型选择器，无隐式地标角色。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### dt
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+提供块布局和类型选择器，无隐式地标角色。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### dd
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+提供块布局和类型选择器，无隐式地标角色。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### search
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+提供块布局和类型选择器，无隐式地标角色。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### ul
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+复用列表或列表项角色，暂不生成项目符号和编号。
+
+- 默认值 · `{"display": "block", "position": "static", "role": "list"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+List and listitem accessibility roles. No automatic bullets, counters or numbering.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### ol
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+复用列表或列表项角色，暂不生成项目符号和编号。
+
+- 默认值 · `{"display": "block", "position": "static", "role": "list"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+List and listitem accessibility roles. No automatic bullets, counters or numbering.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### li
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+复用列表或列表项角色，暂不生成项目符号和编号。
+
+- 默认值 · `{"display": "block", "position": "static", "role": "listitem"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+List and listitem accessibility roles. No automatic bullets, counters or numbering.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+## 文字与导航
+
+### nav
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+默认 Navigation，禁止重复指定角色和直接激活。
+
+- 默认值 · `{"display": "block", "position": "static", "role": "navigation"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Use display: flex for flex layout. Inline content supports text, span and br.
+
+Use separate text nodes when combining text with child elements.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### a
 
-属性 · `href` `@click` `aria-label` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `href` `@click` `aria-label` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 href 使用静态值，应用负责导航。
 
 - 默认值 · `{"role": "link"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
 - 必需属性 · `["href"]`
 - 激活 · `["click", "Enter"]`
+- 布局分类 · `a`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Standalone anchor with literal href. Handle navigation explicitly in the application.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <a href="help" @click="openHelp">Help</a>
@@ -142,57 +367,248 @@ Standalone anchor with literal href. Handle navigation explicitly in the applica
 
 ### text
 
-属性 · `text` `:text` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `text` `:text` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 内容或 text 属性提供一个文字值。
 
 - 内容 · `{"elements": false, "mixed": false, "text": true}`
+- 布局分类 · `text`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Provide one text value through content or the text attribute.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### span
 
-属性 · `class`
+属性 · `class` `data-*` `title` `className`
 
 行内文字使用静态类，混排时没有独立布局盒。
 
 - 默认值 · `{"display": "inline"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
 
 Text run in a paragraph. Style with a static class. No independent layout box.
 
 ### strong
 
-属性 · `class`
+属性 · `class` `data-*` `title` `className`
 
 行内文字使用静态类，混排时没有独立布局盒。
 
 - 默认值 · `{"display": "inline", "fontWeight": 700}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
 
 Text run in a paragraph. Style with a static class. No independent layout box.
 
 ### b
 
-属性 · `class`
+属性 · `class` `data-*` `title` `className`
 
 行内文字使用静态类，混排时没有独立布局盒。
 
 - 默认值 · `{"display": "inline", "fontWeight": 700}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### em
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline", "fontStyle": "italic"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### i
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline", "fontStyle": "italic"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### u
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline", "textDecoration": "underline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### ins
+
+属性 · `class` `data-*` `title` `datetime` `cite` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline", "textDecoration": "underline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### small
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline", "fontSize": "83.3333%"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### mark
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Inline text run. No independent highlight background or per-run font family.
+
+### code
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Inline text run. No independent highlight background or per-run font family.
+
+### kbd
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Inline text run. No independent highlight background or per-run font family.
+
+### samp
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Inline text run. No independent highlight background or per-run font family.
+
+### var
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline", "fontStyle": "italic"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### cite
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline", "fontStyle": "italic"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### abbr
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### time
+
+属性 · `class` `data-*` `title` `datetime` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### data
+
+属性 · `class` `data-*` `title` `value` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### dfn
+
+属性 · `class` `data-*` `title` `className`
+
+行内文字使用静态类，混排时没有独立布局盒。
+
+- 默认值 · `{"display": "inline", "fontStyle": "italic"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `span`
 
 Text run in a paragraph. Style with a static class. No independent layout box.
 
 ### p
 
-属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 支持文本、嵌套行内强调与 br。
 
 - 默认值 · `{"display": "block"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `p`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### br
 
@@ -201,98 +617,137 @@ Use text, static span classes and br for inline content.
 空节点，在行内换行。
 
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
+- 布局分类 · `br`
 
 Empty line break within text.
 
 ### hr
 
-属性 · `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 空节点，表示分隔线。
 
 - 默认值 · `{"display": "block", "role": "separator"}`
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
+- 布局分类 · `hr`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Empty separator.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### h1
 
-属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 支持文本、嵌套行内强调与 br。
 
 - 默认值 · `{"display": "block", "level": 1, "role": "heading"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `h1`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- 标题级别 · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### h2
 
-属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 支持文本、嵌套行内强调与 br。
 
 - 默认值 · `{"display": "block", "level": 2, "role": "heading"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `h2`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- 标题级别 · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### h3
 
-属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 支持文本、嵌套行内强调与 br。
 
 - 默认值 · `{"display": "block", "level": 3, "role": "heading"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `h3`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- 标题级别 · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### h4
 
-属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 支持文本、嵌套行内强调与 br。
 
 - 默认值 · `{"display": "block", "level": 4, "role": "heading"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `h4`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- 标题级别 · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### h5
 
-属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 支持文本、嵌套行内强调与 br。
 
 - 默认值 · `{"display": "block", "level": 5, "role": "heading"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `h5`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- 标题级别 · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### h6
 
-属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 支持文本、嵌套行内强调与 br。
 
 - 默认值 · `{"display": "block", "level": 6, "role": "heading"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `h6`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- 标题级别 · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ## 表单与状态
 
 ### form
 
-属性 · `aria-label` `aria-labelledby` `@submit` `@submit.prevent` `@reset` `@reset.prevent` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `aria-label` `aria-labelledby` `@submit` `@submit.prevent` `@reset` `@reset.prevent` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `className`
 
 命名处理器处理本地提交，不支持嵌套或网络提交。
 
 - 默认值 · `{"display": "block", "role": "form"}`
 - 内容 · `{"elements": true, "mixed": false, "text": false}`
+- 布局分类 · `form`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Local actions only. Use a named submit handler. Nested forms and network submission are unavailable.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <form aria-label="Search" @submit.prevent="search"><button>Search</button></form>
@@ -300,16 +755,20 @@ Local actions only. Use a named submit handler. Nested forms and network submiss
 
 ### label
 
-属性 · `for` `aria-label` `accessible-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `for` `aria-label` `accessible-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `htmlFor` `className`
 
 用 for 指向控件 id，检查点击后焦点。
 
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
 - 必需属性 · `["for"]`
+- 布局分类 · `label`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class", "htmlFor": "for"}`
 
 Use for with a target id. Activation is delegated to that control.
 
 Use separate text nodes when combining text with child elements.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <label for="query">Search</label>
@@ -317,18 +776,26 @@ Use separate text nodes when combining text with child elements.
 
 ### input
 
-属性 · `name` `v-model` `aria-label` `accessible-label` `required` `readonly` `disabled` `:disabled` `placeholder` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `@keydown` `@keyup` `type` `checked` `value` `@change` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `name` `v-model` `aria-label` `accessible-label` `required` `readonly` `disabled` `:disabled` `placeholder` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `@keydown` `@keyup` `type` `checked` `value` `@change` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `@input` `:value` `autofocus` `size` `indeterminate` `:indeterminate` `className`
 
 按类型选择模型。使用关联标签或无障碍名称。
 
 - 默认值 · `{"disabled": false, "multiline": false, "readonly": false, "required": false, "type": "text"}`
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
-- 类型 · `["text", "password", "checkbox", "radio"]`
-- 模型 · `{"checkbox": "boolean", "password": "string", "radio": "string", "text": "string"}`
+- 类型 · `["text", "password", "checkbox", "radio", "search", "email", "url", "tel"]`
+- 模型 · `{"checkbox": "boolean", "email": "string", "password": "string", "radio": "string", "search": "string", "tel": "string", "text": "string", "url": "string"}`
+- 布局分类 · `input`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.
 
 Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Use textarea for multiple lines.
+
+Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority.
+
+Search, email, url and tel use the plain text editor. No validation or special keyboard. Indeterminate controls checkbox presentation independently of the boolean model.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <input type="text" v-model="query" aria-label="Search" />
@@ -336,12 +803,14 @@ Use text or password for single-line editors, checkbox for a boolean and radio f
 
 ### textarea
 
-属性 · `name` `v-model` `aria-label` `accessible-label` `required` `readonly` `disabled` `:disabled` `placeholder` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `@keydown` `@keyup` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `name` `v-model` `aria-label` `accessible-label` `required` `readonly` `disabled` `:disabled` `placeholder` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `@keydown` `@keyup` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `@input` `:value` `autofocus` `rows` `cols` `className`
 
 不指定 type，使用纯文本初值或可写字符串，提供无障碍名称。
 
 - 默认值 · `{"disabled": false, "multiline": true, "readonly": false, "required": false, "resize": "both"}`
 - 内容 · `{"elements": false, "mixed": false, "text": true}`
+- 布局分类 · `textarea`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.
 
@@ -349,19 +818,25 @@ CSS resize accepts both, none, horizontal and vertical.
 
 Omit type. Use plain initial text or a string v-model.
 
+Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ```vue
 <textarea v-model="notes" aria-label="Notes" />
 ```
 
 ### button
 
-属性 · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-expanded` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-expanded` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `@drag` `@dragend` `@dragcancel` `autofocus` `className`
 
 用内容或无障碍标签提供名称。禁止嵌套交互控件。提交、重置按钮需在表单内。
 
 - 默认值 · `{"alignItems": "center", "disabled": false, "display": "flex", "flexDirection": "row", "justifyContent": "center", "role": "button", "type": "submit"}`
-- 内容 · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
 - 激活 · `["click", "Enter", "Space"]`
+- 布局分类 · `button`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.
 
@@ -369,32 +844,42 @@ Do not nest interactive controls. Use aria-label or aria-labelledby without a si
 
 Separate text from child elements using `<text>`.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ```vue
 <button @click="save">Save</button>
 ```
 
 ### switch
 
-属性 · `v-model` `aria-label` `accessible-label` `disabled` `:disabled` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `v-model` `aria-label` `accessible-label` `disabled` `:disabled` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 绑定可写布尔模型，由开关处理激活。
 
 - 默认值 · `{"role": "switch"}`
 - 内容 · `{"elements": true, "mixed": false, "text": false}`
 - 必需属性 · `["v-model"]`
+- 布局分类 · `switch`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Use a writable boolean model. The switch owns activation.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### select
 
-属性 · `name` `v-model` `required` `disabled` `:disabled` `aria-label` `aria-labelledby` `@change` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `name` `v-model` `required` `disabled` `:disabled` `aria-label` `aria-labelledby` `@change` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `autofocus` `className`
 
 Rust 需要可写字符串模型。仅静态单选，change 可接收提交值。
 
 - 默认值 · `{"multiple": false, "role": "combobox"}`
 - 内容 · `{"elements": true, "mixed": false, "text": false}`
+- 布局分类 · `select`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Rust requires a writable string v-model and supports @change with the committed value. Provide static option children and a single string selection. Use a label or accessible name.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <select v-model="kind" aria-label="Format"><option value="txt">Plain</option></select>
@@ -408,75 +893,141 @@ Rust requires a writable string v-model and supports @change with the committed 
 
 - 默认值 · `{"disabled": false, "role": "option"}`
 - 内容 · `{"elements": false, "mixed": false, "text": true}`
+- 布局分类 · `option`
 
 Only static text inside select. Set selected only for uncontrolled selection.
 
 ### progress
 
-属性 · `value` `:value` `max` `:max` `aria-label` `aria-labelledby` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `value` `:value` `max` `:max` `aria-label` `aria-labelledby` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `className`
 
 提供名称。省略 value 表示进度未知。
 
 - 默认值 · `{"max": 1, "role": "progressbar"}`
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
+- 布局分类 · `progress`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Omit value for indeterminate progress. Supply an accessible name.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <progress aria-label="Download" value="3" max="10"/>
 ```
 
+### fieldset
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+分组角色，名称需显式关联，无禁用传播。
+
+- 默认值 · `{"display": "block", "position": "static", "role": "group"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Group only. Use aria-label or aria-labelledby. No implicit legend association or disabled propagation.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### legend
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+普通块，不自动关联分组。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block content only. No native legend border, form calculation or live region.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### output
+
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+普通块，不自动计算或播报。
+
+- 默认值 · `{"display": "block", "position": "static"}`
+- 内容 · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- 布局分类 · `div`
+- 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block content only. No native legend border, form calculation or live region.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ## 浮层与图形
 
 ### dialog
 
-属性 · `v-model` `width` `height` `popover` `gap` `autofocus` `placement` `@close` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `v-model` `width` `height` `popover` `gap` `autofocus` `placement` `@close` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `className`
 
 布尔模型。全屏模态宽高均设 100%，锚定弹层可使用自动尺寸。
 
 - 内容 · `{"elements": true, "mixed": false, "text": false}`
 - 必需属性 · `["v-model", "width", "height"]`
+- 布局分类 · `dialog`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### img
 
-属性 · `src` `:src` `alt` `:alt` `width` `height` `@load` `@error` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `src` `:src` `alt` `:alt` `width` `height` `@load` `@error` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 提供替代文本。网络图片须显式启用。
 
 - 默认值 · `{"objectFit": "fill", "objectPosition": "50% 50%"}`
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
 - 必需属性 · `["src"]`
+- 布局分类 · `img`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 The default loader resolves local assets. Enable network-images for HTTP/HTTPS or register an ImageLoader. Custom loaders have priority.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### svg
 
-属性 · `viewBox` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `viewBox` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 仅单条静态 path，使用 d 和 fill=currentColor。
 
 - 内容 · `{"elements": true, "mixed": false, "text": false}`
 - 必需属性 · `["viewBox"]`
+- 布局分类 · `svg`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Provide exactly one static path with d and fill=currentColor.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### canvas
 
-属性 · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 绑定 Rust 图形字段，用 CSS 设置视口，暂不支持图形子标签。
 
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
 - 必需属性 · `[":source"]`
 - 来源 · `CanvasSource`
+- 布局分类 · `canvas`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### drawing
 
-属性 · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 绑定 Rust 图形字段，用 CSS 设置视口，暂不支持图形子标签。
 
@@ -484,17 +1035,25 @@ Bind a Rust graphics field and size the viewport with CSS. Shape child elements 
 - 事件 · `["dblclick"]`
 - 必需属性 · `[":source"]`
 - 来源 · `DrawingSource`
+- 布局分类 · `drawing`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### surface
 
-属性 · `:source` `width` `height` `:width` `:height` `@layout` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+属性 · `:source` `width` `height` `:width` `:height` `@layout` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 外部帧。纹理需兼容的 Windows ANGLE 宿主，离线只验证几何。
 
 - 默认值 · `{"objectFit": "fill", "objectPosition": "50% 50%"}`
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
 - 必需属性 · `[":source"]`
+- 布局分类 · `surface`
+- 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. D3D11 texture import requires a compatible Windows ANGLE host with --renderer gles --texture-d3d11. Offline texture trees report geometry only. No Canvas JS context.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.

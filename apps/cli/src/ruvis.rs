@@ -123,7 +123,27 @@ pub(super) fn capabilities() -> Value {
     });
     let mut capabilities = json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}});
     capabilities["cssLite"]["documentCascade"] = json!({
-        "order":["html", "body", "window"], "remRoot":"html", "independentLayout":false
+        "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
+    });
+    capabilities["cssLite"]["fixedLengths"] = json!(["px", "in", "cm", "mm", "q", "pt", "pc"]);
+    capabilities["cssLite"]["angles"] = json!(["deg", "grad", "rad", "turn"]);
+    capabilities["cssLite"]["staticMath"] = json!(["calc", "min", "max", "clamp"]);
+    capabilities["cssLite"]["layoutShorthands"] = json!([
+        "place-items",
+        "place-content",
+        "place-self",
+        "flex-flow",
+        "gap"
+    ]);
+    capabilities["cssLite"]["gridGapAliases"] =
+        json!(["grid-gap", "grid-row-gap", "grid-column-gap"]);
+    capabilities["cssLite"]["individualTransforms"] =
+        json!({"order":["translate","rotate","scale","transform"],"dimensions":2,"shear":false});
+    capabilities["cssLite"]["interaction"] = json!({
+        "cursor":["auto","default","pointer","text","grab","grabbing","crosshair","move","col-resize","row-resize","ew-resize","ns-resize","not-allowed","no-drop","none"],
+        "userSelect":{"target":"scene-text","values":["auto","text","none"]},
+        "overscrollBehavior":{"scope":"wheel-chain-both-axes","values":["auto","contain","none"]},
+        "appearance":["button","checkbox","radio","progress","select-indicator"]
     });
     capabilities["cssLite"]["fontRelativeLengths"] = json!(["em", "rem"]);
     capabilities["cssLite"]["fontPercentages"] = json!(["font-size", "line-height"]);

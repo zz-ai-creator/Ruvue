@@ -4,11 +4,11 @@
 
 Generated from `ruvue inspect`. Content flags describe the grammar. See each restriction before combining children. The CLI examples are fragments.
 
-Window and layout · [window](#window) [div](#div) [section](#section) [article](#article) [header](#header) [footer](#footer) [main](#main) [aside](#aside)
+Window and layout · [window](#window) [div](#div) [section](#section) [article](#article) [header](#header) [footer](#footer) [main](#main) [aside](#aside) [figure](#figure) [figcaption](#figcaption) [blockquote](#blockquote) [address](#address) [hgroup](#hgroup) [dl](#dl) [dt](#dt) [dd](#dd) [search](#search) [ul](#ul) [ol](#ol) [li](#li)
 
-Text and navigation · [nav](#nav) [a](#a) [text](#text) [span](#span) [strong](#strong) [b](#b) [p](#p) [br](#br) [hr](#hr) [h1](#h1) [h2](#h2) [h3](#h3) [h4](#h4) [h5](#h5) [h6](#h6)
+Text and navigation · [nav](#nav) [a](#a) [text](#text) [span](#span) [strong](#strong) [b](#b) [em](#em) [i](#i) [u](#u) [ins](#ins) [small](#small) [mark](#mark) [code](#code) [kbd](#kbd) [samp](#samp) [var](#var) [cite](#cite) [abbr](#abbr) [time](#time) [data](#data) [dfn](#dfn) [p](#p) [br](#br) [hr](#hr) [h1](#h1) [h2](#h2) [h3](#h3) [h4](#h4) [h5](#h5) [h6](#h6)
 
-Forms and state · [form](#form) [label](#label) [input](#input) [textarea](#textarea) [button](#button) [switch](#switch) [select](#select) [option](#option) [progress](#progress)
+Forms and state · [form](#form) [label](#label) [input](#input) [textarea](#textarea) [button](#button) [switch](#switch) [select](#select) [option](#option) [progress](#progress) [fieldset](#fieldset) [legend](#legend) [output](#output)
 
 Overlays and graphics · [dialog](#dialog) [img](#img) [svg](#svg) [canvas](#canvas) [drawing](#drawing) [surface](#surface)
 
@@ -16,23 +16,34 @@ Overlays and graphics · [dialog](#dialog) [img](#img) [svg](#svg) [canvas](#can
 
 ### window
 
-Attributes · `title` `width` `height` `tab-boundary` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `title` `width` `height` `tab-boundary` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `className`
 
 - defaults · `{"display": "flex", "flexDirection": "column", "tab-boundary": "exit"}`
 - content · `{"elements": true, "mixed": false, "text": false}`
+- layoutTag · `window`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Use one application root. Set window dimensions in integer pixels.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### div
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `aria-level` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- headingLevels · `[1, 2, 3, 4, 5, 6]`
 
 Use display: flex for flex layout. Inline content supports text, span and br.
 
 Use separate text nodes when combining text with child elements.
+
+A noninteractive role=heading defaults to level 2. Literal aria-level accepts 1 through 6.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <div><div>First</div><div>Second</div></div>
@@ -40,81 +51,271 @@ Use separate text nodes when combining text with child elements.
 
 ### section
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### article
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### header
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### footer
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### main
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### aside
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Block layout and type selector only. No implicit landmark role.
 
-## Text and navigation
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
-### nav
+### figure
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
-- defaults · `{"display": "block", "position": "static", "role": "navigation"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### figcaption
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### blockquote
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `cite` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### address
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "fontStyle": "italic", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Use display: flex for flex layout. Inline content supports text, span and br.
 
 Use separate text nodes when combining text with child elements.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### hgroup
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### dl
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### dt
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### dd
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### search
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block layout and type selector only. No implicit landmark role.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### ul
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static", "role": "list"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+List and listitem accessibility roles. No automatic bullets, counters or numbering.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### ol
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static", "role": "list"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+List and listitem accessibility roles. No automatic bullets, counters or numbering.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### li
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static", "role": "listitem"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+List and listitem accessibility roles. No automatic bullets, counters or numbering.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+## Text and navigation
+
+### nav
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static", "role": "navigation"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Use display: flex for flex layout. Inline content supports text, span and br.
+
+Use separate text nodes when combining text with child elements.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### a
 
-Attributes · `href` `@click` `aria-label` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `href` `@click` `aria-label` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 - defaults · `{"role": "link"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
 - requiredAttributes · `["href"]`
 - activation · `["click", "Enter"]`
+- layoutTag · `a`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Standalone anchor with literal href. Handle navigation explicitly in the application.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <a href="help" @click="openHelp">Help</a>
@@ -122,129 +323,329 @@ Standalone anchor with literal href. Handle navigation explicitly in the applica
 
 ### text
 
-Attributes · `text` `:text` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `text` `:text` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - content · `{"elements": false, "mixed": false, "text": true}`
+- layoutTag · `text`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Provide one text value through content or the text attribute.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### span
 
-Attributes · `class`
+Attributes · `class` `data-*` `title` `className`
 
 - defaults · `{"display": "inline"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
 
 Text run in a paragraph. Style with a static class. No independent layout box.
 
 ### strong
 
-Attributes · `class`
+Attributes · `class` `data-*` `title` `className`
 
 - defaults · `{"display": "inline", "fontWeight": 700}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
 
 Text run in a paragraph. Style with a static class. No independent layout box.
 
 ### b
 
-Attributes · `class`
+Attributes · `class` `data-*` `title` `className`
 
 - defaults · `{"display": "inline", "fontWeight": 700}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### em
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline", "fontStyle": "italic"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### i
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline", "fontStyle": "italic"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### u
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline", "textDecoration": "underline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### ins
+
+Attributes · `class` `data-*` `title` `datetime` `cite` `className`
+
+- defaults · `{"display": "inline", "textDecoration": "underline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### small
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline", "fontSize": "83.3333%"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### mark
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Inline text run. No independent highlight background or per-run font family.
+
+### code
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Inline text run. No independent highlight background or per-run font family.
+
+### kbd
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Inline text run. No independent highlight background or per-run font family.
+
+### samp
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Inline text run. No independent highlight background or per-run font family.
+
+### var
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline", "fontStyle": "italic"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### cite
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline", "fontStyle": "italic"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### abbr
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### time
+
+Attributes · `class` `data-*` `title` `datetime` `className`
+
+- defaults · `{"display": "inline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### data
+
+Attributes · `class` `data-*` `title` `value` `className`
+
+- defaults · `{"display": "inline"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
+
+Text run in a paragraph. Style with a static class. No independent layout box.
+
+### dfn
+
+Attributes · `class` `data-*` `title` `className`
+
+- defaults · `{"display": "inline", "fontStyle": "italic"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `span`
 
 Text run in a paragraph. Style with a static class. No independent layout box.
 
 ### p
 
-Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - defaults · `{"display": "block"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `p`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### br
 
 Attributes · —
 
 - content · `{"elements": false, "mixed": false, "text": false}`
+- layoutTag · `br`
 
 Empty line break within text.
 
 ### hr
 
-Attributes · `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - defaults · `{"display": "block", "role": "separator"}`
 - content · `{"elements": false, "mixed": false, "text": false}`
+- layoutTag · `hr`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Empty separator.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### h1
 
-Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 - defaults · `{"display": "block", "level": 1, "role": "heading"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `h1`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- headingLevels · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### h2
 
-Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 - defaults · `{"display": "block", "level": 2, "role": "heading"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `h2`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- headingLevels · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### h3
 
-Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 - defaults · `{"display": "block", "level": 3, "role": "heading"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `h3`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- headingLevels · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### h4
 
-Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 - defaults · `{"display": "block", "level": 4, "role": "heading"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `h4`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- headingLevels · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### h5
 
-Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 - defaults · `{"display": "block", "level": 5, "role": "heading"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `h5`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- headingLevels · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### h6
 
-Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `aria-level` `className`
 
 - defaults · `{"display": "block", "level": 6, "role": "heading"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `h6`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- headingLevels · `[1, 2, 3, 4, 5, 6]`
 
 Use text, static span classes and br for inline content.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ## Forms and state
 
 ### form
 
-Attributes · `aria-label` `aria-labelledby` `@submit` `@submit.prevent` `@reset` `@reset.prevent` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `aria-label` `aria-labelledby` `@submit` `@submit.prevent` `@reset` `@reset.prevent` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `className`
 
 - defaults · `{"display": "block", "role": "form"}`
 - content · `{"elements": true, "mixed": false, "text": false}`
+- layoutTag · `form`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Local actions only. Use a named submit handler. Nested forms and network submission are unavailable.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <form aria-label="Search" @submit.prevent="search"><button>Search</button></form>
@@ -252,14 +653,18 @@ Local actions only. Use a named submit handler. Nested forms and network submiss
 
 ### label
 
-Attributes · `for` `aria-label` `accessible-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `for` `aria-label` `accessible-label` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `htmlFor` `className`
 
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
 - requiredAttributes · `["for"]`
+- layoutTag · `label`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class", "htmlFor": "for"}`
 
 Use for with a target id. Activation is delegated to that control.
 
 Use separate text nodes when combining text with child elements.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <label for="query">Search</label>
@@ -267,16 +672,24 @@ Use separate text nodes when combining text with child elements.
 
 ### input
 
-Attributes · `name` `v-model` `aria-label` `accessible-label` `required` `readonly` `disabled` `:disabled` `placeholder` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `@keydown` `@keyup` `type` `checked` `value` `@change` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `name` `v-model` `aria-label` `accessible-label` `required` `readonly` `disabled` `:disabled` `placeholder` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `@keydown` `@keyup` `type` `checked` `value` `@change` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `@input` `:value` `autofocus` `size` `indeterminate` `:indeterminate` `className`
 
 - defaults · `{"disabled": false, "multiline": false, "readonly": false, "required": false, "type": "text"}`
 - content · `{"elements": false, "mixed": false, "text": false}`
-- types · `["text", "password", "checkbox", "radio"]`
-- models · `{"checkbox": "boolean", "password": "string", "radio": "string", "text": "string"}`
+- types · `["text", "password", "checkbox", "radio", "search", "email", "url", "tel"]`
+- models · `{"checkbox": "boolean", "email": "string", "password": "string", "radio": "string", "search": "string", "tel": "string", "text": "string", "url": "string"}`
+- layoutTag · `input`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.
 
 Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Use textarea for multiple lines.
+
+Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority.
+
+Search, email, url and tel use the plain text editor. No validation or special keyboard. Indeterminate controls checkbox presentation independently of the boolean model.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <input type="text" v-model="query" aria-label="Search" />
@@ -284,10 +697,12 @@ Use text or password for single-line editors, checkbox for a boolean and radio f
 
 ### textarea
 
-Attributes · `name` `v-model` `aria-label` `accessible-label` `required` `readonly` `disabled` `:disabled` `placeholder` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `@keydown` `@keyup` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `name` `v-model` `aria-label` `accessible-label` `required` `readonly` `disabled` `:disabled` `placeholder` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `@keydown` `@keyup` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `@input` `:value` `autofocus` `rows` `cols` `className`
 
 - defaults · `{"disabled": false, "multiline": true, "readonly": false, "required": false, "resize": "both"}`
 - content · `{"elements": false, "mixed": false, "text": true}`
+- layoutTag · `textarea`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.
 
@@ -295,17 +710,23 @@ CSS resize accepts both, none, horizontal and vertical.
 
 Omit type. Use plain initial text or a string v-model.
 
+Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ```vue
 <textarea v-model="notes" aria-label="Notes" />
 ```
 
 ### button
 
-Attributes · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-expanded` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-expanded` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `@drag` `@dragend` `@dragcancel` `autofocus` `className`
 
 - defaults · `{"alignItems": "center", "disabled": false, "display": "flex", "flexDirection": "row", "justifyContent": "center", "role": "button", "type": "submit"}`
-- content · `{"elements": true, "inlineTags": ["span", "strong", "b", "br"], "mixed": true, "text": true}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
 - activation · `["click", "Enter", "Space"]`
+- layoutTag · `button`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.
 
@@ -313,28 +734,38 @@ Do not nest interactive controls. Use aria-label or aria-labelledby without a si
 
 Separate text from child elements using `<text>`.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ```vue
 <button @click="save">Save</button>
 ```
 
 ### switch
 
-Attributes · `v-model` `aria-label` `accessible-label` `disabled` `:disabled` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `v-model` `aria-label` `accessible-label` `disabled` `:disabled` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - defaults · `{"role": "switch"}`
 - content · `{"elements": true, "mixed": false, "text": false}`
 - requiredAttributes · `["v-model"]`
+- layoutTag · `switch`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Use a writable boolean model. The switch owns activation.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### select
 
-Attributes · `name` `v-model` `required` `disabled` `:disabled` `aria-label` `aria-labelledby` `@change` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `name` `v-model` `required` `disabled` `:disabled` `aria-label` `aria-labelledby` `@change` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `autofocus` `className`
 
 - defaults · `{"multiple": false, "role": "combobox"}`
 - content · `{"elements": true, "mixed": false, "text": false}`
+- layoutTag · `select`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Rust requires a writable string v-model and supports @change with the committed value. Provide static option children and a single string selection. Use a label or accessible name.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <select v-model="kind" aria-label="Format"><option value="txt">Plain</option></select>
@@ -346,79 +777,147 @@ Attributes · `value` `selected` `disabled` `class` `id`
 
 - defaults · `{"disabled": false, "role": "option"}`
 - content · `{"elements": false, "mixed": false, "text": true}`
+- layoutTag · `option`
 
 Only static text inside select. Set selected only for uncontrolled selection.
 
 ### progress
 
-Attributes · `value` `:value` `max` `:max` `aria-label` `aria-labelledby` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `value` `:value` `max` `:max` `aria-label` `aria-labelledby` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `className`
 
 - defaults · `{"max": 1, "role": "progressbar"}`
 - content · `{"elements": false, "mixed": false, "text": false}`
+- layoutTag · `progress`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 
 Omit value for indeterminate progress. Supply an accessible name.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
 <progress aria-label="Download" value="3" max="10"/>
 ```
 
+### fieldset
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static", "role": "group"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Group only. Use aria-label or aria-labelledby. No implicit legend association or disabled propagation.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### legend
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block content only. No native legend border, form calculation or live region.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
+### output
+
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+
+- defaults · `{"display": "block", "position": "static"}`
+- content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
+- layoutTag · `div`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+
+Block content only. No native legend border, form calculation or live region.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ## Overlays and graphics
 
 ### dialog
 
-Attributes · `v-model` `width` `height` `popover` `gap` `autofocus` `placement` `@close` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `v-model` `width` `height` `popover` `gap` `autofocus` `placement` `@close` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `className`
 
 - content · `{"elements": true, "mixed": false, "text": false}`
 - requiredAttributes · `["v-model", "width", "height"]`
+- layoutTag · `dialog`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### img
 
-Attributes · `src` `:src` `alt` `:alt` `width` `height` `@load` `@error` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `src` `:src` `alt` `:alt` `width` `height` `@load` `@error` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - defaults · `{"objectFit": "fill", "objectPosition": "50% 50%"}`
 - content · `{"elements": false, "mixed": false, "text": false}`
 - requiredAttributes · `["src"]`
+- layoutTag · `img`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 The default loader resolves local assets. Enable network-images for HTTP/HTTPS or register an ImageLoader. Custom loaders have priority.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### svg
 
-Attributes · `viewBox` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `viewBox` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - content · `{"elements": true, "mixed": false, "text": false}`
 - requiredAttributes · `["viewBox"]`
+- layoutTag · `svg`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Provide exactly one static path with d and fill=currentColor.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### canvas
 
-Attributes · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - content · `{"elements": false, "mixed": false, "text": false}`
 - requiredAttributes · `[":source"]`
 - sourceType · `CanvasSource`
+- layoutTag · `canvas`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### drawing
 
-Attributes · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - content · `{"elements": false, "mixed": false, "text": false}`
 - events · `["dblclick"]`
 - requiredAttributes · `[":source"]`
 - sourceType · `DrawingSource`
+- layoutTag · `drawing`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported.
 
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+
 ### surface
 
-Attributes · `:source` `width` `height` `:width` `:height` `@layout` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show`
+Attributes · `:source` `width` `height` `:width` `:height` `@layout` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
 - defaults · `{"objectFit": "fill", "objectPosition": "50% 50%"}`
 - content · `{"elements": false, "mixed": false, "text": false}`
 - requiredAttributes · `[":source"]`
+- layoutTag · `surface`
+- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
 Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. D3D11 texture import requires a compatible Windows ANGLE host with --renderer gles --texture-d3d11. Offline texture trees report geometry only. No Canvas JS context.
+
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.

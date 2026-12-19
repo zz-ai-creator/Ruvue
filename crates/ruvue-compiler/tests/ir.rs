@@ -132,3 +132,29 @@ fn examples_without_backend() {
         assert_eq!(ui.root.tag, "window");
     }
 }
+
+#[test]
+fn built_in_aliases_do_not_rewrite_component_props_or_case_sensitive_values() {
+    let c = compile(
+        r#"<template><window>
+      <Label className="Keep" readOnly="Original" ariaLabel="Preserve"/>
+      <label htmlFor="UserID" className="Contact">Email</label>
+      <input TYPE="EMAIL" ID="UserID" data-Status="Ready" ariaLabel="Email" readOnly="READONLY"/>
+      <figure><figcaption>Photo</figcaption></figure>
+    </window></template>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    let child = |name: &str| c.root.children.iter().find(|n| n.tag == name).unwrap();
+    assert_eq!(child("Label").attribute("className"), Some("Keep"));
+    assert_eq!(child("Label").attribute("readOnly"), Some("Original"));
+    assert_eq!(child("Label").attribute("ariaLabel"), Some("Preserve"));
+    assert_eq!(child("label").attribute("for"), Some("UserID"));
+    assert_eq!(child("label").attribute("class"), Some("Contact"));
+    assert_eq!(child("input").attribute("type"), Some("email"));
+    assert_eq!(child("input").attribute("id"), Some("UserID"));
+    assert_eq!(child("input").attribute("data-status"), Some("Ready"));
+    assert_eq!(child("input").attribute("readonly"), Some("readonly"));
+    assert_eq!(child("figure").source_tag, "figure");
+    assert_eq!(layout_tag(&child("figure").source_tag), "div");
+}

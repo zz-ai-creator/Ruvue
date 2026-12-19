@@ -98,9 +98,12 @@ pub(super) fn prepare(
     if !n.inline_children.is_empty() || ruvue_compiler::layout_tag(&n.source_tag) == "span" {
         for c in n.inline_children.iter().flat_map(UiNode::descendants) {
             if !phrasing(c)
-                || c.attributes
-                    .iter()
-                    .any(|a| c.tag != "span" || a.name != "class" || a.role != Role::Literal)
+                || c.attributes.iter().any(|a| {
+                    c.tag != "span"
+                        || (a.name != "class"
+                            && !ruvue_compiler::metadata_attribute(&c.source_tag, &a.name))
+                        || a.role != Role::Literal
+                })
             {
                 return Err(error(
                     c.byte,
@@ -134,6 +137,9 @@ pub(super) fn prepare(
 pub(super) fn semantics(n: &UiNode, link: &mut Link) -> Result<bool, String> {
     let role = match n.source_tag.as_str() {
         "nav" => "navigation",
+        "ol" | "ul" => "list",
+        "li" => "listitem",
+        "fieldset" => "group",
         "hr" => "separator",
         "a" => "link",
         tag if HEADINGS.contains(&tag) => tag,

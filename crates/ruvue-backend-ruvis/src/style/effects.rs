@@ -303,6 +303,9 @@ fn timing(p: &mut Parser<'_>) -> Result<Option<[f32; 4]>, ParseError<()>> {
 }
 fn scalar(p: &mut Parser<'_>, unit: &str) -> Result<f32, ParseError<()>> {
     match p.next()? {
+        Token::Percentage { unit_value, .. } if unit.is_empty() && unit_value.is_finite() => {
+            Ok(*unit_value)
+        }
         Token::Number { value, .. } if (unit.is_empty() || *value == 0.) && value.is_finite() => {
             Ok(*value)
         }
@@ -329,15 +332,62 @@ pub(super) fn translation(v: &str) -> Option<[f32; 2]> {
     Some([x, y])
 }
 
+pub(super) fn rotation(v: &str) -> Option<f32> {
+    if v == "none" {
+        return Some(0.);
+    }
+    let mut p = Parser::new(v);
+    let _ = p.try_parse(|q| q.expect_ident_matching("z"));
+    p.parse_entirely(|q| scalar(q, "deg")).ok()
+}
+pub(super) fn scaling(v: &str) -> Option<[f32; 2]> {
+    if v == "none" {
+        return Some([1.; 2]);
+    }
+    let mut p = Parser::new(v);
+    let x = scalar(&mut p, "").ok()?;
+    let y = if p.is_exhausted() {
+        x
+    } else {
+        scalar(&mut p, "").ok()?
+    };
+    p.expect_exhausted().ok()?;
+    Some([x, y])
+}
 impl Effects {
-    pub(super) fn prepend_translation(&mut self, delta: [f32; 2]) {
-        let t = self.transform.get_or_insert(Transform {
+    // CSS composes T R S before the transform list. Ruvue can only encode
+    // matrices with orthogonal columns in Ruvis's translation/rotation/scale.
+    pub(super) fn compose(&mut self, delta: [f32; 2], angle: f32, scale: [f32; 2]) -> Option<()> {
+        if delta == [0.; 2] && angle == 0. && scale == [1.; 2] {
+            return Some(());
+        }
+        let mut t = self.transform.clone().unwrap_or(Transform {
             translate: [0.; 2],
             degrees: 0.,
             scale: [1.; 2],
         });
-        t.translate[0] += delta[0];
-        t.translate[1] += delta[1];
+        let [sx, sy] = scale;
+        let [x, y] = [t.translate[0] * sx, t.translate[1] * sy];
+        let (sin, cos) = angle.to_radians().sin_cos();
+        t.translate = [delta[0] + x * cos - y * sin, delta[1] + x * sin + y * cos];
+        let axes = if sx == sy || t.degrees % 180. == 0. {
+            scale
+        } else if t.degrees % 90. == 0. {
+            [sy, sx]
+        } else if sx == -sy {
+            t.degrees = -t.degrees;
+            scale
+        } else {
+            return None;
+        };
+        t.degrees += angle;
+        t.scale[0] *= axes[0];
+        t.scale[1] *= axes[1];
+        if !t.degrees.is_finite() || !t.scale.iter().chain(&t.translate).all(|x| x.is_finite()) {
+            return None;
+        }
+        self.transform = Some(t);
+        Some(())
     }
 }
 
@@ -354,7 +404,7 @@ pub(super) fn transform(v: &str) -> Option<Transform> {
         let (rank, unit) = match name.as_ref() {
             "translate" | "translateX" | "translateY" => (1, "px"),
             "rotate" => (2, "deg"),
-            "scale" => (3, ""),
+            "scale" | "scaleX" | "scaleY" => (3, ""),
             _ => return None,
         };
         if rank <= order {
@@ -376,6 +426,8 @@ pub(super) fn transform(v: &str) -> Option<Transform> {
                 "translateX" => translate[0] = x,
                 "translateY" => translate[1] = x,
                 "rotate" => degrees = x,
+                "scaleX" => scale[0] = x,
+                "scaleY" => scale[1] = x,
                 _ => scale = [x, second(x)?],
             }
             Ok::<_, ParseError<()>>(())

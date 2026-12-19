@@ -269,12 +269,12 @@ fn decode_layout(input: Data, vp: [f32; 2]) -> Style {
             "overflow.y" => s.overflow.y = choice!(v, Overflow, Visible, Clip, Hidden, Scroll),
             "justify_items" => {
                 s.justify_items = choice!(
-                    v, AlignItems, START, END, CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE
+                    v, AlignItems, START, END, CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE, NORMAL, SELF_START, SELF_END, SAFE_START, SAFE_END, SAFE_SELF_START, SAFE_SELF_END, SAFE_CENTER, SAFE_FLEX_START, SAFE_FLEX_END
                 )
             }
             "justify_self" => {
                 s.justify_self = Some(choice!(
-                    v, AlignSelf, START, END, CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE
+                    v, AlignSelf, START, END, CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE, NORMAL, SELF_START, SELF_END, SAFE_START, SAFE_END, SAFE_SELF_START, SAFE_SELF_END, SAFE_CENTER, SAFE_FLEX_START, SAFE_FLEX_END
                 ))
             }
             "justify_content" => {
@@ -289,17 +289,17 @@ fn decode_layout(input: Data, vp: [f32; 2]) -> Style {
                     FLEX_END,
                     SPACE_BETWEEN,
                     SPACE_AROUND,
-                    SPACE_EVENLY
+                    SPACE_EVENLY, NORMAL, SAFE_START, SAFE_END, SAFE_CENTER, SAFE_FLEX_START, SAFE_FLEX_END
                 )
             }
             "align_items" => {
                 s.align_items = choice!(
-                    v, AlignItems, START, END, CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE
+                    v, AlignItems, START, END, CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE, NORMAL, SELF_START, SELF_END, SAFE_START, SAFE_END, SAFE_SELF_START, SAFE_SELF_END, SAFE_CENTER, SAFE_FLEX_START, SAFE_FLEX_END
                 )
             }
             "align_self" => {
                 s.align_self = Some(choice!(
-                    v, AlignSelf, START, END, CENTER, SAFE_CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE
+                    v, AlignSelf, START, END, CENTER, STRETCH, FLEX_START, FLEX_END, BASELINE, NORMAL, SELF_START, SELF_END, SAFE_START, SAFE_END, SAFE_SELF_START, SAFE_SELF_END, SAFE_CENTER, SAFE_FLEX_START, SAFE_FLEX_END
                 ))
             }
             "align_content" => {
@@ -314,7 +314,7 @@ fn decode_layout(input: Data, vp: [f32; 2]) -> Style {
                     FLEX_END,
                     SPACE_BETWEEN,
                     SPACE_AROUND,
-                    SPACE_EVENLY
+                    SPACE_EVENLY, NORMAL, SAFE_START, SAFE_END, SAFE_CENTER, SAFE_FLEX_START, SAFE_FLEX_END
                 )
             }
             "grid_template_rows" => {

@@ -1373,7 +1373,9 @@ impl Pass<'_> {
                             Some(ValueType::String)
                         }
                         "aria-current" | "id" | "for" | "aria-orientation" | "aria-controls"
-                        | "aria-labelledby" | "aria-describedby" => Some(ValueType::String),
+                        | "aria-labelledby" | "aria-describedby" | "aria-description" => {
+                            Some(ValueType::String)
+                        }
                         "tabindex" => Some(ValueType::Int),
                         // A missing numeric prop otherwise becomes zero in the native slot.
                         // Project it before transport, retaining an explicit zero.
@@ -1401,7 +1403,8 @@ impl Pass<'_> {
                         "aria-checked" if checkbox => Some(ValueType::String),
                         "disabled" | "aria-disabled" | "aria-pressed" | "aria-modal"
                         | "aria-expanded" | "aria-selected" | "aria-checked" | "aria-invalid"
-                        | "readonly" | "aria-hidden" | "aria-required" => Some(ValueType::Bool),
+                        | "readonly" | "aria-hidden" | "hidden" | "indeterminate"
+                        | "aria-required" => Some(ValueType::Bool),
                         "required" if matches!(n.tag.as_str(), "input" | "textarea") => {
                             Some(ValueType::Bool)
                         }

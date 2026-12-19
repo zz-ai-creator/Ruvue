@@ -66,7 +66,13 @@ fn properties(
                 continue;
             }
             Role::Literal
-                if matches!(name, "class" | "lang" | "dir") || name.starts_with("data-") =>
+                if matches!(name, "class" | "lang" | "dir")
+                    || ruvue_compiler::metadata_attribute(&node.source_tag, name)
+                    || (crate::style::is_editor_node(node)
+                        && ruvue_compiler::intrinsic_count(&node.source_tag, name))
+                    || name == "hidden"
+                        && !node.root
+                        && matches!(a.value.as_str(), "" | "hidden") =>
             {
                 continue;
             }

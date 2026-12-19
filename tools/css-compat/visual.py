@@ -49,8 +49,49 @@ DOCUMENTS = {
 }
 
 
+# Use a descendant selector so the reference harness's body reset cannot
+# override the margins. Keep all dimensions integral for exact edge checks.
+BOXES = ("html {margin: 8px; padding: 8px; font-size: 20px;}"
+         "html body {margin: 1rem; padding: 8px; width: 160px; height: 80px;}")
+CANVAS_MEDIA = "html body {margin: 24px; background: #abc;} @media (min-width: 300px) {html {background: #def;}}"
+CANVASES = {
+    "both": BOXES + "html {background: #def;} body {background: #fca;}",
+    "body": BOXES + "body {background: #fca;}",
+    "alpha": BOXES + "html {background: transparent;} body {background: #ff000080;}",
+    "root": BOXES + ":root {background: #def;}",
+    "auto": "html {background: #def;} html body {margin: 32px auto; width: 50%; background: #fca; padding: 8px;}",
+    "edges": ("html { margin: 12px; background: #def; border: 4px solid #123; } "
+              "html body { margin: 20px; border: 4px solid #456; background: #fca; }"),
+    "collapse": ("html {margin: 12px; background: #def;} html body {margin: 24px; background: #fca;} "
+                 ".target { margin-top: 32px; }"),
+    "percent": "html { height: 100%; background: #def; } html body { height: 60%; margin: 24px; background: #fca; }",
+    "media": CANVAS_MEDIA,
+    "fluid": ("html {width: 80%; margin: 10px auto; background: #def;} "
+              "html body {margin: 20px auto; padding: 4px; width: 50%; background: #fac;}"),
+    "narrow": CANVAS_MEDIA,
+}
+
+
+PRIMITIVES = {
+    "flow": (".stage {display:flex; flex-direction:column; flex-flow:wrap; place-content:center; "
+             "place-items:center; grid-gap:normal 1pc; grid-column-gap:12pt!important; column-gap:0;} "
+             ".box {width:1in;height:48px;} .target {width:clamp(80px,calc(1in + 6pt),120px); "
+             "height:max(40px,min(48px,64px));outline:3px solid red;outline:0;}"),
+    "grid": (".stage {display:grid;grid-template-columns:120px 120px; grid-template-rows:80px; "
+             "grid-row-gap:normal;grid-column-gap:1pc;place-content:center;place-items:center start;} "
+             ".box,.target {width:80px;height:48px;} .target {place-self:center end;}"),
+    "transform": (".stage {display:flex;place-content:center;align-items:center;} "
+                  ".target {width:48px;height:64px;transform:translate(4px,0); "
+                  "scale:125%;rotate:.25turn;translate:10px -5px;}"),
+}
+
+
 def fixture(name, theme, disabled):
-    if name == "Document":
+    if name == "Primitives":
+        css = PRIMITIVES[theme].encode()
+    elif name == "Canvas":
+        css = CANVASES[theme].encode()
+    elif name == "Document":
         css = DOCUMENTS[theme][0].encode()
     elif name == "Font":
         family, weight = FONTS[theme]
@@ -71,6 +112,8 @@ def fixture(name, theme, disabled):
     template = "Daisy" if name == "Boundary" else name
     app = (ROOT / (template + ".rv")).read_text(encoding="utf8")
     app = app.replace('data-theme="light"', f'data-theme="{theme}"')
+    if name == "Canvas" and theme == "narrow":
+        app = app.replace('width="320px"', 'width="240px"')
     if name == "Responsive":
         app = app.replace('width="640px"', f'width="{theme}px"')
     if disabled:
@@ -92,7 +135,8 @@ def fill_bounds(image, fill):
 
 def capture(cli, browser, name, theme, disabled):
     folder, app, css = fixture(name, theme, disabled)
-    size = (theme if name == "Responsive" else 320, 160)
+    width = theme if name == "Responsive" else 320
+    size = (240 if name == "Canvas" and theme == "narrow" else width, 160)
     # Each frame extends the same input sequence on both renderers.
     timeline = {"base": []}
     over = {"pointerMove": [110, 80]}
@@ -210,6 +254,8 @@ def capture(cli, browser, name, theme, disabled):
         if focused:
             row["pass"] &= (row["native_ring"] == row["browser_ring"]
                             and row["native_ring"][0] != row["native_bg"])
+        if name in ("Canvas", "Primitives"):
+            row["pass"] &= row["native_bounds"] == row["browser_bounds"] and diff.getbbox() is None
         if name == "Document":
             _, expected, ink = DOCUMENTS[theme]
             for label, image in (("native", native), ("browser", chrome)):
@@ -251,6 +297,8 @@ def main():
                      *(("Responsive", width, False) for width in WIDTHS),
                      ("Boundary", "light", False), ("Typography", "normal", False),
                      ("Typography", "spaced", False), *(("Font", key, False) for key in FONTS),
+                     *(("Primitives", key, False) for key in PRIMITIVES),
+                     *(("Canvas", key, False) for key in CANVASES),
                      *(("Document", key, False) for key in DOCUMENTS),
                      *(("Mix", space, False) for space in MIXES)]:
             rows.extend(capture(args.cli.resolve(), browser, *case))

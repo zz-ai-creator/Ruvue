@@ -20,6 +20,12 @@
   ],
   "contract": 1,
   "cssLite": {
+    "angles": [
+      "deg",
+      "grad",
+      "rad",
+      "turn"
+    ],
     "animations": [
       "translateX(%)",
       "opacity"
@@ -39,7 +45,7 @@
       ]
     },
     "documentCascade": {
-      "independentLayout": false,
+      "independentLayout": true,
       "order": [
         "html",
         "body",
@@ -47,6 +53,15 @@
       ],
       "remRoot": "html"
     },
+    "fixedLengths": [
+      "px",
+      "in",
+      "cm",
+      "mm",
+      "q",
+      "pt",
+      "pc"
+    ],
     "fontPercentages": [
       "font-size",
       "line-height"
@@ -54,6 +69,70 @@
     "fontRelativeLengths": [
       "em",
       "rem"
+    ],
+    "gridGapAliases": [
+      "grid-gap",
+      "grid-row-gap",
+      "grid-column-gap"
+    ],
+    "individualTransforms": {
+      "dimensions": 2,
+      "order": [
+        "translate",
+        "rotate",
+        "scale",
+        "transform"
+      ],
+      "shear": false
+    },
+    "interaction": {
+      "appearance": [
+        "button",
+        "checkbox",
+        "radio",
+        "progress",
+        "select-indicator"
+      ],
+      "cursor": [
+        "auto",
+        "default",
+        "pointer",
+        "text",
+        "grab",
+        "grabbing",
+        "crosshair",
+        "move",
+        "col-resize",
+        "row-resize",
+        "ew-resize",
+        "ns-resize",
+        "not-allowed",
+        "no-drop",
+        "none"
+      ],
+      "overscrollBehavior": {
+        "scope": "wheel-chain-both-axes",
+        "values": [
+          "auto",
+          "contain",
+          "none"
+        ]
+      },
+      "userSelect": {
+        "target": "scene-text",
+        "values": [
+          "auto",
+          "text",
+          "none"
+        ]
+      }
+    },
+    "layoutShorthands": [
+      "place-items",
+      "place-content",
+      "place-self",
+      "flex-flow",
+      "gap"
     ],
     "logicalSelectorAtoms": [
       "type",
@@ -87,6 +166,12 @@
       "compound",
       "descendant",
       ":root"
+    ],
+    "staticMath": [
+      "calc",
+      "min",
+      "max",
+      "clamp"
     ],
     "stylesheets": {
       "blocks": [
@@ -733,11 +818,9 @@
       "value": "opacity"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "cursor",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "pointer"
     },
@@ -786,6 +869,168 @@
       "status": "accepted",
       "tag": "textarea",
       "value": "none"
+    },
+    {
+      "codes": [],
+      "property": "grid-gap",
+      "status": "accepted",
+      "tag": "div",
+      "value": "normal 2pt"
+    },
+    {
+      "codes": [],
+      "property": "grid-column-gap",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1pc"
+    },
+    {
+      "codes": [],
+      "property": "grid-row-gap",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1mm"
+    },
+    {
+      "codes": [],
+      "property": "gap",
+      "status": "accepted",
+      "tag": "div",
+      "value": "normal"
+    },
+    {
+      "codes": [],
+      "property": "outline",
+      "status": "accepted",
+      "tag": "div",
+      "value": "0"
+    },
+    {
+      "codes": [],
+      "property": "padding",
+      "status": "accepted",
+      "tag": "div",
+      "value": "clamp(2px,1cm,3in)"
+    },
+    {
+      "codes": [],
+      "property": "margin",
+      "status": "accepted",
+      "tag": "div",
+      "value": "max(1q,min(2pc,4px))"
+    },
+    {
+      "codes": [],
+      "property": "place-items",
+      "status": "accepted",
+      "tag": "div",
+      "value": "center end"
+    },
+    {
+      "codes": [],
+      "property": "place-self",
+      "status": "accepted",
+      "tag": "div",
+      "value": "auto"
+    },
+    {
+      "codes": [],
+      "property": "place-content",
+      "status": "accepted",
+      "tag": "div",
+      "value": "space-between center"
+    },
+    {
+      "codes": [
+        "RV9101"
+      ],
+      "property": "flex-flow",
+      "status": "warning",
+      "tag": "div",
+      "value": "wrap column"
+    },
+    {
+      "codes": [],
+      "property": "rotate",
+      "status": "accepted",
+      "tag": "div",
+      "value": ".25turn"
+    },
+    {
+      "codes": [],
+      "property": "scale",
+      "status": "accepted",
+      "tag": "div",
+      "value": "125%"
+    },
+    {
+      "codes": [],
+      "property": "transform",
+      "status": "accepted",
+      "tag": "div",
+      "value": "rotate(100grad)"
+    },
+    {
+      "codes": [],
+      "property": "cursor",
+      "status": "accepted",
+      "tag": "div",
+      "value": "crosshair"
+    },
+    {
+      "codes": [],
+      "property": "overscroll-behavior",
+      "status": "accepted",
+      "tag": "div",
+      "value": "contain"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "overscroll-behavior",
+      "status": "rejected",
+      "tag": "div",
+      "value": "auto contain"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "cursor",
+      "status": "rejected",
+      "tag": "div",
+      "value": "progress"
+    },
+    {
+      "codes": [],
+      "property": "user-select",
+      "status": "accepted",
+      "tag": "text",
+      "value": "text"
+    },
+    {
+      "codes": [],
+      "property": "-webkit-user-select",
+      "status": "accepted",
+      "tag": "text",
+      "value": "none"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "user-select",
+      "status": "rejected",
+      "tag": "text",
+      "value": "all"
+    },
+    {
+      "codes": [],
+      "property": "-webkit-appearance",
+      "status": "accepted",
+      "tag": "button",
+      "value": "button"
     },
     {
       "codes": [],
@@ -911,6 +1156,13 @@
         "click",
         "Enter"
       ],
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "href",
         "@click",
@@ -923,16 +1175,44 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -941,8 +1221,10 @@
         "role": "link"
       },
       "example": "<a href=\"help\" @click=\"openHelp\">Help</a>",
+      "layoutTag": "a",
       "limitations": [
-        "Standalone anchor with literal href. Handle navigation explicitly in the application."
+        "Standalone anchor with literal href. Handle navigation explicitly in the application.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "a",
       "requiredAttributes": [
@@ -950,7 +1232,58 @@
       ],
       "semantics": "html-subset"
     },
-    "article": {
+    "abbr": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "abbr",
+      "semantics": "html-subset"
+    },
+    "address": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "@layout",
         "@click",
@@ -987,16 +1320,145 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "fontStyle": "italic",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Use display: flex for flex layout. Inline content supports text, span and br.",
+        "Use separate text nodes when combining text with child elements.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "address",
+      "semantics": "html-subset"
+    },
+    "article": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1006,13 +1468,22 @@
         "position": "static"
       },
       "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
       "limitations": [
-        "Block layout and type selector only. No implicit landmark role."
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "article",
       "semantics": "html-subset"
     },
     "aside": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "@layout",
         "@click",
@@ -1049,16 +1520,44 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1068,24 +1567,44 @@
         "position": "static"
       },
       "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
       "limitations": [
-        "Block layout and type selector only. No implicit landmark role."
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "aside",
       "semantics": "html-subset"
     },
     "b": {
       "attributes": [
-        "class"
+        "class",
+        "data-*",
+        "title",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1094,10 +1613,111 @@
         "display": "inline",
         "fontWeight": 700
       },
+      "layoutTag": "span",
       "limitations": [
         "Text run in a paragraph. Style with a static class. No independent layout box."
       ],
       "name": "b",
+      "semantics": "html-subset"
+    },
+    "blockquote": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "cite",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "blockquote",
       "semantics": "html-subset"
     },
     "br": {
@@ -1109,6 +1729,7 @@
         "text": false
       },
       "defaults": {},
+      "layoutTag": "br",
       "limitations": [
         "Empty line break within text."
       ],
@@ -1121,6 +1742,13 @@
         "Enter",
         "Space"
       ],
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "type",
         "@click",
@@ -1145,16 +1773,48 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "@drag",
+        "@dragend",
+        "@dragcancel",
+        "autofocus",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1169,15 +1829,22 @@
         "type": "submit"
       },
       "example": "<button @click=\"save\">Save</button>",
+      "layoutTag": "button",
       "limitations": [
         "Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.",
         "Do not nest interactive controls. Use aria-label or aria-labelledby without a single text label.",
-        "Separate text from child elements using <text>."
+        "Separate text from child elements using <text>.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "button",
       "semantics": "html-subset"
     },
     "canvas": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         ":source",
         "id",
@@ -1187,7 +1854,17 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -1197,8 +1874,10 @@
       },
       "defaults": {},
       "events": [],
+      "layoutTag": "canvas",
       "limitations": [
-        "Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported."
+        "Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "canvas",
       "requiredAttributes": [
@@ -1207,7 +1886,290 @@
       "semantics": "native",
       "sourceType": "CanvasSource"
     },
+    "cite": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "fontStyle": "italic"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "cite",
+      "semantics": "html-subset"
+    },
+    "code": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Inline text run. No independent highlight background or per-run font family."
+      ],
+      "name": "code",
+      "semantics": "html-subset"
+    },
+    "data": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "value",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "data",
+      "semantics": "html-subset"
+    },
+    "dd": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "dd",
+      "semantics": "html-subset"
+    },
+    "dfn": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "fontStyle": "italic"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "dfn",
+      "semantics": "html-subset"
+    },
     "dialog": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         "v-model",
         "width",
@@ -1224,7 +2186,15 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -1233,8 +2203,10 @@
         "text": false
       },
       "defaults": {},
+      "layoutTag": "dialog",
       "limitations": [
-        "Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width."
+        "Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "dialog",
       "requiredAttributes": [
@@ -1245,6 +2217,13 @@
       "semantics": "html-subset"
     },
     "div": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "@layout",
         "@click",
@@ -1281,16 +2260,45 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "aria-level",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1300,14 +2308,129 @@
         "position": "static"
       },
       "example": "<div><div>First</div><div>Second</div></div>",
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "layoutTag": "div",
       "limitations": [
         "Use display: flex for flex layout. Inline content supports text, span and br.",
-        "Use separate text nodes when combining text with child elements."
+        "Use separate text nodes when combining text with child elements.",
+        "A noninteractive role=heading defaults to level 2. Literal aria-level accepts 1 through 6.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "div",
       "semantics": "html-subset"
     },
+    "dl": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "dl",
+      "semantics": "html-subset"
+    },
     "drawing": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         ":source",
         "id",
@@ -1317,7 +2440,17 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -1329,8 +2462,10 @@
       "events": [
         "dblclick"
       ],
+      "layoutTag": "drawing",
       "limitations": [
-        "Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported."
+        "Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "drawing",
       "requiredAttributes": [
@@ -1339,7 +2474,14 @@
       "semantics": "native",
       "sourceType": "DrawingSource"
     },
-    "footer": {
+    "dt": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "@layout",
         "@click",
@@ -1376,16 +2518,44 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1395,13 +2565,462 @@
         "position": "static"
       },
       "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
       "limitations": [
-        "Block layout and type selector only. No implicit landmark role."
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "dt",
+      "semantics": "html-subset"
+    },
+    "em": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "fontStyle": "italic"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "em",
+      "semantics": "html-subset"
+    },
+    "fieldset": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static",
+        "role": "group"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Group only. Use aria-label or aria-labelledby. No implicit legend association or disabled propagation.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "fieldset",
+      "semantics": "html-subset"
+    },
+    "figcaption": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "figcaption",
+      "semantics": "html-subset"
+    },
+    "figure": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "figure",
+      "semantics": "html-subset"
+    },
+    "footer": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "footer",
       "semantics": "html-subset"
     },
     "form": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "aria-label",
         "aria-labelledby",
@@ -1416,7 +3035,18 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -1429,13 +3059,22 @@
         "role": "form"
       },
       "example": "<form aria-label=\"Search\" @submit.prevent=\"search\"><button>Search</button></form>",
+      "layoutTag": "form",
       "limitations": [
-        "Local actions only. Use a named submit handler. Nested forms and network submission are unavailable."
+        "Local actions only. Use a named submit handler. Nested forms and network submission are unavailable.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "form",
       "semantics": "html-subset"
     },
     "h1": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "aria-label",
         "id",
@@ -1445,16 +3084,43 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "aria-level",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1464,13 +3130,30 @@
         "level": 1,
         "role": "heading"
       },
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "layoutTag": "h1",
       "limitations": [
-        "Use text, static span classes and br for inline content."
+        "Use text, static span classes and br for inline content.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "h1",
       "semantics": "html-subset"
     },
     "h2": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "aria-label",
         "id",
@@ -1480,16 +3163,43 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "aria-level",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1499,13 +3209,30 @@
         "level": 2,
         "role": "heading"
       },
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "layoutTag": "h2",
       "limitations": [
-        "Use text, static span classes and br for inline content."
+        "Use text, static span classes and br for inline content.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "h2",
       "semantics": "html-subset"
     },
     "h3": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "aria-label",
         "id",
@@ -1515,16 +3242,43 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "aria-level",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1534,13 +3288,30 @@
         "level": 3,
         "role": "heading"
       },
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "layoutTag": "h3",
       "limitations": [
-        "Use text, static span classes and br for inline content."
+        "Use text, static span classes and br for inline content.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "h3",
       "semantics": "html-subset"
     },
     "h4": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "aria-label",
         "id",
@@ -1550,16 +3321,43 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "aria-level",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1569,13 +3367,30 @@
         "level": 4,
         "role": "heading"
       },
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "layoutTag": "h4",
       "limitations": [
-        "Use text, static span classes and br for inline content."
+        "Use text, static span classes and br for inline content.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "h4",
       "semantics": "html-subset"
     },
     "h5": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "aria-label",
         "id",
@@ -1585,16 +3400,43 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "aria-level",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1604,13 +3446,30 @@
         "level": 5,
         "role": "heading"
       },
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "layoutTag": "h5",
       "limitations": [
-        "Use text, static span classes and br for inline content."
+        "Use text, static span classes and br for inline content.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "h5",
       "semantics": "html-subset"
     },
     "h6": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "aria-label",
         "id",
@@ -1620,16 +3479,43 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "aria-level",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1639,13 +3525,30 @@
         "level": 6,
         "role": "heading"
       },
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "layoutTag": "h6",
       "limitations": [
-        "Use text, static span classes and br for inline content."
+        "Use text, static span classes and br for inline content.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "h6",
       "semantics": "html-subset"
     },
     "header": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "@layout",
         "@click",
@@ -1682,16 +3585,44 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1701,13 +3632,119 @@
         "position": "static"
       },
       "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
       "limitations": [
-        "Block layout and type selector only. No implicit landmark role."
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "header",
       "semantics": "html-subset"
     },
+    "hgroup": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "hgroup",
+      "semantics": "html-subset"
+    },
     "hr": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         "id",
         "class",
@@ -1716,7 +3753,17 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -1728,13 +3775,65 @@
         "display": "block",
         "role": "separator"
       },
+      "layoutTag": "hr",
       "limitations": [
-        "Empty separator."
+        "Empty separator.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "hr",
       "semantics": "html-subset"
     },
+    "i": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "fontStyle": "italic"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "i",
+      "semantics": "html-subset"
+    },
     "img": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         "src",
         ":src",
@@ -1751,7 +3850,17 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -1763,8 +3872,10 @@
         "objectFit": "fill",
         "objectPosition": "50% 50%"
       },
+      "layoutTag": "img",
       "limitations": [
-        "The default loader resolves local assets. Enable network-images for HTTP/HTTPS or register an ImageLoader. Custom loaders have priority."
+        "The default loader resolves local assets. Enable network-images for HTTP/HTTPS or register an ImageLoader. Custom loaders have priority.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "img",
       "requiredAttributes": [
@@ -1773,6 +3884,13 @@
       "semantics": "html-subset"
     },
     "input": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "name",
         "v-model",
@@ -1801,7 +3919,26 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "@input",
+        ":value",
+        "autofocus",
+        "size",
+        "indeterminate",
+        ":indeterminate",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -1817,15 +3954,23 @@
         "type": "text"
       },
       "example": "<input type=\"text\" v-model=\"query\" aria-label=\"Search\" />",
+      "layoutTag": "input",
       "limitations": [
         "Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.",
-        "Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Use textarea for multiple lines."
+        "Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Use textarea for multiple lines.",
+        "Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority.",
+        "Search, email, url and tel use the plain text editor. No validation or special keyboard. Indeterminate controls checkbox presentation independently of the boolean model.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "models": {
         "checkbox": "boolean",
+        "email": "string",
         "password": "string",
         "radio": "string",
-        "text": "string"
+        "search": "string",
+        "tel": "string",
+        "text": "string",
+        "url": "string"
       },
       "name": "input",
       "requiredAttributes": [],
@@ -1834,10 +3979,112 @@
         "text",
         "password",
         "checkbox",
-        "radio"
+        "radio",
+        "search",
+        "email",
+        "url",
+        "tel"
       ]
     },
+    "ins": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "datetime",
+        "cite",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "textDecoration": "underline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "ins",
+      "semantics": "html-subset"
+    },
+    "kbd": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Inline text run. No independent highlight background or per-run font family."
+      ],
+      "name": "kbd",
+      "semantics": "html-subset"
+    },
     "label": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class",
+        "htmlFor": "for"
+      },
       "attributes": [
         "for",
         "aria-label",
@@ -1849,25 +4096,53 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "htmlFor",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
       },
       "defaults": {},
       "example": "<label for=\"query\">Search</label>",
+      "layoutTag": "label",
       "limitations": [
         "Use for with a target id. Activation is delegated to that control.",
-        "Use separate text nodes when combining text with child elements."
+        "Use separate text nodes when combining text with child elements.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "label",
       "requiredAttributes": [
@@ -1875,7 +4150,14 @@
       ],
       "semantics": "html-subset"
     },
-    "main": {
+    "legend": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "@layout",
         "@click",
@@ -1912,16 +4194,44 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1931,13 +4241,22 @@
         "position": "static"
       },
       "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
       "limitations": [
-        "Block layout and type selector only. No implicit landmark role."
+        "Block content only. No native legend border, form calculation or live region.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
-      "name": "main",
+      "name": "legend",
       "semantics": "html-subset"
     },
-    "nav": {
+    "li": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "@layout",
         "@click",
@@ -1974,16 +4293,287 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static",
+        "role": "listitem"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "li",
+      "semantics": "html-subset"
+    },
+    "main": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "main",
+      "semantics": "html-subset"
+    },
+    "mark": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Inline text run. No independent highlight background or per-run font family."
+      ],
+      "name": "mark",
+      "semantics": "html-subset"
+    },
+    "nav": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -1994,11 +4584,113 @@
         "role": "navigation"
       },
       "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
       "limitations": [
         "Use display: flex for flex layout. Inline content supports text, span and br.",
-        "Use separate text nodes when combining text with child elements."
+        "Use separate text nodes when combining text with child elements.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "nav",
+      "semantics": "html-subset"
+    },
+    "ol": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static",
+        "role": "list"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "ol",
       "semantics": "html-subset"
     },
     "option": {
@@ -2019,80 +4711,21 @@
         "disabled": false,
         "role": "option"
       },
+      "layoutTag": "option",
       "limitations": [
         "Only static text inside select. Set selected only for uncontrolled selection."
       ],
       "name": "option",
       "semantics": "html-subset"
     },
-    "p": {
-      "attributes": [
-        "aria-label",
-        "id",
-        "class",
-        "style",
-        ":class",
-        ":style",
-        "lang",
-        "dir",
-        "v-show"
-      ],
-      "backend": "ruvis",
-      "content": {
-        "elements": true,
-        "inlineTags": [
-          "span",
-          "strong",
-          "b",
-          "br"
-        ],
-        "mixed": true,
-        "text": true
+    "output": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
       },
-      "defaults": {
-        "display": "block"
-      },
-      "limitations": [
-        "Use text, static span classes and br for inline content."
-      ],
-      "name": "p",
-      "semantics": "html-subset"
-    },
-    "progress": {
-      "attributes": [
-        "value",
-        ":value",
-        "max",
-        ":max",
-        "aria-label",
-        "aria-labelledby",
-        "id",
-        "class",
-        "style",
-        ":class",
-        ":style",
-        "lang",
-        "dir",
-        "v-show"
-      ],
-      "backend": "ruvis",
-      "content": {
-        "elements": false,
-        "mixed": false,
-        "text": false
-      },
-      "defaults": {
-        "max": 1,
-        "role": "progressbar"
-      },
-      "example": "<progress aria-label=\"Download\" value=\"3\" max=\"10\"/>",
-      "limitations": [
-        "Omit value for indeterminate progress. Supply an accessible name."
-      ],
-      "name": "progress",
-      "semantics": "html-subset"
-    },
-    "section": {
       "attributes": [
         "@layout",
         "@click",
@@ -2129,16 +4762,44 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -2148,13 +4809,384 @@
         "position": "static"
       },
       "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
       "limitations": [
-        "Block layout and type selector only. No implicit landmark role."
+        "Block content only. No native legend border, form calculation or live region.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "output",
+      "semantics": "html-subset"
+    },
+    "p": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "aria-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block"
+      },
+      "layoutTag": "p",
+      "limitations": [
+        "Use text, static span classes and br for inline content.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "p",
+      "semantics": "html-subset"
+    },
+    "progress": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "value",
+        ":value",
+        "max",
+        ":max",
+        "aria-label",
+        "aria-labelledby",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "max": 1,
+        "role": "progressbar"
+      },
+      "example": "<progress aria-label=\"Download\" value=\"3\" max=\"10\"/>",
+      "layoutTag": "progress",
+      "limitations": [
+        "Omit value for indeterminate progress. Supply an accessible name.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "progress",
+      "semantics": "html-subset"
+    },
+    "samp": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Inline text run. No independent highlight background or per-run font family."
+      ],
+      "name": "samp",
+      "semantics": "html-subset"
+    },
+    "search": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "search",
+      "semantics": "html-subset"
+    },
+    "section": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "section",
       "semantics": "html-subset"
     },
     "select": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "name",
         "v-model",
@@ -2171,7 +5203,21 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "autofocus",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -2184,24 +5230,89 @@
         "role": "combobox"
       },
       "example": "<select v-model=\"kind\" aria-label=\"Format\"><option value=\"txt\">Plain</option></select>",
+      "layoutTag": "select",
       "limitations": [
-        "Rust requires a writable string v-model and supports @change with the committed value. Provide static option children and a single string selection. Use a label or accessible name."
+        "Rust requires a writable string v-model and supports @change with the committed value. Provide static option children and a single string selection. Use a label or accessible name.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "select",
       "semantics": "html-subset"
     },
-    "span": {
+    "small": {
       "attributes": [
-        "class"
+        "class",
+        "data-*",
+        "title",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "fontSize": "83.3333%"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "small",
+      "semantics": "html-subset"
+    },
+    "span": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -2209,6 +5320,7 @@
       "defaults": {
         "display": "inline"
       },
+      "layoutTag": "span",
       "limitations": [
         "Text run in a paragraph. Style with a static class. No independent layout box."
       ],
@@ -2217,16 +5329,34 @@
     },
     "strong": {
       "attributes": [
-        "class"
+        "class",
+        "data-*",
+        "title",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
         "elements": true,
         "inlineTags": [
           "span",
+          "br",
           "strong",
           "b",
-          "br"
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
         ],
         "mixed": true,
         "text": true
@@ -2235,6 +5365,7 @@
         "display": "inline",
         "fontWeight": 700
       },
+      "layoutTag": "span",
       "limitations": [
         "Text run in a paragraph. Style with a static class. No independent layout box."
       ],
@@ -2242,6 +5373,11 @@
       "semantics": "html-subset"
     },
     "surface": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         ":source",
         "width",
@@ -2256,7 +5392,17 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -2268,8 +5414,10 @@
         "objectFit": "fill",
         "objectPosition": "50% 50%"
       },
+      "layoutTag": "surface",
       "limitations": [
-        "Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. D3D11 texture import requires a compatible Windows ANGLE host with --renderer gles --texture-d3d11. Offline texture trees report geometry only. No Canvas JS context."
+        "Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. D3D11 texture import requires a compatible Windows ANGLE host with --renderer gles --texture-d3d11. Offline texture trees report geometry only. No Canvas JS context.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "surface",
       "requiredAttributes": [
@@ -2278,6 +5426,11 @@
       "semantics": "native"
     },
     "svg": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         "viewBox",
         "id",
@@ -2287,7 +5440,17 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -2296,8 +5459,10 @@
         "text": false
       },
       "defaults": {},
+      "layoutTag": "svg",
       "limitations": [
-        "Provide exactly one static path with d and fill=currentColor."
+        "Provide exactly one static path with d and fill=currentColor.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "svg",
       "requiredAttributes": [
@@ -2306,6 +5471,12 @@
       "semantics": "svg-subset"
     },
     "switch": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "v-model",
         "aria-label",
@@ -2319,7 +5490,17 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -2330,8 +5511,10 @@
       "defaults": {
         "role": "switch"
       },
+      "layoutTag": "switch",
       "limitations": [
-        "Use a writable boolean model. The switch owns activation."
+        "Use a writable boolean model. The switch owns activation.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "switch",
       "requiredAttributes": [
@@ -2340,6 +5523,11 @@
       "semantics": "native"
     },
     "text": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         "text",
         ":text",
@@ -2350,7 +5538,17 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -2359,13 +5557,22 @@
         "text": true
       },
       "defaults": {},
+      "layoutTag": "text",
       "limitations": [
-        "Provide one text value through content or the text attribute."
+        "Provide one text value through content or the text attribute.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "text",
       "semantics": "native"
     },
     "textarea": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
       "attributes": [
         "name",
         "v-model",
@@ -2390,7 +5597,25 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "@input",
+        ":value",
+        "autofocus",
+        "rows",
+        "cols",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -2406,15 +5631,258 @@
         "resize": "both"
       },
       "example": "<textarea v-model=\"notes\" aria-label=\"Notes\" />",
+      "layoutTag": "textarea",
       "limitations": [
         "Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.",
         "CSS resize accepts both, none, horizontal and vertical.",
-        "Omit type. Use plain initial text or a string v-model."
+        "Omit type. Use plain initial text or a string v-model.",
+        "Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "textarea",
       "semantics": "html-subset"
     },
+    "time": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "datetime",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "time",
+      "semantics": "html-subset"
+    },
+    "u": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "textDecoration": "underline"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "u",
+      "semantics": "html-subset"
+    },
+    "ul": {
+      "attributeAliases": {
+        "ariaCurrent": "aria-current",
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "ariaLabel": "aria-label",
+        "className": "class"
+      },
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show",
+        "data-*",
+        "title",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "hidden",
+        ":hidden",
+        "aria-current",
+        "@pointerenter",
+        "@pointerleave",
+        "@focus",
+        "@blur",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static",
+        "role": "list"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "layoutTag": "div",
+      "limitations": [
+        "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+      ],
+      "name": "ul",
+      "semantics": "html-subset"
+    },
+    "var": {
+      "attributes": [
+        "class",
+        "data-*",
+        "title",
+        "className"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ins",
+          "small",
+          "mark",
+          "code",
+          "kbd",
+          "samp",
+          "var",
+          "cite",
+          "abbr",
+          "time",
+          "data",
+          "dfn"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "fontStyle": "italic"
+      },
+      "layoutTag": "span",
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "var",
+      "semantics": "html-subset"
+    },
     "window": {
+      "attributeAliases": {
+        "ariaDescription": "aria-description",
+        "ariaHidden": "aria-hidden",
+        "className": "class"
+      },
       "attributes": [
         "title",
         "width",
@@ -2427,7 +5895,14 @@
         ":style",
         "lang",
         "dir",
-        "v-show"
+        "v-show",
+        "data-*",
+        "aria-hidden",
+        "aria-description",
+        ":data-*",
+        "@pointerenter",
+        "@pointerleave",
+        "className"
       ],
       "backend": "ruvis",
       "content": {
@@ -2440,8 +5915,10 @@
         "flexDirection": "column",
         "tab-boundary": "exit"
       },
+      "layoutTag": "window",
       "limitations": [
-        "Use one application root. Set window dimensions in integer pixels."
+        "Use one application root. Set window dimensions in integer pixels.",
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "window",
       "semantics": "native",
@@ -2490,7 +5967,37 @@
     "main",
     "aside",
     "header",
-    "footer"
+    "footer",
+    "em",
+    "i",
+    "u",
+    "ins",
+    "small",
+    "mark",
+    "code",
+    "kbd",
+    "samp",
+    "var",
+    "cite",
+    "abbr",
+    "time",
+    "data",
+    "dfn",
+    "figure",
+    "figcaption",
+    "blockquote",
+    "address",
+    "hgroup",
+    "dl",
+    "dt",
+    "dd",
+    "search",
+    "ul",
+    "ol",
+    "li",
+    "fieldset",
+    "legend",
+    "output"
   ],
   "rustView": {
     "bindingShorthand": true,

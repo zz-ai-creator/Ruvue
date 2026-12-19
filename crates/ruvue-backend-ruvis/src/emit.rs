@@ -138,9 +138,64 @@ pub fn compile_with_switches(path: &Path, switches: &[&str]) -> Result<StaticUi,
             "Static emission requires a script-free template".into(),
         ));
     }
+    document_boxes(&mut component);
     lower(&component, switches, |at, m| {
         Diagnostic::new(path, &src, at, m)
     })
+}
+
+// Keep native window metadata on the viewport. The authored window
+// remains the selector and event target inside the document.
+fn document_boxes(c: &mut Component) {
+    if c.root.source_tag != "window" {
+        return;
+    }
+    let root = &mut c.root;
+    let mut viewport = UiNode {
+        source_tag: "$viewport".into(),
+        tag: "window".into(),
+        scopes: root.scopes.clone(),
+        flow: ruvue_compiler::Flow::Always,
+        byte: root.byte,
+        root: true,
+        attributes: vec![],
+        children: vec![],
+        inline_children: vec![],
+        content: None,
+        conditional: false,
+        raw_text: None,
+        origin: root.origin.clone(),
+    };
+    let mut html = viewport.clone();
+    html.tag = "div".into();
+    html.root = false;
+    html.source_tag = "html".into();
+    let mut body = html.clone();
+    body.source_tag = "body".into();
+    // Use the normal selector matcher, including universal and functional
+    // selectors. Avoid changing native window layout for template-only CSS.
+    if !c.styles.iter().any(|rule| {
+        let Some(subject) = rule.class.split_whitespace().next_back() else {
+            return false;
+        };
+        rule.scope.is_none_or(|id| root.scopes.contains(&id))
+            && [&html, &body].into_iter().any(|node| {
+                crate::style::selector(subject)
+                    .0
+                    .split('.')
+                    .all(|atom| crate::style::matches_atom(node, atom, |_| false))
+            })
+    }) {
+        return;
+    }
+    (viewport.attributes, root.attributes) = std::mem::take(&mut root.attributes)
+        .into_iter()
+        .partition(|a| matches!(a.name.as_str(), "width" | "height" | "title"));
+    root.tag = "div".into();
+    root.root = false;
+    body.children.push(std::mem::replace(root, viewport));
+    html.children.push(body);
+    root.children.push(html);
 }
 
 fn lower(
@@ -321,7 +376,13 @@ impl StaticUi {
             }
             let key = attr.name.as_str();
             if attr.role == Role::Literal
-                && (matches!(key, "class" | "lang" | "dir") || key.starts_with("data-"))
+                && (matches!(key, "class" | "lang" | "dir")
+                    || ruvue_compiler::metadata_attribute(&node.source_tag, key)
+                    || (crate::style::is_editor_node(node)
+                        && ruvue_compiler::intrinsic_count(&node.source_tag, key))
+                    || key == "hidden"
+                        && !node.root
+                        && matches!(attr.value.as_str(), "" | "hidden"))
             {
                 continue;
             }
@@ -784,6 +845,38 @@ impl StaticNode {
 #[cfg(test)]
 mod reuse_tests {
     use super::*;
+
+    #[test]
+    fn document_canvas_retains_both_body_paint_variants() {
+        let src = r#"<template><window width="320px" class="app"><div/></window></template>
+        <style>body {background:#123456}
+        @media (min-width:300px) { :root {background:#abcdef} }
+        html > body > window.app > div {background:#fedcba}</style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        document_boxes(&mut component);
+        let ui = lower(&component, &[], |at, m| {
+            Diagnostic::new(Path::new("Example.rv"), src, at, m)
+        })
+        .unwrap();
+        let nodes = &ui.nodes;
+        assert_eq!(nodes[0].px("width", 0.), 320.);
+        let panels = |index: usize| {
+            nodes[index]
+                .live_styles
+                .iter()
+                .map(|s| s.panel())
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        assert_eq!(panels(0).len(), 2);
+        assert_eq!(panels(1).len(), 1);
+        assert_eq!(panels(2).len(), 2);
+        assert!(
+            panels(4)
+                .iter()
+                .all(|v| v.contains(&0xfedcba_u32.to_string()))
+        );
+    }
 
     #[test]
     fn repeated_styles_keep_instance_bindings_and_parent_context() {

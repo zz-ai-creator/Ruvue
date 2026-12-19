@@ -18,9 +18,24 @@ impl Style {
         }
         if n.source_tag != "div" && ruvue_compiler::layout_tag(&n.source_tag) == "div" {
             self.block_defaults();
+            if n.source_tag == "address" {
+                self.italic = true;
+            }
             return;
         }
         let scale = match n.source_tag.as_str() {
+            "em" | "i" | "cite" | "var" | "dfn" => {
+                self.italic = true;
+                return;
+            }
+            "u" | "ins" => {
+                self.underline = true;
+                return;
+            }
+            "small" => {
+                self.size = Some(self.size.unwrap_or(16.) * 5. / 6.);
+                return;
+            }
             "strong" | "b" => {
                 self.weight = Some(700);
                 return;
@@ -64,7 +79,34 @@ impl Style {
         self.weight = Some(700);
     }
     pub(super) fn finish_document_style(&mut self, n: &UiNode) {
+        if matches!(
+            n.source_tag.as_str(),
+            "blockquote" | "figure" | "dd" | "ol" | "ul"
+        ) {
+            let side = if matches!(n.source_tag.as_str(), "ol" | "ul") {
+                "padding"
+            } else {
+                "margin"
+            };
+            let start = if self
+                .layout
+                .get("direction")
+                .is_some_and(|x| x.ends_with("Rtl"))
+            {
+                "right"
+            } else {
+                "left"
+            };
+            for edge in ["left", "right"] {
+                if edge == start || matches!(n.source_tag.as_str(), "blockquote" | "figure") {
+                    self.layout
+                        .entry(format!("{side}.{edge}"))
+                        .or_insert_with(|| "length(40.0)".into());
+                }
+            }
+        }
         let em = match n.source_tag.as_str() {
+            "blockquote" | "figure" | "dl" | "ul" | "ol" => 1.0,
             "hr" => 0.5,
             "p" | "h3" => 1.0,
             "h1" => 0.67,

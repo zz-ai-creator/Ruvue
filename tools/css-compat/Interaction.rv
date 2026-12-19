@@ -1,0 +1,17 @@
+<template>
+  <window width="320px" height="160px">
+    <div class="outer">
+      <div class="inner"><text>Sample</text><div class="long"></div></div>
+      <div class="long"></div>
+    </div>
+    <progress aria-label="Progress" value="50" max="100"></progress>
+  </window>
+</template>
+<style>
+.outer { width: 200px; height: 120px; overflow: auto; cursor: pointer; user-select: text; }
+.inner { width: 160px; height: 80px; overflow: auto; overscroll-behavior: contain; }
+.inner:hover { cursor: crosshair; user-select: none; overscroll-behavior: auto; }
+.long { height: 240px; }
+progress { appearance: auto; }
+progress:hover { appearance: none; }
+</style>

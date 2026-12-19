@@ -1065,6 +1065,38 @@ impl<'i> DeclarationParser<'i> for Properties<'_, '_> {
     }
 }
 fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>> {
+    let canonical;
+    let key = if key.starts_with("--") {
+        key
+    } else {
+        canonical = key.to_ascii_lowercase();
+        match canonical.as_str() {
+            "grid-gap" => "gap",
+            "grid-row-gap" => "row-gap",
+            "grid-column-gap" => "column-gap",
+            "-webkit-appearance" | "-moz-appearance" => "appearance",
+            "-webkit-user-select" | "-moz-user-select" | "-ms-user-select" => "user-select",
+            "-webkit-transform" => "transform",
+            "-webkit-transform-origin" => "transform-origin",
+            "-webkit-transition" => "transition",
+            "-webkit-box-sizing" | "-moz-box-sizing" => "box-sizing",
+            "-webkit-box-shadow" => "box-shadow",
+            "-webkit-border-radius" => "border-radius",
+            "-webkit-flex"
+            | "-webkit-flex-direction"
+            | "-webkit-flex-wrap"
+            | "-webkit-flex-flow"
+            | "-webkit-flex-grow"
+            | "-webkit-flex-shrink"
+            | "-webkit-flex-basis"
+            | "-webkit-align-items"
+            | "-webkit-align-content"
+            | "-webkit-align-self"
+            | "-webkit-justify-content"
+            | "-webkit-order" => &canonical[8..],
+            _ => &canonical,
+        }
+    };
     let joined = parts.join(" ");
     let val = joined.as_str();
     let invalid = || Error::new(at, format!("Unsupported CSS declaration {key}: {val}"));

@@ -12,6 +12,8 @@ pub(crate) fn contracts() -> Value {
 }
 
 pub(crate) fn inspect(tag: &str) -> Option<Value> {
+    let canonical = tag.to_ascii_lowercase();
+    let tag = canonical.as_str();
     let layout = ruvue_compiler::layout_tag(tag);
     let (fields, text, elements, mut data) = match layout {
         "window" => (
@@ -144,9 +146,11 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                         .into(),
                 );
                 editor["defaults"]["type"] = "text".into();
-                editor["types"] = json!(["text", "password", "checkbox", "radio"]);
+                editor["types"] = json!([
+                    "text", "password", "checkbox", "radio", "search", "email", "url", "tel"
+                ]);
                 editor["requiredAttributes"] = json!([]);
-                editor["models"] = json!({"text":"string","password":"string","checkbox":"boolean","radio":"string"});
+                editor["models"] = json!({"text":"string","password":"string","checkbox":"boolean","radio":"string","search":"string","email":"string","url":"string","tel":"string"});
                 editor["example"] =
                     r#"<input type="text" v-model="query" aria-label="Search" />"#.into();
             }
@@ -234,6 +238,10 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     };
     data["name"] = tag.into();
     data["backend"] = "ruvis".into();
+    data["layoutTag"] = layout.into();
+    if tag == "div" || matches!(tag, "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
+        data["headingLevels"] = json!([1, 2, 3, 4, 5, 6]);
+    }
     data["semantics"] = match tag {
         "window" | "switch" | "text" | "surface" | "canvas" | "drawing" => "native",
         "svg" => "svg-subset",
@@ -243,6 +251,34 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     match tag {
         "strong" | "b" => data["defaults"]["fontWeight"] = json!(700),
         "nav" => data["defaults"]["role"] = json!("navigation"),
+        "ul" | "ol" | "li" => {
+            data["defaults"]["role"] = json!(if tag == "li" { "listitem" } else { "list" });
+            data["limitations"] = json!([
+                "List and listitem accessibility roles. No automatic bullets, counters or numbering."
+            ]);
+        }
+        "fieldset" => {
+            data["defaults"]["role"] = json!("group");
+            data["limitations"] = json!([
+                "Group only. Use aria-label or aria-labelledby. No implicit legend association or disabled propagation."
+            ]);
+        }
+        "legend" | "output" => {
+            data["limitations"] = json!([
+                "Block content only. No native legend border, form calculation or live region."
+            ])
+        }
+        "em" | "i" | "var" | "cite" | "dfn" | "address" => {
+            data["defaults"]["fontStyle"] = json!("italic")
+        }
+        "u" | "ins" => data["defaults"]["textDecoration"] = json!("underline"),
+        "small" => data["defaults"]["fontSize"] = json!("83.3333%"),
+        "mark" | "kbd" | "samp" | "code" => {
+            data["limitations"] = json!([
+                "Inline text run. No independent highlight background or per-run font family."
+            ])
+        }
+
         _ if layout == "div" && tag != "div" => {
             data["limitations"] =
                 json!(["Block layout and type selector only. No implicit landmark role."])
@@ -270,13 +306,148 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             _ => json!(["value", "selected", "disabled", "class", "id"]),
         };
     }
+    let attrs = data["attributes"].as_array_mut().unwrap();
+    let mut add = |key: &str| {
+        if !attrs.iter().any(|a| a == key) {
+            attrs.push(json!(key));
+        }
+    };
+    if !matches!(layout, "br" | "option") {
+        add("data-*");
+        if tag != "window" {
+            add("title");
+        }
+        if layout != "span" {
+            for key in ["aria-hidden", "aria-description", ":data-*"] {
+                add(key);
+            }
+            if !matches!(tag, "window" | "dialog") {
+                add("hidden");
+                add(":hidden");
+            }
+            if matches!(
+                layout,
+                "div"
+                    | "button"
+                    | "input"
+                    | "textarea"
+                    | "a"
+                    | "select"
+                    | "progress"
+                    | "form"
+                    | "h1"
+                    | "h2"
+                    | "h3"
+                    | "h4"
+                    | "h5"
+                    | "h6"
+            ) {
+                add("aria-current");
+            }
+        }
+    }
+    if !matches!(layout, "span" | "br" | "option") {
+        add("@pointerenter");
+        add("@pointerleave");
+        if matches!(
+            layout,
+            "button" | "input" | "textarea" | "a" | "select" | "div"
+        ) {
+            add("@focus");
+            add("@blur");
+        }
+        if matches!(tag, "input" | "textarea") {
+            add("@input");
+            add(":value");
+        }
+        if tag == "button" {
+            for name in ["@drag", "@dragend", "@dragcancel"] {
+                add(name);
+            }
+        }
+    }
+    if matches!(tag, "time" | "ins") {
+        add("datetime");
+    }
+    if matches!(tag, "blockquote" | "ins") {
+        add("cite");
+    }
+    if tag == "data" {
+        add("value");
+    }
+    if matches!(tag, "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
+        add("aria-level");
+    }
+    if matches!(tag, "button" | "input" | "textarea" | "select") {
+        add("autofocus");
+    }
+    if tag == "label" {
+        add("htmlFor");
+    }
+    if tag == "textarea" {
+        add("rows");
+        add("cols");
+    }
+    if tag == "input" {
+        add("size");
+        add("indeterminate");
+        add(":indeterminate");
+    }
+    if !matches!(layout, "br" | "option") {
+        add("className");
+    }
+    if tag == "fieldset" {
+        attrs.retain(|v| v != "disabled" && v != ":disabled");
+    }
+    if !matches!(layout, "span" | "option" | "br") {
+        data["attributeAliases"] = json!({"className":"class","ariaHidden":"aria-hidden","ariaDescription":"aria-description"});
+        if tag == "label" {
+            data["attributeAliases"]["htmlFor"] = "for".into();
+        }
+        if data["attributes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "aria-current")
+        {
+            data["attributeAliases"]["ariaCurrent"] = "aria-current".into();
+        }
+        if data["attributes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "aria-label")
+        {
+            data["attributeAliases"]["ariaLabel"] = "aria-label".into();
+        }
+    }
+    if !data["limitations"].is_array() {
+        data["limitations"] = json!([]);
+    }
+    if tag == "div" {
+        data["limitations"].as_array_mut().unwrap().push(json!("A noninteractive role=heading defaults to level 2. Literal aria-level accepts 1 through 6."));
+    }
+    if matches!(tag, "input" | "textarea") {
+        data["limitations"].as_array_mut().unwrap().push(json!("Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority."));
+    }
+    if tag == "input" {
+        data["limitations"].as_array_mut().unwrap().push(json!("Search, email, url and tel use the plain text editor. No validation or special keyboard. Indeterminate controls checkbox presentation independently of the boolean model."));
+    }
+    if !matches!(layout, "span" | "br" | "option") {
+        data["limitations"].as_array_mut().unwrap().push(json!("Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."));
+    }
     let inline = matches!(
         layout,
         "p" | "div" | "span" | "button" | "label" | "a" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
     );
     data["content"] = json!({"text":text,"elements":elements,"mixed":inline});
     if inline {
-        data["content"]["inlineTags"] = json!(["span", "strong", "b", "br"]);
+        data["content"]["inlineTags"] = json!(
+            TAGS.iter()
+                .copied()
+                .filter(|t| matches!(ruvue_compiler::layout_tag(t), "span" | "br"))
+                .collect::<Vec<_>>()
+        );
     }
     Some(data)
 }

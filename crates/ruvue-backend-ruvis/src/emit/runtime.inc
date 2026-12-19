@@ -46,6 +46,9 @@ enum Inline {
 impl Inline {
     fn parse(key: &'static str, value: &str) -> Result<Option<Self>, String> {
         let v = value.trim();
+        if key=="hidden" {
+            return match v {"true"=>Ok(Some(Self::Hidden)),"false"=>Ok(None),_=>Err("Expected a boolean hidden value".into())};
+        }
         if key == "v-show" {
             return match v {
                 "true" => Ok(None),
@@ -312,6 +315,7 @@ struct Template {
     pick: Option<(&'static str,&'static str)>,
     graphics: Option<(bool, &'static str)>,
     outline_offsets: ViewTable<f32>,
+    interaction: ViewTable<(Option<&'static str>, Option<bool>, bool, bool)>,
     typography: ViewTable<TypographySpec>,
     source_tag: &'static str,
     choice_model: Option<&'static str>,
@@ -349,6 +353,9 @@ struct Template {
     invalid: Option<(bool, &'static str)>,
     required: Option<(bool, &'static str)>,
     aria_hidden: Option<(bool, &'static str)>,
+    aria_description: Option<(bool, &'static str)>,
+    indeterminate: Option<(bool, &'static str)>,
+    autofocus: bool,
     aria_required: Option<(bool, &'static str)>,
     labelled_by: Option<(bool, &'static str)>,
     described_by: Option<(bool, &'static str)>,
@@ -669,7 +676,7 @@ impl Live {
             } else if (t.editor.is_some() || t.native_choice || t.labelled_by.is_some() || names_from_content(t.role) || t.role == Some("img")) && d.label.is_none() {
                 return Err("Expected a mounted accessible name or an aria-label fallback".into());
             }
-            d.semantics.description = resolve(&mut d.semantics.described_by);
+            d.semantics.description = resolve(&mut d.semantics.described_by).or_else(||d.semantics.description.take());
         }
         Ok(())
     }
@@ -864,7 +871,7 @@ impl Live {
                     let tab_unspecified = t.role == Some("tab")
                         && t.state.map(resolve).transpose()?.is_none_or(|s| s.is_empty());
                     let mixed = t.role == Some("checkbox")
-                        && t.state.map(resolve).transpose()?.as_deref() == Some("mixed");
+                        && (boolean(t.indeterminate)? || t.state.map(resolve).transpose()?.as_deref() == Some("mixed"));
                     let index = match t.tab_index.map(resolve).transpose()?.as_deref() {
                         Some("0") => Some(0),
                         Some("-1") => Some(-1),
@@ -937,7 +944,7 @@ impl Live {
                                 (Some(a),Some(b))=>Some(format!("{a} {b}")),
                                 (a,b)=>a.or(b),
                             },
-                            description: None,
+                            description: t.aria_description.map(resolve).transpose()?.filter(|s|!s.is_empty()),
                             aria_current: t.aria_current.map(resolve).transpose()?.filter(|v| !v.is_empty()),
                             aria_modal: t.aria_modal.map(|v| boolean(Some(v))).transpose()?,
                             aria_pressed: t.aria_pressed.map(|v| boolean(Some(v))).transpose()?,
@@ -1452,6 +1459,7 @@ impl Live {
         let mut changes = vec![];
         let mut widths = vec![];
         let mut heights = vec![];
+        let mut autofocus_target=None;
         let mut extras = vec![];
         let specs=Clone::clone(&self.specs);
         let mut styled_text = vec![];
@@ -1611,6 +1619,7 @@ impl Live {
             ];
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
             let hidden = layout.display == ui::taffy::Display::None;
+            if t.autofocus && prev.is_none() && !hidden && !d.disabled {autofocus_target=Some(d.key.clone());}
             let instance = prev.as_ref().map(|m| m.instance).unwrap_or_else(|| {
                 self.serial += 1;
                 self.serial
@@ -1903,7 +1912,27 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            extras.push((h, extra, d.disabled, clip_children, &t.typography[variant]));
+            let (cursor, selectable, contain_scroll, plain_control) = t.interaction[variant];
+            if cursor.is_some() || prev.as_ref().is_some_and(|m| t.interaction.get(m.variant).is_some_and(|v| v.0.is_some())) {
+                let cursor = match cursor {
+                    None => None,
+                    Some("default") => Some(ui::Cursor::Default),
+                    Some("pointer") => Some(ui::Cursor::Pointer),
+                    Some("text") => Some(ui::Cursor::Text),
+                    Some("grab") => Some(ui::Cursor::Grab),
+                    Some("grabbing") => Some(ui::Cursor::Grabbing),
+                    Some("crosshair") => Some(ui::Cursor::Crosshair),
+                    Some("move") => Some(ui::Cursor::Move),
+                    Some("col-resize" | "ew-resize") => Some(ui::Cursor::Horizontal),
+                    Some("row-resize" | "ns-resize") => Some(ui::Cursor::Vertical),
+                    Some("not-allowed" | "no-drop") => Some(ui::Cursor::Forbidden),
+                    Some("none") => Some(ui::Cursor::Hidden),
+                    Some(value) => return Err(format!("Unknown CSS cursor {value}")),
+                };
+                scene.set_cursor(h, cursor).map_err(|e|format!("Cursor: {e:?}"))?;
+            }
+            let selectable = selectable.or_else(|| prev.as_ref().and_then(|m| t.interaction.get(m.variant)?.1.map(|_|false)));
+            extras.push((h, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll));
             if !d.sections.is_empty() {
                 styled_text.push((h, d.sections.clone(), t.run_styles[variant].as_ref()));
             } else if t.run_styles.iter().any(|runs| !runs.is_empty())
@@ -2081,7 +2110,7 @@ impl Live {
                 scene.set_required(h, d.semantics.required)
                     .map_err(|e| format!("Required state: {e:?}"))?;
             }
-            if t.described_by.is_some() || t.slot_description.is_some() {
+            if t.described_by.is_some() || t.slot_description.is_some() || t.aria_description.is_some() {
                 scene.set_accessible_description(h, d.semantics.description.clone())
                     .map_err(|e| format!("Accessible description: {e:?}"))?;
             }
@@ -2091,13 +2120,13 @@ impl Live {
                     .map_err(|e| format!("Invalid state: {e:?}"))?;
             }
             if t.native_choice && t.role == Some("combobox") {
-                scene.set_select_indicator(h, Some(ui::Ink::Rgb(0))).map_err(|e|format!("Select indicator: {e:?}"))?;
+                scene.set_select_indicator(h, (!plain_control).then_some(ui::Ink::Rgb(0))).map_err(|e|format!("Select indicator: {e:?}"))?;
             }
             if t.native_choice && matches!(t.role,Some("checkbox" | "radio" | "progressbar")) {
                 if let Some((_, max, now)) = d.semantics.range {
                     scene.set_progress(h, now, max).map_err(|e| format!("Progress: {e:?}"))?;
                 }
-                scene.set_native_appearance(h, true).map_err(|e| format!("Control appearance: {e:?}"))?;
+                scene.set_native_appearance(h, !plain_control).map_err(|e| format!("Control appearance: {e:?}"))?;
             }
             if d.semantics.spin.is_none() && (t.value_text.is_some() || d.semantics.range.is_some()) {
                 scene
@@ -2162,7 +2191,7 @@ impl Live {
         if !changes.is_empty() {
             scene.apply(changes).map_err(|e| format!("{e:?}"))?
         }
-        for (h, extra, disabled, clip_children, typography) in extras {
+        for (h, extra, disabled, clip_children, typography, selectable, contain_scroll) in extras {
             let err = |e| format!("Native style error: {e:?}");
             scene.set_disabled(h, disabled).map_err(err)?;
             match extra {
@@ -2176,12 +2205,18 @@ impl Live {
                     // @apply_overflow_visible
                     scene
                         .set_scroll_axes(h, scroll[0], scroll[1], false)
-                        .map_err(err)?
+                        .map_err(err)?;
+                    if scroll[0] || scroll[1] {
+                        scene.set_scroll_chain(h, if contain_scroll { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
+                    }
                 }
                 Extras::Text(text, _visible, border, _colors) => {
                     scene.set_decoration(h, ui::Decoration { border, radii: [0.; 4], shadow: None }).map_err(err)?;
                     // @apply_border_colors
                     scene.set_text_style(h, text).map_err(err)?;
+                    if let Some(enabled) = selectable {
+                        scene.set_selectable(h, enabled).map_err(err)?;
+                    }
                     let (letter_spacing, features, variations) = typography;
                     scene.set_typography(h, ui::Typography {
                         letter_spacing: *letter_spacing, features: features.to_vec(), variations: variations.to_vec(),
@@ -2230,6 +2265,17 @@ impl Live {
         if !partial {
             self.configure_navigation(scene, opening)?;
             self.flat = self.flat_index(model);
+        }
+        if opening.is_none() && let Some(key)=autofocus_target && let Some(control)=self.mounted.get(&key) {
+            let mut ancestor=control.parent.as_ref();
+            let mut visible=!scene.accessibility_hidden(control.handle);
+            while let Some(parent)=ancestor.and_then(|k| self.mounted.get(k)) {
+                visible &= !parent.hidden;
+                ancestor=parent.parent.as_ref();
+            }
+            if visible {
+                scene.focus_preserving_modality(control.handle).map_err(|e|format!("Control autofocus: {e:?}"))?;
+            }
         }
         if let Some(i) = opening.filter(|&i| self.specs[i].popup_autofocus) {
             if let Some(key) = self.popups.iter().find(|key| key.0 == i) {

@@ -7,9 +7,9 @@
 | [Tailwind CSS](Tailwind.rv) | 0.150 | 0.394 | 工具类、圆角、禁用透明度、状态标签 |
 | [daisyUI](Daisy.rv) | 0.307 | 0.299 | 浅色主题按钮、语义变体和徽章 |
 | [Bulma](Bulma.rv) | 0.149 | 0.150 | 按钮、状态色和标签 |
-| [Bootstrap](Bootstrap.rv) | 0.162 | 0.240 | 按钮和徽章 |
-| [Pico CSS](Pico.rv) | 0.620 | 0.879 | 原生按钮、轮廓和对比色 |
-| [Pure.css](Pure.rv) | 1.281 | 1.434 | 按钮、禁用和按钮组 |
+| [Bootstrap](Bootstrap.rv) | 0.162 | 0.162 | 按钮和徽章 |
+| [Pico CSS](Pico.rv) | 0.620 | 0.840 | 原生按钮、轮廓和对比色 |
+| [Pure.css](Pure.rv) | 1.281 | 1.355 | 按钮、禁用和按钮组 |
 
 ## 准备并运行
 
@@ -54,4 +54,4 @@ daisyUI 在文档字体栈生效后曾短暂退回 2.158 / 2.171。使用独立�
 
 ## 保留的局部差异
 
-summary.json 的 row_mae 和对照图注明每一行在浏览器原坐标上的误差，不重新对齐。Pure 的 Button group 局部 MAE 为 5.380，浏览器横排，原生纵排并溢出，仍缺 inline-block 行内格式化、部分边框和词间距支持。Pico 首次 Tab 的 Actions 行 MAE 为 2.123。行指标用于定位，原全帧门槛保持不变。
+summary.json 的 row_mae 和对照图注明每一行在浏览器原坐标上的误差，不重新对齐。Pure 的 Button group 局部 MAE 为 5.380，浏览器横排，原生纵排并溢出，仍缺 inline-block 行内格式化、部分边框和词间距支持。Pico 首次 Tab 的 Actions 行 MAE 为 1.920。行指标用于定位，原全帧门槛保持不变。

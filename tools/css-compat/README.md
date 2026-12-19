@@ -69,10 +69,12 @@ Pass `--browser` with the path to an installed Chrome executable to skip the Chr
 
 The browser reads the same unchanged template nodes as the native scenario. Only the document wrapper, zero body margin and block display for the window host are supplied by the browser harness. The CSS link points at the same hash-checked bytes as the style src. The small inline layout rules center the controls. The daisyUI button and badge fixtures fix widths for repeatability. The Tailwind fixture measures intrinsic width. The official Tailwind CLI scans the original App.rv, which includes all utilities used in Tailwind.rv.
 
-The 50 frames use scale 1 and a height of 160 pixels. Each test captures native and browser frames from a shared event sequence. Inspect results/visual/comparison.png, summary.json, raw frames, native.json and native.log when a check fails.
+The 64 frames use scale 1 and a height of 160 pixels. Each test captures native and browser frames from a shared event sequence. Inspect results/visual/comparison.png, summary.json, raw frames, native.json and native.log when a check fails.
 
 | Fixture | Frames | Checks |
 | --- | ---: | --- |
+| Primitives | 3 | Flex and Grid shorthands, relative priorities, fixed units, static math and 2D transform order. Require exact full-frame RGB equality. |
+| Canvas | 11 | Independent document boxes, margin collapse, borders, percentage sizes, background propagation and media widths. Require identical bounds and zero differing pixels. |
 | Document | 6 | Root and body source order, inherit, window override, initial, unset and inherited custom properties. Require exact box sizes, expected ink, glyph bounds and full-frame comparison. |
 | Font | 4 | System UI at weights 400 and 600, explicit Arial before system-ui, and ui-sans-serif fallback. Check glyph bounds alongside whole-frame error. |
 | Typography | 2 | Text border bounds, inherited spacing and glyph bounds. Arial does not establish variable-axis support. |
@@ -96,3 +98,7 @@ Each frame compares the exact sampled fill and background. The solid-fill edges 
 - Logical spacing resolves after variable substitution using the computed direction. Nested width and reduced-motion queries preserve the position of each declaration run, including across repeated imports.
 - CSS color interpolation supports two weighted stops in srgb, srgb-linear, oklab and oklch. Other interpolation methods remain unsupported. Conversion to the 8-bit target clips extended RGB channels.
 - See [observed differences](DIFFERENCES.md). The visual command exits unsuccessfully on any mismatch, including known ones. Keep all six distributions in the regression run.
+
+## Native interaction probe
+
+Run `python tools/css-compat/interaction.py <path-to-ruvue>` from the repository root. The probe emits Interaction.rv and Elements.rv, appends Rust tests to both generated programs and runs Cargo against registry Ruvis 0.2.1 in the ignored results directory. It checks the scene cursor, programmatic selection of ordinary text, wheel chaining across two nested viewports, and progress paint before, during and after hover. The elements probe also checks native list, item, group and heading roles, initial focus, accessible description, hidden geometry, aria-hidden, inline run styles and type selectors. No external stylesheet or reference image is rewritten. The probe needs the desktop build dependencies but opens no window.

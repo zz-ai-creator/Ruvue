@@ -61,6 +61,25 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     for tag in ["strong", "b"] {
         assert_eq!(contracts[tag]["defaults"]["fontWeight"], 700);
     }
+    for (tag, name) in [
+        ("div", "data-*"),
+        ("button", "aria-current"),
+        ("input", "aria-hidden"),
+        ("textarea", "rows"),
+        ("input", "@input"),
+        ("button", "@focus"),
+        ("input", "indeterminate"),
+        ("div", "@pointerenter"),
+    ] {
+        assert!(
+            contracts[tag]["attributes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == name),
+            "{tag} {name}"
+        );
+    }
     assert_eq!(contracts["nav"]["defaults"]["role"], "navigation");
     assert_eq!(contracts["section"]["defaults"]["display"], "block");
     assert_eq!(contracts["div"]["defaults"]["display"], "block");
@@ -453,7 +472,42 @@ fn rust_tag_boundaries_are_checked_before_host_compilation() {
         "<section>\n<strong>First</strong>\n<button>Go</button></section>",
         true,
     );
+    probe(
+        r#"<p><em>One</em><i>I</i><u>U</u><ins cite="file" datetime="2026">Added</ins><small>S</small><mark>M</mark><code>C</code><kbd>K</kbd><samp>S</samp><var>V</var><cite>Book</cite><abbr title="Long">A</abbr><time datetime="2026">Now</time><data value="42">Answer</data><dfn>D</dfn></p>"#,
+        true,
+    );
+    probe(
+        r#"<figure><figcaption>Caption</figcaption></figure><blockquote cite="file">Q</blockquote><address>A</address><hgroup><h3>H</h3></hgroup><dl><dt>T</dt><dd>D</dd></dl><search/><ul><li>Item</li></ul><ol><li>Item</li></ol><fieldset aria-label="Group"><legend>L</legend><output>Value</output></fieldset>"#,
+        true,
+    );
+    probe(
+        r#"<div ROLE="HEADING" aria-level="2">Title</div><button aria-current="PAGE" data-state="Ready" autofocus>Open</button><div hidden/><div ariaHidden="TRUE"/>"#,
+        true,
+    );
+    for kind in ["SEARCH", "email", "url", "tel"] {
+        probe(
+            &format!(
+                r#"<label htmlFor="entry">Name</label><input ID="entry" type="{kind}" v-model="state" size="12" ariaLabel="Name"/><textarea aria-label="Notes" rows="4" cols="24" v-model="state"/>"#
+            ),
+            true,
+        );
+    }
     for (body, reason) in [
+        (r#"<div aria-level="4"/>"#, "requires a heading"),
+        (r#"<div role="heading" aria-level="7"/>"#, "aria-level"),
+        (
+            r#"<button autofocus>A</button><button autofocus>B</button>"#,
+            "Only one autofocus",
+        ),
+        (r#"<fieldset disabled/>"#, "descendant propagation"),
+        (
+            r#"<input size="0" aria-label="Name" v-model="state"/>"#,
+            "positive integer",
+        ),
+        (
+            r#"<textarea rows="x" aria-label="Notes" v-model="state"/>"#,
+            "positive integer",
+        ),
         (
             "<div>Raw <strong>word</strong><button>Go</button></div>",
             "Mixed inline",
@@ -486,4 +540,58 @@ fn rust_tag_boundaries_are_checked_before_host_compilation() {
             "{result}"
         );
     }
+}
+
+#[test]
+#[ignore = "Builds a Rust control host for interactive semantics"]
+fn checkbox_visibility_and_description() {
+    let dir = std::env::temp_dir().join(format!("ruvue-interactive-tags-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("App.rv"),r#"<template><window width="400px" height="400px"><input TYPE="CHECKBOX" v-model="state" aria-label="Ready" :indeterminate="state" autofocus aria-description="Select all"/><button :hidden="state">Action</button></window></template><script lang="rust">type State=bool;</script>"#).unwrap();
+    fs::write(dir.join("test.json"),r#"[{"assertFocused": "Ready"}, {"assertSemantics": {"label": "Ready", "checked": false, "description": "Select all"}}, {"assertVisible": "Action"}, {"click": "Ready"}, {"assertSemantics": {"label": "Ready", "checked": "mixed"}}, {"assertHidden": "Action"}, {"click": "Ready"}, {"assertVisible": "Action"}]"#).unwrap();
+    for host in ["required", "off"] {
+        let result = invoke(
+            &dir,
+            &[
+                "test",
+                "App.rv",
+                "--scenario",
+                "test.json",
+                "--engine",
+                "native",
+            ],
+            host,
+            true,
+        );
+        assert_eq!(result["steps"].as_array().unwrap().len(), 8);
+    }
+    for (source, steps) in [
+        (
+            r#"<template><window><div hidden><button autofocus>Gone</button></div><button>Visible</button></window></template>"#,
+            r#"[{"assertVisible":"Visible"},{"assertHidden":"Gone"}]"#,
+        ),
+        (
+            r#"<template><window width="400px" height="400px"><div><input type="EMAIL" aria-label="Contact" size="12" v-model="state" autofocus/><textarea aria-label="Notes" cols="12" rows="3" v-model="state"/></div></window></template><script lang="rust">type State=String;</script><style>input[type="email"] {background:#abcdef;}</style>"#,
+            r#"[{"assertFocused":"Contact"},{"assertBounds":{"label":"Contact","width":115,"tolerance":1}},{"assertBounds":{"label":"Notes","width":105,"height":51,"tolerance":1}},{"type":"A"},{"assertValue":{"label":"Notes","value":"A"}}]"#,
+        ),
+    ] {
+        fs::write(dir.join("App.rv"), source).unwrap();
+        fs::write(dir.join("test.json"), steps).unwrap();
+        for host in ["required", "off"] {
+            invoke(
+                &dir,
+                &[
+                    "test",
+                    "App.rv",
+                    "--scenario",
+                    "test.json",
+                    "--engine",
+                    "native",
+                ],
+                host,
+                true,
+            );
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
 }

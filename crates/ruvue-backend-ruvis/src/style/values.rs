@@ -79,6 +79,42 @@ fn term(p: &mut Parser, depth: u8) -> Parsed<Term> {
             "vh" => l.vh = *value / 100.,
             _ => return Err(ParseError::unexpected_token()),
         },
+        Token::Function(n)
+            if ["min", "max", "clamp"]
+                .iter()
+                .any(|k| n.eq_ignore_ascii_case(k)) =>
+        {
+            let kind = n.to_ascii_lowercase();
+            return p.parse_nested_block(|q| {
+                let args = q.parse_comma_separated(|arg| sum(arg, depth + 1))?;
+                let invalid = ParseError::unexpected_token;
+                let choose = |a: Term, b: Term, min: bool| {
+                    let (x, y) = match (a, b) {
+                        (Number(x), Number(y)) => (x, y),
+                        (Length(x), Length(y))
+                            if x.vw == y.vw && x.vh == y.vh && x.percent == y.percent =>
+                        {
+                            (x.px, y.px)
+                        }
+                        _ => return Err(invalid()),
+                    };
+                    if !x.is_finite() || !y.is_finite() {
+                        return Err(invalid());
+                    }
+                    Ok(if (x < y) == min { a } else { b })
+                };
+                if kind == "clamp" {
+                    let [lo, val, hi] = args.as_slice() else {
+                        return Err(invalid());
+                    };
+                    choose(*lo, choose(*val, *hi, true)?, false)
+                } else {
+                    let mut args = args.into_iter();
+                    let first = args.next().ok_or_else(invalid)?;
+                    args.try_fold(first, |a, b| choose(a, b, kind == "min"))
+                }
+            });
+        }
         Token::ParenthesisBlock => return p.parse_nested_block(|q| sum(q, depth + 1)),
         Token::Function(n) if n.eq_ignore_ascii_case("calc") => {
             return p.parse_nested_block(|q| sum(q, depth + 1));
@@ -183,6 +219,30 @@ fn expand(
                 };
                 out.push_str(&format!("{}px", value * basis))
             }
+            Token::Dimension { value, unit, .. } if units.is_some() => {
+                let (factor, suffix) = match unit.to_ascii_lowercase().as_str() {
+                    "px" => (1., "px"),
+                    "in" => (96., "px"),
+                    "cm" => (96. / 2.54, "px"),
+                    "mm" => (96. / 25.4, "px"),
+                    "q" => (96. / 101.6, "px"),
+                    "pc" => (16., "px"),
+                    "pt" => (96. / 72., "px"),
+                    "turn" => (360., "deg"),
+                    "grad" => (0.9, "deg"),
+                    "rad" => (180. / std::f32::consts::PI, "deg"),
+                    "deg" => (1., "deg"),
+                    _ => {
+                        out.push_str(p.slice_from(start));
+                        continue;
+                    }
+                };
+                let n = value * factor;
+                if !n.is_finite() {
+                    return Err(ParseError::unexpected_token());
+                }
+                out.push_str(&format!("{n}{suffix}"));
+            }
             Token::Percentage { unit_value, .. } if units.is_some_and(|f| f.font_percentage) => {
                 out.push_str(&format!("{}px", unit_value * units.unwrap().em))
             }
@@ -215,7 +275,12 @@ fn expand(
                 };
                 let inner = p.parse_nested_block(|q| expand(q, tokens, stack, units, depth + 1))?;
                 let raw = format!("{name}({inner})");
-                if units.is_some() && name.eq_ignore_ascii_case("calc") {
+                if units.is_some()
+                    && matches!(
+                        name.to_ascii_lowercase().as_str(),
+                        "calc" | "min" | "max" | "clamp"
+                    )
+                {
                     match numeric(&raw).ok_or_else(ParseError::unexpected_token)? {
                         Term::Number(n) => out.push_str(&n.to_string()),
                         Term::Length(l) if l.percent == 0. && l.vw == 0. && l.vh == 0. => {

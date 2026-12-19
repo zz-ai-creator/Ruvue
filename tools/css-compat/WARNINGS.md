@@ -1,6 +1,6 @@
 # Six-library warning audit
 
-The latest six-library run has 90 warning cases, 60 categories and 13,378 expanded events. Earlier runs had 14,417 events after the first Ruvis integration and 15,080 before the parser work. Tailwind 5 and 11 each have 34 parser recoveries. Document font rules now reach the native viewport. Three previously unmatched declarations per sheet are now reported (text size adjustment, tab size and tap highlight). The daisyUI distribution has 31 backend warnings. Expanded counts change as nested rules become reachable.
+The latest six-library run has 88 warning cases, 55 categories and 13,283 expanded events. Against the independent document layout baseline of 13,372, the changes remove 36 vendor alias, 28 cursor, 15 user-select, 8 outline and 2 flex-flow events. The document boxes removed three min-width diagnostics from Bulma and three duplicate background-repeat diagnostics from Pico. The latter declaration still produces a warning on the layout primitive. Earlier runs had 14,417 events after the first Ruvis integration and 15,080 before the parser work. Tailwind 5 and 11 each have 34 parser recoveries. Document font rules now reach the native viewport. Three previously unmatched declarations per sheet are now reported (text size adjustment, tab size and tap highlight). The daisyUI distribution has 28 backend warnings. Expanded counts change as nested rules become reachable.
 
 ## Earlier parser and inheritance snapshot
 

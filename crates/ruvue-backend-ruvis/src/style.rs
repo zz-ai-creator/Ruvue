@@ -22,7 +22,12 @@ pub(crate) struct Style {
     content: [Option<Length>; 2],
     effects: effects::Effects,
     background: Option<u32>,
+    propagate_body: bool,
     themed_button: bool,
+    pub(crate) cursor: Option<String>,
+    pub(crate) selectable: Option<bool>,
+    pub(crate) contain_scroll: bool,
+    pub(crate) plain_control: bool,
     pub(crate) transition: u64,
     pub(crate) hide_outline: bool,
     pub(crate) inset_outline: Option<(f32, String)>,
@@ -108,7 +113,7 @@ fn signed_px(s: &str) -> Option<f32> {
     }
 }
 fn px(s: &str) -> Option<f32> {
-    if s == "0" {
+    if number(s) == Some(0.) {
         Some(0.)
     } else {
         number(s.strip_suffix("px")?)
@@ -259,6 +264,9 @@ fn rgb(s: &str) -> Option<u32> {
     (a == 255).then_some(rgb)
 }
 mod defaults;
+pub(crate) fn is_editor_node(node: &UiNode) -> bool {
+    defaults::is_editor(node)
+}
 mod effects;
 mod inline;
 mod perceptual;
@@ -488,6 +496,7 @@ pub(super) fn inherited_ids(
         .enumerate()
         .map(|(id, style)| {
             let mut key = Style::inherited(Some(style));
+            key.propagate_body = node.source_tag == "body" && style.propagate_body;
             key.retain_tokens(reads);
             key.paths.retain(|p| paths.contains(p.as_str()));
             // A block parent changes the formatting context of wrapping text.
@@ -595,6 +604,8 @@ impl Style {
     fn inherited(parent: Option<&Self>) -> Self {
         let mut style = Style::default();
         if let Some(p) = parent {
+            style.cursor.clone_from(&p.cursor);
+            style.selectable = p.selectable;
             style.paths.clone_from(&p.paths);
             style.rem = p.rem;
             style.basis = p.content;
@@ -632,8 +643,68 @@ impl Style {
         state: usize,
         viewport: f32,
     ) -> Result<Self, Error> {
-        // The web document contributes two cascade contexts, not two
-        // rendered boxes. Keep host attributes and state on window alone.
+        let mut style = Self::cascade(node, rules, parent, active, state, viewport)?;
+        if node.attribute("hidden").is_some() {
+            style
+                .layout
+                .insert("display".into(), "Display::None".into());
+        }
+        // Paint propagated backgrounds exactly once, even for translucent fills.
+        if node.source_tag == "html" {
+            style.propagate_body = style.transparent_background();
+        }
+        if node.source_tag == "html"
+            || node.source_tag == "body" && parent.is_some_and(|p| p.propagate_body)
+        {
+            style.background = None;
+            style.alpha = None;
+            style.effects.gradient = None;
+            style.effects.overlay = None;
+        }
+        Ok(style)
+    }
+
+    fn transparent_background(&self) -> bool {
+        self.background.is_none()
+            && self.alpha.is_none_or(|v| v & 255 == 0)
+            && self.effects.gradient.is_none()
+            && self.effects.overlay.is_none()
+    }
+
+    fn cascade(
+        node: &UiNode,
+        rules: &[&StyleRule],
+        parent: Option<&Self>,
+        active: &[&str],
+        state: usize,
+        viewport: f32,
+    ) -> Result<Self, Error> {
+        if node.source_tag == "$viewport" {
+            let root = &node.children[0];
+            let environment = state & (8192 | 16384);
+            let html = Self::cascade(root, rules, None, &[], environment, viewport)?;
+            let paint = if html.transparent_background() {
+                Self::cascade(
+                    &root.children[0],
+                    rules,
+                    Some(&html),
+                    &[],
+                    environment,
+                    viewport,
+                )?
+            } else {
+                html
+            };
+            // The viewport's column isolates root margins from body margins.
+            let mut canvas = Self {
+                background: paint.background,
+                alpha: paint.alpha,
+                ..Self::default()
+            };
+            canvas.effects.gradient = paint.effects.gradient;
+            canvas.effects.overlay = paint.effects.overlay;
+            return Ok(canvas);
+        }
         let document;
         let parent = if node.root && node.source_tag == "window" && parent.is_none() {
             let mut ancestor = UiNode {
@@ -653,19 +724,28 @@ impl Style {
             };
             // Only environment flags apply to the document ancestors.
             let environment = state & (8192 | 16384);
-            let html = Self::lower(&ancestor, rules, None, &[], environment, viewport)?;
+            let html = Self::cascade(&ancestor, rules, None, &[], environment, viewport)?;
             ancestor.source_tag = "body".into();
             ancestor.root = false;
-            document = Self::lower(&ancestor, rules, Some(&html), &[], environment, viewport)?;
+            document = Self::cascade(&ancestor, rules, Some(&html), &[], environment, viewport)?;
             Some(&document)
         } else {
             parent
         };
-        let font_root = node.root && node.source_tag != "window";
+        let font_root = node.source_tag == "html" || node.root && node.source_tag != "window";
         let mut style = Self::inherited(parent);
         // A child edge can still match against parent.paths below. Do not
         // forward it to grandchildren unless this node starts a new match.
         style.paths.retain(|path| !path.ends_with('>'));
+        if node.source_tag == "html" {
+            style.layout.insert("flex_shrink".into(), "0.0".into());
+        }
+        if node.source_tag == "window" && !node.root {
+            style
+                .layout
+                .insert("display".into(), "Display::Block".into());
+            style.visible_overflow = [true; 2];
+        }
         style.browser_defaults(node, state);
         style.element_defaults(node);
         // Text ink may extend past the glyph advance inside a visible line box.
@@ -679,7 +759,7 @@ impl Style {
         // Element defaults precede author rules. Keep the engine defaults for
         // internal panels used by editors, switches and overlays.
         match node.source_tag.as_str() {
-            "div" | "form" => {
+            "div" | "form" | "html" | "body" => {
                 style
                     .layout
                     .insert("display".into(), "Display::Block".into());
@@ -958,6 +1038,9 @@ impl Style {
         }
         let mut native_appearance = true;
         let mut translation = [0.; 2];
+        let mut rotation = 0.;
+        let mut scaling = [1.; 2];
+        let mut scale_source = None;
         let mut outline_width = None;
         let mut outline_color = None;
         let mut solid_outline = false;
@@ -1026,6 +1109,9 @@ impl Style {
                     _ => state & 8192 != 0,
                 };
                 let mut v = v.as_str();
+                if d.name == "outline" && px(v) == Some(0.) {
+                    v = "none";
+                }
                 if !hint && d.name == "box-sizing" && v.eq_ignore_ascii_case("inherit") {
                     let sizing = parent.map_or("BoxSizing::ContentBox", |p| {
                         p.layout
@@ -1113,11 +1199,88 @@ impl Style {
                         _ => {}
                     }
                 }
+                if d.name == "cursor"
+                    && matches!(
+                        v,
+                        "initial"
+                            | "unset"
+                            | "inherit"
+                            | "auto"
+                            | "default"
+                            | "pointer"
+                            | "text"
+                            | "grab"
+                            | "grabbing"
+                            | "crosshair"
+                            | "move"
+                            | "col-resize"
+                            | "row-resize"
+                            | "ew-resize"
+                            | "ns-resize"
+                            | "not-allowed"
+                            | "no-drop"
+                            | "none"
+                    )
+                {
+                    style.cursor = match v {
+                        "inherit" | "unset" => parent.and_then(|p| p.cursor.clone()),
+                        "initial" | "auto" => None,
+                        _ => Some(v.into()),
+                    };
+                    return Ok(());
+                }
+                if d.name == "user-select"
+                    && !defaults::is_editor(node)
+                    && matches!(
+                        v,
+                        "text" | "none" | "auto" | "inherit" | "initial" | "unset"
+                    )
+                {
+                    style.selectable = match v {
+                        "text" => Some(true),
+                        "none" => Some(false),
+                        "inherit" => parent.and_then(|p| p.selectable),
+                        _ => Some(!parent.is_some_and(|p| p.selectable == Some(false))),
+                    };
+                    return Ok(());
+                }
+                if d.name == "overscroll-behavior"
+                    && node.tag != "text"
+                    && let Some((x, y)) = logical_pair(v)
+                    && x == y
+                    && matches!(x, "auto" | "contain" | "none" | "initial" | "unset")
+                {
+                    style.contain_scroll = matches!(x, "none" | "contain");
+                    return Ok(());
+                }
+                if d.name == "appearance"
+                    && (matches!(node.source_tag.as_str(), "select" | "progress")
+                        || node.source_tag == "input" && !defaults::is_editor(node))
+                    && matches!(v, "none" | "auto" | "initial" | "unset")
+                {
+                    style.plain_control = v != "auto";
+                    return Ok(());
+                }
                 if d.name == "appearance"
                     && node.source_tag == "button"
                     && matches!(v, "button" | "auto" | "none")
                 {
                     native_appearance = v != "none";
+                    return Ok(());
+                }
+                if node.tag != "text"
+                    && d.name == "scale"
+                    && let Some(pair) = effects::scaling(v)
+                {
+                    scaling = pair;
+                    scale_source = Some((d.byte, origin));
+                    return Ok(());
+                }
+                if node.tag != "text"
+                    && d.name == "rotate"
+                    && let Some(angle) = effects::rotation(v)
+                {
+                    rotation = angle;
                     return Ok(());
                 }
                 if d.name == "translate"
@@ -1129,7 +1292,7 @@ impl Style {
                 }
                 if node.tag != "text" {
                     match d.name.as_str() {
-                        "outline-width" if px(v).is_some_and(|n| n > 0.) => {
+                        "outline-width" if px(v).is_some() => {
                             outline_width = px(v);
                             return Ok(());
                         }
@@ -1259,7 +1422,14 @@ impl Style {
                 return Err((at, message));
             }
             if d.important && !d.name.starts_with("--") {
-                let (first, second) = style.physical_edges(&d.name);
+                let (first, second) = match d.name.as_str() {
+                    "place-items" => ("align-items", Some("justify-items")),
+                    "place-content" => ("align-content", Some("justify-content")),
+                    "place-self" => ("align-self", Some("justify-self")),
+                    "flex-flow" => ("flex-direction", Some("flex-wrap")),
+                    "gap" => ("row-gap", Some("column-gap")),
+                    _ => style.physical_edges(&d.name),
+                };
                 for key in std::iter::once(first).chain(second) {
                     let key = if key == "background-color" {
                         "background"
@@ -1281,11 +1451,28 @@ impl Style {
         if defaults::is_editor(node) {
             let em = style.size.unwrap_or(CONTROL_SIZE);
             let multiline = node.source_tag == "textarea";
-            let rows = if multiline { 2. } else { 1. };
+            let count = |key: &str, default: f32| -> Result<f32, Error> {
+                let Some(attr) = node.attribute_node(key) else {
+                    return Ok(default);
+                };
+                attr.value
+                    .parse::<u16>()
+                    .ok()
+                    .filter(|n| *n > 0 && attr.role == Role::Literal)
+                    .map(f32::from)
+                    .ok_or_else(|| {
+                        (
+                            attr.byte,
+                            format!("Expected a positive integer {key} up to 65535"),
+                        )
+                    })
+            };
+            let rows = if multiline { count("rows", 2.)? } else { 1. };
+            let columns = count(if multiline { "cols" } else { "size" }, 20.)?;
             // Chromium's 20-column intrinsic sizes include the editor gutter.
             // These are content dimensions, before CSS padding and border.
             let advance = if multiline { 7. } else { 7.7 };
-            let width = (20_f32 * advance * em / CONTROL_SIZE).round() + 15.;
+            let width = (columns * advance * em / CONTROL_SIZE).round() + 15.;
             let height = rows * style.line.unwrap_or((em * 1.125).round());
             // A fallback intrinsic width must not turn an auto cross size into
             // a definite width. Leave explicit widths and non-stretch items alone.
@@ -1360,10 +1547,32 @@ impl Style {
             }
         }
         style.themed_button &= native_appearance;
-        if translation != [0.; 2] {
-            style.effects.prepend_translation(translation);
+        if style
+            .effects
+            .compose(translation, rotation, scaling)
+            .is_none()
+        {
+            let message = "Unsupported CSS transform composition (shear or overflow)".to_owned();
+            if let Some((byte, Some((file, warnings, base)))) = scale_source {
+                let at = byte - base;
+                if warnings.lock().unwrap().insert((at, message.clone())) {
+                    eprintln!(
+                        "warning: {}:{at}: skipped declaration: {message}",
+                        file.display()
+                    );
+                }
+                style
+                    .effects
+                    .compose(translation, rotation, [1.; 2])
+                    .ok_or((byte, message))?;
+            } else {
+                return Err((scale_source.map_or(node.byte, |v| v.0), message));
+            }
         }
-        if solid_outline && let (Some(width), Some(color)) = (outline_width, outline_color) {
+        if solid_outline
+            && let (Some(width), Some(color)) = (outline_width, outline_color)
+            && width > 0.
+        {
             style.inset_outline = Some((width, color));
             style.hide_outline = true;
         }
@@ -1919,6 +2128,31 @@ impl Style {
                 _ => return None,
             }
             .into(),
+            "flex-flow" if panel => {
+                let (mut direction, mut wrap) = (None, None);
+                for word in v.split_whitespace() {
+                    match word {
+                        "row" | "column" | "row-reverse" | "column-reverse"
+                            if direction.is_none() =>
+                        {
+                            direction = Some(word)
+                        }
+                        "nowrap" | "wrap" | "wrap-reverse" if wrap.is_none() => wrap = Some(word),
+                        _ => return None,
+                    }
+                }
+                if direction.is_none() && wrap.is_none() {
+                    return None;
+                }
+                self.set(d, "flex-direction", direction.unwrap_or("row"), node, dark)?;
+                return self.set(d, "flex-wrap", wrap.unwrap_or("nowrap"), node, dark);
+            }
+            "place-items" | "place-content" | "place-self" => {
+                let (align, justify) = logical_pair(v)?;
+                let suffix = key.strip_prefix("place-")?;
+                self.set(d, &format!("align-{suffix}"), align, node, dark)?;
+                return self.set(d, &format!("justify-{suffix}"), justify, node, dark);
+            }
             "flex-direction" if panel => format!(
                 "FlexDirection::{}",
                 match v {
@@ -1968,6 +2202,10 @@ impl Style {
                 _ => return None,
             }
             .into(),
+            "aspect-ratio" if v == "auto" => {
+                self.layout.remove(&field);
+                return Some(());
+            }
             "aspect-ratio" => {
                 let (a, b) = v.split_once('/').unwrap_or((v, "1"));
                 let n = number(a.trim())? / number(b.trim())?;
@@ -1979,15 +2217,34 @@ impl Style {
             "justify-items" | "justify-self" | "align-items" | "justify-content"
             | "align-content" | "align-self" => {
                 let content = key.ends_with("content");
-                if !matches!(
-                    v,
-                    "start" | "end" | "center" | "stretch" | "flex-start" | "flex-end"
-                ) && (content || v != "baseline")
-                    && !(content && matches!(v, "space-between" | "space-around" | "space-evenly"))
+                if key.ends_with("-self") && v == "auto" {
+                    self.layout.remove(&field);
+                    return Some(());
+                }
+                let (safe, word) = if let Some(x) = v.strip_prefix("safe ") {
+                    (true, x)
+                } else {
+                    (false, v.strip_prefix("unsafe ").unwrap_or(v))
+                };
+                let position =
+                    matches!(word, "start" | "end" | "center" | "flex-start" | "flex-end")
+                        || !content && matches!(word, "self-start" | "self-end");
+                if !position
+                    && (word != v
+                        || !(matches!(word, "normal" | "stretch")
+                            || !content && word == "baseline"
+                            || content
+                                && matches!(
+                                    word,
+                                    "space-between" | "space-around" | "space-evenly"
+                                )))
                 {
                     return None;
                 }
-                let constant = v.replace('-', "_").to_ascii_uppercase();
+                let mut constant = word.replace('-', "_").to_ascii_uppercase();
+                if safe {
+                    constant.insert_str(0, "SAFE_");
+                }
                 if content {
                     format!("AlignContent::{constant}")
                 } else if key.ends_with("-self") {
@@ -2041,12 +2298,18 @@ impl Style {
                 return Some(());
             }
             "gap" | "row-gap" | "column-gap" if panel => {
-                let val = length(v, false)?;
+                let (a, b) = if key == "gap" {
+                    logical_pair(v)?
+                } else {
+                    (v, v)
+                };
+                let gap = |v: &str| length(if v == "normal" { "0" } else { v }, false);
+                let val = gap(a)?;
                 if key != "column-gap" {
                     self.layout.insert("gap.height".into(), val.clone());
                 }
                 if key != "row-gap" {
-                    self.layout.insert("gap.width".into(), val);
+                    self.layout.insert("gap.width".into(), gap(b)?);
                 }
                 return Some(());
             }
@@ -2245,7 +2508,11 @@ impl Style {
         self.effects.emit(&self.text_ink())
     }
     pub fn needs_scene_style(&self) -> bool {
-        self.effects != effects::Effects::default()
+        self.cursor.is_some()
+            || self.selectable.is_some()
+            || self.contain_scroll
+            || self.plain_control
+            || self.effects != effects::Effects::default()
             || self.layout.values().any(|v| v.contains("vp["))
             || self.scroll.iter().any(|v| *v)
             || self.inset_outline.is_some()
@@ -2385,10 +2652,12 @@ fn matches_simple(
     match atom.strip_prefix('@') {
         // Candidate filtering runs before the two document contexts exist.
         // During the cascade only their own element selectors may match.
-        Some("html" | "body" | "root") if node.root && node.source_tag == "window" => {
+        Some("html" | "body" | "root")
+            if node.root && matches!(node.source_tag.as_str(), "window" | "$viewport") =>
+        {
             state.is_none()
         }
-        Some("root") => node.root,
+        Some("root") => node.root || node.source_tag == "html",
         Some("scope" | "*") => true,
         // The live host moves the disabled attribute into its state table.
         // Keep candidates during filtering, then test the actual variant.
@@ -2637,6 +2906,93 @@ mod selector_list_tests {
         assert!(style.italic);
         assert!(style.effects.emit("ink").contains("translate:[3.0, 0.5]"));
         assert!(effects::translation("10%").is_none());
+        assert!(effects::translation("0 10%").is_none());
+    }
+
+    fn css_box(css: &str) -> Result<Style, Error> {
+        let src =
+            format!(r#"<template><div class="item"/></template><style>.item {{{css}}}</style>"#);
+        let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+        Style::lower(
+            &c.root,
+            &c.styles.iter().collect::<Vec<_>>(),
+            None,
+            &[],
+            0,
+            800.,
+        )
+    }
+    #[test]
+    fn shorthand_priority_defaults_and_units() {
+        let s=css_box("display:flex; --g:normal 6pt; grid-gap:var(--g); grid-row-gap:1pc!important; row-gap:2px; flex-direction:column; flex-flow:wrap; place-content:center end!important; justify-content:start; padding-left:clamp(1px,calc(1in - 6pt),100px); padding-right:max(2px,min(20px,1pc)); outline:2px solid red;outline:-0.0; color:rebeccapurple").unwrap();
+        for (key, val) in [
+            ("gap.height", "length(16.0)"),
+            ("gap.width", "length(8.0)"),
+            ("flex_direction", "FlexDirection::Row"),
+            ("flex_wrap", "FlexWrap::Wrap"),
+            ("justify_content", "AlignContent::END"),
+            ("padding.left", "length(88.0)"),
+            ("padding.right", "length(16.0)"),
+        ] {
+            assert_eq!(s.layout[key], val, "{key}");
+        }
+        assert_eq!(s.color, Some(0x663399));
+        assert!(s.outer_outline.is_none());
+        assert!(s.important.contains(&"justify-content".to_string()));
+        for v in [
+            "padding-left:min(1px,2)",
+            "padding-left:clamp(1px,2px)",
+            "gap:normal garbage",
+            "place-items:start invalid",
+            "flex-flow:wrap nowrap",
+            "scale:2 1;transform:rotate(45deg)",
+        ] {
+            assert!(css_box(v).is_err(), "{v}");
+        }
+    }
+    #[test]
+    fn independent_transform_order_and_cascade() {
+        let a=css_box("rotate:0.25turn;scale:200%;translate:10px 5px;transform:translate(3px,4px) rotate(100grad)").unwrap();
+        let b=css_box("transform:translate(3px,4px) rotate(90deg);translate:10px 5px;scale:2!important;scale:3;rotate:z 90deg").unwrap();
+        assert_eq!(a.effects, b.effects);
+        let out = a.effects.emit("ink");
+        assert!(
+            out.contains("degrees:180.0") && out.contains("scale:[2.0, 2.0]"),
+            "{out}"
+        );
+        assert!(
+            css_box("rotate:1rad; rotate:none;scale:none;transform:none")
+                .unwrap()
+                .effects
+                .transform
+                .is_none()
+        );
+    }
+    #[test]
+    fn interaction_values_inherit_and_reset() {
+        let a = css_box(
+            "cursor:pointer;-webkit-user-select:none;overscroll-behavior:contain;overflow:auto",
+        )
+        .unwrap();
+        assert_eq!(a.cursor.as_deref(), Some("pointer"));
+        assert_eq!(a.selectable, Some(false));
+        assert!(a.contain_scroll);
+        let child = Style::inherited(Some(&a));
+        assert_eq!(child.cursor, a.cursor);
+        assert_eq!(child.selectable, a.selectable);
+        assert!(!child.contain_scroll);
+        let b=css_box("cursor:pointer;cursor:auto;user-select:none;user-select:text;overscroll-behavior:none;overscroll-behavior:auto").unwrap();
+        assert_eq!(
+            (b.cursor, b.selectable, b.contain_scroll),
+            (None, Some(true), false)
+        );
+        for v in [
+            "cursor:progress",
+            "user-select:all",
+            "overscroll-behavior:auto contain",
+        ] {
+            assert!(css_box(v).is_err());
+        }
     }
 
     #[test]

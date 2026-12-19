@@ -8,7 +8,7 @@ Windows, Chrome, native Ruvis at scale 1. The six distributions and their varian
 
 The original 38 frames now pass with native signed offsets and nonmodal Tab exit. The separate ordinary text probes use a 2px solid border and inherited normal or 3px letter spacing. Both probes had zero full-frame RGB error and identical border bounds. The measured glyph width grew from 41px to 53px. The Arial fixture cannot establish the effect of a variable font axis.
 
-The 50-frame suite also covers system-ui at 400 and 600, an explicit Arial override and a UI sans-serif fallback. The Windows joint run reproduced all four Chrome glyph bounds at zero full-frame MAE. The 12 [Gallery frames](../../examples/css-gallery/README.md) remain a separate check. Inspect their row errors for layout defects hidden by the shared background.
+The 64-frame suite also covers system-ui at 400 and 600, an explicit Arial override and a UI sans-serif fallback. The Windows joint run reproduced all four Chrome glyph bounds at zero full-frame MAE. The 12 [Gallery frames](../../examples/css-gallery/README.md) remain a separate check. Inspect their row errors for layout defects hidden by the shared background.
 
 ### Previous failures, now resolved
 
@@ -28,9 +28,13 @@ The 50-frame suite also covers system-ui at 400 and 600, an explicit Arial overr
 3. **Color resolution.** The distribution still reports outline-color using currentColor.
 4. **Input and selectors.** A nested hover query is restricted to branches requiring a hover state. Primary-device capability detection is unavailable. General relational selectors, unrestricted dynamic attribute matching and arbitrary compound media conditions remain incomplete. Review actual recovery warnings before relying on any component.
 
-## Document cascade and remaining layout work
+## Independent layout and transform probes
 
-A standalone window inherits from body, which inherits from html. Each has its own cascade, computed font size and custom properties. :root targets html. The compiler uses style contexts without adding nodes to the rendered tree. Contiguous child combinators retain the last matching parent prefix.
+[Primitives.rv](Primitives.rv) covers a flex-flow reset, gap aliases and priority, fixed lengths, static math, grid alignment and individual transforms. All three frames must match every RGB pixel. The [native interaction test](interaction_test.rs) separately checks the cursor, selectable text, scroll chaining and progress paint across state changes. Bootstrap, Pico and Pure focus frames improved after zero-width outlines and aliases were mapped. Pure button grouping and Pico first Tab remain partial.
+
+## Document cascade and layout
+
+A standalone window inherits from body, which inherits from html. Each has its own cascade, computed font size and custom properties. :root targets html. When document selectors match, a native viewport contains independent html and body boxes around the authored window. Contiguous child combinators retain the last matching parent prefix.
 
 [Document.rv](Document.rv) uses 6rem width and 2em height. An initial 16px root at 125% computes to 20px. Body at 75% then computes to 15px. The original shared cascade rendered 72 by 24px and reversing the source order changed its color. The separate cascades produce the following Chrome and native sizes. All six frames had zero full-frame RGB error on the joint Windows run.
 
@@ -42,12 +46,11 @@ A standalone window inherits from body, which inherits from html. Each has its o
 | reset | 120 × 32 | Initial font size, unset color and explicit custom property inheritance |
 | tokens | 144 × 36 | Root font size of 1.5rem uses the initial size. A parent variable reference remains resolved after the child overrides its dependency |
 
-Ruvue owns the following remaining work. Computed styles alone do not provide independent document boxes or paint non-inherited backgrounds on the canvas.
+[Canvas.rv](Canvas.rv) adds 11 exact full-frame comparisons at 320 or 240 by 160. They cover root and body colors, transparent and translucent propagation, borders, percentage sizes, rem margins, auto centering, collapsing margins and a media breakpoint. The reference harness starts with zero body margin. The test requires identical target bounds and every RGB pixel to match.
 
-| Priority | Scope | Independent Chrome comparison |
-| --- | --- | --- |
-| P1 | Independent geometry and margins | Measure html, body and child rectangles at two viewport sizes. Check auto and explicit dimensions, margins, padding, borders, margin collapse and scrolling separately. |
-| P1 | Background propagation | Compare canvas pixels outside and inside a short body with transparent and opaque root backgrounds. Include margins and viewport resizing. |
+The root box establishes a separate formatting context. With a 10px root margin, 20px body margin and 4px padding the target starts at y=34. Treating the root as an ordinary block child incorrectly collapsed the margins to y=24. The authored window participates in block flow so adjoining body and first child margins can still collapse. Viewport metadata stays on the native window.
+
+Remaining checks include document scrolling, background images and live viewport resizing. The two breakpoint captures use separate launches.
 
 Run standalone probes first, then retain the original six-library sheets, template tags and strict visual assertions. Preserve the [Gallery row findings](../../examples/css-gallery/README.md) for Pure button group layout and Pico first Tab even when all 12 full frames meet the threshold. If a failure persists with correct computed styles and layout inputs, send Ruvis a minimal library-independent scene with expected and actual geometry or pixels.
 

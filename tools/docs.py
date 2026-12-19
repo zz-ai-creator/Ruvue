@@ -68,6 +68,11 @@ text|color:#123456;font-size:16px;font-family:Arial;font-weight:600;font-style:i
 div|transform:translateX(4px);translate:0 0.5px;transition:opacity 200ms;transition-property:opacity;cursor:pointer;pointer-events:none;filter:blur(1px);mask-image:radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)
 button|appearance:none;outline-offset:0px
 textarea|resize:none
+div|grid-gap:normal 2pt;grid-column-gap:1pc;grid-row-gap:1mm;gap:normal;outline:0;padding:clamp(2px,1cm,3in);margin:max(1q,min(2pc,4px))
+div|place-items:center end;place-self:auto;place-content:space-between center;flex-flow:wrap column;rotate:.25turn;scale:125%;transform:rotate(100grad)
+div|cursor:crosshair;overscroll-behavior:contain;overscroll-behavior:auto contain;cursor:progress
+text|user-select:text;-webkit-user-select:none;user-select:all
+button|-webkit-appearance:button
 """
 for side in ("top", "left", "right", "bottom"):
     samples += f"div|padding-{side}:2px;margin-{side}:2px;border-{side}:1px solid #000\n"
@@ -100,9 +105,9 @@ print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p
       for s in ("accepted", "warning", "rejected")})
 
 groups = [
-    ("Window and layout", "窗口与布局", "window div section article header footer main aside"),
-    ("Text and navigation", "文字与导航", "nav a text span strong b p br hr h1 h2 h3 h4 h5 h6"),
-    ("Forms and state", "表单与状态", "form label input textarea button switch select option progress"),
+    ("Window and layout", "窗口与布局", "window div section article header footer main aside figure figcaption blockquote address hgroup dl dt dd search ul ol li"),
+    ("Text and navigation", "文字与导航", "nav a text span strong b em i u ins small mark code kbd samp var cite abbr time data dfn p br hr h1 h2 h3 h4 h5 h6"),
+    ("Forms and state", "表单与状态", "form label input textarea button switch select option progress fieldset legend output"),
     ("Overlays and graphics", "浮层与图形", "dialog img svg canvas drawing surface"),
 ]
 if sorted(t for _, _, tags in groups for t in tags.split()) != sorted(contracts):
@@ -130,12 +135,17 @@ notes = {
 }
 for tag in "canvas drawing".split():
     notes[tag] = "绑定 Rust 图形字段，用 CSS 设置视口，暂不支持图形子标签。"
-for tag in "section article header footer main aside".split():
+for tag in "section article header footer main aside figure figcaption blockquote address hgroup dl dt dd search".split():
     notes[tag] = "提供块布局和类型选择器，无隐式地标角色。"
-for tag in "b strong span".split():
+for tag in "b strong span em i u ins small mark code kbd samp var cite abbr time data dfn".split():
     notes[tag] = "行内文字使用静态类，混排时没有独立布局盒。"
 for tag in "p h1 h2 h3 h4 h5 h6".split():
     notes[tag] = "支持文本、嵌套行内强调与 br。"
+
+
+for tag in "ul ol li".split():
+    notes[tag] = "复用列表或列表项角色，暂不生成项目符号和编号。"
+notes.update(fieldset="分组角色，名称需显式关联，无禁用传播。",legend="普通块，不自动关联分组。",output="普通块，不自动计算或播报。")
 
 
 def code(value):
@@ -190,7 +200,7 @@ for zh in (False, True):
             rows = []
             for key, label in [("defaults", "默认值"), ("content", "内容"), ("types", "类型"),
                                ("models", "模型"), ("events", "事件"), ("requiredAttributes", "必需属性"),
-                               ("activation", "激活"), ("sourceType", "来源")]:
+                               ("activation", "激活"), ("sourceType", "来源"), ("layoutTag","布局分类"), ("attributeAliases","属性别名"), ("headingLevels","标题级别")]:
                 if c.get(key):
                     rows.append("- " + tr(key, label) + " · " + code(c[key]))
             lines.append("\n".join(rows))

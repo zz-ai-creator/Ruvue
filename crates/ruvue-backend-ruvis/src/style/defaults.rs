@@ -19,6 +19,8 @@ impl Style {
         let ordinary = matches!(
             tag,
             "div"
+                | "html"
+                | "body"
                 | "form"
                 | "label"
                 | "text"

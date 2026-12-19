@@ -289,6 +289,10 @@ fn template(node: Data) -> Template {
                 .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
         })),
         outline_offsets: table(variants.clone().map(|v| v["outline_offset"].as_f64().unwrap_or_default() as f32)),
+        interaction: table(variants.clone().map(|v| (
+            v["cursor"].as_str().map(symbol), v["selectable"].as_bool(),
+            v["contain_scroll"].as_bool().unwrap_or(false), v["plain_control"].as_bool().unwrap_or(false),
+        ))),
         typography: table(variants.clone().map(|v| {
             let t = &v["typography"];
             if t.is_null() { return (0., table(std::iter::empty()), table(std::iter::empty())); }
@@ -345,6 +349,9 @@ fn template(node: Data) -> Template {
         invalid: binding(&b["invalid"]),
         required: binding(&b["required"]),
         aria_hidden: binding(&b["aria_hidden"]),
+        aria_description: binding(&b["aria_description"]),
+        indeterminate: binding(&b["indeterminate"]),
+        autofocus: b["autofocus"].as_bool().unwrap_or(false),
         aria_required: binding(&b["aria_required"]),
         labelled_by: binding(&b["labelled_by"]),
         described_by: binding(&b["described_by"]),

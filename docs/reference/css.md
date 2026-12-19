@@ -10,11 +10,17 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 
 ## CLI declarations
 
+- angles · `deg` `grad` `rad` `turn`
 - animations · `translateX(%)` `opacity`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
-- documentCascade · `{"independentLayout": false, "order": ["html", "body", "window"], "remRoot": "html"}`
+- documentCascade · `{"independentLayout": true, "order": ["html", "body", "window"], "remRoot": "html"}`
+- fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`
 - fontPercentages · `font-size` `line-height`
 - fontRelativeLengths · `em` `rem`
+- gridGapAliases · `grid-gap` `grid-row-gap` `grid-column-gap`
+- individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`
+- interaction · `{"appearance": ["button", "checkbox", "radio", "progress", "select-indicator"], "cursor": ["auto", "default", "pointer", "text", "grab", "grabbing", "crosshair", "move", "col-resize", "row-resize", "ew-resize", "ns-resize", "not-allowed", "no-drop", "none"], "overscrollBehavior": {"scope": "wheel-chain-both-axes", "values": ["auto", "contain", "none"]}, "userSelect": {"target": "scene-text", "values": ["auto", "text", "none"]}}`
+- layoutShorthands · `place-items` `place-content` `place-self` `flex-flow` `gap`
 - logicalSelectorAtoms · `type` `static-attribute` `:root`
 - media · `min-width` `max-width` `prefers-reduced-motion`
 - outlineOffset · `signed-px`
@@ -23,6 +29,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
+- staticMath · `calc` `min` `max` `clamp`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
 - transitions · `color` `background-color` `opacity` `transform` `height` `width`
 - units · `px` `%` `rem` `vw` `vh`
@@ -32,6 +39,8 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 
 | Element | Property | Value | Result |
 |---|---|---|---|
+| button | `-webkit-appearance` | `button` | accepted  |
+| text | `-webkit-user-select` | `none` | accepted  |
 | div | `align-content` | `center` | accepted  |
 | div | `align-items` | `center` | accepted  |
 | div | `align-self` | `stretch` | accepted  |
@@ -55,7 +64,9 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `clear` | `both` | accepted  |
 | text | `color` | `#123456` | accepted  |
 | div | `column-gap` | `4px` | accepted  |
-| div | `cursor` | `pointer` | rejected RV9001 |
+| div | `cursor` | `pointer` | accepted  |
+| div | `cursor` | `crosshair` | accepted  |
+| div | `cursor` | `progress` | rejected RV9001 |
 | div | `direction` | `rtl` | accepted  |
 | div | `display` | `flex` | accepted  |
 | div | `display` | `grid` | accepted  |
@@ -66,6 +77,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `flex` | `1` | accepted  |
 | div | `flex-basis` | `12px` | accepted  |
 | div | `flex-direction` | `column` | warning RV9101 |
+| div | `flex-flow` | `wrap column` | warning RV9101 |
 | div | `flex-grow` | `1` | accepted  |
 | div | `flex-shrink` | `0` | accepted  |
 | div | `flex-wrap` | `wrap` | warning RV9101 |
@@ -75,10 +87,14 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | text | `font-style` | `italic` | accepted  |
 | text | `font-weight` | `600` | accepted  |
 | div | `gap` | `4px` | accepted  |
+| div | `gap` | `normal` | accepted  |
 | div | `grid-area` | `1 / 1 / 2 / 2` | accepted  |
 | div | `grid-auto-flow` | `row` | accepted  |
 | div | `grid-column` | `1 / 2` | accepted  |
+| div | `grid-column-gap` | `1pc` | accepted  |
+| div | `grid-gap` | `normal 2pt` | accepted  |
 | div | `grid-row` | `1` | accepted  |
+| div | `grid-row-gap` | `1mm` | accepted  |
 | div | `grid-template-columns` | `1fr 1fr` | accepted  |
 | div | `grid-template-rows` | `20px 30px` | accepted  |
 | div | `height` | `20px` | accepted  |
@@ -90,6 +106,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | text | `letter-spacing` | `1px` | accepted  |
 | text | `line-height` | `20px` | accepted  |
 | div | `margin` | `-2px` | accepted  |
+| div | `margin` | `max(1q,min(2pc,4px))` | accepted  |
 | div | `margin-bottom` | `2px` | accepted  |
 | div | `margin-left` | `2px` | accepted  |
 | div | `margin-right` | `2px` | accepted  |
@@ -102,31 +119,43 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `opacity` | `0.5` | accepted  |
 | div | `order` | `1` | rejected RV9001 |
 | div | `outline` | `2px solid #000` | accepted  |
+| div | `outline` | `0` | accepted  |
 | div | `outline-offset` | `2px` | accepted  |
 | button | `outline-offset` | `0px` | accepted  |
 | div | `overflow` | `hidden` | accepted  |
 | text | `overflow-wrap` | `anywhere` | rejected RV9001 |
 | div | `overflow-x` | `scroll` | accepted  |
 | div | `overflow-y` | `auto` | accepted  |
+| div | `overscroll-behavior` | `contain` | accepted  |
+| div | `overscroll-behavior` | `auto contain` | rejected RV9001 |
 | div | `padding` | `4px 8px` | accepted  |
+| div | `padding` | `clamp(2px,1cm,3in)` | accepted  |
 | div | `padding-bottom` | `2px` | accepted  |
 | div | `padding-left` | `2px` | accepted  |
 | div | `padding-right` | `2px` | accepted  |
 | div | `padding-top` | `2px` | accepted  |
+| div | `place-content` | `space-between center` | accepted  |
+| div | `place-items` | `center end` | accepted  |
+| div | `place-self` | `auto` | accepted  |
 | div | `pointer-events` | `none` | rejected RV9001 |
 | div | `position` | `relative` | accepted  |
 | textarea | `resize` | `none` | accepted  |
 | div | `right` | `0` | accepted  |
+| div | `rotate` | `.25turn` | accepted  |
 | div | `row-gap` | `4px` | accepted  |
+| div | `scale` | `125%` | accepted  |
 | text | `text-align` | `center` | accepted  |
 | text | `text-decoration` | `underline` | accepted  |
 | text | `text-overflow` | `ellipsis` | accepted  |
 | text | `text-shadow` | `0 1px 2px black` | rejected RV9001 |
 | div | `top` | `2px` | accepted  |
 | div | `transform` | `translateX(4px)` | accepted  |
+| div | `transform` | `rotate(100grad)` | accepted  |
 | div | `transition` | `opacity 200ms` | accepted  |
 | div | `transition-property` | `opacity` | rejected RV9001 |
 | div | `translate` | `0 0.5px` | accepted  |
+| text | `user-select` | `text` | accepted  |
+| text | `user-select` | `all` | rejected RV9001 |
 | div | `visibility` | `hidden` | rejected RV9001 |
 | text | `white-space` | `nowrap` | accepted  |
 | div | `width` | `50%` | accepted  |

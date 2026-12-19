@@ -69,7 +69,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 [响应式示例](../crates/ruvue-backend-ruvis/examples/Responsive.rv) 使用编译期的 [cssparser](https://docs.rs/cssparser/) 读取样式表、规则和声明，[cssparser-color](https://docs.rs/cssparser-color/) 处理颜色。Ruvue 校验支持范围并生成 Ruvis 参数。运行时选择预编译样式，计算尺寸，动态 `:style` 仍限于上文列出的值。
 
 - `window` 默认纵向排列，普通 Flex 容器默认横排。`flex: 1` 展开为 `1 1 0%`。默认文本大小为 16 逻辑像素，`rem` 使用根字号，初始基准为 16 像素。自定义属性在声明层解析引用后继承。
-- 独立窗口按 html（也匹配 :root）、body、window 的顺序分别计算层叠与继承。根元素初始字号为 16px，rem 始终以 html 的计算字号为准，body 或 window 的字号覆盖不会改变该基准。html 和 body 暂无独立布局盒，外边距、滚动和画布背景传播仍待实现。字号中的 em 和百分比以父字号为基准。其他 em 长度和百分比行高按元素最终字号计算，包括变量替换和支持的 calc 表达式。
+- 独立窗口按 html（也匹配 :root）、body、window 的顺序分别计算层叠与继承。根元素初始字号为 16px，rem 始终以 html 的计算字号为准，body 或 window 的字号覆盖不会改变该基准。文档选择器匹配时，html 和 body 分别生成块盒，支持作者指定的外边距、内边距与边框。根元素建立独立格式化上下文，根背景只在画布绘制一次。根背景透明且没有背景图时改用 body 背景。宿主初始外边距为零。文档滚动和背景图定位仍不完整。字号中的 em 和百分比以父字号为基准。其他 em 长度和百分比行高按元素最终字号计算，包括变量替换和支持的 calc 表达式。
 - 选择器开头的 :is()、:where() 可接收类型、静态属性测试和 :root 的列表。前者采用参数的最高优先级，后者不增加优先级。原生控件的 disabled 存在性测试跟随运行时禁用状态。尚不支持任意绑定属性和通用复合参数。
 - `calc()` 支持同类量加减、标量乘除和括号。宽高、上下限和偏移支持 `vw`、`vh`。百分比与其他长度混算要求可推导父内容尺寸，基于声明值和固定内边距计算，无法跟踪后续 Flex 分配或动态绑定的尺寸变化。
 - 支持最多 32 个不同的整数像素断点，如 `@media (min-width: 600px)` 和 `max-width`，也支持 `(width >= 40rem)`、`(width <= 768px)`。媒体查询中的 em、rem 按初始字号 16px 换算。宽度查询包含边界，不嵌套。
@@ -92,3 +92,15 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 静态工具类 `sm:px-8` 可匹配 CSS 转义选择器 `.sm\:px-8`。通过 `:data-theme="dark ? 'dark' : 'light'"` 可在运行时切换样式表中的属性等值规则。Ruvis 的实线外描边紧贴边框，尚不支持正偏移。直接引入外部 CSS 时会警告并跳过正偏移声明，严格模式会报错。两种路径均不生成补偿阴影。
 
 水平书写模式下，逻辑内外边距在变量替换后按计算出的方向映射到物理边。双颜色 `color-mix()` 支持 sRGB、线性 sRGB、OKLab 和默认短色相路径的 OKLCH。详见[已知差异和复现步骤](../tools/css-compat/DIFFERENCES.md)。
+
+
+## 解析、计算与原生交互的支持边界
+
+以下适用于样式表声明，动态绑定的键和值仍受单独的动态样式契约限制。详见[生成的能力清单](reference/css.zh-CN.md)。
+
+- **S0 解析**。普通属性名忽略 ASCII 大小写，自定义属性保留原名。grid-gap、grid-row-gap、grid-column-gap 归一为对应 gap 属性。支持已映射的 WebKit Flex、变换、盒模型、appearance 和 user-select 等别名。别名仍经过标准属性校验。固定长度按每英寸 96 个 CSS px 换算 in、cm、mm、q、pt、pc。角度支持 deg、rad、grad、turn。命名颜色沿用现有颜色解析器。outline 单独的零宽度关闭轮廓，Flex 与 Grid 的 normal 间隔为零。
+- **S1 样式计算**。变量替换后按级联顺序处理 flex-flow、place-items、place-content、place-self。单值 place 简写限两轴均合法的值。静态 calc、min、max、clamp 支持数值和可直接比较的长度，比较时相对项须相同。百分比与固定长度需要布局后才能决定大小关系的表达式尚未实现。二维独立属性按 translate、rotate、scale、transform 的顺序合成。位移支持固定长度，缩放支持数值和百分比，旋转限平面内。普通 transform 列表沿用有序子集。
+- **S2 原生映射**。cursor 支持原生光标集合，auto 恢复平台选择。user-select 的 text、none、auto 作用于普通场景文字，未声明时保留原生默认策略。暂不控制编辑器选区。overscroll-behavior 支持两个轴相同的滚轮传播策略，auto 采用 Edge，contain 和 none 采用 Contain。appearance 控制按钮主题、单选和复选控件、进度条原生绘制及单选下拉指示器。控件语义、可访问性和作者绘制仍保留。
+- **S3 底层缺口**。原生居中变换只表达正交列矩阵。非均匀缩放叠加任意角度可能产生剪切。另有以左上角为原点的 set_matrix，若用于 CSS 居中变换还需取得布局后的尺寸并处理后续尺寸变化，此项留在映射层跟进。滚动链不能分别选择水平、垂直策略，也不区分边缘回弹效果。原生光标枚举未覆盖等待、帮助等全部平台光标。上述缺口保留诊断或明确的范围限制。动画时间轴另行规划。
+
+[独立用例](../tools/css-compat/README.md)同时覆盖生成代码的运行时行为与浏览器画面对照。解析成功不会自动计入行为验收。

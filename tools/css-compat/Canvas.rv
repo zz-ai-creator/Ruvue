@@ -1,0 +1,9 @@
+<template>
+  <window width="320px" height="160px">
+    <div class="target"></div>
+  </window>
+</template>
+<style src="./library.css"></style>
+<style>
+.target { width: 100%; height: 64px; background-color: #156abc; }
+</style>

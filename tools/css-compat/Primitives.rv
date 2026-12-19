@@ -1,0 +1,14 @@
+<template>
+  <window width="320px" height="160px">
+    <div class="stage">
+      <div class="box"></div>
+      <div class="target"></div>
+    </div>
+  </window>
+</template>
+<style src="./library.css"></style>
+<style>
+.stage { width: 320px; height: 160px; }
+.box { background: #fee294; }
+.target { background: #156abc; }
+</style>

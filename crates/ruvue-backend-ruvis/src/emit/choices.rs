@@ -275,6 +275,7 @@ fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()>
             ),
         )
     };
+    n.attributes.push(attr("type", kind, at));
     n.attributes.push(attr(":aria-checked", state, at));
     handler(n, setup, "click", &body)
 }

@@ -105,6 +105,9 @@ struct Link {
     invalid: Option<(bool, String)>,
     required: Option<(bool, String)>,
     aria_hidden: Option<(bool, String)>,
+    aria_description: Option<(bool, String)>,
+    indeterminate: Option<(bool, String)>,
+    autofocus: bool,
     aria_required: Option<(bool, String)>,
     labelled_by: Option<(bool, String)>,
     described_by: Option<(bool, String)>,
@@ -623,14 +626,17 @@ impl Pass<'_> {
                 "text"
             };
             for a in n.attributes.iter().filter(|a| a.name == "type") {
-                if a.role != Role::Literal || !button && a.value != expected {
+                if a.role != Role::Literal
+                    || !button
+                        && a.value != expected
+                        && !matches!(a.value.as_str(), "search" | "email" | "url" | "tel")
+                {
                     return Err(error(
                         a.byte,
                         format!("Unsupported {} type. Expected type=\"{expected}\"", n.tag),
                     ));
                 }
             }
-            n.attributes.retain(|a| a.name != "type");
         }
         if button {
             if n.children.iter().flat_map(UiNode::descendants).any(|c| {
@@ -931,6 +937,23 @@ impl Pass<'_> {
                 }
             }
         }
+        if n.source_tag == "fieldset" && n.attributes.iter().any(|a| a.name == "disabled") {
+            return Err(error(
+                n.byte,
+                "Disabled fieldsets require descendant propagation. Set disabled on each control."
+                    .into(),
+            ));
+        }
+        let mut heading_level = None;
+        let choice_checkbox = n.source_tag == "input" && n.attribute("role") == Some("checkbox");
+        if n.attributes.iter().any(|a| a.name == "hidden")
+            && n.attributes.iter().any(|a| a.name == "v-show")
+        {
+            return Err(error(
+                n.byte,
+                "Choose hidden or v-show on one element".into(),
+            ));
+        }
         let mut attrs = vec![];
         for a in std::mem::take(&mut n.attributes) {
             // A later literal or conditional inline declaration at a component
@@ -1128,11 +1151,60 @@ impl Pass<'_> {
                         link.inline.push((key.into(), binding(value, a.byte)?));
                     }
                 }
+                Role::Literal if a.name == "aria-level" => {
+                    let level = a
+                        .value
+                        .parse::<u8>()
+                        .ok()
+                        .filter(|x| (1..=6).contains(x))
+                        .ok_or_else(|| error(a.byte, "Expected aria-level 1 through 6".into()))?;
+                    if heading_level.replace(level).is_some() {
+                        return Err(error(a.byte, "Duplicate aria-level".into()));
+                    }
+                }
+                Role::Literal
+                    if a.name == "autofocus"
+                        && (field
+                            || button
+                            || matches!(n.source_tag.as_str(), "select" | "input")) =>
+                {
+                    if link.autofocus
+                        || !matches!(a.value.as_str(), "" | "autofocus")
+                        || n.conditional
+                    {
+                        return Err(error(a.byte,"Use one static autofocus control outside conditional or repeated content".into()));
+                    }
+                    link.autofocus = true;
+                }
+                Role::Literal | Role::Binding if a.name == "indeterminate" && choice_checkbox => {
+                    let value = if a.role == Role::Binding {
+                        (true, binding(&a.value, a.byte)?)
+                    } else {
+                        if !matches!(a.value.as_str(), "" | "true" | "false" | "indeterminate") {
+                            return Err(error(a.byte, "Expected boolean indeterminate".into()));
+                        }
+                        (false, (a.value != "false").to_string())
+                    };
+                    if link.indeterminate.replace(value).is_some() {
+                        return Err(error(a.byte, "Duplicate indeterminate".into()));
+                    }
+                }
+                Role::Literal | Role::Binding if a.name == "aria-description" => {
+                    let value = if a.role == Role::Binding {
+                        (true, binding(&a.value, a.byte)?)
+                    } else {
+                        (false, a.value)
+                    };
+                    if link.aria_description.replace(value).is_some() {
+                        return Err(error(a.byte, "Duplicate aria-description".into()));
+                    }
+                }
                 Role::Literal
                     if a.name == "role"
                         && matches!(
                             a.value.as_str(),
                             "combobox"
+                                | "heading"
                                 | "option"
                                 | "button"
                                 | "checkbox"
@@ -1293,6 +1365,9 @@ impl Pass<'_> {
                         return Err(error(a.byte, format!("Duplicate {}", a.name)));
                     }
                 }
+                Role::Binding if a.name == "hidden" && !n.root && n.tag != "dialog" => link
+                    .inline
+                    .push(("hidden".into(), binding(&a.value, a.byte)?)),
                 Role::Binding if a.name == "v-show" => link
                     .inline
                     .push(("v-show".into(), binding(&a.value, a.byte)?)),
@@ -1467,7 +1542,29 @@ impl Pass<'_> {
                 ));
             }
         }
-        let document_role = inline::semantics(n, &mut link).map_err(|m| error(n.byte, m))?;
+        let mut document_role = inline::semantics(n, &mut link).map_err(|m| error(n.byte, m))?;
+        if link.role.as_deref() == Some("heading") {
+            if n.source_tag != "div"
+                || link.click.is_some()
+                || link.tab_index.is_some()
+                || !link.keys.is_empty()
+            {
+                return Err(error(
+                    n.byte,
+                    "Use role=heading on a noninteractive div".into(),
+                ));
+            }
+            link.role = Some(format!("h{}", heading_level.unwrap_or(2)));
+            document_role = true;
+        } else if let Some(level) = heading_level {
+            if !matches!(
+                n.source_tag.as_str(),
+                "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+            ) {
+                return Err(error(n.byte, "aria-level requires a heading".into()));
+            }
+            link.role = Some(format!("h{level}"));
+        }
         let implicit_label = matches!(n.source_tag.as_str(), "input" | "select" | "progress")
             && link.element_id.is_some();
         let unnamed = link.label.is_none()
@@ -1934,7 +2031,16 @@ fn compile_inner(
     c.root
         .children
         .sort_by_key(|n| n.tag == "dialog" && !n.attributes.iter().any(|a| a.name == "popover"));
+    super::document_boxes(&mut c);
     pass.visit(&mut c.root, None, &BTreeMap::new(), Link::default())?;
+    if let Some(link) = pass.links.iter().filter(|l| l.autofocus).nth(1) {
+        return Err(Diagnostic::new(
+            path,
+            &src,
+            link.byte,
+            "Only one autofocus control per document".into(),
+        ));
+    }
     for link in &mut pass.links {
         if let Some((event, generation)) = &mut link.layout_event {
             if !c.setup.functions.contains_key(event) {
@@ -2044,6 +2150,12 @@ fn compile_inner(
             ("aria-invalid", &link.invalid, ValueType::Bool),
             ("required", &link.required, ValueType::Bool),
             ("aria-hidden", &link.aria_hidden, ValueType::Bool),
+            (
+                "aria-description",
+                &link.aria_description,
+                ValueType::String,
+            ),
+            ("indeterminate", &link.indeterminate, ValueType::Bool),
             ("aria-required", &link.aria_required, ValueType::Bool),
             ("aria-labelledby", &link.labelled_by, ValueType::String),
             ("aria-describedby", &link.described_by, ValueType::String),
@@ -2100,7 +2212,7 @@ fn compile_inner(
                     .properties
                     .get(field)
                     .is_some_and(|p| match key.as_str() {
-                        "v-show" => p.ty == ValueType::Bool,
+                        "v-show" | "hidden" => p.ty == ValueType::Bool,
                         "background" | "color" | "$css" => p.ty == ValueType::String,
                         _ => matches!(p.ty, ValueType::Int | ValueType::Float | ValueType::String),
                     })
@@ -2391,7 +2503,12 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         inline::emit_runs(&mut out, node, link);
         writeln!(out, "vector:{:?},", link.vector).unwrap();
-        writeln!(out, "aria_hidden:{:?},", link.aria_hidden).unwrap();
+        writeln!(
+            out,
+            "aria_hidden:{:?},aria_description:{:?},indeterminate:{:?},autofocus:{},",
+            link.aria_hidden, link.aria_description, link.indeterminate, link.autofocus
+        )
+        .unwrap();
         writeln!(out, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
         writeln!(
@@ -2475,6 +2592,15 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         out.push_str("],outline_offsets:&[");
         for style in node.live_styles.iter() {
             write!(out, "{:?},", style.outline_offset.unwrap_or_default()).unwrap();
+        }
+        out.push_str("],interaction:&[");
+        for style in node.live_styles.iter() {
+            write!(
+                out,
+                "({:?},{:?},{},{}),",
+                style.cursor, style.selectable, style.contain_scroll, style.plain_control
+            )
+            .unwrap();
         }
         out.push_str("],typography:&[");
         for style in node.live_styles.iter() {
