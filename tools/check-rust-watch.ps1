@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [int]$Saves=0)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -9,6 +9,7 @@ $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
 $extra = ''
+$env:RUVUE_WATCH_AUDIT='1'
 if ($Projection) {
     if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
     $extra = ' --engine ' + $Mixed
@@ -108,11 +109,28 @@ function send() { count.value++; emit("sent", count.value) }
     $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv'))
     [IO.File]::WriteAllText($source, $init)
     Copy-Item -LiteralPath (Join-Path $fixture 'Panel.rv') -Destination $folder
-} elseif ($Editing) {
+} elseif ($Editing -or $Dialogs) {
     $fixture = Join-Path $root 'examples/rust-tasks'
     $source = Join-Path $folder 'App.rv'
     foreach ($file in 'App.rv', 'Entry.rv') {
         Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $folder
+    }
+    if ($Dialogs) {
+        $fixture=Join-Path $root 'examples/rust-workbench'
+        Copy-Item (Join-Path $fixture 'Cargo.toml') $folder
+        foreach($pkg in 'desk','kit','timeline'){
+            $dest=New-Item -ItemType Directory -Path (Join-Path $folder $pkg)
+            Copy-Item (Join-Path $fixture "$pkg/Cargo.toml") $dest
+            Copy-Item (Join-Path $fixture "$pkg/src") $dest -Recurse
+        }
+        $tool=(Resolve-Path $Binary).Path
+        Push-Location (Join-Path $folder 'kit')
+        try {
+            & $tool prepare | Out-Null
+            if ($LASTEXITCODE) { throw 'Kit preparation failed' }
+        } finally { Pop-Location }
+        $source=Join-Path $folder 'desk/src/App.rv'
+        $component=Join-Path $folder 'kit/src/Review.rv'
     }
     # Inject only into this test's HWND. Never send keys to the system focus.
     Add-Type -TypeDefinition @'
@@ -153,6 +171,11 @@ public static class ViewportEvents {
     }
 }
 '@
+} elseif ($Graphics) {
+    $source=Join-Path $folder 'App.rv'
+    $initial=[IO.File]::ReadAllText((Join-Path $root 'apps/cli/tests/fixtures/rust/graphics/App.rv'))
+    $initial=$initial.Replace('Hit {{ picked }}','Mounted {{ mounted }} {{ alternate }}')
+    [IO.File]::WriteAllText($source,$initial)
 } elseif ($Jobs) {
     $source = Join-Path $folder 'App.rv'
     $component = Join-Path $folder 'Clock.rv'
@@ -197,6 +220,15 @@ function Invoke-WatchAction($Node) {
     $pattern = $Node.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
     $pattern.Invoke()
 }
+function Wait-WatchFocus([string]$Name) {
+    $elapsed=[Diagnostics.Stopwatch]::StartNew()
+    do {
+        $element=Wait-WatchControl $Name
+        if ($element.Current.HasKeyboardFocus) { return $element }
+        Start-Sleep -Milliseconds 40
+    } while ($elapsed.ElapsedMilliseconds -lt 5000)
+    throw "Expected focus $Name in $log"
+}
 function Wait-WatchMessage([string]$Pattern) {
     $limit = [Diagnostics.Stopwatch]::StartNew()
     while ($limit.ElapsedMilliseconds -lt 8000) {
@@ -206,8 +238,9 @@ function Wait-WatchMessage([string]$Pattern) {
     throw "Missing $Pattern in $log"
 }
 
+$action=if ($Preview) { 'preview' } else { 'run' }
 $cliProcess = Start-Process -FilePath (Resolve-Path -LiteralPath $Binary).Path -WindowStyle Hidden `
-    -ArgumentList ('run "' + $source + '" --watch' + $extra) -PassThru -RedirectStandardError $log
+    -ArgumentList ($action + ' "' + $source + '" --watch' + $extra) -PassThru -RedirectStandardError $log
 $process = $null
 $job = $null
 . (Join-Path $PSScriptRoot 'watch-job.ps1')
@@ -232,6 +265,9 @@ try {
     if ($Saves -gt 0) {
         $before=$process.MainWindowHandle
         $null=Wait-WatchControl 'Count 0'
+        if ($Payload -gt 0) {
+            $init=$init.Replace('</window>',('<text v-show="false">'+('z' * $Payload)+'</text></window>'))
+        }
         $measurements=for ($i=0; $i -le $Saves; $i++) {
             $next=$init.Replace('Count {{ state }}',"Revision $i {{ state }}").Replace('gap: 8px', ('gap: '+(8+$i%2)+'px'))
             $timer.Restart()
@@ -241,6 +277,8 @@ try {
             [pscustomobject]@{ revision=$i;ms=$timer.ElapsedMilliseconds;private=$process.PrivateMemorySize64;handles=$process.HandleCount }
         }
         $measurements | Export-Csv (Join-Path $folder 'samples.csv') -NoTypeInformation
+        if (Select-String -LiteralPath $log -Pattern 'prior_refs=[1-9]' -Quiet) { throw "Old view retained. See $log" }
+        if (@(Select-String -LiteralPath $log -Pattern 'Ruvue applied view revision').Count -ne $Saves+1) { throw "Lost update. See $log" }
         $sorted=@($measurements.ms | Select-Object -Skip 1 | Sort-Object)
         $p95=$sorted[[Math]::Ceiling($Saves*.95)-1]
         if ($p95 -gt 500 -or $sorted[-1] -gt 2000) { throw "Budget exceeded, see $folder" }
@@ -361,21 +399,70 @@ try {
         $null = Wait-WatchControl 'Panel 2 AB 3'
         $null = Wait-WatchControl 'Local 1'
         $final = 'Panel 2 AB 3, Local 1'
+    } elseif ($Dialogs) {
+        $review=Wait-WatchControl 'Review'
+        $before=$process.MainWindowHandle
+        $review.SetFocus()
+        Invoke-WatchAction (Wait-WatchFocus 'Review')
+        Invoke-WatchAction (Wait-WatchFocus 'Confirm')
+        $id=(Wait-WatchFocus 'Done').GetRuntimeId() -join ','
+        $text=[IO.File]::ReadAllText($component)
+        [IO.File]::WriteAllText($component,$text.Replace('>Done<','>Finish<'))
+        $updated=Wait-WatchFocus 'Finish'
+        if (($updated.GetRuntimeId() -join ',') -ne $id) {throw 'Dialog button replaced'}
+        foreach($label in 'Confirm','Review'){
+            [EditorKeys]::Key($before,27,1,$true)
+            [EditorKeys]::Key($before,27,1,$false)
+            $null=Wait-WatchFocus $label
+        }
+        $final='Cross-package dialog Finish, Escape Confirm, Escape Review'
     } elseif ($Editing) {
         $null = Wait-WatchControl 'Tasks'
         $before = $process.MainWindowHandle
         # Let TranslateMessage deliver WM_CHAR before queuing another key.
         foreach ($step in @(@(9, 15, ''), @(65, 30, 'Draft a'), @(66, 48, 'Draft ab'), @(9, 15, ''), @(13, 28, ''))) {
+            if ($step[0] -eq 66) {
+                $entry=Wait-WatchControl 'Tasks'
+                $id=$entry.GetRuntimeId() -join ','
+                $text=[IO.File]::ReadAllText($source)
+                $changed=$text.Replace('gap: 10px','gap: 11px')
+                [IO.File]::WriteAllText($source,$changed)
+                Wait-WatchMessage 'applied view revision 1'
+                [IO.File]::WriteAllText($source,$changed.Replace('Draft {{ draft }}','Draft {{ missing }}'))
+                Wait-WatchMessage 'Unknown Rust view field'
+                [IO.File]::WriteAllText($source,$changed.Replace('<Entry ','<text>Extra</text><Entry '))
+                $null=Wait-WatchControl 'Extra'
+                if (((Wait-WatchControl 'Tasks').GetRuntimeId() -join ',') -ne $id) {throw 'Editor replaced'}
+            }
+            if ($step[0] -eq 13) { $null=Wait-WatchControl 'Draft ab' }
             [EditorKeys]::Key($before, $step[0], $step[1], $true)
             try {
                 if ($step[2]) { $null = Wait-WatchControl $step[2] }
             } finally {
                 [EditorKeys]::Key($before, $step[0], $step[1], $false)
             }
+            if ($step[0] -eq 66) {
+                # Move the caret between a and b, then edit the child's own CSS.
+                [EditorKeys]::Key($before,37,331,$true)
+                [EditorKeys]::Key($before,37,331,$false)
+                Start-Sleep -Milliseconds 120
+                $childFile=Join-Path $folder 'Entry.rv'
+                $css=[IO.File]::ReadAllText($childFile)
+                [IO.File]::WriteAllText($childFile,$css.Replace('36px','38px'))
+                Wait-WatchMessage 'applied view revision 3'
+                [EditorKeys]::Key($before,67,46,$true)
+                try { $null=Wait-WatchControl 'Draft acb' }
+                finally { [EditorKeys]::Key($before,67,46,$false) }
+                [IO.File]::WriteAllText($childFile,$css)
+                Wait-WatchMessage 'applied view revision 4'
+                [EditorKeys]::Key($before,8,14,$true)
+                try { $null=Wait-WatchControl 'Draft ab' }
+                finally { [EditorKeys]::Key($before,8,14,$false) }
+            }
         }
         $null = Wait-WatchControl 'Finish ab'
         $null = Wait-WatchControl 'First ab'
-        $final = 'Tab, type ab, Tab, Enter -> First ab'
+        $final = 'Tab, a, CSS, invalid, prepend, b, Left, CSS, acb, restore, Backspace, Tab, Enter -> First ab'
     } elseif ($Viewport) {
         $firstId = (Wait-WatchControl 'Row 1').GetRuntimeId() -join ','
         $before = $process.MainWindowHandle
@@ -383,6 +470,11 @@ try {
         $originalWidth = (Wait-WatchControl 'Update first').Current.BoundingRectangle.Width
         [ViewportEvents]::Wheel($before, -240)
         $null = Wait-WatchControl 'Row 13'
+        $rowId=(Wait-WatchControl 'Row 13').GetRuntimeId() -join ','
+        $view=[IO.File]::ReadAllText($source)
+        [IO.File]::WriteAllText($source,$view.Replace('opacity: 0.5','opacity: 0.6'))
+        Wait-WatchMessage 'applied view revision 1'
+        if (((Wait-WatchControl 'Row 13').GetRuntimeId() -join ',') -ne $rowId) { throw 'Scrolled row replaced' }
         Invoke-WatchAction (Wait-WatchControl 'Update first')
         $bounds = [Windows.Automation.AutomationElement]::FromHandle($before).Current.BoundingRectangle
         if (![ViewportEvents]::SetWindowPos($before, [IntPtr]::Zero, 0, 0, ($bounds.Width+96), ($bounds.Height+24), 0x16)) {
@@ -400,6 +492,23 @@ try {
         $lastId = (Wait-WatchControl 'Row 1').GetRuntimeId() -join ','
         if (!$firstId -or $firstId -ne $lastId) { throw 'Row identity changed' }
         $final = "Row 1 -> Row 13 -> Row 1, width $originalWidth -> $width"
+    } elseif ($Graphics) {
+        $before=$process.MainWindowHandle
+        $null=Wait-WatchControl 'Mounted true false'
+        Invoke-WatchAction (Wait-WatchControl 'Swap')
+        $null=Wait-WatchControl 'Mounted true true'
+        $changed=$initial.Replace('padding:3px','padding:7px').Replace('Mounted {{','Drawing {{')
+        [IO.File]::WriteAllText($source,$changed)
+        $null=Wait-WatchControl 'Drawing true true'
+        Invoke-WatchAction (Wait-WatchControl 'Mount')
+        $null=Wait-WatchControl 'Drawing false true'
+        [IO.File]::WriteAllText($source,$initial)
+        $null=Wait-WatchControl 'Mounted false true'
+        Invoke-WatchAction (Wait-WatchControl 'Mount')
+        $null=Wait-WatchControl 'Mounted true true'
+        Invoke-WatchAction (Wait-WatchControl 'Swap')
+        $null=Wait-WatchControl 'Mounted true false'
+        $final='Drawing and Canvas swap, restyle, unmount, restore and swap'
     } elseif ($Jobs) {
         $button = Wait-WatchControl 'Convert'
         $before = $process.MainWindowHandle
@@ -484,6 +593,12 @@ try {
         Wait-WatchMessage 'Invalid or duplicate id number1'
         $null = Wait-WatchControl 'Count 1'
 
+        # A pure timestamp change and restoring the previously acknowledged
+        # view after a rejection must not count as an applied edit.
+        [IO.File]::WriteAllText($source,$init)
+        [IO.File]::SetLastWriteTimeUtc($source,[DateTime]::UtcNow.AddSeconds(2))
+        Start-Sleep -Milliseconds 500
+        if (Select-String -LiteralPath $log -Pattern 'applied view revision' -Quiet) {throw 'Spurious revision'}
         $changed = $init.Replace('Count {{ state }}', 'Current {{ state }}').Replace(
             '<text>Double', '<text>Extra {{ state + 1 }}</text><text>Double')
         [IO.File]::WriteAllText($source, $changed)

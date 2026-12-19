@@ -32,8 +32,6 @@ struct ViewUpdates {
     revisions: u64,
     session: String,
     last: Option<String>,
-
-    wake: Arc<OnceLock<desktop::Wake>>,
 }
 impl ViewUpdates {
     fn new(wake: Arc<OnceLock<desktop::Wake>>) -> Option<Self> {
@@ -57,7 +55,6 @@ impl ViewUpdates {
             revisions: 0,
             last: None,
             session: std::env::var("RUVUE_WATCH_SESSION").ok()?,
-            wake,
         })
     }
 }
@@ -69,6 +66,16 @@ impl WindowState {
         let Some(watch) = &mut self.watch else {
             return Ok(());
         };
+        // Keep the pending snapshot intact until the drag or composition ends.
+        if scene.captured().is_some()
+            || scene.pressed_node().is_some()
+            || scene
+                .focused()
+                .and_then(|h| scene.editor(h))
+                .is_some_and(|e| e.composing())
+        {
+            return Ok(());
+        }
         let Some(input) = watch.pending.lock().unwrap().take() else {
             return Ok(());
         };
@@ -112,6 +119,7 @@ impl WindowState {
             return Err("View exceeds 128 MiB.".into());
         }
 
+        let start = std::time::Instant::now();
         let wire = serde_json::from_str(input).map_err(|e| e.to_string())?;
         let (doc, next) = std::panic::catch_unwind(|| -> Result<_, String> {
             let doc = Arc::new(decode_document(wire)?);
@@ -133,6 +141,7 @@ impl WindowState {
             ..Default::default()
         };
         let mut timers = BTreeMap::new();
+        let decoded = start.elapsed();
         self.bridge
             .session
             .worker
@@ -162,35 +171,170 @@ impl WindowState {
                 })
             })
             .map_err(|e| e.to_string())?;
-        *DOCUMENT.get().unwrap().write().unwrap() = doc.clone();
+        let validated = start.elapsed();
+        let old = document();
+        let mapping = template_mapping(&old, &doc);
+        *DOCUMENT.get().unwrap().write().unwrap() = doc;
         self.bridge.slots = RefCell::new(slots);
         self.bridge.model = model;
-        // Native and mixed components use task clocks. Existing timers keep their
-        // deadlines across view edits. Retired scopes remove their own clocks.
         self.bridge.tasks.update_clocks(&mut self.bridge.timers);
-        self.bridge.observed_focus = None;
-        self.bridge.observed_hover.clear();
         self.bridge.mounted = true;
-        self.live.remove_graphics(scene, |_| true)?;
-        for key in self.live.order.iter().rev() {
-            let h = self.live.mounted[key].handle;
-            if h != scene.root() && scene.properties(h).is_ok() {
-                scene
-                    .remove(h)
-                    .map_err(|e| format!("Remove stale view: {e:?}"))?;
-            }
-        }
-        self.live = next;
-        let signal = self.watch.as_ref().unwrap().wake.clone();
-        self.live.images.wake(move || {
-            if let Some(w) = signal.get() {
-                w.update(Vec::new);
-            }
-        });
+        self.live.revise(scene, next, &mapping)?;
         self.sync(scene);
+        let retained = self.live.prior.len();
+        self.live.prior.clear();
+        if std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
+            let prior = Arc::downgrade(&old);
+            drop(old);
+            eprintln!(
+                "watch bytes={} decode_us={} trial_us={} apply_us={} prior_refs={} reused={} mounted={} clocks={}",
+                input.len(),
+                decoded.as_micros(),
+                (validated - decoded).as_micros(),
+                (start.elapsed() - validated).as_micros(),
+                prior.strong_count(),
+                retained,
+                self.live.mounted.len(),
+                self.bridge.timers.len()
+            );
+        }
         if let Some(reason) = &self.failure {
             return Err(reason.clone());
         }
+        Ok(())
+    }
+}
+
+// Template indices are addresses within one document only. Match children
+// under their already matched parent. The runtime Key still carries the
+// complete row key and component epoch. Never guess across a changed count
+// of indistinguishable siblings.
+fn template_mapping(old: &Document, new: &Document) -> BTreeMap<usize, usize> {
+    fn groups(doc: &Document) -> BTreeMap<Option<usize>, BTreeMap<String, Vec<usize>>> {
+        let mut result: BTreeMap<_, BTreeMap<_, Vec<_>>> = BTreeMap::new();
+        let slots: HashMap<_, _> = doc.slots.iter().copied().zip(&doc.plan.slots).collect();
+        for (i, n) in items(&doc.nodes).enumerate() {
+            let mut bindings = n["bindings"].clone();
+            if let Some(obj) = bindings.as_object_mut() {
+                // Content and inline styling are projected anew. Preserve
+                // editor identity and listener installation requirements.
+                for k in ["byte", "text", "inline", "runs", "fragments", "language"] {
+                    obj.remove(k);
+                }
+                // Slot numbers shift when an earlier expression is inserted.
+                // Match direct model and label bindings by owner and program.
+                for field in [
+                    "editor",
+                    "label_field",
+                    "condition",
+                    "generation",
+                    "disabled",
+                    "list",
+                    "key",
+                ] {
+                    if let Some(value) = obj.get_mut(field)
+                        && let Some(slot) = value.as_str().and_then(|id| slots.get(id))
+                        && let Some(site) = doc.plan.sites.get(slot.site)
+                    {
+                        *value = serde_json::json!([site.identity, slot.ty, slot.write, slot.expr]);
+                    }
+                }
+                if obj.get("click").is_some_and(|v| !v.is_null()) {
+                    obj.insert("click".into(), Wire::Bool(true));
+                }
+            }
+            let identity =
+                serde_json::to_string(&(&n["tag"], &n["source_tag"], &n["switch"], bindings))
+                    .unwrap();
+            let parent: Option<usize> = read_wire(&n["parent"]);
+            result
+                .entry(parent)
+                .or_default()
+                .entry(identity)
+                .or_default()
+                .push(i)
+        }
+        result
+    }
+    let mut result = BTreeMap::new();
+    let next = groups(new);
+    for (parent, siblings) in groups(old) {
+        let parent = match parent {
+            None => None,
+            Some(i) => {
+                let Some(&j) = result.get(&i) else { continue };
+                Some(j)
+            }
+        };
+        let Some(target) = next.get(&parent) else {
+            continue;
+        };
+        for (key, indices) in siblings {
+            if let Some(ids) = target.get(&key)
+                && ids.len() == indices.len()
+            {
+                result.extend(indices.into_iter().zip(ids.iter().copied()));
+            }
+        }
+    }
+    result
+}
+impl Live {
+    fn revise(
+        &mut self,
+        scene: &mut Scene,
+        next: Self,
+        map: &BTreeMap<usize, usize>,
+    ) -> Result<(), String> {
+        let translate = |key: &Key| -> Option<Key> {
+            let mut k = key.clone();
+            k.0 = *map.get(&k.0)?;
+            Some(k)
+        };
+        self.remove_graphics(scene, |k| !map.contains_key(&k.0))?;
+        self.graphics = std::mem::take(&mut self.graphics)
+            .into_iter()
+            .filter_map(|(k, g)| Some((translate(&k)?, g)))
+            .collect();
+        self.images.slots = std::mem::take(&mut self.images.slots)
+            .into_iter()
+            .filter_map(|(k, mut slot)| {
+                let key = translate(&k)?;
+                slot.spec = next.specs[key.0].image.clone()?;
+                slot.variant = usize::MAX;
+                Some((key, slot))
+            })
+            .collect();
+        let mut retained = BTreeMap::new();
+        for k in self.order.iter().rev() {
+            let mut m = self.mounted.remove(k).unwrap();
+            if let Some(key) = translate(k) {
+                let spec = &self.specs[k.0];
+                self.prior.insert(
+                    m.handle,
+                    (
+                        (spec.effects)(m.variant),
+                        !spec.inset_shadows[m.variant].is_empty(),
+                    ),
+                );
+                m.parent = m.parent.as_ref().and_then(translate);
+                retained.insert(key, m);
+            } else if m.handle != scene.root() && scene.properties(m.handle).is_ok() {
+                scene
+                    .remove(m.handle)
+                    .map_err(|e| format!("Retire view: {e:?}"))?;
+            }
+        }
+        self.order = self.order.iter().filter_map(translate).collect();
+        self.popups = self.popups.iter().filter_map(translate).collect();
+        self.mounted = retained;
+        self.watched = self.order.clone();
+        self.specs = next.specs;
+        self.reduce_motion = next.reduce_motion;
+        self.flat = None;
+        self.interaction = None;
+        // Force a full rematch even when old and new variant indices agree.
+        self.viewport = [0.; 2];
         Ok(())
     }
 }

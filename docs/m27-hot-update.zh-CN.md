@@ -1,6 +1,6 @@
 # M27 开发态热更新方案与里程碑
 
-状态为提案，基于 `e1e4a85` 的 [Rust-first 架构](rust-first.zh-CN.md) 和 [M23～M26 验收](rust-first-acceptance.zh-CN.md)。本阶段不恢复 M22.13～18 或 Rufluent 联调。
+M27.0～2 已完成本地实现与[阶段复审](m27-review.zh-CN.md)，暂停于 M27.2。原方案基于 `e1e4a85` 的 [Rust-first 架构](rust-first.zh-CN.md) 和 [M23～M26 验收](rust-first-acceptance.zh-CN.md)。本阶段不恢复 M22.13～18 或 Rufluent 联调。
 
 ## 目标和适用条件
 
@@ -10,7 +10,11 @@
 
 开发入口覆盖 `run --watch` 与 `preview --watch`。Cargo 自建应用通过显式开发入口复用同一协议，普通 `cargo run`、一次性 check/test、发布打包和旧应用默认入口维持原约定。发布程序不开放热更新通道。旧纯脚本工程需提供显式开发宿主及兼容性检查，不要求迁移已有业务源码。
 
-## 现状与必须跨越的边界
+## JavaScript 与 Rust 的统一开发入口
+
+纯 JS 及 TS 工程沿用 `run --watch` 和 `preview --watch`，不要求添加 Rust 包装组件。按 M27.3 先验证混合树内的脚本更新，M27.4 验证多模块依赖与回滚，M27.5 再开放纯脚本入口。模板或 CSS 编辑复用已有组件状态，脚本变更按受影响的模块重建闭包，兼容且显式声明的状态才迁移。失败保留旧版等待修复。仅当缺少宿主能力、切换引擎或改变原生代码等真实编译输入时提示显式重建。上述脚本换版仍为计划。
+
+## 立项时的现状与必须跨越的边界
 
 - [CLI](../apps/cli/src/ruvis.rs) 当前要求 development Rust view。watch 对比 `same_script_adapter` 和生成的 Rust 源，任一改变都可能拒绝换版。仅追踪已发现路径会漏掉新增模块和修复缺失导入。
 - [开发文档生成器](../crates/ruvue-backend-ruvis/src/emit/development.rs) 的 v28 数据含脚本适配器，但工厂索引、字段表和导出仍可影响宿主源码。上轮在 Rust 父组件中改脚本子组件的增量 1→5，JS、TS × QuickJS、V8 四次复跑均命中宿主，rebuilt 为空且程序哈希和修改时间不变。该试验重新启动了应用，只能证明这四例的构建复用。

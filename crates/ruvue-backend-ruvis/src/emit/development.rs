@@ -425,7 +425,7 @@ impl Program {
             .replace("fn main() {", "fn run_document() {");
         for (name, expr) in [
             ("SIZE.", "document().size."),
-            ("TITLE,", "document().title,"),
+            ("TITLE,", "development_title(),"),
             ("TAGS[", "document().tags["),
             ("STRINGS[", "document().strings["),
             ("MOTION_MEDIA", "document().motion_media"),
@@ -462,7 +462,12 @@ impl Program {
         }
         if let Some(module) = &self.behavior {
             if can_watch {
-                host=host.replace("// @watch_state","watch:Option<ViewUpdates>,")
+                host=host
+                    .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,")
+                    .replace("// @revision_init","prior:Default::default(),")
+                    .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0)")
+                    .replace("/* @revision_shadow */ !t.inset_shadows[m.variant].is_empty()","self.prior.get(&m.handle).map_or_else(|| !t.inset_shadows[m.variant].is_empty(),|p|p.1)")
+                    .replace("// @watch_state","watch:Option<ViewUpdates>,")
                     .replace("// @watch_init","watch:ViewUpdates::new(wake.clone()),")
                     .replace("// @watch_update",r#"if let Err(e)=view.reload(scene){eprintln!("Ruvue view rejected: {e}");}"#);
                 host.push_str("mod watch_wire {\n");

@@ -545,6 +545,7 @@ struct FlatRows {
     switches: usize,
 }
 struct Live {
+    // @revision_state
     // @graphics_state
     flat:Option<FlatRows>,
     global_in_row:std::cell::Cell<bool>,
@@ -673,6 +674,7 @@ impl Live {
     fn with_specs(specs:ViewTable<Template>) -> Self {
         Self {
             flat:None,
+            // @revision_init
             // @graphics_init
             global_in_row:Default::default(),
             images: Default::default(),
@@ -1739,7 +1741,10 @@ impl Live {
                         )
                     }
                 } else if t.viewport_modal {
-                    scene.modal_layer(scene.focused().unwrap_or(scene.root()), visual)
+                    // During isolated validation the outer dialog has no initial
+                    // focus yet. Its nested owner must already be inside that scope.
+                    let owner=scene.focused().or_else(||d.parent.as_ref().map(|k|self.mounted[k].handle)).unwrap_or(scene.root());
+                    scene.modal_layer(owner, visual)
                 } else {
                     scene.popup(scene.focused().unwrap_or(scene.root()), w as f32, h as f32, visual)
                 }
@@ -1756,7 +1761,7 @@ impl Live {
             let old = prev
                 .as_ref()
                 .filter(|m| m.handle == h)
-                .map(|m| (t.effects)(m.variant));
+                .map(|m| /* @revision_effects */ (t.effects)(m.variant));
             if old.and_then(|o| o.mask) != fx.mask {
                 scene.set_radial_mask(h, fx.mask.map(|[center, offset, radii, alpha]| {
                     ui::RadialMask { center, offset, radii, alpha }
@@ -2055,7 +2060,7 @@ impl Live {
             }
             // @apply_inset_outline
             if !t.inset_shadows[variant].is_empty()
-                || prev.as_ref().is_some_and(|m| !t.inset_shadows[m.variant].is_empty())
+                || prev.as_ref().is_some_and(|m| /* @revision_shadow */ !t.inset_shadows[m.variant].is_empty())
             {
                 scene.set_inset_shadows(h, t.inset_shadows[variant].as_ref())
                     .map_err(|e| format!("Inset shadow: {e:?}"))?;

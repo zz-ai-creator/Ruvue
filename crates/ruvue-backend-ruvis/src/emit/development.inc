@@ -3,7 +3,7 @@ type Data<'a> = &'a Wire;
 fn read_wire<'a,T: serde::Deserialize<'a>>(v: Data<'a>) -> T {
     T::deserialize(v).expect("Invalid development field")
 }
-fn items(v: Data) -> impl Iterator<Item = Data<'_>> + Clone {
+fn items(v: Data<'_>) -> impl Iterator<Item = Data<'_>> + Clone {
     v.as_array().expect("Expected array").iter()
 }
 fn table<T>(it: impl Iterator<Item = T>) -> ViewTable<T> {
@@ -66,6 +66,8 @@ struct Document {
     handlers: HashMap<&'static str, &'static str>,
 }
 // @document_store
+// Drop the document guard before entering the blocking desktop loop.
+fn development_title()->&'static str {document().title}
 #[cfg(feature = "script")]
 fn handler(name: &str) -> &'static str {
     document().handlers[name]
