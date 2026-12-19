@@ -26,6 +26,7 @@ mod desktop_probe {
         let count: usize = std::env::var("RUVUE_TIMELINE_MOVES")
             .map(|v| v.parse().expect("Invalid move count"))
             .unwrap_or(1000);
+        let idle = std::env::var("RUVUE_TIMELINE_IDLE").as_deref() == Ok("1");
         assert!((1..=100_000).contains(&count));
         let request = Rc::new(RefCell::new(None::<usize>));
         let input = request.clone();
@@ -94,6 +95,9 @@ mod desktop_probe {
                     }
                     return;
                 }
+                if idle && started {
+                    return;
+                }
                 if !started {
                     assert_eq!(clip(s, view), 0);
                     println!(
@@ -101,6 +105,15 @@ mod desktop_probe {
                         json!({"type":"start","ns":(end-origin).as_nanos(),"gpu":gpu})
                     );
                     started = true;
+                    if idle {
+                        // Keep the UI loop live without synthesizing drag input.
+                        let close = wake.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_secs(1));
+                            close.close();
+                        });
+                        return;
+                    }
                 } else {
                     submissions += 1;
                     assert!((end - since).as_secs() < 5, "Timeline worker timeout");
@@ -133,6 +146,6 @@ mod desktop_probe {
                 assert!(wake.update(Vec::new));
             },
         );
-        assert_eq!(n, count, "Window closed before all moves were presented");
+        assert_eq!(n, if idle { 0 } else { count }, "Window closed before all moves were presented");
     }
 }
