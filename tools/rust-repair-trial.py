@@ -2,6 +2,8 @@
 import argparse
 from hashlib import sha256
 import json
+import os
+import uuid
 from pathlib import Path
 import subprocess
 from time import perf_counter_ns, time_ns
@@ -43,18 +45,26 @@ def main():
     cli, folder = args.cli.resolve(), args.folder.resolve()
     report = folder / "trial.json"
     source = folder / "App.rv"
-    fingerprint = dict(protocol=2, cli=digest(cli.read_bytes()), task=digest(START.encode()),
+    fingerprint = dict(protocol=3, cache="empty-per-trial", cli=digest(cli.read_bytes()), task=digest(START.encode()),
                        scenario=digest(json.dumps(STEPS).encode()),
                        rustc=subprocess.check_output(["rustc", "-Vv"], text=True))
+    cache = folder / ".trial-cache"
+    marker = cache / "trial-id"
     if args.start:
         folder.mkdir(parents=True)
+        cache.mkdir()
+        marker.write_text(uuid.uuid4().hex, encoding="ascii")
         source.write_bytes(START.encode())
-        trial = dict(operator=args.start, environment=fingerprint, attempts=[], start=time_ns(),
+        trial = dict(cacheId=marker.read_text(encoding="ascii"), operator=args.start, environment=fingerprint, attempts=[], start=time_ns(),
                      startTick=perf_counter_ns())
     else:
         trial = json.loads(report.read_text(encoding="utf-8"))
         if trial["environment"] != fingerprint or trial.get("passed"):
             parser.error("Completed trial or changed CLI, task or compiler")
+    if (cache.resolve() != cache or not marker.is_file()
+            or marker.read_text(encoding="ascii") != trial["cacheId"]):
+        parser.error("Missing or replaced trial cache")
+    child_env = dict(os.environ, RUVUE_CACHE_DIR=str(cache), CARGO_TARGET_DIR=str(cache / "target"))
     print("Edit only App.rv Rust functions. Start at zero, Add increases by two, Reset returns to zero.")
     step_file = folder / "steps.json"
     save(step_file, STEPS)
@@ -72,7 +82,7 @@ def main():
         if command == "test":
             cmd += ["--scenario", "steps.json"]
         start = perf_counter_ns()
-        p = subprocess.run(cmd, capture_output=True, cwd=folder, timeout=600)
+        p = subprocess.run(cmd, capture_output=True, cwd=folder, env=child_env, timeout=600)
         end = perf_counter_ns()
         duration = (end - start) / 1e6
         (attempt / (command + ".json")).write_bytes(p.stdout)

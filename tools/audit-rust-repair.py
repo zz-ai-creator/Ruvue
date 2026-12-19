@@ -24,9 +24,14 @@ def audit(root):
     require({p.name for p in root.iterdir() if p.is_dir() and p.name.isdigit()}
             == {str(i) for i in range(len(attempts))}, "unrecorded attempt")
     protocol = env.get("protocol", 1)
-    require(protocol in (1, 2), "unknown trial protocol")
+    require(protocol in (1, 2, 3), "unknown trial protocol")
+    if protocol == 3:
+        cache_id = trial.get("cacheId")
+        require(env.get("cache") == "empty-per-trial" and isinstance(cache_id, str)
+                and len(cache_id) == 32 and all(c in "0123456789abcdef" for c in cache_id),
+                "invalid cache identity")
     previous = trial["start"]
-    start = cursor = trial["startTick"] if protocol == 2 else previous
+    start = cursor = trial["startTick"] if protocol >= 2 else previous
     readings = []
     for index, record in enumerate(attempts):
         folder = root / str(index)
@@ -36,7 +41,7 @@ def audit(root):
         require(snapshot.replace(b"\r\n", b"\n").startswith(initial.split(b"fn add(")[0]), "changed template")
         require(record["submitted"] >= previous, "clock moved backwards")
         previous = record["submitted"]
-        submitted = record["submittedTick"] if protocol == 2 else previous
+        submitted = record["submittedTick"] if protocol >= 2 else previous
         require(submitted >= cursor, "overlapping attempts")
         cursor = submitted
         times = {}
@@ -65,7 +70,7 @@ def audit(root):
             require(ok == entry["passed"] and raw.get("diagnostics") == entry["diagnostics"], evidence)
             ms = times[command] = entry["ms"]
             require(type(ms) in (int, float) and math.isfinite(ms) and ms > 0, "invalid duration")
-            if protocol == 2:
+            if protocol >= 2:
                 require(entry["stdout"] == digest(stdout) and
                         entry["stderr"] == digest((folder / (command + ".log")).read_bytes()),
                         "changed command output")
@@ -84,11 +89,11 @@ def audit(root):
         require(ok == (index == len(attempts)-1), "incorrect completion point")
         readings.append(dict(ms=times, diagnostics=errors, source=record["source"]))
     require((root / "App.rv").read_bytes() == snapshot, "changed final source")
-    if protocol == 2:
+    if protocol >= 2:
         require(trial["elapsedMs"] == (trial["endTick"] - start) / 1e6, "changed elapsed time")
     require(math.isfinite(trial["elapsedMs"]) and trial["elapsedMs"] >= (cursor-start)/1e6,
             "invalid elapsed time")
-    return dict(operator=trial["operator"], environment=env, attempts=readings,
+    return dict(cacheId=trial.get("cacheId"), operator=trial["operator"], environment=env, attempts=readings,
                 firstCheckMs=readings[0]["ms"]["check"], repairs=trial["repairs"], elapsedMs=trial["elapsedMs"])
 
 
@@ -96,6 +101,7 @@ def compare(left, right):
     a, b = audit(left), audit(right)
     require(a["operator"] == "human" and b["operator"] == "ai", "expected human then ai, no pilots")
     require(a["environment"] == b["environment"], "incompatible trials")
+    require(a["environment"].get("protocol") == 3 and a["cacheId"] != b["cacheId"], "expected distinct trial caches")
     return dict(human=a, ai=b)
 
 

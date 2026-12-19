@@ -1,17 +1,18 @@
-"""Exercise the evidence checker on copies of a completed v2 pilot."""
+"""Exercise the evidence checker on copies of a completed v2 or v3 pilot."""
 import argparse
 import json
 from pathlib import Path
 import runpy
 import shutil
 import tempfile
+from unittest.mock import patch
 
 api = runpy.run_path(str(Path(__file__).with_name("audit-rust-repair.py")))
 
 
 def reject(root, change, reason):
     with tempfile.TemporaryDirectory() as tmp:
-        copy = shutil.copytree(root, Path(tmp) / "pilot")
+        copy = shutil.copytree(root, Path(tmp) / "pilot", ignore=shutil.ignore_patterns(".trial-cache"))
         path = copy / "trial.json"
         trial = json.loads(path.read_bytes())
         latest = trial["attempts"][-1]
@@ -31,8 +32,8 @@ def main():
     parser.add_argument("pilot", type=Path)
     root = parser.parse_args().pilot
     trial = api["audit"](root)
-    if trial["operator"] != "pilot" or trial["environment"]["protocol"] != 2:
-        parser.error("Expected a v2 pilot")
+    if trial["operator"] != "pilot" or trial["environment"]["protocol"] not in (2, 3):
+        parser.error("Expected a v2 or v3 pilot")
     last = str(trial["repairs"])
     # Keep the output digest consistent to exercise the separate semantic checks.
     def raw(command, field, value):
@@ -57,6 +58,8 @@ def main():
         (raw("test", "requiresVm", True), "test.json"),
         (raw("test", "steps", []), "test.json"),
     ]
+    if trial["environment"]["protocol"] == 3:
+        cases.append((lambda _, t, a: t.update(cacheId=""), "invalid cache identity"))
     for change, reason in cases:
         reject(root, change, reason)
     try:
@@ -66,6 +69,17 @@ def main():
             raise
     else:
         raise AssertionError("Pilot accepted as a participant")
+    # Synthetic inputs exercise pairing only. Never change recorded operators.
+    samples = iter([dict(trial, operator=role) for role in ("human", "ai")])
+    compare = api["compare"]
+    with patch.dict(compare.__globals__, audit=lambda _: next(samples)):
+        try:
+            compare(None, None)
+        except ValueError as err:
+            if "distinct trial caches" not in str(err):
+                raise
+        else:
+            raise AssertionError("Shared or unverified caches accepted")
     print(f"Pilot verified, {len(cases)} invalid records and pilot pairing rejected")
 
 
