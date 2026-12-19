@@ -1,0 +1,99 @@
+"""Record one operator's Rust component repair attempts, with untouched CLI evidence."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+from time import perf_counter_ns, time_ns
+
+START = """<template>
+  <window width="280px" height="160px">
+    <div>
+      <text>Total {{ state }}</text>
+      <button @click="add">Add</button>
+      <button @click="reset">Reset</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+type State = i32;
+fn add(value: &mut State) { *value += "2"; }
+fn reset(value: &mut State) { *value = 1; }
+</script>
+"""
+STEPS = [{"assertVisible": "Total 0"}]
+for name, value in [("Add", 2), ("Add", 4), ("Reset", 0), ("Add", 2), ("Reset", 0)]:
+    STEPS.extend([{"click": name}, {"assertVisible": f"Total {value}"}])
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def save(path, data):
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cli", type=Path)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--start", choices=["human", "ai", "pilot"])
+    args = parser.parse_args()
+    cli, folder = args.cli.resolve(), args.folder.resolve()
+    report = folder / "trial.json"
+    source = folder / "App.rv"
+    fingerprint = dict(cli=digest(cli.read_bytes()), task=digest(START.encode()),
+                       scenario=digest(json.dumps(STEPS).encode()),
+                       rustc=subprocess.check_output(["rustc", "-Vv"], text=True))
+    if args.start:
+        folder.mkdir(parents=True)
+        source.write_bytes(START.encode())
+        trial = dict(operator=args.start, environment=fingerprint, attempts=[], start=time_ns())
+    else:
+        trial = json.loads(report.read_text(encoding="utf-8"))
+        if trial["environment"] != fingerprint or trial.get("passed"):
+            parser.error("Completed trial or changed CLI, task or compiler")
+    print("Edit only App.rv Rust functions. Start at zero, Add increases by two, Reset returns to zero.")
+    step_file = folder / "steps.json"
+    save(step_file, STEPS)
+    attempt = folder / str(len(trial["attempts"]))
+    snapshot = source.read_bytes()
+    prefix = START.split("fn add(")[0].encode()
+    if not snapshot.replace(b"\r\n", b"\n").startswith(prefix):
+        parser.error("Only the Rust function bodies may change")
+    attempt.mkdir()
+    (attempt / "App.rv").write_bytes(snapshot)
+    record = dict(submitted=time_ns(), source=digest(snapshot))
+    trial["attempts"].append(record)
+    for command in ("check", "test"):
+        cmd = [cli, command, "App.rv", "--engine", "native", "--json"]
+        if command == "test":
+            cmd += ["--scenario", "steps.json"]
+        start = perf_counter_ns()
+        p = subprocess.run(cmd, capture_output=True, cwd=folder, timeout=600)
+        duration = (perf_counter_ns() - start) / 1e6
+        (attempt / (command + ".json")).write_bytes(p.stdout)
+        (attempt / (command + ".log")).write_bytes(p.stderr)
+        result = json.loads(p.stdout)
+        ok = p.returncode == 0 and result.get("ok") is True
+        if command == "test":
+            steps = result.get("steps", [])
+            ok = ok and len(steps) == len(STEPS) and all(s["ok"] for s in steps)
+        record[command] = dict(ms=duration, passed=ok, diagnostics=result.get("diagnostics"))
+        if not ok:
+            for item in result.get("diagnostics", []):
+                print(item.get("code"), item.get("file", ""), item.get("line", ""),
+                      item.get("column", ""), item.get("message"))
+            break
+    if source.read_bytes() != snapshot:
+        raise SystemExit("Source changed during measurement. Discard this trial.")
+    trial.update(passed=ok, repairs=len(trial["attempts"]) - 1,
+                 elapsedMs=(time_ns() - trial["start"]) / 1e6)
+    save(report, trial)
+    print("passed", ok, "repairs", trial["repairs"], "elapsedMs", trial["elapsedMs"])
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
