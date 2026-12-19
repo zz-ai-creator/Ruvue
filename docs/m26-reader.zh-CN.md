@@ -35,7 +35,7 @@ $build = Get-Content -Raw (Join-Path $out "$name/build.json") | ConvertFrom-Json
 | inner | Enter 进入 Confirm review，焦点至 Done，Tab 后仍在内层 |
 | return | 第一次 Escape 返回 Confirm，第二次 Escape 返回 Review |
 
-在 `observations` 中填写 `heard` 的实际听写或“无播报”并说明偏差。`status` 取 `passed`、`fail` 或 `untested`。遇到失败仍保留记录，改变语音、语言或版本后另建表。实际听写中只记录本工作台的测试数据。
+在 `observations` 中填写 `heard` 的实际听写或“无播报”并说明偏差。`status` 取 `passed`、`fail`、`partial` 或 `untested`。有部分反馈时使用 `partial`，在 `heard` 中保留听测原话，并在 `pending` 中写明待核对内容。部分反馈仍阻止验收通过。遇到失败仍保留记录，改变语音、语言或版本后另建表。实际听写中只记录本工作台的测试数据。
 
 ```powershell
 python tools/workbench-reader.py $out $sheet

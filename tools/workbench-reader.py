@@ -53,7 +53,7 @@ def prepare(root, report):
 def audit(root, report):
     data = json.loads(report.read_bytes())
     require(data["instructions"] == STEPS and set(data["cases"]) == set(CASES), "changed protocol")
-    totals = dict(untested=0, fail=0, passed=0)
+    totals = dict(untested=0, partial=0, fail=0, passed=0)
     for name, case in data["cases"].items():
         require(case["files"] == inspect(root / name), f"changed host or view in {name}")
         require(set(case["observations"]) == set(STEPS), f"missing observation in {name}")
@@ -63,8 +63,11 @@ def audit(root, report):
             if status != "untested":
                 require(isinstance(item["heard"], str) and item["heard"].strip(),
                         f"missing listening notes for {name}/{key}")
+            if status == "partial":
+                require(isinstance(item.get("pending"), str) and item["pending"].strip(),
+                        f"missing pending checks for {name}/{key}")
             totals[status] += 1
-    if totals["passed"] or totals["fail"]:
+    if totals["passed"] or totals["fail"] or totals["partial"]:
         for key in ("reader", "version", "language", "settings"):
             require(isinstance(data[key], str) and data[key].strip(), f"missing {key}")
     return totals
@@ -81,5 +84,5 @@ if __name__ == "__main__":
     else:
         totals = audit(args.root, args.report)
         print(json.dumps(totals))
-        if totals["untested"] or totals["fail"]:
+        if totals["untested"] or totals["fail"] or totals["partial"]:
             raise SystemExit(1)
