@@ -470,7 +470,14 @@ impl NativeView {
         };
         view.ensure(0, &Row::default(), &[])?;
         let patch = view.settle()?;
+        view.audit_sessions("mount");
         Ok((view, patch))
+    }
+    fn audit_sessions(&self, phase: &str) {
+        if std::env::var("RUVUE_VM_AUDIT").as_deref() == Ok("1") {
+            // A native view shares at most one lazy session across all its sites.
+            eprintln!("ruvue-vm {phase} {}", usize::from(self.scripts.is_some()));
+        }
     }
     fn script_updates(&self) -> bool {
         self.scripts
@@ -1140,6 +1147,7 @@ impl Behavior for NativeView {
         }
         self.active.clear();
         let _ = self.retire();
+        self.audit_sessions("unmount");
     }
     fn publication(&self) -> u64 {
         self.serial

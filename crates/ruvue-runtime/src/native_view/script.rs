@@ -462,6 +462,9 @@ impl Component for ScriptRoot {
         cancel: Option<&crate::ScriptCancellation>,
     ) -> Result<()> {
         if slot.is_none() {
+            if std::env::var("RUVUE_VM_AUDIT").as_deref() == Ok("1") {
+                eprintln!("ruvue-vm create");
+            }
             let mut engine = match factory.take() {
                 Some(create) => create(profile.clone())?,
                 None => (self.engine)()?,
