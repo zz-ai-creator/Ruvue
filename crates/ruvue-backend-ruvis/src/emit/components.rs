@@ -849,7 +849,7 @@ impl Graph {
         let (src, mut child) = if let Some(module) = self.modules.get(&file) {
             module.clone()
         } else {
-            let module = read_with(path, &self.resolver)?;
+            let module = read_source(path, &self.resolver, false)?;
             self.modules.insert(file.clone(), module.clone());
             module
         };

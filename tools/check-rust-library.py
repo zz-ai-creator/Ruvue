@@ -187,7 +187,10 @@ scenario="test.json"
         for engine in ("quickjs", "v8"):
             result = run(app, "test", "--engine", engine)
             assert result["requiresVm"] and len(result["steps"]) == 5
-            print("JS -> Rust -> JS synchronous loop", engine, flush=True)
+            assert result["behavior"] == "mixed" and result["execution"] == "rust-view"
+            print("TS -> JS -> Rust -> JS synchronous loop", engine, flush=True)
+        failure = run(app, "test", "--engine", "native", ok=False)
+        assert "requires quickjs or v8" in str(failure["diagnostics"]), failure["diagnostics"]
         pulse = app / "src/Pulse.rv"
         write(pulse, pulse.read_text().replace("i<3", "i<1025"))
         for engine in ("quickjs", "v8"):

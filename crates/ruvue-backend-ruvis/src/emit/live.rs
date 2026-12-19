@@ -171,6 +171,13 @@ pub(super) fn read(path: &Path) -> Result<(String, Component), Diagnostic> {
     )
 }
 fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Diagnostic> {
+    read_source(path, resolver, true)
+}
+fn read_source(
+    path: &Path,
+    resolver: &Resolver,
+    entry: bool,
+) -> Result<(String, Component), Diagnostic> {
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
     let dir = path.parent().unwrap_or(Path::new("."));
     let diagnostic = |e: ruvue_compiler::Error| match e.file {
@@ -192,7 +199,9 @@ fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Di
         }
     }
     mark(&mut c.root, path);
-    ruvue_compiler::rust::adapt_parent(&mut c, dir, resolver).map_err(diagnostic)?;
+    if entry {
+        ruvue_compiler::rust::adapt_parent(&mut c, dir, resolver).map_err(diagnostic)?;
+    }
     for node in c.root.descendants() {
         if matches!(node.tag.as_str(), "Window" | "Text")
             && !c

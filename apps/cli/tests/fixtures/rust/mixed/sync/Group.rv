@@ -1,0 +1,12 @@
+<template>
+  <div>
+    <Relay @ping="add"/>
+    <text>Total {{ total }}</text>
+  </div>
+</template>
+<script setup lang="js">
+import Relay from "./Relay.rv"
+const total = ref(0)
+provide("total",total)
+function add(){total.value++}
+</script>

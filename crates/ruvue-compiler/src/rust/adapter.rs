@@ -2,8 +2,57 @@
 use super::*;
 mod synchronous;
 
+// Pick one host for the entire import graph before legacy component expansion.
+// Resolve package exports in the importing component's directory. A visited
+// set prevents diamonds and cycles from expanding the search indefinitely.
+fn reaches_native(setup: &Setup, dir: &Path, resolver: &Resolver) -> Result<bool> {
+    let mut pending = std::collections::VecDeque::new();
+    let mut seen = BTreeSet::new();
+    let mut enqueue =
+        |pending: &mut std::collections::VecDeque<_>, dir: &Path, setup: &Setup| -> Result<()> {
+            for site in &setup.component_imports {
+                let file = resolver
+                    .component(dir, site)
+                    .map_err(|e| Error::new(site.byte, e))?;
+                if seen.insert(file.clone()) {
+                    pending.push_back(file);
+                }
+            }
+            Ok(())
+        };
+    enqueue(&mut pending, dir, setup)?;
+    while let Some(path) = pending.pop_front() {
+        let src = std::fs::read_to_string(&path).map_err(|e| Error {
+            file: Some(path.clone()),
+            offset: 0,
+            message: e.to_string(),
+        })?;
+        let Some(script) = ruvue_parser::parse(&src).ok().and_then(|f| f.script) else {
+            continue;
+        };
+        if script.attributes.contains("rust") && script.attributes.contains("lang") {
+            return Ok(true);
+        }
+        if !script.body.contains("import") {
+            continue;
+        }
+        let dir = path.parent().unwrap_or(Path::new("."));
+        let at = script.body.as_ptr() as usize - src.as_ptr() as usize;
+        let attach = |mut e: Error| {
+            e.file.get_or_insert_with(|| path.clone());
+            e
+        };
+        let (nested, _) = Setup::parse(script.body, at, dir, resolver).map_err(attach)?;
+        enqueue(&mut pending, dir, &nested).map_err(attach)?;
+    }
+    Ok(false)
+}
+
 pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) -> Result<()> {
-    adapt(component, dir, resolver, false)
+    if component.rust.is_none() && reaches_native(&component.setup, dir, resolver)? {
+        adapt(component, dir, resolver, false)?;
+    }
+    Ok(())
 }
 
 pub(super) fn adapt(
@@ -17,17 +66,7 @@ pub(super) fn adapt(
     }
     let setup = &component.setup;
     let mut imports = BTreeMap::new();
-    let mut found = child;
     for site in &setup.component_imports {
-        let path = resolver
-            .component(dir, site)
-            .map_err(|e| Error::new(site.byte, e))?;
-        let src =
-            std::fs::read_to_string(&path).map_err(|e| Error::new(site.byte, e.to_string()))?;
-        found |= ruvue_parser::parse(&src).is_ok_and(|f| {
-            f.script
-                .is_some_and(|s| s.attributes.contains("rust") && s.attributes.contains("lang"))
-        });
         let Some(alias) = &site.alias else {
             continue;
         };
@@ -45,9 +84,6 @@ pub(super) fn adapt(
             site.source.clone()
         };
         imports.insert(alias.clone(), key);
-    }
-    if !found {
-        return Ok(());
     }
     let offset = component.setup_byte;
     if !setup.native.is_empty()
