@@ -28,6 +28,7 @@ pub struct Setup {
     pub files: Vec<std::path::PathBuf>,
     pub native: crate::native::Imports,
     pub derived: BTreeSet<String>,
+    pub(crate) scalar_outputs: BTreeMap<String, ValueType>,
     /// Conservative dependencies for pure scalar expressions over readonly props.
     pub prop_dependencies: BTreeMap<String, BTreeSet<String>>,
     pub props_object: bool,
@@ -120,6 +121,37 @@ fn prop_dependencies(script: &Setup, arg: &Argument<'_>) -> Option<BTreeSet<Stri
     let mut out = BTreeSet::new();
     collect(f.body.as_expression()?, script, &mut out)?;
     Some(out)
+}
+
+// Only infer the wire type. Evaluation, coercion and dependency tracking stay in JS.
+fn scalar_output(arg: &Argument<'_>) -> Option<ValueType> {
+    let Argument::ArrowFunctionExpression(f) = arg else {
+        return None;
+    };
+    if f.r#async {
+        return None;
+    }
+    match f.body.as_expression()? {
+        Expression::NumericLiteral(_) => Some(ValueType::Float),
+        Expression::StringLiteral(_) | Expression::TemplateLiteral(_) => Some(ValueType::String),
+        Expression::BooleanLiteral(_) => Some(ValueType::Bool),
+        Expression::BinaryExpression(e) => match e.operator.as_str() {
+            "*" | "/" | "%" | "-" | "**" => Some(ValueType::Float),
+            "===" | "!==" | "==" | "!=" | "<" | ">" | "<=" | ">=" => Some(ValueType::Bool),
+            "+" if matches!(
+                e.left,
+                Expression::StringLiteral(_) | Expression::TemplateLiteral(_)
+            ) || matches!(
+                e.right,
+                Expression::StringLiteral(_) | Expression::TemplateLiteral(_)
+            ) =>
+            {
+                Some(ValueType::String)
+            }
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 impl Setup {
@@ -453,6 +485,9 @@ impl Setup {
                             return Err(Error::new(at, "Expected one initializer"));
                         }
                         if mode == "computed" {
+                            if let Some(ty) = scalar_output(&call.arguments[0]) {
+                                script.scalar_outputs.insert(key.into(), ty);
+                            }
                             script.derived.insert(key.into());
                             if let Some(deps) = prop_dependencies(&script, &call.arguments[0]) {
                                 script.prop_dependencies.insert(key.into(), deps);

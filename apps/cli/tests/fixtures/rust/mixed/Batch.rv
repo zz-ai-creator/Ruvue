@@ -1,0 +1,21 @@
+<template>
+  <window width="340px" height="300px">
+    <div>
+      <ClearField label="Name" @cleared="reset"/>
+      <button @click="once">One</button>
+      <button @click="advance">Many</button>
+      <text>Total {{ count }} double {{ doubled }}</text>
+    </div>
+  </window>
+</template>
+<script setup lang="js">
+import ClearField from "./ClearField.rv"
+const count = ref(0)
+const doubled = computed(() => count.value * 2)
+function once() { count.value++ }
+function advance() {
+    for (let i = 0; i < 10000; i++) count.value++
+    if (doubled.value !== count.value * 2) throw Error("stale")
+}
+function reset(value) { count.value = 0 }
+</script>

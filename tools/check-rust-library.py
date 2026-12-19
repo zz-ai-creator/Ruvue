@@ -90,11 +90,12 @@ scenario="test.json"
         run(kit, "prepare")
         for parent, engines in [("Native", ["native"]), ("App", ["quickjs", "v8"]),
                                 ("Plain", ["quickjs", "v8"]), ("Timer", ["quickjs", "v8"]),
-                                ("Async", ["quickjs", "v8"])]:
-            case = parent.lower() if parent in ("Timer", "Async") else "test"
+                                ("Async", ["quickjs", "v8"]),
+                                ("Batch", ["quickjs", "v8"])]:
+            case = parent.lower() if parent in ("Timer", "Async", "Batch") else "test"
             scenario = (mixed / f"{case}.json").read_text()
             write(app / "test.json", scenario)
-            expected = {"timer": (3, 8, 12, 14, 16), "async": (4, 8)}.get(case, (7, 13))
+            expected = {"timer": (3, 8, 12, 14, 16), "async": (4, 8), "batch": (1, 3, 5)}.get(case, (7, 13))
             calls_per_action = 2 if case == "async" else 1
             write(entry, (mixed / f"{parent}.rv").read_text()
                   .replace("crate::views", "kit::views")
@@ -112,7 +113,9 @@ scenario="test.json"
                 _, rows, done = map(json.loads, result.stdout.splitlines())
                 calls = [row["trace"]["worker"]["native"]["vmCalls"] for row in rows]
                 sizes = [row["trace"]["worker"]["native"]["vmResponseBytes"] for row in rows]
-                print(parent, engine, calls, max(sizes), flush=True)
+                packets = [row["trace"]["worker"]["native"]["vmPackets"] for row in rows]
+                assert packets == [int(n > 0) for n in calls], (calls, packets)
+                print(parent, engine, calls, sizes, flush=True)
                 assert max(sizes) < 128, "Unchanged state crossed the VM boundary"
                 assert done["done"] and calls == [
                     calls_per_action if engine != "native" and i in expected else 0

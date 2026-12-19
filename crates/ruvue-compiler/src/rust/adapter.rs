@@ -59,7 +59,12 @@ pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) 
     };
     m.root_site();
     for (name, p) in &setup.interface.properties {
-        let ty = match p.ty {
+        let wire = if p.ty == ValueType::Inferred {
+            setup.scalar_outputs.get(name).unwrap_or(&p.ty)
+        } else {
+            &p.ty
+        };
+        let ty = match wire {
             ValueType::Bool => Type::Bool,
             ValueType::String => Type::String,
             ValueType::Int => Type::Int,

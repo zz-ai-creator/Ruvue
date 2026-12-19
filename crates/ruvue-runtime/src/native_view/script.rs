@@ -52,6 +52,7 @@ pub struct ScriptRoot {
     types: &'static [Type],
     values: Vec<Scalar>,
     calls: usize,
+    packets: usize,
     bytes: usize,
 }
 
@@ -67,6 +68,7 @@ impl ScriptRoot {
             types,
             values: vec![],
             calls: 0,
+            packets: 0,
             bytes: 0,
         };
         let initial = root.engine.eval(script)?;
@@ -112,6 +114,7 @@ impl ScriptRoot {
         }
         self.calls += 1;
         self.bytes += packet.len();
+        self.packets += 1;
         Ok(())
     }
     fn dispatch(&mut self, args: &[Value]) -> Result<()> {
@@ -146,10 +149,11 @@ impl Component for ScriptRoot {
         }
         Ok(false)
     }
-    fn take_script_stats(&mut self) -> (usize, usize) {
+    fn take_script_stats(&mut self) -> (usize, usize, usize) {
         (
             std::mem::take(&mut self.calls),
             std::mem::take(&mut self.bytes),
+            std::mem::take(&mut self.packets),
         )
     }
     fn read(&self, index: usize) -> Result<Scalar> {

@@ -1,0 +1,5 @@
+[
+ {"assertVisible":"Total 0 double 0"},{"click":"One"},{"assertVisible":"Total 1 double 2"},
+ {"click":"Clear"},{"assertVisible":"Total 0 double 0"},
+ {"click":"Many"},{"assertVisible":"Total 10000 double 20000"}
+]
