@@ -95,7 +95,7 @@ pub(super) fn capabilities() -> Value {
             "dynamicSlotNames": false,
             "slotProps": false,
             "crossPackageRust": true,
-            "mixedScripts": false,
+            "mixedScripts": true,
         },
         "viewEdits": {
             "requiresSameBuildConfiguration": true,
@@ -207,7 +207,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             )
             .into());
         }
-        if o.watch || cmd == "prepare" {
+        if cmd == "prepare" {
             return Err("Mixed roots currently require the CLI build, run or test host".into());
         }
         &o.engine[..]
@@ -490,7 +490,14 @@ pub fn execute(o: &Options) -> Result<Value> {
                         }
                     }
                     let status = if o.watch {
-                        watch(o, &mut child, &program, &code, document.as_ref().unwrap())?
+                        watch(
+                            o,
+                            &mut child,
+                            &program,
+                            &code,
+                            engine,
+                            document.as_ref().unwrap(),
+                        )?
                     } else {
                         execute_host(&mut child, document.as_deref(), false)?.status
                     };
@@ -530,6 +537,7 @@ fn watch(
     cmd: &mut Command,
     program: &Program,
     code: &str,
+    engine: &str,
     initial: &[u8],
 ) -> Result<std::process::ExitStatus> {
     use std::{io::Write, process::Stdio, time::Duration};
@@ -577,13 +585,17 @@ fn watch(
                 paths = p.sources.clone();
                 previous.clear();
             }
-            if p.behavior.is_none() || source(&p, false, false, &o.renderer, "native") != code {
+            if !p.same_script_adapter(program) {
+                eprintln!("Component script changed. Restart to load the new script.");
+                continue;
+            }
+            if p.behavior.is_none() || source(&p, false, false, &o.renderer, engine) != code {
                 eprintln!(
                     "Rust declarations or implementation changed. Restart to rebuild the application."
                 );
                 continue;
             }
-            let data = match p.development_ir("native", &o.renderer, "desktop") {
+            let data = match p.development_ir(engine, &o.renderer, "desktop") {
                 Ok(view) => serde_json::to_vec(&view)?,
                 Err(e) => {
                     eprintln!("{e}");

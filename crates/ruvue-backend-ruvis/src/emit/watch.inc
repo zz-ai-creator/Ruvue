@@ -40,6 +40,7 @@ impl WindowState{
         watch.bytes+=input.len();
         watch.revisions+=1;
         let doc=Box::leak(Box::new(decode_document(serde_json::from_str(&input).map_err(|e|e.to_string())?)?));
+        if doc.adapter!=document().adapter{return Err("Component script changed. Restart the development host.".into())}
         // Check the same slots, native bindings and layout in an isolated scene.
         // Keep both the old handles and the worker's old instances until it succeeds.
         let mut slots=Slots{values:vec![Value::Undefined;doc.kinds.len()],dirty:BTreeSet::new()};
@@ -65,7 +66,7 @@ impl WindowState{
         *DOCUMENT.get().unwrap().write().unwrap()=doc;
         self.bridge.slots=RefCell::new(slots);
         self.bridge.model=model;
-        // The candidate has no JS timer slot. Existing Rust timers keep their
+        // Native and mixed components use task clocks. Existing timers keep their
         // deadlines across view edits. Retired scopes remove their own clocks.
         self.bridge.tasks.update_clocks(&mut self.bridge.timers);
         self.bridge.observed_focus=None;

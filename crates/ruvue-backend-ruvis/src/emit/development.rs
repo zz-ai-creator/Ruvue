@@ -129,6 +129,11 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
     Some(adapter)
 }
 impl Program {
+    /// Existing component instances retain their original script closures.
+    pub fn same_script_adapter(&self, previous: &Self) -> bool {
+        self.script_data.get("adapter") == previous.script_data.get("adapter")
+    }
+
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
 
     pub fn native_source(&self) -> std::borrow::Cow<'_, str> {

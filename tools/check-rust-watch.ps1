@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -8,7 +8,27 @@ $root = Split-Path -Parent $PSScriptRoot
 $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
-if ($Lifecycle) {
+$extra = ''
+if ($ScriptParent) {
+    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
+    $extra = ' --engine ' + $Mixed
+    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/mixed'
+    $source = Join-Path $folder 'App.rv'
+    $component = Join-Path $folder 'ClearField.rv'
+    $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('<text>{{ caption }}</text>', '<button>{{ caption }}</button>')
+    $field = [IO.File]::ReadAllText((Join-Path $fixture 'ClearField.rv')).Replace('enum Emit', 'fn init() -> State { State { name: "Ada".into() } } enum Emit')
+    [IO.File]::WriteAllText($source, $init)
+    [IO.File]::WriteAllText($component, $field)
+} elseif ($Mixed) {
+    $extra = ' --engine ' + $Mixed
+    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/mixed/reverse'
+    $source = Join-Path $folder 'App.rv'
+    $component = Join-Path $folder 'Counter.rv'
+    $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('<Counter label="Second"/>','')
+    $counter = [IO.File]::ReadAllText((Join-Path $fixture 'Counter.rv')).Replace('label:string','label?:string').Replace('defineProps<{label?:string}>()', 'withDefaults(defineProps<{label?:string}>(), {label:"Fallback"})')
+    [IO.File]::WriteAllText($source, $init)
+    [IO.File]::WriteAllText($component, $counter)
+} elseif ($Lifecycle) {
     $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/lifecycle'
     $source = Join-Path $folder 'App.rv'
     $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv'))
@@ -113,7 +133,7 @@ function Wait-WatchMessage([string]$Pattern) {
 }
 
 $cliProcess = Start-Process -FilePath (Resolve-Path -LiteralPath $Binary).Path -WindowStyle Hidden `
-    -ArgumentList ('run "' + $source + '" --watch') -PassThru -RedirectStandardError $log
+    -ArgumentList ('run "' + $source + '" --watch' + $extra) -PassThru -RedirectStandardError $log
 $process = $null
 try {
     $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -124,7 +144,43 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($Lifecycle) {
+    if ($ScriptParent) {
+        Invoke-WatchAction (Wait-WatchControl 'Clear')
+        $button = Wait-WatchControl 'Previous Ada'
+        $before = $process.MainWindowHandle
+        [IO.File]::WriteAllText($source, $init.Replace('{{ caption }}','Saved {{ caption }}'))
+        $null = Wait-WatchControl 'Saved Previous Ada'
+        $height = (Wait-WatchControl 'Clear').Current.BoundingRectangle.Height
+        [IO.File]::WriteAllText($component, $field.Replace('button { height: 32px;', 'button { height: 48px;'))
+        Wait-WatchMessage 'applied view revision 2'
+        $button = Wait-WatchControl 'Clear'
+        if ($button.Current.BoundingRectangle.Height -le $height) { throw 'Rust child CSS not applied' }
+        Invoke-WatchAction $button
+        $null = Wait-WatchControl '^Saved Previous\s*$' -Regex
+        $final = 'Saved Previous (empty)'
+    } elseif ($Mixed) {
+        Invoke-WatchAction (Wait-WatchControl 'First 0')
+        $null = Wait-WatchControl 'First 1'
+        $before = $process.MainWindowHandle
+        Invoke-WatchAction (Wait-WatchControl 'Rename')
+        $button = Wait-WatchControl 'Changed 1'
+        $left = $button.Current.BoundingRectangle.Left
+        [IO.File]::WriteAllText($source, $init.Replace(':label="label"', ''))
+        $null = Wait-WatchControl 'Fallback 1'
+        $styled = $counter + "`n<style scoped>button { margin-left: 24px; }</style>"
+        [IO.File]::WriteAllText($component, $styled)
+        Wait-WatchMessage 'applied view revision 2'
+        $button = Wait-WatchControl 'Fallback 1'
+        if ($button.Current.BoundingRectangle.Left -le $left) { throw 'Mixed CSS not applied' }
+        [IO.File]::WriteAllText($component, $styled.Replace('count.value++','count.value += 5'))
+        Wait-WatchMessage 'script changed'
+        Invoke-WatchAction (Wait-WatchControl 'Fallback 1')
+        $null = Wait-WatchControl 'Fallback 2'
+        [IO.File]::WriteAllText($component, $styled)
+        [IO.File]::WriteAllText($source, $init)
+        $null = Wait-WatchControl 'Changed 2'
+        $final = 'Changed 2'
+    } elseif ($Lifecycle) {
         $null = Wait-WatchControl 'Root ready'
         $before = $process.MainWindowHandle
         $null = Wait-WatchControl 'Panel mount A 1'
