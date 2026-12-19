@@ -2,50 +2,59 @@
 
 # Ruvue
 
-**Ruvue is a Rust-first, reactive UI framework for native apps.**
+**Build reactive native apps with Rust, Vue-style templates and CSS.**
 
 <sub>Implemented by OpenAI Codex.</sub>
 
-Describe the UI with Vue-style templates and CSS. When state changes, Ruvue updates the bindings for you. In the [focus timer](examples/focus/App.rv), a Rust task changes `seconds` each second. The template displays the new countdown through `{{ display }}` without any manual text updates.
+Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change application state in Rust and let Ruvue update the bindings. [Ruvis](https://github.com/zz-ai-creator/Ruvis) renders the window directly, without a WebView.
 
-An `.rv` file brings a template, styles and script together. Write components in [Rust](examples/languages/Rust.rv) by default, or use [TypeScript](examples/languages/TypeScript.rv) or JavaScript. In **mixed mode**, a [TypeScript parent](apps/cli/tests/fixtures/rust/mixed/App.rv) can import a [Rust child](apps/cli/tests/fixtures/rust/mixed/ClearField.rv) and exchange data through typed props and events.
+**Pure Rust needs no JavaScript engine.** You can also write components in TypeScript or JavaScript and mix them with Rust in the same project.
 
-[Ruvis](https://github.com/zz-ai-creator/Ruvis) handles layout, text, drawing and input directly. Desktop apps need no WebView. A pure Rust app ships without a JavaScript engine.
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Roadmap](#roadmap)
 
-**Edit a template or style while the app is running.** Save to update the window and keep compatible Rust state, with no Rust compilation, linking or process restart.
+[![Still focus timer overlooking a mountain lake at sunset](docs/media/focus.png)](examples/focus/App.rv)
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Docs](docs/README.md) · [Elements](docs/reference/elements.md) · [CSS](docs/reference/css.md) · [Examples](examples/README.md)
+**Still** · A native Rust focus timer with [Tailwind CSS layout utilities](examples/focus/utilities.css). [Source](examples/focus/App.rv) · [Interaction test](examples/focus/test.json) · [Reproduce screenshot](examples/focus/showcase.json)
 
-[![Still focus timer showing 25 minutes against a mountain lake at sunset](docs/media/focus.png)](examples/focus/App.rv)
+## Why Ruvue?
 
-**Still · Focus timer** — Built with Rust and styled with [Tailwind CSS](examples/focus/utilities.css) layout utilities.
+**Write the state change once.** In Still, a Rust timer updates `seconds`. The `display` getter formats the countdown, and `{{ display }}` shows the new value. The same binding model drives conditional views, keyed lists and form fields.
 
-[Rust component](examples/focus/App.rv) · [Interaction test](examples/focus/test.json) · [Capture the screenshot](examples/focus/showcase.json)
+**Edit a running window.** With `--watch`, compatible template and CSS changes preserve component state and skip Rust compilation, linking and process restart. If an edit is rejected, the previous view stays usable while you fix it.
 
-Choose a 25-minute focus session or a 5- or 15-minute break. Press Start, pause the timer, edit a button style and resume from the same second.
-
-```sh
-ruvue run examples/focus/App.rv --watch
-```
-
-## Preview .rv files in VS Code
-
-The **Ruvue extension for VS Code** provides syntax highlighting and a side-by-side design preview. Install the [VSIX](docs/guide/vscode.md), open an `.rv` file, then click the preview icon or run **Ruvue: Open Design Preview to the Side**. Template and CSS edits appear as you type, even before saving. Use `ruvue run --watch` to execute Rust and check native rendering.
-
-## Choosing a CSS library
-
-We recommend [Tailwind CSS](https://tailwindcss.com/) for layout, spacing and typography. Try [daisyUI](https://daisyui.com/) for ready-made button styles, badges and themes. Save the generated CSS locally and load it in your `.rv` file with `<style src="./app.css"></style>`. Ruvue supports a subset of CSS. Check the [native and Chrome comparisons](docs/compatibility/libraries.md) for the styles you plan to use.
+| What you need | What you can use today |
+|---|---|
+| Reusable components | Use Rust structs and methods with [typed props, models, slots and events](docs/guide/components.md). Share components across Cargo packages. |
+| Native interaction | Build [editable forms](docs/guide/testing.md) with selection, keyboard focus, accessible labels and modal dialogs. |
+| Custom graphics | Use [`canvas`, `drawing` and `surface`](docs/guide/graphics.md) for immediate drawing, retained objects with hit testing, or frames from an external renderer. |
+| Styling | Combine scoped CSS, shared stylesheets and [CSS libraries](docs/compatibility/libraries.md). |
+| Automation and AI tools | Query [CLI capabilities](docs/guide/tooling.md), read JSON diagnostics and replay interactions with assertions on focus, values and screenshots. |
 
 ## Quick start
 
-From this checkout with stable Rust, Cargo and a desktop linker installed, run the following commands. The first build may download dependencies and build a native host. [Setup and troubleshooting](docs/guide/start.md).
+From the repository root, with stable Rust, Cargo and a desktop linker installed, run Still. The first launch may download dependencies and build the native host. [Setup and troubleshooting](docs/guide/start.md)
 
 ```sh
 cargo build --locked -p ruvue-cli
-target/debug/ruvue run examples/rust-counter/Counter.rv --watch
+target/debug/ruvue run examples/focus/App.rv --watch
 ```
 
-Click Increment twice. Change `gap: 8px` to `gap: 16px` and save. The counter stays at 2 while the controls move apart.
+Press **Start**, then **Pause**. In [App.rv](examples/focus/App.rv), change the gap in `.actions` from `16px` to `24px` and save. The buttons move apart. Press **Start** again to resume from the paused time.
+
+To start your own Rust project, add `target/debug` to `PATH` using its absolute path, then run these commands.
+
+```sh
+ruvue new Desk
+cd Desk
+ruvue run --watch
+```
+
+## Single-file components
+
+An `.rv` file brings the template, behavior and styles together. This [counter](examples/rust-counter/Counter.rv) binds a button to a Rust action and displays both the state and a computed value.
+
+<details>
+<summary>Rust · View the complete counter with scoped CSS</summary>
 
 ```vue
 <template>
@@ -73,33 +82,114 @@ fn doubled(n: &State) -> i32 {
 </style>
 ```
 
-[Complete file](examples/rust-counter/Counter.rv) · [Test scenario](examples/rust-counter/test.json)
+[Replay the counter test](examples/rust-counter/test.json)
 
-## What you can build
+</details>
 
-| Need | Ruvue feature |
-|---|---|
-| Reusable views | [Components](docs/guide/components.md) with typed props, models, slots, events and lifecycle hooks |
-| Reactive screens | [Template expressions](docs/guide/templates.md), conditionals and keyed lists |
-| Forms | Native editing, focus, labels, selection and [accessibility testing](docs/guide/testing.md) |
-| Custom graphics | [Canvas, drawing and surface](docs/guide/graphics.md) for commands, retained objects or external frames |
-| Automation | [CLI and AI tools](docs/guide/tooling.md) for structured diagnostics, contracts and scenario tests |
+<details>
+<summary>Rust and TypeScript · Compare two implementations of the same button</summary>
 
-## Scripts and live updates
+[**Rust**](examples/languages/Rust.rv)
 
-Rust is the default. Choose JavaScript or erasable TypeScript with QuickJS or V8 when you need a script runtime. [Language guide](docs/guide/scripts.md).
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    count: i32,
+}
 
-| Saved change in a compatible watch session | Effect |
-|---|---|
-| Template or CSS | Update the view in place, retain compatible state |
-| TS or JS setup | Remount changed script instances without rebuilding or restarting the native host |
-| Rust code, engine or native dependencies | Restart the session and rebuild affected native code as needed |
+impl State {
+    fn add(&mut self) {
+        self.count += 1;
+    }
+}
+</script>
+```
 
-Both `run --watch` and `preview --watch` support live updates. See [state and recovery](docs/guide/reload.md) for restrictions.
+[**TypeScript**](examples/languages/TypeScript.rv)
 
-## Elements and CSS
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script setup lang="ts">
+const count = ref(0)
+function add(): void {
+    count.value++
+}
+</script>
+```
 
-Browse [38 element contracts](docs/reference/elements.md), including `input`, `select`, `progress`, `nav` and `strong`. The [CSS matrix](docs/reference/css.md) tests declarations on specific elements. Ruvue implements a subset of HTML and CSS. The [six-library gallery](docs/compatibility/libraries.md) shows Chrome and native output side by side, including local differences.
+Both run the [same test](examples/languages/test.json). [More syntax pairs](docs/reference/syntax.md)
+
+</details>
+
+**Mixed mode.** A [TypeScript parent](apps/cli/tests/fixtures/rust/mixed/App.rv) passes a label to a [Rust editor](apps/cli/tests/fixtures/rust/mixed/ClearField.rv). When the user clicks Clear, the editor emits the previous value and the parent displays it. [Supported script features](docs/guide/scripts.md)
+
+## Examples and CSS libraries
+
+Try the [task list](examples/rust-tasks/App.rv) for keyed rows and child events, the [Rust workbench](examples/rust-workbench/README.md) for a multi-package application, or the [graphics example](apps/cli/tests/fixtures/rust/graphics/App.rv) for panning, zooming and hit testing.
+
+We recommend [Tailwind CSS](https://tailwindcss.com/) for layout, spacing and typography, and [daisyUI](https://daisyui.com/) for themed buttons and badges. Generate CSS locally and load it with `<style src="./app.css"></style>`.
+
+<details>
+<summary>Compare Tailwind CSS, daisyUI, Bulma, Bootstrap, Pico CSS and Pure.css with Chrome</summary>
+
+[![Chrome, Ruvue and absolute pixel differences](docs/media/css-gallery.png)](docs/media/css-gallery.png)
+
+</details>
+
+Ruvue supports a subset of HTML and CSS. The [gallery](examples/css-gallery/README.md) tests specific examples. Local differences remain in Pure.css button groups and Pico CSS keyboard focus. [Comparison and limitations](docs/compatibility/libraries.md)
+
+## VS Code
+
+The [Ruvue extension](editors/vscode/README.md) highlights `.rv` syntax and previews your design alongside the editor. [Install the VSIX](docs/guide/vscode.md), open an `.rv` file and click the preview icon or run **Ruvue: Open Design Preview to the Side**.
+
+The static HTML preview shows unsaved template and local CSS edits. It does not execute project scripts. Use `ruvue run --watch` for native rendering, input and application behavior.
+
+## Architecture
+
+The view document is separate from compiled Rust behavior. Rust actions run directly. Only script components need QuickJS or V8. Both paths share the component model and the Ruvis renderer.
+
+```mermaid
+flowchart TD
+    RV[".rv component"] --> View["Template + CSS"]
+    RV --> Rust["Rust · default"]
+    RV --> Script["TS / JS · optional"]
+    View --> Doc["Compiled view document"]
+    Rust --> Native["Compiled Rust actions"]
+    Script --> VM["QuickJS / V8"]
+    Doc --> Runtime["Ruvue · reactive bindings and components"]
+    Native --> Runtime
+    VM --> Runtime
+    Runtime --> Ruvis["Ruvis · layout, text, drawing and input"]
+```
+
+### What happens when you save?
+
+In a compatible `--watch` session, the initial build prepares the native host. Subsequent edits follow these rules.
+
+| Change | Rust compilation and linking | Host restart | State |
+|---|---|---|---|
+| Template or CSS | None | No | Compatible component identities keep their state. |
+| Supported TS / JS setup code | None | No | Changed instances remount. Editing the root script resets root state. |
+| Rust logic or native dependencies | Rebuild affected code | Yes | Start a new session. |
+
+Changing the engine or component registry also requires a restart. [Reload and error recovery](docs/guide/reload.md)
+
+## Documentation and platform support
+
+[Start here](docs/README.md) · [Templates](docs/guide/templates.md) · [Component API](docs/native-views.md) · [Elements](docs/reference/elements.md) · [CSS matrix](docs/reference/css.md) · [CLI and AI](docs/guide/tooling.md) · [Capabilities JSON](docs/reference/capabilities.json)
+
+<details>
+<summary>Browse all 38 documented elements</summary>
 
 | Group | Elements |
 |---|---|
@@ -108,12 +198,23 @@ Browse [38 element contracts](docs/reference/elements.md), including `input`, `s
 | Forms and state | [`form`](docs/reference/elements.md#form) [`label`](docs/reference/elements.md#label) [`input`](docs/reference/elements.md#input) [`textarea`](docs/reference/elements.md#textarea) [`button`](docs/reference/elements.md#button) [`switch`](docs/reference/elements.md#switch) [`select`](docs/reference/elements.md#select) [`option`](docs/reference/elements.md#option) [`progress`](docs/reference/elements.md#progress) |
 | Overlays and graphics | [`dialog`](docs/reference/elements.md#dialog) [`img`](docs/reference/elements.md#img) [`svg`](docs/reference/elements.md#svg) [`canvas`](docs/reference/elements.md#canvas) [`drawing`](docs/reference/elements.md#drawing) [`surface`](docs/reference/elements.md#surface) |
 
-## Platforms and performance
+</details>
 
-Windows is the measured desktop environment for this snapshot. The CLI lists software and GLES renderers. [Platform evidence](docs/guide/platforms.md) distinguishes desktop tests from offline rendering.
+Published desktop measurements cover **Windows**, including software rendering and GLES tests. See [platform evidence and performance](docs/guide/platforms.md) for the test conditions. We do not claim verified macOS or Linux desktop support here.
 
-On Windows, 30 measured template and CSS saves in the [native controls example](examples/rust-counter/Tags.rv) took **225 ms median and 243 ms P95** from save to automation observation. This includes file watching and polling. [Method and long sessions](docs/guide/platforms.md).
+## Roadmap
 
-## Project and license
+The features above are available today within the documented limits. The following work is planned or experimental.
 
-[Ruvis](https://github.com/zz-ai-creator/Ruvis) provides the renderer. [Rufluent](https://github.com/zz-ai-creator/Rufluent) is a separate component library. [Contributor guide](AGENTS.md) · [Documentation archive](docs/archive.md) · [MIT license](LICENSE) · [Distribution](docs/licensing.md).
+| Status | Direction |
+|---|---|
+| Next | [Separate control behavior from appearance](docs/m29-declarative.zh-CN.md) and close [CSS layout gaps](docs/css-compat-issues.zh-CN.md). |
+| Planned | [Optional internationalization](docs/i18n-plan.zh-CN.md) with locale switching and fallback. |
+| Prototype · paused | [Large-list windowing](docs/m22-windowing.md), keyboard interaction, runtime integration and GPU performance in real windows. |
+| Deferred | [Long-session stability](docs/m28-runtime-stability.zh-CN.md), including V8 memory growth and occasional slow updates. |
+
+## Ecosystem and license
+
+[Ruvis](https://github.com/zz-ai-creator/Ruvis) powers native rendering. [Rufluent](https://github.com/zz-ai-creator/Rufluent) provides Fluent UI components for Ruvue.
+
+[Contributing](AGENTS.md) · [Documentation archive](docs/archive.md) · [MIT license](LICENSE) · [Distribution](docs/licensing.md)

@@ -2,50 +2,59 @@
 
 # Ruvue
 
-**Ruvue 是以 Rust 为首选开发语言的响应式原生 UI 框架。**
+**用 Rust、Vue 风格模板和 CSS 构建响应式原生应用。**
 
 <sub>由 OpenAI Codex 实现。</sub>
 
-用 Vue 风格的模板和 CSS 描述界面，状态变化时，Ruvue 自动更新绑定的内容。例如在[专注计时器](examples/focus/App.rv)中，Rust 定时任务每秒更新 `seconds`，模板里的 `{{ display }}` 就会显示新的倒计时，无需手动设置文本。
+Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界面，用 Rust 改变应用状态，Ruvue 自动更新绑定的内容。[Ruvis](https://github.com/zz-ai-creator/Ruvis) 直接渲染原生窗口，无需 WebView。
 
-一个 `.rv` 文件可以把模板、样式和脚本写在一起。默认用 [Rust](examples/languages/Rust.rv) 编写组件，也可以用 [TypeScript](examples/languages/TypeScript.rv) 或 JavaScript。**混合模式**下，[TypeScript 父组件](apps/cli/tests/fixtures/rust/mixed/App.rv)可以导入 [Rust 子组件](apps/cli/tests/fixtures/rust/mixed/ClearField.rv)，通过带类型的属性和事件传递数据。
+**纯 Rust 应用无需 JavaScript 引擎。** 也可以用 TypeScript 或 JavaScript 编写组件，在同一工程中与 Rust 组件混用。
 
-[Ruvis](https://github.com/zz-ai-creator/Ruvis) 直接负责布局、文字、绘制和输入。桌面应用无需 WebView，纯 Rust 应用无需携带 JavaScript 引擎。
+[English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [路线图](#路线图)
 
-**应用运行时即可修改模板和样式。** 保存后窗口原地更新，保留兼容的 Rust 状态，无需重新编译 Rust、链接或重启进程。
+[![Still 专注计时器，背景为暮色中的山湖](docs/media/focus.png)](examples/focus/App.rv)
 
-[English](README.md) · [快速开始](#快速开始) · [技术文档](docs/README.zh-CN.md) · [标签参考](docs/reference/elements.zh-CN.md) · [CSS 参考](docs/reference/css.zh-CN.md) · [示例](examples/README.md)
+**Still** · 纯 Rust 专注计时器，使用 [Tailwind CSS 工具类](examples/focus/utilities.css)布局。 [源码](examples/focus/App.rv) · [交互测试](examples/focus/test.json) · [复现截图](examples/focus/showcase.json)
 
-[![Still 专注计时器，暮色山湖前的 25 分钟倒计时](docs/media/focus.png)](examples/focus/App.rv)
+## 为什么选择 Ruvue
 
-**Still · 专注计时器**　使用 Rust 开发，采用 [Tailwind CSS](examples/focus/utilities.css) 工具类布局。
+**用状态驱动界面。** 在 Still 中，Rust 定时任务更新 `seconds`，`display` 方法把秒数格式化为倒计时，模板中的 `{{ display }}` 随之更新。条件渲染、带键列表和表单绑定也沿用这套方式。
 
-[查看 Rust 组件](examples/focus/App.rv) · [交互测试](examples/focus/test.json) · [复现截图](examples/focus/showcase.json)
+**在运行中调整界面。** 开启 `--watch` 后，兼容的模板和 CSS 修改可保留组件状态，无需重新编译 Rust、链接或重启进程。即使一次更新被拒绝，修正错误前仍可操作原界面。
 
-在 25 分钟专注、5 分钟短休和 15 分钟长休之间切换。点击 Start 开始倒计时，试试在暂停时修改按钮样式，再继续计时。
-
-```sh
-ruvue run examples/focus/App.rv --watch
-```
-
-## 在 VS Code 直接预览 .rv 文件
-
-Ruvue 提供 **VS Code 插件**，支持语法高亮和并排设计预览。[从 VSIX 安装](docs/guide/vscode.zh-CN.md)后打开 `.rv`，点击编辑器右上角的预览图标，或运行 **Ruvue: Open Design Preview to the Side**。编辑模板和 CSS 时，未保存的修改也能实时预览。执行 Rust 和验证原生渲染请用 `ruvue run --watch`。
-
-## 选择样式库
-
-推荐用 [Tailwind CSS](https://tailwindcss.com/) 的工具类控制布局、间距和字体。想快速搭配按钮、徽章和主题，可以从 [daisyUI](https://daisyui.com/) 开始。将生成的 CSS 保存到本地，在 `.rv` 中用 `<style src="./app.css"></style>` 引入。Ruvue 支持部分 CSS，选型前可查看[原生与 Chrome 对照](docs/compatibility/libraries.zh-CN.md)。
+| 开发需求 | 现有能力 |
+|---|---|
+| 组件复用 | 用 Rust 结构体和方法定义行为，通过[类型化属性、模型、插槽与事件](docs/guide/components.zh-CN.md)组合组件，跨 Cargo 包复用。 |
+| 原生交互 | [表单与对话框](docs/guide/testing.zh-CN.md)支持文本编辑、选区、键盘焦点、无障碍名称和模态交互。 |
+| 自定义图形 | 用 [`canvas`、`drawing` 和 `surface`](docs/guide/graphics.zh-CN.md)分别承载即时绘图、可命中测试的保留式图形对象和外部渲染帧。 |
+| 样式设计 | 组合使用作用域 CSS、共享样式表和[第三方 CSS 库](docs/compatibility/libraries.zh-CN.md)。 |
+| 自动化与 AI 编程 | [通过 CLI](docs/guide/tooling.zh-CN.md)查询能力、读取 JSON 诊断、重放交互、断言焦点和值，并采集截图。 |
 
 ## 快速开始
 
-准备稳定版 Rust、Cargo 和桌面链接器，在仓库根目录运行以下命令。首次启动可能需要下载依赖并构建原生宿主。详见[安装与排错](docs/guide/start.zh-CN.md)。
+准备稳定版 Rust、Cargo 和桌面链接器，在仓库根目录运行 Still。首次启动可能需要下载依赖并构建原生宿主。[安装与排错](docs/guide/start.zh-CN.md)
 
 ```sh
 cargo build --locked -p ruvue-cli
-target/debug/ruvue run examples/rust-counter/Counter.rv --watch
+target/debug/ruvue run examples/focus/App.rv --watch
 ```
 
-点击两次 Increment，将 `gap: 8px` 改为 `gap: 16px` 并保存。控件间距会增大，计数仍为 2。
+点击 **Start**，再点击 **Pause**。打开 [App.rv](examples/focus/App.rv)，将 `.actions` 的 `gap` 从 `16px` 改成 `24px` 并保存。按钮间距随即增大，再点 **Start** 即可从暂停的时间继续。
+
+要创建自己的 Rust 工程，先把 `target/debug` 的绝对路径加入 `PATH`，再执行以下命令。
+
+```sh
+ruvue new Desk
+cd Desk
+ruvue run --watch
+```
+
+## 单文件组件
+
+`.rv` 将模板、行为和样式放在一个文件里。这个[计数器](examples/rust-counter/Counter.rv)将按钮绑定到 Rust 方法，同时显示原始状态和计算值。
+
+<details>
+<summary>Rust · 展开完整计数器和作用域样式</summary>
 
 ```vue
 <template>
@@ -73,33 +82,114 @@ fn doubled(n: &State) -> i32 {
 </style>
 ```
 
-[完整源码](examples/rust-counter/Counter.rv) · [测试场景](examples/rust-counter/test.json)
+[查看计数器测试](examples/rust-counter/test.json)
 
-## 核心特性
+</details>
 
-| 需求 | Ruvue 提供的能力 |
-|---|---|
-| 复用界面 | [组件](docs/guide/components.zh-CN.md)支持类型化属性、模型、插槽、事件和生命周期 |
-| 响应数据变化 | [模板表达式](docs/guide/templates.zh-CN.md)、条件分支与带键列表 |
-| 表单 | 原生编辑、焦点、标签、选择及[无障碍测试](docs/guide/testing.zh-CN.md) |
-| 自定义图形 | [Canvas、Drawing 和 Surface](docs/guide/graphics.zh-CN.md) 分别承载即时绘图、保留式对象和外部帧 |
-| 自动化 | [CLI 与 AI 工具](docs/guide/tooling.zh-CN.md)提供结构化诊断、能力查询和场景测试 |
+<details>
+<summary>Rust 与 TypeScript · 对比同一个按钮的两种写法</summary>
 
-## 脚本与热更新
+[**Rust**](examples/languages/Rust.rv)
 
-默认使用 Rust。也可以选 JavaScript 或类型可擦除的 TypeScript，搭配 QuickJS 或 V8。[脚本指南](docs/guide/scripts.zh-CN.md)
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    count: i32,
+}
 
-| 兼容的监听会话中保存的内容 | 更新方式 |
-|---|---|
-| 模板或 CSS | 原地更新视图，保留兼容状态 |
-| TS 或 JS 的 setup | 重新挂载受影响的脚本实例，无需重新编译、链接或重启原生宿主 |
-| Rust 代码、引擎或原生依赖 | 重启会话，按需重新构建受影响的原生代码 |
+impl State {
+    fn add(&mut self) {
+        self.count += 1;
+    }
+}
+</script>
+```
 
-`run --watch` 和 `preview --watch` 都支持热更新。详见[状态保留与错误恢复](docs/guide/reload.zh-CN.md)。
+[**TypeScript**](examples/languages/TypeScript.rv)
 
-## 标签与 CSS
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script setup lang="ts">
+const count = ref(0)
+function add(): void {
+    count.value++
+}
+</script>
+```
 
-查阅 [38 个标签契约](docs/reference/elements.zh-CN.md)，包括 `input`、`select`、`progress`、`nav` 和 `strong`。[CSS 矩阵](docs/reference/css.zh-CN.md)按元素和具体取值列出测试结果。Ruvue 支持 HTML 和 CSS 的一部分。[六库展示](docs/compatibility/libraries.zh-CN.md)并排展示 Chrome、原生输出和局部差异。
+两者使用[同一套测试](examples/languages/test.json)。[更多语法对照](docs/reference/syntax.zh-CN.md)
+
+</details>
+
+**混合模式。** [TypeScript 父组件](apps/cli/tests/fixtures/rust/mixed/App.rv)向 [Rust 编辑器](apps/cli/tests/fixtures/rust/mixed/ClearField.rv)传入标签。用户点击 Clear 后，编辑器通过事件传回清空前的值，由父组件显示。[脚本支持范围](docs/guide/scripts.zh-CN.md)
+
+## 示例与 CSS 生态
+
+从[任务列表](examples/rust-tasks/App.rv)了解带键列表与子组件事件，在 [Rust 工作台](examples/rust-workbench/README.md)中查看跨包组件复用，或运行[图形示例](apps/cli/tests/fixtures/rust/graphics/App.rv)体验平移、缩放与命中测试。
+
+推荐使用 [Tailwind CSS](https://tailwindcss.com/) 管理布局、间距与字体，用 [daisyUI](https://daisyui.com/) 快速搭配主题、按钮和徽章。在本地生成 CSS 后，用 `<style src="./app.css"></style>` 引入。
+
+<details>
+<summary>展开六库原生渲染与 Chrome 对照图 · Tailwind CSS、daisyUI、Bulma、Bootstrap、Pico CSS、Pure.css</summary>
+
+[![Chrome、Ruvue 与像素差异](docs/media/css-gallery.png)](docs/media/css-gallery.png)
+
+</details>
+
+Ruvue 支持部分 HTML 和 CSS。[六库展示](examples/css-gallery/README.md)验证的是具体示例，Pure.css 按钮组布局和 Pico CSS 键盘焦点仍有局部差异。[对照结果与限制](docs/compatibility/libraries.zh-CN.md)
+
+## VS Code
+
+使用 [Ruvue 插件](editors/vscode/README.md)在 VS Code 中高亮显示并直接预览 `.rv` 文件。[安装 VSIX](docs/guide/vscode.zh-CN.md) 后打开文件，点击预览图标或执行 **Ruvue: Open Design Preview to the Side**。
+
+静态 HTML 预览可显示尚未保存的模板和本地 CSS 修改，不执行工程脚本。使用 `ruvue run --watch` 验证原生渲染、输入和应用行为。
+
+## 架构
+
+视图文档与编译后的 Rust 逻辑分离。Rust 事件处理函数直接执行，只有脚本组件需要 QuickJS 或 V8。两条路径共用组件模型和 Ruvis 渲染引擎。
+
+```mermaid
+flowchart TD
+    RV[".rv 单文件组件"] --> View["模板与 CSS"]
+    RV --> Rust["Rust · 默认"]
+    RV --> Script["TS / JS · 可选"]
+    View --> Doc["编译生成的视图文档"]
+    Rust --> Native["编译后的 Rust 函数"]
+    Script --> VM["QuickJS / V8"]
+    Doc --> Runtime["Ruvue · 响应式绑定与组件"]
+    Native --> Runtime
+    VM --> Runtime
+    Runtime --> Ruvis["Ruvis · 布局、文字、绘制与输入"]
+```
+
+### 保存后会发生什么
+
+在兼容的 `--watch` 会话中，首次构建会准备原生宿主。之后的更新取决于改动内容。
+
+| 改动 | Rust 编译与链接 | 宿主重启 | 状态 |
+|---|---|---|---|
+| 模板或 CSS | 无需 | 无需 | 组件身份兼容时保留状态。 |
+| 受支持的 TS / JS setup 逻辑 | 无需 | 无需 | 受影响的实例重新挂载，修改根脚本会重置根状态。 |
+| Rust 逻辑或原生依赖 | 按需重新构建 | 需要 | 开启新会话。 |
+
+切换引擎或修改组件注册表也需要重启。[热更新与错误恢复](docs/guide/reload.zh-CN.md)
+
+## 文档与平台支持
+
+[文档首页](docs/README.zh-CN.md) · [模板](docs/guide/templates.zh-CN.md) · [组件 API](docs/native-views.zh-CN.md) · [标签](docs/reference/elements.zh-CN.md) · [CSS 矩阵](docs/reference/css.zh-CN.md) · [CLI 与 AI](docs/guide/tooling.zh-CN.md) · [能力清单 JSON](docs/reference/capabilities.json)
+
+<details>
+<summary>展开 38 个标签的分类索引</summary>
 
 | 分类 | 标签 |
 |---|---|
@@ -108,12 +198,23 @@ fn doubled(n: &State) -> i32 {
 | 表单与状态 | [`form`](docs/reference/elements.zh-CN.md#form) [`label`](docs/reference/elements.zh-CN.md#label) [`input`](docs/reference/elements.zh-CN.md#input) [`textarea`](docs/reference/elements.zh-CN.md#textarea) [`button`](docs/reference/elements.zh-CN.md#button) [`switch`](docs/reference/elements.zh-CN.md#switch) [`select`](docs/reference/elements.zh-CN.md#select) [`option`](docs/reference/elements.zh-CN.md#option) [`progress`](docs/reference/elements.zh-CN.md#progress) |
 | 浮层与图形 | [`dialog`](docs/reference/elements.zh-CN.md#dialog) [`img`](docs/reference/elements.zh-CN.md#img) [`svg`](docs/reference/elements.zh-CN.md#svg) [`canvas`](docs/reference/elements.zh-CN.md#canvas) [`drawing`](docs/reference/elements.zh-CN.md#drawing) [`surface`](docs/reference/elements.zh-CN.md#surface) |
 
-## 平台与性能
+</details>
 
-本次实测环境为 Windows 桌面，CLI 列出软件和 GLES 渲染器。[平台验证](docs/guide/platforms.zh-CN.md)区分实窗和离线渲染。
+当前公开的桌面实测覆盖 **Windows**，包含软件渲染和 GLES 测试。详见[平台验证与性能数据](docs/guide/platforms.zh-CN.md)。macOS 和 Linux 桌面端尚未在此验证。
 
-在 Windows 上对[原生控件示例](examples/rust-counter/Tags.rv)连续修改模板和 CSS，30 次实测从保存到自动化检测到变化的**中位数为 225 毫秒，P95 为 243 毫秒**，含文件监听和轮询。[测量方法与长会话结果](docs/guide/platforms.zh-CN.md)
+## 路线图
+
+上文介绍的是已实现的能力，具体范围以参考手册为准。以下是后续计划与试验方向。
+
+| 状态 | 方向 |
+|---|---|
+| 下一步 | [分离控件行为与外观](docs/m29-declarative.zh-CN.md)，补齐[CSS 布局与继承缺口](docs/css-compat-issues.zh-CN.md)。 |
+| 已规划 | [可选国际化模块](docs/i18n-plan.zh-CN.md)，支持语言切换与回退。 |
+| 已有原型，暂缓推进 | [大列表窗口化](docs/m22-windowing.zh-CN.md)的键盘交互、正式运行时接入与 GPU 实窗性能验证。 |
+| 暂缓 | [长会话稳定性优化](docs/m28-runtime-stability.zh-CN.md)，包括 V8 内存增长和热更新延迟长尾。 |
 
 ## 生态与许可
 
-[Ruvis](https://github.com/zz-ai-creator/Ruvis) 提供渲染引擎。[Rufluent](https://github.com/zz-ai-creator/Rufluent) 是独立组件库。[贡献指南](AGENTS.md) · [历史文档](docs/archive.zh-CN.md) · [MIT 许可](LICENSE) · [分发说明](docs/licensing.zh-CN.md)。
+[Ruvis](https://github.com/zz-ai-creator/Ruvis) 提供原生渲染引擎。[Rufluent](https://github.com/zz-ai-creator/Rufluent) 为 Ruvue 提供 Fluent UI 组件。
+
+[贡献指南](AGENTS.md) · [历史文档](docs/archive.zh-CN.md) · [MIT 许可](LICENSE) · [分发说明](docs/licensing.zh-CN.md)
