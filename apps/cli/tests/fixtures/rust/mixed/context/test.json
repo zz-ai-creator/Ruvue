@@ -3,5 +3,7 @@
  {"click":"Toggle"},{"assertHidden":"Inner"},{"assertVisible":"Closed 1"},{"click":"Inspect"},{"assertVisible":"Closed 1"},
  {"click":"Toggle"},{"assertVisible":"Inner"},{"click":"Toggle"},{"click":"Inspect"},
  {"assertVisible":"Closed 2"},{"assertVisible":"Outer"},
- {"click":"Toggle"},{"click":"Rename"},{"assertVisible":"New"},{"assertVisible":"Inner"}
+ {"click":"Toggle"},{"click":"Rename"},{"assertVisible":"New"},{"assertVisible":"Inner"},
+ {"click":"Freeze"},{"assertVisible":"Frozen"},{"click":"Rename"},{"assertVisible":"Frozen"},
+ {"click":"Freeze"},{"assertVisible":"Again"}
 ]

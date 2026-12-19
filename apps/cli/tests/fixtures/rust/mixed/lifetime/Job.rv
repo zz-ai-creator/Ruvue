@@ -1,0 +1,17 @@
+<template>
+  <div>
+    <button @click="start">Start</button>
+    <text>Task {{ status }}</text>
+  </div>
+</template>
+<script setup lang="ts">
+import { setTimeout } from "ruvue/timers"
+const status = ref("idle")
+const emit = defineEmits<{done:[value:number]}>()
+async function start(){
+    status.value = "waiting"
+    await new Promise(resolve => setTimeout(resolve, 50))
+    status.value = "finished"
+    emit("done", 1)
+}
+</script>

@@ -88,6 +88,21 @@ scenario="test.json"
             out.write('ClearField="src/ClearField.rv"\n')
         write(kit / "src/ClearField.rv", (mixed / "ClearField.rv").read_text())
         run(kit, "prepare")
+        def measure(test, scenario, engine):
+            wire = run(app, "emit", "--engine", engine)["view"]
+            wire["mode"] = "inspect"
+            result = subprocess.run([test["executable"], '{"command":"measure","theme":"light","scale":1}'],
+                                    env=dict(os.environ, RUVUE_VIEW_WATCH="1", RUVUE_TRACE="1"),
+                                    input=json.dumps(wire) + "\n" + json.dumps(json.loads(scenario)) + "\n",
+                                    capture_output=True, text=True, timeout=90)
+            assert not result.returncode, result.stderr[-900:]
+            _, rows, done = map(json.loads, result.stdout.splitlines())
+            calls = [row["trace"]["worker"]["native"]["vmCalls"] for row in rows]
+            sizes = [row["trace"]["worker"]["native"]["vmResponseBytes"] for row in rows]
+            packets = [row["trace"]["worker"]["native"]["vmPackets"] for row in rows]
+            assert done["done"]
+            return calls, sizes, packets
+
         for parent, engines in [("Native", ["native"]), ("App", ["quickjs", "v8"]),
                                 ("Plain", ["quickjs", "v8"]), ("Timer", ["quickjs", "v8"]),
                                 ("Async", ["quickjs", "v8"]),
@@ -103,21 +118,11 @@ scenario="test.json"
             for engine in engines:
                 test = run(app, "test", "--engine", engine)
                 assert len(test["steps"]) == len(json.loads(scenario))
-                wire = run(app, "emit", "--engine", engine)["view"]
-                wire["mode"] = "inspect"
-                result = subprocess.run([test["executable"], '{"command":"measure","theme":"light","scale":1}'],
-                                        env=dict(os.environ, RUVUE_VIEW_WATCH="1", RUVUE_TRACE="1"),
-                                        input=json.dumps(wire) + "\n" + json.dumps(json.loads(scenario)) + "\n",
-                                        capture_output=True, text=True, timeout=90)
-                assert not result.returncode, result.stderr[-900:]
-                _, rows, done = map(json.loads, result.stdout.splitlines())
-                calls = [row["trace"]["worker"]["native"]["vmCalls"] for row in rows]
-                sizes = [row["trace"]["worker"]["native"]["vmResponseBytes"] for row in rows]
-                packets = [row["trace"]["worker"]["native"]["vmPackets"] for row in rows]
+                calls, sizes, packets = measure(test, scenario, engine)
                 assert packets == [int(n > 0) for n in calls], (calls, packets)
                 print(parent, engine, calls, sizes, flush=True)
                 assert max(sizes) < 128, "Unchanged state crossed the VM boundary"
-                assert done["done"] and calls == [
+                assert calls == [
                     calls_per_action if engine != "native" and i in expected else 0
                     for i in range(len(test["steps"]))
                 ]
@@ -162,8 +167,19 @@ scenario="test.json"
         write(app / "test.json", (context / "test.json").read_text())
         for engine in ("quickjs", "v8"):
             result = run(app, "test", "--engine", engine)
-            assert result["requiresVm"] and len(result["steps"]) == 18
+            assert result["requiresVm"] and len(result["steps"]) == 24
+            calls, _, _ = measure(result, (context / "test.json").read_text(), engine)
+            # Rename with a subscriber, freeze, rename without a subscriber, thaw.
+            assert calls[15:23] == [2, 0, 0, 2, 0, 1, 0, 2], calls
             print("script context through Rust slots", engine, len(result["steps"]), flush=True)
+        lifetime = mixed / "lifetime"
+        for file in lifetime.glob("*.rv"):
+            write(app / "src" / file.name, file.read_text())
+        write(app / "test.json", (lifetime / "test.json").read_text())
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert result["requiresVm"] and len(result["steps"]) == 20
+            print("async remount", engine, len(result["steps"]), flush=True)
         nested = mixed / "nested"
         for file in nested.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())

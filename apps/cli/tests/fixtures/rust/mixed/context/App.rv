@@ -5,6 +5,7 @@
         <Reader/>
         <Provider><Reader v-if="shown"/></Provider>
       </Bridge>
+      <button @click="freeze">Freeze</button>
       <button @click="rename">Rename</button>
       <button @click="toggle">Toggle</button>
       <button @click="inspect">Inspect</button>
@@ -16,13 +17,15 @@
 import Bridge from "./Bridge.rv"
 import Provider from "./Provider.rv"
 import Reader from "./Reader.rv"
+const frozen = ref(false)
 const title = ref("Outer")
 const shown = ref(true)
 const count = ref(0)
 let closed = 0
-provide(Symbol.for("title"), { name:title })
+provide(Symbol.for("title"), { name:title, frozen })
 provide("cleanup", () => {count.value = ++closed})
-function rename(){title.value="New"}
+function freeze(){frozen.value = !frozen.value}
+function rename(){title.value=title.value === "New" ? "Again" : "New"}
 function toggle(){shown.value = !shown.value}
 function inspect(){count.value = closed}
 </script>

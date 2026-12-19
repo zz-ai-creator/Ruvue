@@ -2,16 +2,11 @@
 (() => {
     // Dependencies are between script instances, never JS references in Rust.
     const readers = new WeakMap(), links = new Map(), dirty = new Set();
-    let reading;
+    const owners = new WeakMap(), dependencies = new WeakMap();
     function __rvtrack(owner) {
         return {
-            read(cell) {
-                if (reading === undefined || reading === owner) return;
-                let ids = readers.get(cell);
-                if (!ids) readers.set(cell, ids = new Set());
-                ids.add(reading);
-                links.get(reading).add(ids);
-            },
+            register(cell) { owners.set(cell, owner); },
+            derived(cell, deps) { dependencies.set(cell, deps); },
             write(cell) {
                 dirty.add(owner);
                 for (const id of readers.get(cell) ?? []) dirty.add(id);
@@ -23,9 +18,30 @@
         links.delete(id);
         dirty.delete(id);
     }
-    function collect(id, fn) {
-        reading = id;
-        try { return fn(); } finally { reading = undefined; }
+    // Validation of cached computed values may read obsolete inputs. Subscribe
+    // only to the graph left by the final, successful projection.
+    function __rvprojectFields(id, fn) {
+        const previous = __reading;
+        const roots = new Map();
+        __reading = roots;
+        let value;
+        try { value = fn(); } finally { __reading = previous; }
+        const next = new Set();
+        const seen = new Set(roots.keys());
+        for (const cell of seen) {
+            const deps = dependencies.get(cell);
+            if (deps) {
+                for (const dep of deps.keys()) seen.add(dep);
+            } else if (owners.has(cell) && owners.get(cell) !== id) {
+                let ids = readers.get(cell);
+                if (!ids) readers.set(cell, ids = new Set());
+                next.add(ids);
+            }
+        }
+        for (const ids of links.get(id)) if (!next.has(ids)) ids.delete(id);
+        for (const ids of next) ids.add(id);
+        links.set(id, next);
+        return value;
     }
     function __rvchanged(id) {
         dirty.delete(id);
@@ -39,8 +55,8 @@
         const context = __context(parent === null ? null : live.get(parent).context);
         links.set(id, new Set());
         try {
-            const instance = collect(id, () => create[module](props, context, id));
-            const initial = collect(id, instance.snapshot);
+            const instance = create[module](props, context, id);
+            const initial = instance.snapshot();
             live.set(id, instance);
             return initial;
         } catch (error) {
@@ -55,6 +71,6 @@
         return JSON.stringify(__rvchanged(id));
     };
     globalThis.__rvRelease = id => { live.delete(id); unlink(id); };
-    globalThis.__rvSnapshot = id => collect(id, live.get(id).snapshot);
-    globalThis.__rvDispatch = (id, ...args) => collect(id, () => live.get(id).dispatch(...args));
+    globalThis.__rvSnapshot = id => live.get(id).snapshot();
+    globalThis.__rvDispatch = (id, ...args) => live.get(id).dispatch(...args);
 })();

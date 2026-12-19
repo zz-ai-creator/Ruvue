@@ -1,0 +1,8 @@
+[
+ {"click":"Start"},{"assertVisible":"Task waiting"},{"advanceMs":25},
+ {"click":"Toggle"},{"assertHidden":"Start"},{"click":"Toggle"},{"assertVisible":"Task idle"},
+ {"click":"Start"},{"advanceMs":25},{"assertVisible":"Task waiting"},{"assertVisible":"Results 0"},
+ {"advanceMs":24},{"assertVisible":"Results 0"},{"advanceMs":1},
+ {"assertVisible":"Task finished"},{"assertVisible":"Results 1"},
+ {"click":"Start"},{"click":"Toggle"},{"advanceMs":100},{"assertVisible":"Results 1"}
+]

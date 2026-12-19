@@ -2,6 +2,6 @@
 <script setup lang="ts">
 const service = inject(Symbol.for("title"))
 const cleanup = inject("cleanup")
-const name = computed<string>(() => service.name.value)
+const name = computed<string>(() => service.frozen?.value ? "Frozen" : service.name.value)
 onUnmounted(() => cleanup())
 </script>

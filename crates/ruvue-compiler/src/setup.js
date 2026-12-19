@@ -32,7 +32,7 @@ function __checkValue(type, value) {
         throw TypeError("Expected " + type + " component value");
     return value;
 }
-function __derivedCell(key, fn, history) {
+function __derivedCell(key, fn, history, observe) {
     let deps, cached, running = false;
     function evaluate() {
         if (running) throw Error("Computed cycle at " + key);
@@ -50,6 +50,7 @@ function __derivedCell(key, fn, history) {
             __reading = new Map();
             cached = history ? fn(cached) : fn();
             deps = __reading;
+            observe?.derived(cell, deps);
             return cached;
         } finally {
             __reading = outer;
@@ -68,7 +69,6 @@ function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true, observe
                 let current;
                 const cell = Object.freeze({
                     get value() {
-                        observe?.read(cell);
                         return __track(cell, current);
                     },
                     set value(v) {
@@ -77,6 +77,7 @@ function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true, observe
                         current = next;
                     }
                 });
+                observe?.register(cell);
                 locals.set(key, cell);
             }
             return locals.get(key);
@@ -135,7 +136,7 @@ function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true, observe
         },
         computed(key, fn, history, editor) {
             const output = slot(key);
-            const cell = __derivedCell(key, fn, history);
+            const cell = __derivedCell(key, fn, history, observe);
             let last;
             if (autoDerive) __derivations.push(() => {
                 const next = cell.value;

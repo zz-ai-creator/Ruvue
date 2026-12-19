@@ -44,7 +44,7 @@
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});
     const __rvlast = [];
-    const __rvsnapshot = () => {
+    const __rvsnapshot = () => __rvprojectFields(__rvid, () => {
         if (__rvfailure) throw __rvfailure;
         const changes = [];
         for (const [index, field] of __rvfields.entries()) {
@@ -60,7 +60,7 @@
         __rvqueue.length = 0;
         for (const [index, value] of changes) __rvlast[index] = value;
         return packet;
-    };
+    });
     const __rvdispatch = (target, ...args) => {
         if (target === null) {
             __rvclock.tick(args[0]);

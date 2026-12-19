@@ -1,0 +1,18 @@
+<template>
+  <window width="360px" height="300px">
+    <div>
+      <Job v-if="visible" @done="record"/>
+      <button @click="toggle">Toggle</button>
+      <text>Results {{ count }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Job;
+struct State { visible:bool, count:f64 }
+fn init()->State {State{visible:true,count:0.0}}
+impl State {
+ fn toggle(&mut self){self.visible=!self.visible;}
+ fn record(&mut self, n:f64){self.count+=n;}
+}
+</script>
