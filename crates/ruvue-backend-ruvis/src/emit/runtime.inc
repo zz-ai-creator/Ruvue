@@ -1796,6 +1796,8 @@ impl Live {
                 .as_ref()
                 .filter(|m| m.handle == h)
                 .map(|m| /* @revision_effects */ (t.effects)(m.variant));
+            let mut old = old;
+            if let Some(previous)=old.as_mut() {css_static_transform(previous)?;}
             let old = old.as_ref();
             if old.and_then(|o| o.mask) != fx.mask {
                 scene.set_radial_mask(h, fx.mask.map(|[center, offset, radii, alpha]| {
