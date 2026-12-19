@@ -109,3 +109,10 @@ Windows 上使用 Ruvis Git 检出 `d0f28da`。CLI 的源码与 1540f10 相同�
 - 完整 `tools/check-rust-library.py CLI --mixed` 通过，包含双引擎各自对照 1024 和 1025 项、同步可见性、超时、取消、模型、上下文、动态订阅及桥接。运行前段与独立模型编辑重置修正有时间重叠。修正后另用相同嵌套用例独立重跑两个引擎，四项符合期望。
 - `cargo test -p ruvue-cli --locked --no-fail-fast --tests -- --ignored --test-threads=1 --skip native_list_` 在本轮修改期间运行，34 项通过，逐项比对上一轮名称一致。五个跳过项仍在暂停范围。本次记录不将跨修改期间的运行当作固定发布二进制结果。
 - 固定修正后的源码重建 Windows UI Automation 五份工作台。每份 31 条，逐条比较与修正前 `1540f10` 对应记录完全一致，包括焦点、写入结果和两次拒绝计数。没有真实读屏结论。
+
+### 固定 589b38f 运行时代码复验
+
+- 后续改动仅涉及工具和文档。按上一节命令串行重跑宿主，589-hosts.log 中 34 项全部通过，与 f5-hosts.log 的测试名称逐项一致。仍跳过暂停范围内五项。
+- check-rust-no-vm.py 在 589-nvm 独立缓存验证原生 test 和 build 无 VM，混合对照能检测到引擎。
+- check-rust-edits.py 在 589-edits 和 589-edits-alone 各运行一次。并行期间 CSS、模板文字、事件改绑分别耗时 6193、7605、2371 ms，单独运行分别为 1365、1357、1360 ms，两次均无 Rust 编译或链接。单独运行首次准备有构建，改函数体重建 edit_kit 和宿主，修改依赖追加 edit_math，两次最终链接分别 597、589 ms。以上确认耗时含 prepare、check、test，不能代表帧延迟或稳定分位数。
+- [修复试验](m26-repair-trial.zh-CN.md)已补时间与原始输出核验，协议第二版试跑通过，已知答案不计正式配对。[读屏记录](m26-reader.zh-CN.md)五种宿主共 40 项待听测。
