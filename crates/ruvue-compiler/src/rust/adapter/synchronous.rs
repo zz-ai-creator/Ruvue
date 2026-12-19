@@ -3,7 +3,7 @@
 use oxc_ast::ast::{
     ArrowFunctionBody, ArrowFunctionExpression, AssignmentExpression, AssignmentTarget,
     BindingPattern, CallExpression, Class, Expression, ExpressionStatement, FormalParameters,
-    FunctionBody, SimpleAssignmentTarget, Statement, StaticMemberExpression, UpdateExpression,
+    FunctionBody, SimpleAssignmentTarget, Statement, UpdateExpression, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, SourceType, Span};
@@ -17,13 +17,12 @@ struct Call<'a> {
 #[derive(Default)]
 struct Frame<'a> {
     calls: Vec<Call<'a>>,
+    aliases: BTreeMap<&'a str, Vec<&'a str>>,
     statements: BTreeMap<u32, u32>,
 }
 impl<'a> Frame<'a> {
-    fn write(&mut self, field: &StaticMemberExpression<'a>, span: Span) {
-        if field.property.name == "value"
-            && let Expression::Identifier(id) = &field.object
-        {
+    fn write(&mut self, object: &Expression<'a>, span: Span) {
+        if let Expression::Identifier(id) = object {
             self.calls.push(Call {
                 name: id.name.as_str(),
                 span,
@@ -33,15 +32,40 @@ impl<'a> Frame<'a> {
     }
 }
 impl<'a> Visit<'a> for Frame<'a> {
+    fn visit_variable_declarator(&mut self, decl: &VariableDeclarator<'a>) {
+        if let (BindingPattern::BindingIdentifier(id), Some(Expression::Identifier(source))) =
+            (&decl.id, &decl.init)
+        {
+            self.aliases
+                .entry(id.name.as_str())
+                .or_default()
+                .push(source.name.as_str());
+        }
+        walk::walk_variable_declarator(self, decl);
+    }
     fn visit_assignment_expression(&mut self, expr: &AssignmentExpression<'a>) {
-        if let AssignmentTarget::StaticMemberExpression(field) = &expr.left {
-            self.write(field, expr.span);
+        match &expr.left {
+            AssignmentTarget::StaticMemberExpression(field) if field.property.name == "value" => {
+                self.write(&field.object, expr.span)
+            }
+            AssignmentTarget::ComputedMemberExpression(field) => {
+                self.write(&field.object, expr.span)
+            }
+            _ => {}
         }
         walk::walk_assignment_expression(self, expr);
     }
     fn visit_update_expression(&mut self, expr: &UpdateExpression<'a>) {
-        if let SimpleAssignmentTarget::StaticMemberExpression(field) = &expr.argument {
-            self.write(field, expr.span);
+        match &expr.argument {
+            SimpleAssignmentTarget::StaticMemberExpression(field)
+                if field.property.name == "value" =>
+            {
+                self.write(&field.object, expr.span)
+            }
+            SimpleAssignmentTarget::ComputedMemberExpression(field) => {
+                self.write(&field.object, expr.span)
+            }
+            _ => {}
         }
         walk::walk_update_expression(self, expr);
     }
@@ -70,19 +94,9 @@ impl<'a> Visit<'a> for Frame<'a> {
 }
 
 impl Frame<'_> {
-    fn rewrite(
-        &self,
-        source: &str,
-        body: Span,
-        emitter: &str,
-        resumable: &BTreeSet<&str>,
-    ) -> String {
+    fn rewrite(&self, source: &str, body: Span) -> String {
         let mut insertions = Vec::new();
         for call in &self.calls {
-            let direct = call.callee.is_none() || call.name == emitter;
-            if !direct && !resumable.contains(call.name) {
-                continue;
-            }
             let Span { start, end, .. } = call.span;
             let statement = self.statements.get(&start).copied();
             let standalone = statement == Some(end);
@@ -153,7 +167,7 @@ impl<'a> Action<'a> {
         }
     }
 
-    fn generate(&self, source: &str, emitter: &str, resumable: &BTreeSet<&str>) -> String {
+    fn generate(&self, source: &str) -> String {
         let mut code = String::from("function*");
         let params = self.params.source_text(source);
         if params.starts_with('(') {
@@ -163,7 +177,7 @@ impl<'a> Action<'a> {
             code.push_str(params);
             code.push(')');
         }
-        let body = self.frame.rewrite(source, self.body, emitter, resumable);
+        let body = self.frame.rewrite(source, self.body);
         if self.expression {
             code.push_str("{return (");
             code.push_str(&body);
@@ -175,10 +189,29 @@ impl<'a> Action<'a> {
     }
 }
 
+// Alias analysis identifies candidate sites only. At runtime __rvresolve
+// checks the original function identity and a model write pauses only when
+// its setter actually queued an event. Never evaluate a computed key twice.
+fn targets<'a>(name: &'a str, local: &Frame<'a>, outer: &Frame<'a>) -> BTreeSet<&'a str> {
+    let mut pending = vec![name];
+    let mut seen = BTreeSet::new();
+    while let Some(current) = pending.pop() {
+        if seen.insert(current) {
+            for frame in [local, outer] {
+                if let Some(targets) = frame.aliases.get(current) {
+                    pending.extend(targets.iter().copied());
+                }
+            }
+        }
+    }
+    seen
+}
+
 pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, String>) -> String {
     let arena = oxc_allocator::Allocator::default();
     let parsed = oxc_parser::Parser::new(&arena, source, SourceType::mjs()).parse();
     let mut frames = BTreeMap::new();
+    let mut outer = Frame::default();
     let mut callers = BTreeMap::<_, Vec<_>>::new();
     for stmt in &parsed.program.body {
         match stmt {
@@ -189,6 +222,7 @@ pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, Str
             }
             Statement::VariableDeclaration(decl) => {
                 for d in &decl.declarations {
+                    outer.visit_variable_declarator(d);
                     let BindingPattern::BindingIdentifier(id) = &d.id else {
                         continue;
                     };
@@ -211,35 +245,74 @@ pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, Str
         }
     }
     let mut pending = vec![emitter];
-    let mut resumable = BTreeSet::new();
-    for (&key, action) in &mut frames {
-        action
-            .frame
-            .calls
-            .retain(|call| call.callee.is_some() || models.values().any(|v| v == call.name));
+    let mut checkpoints = BTreeMap::<_, BTreeSet<u32>>::new();
+    for (&key, action) in &frames {
         for call in &action.frame.calls {
+            let candidates = targets(call.name, &action.frame, &outer);
             if call.callee.is_some() {
-                callers.entry(call.name).or_default().push(key);
-            } else if resumable.insert(key) {
-                pending.push(key);
+                for target in candidates {
+                    callers
+                        .entry(target)
+                        .or_default()
+                        .push((key, call.span.start));
+                }
+            } else if models.values().any(|v| candidates.contains(v.as_str())) {
+                let sites = checkpoints.entry(key).or_default();
+                if sites.is_empty() {
+                    pending.push(key);
+                }
+                sites.insert(call.span.start);
             }
         }
     }
     while let Some(target) = pending.pop() {
-        for &caller in callers.get(target).into_iter().flatten() {
-            if resumable.insert(caller) {
+        for &(caller, pos) in callers.get(target).into_iter().flatten() {
+            let sites = checkpoints.entry(caller).or_default();
+            if sites.is_empty() {
                 pending.push(caller);
             }
+            sites.insert(pos);
         }
     }
     let mut out = String::new();
-    for name in &resumable {
-        let code = frames[name].generate(source, emitter, &resumable);
+    for (name, sites) in checkpoints {
+        let mut action = frames.remove(name).unwrap();
+        action
+            .frame
+            .calls
+            .retain(|call| sites.contains(&call.span.start));
+        let code = action.generate(source);
         out.push_str(&format!(
             "\n;__rvsync.set({name:?},{code});__rvtargets.set({name},__rvsync.get({name:?}));"
         ));
     }
     out
+}
+
+#[test]
+fn aliases_pause_at_the_original_call_and_write_sites() {
+    let js = actions(
+        r#"
+        const publish = emit
+        const state = draft
+        function send() { const next = publish; next("tick") }
+        function run(key) {
+            const push = send
+            push()
+            const local = state
+            const old = local[key]++
+            state["value"] += old
+        }
+        function unrelated() { other[key]++ }
+        "#,
+        "emit",
+        &BTreeMap::from([("modelValue".into(), "draft".into())]),
+    );
+    assert_eq!(js.matches("__rvsync.set(").count(), 2);
+    assert!(js.contains("yield* __rvresolve(next)"));
+    assert!(js.contains("yield* __rvresolve(push)"));
+    assert!(js.contains("__rvmodelResult(local[key]++)"));
+    assert!(js.contains("__rvmodelResult(state[\"value\"] += old)"));
 }
 
 #[test]

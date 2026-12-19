@@ -216,6 +216,20 @@ scenario="test.json"
                     result = run(app, "test", "--engine", engine)
                     assert result["requiresVm"] and len(result["steps"]) == count
                     print(suite, lang, engine, len(result["steps"]), flush=True)
+                if suite == "model-sync":
+                    field = app / "src/Field.rv"
+                    aliased = field.read_text().replace(
+                        'const append = () => draft.value += "x"',
+                        'const append = () => { const local = draft; return local["value"] += "x" }'
+                    ).replace('const second = (draft.value += "y")', '''const state = draft
+  let keys = 0
+  const second = (state[++keys && "value"] += "y")
+  if (keys !== 1) throw Error("repeated key evaluation")''')
+                    write(field, aliased)
+                    for engine in ("quickjs", "v8"):
+                        result = run(app, "test", "--engine", engine)
+                        assert len(result["steps"]) == count
+                        print("Aliased model", lang, engine, count, flush=True)
         context = mixed / "context"
         for file in context.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())
@@ -265,7 +279,14 @@ scenario="test.json"
         failure = run(app, "test", "--engine", "native", ok=False)
         assert "requires quickjs or v8" in str(failure["diagnostics"]), failure["diagnostics"]
         pulse = app / "src/Pulse.rv"
-        write(pulse, pulse.read_text().replace("i<3", "i<1025"))
+        original = pulse.read_text()
+        write(pulse, original.replace('notify("tick")', 'const send = notify; send("tick")')
+              .replace("() => fire()", "() => { const invoke = fire; return invoke() }"))
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert len(result["steps"]) == 5
+            print("Aliased synchronous loop", engine, flush=True)
+        write(pulse, original.replace("i<3", "i<1025"))
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)
             assert "Component action event limit exceeded" in str(failure["diagnostics"]), failure["diagnostics"]
