@@ -1,6 +1,6 @@
 # Drawing 视口接入计划
 
-## 协议 27 已接入的 Rust 子集
+## 协议 28 已接入的 Rust 子集
 
 在 Rust 的 State 里声明 `CanvasSource` 或 `DrawingSource`，从 `ruvue_runtime::graphics` 导入，使用门面包时也可从 `ruvue::graphics` 导入。模板使用同类型字段或同类型条件表达式。
 
@@ -38,3 +38,9 @@ Rust 视口可写 `<drawing :source="world" aria-label="Artwork" @dblclick="pick
 - Rust 工作线程只传类型化来源和版本，UI 线程持有视口。首个有效布局挂载，尺寸或 DPI 改变时更新，内容版本变更触发损伤重绘。换源、卸载或设备丢失时按代次解除旧订阅，拒绝迟到更新。隐藏期间暂停提交，恢复时按最新版本重绘。不得经中间位图展示。
 - Drawing 独占无边框无内边距的双轴裁剪内层节点。写入布局后、渲染前调用 sync_viewport，用 viewport_point 和 hit 转换事件，销毁前 detach。
 - Rust 组件验收覆盖动态换源、重排、条件卸载、窗口尺寸与倍率变化、CPU/GPU 资源释放和无中间位图证据。回归三类旧来源及模板和样式热编辑。
+
+## 外部 surface 兼容复验
+
+Ruvis 208a6ae，Windows。运行 `cargo test --locked -p ruvue-cli --test ruvis -- surface_ texture_ --include-ignored --test-threads=1`，5 项通过。覆盖 Window 布局和祖先合成拒绝、Bitmap 诊断及换源、Texture 显式选择和离线截图拒绝。运行 `python tools/texture-contract.py <Ruvis 路径>`，协议生产端接受 1007 项，复制 1001 项，替代 3 项，退役 3 项，结束时 pending 为零。
+
+设置 `RUVUE_ANGLE_DIR` 后运行 `python tools/check-external-window.py <CLI> <新输出目录>`。使用已有脚本示例，QuickJS 和 V8 均记录 Window 挂载及一次卸载，两个 D3D11 纹理生产者均收到首代 Copied 回执。初次隐藏窗口运行时，两次 Texture 进程退出码为 0 但没有交付记录。工具使用可见实窗，要求收到交付回执后再向自己的窗口发送关闭消息。未验证纹理逐像素颜色、设备丢失或纯 Rust 组件直接绑定外部来源。
