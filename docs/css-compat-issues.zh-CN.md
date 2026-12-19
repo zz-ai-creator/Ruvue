@@ -16,6 +16,12 @@
 | CSS-10 | Tailwind 5/11、daisyUI 6 的 font/color inherit、文本边框、字体特性与交互外观 | 先记录计算值和下发结果，再核对 Ruvis 文本测量、绘制和状态切换 |
 | CSS-11 | 嵌套子代匹配与 @supports 色彩能力判定 | 独立选择器与能力查询对照。亚像素平移沿用 CSS-03 |
 | CSS-12 | 外部 CSS 报警混入虚拟基址，Pico 2 文件长 83319 却报 83368 | Ruvue 在映射源文件时还原偏移，检查多文件及多字节字符。CSS 工作树处理中 |
+| CSS-13 | 语义标签 `<strong>` 缺少后端映射，阻断编译。六库展示扩展时由 Pico 场景发现，独立复现 `<template><window><strong>Strong</strong></window></template>` 报 `RV9001 Unavailable Ruvis primitive or component strong`。待复验 | 纳入模板功能完整性审计。先核查 Ruvue 标签映射、强调语义及默认相对字重，再对照浏览器检查父级字重、显式 CSS 覆盖、行内混排和无障碍输出。仅在计算值正确但绘制仍有差异时转 Ruvis。保留原标签，展示页 button 用例不覆盖此项 |
+| CSS-14 | Pico 的 secondary、outline、contrast 与 disabled 在原生端均呈主色，默认帧 MAE 13.525 | 对比选择器命中、禁用状态、层叠和颜色下发，计算值一致后核查绘制 |
+| CSS-15 | Bulma button 与 tag 内边距明显不足，MAE 8.546 | 对照单位解析、简写展开、计算内边距、盒模型与实际内容框 |
+| CSS-16 | Tailwind 多按钮排列及字宽偏差，MAE 2.434 | 分离字体和间距计算、文字测量及布局，关联 CSS-10 |
+
+CSS-14～16 来自并行工作树 `examples/css-gallery/gallery.py` 与各 `*.rv` 的展示对照。数值为报告的场景误差，未独立复测，尚未确定根因。先提取通用复现，再按层定位，不以 MAE 替代严格验收。
 
 CSS 并行工作树后续报告，配套新版 Ruvis 后 40/40 浏览器帧、101/101 导入和 11 项样式通过，90 例仍告警。Tailwind 两份各有 34 处解析恢复，daisyUI 主样本 32 条后端告警。普通文字实线边框已接通，CSS-10 继续跟踪圆角、背景层和编辑器排版，CSS-01 跟踪 outline-color 的 currentColor，CSS-06 跟踪时序。发布需同步 TabBoundary、Typography 与 offset API。上述为并行工作树数据，本分支未合入或复验，保留此前失败。
 
