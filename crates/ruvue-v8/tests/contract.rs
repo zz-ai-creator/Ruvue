@@ -46,6 +46,14 @@ fn overload() {
 }
 
 #[test]
+fn mixed_failure_recovery() {
+    shared::mixed_cancel::rollback(|| Ok(Box::new(V8::new()?)));
+}
+#[test]
+fn mixed_cancellation() {
+    shared::mixed_cancel::run(|| Ok(Box::new(V8::new()?)));
+}
+#[test]
 fn interruption() {
     shared::interruption(|| Ok(Box::new(V8::new()?)));
 }

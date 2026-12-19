@@ -66,6 +66,7 @@ impl Drop for Timers {
 }
 type EngineFactory = fn() -> Result<Box<dyn ScriptEngine>>;
 pub struct ScriptSession {
+    worker: Option<crate::InstanceId>,
     engine: std::cell::RefCell<Box<dyn ScriptEngine>>,
     serial: Cell<u64>,
     pub(super) owners: std::cell::RefCell<std::collections::BTreeMap<u64, (usize, Key)>>,
@@ -73,6 +74,11 @@ pub struct ScriptSession {
     pub(super) stats: Cell<NativeProfile>,
 }
 impl ScriptSession {
+    fn cancelled(&self) -> bool {
+        self.worker
+            .as_ref()
+            .is_some_and(crate::InstanceId::is_closed)
+    }
     pub(super) fn set_action_start(&self, start: Option<std::time::Instant>) -> Result<()> {
         self.engine
             .try_borrow_mut()
@@ -81,6 +87,9 @@ impl ScriptSession {
         Ok(())
     }
     fn call(&self, name: &str, args: &[Value]) -> Result<Value> {
+        if self.cancelled() {
+            return Err(Error::Closed);
+        }
         let mut stats = self.stats.get();
         stats.vm_calls += 1;
         self.stats.set(stats);
@@ -263,6 +272,9 @@ impl Component for ScriptRoot {
     fn unmounted(&mut self) -> Result<()> {
         if let Some(session) = self.session.take() {
             session.owners.borrow_mut().remove(&self.id);
+            if session.cancelled() {
+                return Ok(());
+            }
             if let Value::String(packet) =
                 session.call("__rvUnmount", &[Value::Number(self.id as f64)])?
             {
@@ -277,11 +289,16 @@ impl Component for ScriptRoot {
         &mut self,
         slot: &mut Option<Rc<ScriptSession>>,
         parent: Option<u64>,
+        cancel: Option<&crate::ScriptCancellation>,
     ) -> Result<()> {
         if slot.is_none() {
             let mut engine = (self.engine)()?;
+            if let Some(cancel) = cancel {
+                cancel.attach(engine.as_ref())?;
+            }
             engine.eval(self.script)?;
             *slot = Some(Rc::new(ScriptSession {
+                worker: cancel.map(crate::ScriptCancellation::instance),
                 engine: std::cell::RefCell::new(engine),
                 serial: Cell::new(0),
                 owners: Default::default(),

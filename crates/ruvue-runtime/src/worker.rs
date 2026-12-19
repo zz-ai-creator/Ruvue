@@ -181,7 +181,34 @@ pub struct Inputs {
     interrupt: Arc<OnceLock<Interrupt>>,
     instance: InstanceId,
 }
+/// The worker's cancellation route, without retaining the initial UI mirror.
+/// A mixed view can create its one engine long after its first publication.
+pub struct ScriptCancellation {
+    interrupt: Arc<OnceLock<Interrupt>>,
+    instance: InstanceId,
+}
+impl ScriptCancellation {
+    pub(crate) fn attach(&self, engine: &dyn crate::ScriptEngine) -> Result<()> {
+        if let Some(cancel) = engine.interrupt() {
+            self.interrupt.set(cancel).map_err(|_| Error::Busy)?;
+        }
+        // Register first: cancellation during construction must prevent eval.
+        if self.instance.is_closed() {
+            return Err(Error::Closed);
+        }
+        Ok(())
+    }
+    pub(crate) fn instance(&self) -> InstanceId {
+        self.instance.clone()
+    }
+}
 impl Inputs {
+    pub(crate) fn into_script_cancellation(self) -> ScriptCancellation {
+        ScriptCancellation {
+            interrupt: self.interrupt,
+            instance: self.instance,
+        }
+    }
     pub fn get(&self, index: usize) -> Result<Value> {
         self.values
             .borrow()

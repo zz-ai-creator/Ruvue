@@ -1,0 +1,242 @@
+//! Actual mixed worker, including a script child created by a Rust action.
+use super::{Factory, WAIT};
+use ruvue_runtime::{
+    Error, Kind, Policy, Result, ScriptEngine, Value, Worker,
+    native_view::{Component, Emissions, NativeView, ScriptRoot},
+    tasks::TaskPort,
+    view::{Event, Expr, Plan, Scalar, Site, Slot, Type},
+};
+use std::{cell::RefCell, sync::mpsc};
+
+type Build = Box<dyn FnOnce() -> Result<Box<dyn ScriptEngine>>>;
+thread_local! {
+    static BUILD: RefCell<Option<Build>> = const { RefCell::new(None) };
+}
+
+struct Root(bool);
+impl Component for Root {
+    fn read(&self, _: usize) -> Result<Scalar> {
+        Ok(Scalar::Bool(self.0))
+    }
+    fn write(&mut self, _: usize, _: Scalar) -> Result<()> {
+        unreachable!()
+    }
+    fn write_row(&mut self, _: usize, _: &[(usize, usize)], _: Scalar) -> Result<()> {
+        unreachable!()
+    }
+    fn call(&mut self, _: &str, _: &[Scalar]) -> Result<Emissions> {
+        self.0 = !self.0;
+        Ok(vec![])
+    }
+    fn update(&mut self, _: &[Scalar]) -> Result<()> {
+        Ok(())
+    }
+}
+fn child(props: &[Scalar]) -> Result<Box<dyn Component>> {
+    ScriptRoot::create(
+        || BUILD.take().unwrap()(),
+        r#"
+        entered();
+        const end = Date.now()+2000;
+        while (Date.now()<end) {}
+        throw Error("missed cancellation");
+    "#,
+        1,
+        &[],
+        props,
+        &[],
+    )
+}
+fn failing_child(props: &[Scalar]) -> Result<Box<dyn Component>> {
+    ScriptRoot::create(
+        || BUILD.take().unwrap()(),
+        r#"
+        function __rvMount(){return "[[],[],[]]"}
+        function __rvDispatch(){throw Error("failed after native edit")}
+        function __rvUnmount(){return "[]"}
+        function __rvRelease(){}
+    "#,
+        1,
+        &[],
+        props,
+        &[],
+    )
+}
+fn plan() -> &'static Plan {
+    static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
+    PLAN.get_or_init(|| {
+        let mut p = Plan::default();
+        for module in 0..2 {
+            p.sites.push(Site {
+                module,
+                identity: module.to_string(),
+                keyed: false,
+                parent: 0,
+                props: vec![],
+                context: vec![],
+                script_parent: None,
+                reference: None,
+                depth: 0,
+                listeners: Default::default(),
+                models: Default::default(),
+                local_models: Default::default(),
+                model_events: Default::default(),
+            });
+        }
+        p.events.insert(
+            "show".into(),
+            Event {
+                site: 0,
+                name: "show".into(),
+                args: vec![],
+                list: None,
+                assign: None,
+                next: None,
+            },
+        );
+        p.events.insert(
+            "fail".into(),
+            Event {
+                site: 1,
+                name: "fail".into(),
+                args: vec![],
+                list: None,
+                assign: None,
+                next: None,
+            },
+        );
+        for mount in [None, Some(1)] {
+            p.slots.push(Slot {
+                site: 0,
+                ty: Type::Bool,
+                expr: Expr::Read(0),
+                write: None,
+                guard: mount.map(|_| 0),
+                mount,
+                each: None,
+            });
+        }
+        p
+    })
+}
+/// An intermediate native projection was evaluated, but the UI must receive
+/// no part of the failed batch. Only a new worker may accept further input.
+pub fn rollback(factory: Factory) {
+    fn fresh(factory: Factory) -> Worker {
+        let mut worker = Worker::mount(
+            move |inputs| {
+                BUILD.set(Some(Box::new(factory)));
+                static ALWAYS: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
+                let active = ALWAYS.get_or_init(|| {
+                    let mut p = plan().clone();
+                    p.slots[1].guard = None;
+                    p
+                });
+                NativeView::mount_worker(
+                    active,
+                    &[|_| Ok(Box::new(Root(false))), failing_child],
+                    false,
+                    TaskPort::default(),
+                    inputs,
+                )
+            },
+            &[Kind::Bool, Kind::Bool],
+            vec![Value::Bool(false); 2],
+            || {},
+        )
+        .unwrap();
+        worker.checkpoint(WAIT).unwrap();
+        while worker.commit_view().unwrap() {
+            worker.checkpoint(WAIT).unwrap();
+        }
+        worker
+    }
+    let mut worker = fresh(factory);
+    let old = worker.instance();
+    worker.push("show", vec![], Policy::Ordered).unwrap();
+    worker.push("fail", vec![], Policy::Ordered).unwrap();
+    worker.submit().unwrap();
+    let Err(Error::Script(reason)) = worker.checkpoint(WAIT) else {
+        panic!("expected script failure")
+    };
+    assert!(reason.contains("failed after native edit"), "{reason}");
+    assert!(old.is_closed());
+    assert_eq!(worker.submit(), Err(Error::Closed));
+    let mut replacement = fresh(factory);
+    assert_eq!(
+        replacement.push_to(&old, "show", vec![], Policy::Ordered),
+        Err(Error::Closed)
+    );
+    replacement.push("show", vec![], Policy::Ordered).unwrap();
+    replacement.submit().unwrap();
+    let open = replacement.checkpoint(WAIT).unwrap();
+    assert!(
+        open.iter()
+            .any(|(i, _, v)| *i == 0 && *v == Value::Bool(true))
+    );
+}
+
+pub fn run(factory: Factory) {
+    for eager in [true, false] {
+        for before_registration in [true, false] {
+            let (notice, rx) = mpsc::channel();
+            let (resume, wait) = mpsc::channel();
+            let mut worker = Worker::mount(
+                move |inputs| {
+                    BUILD.set(Some(Box::new(move || {
+                        let mut engine = factory()?;
+                        if before_registration {
+                            notice.send("created").unwrap();
+                            wait.recv_timeout(WAIT).unwrap();
+                        }
+                        engine.register(
+                            "entered",
+                            Box::new(move |_| {
+                                notice.send("entered").unwrap();
+                                Ok(Value::Undefined)
+                            }),
+                        )?;
+                        Ok(engine)
+                    })));
+                    let factories: &'static [ruvue_runtime::native_view::Factory] = if eager {
+                        &[|_| Ok(Box::new(Root(true))), child]
+                    } else {
+                        &[|_| Ok(Box::new(Root(false))), child]
+                    };
+                    NativeView::mount_worker(plan(), factories, false, TaskPort::default(), inputs)
+                },
+                &[Kind::Bool, Kind::Bool],
+                vec![Value::Bool(false); 2],
+                || {},
+            )
+            .unwrap();
+            if !eager {
+                worker.checkpoint(WAIT).unwrap();
+                assert!(rx.try_recv().is_err());
+                worker.push("show", vec![], Policy::Ordered).unwrap();
+                worker.submit().unwrap();
+            }
+            let signal = rx.recv_timeout(WAIT).unwrap();
+            worker.cancel();
+            if before_registration {
+                assert_eq!(signal, "created");
+                resume.send(()).unwrap();
+                assert_eq!(worker.checkpoint(WAIT), Err(Error::Closed));
+                assert!(rx.try_recv().is_err());
+            } else {
+                assert_eq!(signal, "entered");
+                let Err(Error::Script(message)) = worker.checkpoint(WAIT) else {
+                    panic!("expected interrupted script")
+                };
+                assert!(
+                    message.contains("interrupted") || message.contains("terminated"),
+                    "{message}"
+                );
+            }
+            assert_eq!(
+                worker.push("show", vec![], Policy::Ordered),
+                Err(Error::Closed)
+            );
+        }
+    }
+}

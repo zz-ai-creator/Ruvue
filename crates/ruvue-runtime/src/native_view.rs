@@ -79,6 +79,7 @@ pub trait Component {
         &mut self,
         _session: &mut Option<Rc<ScriptSession>>,
         _parent: Option<u64>,
+        _cancel: Option<&crate::ScriptCancellation>,
     ) -> Result<()> {
         Ok(())
     }
@@ -266,6 +267,7 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
 type ReferenceKey = (Key, u64, String);
 type Snapshots = BTreeMap<ReferenceKey, Vec<Scalar>>;
 pub struct NativeView {
+    cancellation: Option<crate::ScriptCancellation>,
     scripts: Option<Rc<ScriptSession>>,
     event_depth: usize,
     refs: Snapshots,
@@ -306,10 +308,26 @@ impl NativeView {
         full: bool,
         tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, full, !full, tasks)
+        Self::with_mode(plan, factories, full, !full, tasks, None)
+    }
+    pub fn mount_worker(
+        plan: &'static Plan,
+        factories: &'static [Factory],
+        full: bool,
+        tasks: TaskPort,
+        inputs: crate::Inputs,
+    ) -> Result<(Self, Patch)> {
+        Self::with_mode(
+            plan,
+            factories,
+            full,
+            !full,
+            tasks,
+            Some(inputs.into_script_cancellation()),
+        )
     }
     pub fn mount(plan: &'static Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, false, false, TaskPort::default())
+        Self::with_mode(plan, factories, false, false, TaskPort::default(), None)
     }
     /// Full mode reevaluates every instance for differential tests.
     fn with_mode(
@@ -318,8 +336,10 @@ impl NativeView {
         full: bool,
         deltas: bool,
         tasks: TaskPort,
+        cancellation: Option<crate::ScriptCancellation>,
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
+            cancellation,
             scripts: None,
             event_depth: 0,
             refs: Snapshots::new(),
@@ -424,7 +444,7 @@ impl NativeView {
                         .ok_or_else(|| error("Missing script context parent"))
                 })
                 .transpose()?;
-            component.bind_script(&mut self.scripts, parent)?;
+            component.bind_script(&mut self.scripts, parent, self.cancellation.as_ref())?;
             component.bind_tasks(&self.tasks, &key)?;
             if let (Some(session), Some(id)) = (&self.scripts, component.script_id()) {
                 session.owners.borrow_mut().insert(id, (site, key.clone()));

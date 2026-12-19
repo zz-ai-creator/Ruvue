@@ -433,6 +433,8 @@ pub fn overload(factory: Factory) {
         (MAX_EVENTS as i32 + 1).encode()
     );
 }
+#[path = "contract/mixed_cancel.rs"]
+pub mod mixed_cancel;
 pub fn interruption(factory: Factory) {
     let (tx, rx) = std::sync::mpsc::channel();
     let mut w = Worker::spawn(

@@ -413,7 +413,7 @@ pub(super) fn worker_source(rust: bool) -> String {
         let signal=native.port();
         let tasks=ruvue_runtime::tasks::TaskPort::new(move || signal.notify());
         let port=tasks.clone();
-        let worker=Worker::mount(move |_|ruvue_runtime::native_view::NativeView::mount_with_tasks(&document().plan,FACTORIES,native_full(),port),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
+        let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::mount_worker(&document().plan,FACTORIES,native_full(),port,inputs),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
 "#)
         + r#"
 impl Bridge {
