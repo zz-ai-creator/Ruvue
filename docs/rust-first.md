@@ -4,7 +4,7 @@ English · [简体中文](rust-first.zh-CN.md) · [Current design](design.md) ·
 
 M20 and M21 are implemented. For forms, lists, sibling components and live updates delivered after review, see [Native Rust views, components and live updates](native-views.md). The remaining milestones describe planned work. Engine defaults are unchanged.
 
-[M22](m22-plan.md) is paused after stage 22.10 of the [list scaling plan](m22-scaling.md). The [viewport review](m22-viewport-review.zh-CN.md) covers paint invalidation, clipped subtrees and the cost of retaining 10,000 rows. The [reorder review](m22-reorder-review.zh-CN.md) covers native identity and measurement. See the [incremental update review](m22-incremental-review.zh-CN.md), [final architecture and performance review](m22-final-review.zh-CN.md) and the separate [optional internationalization proposal](i18n-plan.zh-CN.md) in Chinese.
+[M22](m22-plan.md) is paused after stage 22.12 of the [list scaling plan](m22-scaling.md). The [final list review](m22-scaling-review.zh-CN.md) keeps fixed-height windowing in an isolated Rust test host. The [viewport review](m22-viewport-review.zh-CN.md) covers paint invalidation, clipped subtrees and the cost of retaining 10,000 rows. The [reorder review](m22-reorder-review.zh-CN.md) covers native identity and measurement. See the [incremental update review](m22-incremental-review.zh-CN.md), [final architecture and performance review](m22-final-review.zh-CN.md) and the separate [optional internationalization proposal](i18n-plan.zh-CN.md) in Chinese.
 
 ## 1. Decision and scope
 

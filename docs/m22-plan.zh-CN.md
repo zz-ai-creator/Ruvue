@@ -4,7 +4,7 @@
 
 M22.0～M22.2 已推送至 [b316392](https://github.com/zz-ai-creator/Ruvue/commit/b316392665b5224fc50fc52077c223d16a11ce50)，详见[第一次架构复审](m22-review.zh-CN.md)。M22.3～M22.4 已推送至 [75eb874](https://github.com/zz-ai-creator/Ruvue/commit/75eb874e8ffc128ef1bcfe22aa5b55120e991ffc)，详见[增量更新复审](m22-incremental-review.zh-CN.md)。M22.5～M22.6 已推送至 [d233443](https://github.com/zz-ai-creator/Ruvue/commit/d2334439f7379bbe653203006180bed29a5a273f)，详见[任务、资源与性能复审](m22-final-review.zh-CN.md)。
 
-[长列表优化方案](m22-scaling.zh-CN.md)已执行到 M22.10 并暂停，见[布局与可见区复审](m22-viewport-review.zh-CN.md)和[批量重排复审](m22-reorder-review.zh-CN.md)。以下保留 M22.0～M22.6 的原始计划。
+[长列表优化方案](m22-scaling.zh-CN.md)已执行到 M22.12 并暂停，见[万行窗口化与架构性能复审](m22-scaling-review.zh-CN.md)、[布局与可见区复审](m22-viewport-review.zh-CN.md)和[批量重排复审](m22-reorder-review.zh-CN.md)。以下保留 M22.0～M22.6 的原始计划。
 
 **建议把 M22 定义为「原生 Rust 组件的可靠更新与增量执行」。** 现有模板已经能够描述真实的表单和多层列表。下一阶段要保证用户每次操作都写入正确的实例，编辑历史可用，更新成本尽量随改动范围增长。
 

@@ -1,6 +1,6 @@
 # Rust 组件长列表优化实施计划 · M22.7～M22.12
 
-> **执行方式**　后续获准实施时，用 `superpowers:executing-plans` 按勾选项逐段推进。M22.11 已验证定高展示行的窗口化，默认路径保持不变。前序结果见[布局与可见区复审](../../m22-viewport-review.zh-CN.md)与[批量重排复审](../../m22-reorder-review.zh-CN.md)。
+> **执行方式**　后续获准实施时，用 `superpowers:executing-plans` 按勾选项逐段推进。已完成 M22.12 并暂停，见[万行窗口化与架构性能复审](../../m22-scaling-review.zh-CN.md)。定高窗口化只在测试宿主启用。前序结果见[布局与可见区复审](../../m22-viewport-review.zh-CN.md)与[批量重排复审](../../m22-reorder-review.zh-CN.md)。
 
 **目标**　让稳定键的移动保留原生控件，减少无关布局与视口外的工作，用可回放的数据决定哪些优化可以默认开启。
 
@@ -78,9 +78,9 @@
 
 ### M22.12　完整复审与停止
 
-- [ ] 按统一命令重跑两仓测试，原版与候选用相同输入、同构建配对。分别报告开发和发布配置，若没有发布宿主则列出未覆盖项。用真实原生窗口校验编辑、键盘、滚动、缩放、热更新和后台唤醒。GPU 需要独立的硬件和回退记录。
-- [ ] 将原始结果保存在 `target/m22/scaling/`。新增 `R/docs/m22-scaling-review.zh-CN.md`，逐项列出行为差异、P50、P95、挂载与销毁、真实整形、布局轮次、收集量、绘制、内存及热更新次数。阈值按[验收与停止条件](../../m22-scaling.zh-CN.md#四验收与停止条件)。若出现性能退化，至少在两次独立配对运行中确认，再决定是否保留默认路径。正确性失败立即阻断。
-- [ ] 复核每个优化独立关闭后的恢复结果。提交复审记录并暂停，后续阶段另行决定。
+- [x] 按统一命令重跑两仓测试，原版与候选用相同输入、同构建配对。分别报告开发和发布配置，若没有发布宿主则列出未覆盖项。用真实原生窗口校验编辑、键盘、滚动、缩放、热更新和后台唤醒。GPU 需要独立的硬件和回退记录。
+- [x] 将原始结果保存在 `target/m22/scaling/`。新增 `R/docs/m22-scaling-review.zh-CN.md`，逐项列出行为差异、P50、P95、挂载与销毁、真实整形、布局轮次、收集量、绘制、内存及热更新次数。阈值按[验收与停止条件](../../m22-scaling.zh-CN.md#四验收与停止条件)。若出现性能退化，至少在两次独立配对运行中确认，再决定是否保留默认路径。正确性失败立即阻断。
+- [x] 复核每个优化独立关闭后的恢复结果。提交复审记录并暂停，后续阶段另行决定。
 
 ## 统一验收命令
 
@@ -109,6 +109,9 @@ python tools/check-rust-viewport.py $cli --sizes small clear --repeat 5
 python tools/check-rust-view.py $cli --cargo
 python tools/check-rust-window.py $cli --output target/m22/scaling/window --repeat 5 --desktop
 .\tools\check-rust-watch.ps1 -Binary $cli -Viewport
+.\tools\check-rust-watch.ps1 -Binary $cli -Editing
+.\tools\check-rust-watch.ps1 -Binary $cli -Jobs
+.\tools\check-rust-watch.ps1 -Binary $cli -Components
 ```
 
 既有全量对照、执行轨迹和热更新断言须保持通过。首轮协议变化造成的冷构建另计。模板与 CSS 分别修改，要求结果实际变化，预热后的编译单元数和链接次数均为零。再修改 Rust 函数体验证能检测到重新编译。

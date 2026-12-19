@@ -2,7 +2,7 @@
 
 [Full proposal and measurements in Chinese](m22-scaling.zh-CN.md) · [Implementation checklist](superpowers/plans/2026-12-19-rust-list-scaling.md) · [Roadmap](rust-first.md) · [M22.6 review](m22-final-review.zh-CN.md)
 
-**Paused after M22.10.** See the [layout and viewport review](m22-viewport-review.zh-CN.md) for the 1,000 and 10,000 row measurements and the [reorder review](m22-reorder-review.zh-CN.md) for the M22.8 baseline. M22.11–M22.12 remain planned.
+**Paused after M22.12.** The [windowing review](m22-scaling-review.zh-CN.md) covers 10,000 native Rust row instances, private memory, software presentation and ANGLE. Ordinary lists still mount every row. See the [layout and viewport review](m22-viewport-review.zh-CN.md) for the 1,000 and 10,000 row measurements and the [reorder review](m22-reorder-review.zh-CN.md) for the M22.8 baseline.
 
 Compare against [Ruvue d233443](https://github.com/zz-ai-creator/Ruvue/commit/d2334439f7379bbe653203006180bed29a5a273f) and [Ruvis 8375f75](https://github.com/zz-ai-creator/Ruvis/commit/8375f756742f397fa04bec557da6911bd3806543). Keep M23 for composition and cross-package support.
 

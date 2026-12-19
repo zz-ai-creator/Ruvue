@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -8,7 +8,28 @@ $root = Split-Path -Parent $PSScriptRoot
 $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
-if ($Viewport) {
+if ($Editing) {
+    $fixture = Join-Path $root 'examples/rust-tasks'
+    $source = Join-Path $folder 'App.rv'
+    foreach ($file in 'App.rv', 'Entry.rv') {
+        Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $folder
+    }
+    # Inject only into this test's HWND. Never send keys to the system focus.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class EditorKeys {
+    [DllImport("user32.dll")]
+    static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr key, IntPtr scan);
+    public static void Key(IntPtr hwnd, int key, int scan, bool down) {
+        int code = (scan << 16) | 1;
+        if (!down) code |= unchecked((int)0xc0000000);
+        if (!PostMessage(hwnd, down ? 0x100u : 0x101u, new IntPtr(key), new IntPtr(code)))
+            throw new InvalidOperationException("Could not post editor key");
+    }
+}
+'@
+} elseif ($Viewport) {
     $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/viewport'
     $source = Join-Path $folder 'App.rv'
     foreach ($file in 'App.rv', 'Row.rv') {
@@ -97,7 +118,22 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($Viewport) {
+    if ($Editing) {
+        $null = Wait-WatchControl 'Tasks'
+        $before = $process.MainWindowHandle
+        # Let TranslateMessage deliver WM_CHAR before queuing another key.
+        foreach ($step in @(@(9, 15, ''), @(65, 30, 'Draft a'), @(66, 48, 'Draft ab'), @(9, 15, ''), @(13, 28, ''))) {
+            [EditorKeys]::Key($before, $step[0], $step[1], $true)
+            try {
+                if ($step[2]) { $null = Wait-WatchControl $step[2] }
+            } finally {
+                [EditorKeys]::Key($before, $step[0], $step[1], $false)
+            }
+        }
+        $null = Wait-WatchControl 'Finish ab'
+        $null = Wait-WatchControl 'First ab'
+        $final = 'Tab, type ab, Tab, Enter -> First ab'
+    } elseif ($Viewport) {
         $firstId = (Wait-WatchControl 'Row 1').GetRuntimeId() -join ','
         $before = $process.MainWindowHandle
         $null = Wait-WatchControl 'Row 10'
