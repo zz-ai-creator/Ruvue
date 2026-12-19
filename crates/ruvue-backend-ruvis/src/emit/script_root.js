@@ -16,6 +16,13 @@
     /* @timers */
     const __rv = __scope({}, [], [], /* @types */, false);
     /* @props */
+    const __rvevents = /* @events */;
+    const __rvqueue = [];
+    function __rvemit(name, ...args) {
+        const index = __rvevents.indexOf(name);
+        if (index < 0) throw TypeError("Unknown component event " + name);
+        __rvqueue.push([index, args]);
+    }
     /* @setup */
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});
@@ -29,7 +36,8 @@
                 changes.push([index, value]);
             }
         }
-        const packet = JSON.stringify([changes, __rvclock?.entries() ?? []]);
+        const packet = JSON.stringify([changes, __rvclock?.entries() ?? [], __rvqueue]);
+        __rvqueue.length = 0;
         for (const [index, value] of changes) __rvlast[index] = value;
         return packet;
     };

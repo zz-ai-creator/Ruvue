@@ -1,0 +1,6 @@
+[
+ {"click":"Send"},{"assertVisible":"Trail Send1B2"},{"assertVisible":"Again"},
+ {"advanceMs":19},{"assertVisible":"Trail Send1B2"},
+ {"advanceMs":1},{"assertVisible":"Trail Send1B2Again3"},
+ {"click":"Again"},{"assertVisible":"Trail Send1B2Again3Again4B5"}
+]

@@ -58,7 +58,7 @@ impl Profiler {
 
 mod dependencies;
 mod script;
-pub use script::{ScriptRoot, ScriptSession};
+pub use script::{ScriptEvents, ScriptRoot, ScriptSession};
 pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
@@ -83,6 +83,9 @@ pub trait Component {
     }
     fn unmounted(&mut self) -> Result<()> {
         Ok(())
+    }
+    fn take_events(&mut self) -> Emissions {
+        vec![]
     }
     fn detach_tasks(&mut self) {}
     fn bind_tasks(&mut self, port: &TaskPort, key: &(String, String)) -> Result<()> {
@@ -248,6 +251,7 @@ type ReferenceKey = (Key, u64, String);
 type Snapshots = BTreeMap<ReferenceKey, Vec<Scalar>>;
 pub struct NativeView {
     scripts: Option<Rc<ScriptSession>>,
+    event_depth: usize,
     refs: Snapshots,
     staged_refs: Option<Snapshots>,
     has_refs: bool,
@@ -301,6 +305,7 @@ impl NativeView {
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
             scripts: None,
+            event_depth: 0,
             refs: Snapshots::new(),
             staged_refs: None,
             has_refs: plan.sites.iter().any(|s| s.reference.is_some()),
@@ -535,6 +540,15 @@ impl NativeView {
         }
     }
     fn invoke_with(&mut self, handler: &str, row: &Row, params: &[Scalar]) -> Result<()> {
+        if self.event_depth >= 64 {
+            return Err(error("Component event nesting exceeds 64"));
+        }
+        self.event_depth += 1;
+        let result = self.invoke_one(handler, row, params);
+        self.event_depth -= 1;
+        result
+    }
+    fn invoke_one(&mut self, handler: &str, row: &Row, params: &[Scalar]) -> Result<()> {
         let event = self
             .plan
             .events
@@ -978,9 +992,18 @@ impl Behavior for NativeView {
                 && instance.component.handle_task(id, clock)?
             {
                 instance.cache.clear();
-                for (site, spec) in self.plan.sites.iter().enumerate() {
-                    if spec.identity == key.0 {
-                        self.dirty.mark(site, (*key).clone(), None);
+                let events = instance.component.take_events();
+                if let Some(site) = self
+                    .plan
+                    .sites
+                    .iter()
+                    .position(|spec| spec.identity == key.0)
+                {
+                    self.dirty.mark(site, (*key).clone(), None);
+                    for (name, args) in events {
+                        if let Some(listener) = self.plan.sites[site].listeners.get(name) {
+                            self.invoke(listener, &key.1, &args)?;
+                        }
                     }
                 }
             }

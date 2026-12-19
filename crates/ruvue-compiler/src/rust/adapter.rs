@@ -53,7 +53,7 @@ pub(super) fn adapt(
         || !setup.template_refs.is_empty()
         || (!child && setup.props_object)
         || !setup.defaults.is_empty()
-        || setup.emitter.is_some()
+        || (!child && setup.emitter.is_some())
         || !setup.models.is_empty()
     {
         return Err(Error::new(
@@ -69,6 +69,22 @@ pub(super) fn adapt(
         script_timers: setup.timers.clone(),
         ..Module::default()
     };
+    for (name, params) in &setup.interface.events {
+        let args = params
+            .iter()
+            .map(|ty| match ty {
+                ValueType::Bool => Ok(Type::Bool),
+                ValueType::String => Ok(Type::String),
+                ValueType::Int => Ok(Type::Int),
+                ValueType::Float => Ok(Type::F64),
+                _ => Err(Error::new(offset, "Mixed events require scalar payloads")),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        m.emits.insert(name.clone(), (name.clone(), args));
+    }
+    if let Some(emitter) = &setup.emitter {
+        m.adapter = Some(format!("const {emitter}=__rvemit;\n{}", setup.code));
+    }
     m.root_site();
     for (name, p) in &setup.interface.properties {
         let wire = if p.ty == ValueType::Inferred {

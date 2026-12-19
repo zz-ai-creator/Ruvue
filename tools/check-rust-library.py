@@ -141,6 +141,19 @@ scenario="test.json"
                 result = run(app, "test", "--engine", engine)
                 assert result["requiresVm"] and len(result["steps"]) == 15
                 print("Rust parent", lang, engine, len(result["steps"]), flush=True)
+        nested = mixed / "nested"
+        for file in nested.glob("*.rv"):
+            write(app / "src" / file.name, file.read_text())
+        write(app / "test.json", (nested / "test.json").read_text())
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert result["requiresVm"] and len(result["steps"]) == 9
+            print("TS -> Rust -> TS", engine, len(result["steps"]), flush=True)
+        sender = app / "src/Sender.rv"
+        write(sender, sender.read_text().replace('emit("sent", "B")', 'emit("sent", 2)'))
+        for engine in ("quickjs", "v8"):
+            failure = run(app, "test", "--engine", engine, ok=False)
+            assert "Script scalar type mismatch" in str(failure["diagnostics"]), failure["diagnostics"]
         raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>

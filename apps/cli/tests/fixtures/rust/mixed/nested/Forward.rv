@@ -1,0 +1,14 @@
+<template><Sender :label="label" @sent="forward"/></template>
+<script lang="rust">
+use crate::views::Sender;
+struct Props { label:String }
+#[derive(Default)]
+struct State { count:i32 }
+enum Emit { Forwarded(String) }
+impl State {
+  fn forward(&mut self, value:String) -> Emit {
+    self.count += 1;
+    Emit::Forwarded(format!("{value}{}",self.count))
+  }
+}
+</script>

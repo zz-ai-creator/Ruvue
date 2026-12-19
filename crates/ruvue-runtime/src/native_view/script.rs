@@ -4,7 +4,23 @@ use crate::ScriptEngine;
 
 type Timer = (u64, u64, bool);
 #[derive(serde::Deserialize)]
-struct Packet(Vec<(usize, serde_json::Value)>, Vec<Timer>);
+struct Packet(
+    Vec<(usize, serde_json::Value)>,
+    Vec<Timer>,
+    Vec<(usize, Vec<serde_json::Value>)>,
+);
+pub type ScriptEvents = &'static [(&'static str, &'static [Type])];
+
+fn scalar(v: serde_json::Value, ty: &Type) -> Result<Scalar> {
+    match ty {
+        Type::Bool => v.as_bool().map(Scalar::Bool),
+        Type::String => v.as_str().map(|s| Scalar::String(s.into())),
+        Type::Int => v.as_i64().and_then(|i| i.try_into().ok()).map(Scalar::Int),
+        Type::F64 => v.as_f64().map(Scalar::F64),
+        _ => None,
+    }
+    .ok_or_else(|| error("Script scalar type mismatch"))
+}
 
 #[derive(Default)]
 struct Timers {
@@ -72,6 +88,8 @@ pub struct ScriptRoot {
     id: u64,
     session: Option<Rc<ScriptSession>>,
     props: Vec<Scalar>,
+    events: ScriptEvents,
+    pending: Emissions,
     types: &'static [Type],
     values: Vec<Scalar>,
 }
@@ -90,6 +108,7 @@ impl ScriptRoot {
         module: usize,
         types: &'static [Type],
         props: &[Scalar],
+        events: ScriptEvents,
     ) -> Result<Box<dyn Component>> {
         Ok(Box::new(Self {
             timers: Timers::default(),
@@ -99,6 +118,8 @@ impl ScriptRoot {
             id: 0,
             session: None,
             props: props.to_vec(),
+            events,
+            pending: vec![],
             types,
             values: vec![],
         }))
@@ -107,7 +128,7 @@ impl ScriptRoot {
         let Value::String(packet) = value else {
             return Err(error("Missing script state packet"));
         };
-        let Packet(values, timers) =
+        let Packet(values, timers, emissions) =
             serde_json::from_str(&packet).map_err(|_| error("Invalid script state packet"))?;
         if (initial && values.len() != self.types.len())
             || values.windows(2).any(|w| w[0].0 >= w[1].0)
@@ -121,18 +142,33 @@ impl ScriptRoot {
                     .types
                     .get(index)
                     .ok_or_else(|| error("Invalid script field index"))?;
-                let value = match ty {
-                    Type::Bool => v.as_bool().map(Scalar::Bool),
-                    Type::String => v.as_str().map(|s| Scalar::String(s.into())),
-                    Type::Int => v.as_i64().and_then(|i| i.try_into().ok()).map(Scalar::Int),
-                    Type::F64 => v.as_f64().map(Scalar::F64),
-                    _ => None,
-                }
-                .ok_or_else(|| error("Script state type mismatch"))?;
+                let value = scalar(v, ty)?;
                 Ok((index, value))
             })
             .collect::<Result<Vec<_>>>()?;
+        if initial && !emissions.is_empty() {
+            return Err(error("Cannot emit during mixed setup"));
+        }
+        let events = emissions
+            .into_iter()
+            .map(|(id, args)| {
+                let &(name, types) = self
+                    .events
+                    .get(id)
+                    .ok_or_else(|| error("Unknown script event"))?;
+                if types.len() != args.len() {
+                    return Err(error("Script event arity mismatch"));
+                }
+                let values = args
+                    .into_iter()
+                    .zip(types)
+                    .map(|(v, ty)| scalar(v, ty))
+                    .collect::<Result<Vec<_>>>()?;
+                Ok((name, values))
+            })
+            .collect::<Result<Emissions>>()?;
         self.timers.sync(timers)?;
+        self.pending.extend(events);
         for (index, value) in next {
             if initial {
                 self.values.push(value);
@@ -168,6 +204,9 @@ impl ScriptRoot {
     }
 }
 impl Component for ScriptRoot {
+    fn take_events(&mut self) -> Emissions {
+        std::mem::take(&mut self.pending)
+    }
     fn bind_tasks(&mut self, port: &TaskPort, key: &(String, String)) -> Result<()> {
         self.timers.owner = Some((port.clone(), Arc::new(key.clone())));
         let timers = std::mem::take(&mut self.timers.initial);
@@ -237,6 +276,6 @@ impl Component for ScriptRoot {
             values.push(output(arg.clone())?);
         }
         self.dispatch(&values)?;
-        Ok(vec![])
+        Ok(self.take_events())
     }
 }

@@ -1,0 +1,11 @@
+<template><button @click="send">{{ label }}</button></template>
+<script setup lang="ts">
+import { setTimeout } from "ruvue/timers"
+const props = defineProps<{label:string}>()
+const emit = defineEmits<{sent:[value:string]}>()
+function send() {
+  emit("sent", props.label)
+  emit("sent", "B")
+  setTimeout(() => emit("sent", props.label), 20)
+}
+</script>

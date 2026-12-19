@@ -1,0 +1,17 @@
+<template>
+  <window width="340px" height="220px">
+    <div>
+      <Forward :label="label" @forwarded="remember"/>
+      <text>Trail {{ trail }}</text>
+    </div>
+  </window>
+</template>
+<script setup lang="ts">
+import Forward from "./Forward.rv"
+const label = ref("Send")
+const trail = ref("")
+function remember(value: string) {
+  trail.value += value
+  label.value = "Again"
+}
+</script>
