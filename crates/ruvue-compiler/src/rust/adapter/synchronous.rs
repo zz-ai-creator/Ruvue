@@ -11,13 +11,14 @@ use oxc_span::{GetSpan, SourceType, Span};
 use std::collections::{BTreeMap, BTreeSet};
 
 struct Call<'a> {
-    name: &'a str,
+    // A call result used as receiver has no lexical binding of its own.
+    name: Option<&'a str>,
     span: Span,
     callee: Option<Span>,
     receiver: Option<(u32, bool)>,
 }
 struct Inline<'a> {
-    call: u32,
+    call: Span,
     span: Span,
     arrow: bool,
     action: Action<'a>,
@@ -36,7 +37,7 @@ impl<'a> Frame<'a> {
     fn write(&mut self, object: &Expression<'a>, span: Span) {
         if let Expression::Identifier(id) = object {
             self.calls.push(Call {
-                name: id.name.as_str(),
+                name: Some(id.name.as_str()),
                 span,
                 callee: None,
                 receiver: None,
@@ -178,7 +179,7 @@ impl<'a> Visit<'a> for Frame<'a> {
                 Expression::Identifier(id) => {
                     let mut frame = Frame::default();
                     frame.calls.push(Call {
-                        name: id.name.as_str(),
+                        name: Some(id.name.as_str()),
                         span: id.span,
                         callee: Some(id.span),
                         receiver: None,
@@ -193,14 +194,23 @@ impl<'a> Visit<'a> for Frame<'a> {
             Expression::ComputedMemberExpression(m) if !m.optional => Some((&m.object, true)),
             _ => None,
         };
-        if !call.optional
-            && let Expression::Identifier(id) = receiver.map_or(&call.callee, |(obj, _)| obj)
-        {
+        if !call.optional {
+            let object = receiver.map_or(&call.callee, |(obj, _)| obj);
+            let name = match object {
+                Expression::Identifier(id) => Some(id.name.as_str()),
+                Expression::CallExpression(factory) if receiver.is_some() && !factory.optional => {
+                    None
+                }
+                _ => {
+                    walk::walk_call_expression(self, call);
+                    return;
+                }
+            };
             self.calls.push(Call {
-                name: id.name.as_str(),
+                name,
                 span: call.span,
                 callee: Some(call.callee.span()),
-                receiver: receiver.map(|(_, computed)| (id.span.end, computed)),
+                receiver: receiver.map(|(_, computed)| (object.span().end, computed)),
             });
         }
         if !call.optional && matches!(call.callee, Expression::Identifier(_)) {
@@ -218,7 +228,7 @@ impl<'a> Visit<'a> for Frame<'a> {
                     _ => continue,
                 };
                 self.inline.push(Inline {
-                    call: call.span.start,
+                    call: call.span,
                     span: arg.span(),
                     arrow,
                     action,
@@ -232,9 +242,13 @@ impl<'a> Visit<'a> for Frame<'a> {
 impl Frame<'_> {
     fn rewrite(&self, source: &str, body: Span) -> String {
         let mut insertions = Vec::new();
+        // Outer and nested calls can start together. Only the outermost
+        // rewritten call owns the statement prefix and ASI guard.
+        let mut statements = self.statements.clone();
+        let mut separators = Vec::new();
         for call in &self.calls {
             let Span { start, end, .. } = call.span;
-            let statement = self.statements.get(&start).copied();
+            let statement = statements.remove(&start);
             let standalone = statement == Some(end);
             // Do not join a previous line to a new leading parenthesis under
             // automatic semicolon insertion. Discard only the whole statement,
@@ -255,10 +269,10 @@ impl Frame<'_> {
                 insertions.push((start, "yield* __rvmember("));
                 if computed {
                     // Keep [expr] in the caller's scope (arguments, this and yield).
-                    insertions.push((end, ","));
+                    separators.push((end, ","));
                     insertions.push((callee.end, ")"));
                 } else {
-                    insertions.push((end, ",function(){return this"));
+                    separators.push((end, ",function(){return this"));
                     insertions.push((callee.end, "})"));
                 }
             } else if let Some(callee) = call.callee {
@@ -281,6 +295,8 @@ impl Frame<'_> {
             insertions.push((span.start, "__rvcallback("));
             insertions.push((span.end, suffix.as_str()));
         }
+        // Close a resumable factory invocation before passing the member key.
+        insertions.extend(separators);
         insertions.sort_by_key(|(pos, _)| *pos);
         let mut out = String::new();
         let mut cursor = body.start as usize;
@@ -364,11 +380,7 @@ impl<'a> Action<'a> {
         let frame = &mut self.frame;
         let mut inlines = std::mem::take(&mut frame.inline);
         inlines.retain_mut(|inline| {
-            if !frame
-                .calls
-                .iter()
-                .any(|call| call.span.start == inline.call)
-            {
+            if !frame.calls.iter().any(|call| call.span == inline.call) {
                 return false;
             }
             let child = &mut inline.action;
@@ -376,8 +388,8 @@ impl<'a> Action<'a> {
             calls.retain(|call| {
                 let candidates = call.candidates(&child.frame, outer);
                 if call.callee.is_some() {
-                    call.late_bound(&child.frame, outer)
-                        || call.late_bound(frame, outer)
+                    call.late_bound(&child.frame, outer, &child.arguments)
+                        || call.late_bound(frame, outer, &self.arguments)
                         || !functions.is_disjoint(&candidates)
                         || !child.arguments.is_disjoint(&candidates)
                 } else {
@@ -435,14 +447,18 @@ fn targets<'a>(name: &'a str, local: &Frame<'a>, outer: &Frame<'a>) -> BTreeSet<
 }
 
 impl<'a> Call<'a> {
-    fn late_bound(&self, local: &Frame<'a>, outer: &Frame<'a>) -> bool {
-        targets(self.name, local, outer)
-            .iter()
-            .any(|name| local.late.contains(name) || outer.late.contains(name))
+    fn late_bound(&self, local: &Frame<'a>, outer: &Frame<'a>, params: &BTreeSet<&'a str>) -> bool {
+        let Some(name) = self.name else { return true };
+        targets(name, local, outer).iter().any(|name| {
+            local.late.contains(name) || outer.late.contains(name) || params.contains(name)
+        })
     }
 
     fn candidates(&self, local: &Frame<'a>, outer: &Frame<'a>) -> BTreeSet<&'a str> {
-        let mut names = targets(self.name, local, outer);
+        let Some(name) = self.name else {
+            return BTreeSet::new();
+        };
+        let mut names = targets(name, local, outer);
         if self.receiver.is_some() {
             for receiver in std::mem::take(&mut names) {
                 for frame in [local, outer] {
@@ -504,36 +520,33 @@ pub(super) fn checked_actions(
         }
     }
     let mut pending = vec![emitter];
-    let mut checkpoints = BTreeMap::<_, BTreeSet<u32>>::new();
+    let mut checkpoints = BTreeMap::<_, BTreeSet<(u32, u32)>>::new();
     for (&key, action) in &frames {
         for call in &action.frame.calls {
             let candidates = call.candidates(&action.frame, &outer);
             // A synchronous helper can receive a callback from any caller.
             // Resolve the actual function at invocation, including local aliases.
             // Ordinary callbacks return without yielding to the native owner.
-            if call.callee.is_some()
-                && (call.late_bound(&action.frame, &outer)
-                    || (call.receiver.is_none() && !action.arguments.is_disjoint(&candidates)))
-            {
+            if call.callee.is_some() && call.late_bound(&action.frame, &outer, &action.arguments) {
                 let sites = checkpoints.entry(key).or_default();
                 if sites.is_empty() {
                     pending.push(key);
                 }
-                sites.insert(call.span.start);
+                sites.insert((call.span.start, call.span.end));
             }
             if call.callee.is_some() {
                 for target in candidates {
                     callers
                         .entry(target)
                         .or_default()
-                        .push((key, call.span.start));
+                        .push((key, (call.span.start, call.span.end)));
                 }
             } else if models.values().any(|v| candidates.contains(v.as_str())) {
                 let sites = checkpoints.entry(key).or_default();
                 if sites.is_empty() {
                     pending.push(key);
                 }
-                sites.insert(call.span.start);
+                sites.insert((call.span.start, call.span.end));
             }
         }
     }
@@ -558,7 +571,8 @@ pub(super) fn checked_actions(
                 if call.receiver.is_some() {
                     continue;
                 }
-                for local in targets(call.name, callback, &action.frame) {
+                let Some(name) = call.name else { continue };
+                for local in targets(name, callback, &action.frame) {
                     for name in targets(local, &action.frame, &outer) {
                         let emitting = if call.callee.is_some() {
                             name == emitter || checkpoints.contains_key(name)
@@ -583,7 +597,7 @@ pub(super) fn checked_actions(
         action
             .frame
             .calls
-            .retain(|call| sites.contains(&call.span.start));
+            .retain(|call| sites.contains(&(call.span.start, call.span.end)));
         action.prepare_inline(&outer, &functions, &cells);
         let code = action.generate(source);
         out.push_str(&format!(
@@ -787,6 +801,29 @@ fn late_bound_callbacks_preserve_receiver_and_resolve_at_call_time() {
     );
     assert!(js.contains("yield* __rvresolve(alias)"), "{js}");
     assert!(js.contains("yield* __rvmember(box,"), "{js}");
+}
+
+#[test]
+fn nested_receiver_calls_have_independent_checkpoint_boundaries() {
+    let js = actions(
+        r#"function make(fn) { notify("start"); return {fn} }
+           function invoke(box) { return box.fn() }
+           function tick() {
+               make(fire).fn()
+               return make(fire)["fn"]()
+           }"#,
+        "notify",
+        &BTreeMap::new(),
+    );
+    assert_eq!(js.matches("yield* __rvmember(").count(), 3, "{js}");
+    assert_eq!(js.matches("yield* __rvresolve(make)").count(), 2, "{js}");
+    let arena = oxc_allocator::Allocator::default();
+    let parsed = oxc_parser::Parser::new(&arena, &js, SourceType::mjs()).parse();
+    assert!(
+        parsed.diagnostics.is_empty(),
+        "{:?}: {js}",
+        parsed.diagnostics
+    );
 }
 
 #[test]

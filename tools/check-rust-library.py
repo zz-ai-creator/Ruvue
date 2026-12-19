@@ -412,6 +412,14 @@ const tick = () => {
             assert len(run(app, "test", "--engine", engine)["steps"]) == 5
             print("Inline closures", engine, flush=True)
         for variant in (
+            "function invoke(box) { return box.fn() } const tick = () => invoke({ fn: fire })",
+            "let calls = 0; function make(fn) { calls++; return { fn } } "
+            "const tick = () => { const before = calls; const result = make(fire).fn(); "
+            'if (calls !== before + 1) throw Error("factory replayed"); return result }',
+            "let reads = 0; function make(fn) { return { fn } } "
+            'function key() { reads++; return "fn" } '
+            "const tick = () => { const before = reads; const result = make(fire)[key()](); "
+            'if (reads !== before + 1) throw Error("key replayed"); return result }',
             "let task; function select(fn) { task = fn } "
             "const tick = () => { select(fire); return task() }",
             "function make(fn) { return { id: 7, fn, regular() { return this.id } } } "
