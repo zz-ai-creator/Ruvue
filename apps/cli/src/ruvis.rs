@@ -71,7 +71,7 @@ pub(super) fn capabilities() -> Value {
             "scriptRefCollections": false,
             "nativeExports": true,
             "synchronousActions": ["directEmit", "declaredAlias", "modelWrite", "localHelper"],
-            "mixedPrepare": false,
+            "mixedPrepare": true,
         },
         "listSources": ["Vec<scalar>", "Vec<record>", "row.vector", "i32 range"],
         "nestedLoops": true,
@@ -277,9 +277,6 @@ pub fn execute(o: &Options) -> Result<Value> {
             chain.reverse();
             return reject_vm(o, chain, true);
         }
-        if cmd == "prepare" {
-            return Err("Mixed roots currently require the CLI build, run or test host".into());
-        }
         &o.engine[..]
     } else if let Some(js) = &program.script {
         if o.engine == "native" {
@@ -416,7 +413,8 @@ pub fn execute(o: &Options) -> Result<Value> {
                 .ok_or("prepare requires a Cargo project")?
                 .package()
                 .root;
-            let path = ruvue_build::prepare(root, &o.entry, &program, &o.renderer)?;
+            let path =
+                ruvue_build::prepare_with_engine(root, &o.entry, &program, &o.renderer, engine)?;
             result["source"] = json!(path);
             result["view"] = json!(path.with_extension("rvui"));
         }

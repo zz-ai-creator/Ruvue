@@ -278,7 +278,12 @@ impl Program {
     /// Cargo includes this module from a prepared source tree. Only the
     /// generated host is specialized, never the user's module text.
     pub fn prepared_host(&self, renderer: &str, tail: &str) -> String {
-        self.view_host("native", renderer, "desktop", tail, true)
+        self.prepared_host_with_engine("native", renderer, tail)
+    }
+
+    /// Specialize the adapter before inserting application modules.
+    pub fn prepared_host_with_engine(&self, engine: &str, renderer: &str, tail: &str) -> String {
+        self.view_host(engine, renderer, "desktop", tail, true)
     }
 
     fn view_host(
@@ -432,7 +437,16 @@ impl Program {
             host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
             if module.declarations().any(|m| m.adapter.is_some()) {
                 host.push_str("use ruvue_runtime::ScriptEngine;\n");
-                host.push_str(include_str!("engine.inc"));
+                let factory = include_str!("engine.inc");
+                if prepared {
+                    // A dependency feature does not set cfg(feature) in the app.
+                    host.push_str(&factory.replace(
+                        "feature = \"v8\"",
+                        if engine == "v8" { "all()" } else { "any()" },
+                    ));
+                } else {
+                    host.push_str(factory);
+                }
                 host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents,exposed:&'static [usize])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create_with_exposed(engine,document().adapter.ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events,exposed)}");
             }
             host.push_str(&rust_module(module));

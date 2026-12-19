@@ -36,7 +36,7 @@ ruvue run examples/rust-tasks/App.rv --watch
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
 - `ruvue new` 默认创建 Rust 工程。纯 Rust 组件树无需 VM，支持同目录组件和已准备的跨包 Rust 组件库。可用 `--lang ts` 或 `--lang js` 显式创建脚本工程。
 - Rust 父组件可用 `use crate::views::Counter;` 引入同目录的 TS/JS 组件。脚本父组件可用 `import { ClearField } from "kit"` 引入已准备的 Rust 库组件。混合树选择 `--engine quickjs` 或 `--engine v8`，用 `check --json` 检查 `behavior` 和 `requiresVm`。`--engine native` 拒绝依赖脚本的组件树。
-- 混合路径支持标量属性、模型、事件和只读组件快照。完整 Vue 运行时、集合引用和混合根 `prepare` 尚未开放。用 `ruvue capabilities --json` 查看 `rustView.scriptAdapter`，同步回调限制和复测命令见[混合组件记录](m24-mixed.zh-CN.md)。
+- 混合路径支持标量属性、模型、事件和只读组件快照。完整 Vue 运行时和集合引用尚未开放。用 `ruvue capabilities --json` 查看 `rustView.scriptAdapter`，同步回调限制和复测命令见[混合组件记录](m24-mixed.zh-CN.md)。
 
 ## Rust 组件包
 
@@ -239,3 +239,11 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 - `behavior` 为 `static`、`rust`、`script` 或 `mixed`。
 - `requiresVm` 表明所选应用入口是否需要脚本引擎。纯 Rust 入口和静态界面均为 `false`。
 - `vmSources` 对混合入口列出带脚本适配器的组件源文件，对旧脚本入口保留脚本依赖路径，无引擎时为空数组。它描述编译期依赖，实际的创建与销毁次数要用运行时记录验证。
+
+### 混合应用的 Cargo 入口
+
+在同时使用 Rust 和脚本组件的应用中，用 `[package.metadata.ruvue.runtime]` 的 `engine` 选择 `quickjs` 或 `v8`。将 `ruvue` 依赖设为 `default-features = false` 并启用同名依赖特性。例如选择 `engine = "v8"` 时用 `features = ["v8"]`，应用包自身无需声明名为 `v8` 的特性。
+
+在 crate 根保留 `ruvue::prepared!();`，从 `main` 调用 `run()`。每次先执行 `ruvue prepare` 再执行 `cargo build`。引擎选择同时写入宿主与视图文档。切换引擎需要重新准备并构建宿主。已有契约内的模板和 CSS 修改只更新视图文档。隐藏的脚本组件仍然计入引擎依赖，运行时按实际需求创建 VM。
+
+纯 Rust 仍使用 `engine = "native"` 并关闭依赖默认特性。已有纯脚本工程沿用原入口。命令不会自动改写 Cargo 清单或迁移已有构建脚本。

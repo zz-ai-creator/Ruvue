@@ -170,16 +170,34 @@ pub fn prepare(
     program: &ruvue_backend_ruvis::Program,
     renderer: &str,
 ) -> Result<PathBuf> {
+    prepare_with_engine(root, entry, program, renderer, "native")
+}
+
+/// Generate a prepared host for the selected application engine. The consumer
+/// enables the matching feature on its ruvue dependency, not on its own crate.
+pub fn prepare_with_engine(
+    root: &Path,
+    entry: &Path,
+    program: &ruvue_backend_ruvis::Program,
+    renderer: &str,
+    engine: &str,
+) -> Result<PathBuf> {
     check_marker(root, "src/main.rs")?;
     let module = program
         .behavior
         .as_ref()
         .ok_or("prepare requires <script lang=\"rust\">")?;
-    let view = serde_json::to_vec(&program.development_ir("native", renderer, "desktop")?)?;
+    let mixed = module.declarations().any(|m| m.adapter.is_some());
+    match (mixed, engine) {
+        (true, "quickjs" | "v8") | (false, "native") => {}
+        (true, _) => return Err("Mixed prepared applications require quickjs or v8".into()),
+        (false, _) => return Err("Pure Rust prepared applications require native".into()),
+    }
+    let view = serde_json::to_vec(&program.development_ir(engine, renderer, "desktop")?)?;
     if view.len() > 128 << 20 {
         return Err("Rust view exceeds 128 MiB".into());
     }
-    let host = program.prepared_host(renderer, &desktop(true, None));
+    let host = program.prepared_host_with_engine(engine, renderer, &desktop(true, None));
     let body = format!(
         "{}#[allow(dead_code,unused_imports,clippy::all)]\nmod ruvue_ui {{\nuse ::ruvue::*;\n{host}\npub(super) fn run() {{ main() }}\n}}\npub fn run() {{ruvue_ui::run()}}\n",
         module.marker(entry)

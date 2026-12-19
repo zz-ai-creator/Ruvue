@@ -36,7 +36,7 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 - Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
 - `ruvue new` defaults to Rust. A pure Rust tree runs without a VM and can use local components and prepared Rust libraries. Choose `--lang ts` or `--lang js` to create a script project.
 - Rust parents can import a TS/JS sibling with `use crate::views::Counter;`. Script parents can import a prepared Rust library component with `import { ClearField } from "kit"`. Select `--engine quickjs` or `--engine v8` for a mixed tree. Check `behavior` and `requiresVm` in the output of `check --json`. The native engine rejects trees with script dependencies.
-- Mixed trees support scalar props, models, events and read-only component snapshots. The full Vue runtime, ref collections and mixed-root `prepare` remain unsupported. See `rustView.scriptAdapter` in `ruvue capabilities --json` and the [mixed component notes](m24-mixed.zh-CN.md) for synchronous callback limits and test commands.
+- Mixed trees support scalar props, models, events and read-only component snapshots. The full Vue runtime and ref collections remain unsupported. See `rustView.scriptAdapter` in `ruvue capabilities --json` and the [mixed component notes](m24-mixed.zh-CN.md) for synchronous callback limits and test commands.
 
 ## Rust component packages
 
@@ -241,3 +241,11 @@ Successful `context`, `check`, `emit`, `build` and `test` commands share three J
 - `behavior` is `static`, `rust`, `script` or `mixed`.
 - `requiresVm` records whether the application entry needs a script engine. Static and pure Rust applications return `false`.
 - `vmSources` lists the component sources with script adapters for mixed roots or the dependency path for legacy script roots. Entries without a VM return an empty array. Use runtime instrumentation to count engine creation and teardown.
+
+### Prepared mixed applications
+
+For a Cargo application containing Rust components and script components, select `quickjs` or `v8` in `[package.metadata.ruvue.runtime]` under `engine`. Set `default-features = false` on the `ruvue` dependency and enable the matching dependency feature. For example, use `features = ["v8"]` with `engine = "v8"`. No feature named `v8` on the consumer package is required.
+
+Keep `ruvue::prepared!();` at crate root and call `run()` from `main`. Run `ruvue prepare` before `cargo build`. Engine selection is part of the generated Rust host and the view document. Changing the engine requires preparing and rebuilding the host. Editing a template or CSS within the existing contract updates the view alone. A hidden script component still contributes an engine dependency, but its VM is created only when needed.
+
+Pure Rust continues to use `engine = "native"` with dependency defaults off. Existing script-only projects keep their current entry. This command does not rewrite your manifest or migrate an existing build script.

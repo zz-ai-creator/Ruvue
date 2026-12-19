@@ -743,7 +743,7 @@ fn native_template_capabilities_match_the_binding_contract() {
     assert_eq!(adapter["pureRustRequiresVm"], false);
     assert_eq!(adapter["engines"], serde_json::json!(["quickjs", "v8"]));
     assert_eq!(adapter["componentRefs"], "scalarSnapshots");
-    assert_eq!(adapter["mixedPrepare"], false);
+    assert_eq!(adapter["mixedPrepare"], true);
     assert_eq!(view["viewEdits"]["requiresRegisteredBehavior"], true);
     assert_eq!(view["viewEdits"]["rustCompilation"], false);
     assert_eq!(view["viewEdits"]["linking"], false);
