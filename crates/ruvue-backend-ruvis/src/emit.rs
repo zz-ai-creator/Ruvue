@@ -57,6 +57,15 @@ pub struct StaticNode {
     pub byte: usize,
 }
 
+fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
+    rule.reduced_motion.is_some()
+        || rule
+            .values
+            .iter()
+            .flat_map(|d| d.keyframes.iter().flatten())
+            .any(|f| f.reduced_motion.is_some())
+}
+
 #[derive(Debug, Serialize)]
 pub struct StaticUi {
     motion_media: bool,
@@ -209,7 +218,16 @@ fn lower(
     let breakpoints = component
         .styles
         .iter()
-        .filter_map(|r| r.media.map(|m| m.1))
+        .flat_map(|r| {
+            r.media
+                .into_iter()
+                .chain(
+                    r.values
+                        .iter()
+                        .flat_map(|d| d.keyframes.iter().flatten().filter_map(|set| set.media)),
+                )
+                .map(|m| m.1)
+        })
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect::<Vec<_>>();
@@ -217,7 +235,7 @@ fn lower(
         return Err(error(0, "At most 32 distinct width breakpoints".into()));
     }
     let mut ui = StaticUi {
-        motion_media: component.styles.iter().any(|r| r.reduced_motion.is_some()),
+        motion_media: component.styles.iter().any(motion_sensitive_rule),
         breakpoints,
         nodes: Vec::new(),
         resources: Vec::new(),
@@ -515,9 +533,16 @@ impl StaticUi {
                 old.lookup.clone(),
             )
         } else {
-            let system = rules
-                .iter()
-                .any(|r| r.values.iter().any(|d| d.source.contains("light-dark(")));
+            let system = rules.iter().any(|r| {
+                r.values.iter().any(|d| {
+                    d.source.contains("light-dark(")
+                        || d.keyframes
+                            .iter()
+                            .flatten()
+                            .flat_map(|s| &s.frames)
+                            .any(|f| f.source.contains("light-dark("))
+                })
+            });
             let parent_ids = |group: usize| {
                 let Some(i) = parent else {
                     return std::collections::BTreeSet::from([0]);
@@ -540,7 +565,7 @@ impl StaticUi {
             // or the set of reachable parent IDs.
             let motion_sensitive = self.motion_media
                 && (applicable.iter().any(|rule| {
-                    rule.reduced_motion.is_some()
+                    motion_sensitive_rule(rule)
                         && (!node.inline_children.is_empty()
                             || rule.scope.is_none_or(|id| node.scopes.contains(&id)))
                 }) || parent.is_some_and(|i| self.nodes[i].motion_sensitive)

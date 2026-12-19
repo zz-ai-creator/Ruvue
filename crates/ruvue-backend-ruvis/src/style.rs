@@ -146,10 +146,14 @@ fn track(s: &str, allow_fr: bool) -> Option<String> {
 mod grid;
 #[derive(Default)]
 struct Shadows {
+    motion: Vec<([f32; 4], u32)>,
     outer: Vec<String>,
     inset: Vec<(f32, String)>,
 }
 
+fn color_for_shadow(s: &str) -> Option<(u32, u8)> {
+    color(s)
+}
 fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
     if s == "none" {
         return Some(Shadows::default());
@@ -186,24 +190,20 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                         pair.parse_comma_separated(|v| {
                             let start = v.position();
                             cssparser_color::Color::parse(v).map_err(|_| error())?;
-                            ink(v.slice_from(start).trim()).ok_or_else(error)
+                            color_for_shadow(v.slice_from(start).trim()).ok_or_else(error)
                         })
                     })?;
                     if pair.len() != 2 || color.is_some() {
                         return Err(error());
                     }
                     color_after_lengths = !lengths.is_empty();
-                    color = Some(pair[usize::from(dark)].clone());
+                    color = Some(pair[usize::from(dark)]);
                 } else if let Ok((rgb, alpha)) = layer.try_parse(perceptual::parse_component) {
                     if color.is_some() {
                         return Err(error());
                     }
                     color_after_lengths = !lengths.is_empty();
-                    color = Some(if alpha == 255 {
-                        format!("ui::Ink::Rgb({rgb})")
-                    } else {
-                        format!("ui::Ink::Rgba({})", (rgb << 8) | u32::from(alpha))
-                    });
+                    color = Some((rgb, alpha));
                 } else {
                     if color_after_lengths {
                         return Err(error());
@@ -225,20 +225,26 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                 return Err(error());
             }
             lengths.resize(4, 0.);
+            let (rgb, alpha) = color.ok_or_else(error)?;
+            let rgba = (rgb << 8) | u32::from(alpha);
+            let color = if alpha == 255 {
+                format!("ui::Ink::Rgb({rgb})")
+            } else {
+                format!("ui::Ink::Rgba({rgba})")
+            };
             if inset {
                 if lengths[..3] != [0.; 3] || lengths[3] <= 0. {
                     return Err(error());
                 }
-                result.inset.push((lengths[3], color.ok_or_else(error)?));
+                result.inset.push((lengths[3], color));
                 return Ok(());
             }
+            result
+                .motion
+                .push(([lengths[0], lengths[1], lengths[2], lengths[3]], rgba));
             result.outer.push(format!(
                 "ui::Shadow{{x:{:?},y:{:?},blur:{:?},spread:{:?},color:{}}}",
-                lengths[0],
-                lengths[1],
-                lengths[2],
-                lengths[3],
-                color.ok_or_else(error)?
+                lengths[0], lengths[1], lengths[2], lengths[3], color
             ));
             Ok(())
         })
@@ -269,6 +275,7 @@ pub(crate) fn is_editor_node(node: &UiNode) -> bool {
 }
 mod effects;
 mod inline;
+mod motion;
 mod perceptual;
 mod typography;
 // Quantize the 40/3 px UA control font to the 1/64 px layout grid.
@@ -392,7 +399,6 @@ fn candidate_property(tag: &str, name: &str) -> bool {
                     | "row-gap"
                     | "column-gap"
                     | "box-shadow"
-                    | "animation"
                     | "scrollbar-width"
             ) && ![
                 "background",
@@ -1041,6 +1047,17 @@ impl Style {
         let mut rotation = 0.;
         let mut scaling = [1.; 2];
         let mut scale_source = None;
+        let mut motion = motion::Cascade::default();
+        let mut motion_at = None;
+        let mut motion_dark = state & 8192 != 0;
+        let native_motion = declarations.iter().any(|d| {
+            d.name.starts_with("animation")
+                || d.name.starts_with("transition")
+                || matches!(
+                    d.name.as_str(),
+                    "transform-origin" | "offset-path" | "offset-distance"
+                )
+        });
         let mut outline_width = None;
         let mut outline_color = None;
         let mut solid_outline = false;
@@ -1269,6 +1286,7 @@ impl Style {
                     return Ok(());
                 }
                 if node.tag != "text"
+                    && !native_motion
                     && d.name == "scale"
                     && let Some(pair) = effects::scaling(v)
                 {
@@ -1277,6 +1295,7 @@ impl Style {
                     return Ok(());
                 }
                 if node.tag != "text"
+                    && !native_motion
                     && d.name == "rotate"
                     && let Some(angle) = effects::rotation(v)
                 {
@@ -1284,6 +1303,7 @@ impl Style {
                     return Ok(());
                 }
                 if d.name == "translate"
+                    && !native_motion
                     && node.tag != "text"
                     && let Some(delta) = effects::translation(v)
                 {
@@ -1397,6 +1417,25 @@ impl Style {
                         ),
                     )
                 };
+                let handled = motion.apply(d, v).ok_or_else(bad)?;
+                if handled {
+                    motion_at = Some(d.byte);
+                    motion_dark = use_dark;
+                    if d.name == "animation" {
+                        style.effects.animation = d
+                            .keyframes
+                            .as_deref()
+                            .and_then(|sets| sets.last())
+                            .and_then(|s| effects::animation(v, &s.frames));
+                    } else if d.name == "transition" {
+                        let mut candidate = style.effects.clone();
+                        if let Some(t) = candidate.transition(v, node.tag != "text") {
+                            style.effects = candidate;
+                            style.transition = t;
+                        }
+                    }
+                    return Ok(());
+                }
                 let (first, second) = style.physical_edges(&d.name);
                 if let Some(end) = second {
                     let (a, b) = logical_pair(v).ok_or_else(bad)?;
@@ -1545,6 +1584,9 @@ impl Style {
                     });
                 }
             }
+        }
+        if let Some(at) = motion_at {
+            motion.finish(&mut style, viewport, state & 16384 != 0, motion_dark, at)?;
         }
         style.themed_button &= native_appearance;
         if style
@@ -1700,18 +1742,6 @@ impl Style {
                     "none" => true,
                     _ => return None,
                 };
-                return Some(());
-            }
-            "animation" if panel => {
-                self.effects.animation = if v == "none" {
-                    None
-                } else {
-                    Some(effects::animation(v, d.keyframes.as_deref()?)?)
-                };
-                return Some(());
-            }
-            "transition" => {
-                self.transition = self.effects.transition(v, panel)?;
                 return Some(());
             }
             "mask-image" if node.tag != "window" => {

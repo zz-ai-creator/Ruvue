@@ -411,7 +411,7 @@ fn style_diagnostics_are_local_and_fail_closed() {
         "width: calc(1px / 0)",
         "width: calc(1px + 1)",
         "height: calc(2px * 3px)",
-        "transform: scale(2) translateX(1px)",
+        "transform: scale(2) translateX(1bad)",
         "transform: rotate(8px)",
         "background: linear-gradient(red, green, blue)",
         "transition: opacity -1ms",
@@ -2414,12 +2414,21 @@ fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
             .iter()
             .all(|f| f["overlay"][2][1] == serde_json::json!([0.5, 0]))
     );
+    for valid in [
+        src.replace("150%", "150px"),
+        src.replace("--edge:", "transform: scale(2) translateX(1px); --edge:"),
+        src.replace("900ms", "0ms"),
+        src.replace("50% { opacity", "25% { opacity"),
+    ] {
+        project.write("App.rv", &valid);
+        ruvue_backend_ruvis::compile_program(&path).unwrap();
+    }
     for invalid in [
         src.replace("travel 2s", "missing 2s"),
-        src.replace("150%", "150px"),
-        src.replace("900ms", "0ms"),
+        src.replace("150%", "150bogus"),
+        src.replace("900ms", "-1ms"),
         src.replace("opacity: 1", "opacity: 2"),
-        src.replace("50% { opacity", "25% { opacity"),
+        src.replace("50% { opacity", "125% { opacity"),
         src.replace("transparent 50%", "transparent 100%"),
     ] {
         project.write("App.rv", &invalid);
@@ -2480,4 +2489,59 @@ import Child from "./Child.rv"
         .unwrap()
         .rust;
     assert_eq!(code.matches("mask:32,system:").count(), 1);
+}
+
+#[test]
+fn motion_cascade_across_imports_is_property_local_and_recomputed() {
+    let project = Project::new("motion-imports");
+    let path = project.0.join("App.rv");
+    let src = r#"<template><window><div class="item"/></window></template>
+<style scoped>
+@import "./keys.css";
+.item { --peak: .8; animation: turn 1s ease both, pulse 2s linear alternate 1.5;
+animation-delay: -50ms; transition: all 2s, rotate 80ms linear; }
+@keyframes pulse {
+  12.5% {opacity: .2; rotate: 20deg}
+  12.5% {opacity: var(--peak); animation-timing-function:linear}
+  100% {opacity: 0}
+}
+</style>"#;
+    project.write("App.rv", src);
+    for angle in [360, 720] {
+        project.write(
+            "keys.css",
+            &format!("@keyframes turn {{ to {{ rotate: {angle}deg }} }}"),
+        );
+        let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let ir = program
+            .development_ir("quickjs", "software", "test")
+            .unwrap();
+        let plan = ir["styles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| &v["effects"]["motion"])
+            .find(|p| p["animations"].is_array())
+            .unwrap();
+        let a = &plan["animations"];
+        assert_eq!(a[0]["timing"]["delay"], -50_000_000);
+        assert_eq!(a[1]["timing"]["delay"], -50_000_000);
+        assert_eq!(a[1]["timing"]["iterations"], 1.5);
+        assert_eq!(
+            a[0]["tracks"][0][1][1]["value"]["Scalar"].as_f64().unwrap() as f32,
+            (angle as f32).to_radians()
+        );
+        let frames = &a[1]["tracks"][0][1];
+        assert!(frames[0]["value"].is_null());
+        assert_eq!(frames[1]["offset"], 0.125);
+        assert_eq!(frames[1]["value"]["Scalar"].as_f64().unwrap() as f32, 0.8);
+        assert_eq!(a[1]["tracks"][1][1][1]["offset"], 0.125);
+        assert_eq!(plan["transitions"][1]["duration"], 80_000_000);
+    }
+    project.write(
+        "App.rv",
+        &src.replace("rotate: 20deg", "transform: scale(2)")
+            .replace("opacity: 0", "transform: rotate(1turn)"),
+    );
+    assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
 }

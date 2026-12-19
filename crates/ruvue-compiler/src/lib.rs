@@ -379,10 +379,29 @@ pub enum Domain {
     Motion,
     Theme,
 }
+/// One property at one normalized time, with its original CSS location.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct FrameDeclaration {
+    pub offset: f64,
+    pub name: String,
+    pub source: String,
+    pub byte: usize,
+}
+
+/// A definition stays distinct until the active media and layer are known.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Keyframes {
+    pub name: String,
+    pub frames: Vec<FrameDeclaration>,
+    pub media: Option<(bool, u32)>,
+    pub reduced_motion: Option<bool>,
+    pub layer: Vec<String>,
+    pub byte: usize,
+}
 #[derive(Debug, Clone, Serialize)]
 pub struct Declaration {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub keyframes: Option<Vec<(u8, String, String)>>,
+    pub keyframes: Option<Vec<Keyframes>>,
     pub important: bool,
     pub name: String,
     pub domain: Domain,
@@ -398,7 +417,14 @@ impl Declaration {
             | "gap" | "row-gap" | "column-gap" | "order" | "width" | "height" | "spacing" => {
                 Domain::Layout
             }
-            "animation" | "transition" | "transform" => Domain::Motion,
+            "animation" | "transition" | "transform" | "translate" | "rotate" | "scale"
+            | "transform-origin" => Domain::Motion,
+            _ if name.starts_with("animation-")
+                || name.starts_with("transition-")
+                || name.starts_with("offset-") =>
+            {
+                Domain::Motion
+            }
             "color-scheme" => Domain::Theme,
             _ if [
                 "flex", "margin", "padding", "min-", "max-", "align-", "justify-", "grid-",

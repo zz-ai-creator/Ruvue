@@ -7,6 +7,16 @@ use std::{
     sync::Arc,
 };
 
+// Cargo owns its own Ruvis dependency. Opt in only when it supplies the
+// same motion API as the CLI's explicit development renderer.
+fn cargo_renderer(source: String) -> String {
+    if env::var("RUVUE_MOTION_TRACKS").as_deref() == Ok("1") {
+        source
+    } else {
+        ruvue_backend_ruvis::registry_02_host(&source)
+    }
+}
+
 pub mod bindings;
 pub mod project;
 mod registry;
@@ -48,6 +58,7 @@ pub fn export() -> Result<()> {
 
 /// Compile the current application. Invoke from build.rs.
 pub fn compile() -> Result<()> {
+    println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
@@ -92,7 +103,7 @@ pub fn compile() -> Result<()> {
     if assets.iter().any(|a| a.mode == "copy") {
         return Err("Use embedded or external assets in a Cargo application. Copy mode requires CLI staging.".into());
     }
-    let mut body = program.rust;
+    let mut body = cargo_renderer(program.rust);
     bindings::install(Some(&project), &program.native, &mut body, false)?;
     let host = desktop(script, None).replace(
         "feature = \"script\"",
@@ -167,6 +178,7 @@ pub fn prepare_library(project: &project::Project) -> Result<PathBuf> {
 /// Invoke in build.rs and use `ruvue::app!()` at the binary crate root.
 /// This embeds the view for distribution. For live edits use `ruvue run --watch`.
 pub fn compile_rust() -> Result<()> {
+    println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
@@ -246,11 +258,11 @@ fn rust_application(
         return Err("Rust view exceeds 128 MiB".into());
     }
     let tail = desktop(true, None);
-    let host = if embedded {
+    let host = cargo_renderer(if embedded {
         program.cargo_host(engine, renderer, &tail)
     } else {
         program.prepared_host_with_engine(engine, renderer, &tail)
-    };
+    });
     let body = format!(
         "{}#[allow(dead_code,unused_imports,clippy::all)]\nmod ruvue_ui {{\nuse ::ruvue::*;\n{host}\npub(super) fn run() {{ main() }}\n}}\npub fn run() {{ruvue_ui::run()}}\n",
         module.marker(entry)

@@ -8,6 +8,7 @@ struct Loader<'a> {
     rules: Vec<StyleRule>,
     files: BTreeSet<PathBuf>,
     visits: usize,
+    frames: [Vec<Keyframes>; 2],
 }
 impl Loader<'_> {
     fn import(
@@ -82,10 +83,12 @@ impl Loader<'_> {
                 }
             }
             if !is_import {
-                let mut rules = match self.stack.last().filter(|_| direct) {
-                    Some(file) => css::external(&text[pos..], base + pos, file)?,
-                    None => css::parse(&text[pos..], base + pos)?,
-                };
+                let (mut rules, frames) = css::sheet(
+                    &text[pos..],
+                    base + pos,
+                    self.stack.last().filter(|_| direct).map(PathBuf::as_path),
+                )?;
+                self.frames[scope.is_some() as usize].extend(frames);
                 let warnings = direct.then(Default::default);
                 for rule in &mut rules {
                     rule.css_warnings = warnings.clone();
@@ -119,8 +122,13 @@ impl Loader<'_> {
             };
             p.expect_semicolon().map_err(|_| bad())?;
             let first = self.rules.len();
+            let index = scope.is_some() as usize;
+            let start = self.frames[index].len();
             self.import(dir, &path, base + pos, scope, false)?;
             if let Some(name) = layer {
+                for set in &mut self.frames[index][start..] {
+                    set.layer.splice(0..0, name.clone());
+                }
                 for rule in &mut self.rules[first..] {
                     rule.layer.splice(0..0, name.clone());
                 }
@@ -137,6 +145,7 @@ pub fn dependencies(file: &Path, resolve: &Resolver) -> Result<BTreeSet<PathBuf>
         rules: vec![],
         files: BTreeSet::new(),
         visits: 0,
+        frames: Default::default(),
     };
     let name = file
         .file_name()
@@ -160,6 +169,7 @@ pub fn load(
         rules: vec![],
         files: BTreeSet::new(),
         visits: 0,
+        frames: Default::default(),
     };
     for (name, at) in imports {
         loader.import(dir, name, *at, None, false)?;
@@ -204,6 +214,10 @@ pub fn load(
         } else {
             loader.sheet(dir, block.body, at, scoped.then_some(0), false)?
         }
+    }
+    for rule in &mut loader.rules {
+        let index = rule.scope.is_some() as usize;
+        css::bind_frames(std::slice::from_mut(rule), &loader.frames[index])?;
     }
     files.extend(loader.files);
     Ok(loader.rules)

@@ -1,0 +1,17 @@
+@keyframes paint {
+  from { background-color: #ff0000; border-color: #000; box-shadow: 0px 1px 2px #00000022; }
+  to { background-color: #0000ff; border-color: #ff0000 #00ff00 #0000ff #000; box-shadow: 1px 2px 4px #00000044, 0px 0px 1px #44444422; }
+}
+@keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes grow { from { width:64px; margin-left:0px; } to { width:128px; margin-left:16px; } }
+@keyframes move { from { translate:0px; } to { translate:100px; } }
+@keyframes dim { from { opacity:1; } to { opacity:0.2; } }
+@keyframes morph {
+  from { d:path("M0 0 L64 0 L32 24 Z"); }
+  to { d:path("M0 24 L32 0 L64 24 Z"); }
+}
+@keyframes shade {
+  from { background-image: linear-gradient(to right, #ff0000 0%, #00ff00 50%, #0000ff 100%); }
+  to { background-image: linear-gradient(to right, #0000ff 0%, #00ff00 50%, #ff0000 100%); }
+}
+@keyframes tint { from { color:#000000; } to { color:#ff0000; } }

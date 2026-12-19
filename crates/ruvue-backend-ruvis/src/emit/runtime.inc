@@ -174,8 +174,10 @@ impl Inline {
         }
     }
 }
-#[derive(Clone, Copy)]
+// @css_motion
+#[derive(Clone)]
 struct Effects {
+    plan: Option<std::sync::Arc<CssPlan>>,
     animation: Option<(u32,bool,[f32;3])>,
     overlay: Option<([f32;2],[f32;2],[(f32,u32);3])>,
     mask: Option<[[f32; 2]; 4]>,
@@ -469,6 +471,7 @@ struct Desired {
 }
 struct Mounted {
     paint_targets: [Option<ui::Ink>; 2],
+    inherited_motion: Option<std::sync::Arc<CssPlan>>,
     color_motion: (u64, ui::Easing),
     observation: Option<Box<LayoutObservation>>,
     // Keep the declared target separate from Ruvis's sampled dimensions.
@@ -580,6 +583,7 @@ struct Live {
     keys: std::rc::Rc<std::cell::RefCell<Vec<RoutedCall>>>,
     serial: u64,
     motion: HashMap<(Handle, usize), ui::ClockId>,
+    css_clocks: HashMap<Handle,CssClocks>,
     animations: HashMap<(Handle,u8), PaintClock>,
 }
 impl Live {
@@ -707,6 +711,7 @@ impl Live {
             navigation: Default::default(),
             keys: Default::default(),
             serial: 0,
+            css_clocks: HashMap::new(),
             animations: HashMap::new(),
             motion: HashMap::new(),
         }
@@ -1457,6 +1462,8 @@ impl Live {
         self.viewport = scene.logical_size();
         self.appearance = scene.appearance();
         let mut changes = vec![];
+        self.css_clocks.retain(|h,_|scene.properties(*h).is_ok());
+        let mut css_updates = vec![];
         let mut widths = vec![];
         let mut heights = vec![];
         let mut autofocus_target=None;
@@ -1600,7 +1607,18 @@ impl Live {
                 && layout.overflow.y != ui::taffy::Overflow::Visible;
             let width = layout.size.width;
             let height = layout.size.height;
-            let fx = (t.effects)(variant);
+            let mut fx = (t.effects)(variant);
+            css_static_transform(&mut fx)?;
+            // Intrinsic endpoints and inline width bindings are resolved by
+            // the existing measured-size clocks after child layout.
+            if (fx.height_ns>0||fx.width_ns>0) && let Some(plan)=&mut fx.plan {
+                std::sync::Arc::make_mut(plan).transitions.retain(|t|
+                    !(t.name=="height"&&fx.height_ns>0||t.name=="width"&&fx.width_ns>0));
+            }
+            let parent_plan=if !t.local_colors[variant] {
+                d.parent.as_ref().and_then(|k|self.mounted[k].inherited_motion.as_deref())
+            }else{None};
+            let inherited_motion=css_foreground(&mut fx.plan,parent_plan,matches!(visual,Visual::Text(..)),fx.ink);
             let color_motion = if fx.color_ns == 0 && !t.local_colors[variant] {
                 d.parent.as_ref().map(|k|self.mounted[k].color_motion)
             } else {None}.unwrap_or((fx.color_ns,fx.easing[6]));
@@ -1620,6 +1638,9 @@ impl Live {
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
             let hidden = layout.display == ui::taffy::Display::None;
             if t.autofocus && prev.is_none() && !hidden && !d.disabled {autofocus_target=Some(d.key.clone());}
+            let tracked=|name:&str|CSS_TRACKS && fx.plan.as_ref().is_some_and(|p|
+                p.transitions.iter().any(|t|t.name=="all"||t.name==name)
+                && p.base.iter().any(|(k,_)|k==name));
             let instance = prev.as_ref().map(|m| m.instance).unwrap_or_else(|| {
                 self.serial += 1;
                 self.serial
@@ -1638,7 +1659,7 @@ impl Live {
                         .is_none_or(|p| p.variant != variant || p.inline != d.inline);
                 if restyle && t.popup.is_none() {
                     if let Some(p) = &prev {
-                        let animate = fx.width_ns > 0 && !hidden && !p.hidden && !resized;
+                        let animate = !tracked("width") && fx.width_ns > 0 && !hidden && !p.hidden && !resized;
                         if !animate || width != p.width {
                             // Read the live ratio before cancelling the previous clock.
                             let start = if animate {
@@ -1656,7 +1677,7 @@ impl Live {
                             layout.size.width = scene.properties(h)
                                 .map_err(|e| format!("Width sample: {e:?}"))?.1.size.width;
                         }
-                        let animate = fx.height_ns > 0 && !hidden && !p.hidden && !resized;
+                        let animate = !tracked("height") && fx.height_ns > 0 && !hidden && !p.hidden && !resized;
                         if !animate || height != p.height {
                             if let Some(id) = self.motion.remove(&(h, 2)) {
                                 scene.stop(id);
@@ -1684,8 +1705,8 @@ impl Live {
                         _ => PaintTarget::Panel(0.),
                     };
                     let motion = if matches!(visual, Visual::Text(..)|Visual::Picture(_)) {
-                        color_motion
-                    } else {(t.transition[variant],fx.easing[4])};
+                        if tracked("color") && matches!(visual,Visual::Text(..)){(0,ui::Easing::Linear)}else{color_motion}
+                    } else {(if tracked("background-color"){0}else{t.transition[variant]},fx.easing[4])};
                     if let Some(ink) = paint_clock(&mut self.animations,scene,(h,0),
                         prev.as_ref().and_then(|p|p.paint_targets[0]),paint_targets[0],motion,target)?
                     {
@@ -1696,7 +1717,7 @@ impl Live {
                 if let Extras::Panel(dec,..) = &mut extra {
                     if let Some(ink) = paint_clock(&mut self.animations,scene,(h,1),
                         prev.as_ref().and_then(|p|p.paint_targets[1]),paint_targets[1],
-                        (fx.border_ns,fx.easing[5]),||PaintTarget::Border(dec.clone()))?
+                        (if tracked("border-color"){0}else{fx.border_ns},fx.easing[5]),||PaintTarget::Border(dec.clone()))?
                     {dec.border=Some(ink);}
                 }
                 h
@@ -1775,6 +1796,7 @@ impl Live {
                 .as_ref()
                 .filter(|m| m.handle == h)
                 .map(|m| /* @revision_effects */ (t.effects)(m.variant));
+            let old = old.as_ref();
             if old.and_then(|o| o.mask) != fx.mask {
                 scene.set_radial_mask(h, fx.mask.map(|[center, offset, radii, alpha]| {
                     ui::RadialMask { center, offset, radii, alpha }
@@ -1804,7 +1826,7 @@ impl Live {
                     ui::Transition::Transform(fx.transform),
                 ),
             ] {
-                if !changed {
+                if !changed || (old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
                     continue;
                 }
                 if let Some(id) = self.motion.remove(&(h, index)) {
@@ -1831,25 +1853,8 @@ impl Live {
                     start,end,stops:stops.map(|(offset,color)| (offset,ui::Ink::Rgba(color)))
                 })).map_err(|e| format!("Background gradient: {e:?}"))?;
             }
-            let prior = old.and_then(|o| o.animation);
-            if prior != fx.animation {
-                if let Some(id) = self.motion.remove(&(h, 4)) {
-                    scene.stop(id);
-                    if prior.is_some_and(|(_,opacity,_)| opacity) {
-                        scene.set_opacity(h,fx.opacity).map_err(|e|format!("Opacity: {e:?}"))?;
-                    } else {
-                        scene.set_translate_x_fraction(h,0.).map_err(|e|format!("Translation: {e:?}"))?;
-                    }
-                }
-                if let Some((ms,opacity,values))=fx.animation {
-                    let duration=std::time::Duration::from_millis(ms.into());
-                    let id=if opacity {
-                        scene.loop_opacity(h,values,duration,ui::Easing::Linear)
-                    } else {
-                        scene.loop_translate_x(h,values[0],values[2],duration,ui::Easing::Linear)
-                    }.map_err(|e| format!("Animation: {e:?}"))?;
-                    self.motion.insert((h,4),id);
-                }
+            if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
+                css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity));
             }
             if t.drag[0].is_some() {
                 let handlers = t.drag;
@@ -2145,6 +2150,7 @@ impl Live {
                 d.key,
                 Mounted {
                     paint_targets,
+                    inherited_motion,
                     color_motion,
                     observation: t.layout_event.map(|_| {
                         prev.as_mut().and_then(|p| p.observation.take())
@@ -2244,6 +2250,11 @@ impl Live {
                     }
                 }
             }
+        }
+        for (h,plan,hidden,legacy,opacity) in css_updates {
+            let mut state=self.css_clocks.remove(&h).unwrap_or_default();
+            state.apply(scene,h,if hidden {None} else {plan.as_deref()},legacy,opacity).map_err(|e|if CSS_TRACKS{format!("CSS motion: {e:?}")}else{"CSS motion requires Ruvis motion-tracks revision 1. Use --ruvis-path with a compatible renderer.".into()})?;
+            if !hidden && plan.is_some(){self.css_clocks.insert(h,state);}
         }
         // Measure intrinsic targets after all children and text styles are in place.
         for (h, from, percent, ns, easing) in widths {

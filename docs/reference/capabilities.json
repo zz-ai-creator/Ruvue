@@ -27,8 +27,30 @@
       "turn"
     ],
     "animations": [
-      "translateX(%)",
-      "opacity"
+      "opacity",
+      "translate",
+      "rotate",
+      "scale",
+      "transform",
+      "transform-origin",
+      "color",
+      "background-color",
+      "background-image",
+      "border-color",
+      "box-shadow",
+      "border-radius",
+      "width",
+      "height",
+      "left",
+      "right",
+      "top",
+      "bottom",
+      "margin",
+      "padding",
+      "column-gap",
+      "row-gap",
+      "d",
+      "offset-distance"
     ],
     "bindings": {
       "class": [
@@ -144,6 +166,15 @@
       "max-width",
       "prefers-reduced-motion"
     ],
+    "motionTracks": {
+      "clock": "nanoseconds",
+      "keyframes": "per-property",
+      "multiple": true,
+      "playState": true,
+      "registryDefault": false,
+      "requires": "Ruvis motion-tracks 1",
+      "revision": 1
+    },
     "outlineOffset": "signed-px",
     "parser": "cssparser",
     "pseudoClasses": [
@@ -198,12 +229,30 @@
       "src": true
     },
     "transitions": [
+      "opacity",
+      "translate",
+      "rotate",
+      "scale",
+      "transform",
+      "transform-origin",
       "color",
       "background-color",
-      "opacity",
-      "transform",
+      "background-image",
+      "border-color",
+      "box-shadow",
+      "border-radius",
+      "width",
       "height",
-      "width"
+      "left",
+      "right",
+      "top",
+      "bottom",
+      "margin",
+      "padding",
+      "column-gap",
+      "row-gap",
+      "d",
+      "offset-distance"
     ],
     "units": [
       "px",
@@ -809,11 +858,9 @@
       "value": "opacity 200ms"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "transition-property",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "opacity"
     },

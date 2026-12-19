@@ -306,7 +306,7 @@ fn template(node: Data) -> Template {
             None => std::sync::Arc::from([]),
         })),
         local_colors: table(variants.map(|v| read_wire(&v["local_color"]))),
-        effects: Box::new(move |i| effects[i].3),
+        effects: Box::new(move |i| effects[i].3.clone()),
         style: Box::new(move |i, vp| {
             let layout = if viewport[i] {
                 decode_layout(&layout_doc.styles[layouts[i]]["layout"], vp)

@@ -11,7 +11,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 ## CLI declarations
 
 - angles · `deg` `grad` `rad` `turn`
-- animations · `translateX(%)` `opacity`
+- animations · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
 - documentCascade · `{"independentLayout": true, "order": ["html", "body", "window"], "remRoot": "html"}`
 - fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`
@@ -23,6 +23,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - layoutShorthands · `place-items` `place-content` `place-self` `flex-flow` `gap`
 - logicalSelectorAtoms · `type` `static-attribute` `:root`
 - media · `min-width` `max-width` `prefers-reduced-motion`
+- motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": false, "requires": "Ruvis motion-tracks 1", "revision": 1}`
 - outlineOffset · `signed-px`
 - parser · `cssparser`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
@@ -31,7 +32,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - selectors · `element` `class` `compound` `descendant` `:root`
 - staticMath · `calc` `min` `max` `clamp`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
-- transitions · `color` `background-color` `opacity` `transform` `height` `width`
+- transitions · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
 - units · `px` `%` `rem` `vw` `vh`
 - dynamicStyles · `{"arrays": true, "keys": ["camelCase", "kebab-case"], "lengthUnits": ["px", "%"], "numericLength": "logical-px", "paint": ["color", "background", "background-color"]}`
 
@@ -152,7 +153,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `transform` | `translateX(4px)` | accepted  |
 | div | `transform` | `rotate(100grad)` | accepted  |
 | div | `transition` | `opacity 200ms` | accepted  |
-| div | `transition-property` | `opacity` | rejected RV9001 |
+| div | `transition-property` | `opacity` | accepted  |
 | div | `translate` | `0 0.5px` | accepted  |
 | text | `user-select` | `text` | accepted  |
 | text | `user-select` | `all` | rejected RV9001 |

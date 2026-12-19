@@ -162,6 +162,10 @@ def capture(cli, browser, name, theme, disabled):
     actions = []
     for state, events in timeline.items():
         actions.extend(events)
+        # Match Playwright animations="disabled" for finite CSS transitions.
+        # Motion samples at t=0 and intermediate times have a separate gate.
+        if events:
+            actions.append({"advanceMs": 1000})
         actions.append({"screenshot": f"native-{state}.png"})
     (folder / "scenario.json").write_text(json.dumps(actions))
     for state in timeline:

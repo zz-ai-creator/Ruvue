@@ -1,5 +1,7 @@
 # CSS Lite scope for Ruvis
 
+[Native motion tracks and renderer requirements](css-motion.md)
+
 English · [Chinese (Simplified)](css-scope.zh-CN.md)
 
 Ruvue implements the following P0 through P2 subsets for Ruvis.

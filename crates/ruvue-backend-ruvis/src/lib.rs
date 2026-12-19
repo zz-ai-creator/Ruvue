@@ -265,3 +265,12 @@ pub fn desktop_host(script: bool) -> &'static str {
         include_str!("emit/native.inc")
     }
 }
+
+/// Select the compatibility runtime for the published Ruvis 0.2 dependency.
+/// Native motion support is selected before hashing the generated host.
+pub fn registry_02_host(source: &str) -> String {
+    source.replace(
+        include_str!("emit/motion.inc"),
+        include_str!("emit/motion_compat.inc"),
+    )
+}

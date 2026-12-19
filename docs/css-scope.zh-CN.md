@@ -1,5 +1,7 @@
 # 面向 Ruvis 的 CSS Lite 范围
 
+[原生动画轨道与渲染器要求](css-motion.zh-CN.md)
+
 [English](css-scope.md) · 简体中文
 
 Ruvue 的 Ruvis 后端已实现下列 P0 至 P2 子集。
