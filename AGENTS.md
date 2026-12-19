@@ -103,6 +103,12 @@ Use Rust components as the baseline for every template evaluation. Verify the na
 
 Keep syntax and resolution in ruvue-compiler, UI lowering in ruvue-backend-ruvis, Cargo integration in ruvue-build, session behavior in ruvue-runtime and CLI behavior in apps/cli. Keep engine-specific code in the engine adapters. Update capability discovery, documentation and focused tests with behavior changes. Run `cargo fmt --all --check`, `cargo test --workspace --locked` and `cargo clippy --workspace --all-targets --locked -- -D warnings`. Real host tests are separate: `cargo test -p ruvue-cli --locked -- --ignored --test-threads=1`.
 
+## CSS compatibility across Ruvue and Ruvis
+
+Use third-party CSS libraries to find general gaps and run integration regressions. First reproduce a difference without the library. Fix parsing, selectors, cascade, inheritance, computed values and binding in Ruvue. Route native layout, text measurement, painting and input issues to Ruvis with the reproducer and required interface. Implement outline offsets in the native renderer, never with backgrounds or shadows.
+
+During development, review and acceptance, prohibit exceptions keyed on libraries, classes, components, specific parameters or combinations. Never tune offsets, scales or colors to screenshots, substitute unrelated effects, rewrite or trim third-party CSS, change template tags to dodge a gap or relax acceptance criteria. Keep unresolved differences with their reproducer and results. Verify fixes with general tests and retain all six library and browser comparisons. Report importability, applied styles and visual parity separately.
+
 ## Native presentation
 
 Use [surface](docs/m19.md) only for completed frames. Keep editing and decoding in the producer. Prefer bitmap for CPU content and snapshots. Use [texture](docs/m19-texture.md) only for a matching Windows GPU host with explicit opt-in. An offline tree verifies layout, never GPU pixels.
