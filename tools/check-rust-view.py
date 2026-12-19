@@ -75,6 +75,10 @@ def main():
                     assert data["requiresVm"] is False, name
                     record["host"] = fingerprint(Path(data["executable"]))
                     record["cached"] = data["cached"]
+                    record["cache"] = data["hostCache"]
+                    assert record["cache"]["engine"] == "native"
+                    if record["cached"]:
+                        assert record["cache"]["cargoFresh"] and not record["cache"]["changes"], record
                     record["steps"] = len(data.get("steps", []))
                 if not check:
                     record["error"] = data["diagnostics"][0]
@@ -228,6 +232,10 @@ fn doubled(n: &State) -> i32 { n * 2 }
         parent = bindings / "App.rv"
         steps = bindings / "test.json"
         test = [cli, "test", parent, "--scenario", steps, "--engine", "native", "--json"]
+        # Cargo check has its own metadata artifact. Measure the cold check
+        # before ANY binding edits and forbid linking an application during it.
+        cold = invoke("bindings cold check", [cli, "check", parent, "--engine", "native", "--json"])
+        assert all(link == "false" for unit, link in cold["units"] if unit.startswith("ruvue_") and len(unit) == 38), cold
         host = invoke("bindings warm", test)
         assert host["steps"] == len(json.loads(steps.read_text()))
         for change, old, new, expected in [
@@ -252,6 +260,8 @@ fn doubled(n: &State) -> i32 { n * 2 }
             row = invoke(change, test)
             assert row["host"] == host["host"] and row["cached"] and row["steps"] == host["steps"], row
             assert not row["units"] and not row["rebuilt"], row
+            check = invoke("check " + change, [cli, "check", parent, "--engine", "native", "--json"])
+            assert not check["units"] and not check["rebuilt"], check
         # A cache hit alone doesn't prove the host consumed the changed view.
         # Check A -> B -> A using the same script and actual rendered pixels.
         image = bindings / "screen.png"

@@ -300,6 +300,34 @@ pub fn execute(o: &Options) -> Result<Value> {
     };
     match cmd {
         "context" => {
+            result["requiresVm"] = json!(engine != "native");
+            result["vmSources"] = if let Some(root) = &program.behavior {
+                json!(
+                    root.declarations()
+                        .filter(|m| m.adapter.is_some())
+                        .map(|m| if m.path.as_os_str().is_empty() {
+                            &o.entry
+                        } else {
+                            &m.path
+                        })
+                        .collect::<Vec<_>>()
+                )
+            } else if program.script.is_some() {
+                if program.script_chain.is_empty() {
+                    json!([o.entry])
+                } else {
+                    json!(program.script_chain)
+                }
+            } else {
+                json!([])
+            };
+            if !rust {
+                result["behavior"] = json!(if program.script.is_some() {
+                    "script"
+                } else {
+                    "static"
+                });
+            }
             result["files"] = json!(program.sources);
             result["components"] = json!(program.contracts);
             result["capabilities"] = capabilities();
@@ -429,6 +457,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             let Built {
                 binary,
                 cached,
+                cache_info,
                 rebuilt,
                 _lease,
                 _lock,
@@ -466,6 +495,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                     json!({"protocol":1,"backend":"d3d11","offline":offline});
             }
             result["cached"] = cached.into();
+            result["hostCache"] = cache_info;
             if rust {
                 result["rebuilt"] = json!(rebuilt);
             }
@@ -758,6 +788,7 @@ fn stage_angle(dir: &Path, host: &Path) -> Result<()> {
 struct Built {
     binary: PathBuf,
     cached: bool,
+    cache_info: Value,
     rebuilt: Vec<String>,
     _lease: fs::File,
     _lock: Option<fs::File>,
@@ -1032,8 +1063,9 @@ ruvis={{path={},features=["{api}"]}}
         .map_err(|e| format!("Cannot read Ruvis license {}: {e}", license.display()))?;
     builder::update(&host.join("LICENSE-Ruvis.txt"), &notice)?;
     let path = host.join("Cargo.toml");
-    builder::update(&path, &manifest)?;
-    builder::update(&host.join("main.rs"), &format!("{source}{aliases}"))?;
+    let manifest_changed = builder::update_changed(&path, &manifest)?;
+    let source_changed =
+        builder::update_changed(&host.join("main.rs"), &format!("{source}{aliases}"))?;
     let mut cmd = Command::new("cargo");
     cmd.args([if checking { "check" } else { "rustc" }, "--manifest-path"])
         .arg(path)
@@ -1122,7 +1154,7 @@ ruvis={{path={},features=["{api}"]}}
     if checking {
         return Ok(None);
     }
-    let rebuilt = messages()
+    let rebuilt: Vec<String> = messages()
         .filter(|v| v["reason"] == "compiler-artifact" && v["fresh"] == false)
         .filter_map(|v| v["target"]["name"].as_str().map(str::to_owned))
         .collect();
@@ -1133,7 +1165,8 @@ ruvis={{path={},features=["{api}"]}}
     let binary = host.join(format!("app{}", env::consts::EXE_SUFFIX));
     let fresh = msg["fresh"] == true;
     let mut linked = host.join(".linked").is_file();
-    if !fresh || !binary.is_file() {
+    let missing = !binary.is_file();
+    if !fresh || missing {
         if binary.exists() {
             fs::remove_file(&binary)?;
         }
@@ -1190,9 +1223,30 @@ ruvis={{path={},features=["{api}"]}}
     } else {
         binary
     };
+    let mut reasons = Vec::new();
+    if manifest_changed {
+        reasons.push("manifest-written");
+    }
+    if source_changed {
+        reasons.push("host-source-written");
+    }
+    if missing {
+        reasons.push("host-executable-absent");
+    }
+    if !fresh {
+        reasons.push("cargo-rebuilt-host");
+    }
+    if rebuilt.iter().any(|target| target != &name) {
+        reasons.push("cargo-rebuilt-dependencies");
+    }
+    if !assets_fresh {
+        reasons.push("assets-staged");
+    }
     Ok(Some(Built {
         binary,
-        cached: fresh && assets_fresh,
+        cached: fresh && assets_fresh && !missing,
+        cache_info: json!({"key":hash,"mode":mode,"engine":engine,"renderer":o.renderer,
+            "profile":if o.release {"release"}else{"dev"},"cargoFresh":fresh,"changes":reasons}),
         rebuilt,
         _lease: lease,
         _lock: rust.is_some().then_some(lock),

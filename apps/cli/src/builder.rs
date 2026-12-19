@@ -1,9 +1,13 @@
 use super::*;
 pub(super) fn update(path: &Path, data: &str) -> std::io::Result<()> {
-    if fs::read_to_string(path).as_deref().ok() != Some(data) {
-        fs::write(path, data)?;
+    update_changed(path, data).map(|_| ())
+}
+pub(super) fn update_changed(path: &Path, data: &str) -> std::io::Result<bool> {
+    if fs::read_to_string(path).as_deref().ok() == Some(data) {
+        return Ok(false);
     }
-    Ok(())
+    fs::write(path, data)?;
+    Ok(true)
 }
 /// Accompany copied templates without setting a license for the user's application.
 pub fn notices(dir: &Path) -> std::io::Result<()> {
