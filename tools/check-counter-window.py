@@ -11,13 +11,44 @@ import time
 source = runpy.run_path(str(Path(__file__).with_name("check-counter-paths.py")))
 
 
-def prepare(cli, root, release):
+def digest(file):
+    return sha256(file.read_bytes()).hexdigest()
+
+
+def frozen(cli, root, release):
+    """Verify every input before timing a separately built matrix."""
+    manifest = json.loads((root / "hosts.json").read_bytes())
+    if manifest["cli"] != digest(cli) or manifest["release"] != release:
+        raise ValueError("CLI or build profile changed")
+    if list(manifest["hosts"]) != ["-".join(case) for case in configurations()]:
+        raise ValueError("Incomplete or reordered matrix")
+    jobs = []
+    for name, recorded in manifest["hosts"].items():
+        folder = root / name
+        data = json.loads((folder / "build.json").read_bytes())
+        if data["hostCache"]["profile"] != ("release" if release else "dev"):
+            raise ValueError(f"Wrong build profile: {folder}")
+        host = Path(data["executable"])
+        files = dict(binary=host, app=folder/"App.rv", caption=folder/"Caption.rv")
+        if recorded["view"] is not None:
+            files["view"] = Path(data["view"])
+        for key, path in files.items():
+            if folder not in path.resolve().parents or digest(path) != recorded[key]:
+                raise ValueError(f"Changed probe input: {path}")
+        jobs.append((folder, host))
+    return jobs
+
+
+def configurations():
     cases = [("rust", "native", "native")]
     cases.extend((lang, path, engine) for lang in ("js", "ts")
                  for path in ("legacy", "mixed") for engine in ("quickjs", "v8"))
-    hosts = []
+    return cases
+
+
+def prepare(cli, root, release):
     manifest = {}
-    for lang, path, engine in cases:
+    for lang, path, engine in configurations():
         folder = root / f"{lang}-{path}-{engine}"
         folder.mkdir()
         script = source["RUST"] if lang == "rust" else source["SCRIPT"].replace("LANG", lang)
@@ -36,15 +67,11 @@ def prepare(cli, root, release):
         assert data["execution"] == ("compiled" if path == "legacy" else "rust-view")
         host = Path(data["executable"])
         assert folder in host.parents
-        def digest(file):
-            return sha256(file.read_bytes()).hexdigest()
         manifest[folder.name] = dict(binary=digest(host), bytes=host.stat().st_size,
                                      view=digest(Path(data["view"])) if path != "legacy" else None,
                                      app=digest(folder / "App.rv"), caption=digest(folder / "Caption.rv"))
         print(folder.name, manifest[folder.name]["binary"], flush=True)
-        hosts.append((folder, host))
     (root / "hosts.json").write_text(json.dumps(dict(cli=digest(cli), release=release, hosts=manifest), indent=2))
-    return hosts
 
 
 def launch(folder, host, index, steps):
@@ -79,11 +106,18 @@ if __name__ == "__main__":
     parser.add_argument("--rounds", type=int, default=30)
     parser.add_argument("--steps", type=int, default=68)
     parser.add_argument("--release", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--build-only", action="store_true")
+    mode.add_argument("--prepared", action="store_true")
     args = parser.parse_args()
     assert args.rounds > 0 and 2 <= args.steps <= 100000
     root = args.out.resolve()
-    root.mkdir(parents=True)
-    jobs = prepare(args.cli.resolve(), root, args.release)
+    if not args.prepared:
+        root.mkdir(parents=True)
+        prepare(args.cli.resolve(), root, args.release)
+    jobs = frozen(args.cli.resolve(), root, args.release)
+    if args.build_only:
+        raise SystemExit(0)
     with (root / "observed.jsonl").open("x") as summary:
         for n in range(args.rounds):
             for folder, host in jobs:

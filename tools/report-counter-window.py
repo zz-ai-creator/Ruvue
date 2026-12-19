@@ -45,6 +45,7 @@ def audit(root):
         folder = root / case
         if n == 0:
             build = json.loads((folder / "build.json").read_bytes())
+            require(build["hostCache"]["profile"] == ("release" if manifest["release"] else "dev"), case)
             require(build["ok"] and build["desktopProbe"] and build["requestedRenderer"] == "gles"
                     and build["engine"] == case.split("-")[-1], case)
             lang, path, _ = case.split("-")
