@@ -23,7 +23,7 @@
 | CSS-17 | VS Code 预览 0.3.3 忽略 `<style src>` 和 `data-theme`。并行工作树 `editors/vscode` 0.3.4 已修复并在本机安装，尚未提交推送 | 支持工作区范围内的本地 CSS、未保存编辑及文件监听。该工作树报告 11 项预览测试、语法检查及六库 HTML 生成验证通过。合入后复验路径边界、主题切换与编辑刷新。原生渲染和像素一致性另验 |
 | CSS-18 | 文档根字体栈、相对字号与 Windows 字族选择。Tailwind 首按钮 Chrome 115×36、原生约 123×36。补根字体后 MAE 2.434→0.150，Daisy 曾由 0.930→2.158。14px/600 下首按钮 129 对约 119。Bulma 和 Pure 的 em、百分比、var/calc 需核查 | CSS UI 新缓存复测 system-ui 400/600、Arial 优先 600、ui-sans-serif 回退 600，宽 89/93/90/93，MAE 均 0。合并后按原样验证，分离计算字体与原生选字 |
 | CSS-19 | 全帧达标仍有局部差异。Pure Button group 局部 5.380，横排变纵排溢出。Pico 首次 Tab Actions 局部 2.123 | Pure.css 字节 4012 的 display:inline-block，另查行内格式化、border-right、word-spacing 和焦点。保留 examples/css-gallery/README.md 原始样本及分区复测 |
-| CSS-20 | html/body 继承和独立布局由 Ruvue 负责。html 125%、body 75%、子项 6rem×2em，Chrome 120×30，原生 72×24。交换源码顺序还可能让父颜色覆盖子颜色 | 关联 CSS UI 工作树 tools/css-compat/DIFFERENCES.md 的 Document root roadmap。单 window 宿主级联已接入，CSS UI 正分离计算样式。连续直接子代 html > body > window > div 前缀误判已在并行树修复，合并后复测 |
+| CSS-20 | html/body 继承和独立布局由 Ruvue 负责。html 125%、body 75%、子项 6rem×2em，Chrome 120×30，原生 72×24。交换源码顺序还可能让父颜色覆盖子颜色 | 关联 CSS UI 工作树 tools/css-compat/DIFFERENCES.md 的 Document root roadmap。CSS UI 并行树已完成 html（:root）→ body → window 分层计算继承、字号和变量，rem 锚定 html。连续直接子代 html > body > window > div 前缀误判已在并行树修复，合并后复测 |
 
 CSS-14～16 来自并行工作树 `examples/css-gallery/gallery.py` 与各 `*.rv` 的展示对照。数值为报告的场景误差，未独立复测，尚未确定根因。先提取通用复现，再按层定位，不以 MAE 替代严格验收。
 
@@ -43,4 +43,4 @@ CSS 并行工作树后续报告，配套新版 Ruvis 后 40/40 浏览器帧、10
 
 以下为 CSS UI 工作树报告，未在 Rust-first 分支合并验收。新缓存 40+4 帧通过，六库 101 个 check/emit 和 11 项样式断言通过。较早一轮 90 例仍有告警。补 body 宿主级联后 Gallery 12/12 达标，Bulma 默认和焦点 MAE 0.149/0.150，Daisy 0.631/0.623，Tailwind 0.150/0.394。保留 CSS-19 局部失败与历史失败。
 
-CSS-20 由 CSS UI 和 Ruvue 在 M29.6 集成前先验证根字号、rem、继承覆盖和源码次序，再单列独立盒几何、边距与背景传播。保留原始 CSS、模板和严格阈值。无需先指定容器实现。Ruvis 继续负责通用布局和绘制，只有独立复现证明原生能力缺失时再提出接口需求。
+CSS-20 更新。CSS UI 报告新增 6 帧 Chrome 对照 MAE 均为 0，专项 50/50、Gallery 12/12、六库 101/101 和 11 项样式检查通过。独立盒、边距及背景传播仍未实现，CSS-19 两处局部差异保留。本轮无需新增 Ruvis 接口。Ruvue 在 M29.6 集成前复验根字号、rem、继承覆盖和源码次序，再单列独立盒几何、边距与背景传播。保留原始 CSS、模板和严格阈值。无需先指定容器实现。Ruvis 继续负责通用布局和绘制，只有独立复现证明原生能力缺失时再提出接口需求。
