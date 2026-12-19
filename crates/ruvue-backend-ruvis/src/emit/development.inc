@@ -1,6 +1,6 @@
 use ruvue_runtime::view::binary as rvui;
-type ViewPaint=rvui::Paint<CssPlan>;
-type Wire=rvui::View<CssPlan>;
+type ViewPaint=rvui::Paint;
+type Wire=rvui::View;
 fn table<T>(it: impl Iterator<Item = T>) -> ViewTable<T> {
     it.collect()
 }

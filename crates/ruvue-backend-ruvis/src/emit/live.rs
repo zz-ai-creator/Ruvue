@@ -2939,15 +2939,11 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
         .iter()
         .flat_map(|node| node.live_styles.iter())
         .any(|style| style.inset_outline.is_some() || style.outer_outline.is_some());
-    let data = include_str!("../style/motion/data.rs").replace(
-        ", serde::Serialize)]",
-        if shared {
-            r#", serde::Deserialize)]
-#[serde(crate = "serde")]"#
-        } else {
-            ")]"
-        },
-    );
+    let data = if shared {
+        "use ruvue_runtime::view::binary::motion::*;".to_owned()
+    } else {
+        ruvue_view::binary::MOTION_SOURCE.replace(", serde::Serialize, serde::Deserialize)]", ")]")
+    };
     let mut out = include_str!("runtime.inc").replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {

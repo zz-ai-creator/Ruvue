@@ -1,18 +1,21 @@
-//! RVUI v1. Positional MessagePack records for the hot tables. The separate
-//! named plan section preserves optional fields in the existing Plan schema.
-//! Field order is part of the binary ABI. Bump FORMAT before changing it.
+//! Native RVUI v2. Field order, table widths and enum tags are wire ABI.
+pub mod motion;
+pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
+mod codec;
 use crate::Plan;
+pub use codec::{Archive, NodeRow, StyleRow, decode, decode_measured, encode};
+use motion::CssPlan;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, io::Cursor};
+use std::collections::BTreeMap;
 
-const FORMAT: u16 = 1;
-const HEADER: usize = 20;
+const FORMAT: u16 = 2;
+const HEADER: usize = 44;
 pub const LIMIT: usize = 128 << 20;
 pub const MAGIC: &[u8; 4] = b"RVUI";
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct View<M> {
+pub struct View {
     pub version: u32,
     pub contract: u16,
     pub engine: String,
@@ -28,7 +31,7 @@ pub struct View<M> {
     pub script: Option<String>,
     pub bridge: Option<Bridge>,
     pub nodes: Vec<Node>,
-    pub styles: Vec<Paint<M>>,
+    pub styles: Vec<Paint>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -193,8 +196,8 @@ pub enum LayoutValue {
 }
 pub type Layout = BTreeMap<String, LayoutValue>;
 #[derive(Serialize, Deserialize)]
-pub struct Effects<M> {
-    pub motion: Option<M>,
+pub struct Effects {
+    pub motion: Option<CssPlan>,
     pub animation: Option<(u32, bool, [f32; 3])>,
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
@@ -211,11 +214,11 @@ pub struct Effects<M> {
     pub easing: [Option<[f32; 4]>; 7],
 }
 #[derive(Serialize, Deserialize)]
-pub struct Paint<M> {
+pub struct Paint {
     #[serde(default)]
     pub important: Vec<String>,
     pub layout: Layout,
-    pub effects: Effects<M>,
+    pub effects: Effects,
     pub background: Option<u32>,
     pub propagate_body: bool,
     pub themed_button: bool,
@@ -264,77 +267,7 @@ fn error(e: impl std::fmt::Display) -> String {
     format!("RVUI: {e}")
 }
 
-pub fn encode<M: Serialize>(mut view: View<M>) -> Result<Vec<u8>, String> {
-    let plan = view.bridge.as_mut().and_then(|b| b.plan.take());
-    let mut bytes = vec![0; HEADER];
-    rmp_serde::encode::write(&mut bytes, &view).map_err(error)?;
-    let split = bytes.len();
-    if let Some(plan) = plan {
-        rmp_serde::encode::write_named(&mut bytes, &plan).map_err(error)?;
-    }
-    if bytes.len() > LIMIT {
-        return Err(error("exceeds 128 MiB"));
-    }
-    let len = bytes.len() as u32;
-    bytes[..4].copy_from_slice(MAGIC);
-    bytes[4..6].copy_from_slice(&FORMAT.to_le_bytes());
-    bytes[8..12].copy_from_slice(&len.to_le_bytes());
-    bytes[12..16].copy_from_slice(&(split as u32).to_le_bytes());
-    let crc = crc32fast::hash(&bytes[HEADER..]);
-    bytes[16..20].copy_from_slice(&crc.to_le_bytes());
-    Ok(bytes)
-}
-
-fn section<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
-    let mut de = rmp_serde::Deserializer::new(Cursor::new(bytes));
-    de.set_max_depth(128);
-    let result = T::deserialize(&mut de).map_err(error)?;
-    if de.position() != bytes.len() as u64 {
-        return Err(error("trailing section bytes"));
-    }
-    Ok(result)
-}
-
-pub fn decode<M: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<View<M>, String> {
-    decode_measured(bytes, |_| {})
-}
-
-/// Call the observer immediately before and after decoding the binding section.
-pub fn decode_measured<M: serde::de::DeserializeOwned>(
-    bytes: &[u8],
-    mut observe: impl FnMut(&'static str),
-) -> Result<View<M>, String> {
-    if !(HEADER..=LIMIT).contains(&bytes.len()) || !bytes.starts_with(MAGIC) {
-        return Err(error("invalid header"));
-    }
-    let word = |i: usize| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap());
-    if word(4) != FORMAT as u32 {
-        return Err(error("unsupported format or flags"));
-    }
-    let split = word(12) as usize;
-    if word(8) as usize != bytes.len() || !(HEADER..=bytes.len()).contains(&split) {
-        return Err(error("invalid length"));
-    }
-    if word(16) != crc32fast::hash(&bytes[HEADER..]) {
-        return Err(error("checksum mismatch"));
-    }
-    let mut view: View<M> = section(&bytes[HEADER..split])?;
-    if let Some(b) = view.bridge.as_mut() {
-        if b.plan.is_some() {
-            return Err(error("unexpected inline plan"));
-        }
-        if split < bytes.len() {
-            observe("plan_begin");
-            b.plan = Some(section(&bytes[split..])?);
-            observe("plan_end");
-        }
-    } else if split != bytes.len() {
-        return Err(error("unexpected plan"));
-    }
-    Ok(view)
-}
-
-impl<M> View<M> {
+impl View {
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
         if self.nodes.is_empty()

@@ -6,18 +6,16 @@ use cssparser::{ParseError, Parser, Token};
 pub type Curve = Option<[f32; 4]>;
 const EASE: Curve = Some([0.25, 0.1, 0.25, 1.]);
 use super::data::CssTiming as Timing;
-impl Timing {
-    fn initial(animation: bool) -> Self {
-        Self {
-            name: if animation { "none" } else { "all" }.to_owned(),
-            duration: 0,
-            delay: 0,
-            easing: EASE,
-            iterations: Some(1.),
-            direction: "normal".into(),
-            fill: "none".into(),
-            paused: false,
-        }
+fn initial(animation: bool) -> Timing {
+    Timing {
+        name: if animation { "none" } else { "all" }.to_owned(),
+        duration: 0,
+        delay: 0,
+        easing: EASE,
+        iterations: Some(1.),
+        direction: "normal".into(),
+        fill: "none".into(),
+        paused: false,
     }
 }
 #[derive(Debug, Clone, Default)]
@@ -60,7 +58,7 @@ fn time(p: &mut Parser<'_>) -> Parsed<i64> {
     })
 }
 fn one(p: &mut Parser<'_>, animation: bool, column: Option<usize>) -> Parsed<Timing> {
-    let mut timing = Timing::initial(animation);
+    let mut timing = initial(animation);
     let mut seen = [false; 8];
     if p.is_exhausted() {
         return Err(invalid());
@@ -153,7 +151,7 @@ impl List {
             _ => return None,
         };
         let rows = if matches!(value, "initial" | "unset") {
-            vec![Timing::initial(animation)]
+            vec![initial(animation)]
         } else {
             Parser::new(value)
                 .parse_comma_separated(|p| one(p, animation, column))
@@ -172,7 +170,7 @@ impl List {
         Some(())
     }
     pub fn rows(&self, animation: bool) -> Vec<Timing> {
-        let default = Timing::initial(animation);
+        let default = initial(animation);
         (0..self.columns[0].len().max(1))
             .map(|i| {
                 let at = |n: usize| {

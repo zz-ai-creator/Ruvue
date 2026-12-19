@@ -8,7 +8,7 @@ Use `.rv` for new components. The same parser reads `.vue` and existing `.ruvue`
 
 `ruvue build --release` compiles Rust view templates, styles and the typed binding plan into the application. The executable needs no RVUI file. Mixed components still require their selected JavaScript engine. The CLI reports `execution = static-rust`. Use `--dynamic-view` with Release to package an external RVUI beside the CLI executable. Keep the pair together. Development builds and `run --watch` retain the document path.
 
-For Rust views, explicit `--dynamic-view` builds and ordinary `prepare` write [binary RVUI v1](rvui-binary.md). Rebuild the host and document together when upgrading from JSON. Inspect the `view` field of `ruvue emit --release --dynamic-view --json` for debugging. Watch updates still use JSON.
+For Rust views, explicit `--dynamic-view` builds and ordinary `prepare` write [binary RVUI v2](rvui-native-v2.md). Rebuild the host and document together when upgrading from JSON or v1. Inspect the `view` field of `ruvue emit --release --dynamic-view --json` for debugging. Watch updates still use JSON.
 
 With `ruvue::prepared!()`, run `ruvue prepare` before Cargo. Builds with debug assertions read the development document. Standard `cargo build --release` includes only the static source. New projects can select `--features dynamic-view` to read the prepared document from the project's target directory. For a release-only build directory, `ruvue prepare --release` writes a standalone `target/ruvue/app.rs`. Run ordinary `prepare` again before returning to development. For the `compile_rust()` build script, Release defaults to static and `RUVUE_DYNAMIC_VIEW=1` opts into the embedded document.
 

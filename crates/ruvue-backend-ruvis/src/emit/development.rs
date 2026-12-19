@@ -203,7 +203,7 @@ impl Program {
     /// Keep the debug IR exporter independent of the packaged wire format.
     pub fn binary_view(&self, engine: &str, renderer: &str, mode: &str) -> Result<Vec<u8>, String> {
         let data = self.development_ir(engine, renderer, mode)?;
-        let view: ruvue_view::binary::View<Json> =
+        let view: ruvue_view::binary::View =
             serde_json::from_value(data).map_err(|e| format!("RVUI lowering: {e}"))?;
         view.validate_tables()?;
         ruvue_view::binary::encode(view)

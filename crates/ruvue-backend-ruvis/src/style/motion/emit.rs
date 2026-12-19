@@ -42,8 +42,11 @@ fn key(k: &CssKey) -> String {
         k.offset, k.easing
     )
 }
-impl CssPlan {
-    pub(crate) fn emit(&self) -> String {
+pub(crate) trait EmitMotion {
+    fn emit(&self) -> String;
+}
+impl EmitMotion for CssPlan {
+    fn emit(&self) -> String {
         let players = self
             .animations
             .iter()
