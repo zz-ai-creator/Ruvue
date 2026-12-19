@@ -1,0 +1,28 @@
+<template>
+  <window width="420px" height="380px">
+    <div class="stack">
+      <text>Root {{ status }}</text>
+      <button @click="edit">Edit</button>
+      <button @click="hide">Hide</button>
+      <button @click="toggle">Toggle</button>
+      <Panel v-if="live" v-show="shown" :count="count" :name="name"/>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Panel;
+struct State { live: bool, shown: bool, count: i32, name: String, status: String }
+fn init() -> State {
+    State { live: true, shown: true, count: 1, name: "A".into(), status: "initial".into() }
+}
+impl State {
+    fn mounted(&mut self) { self.status = "ready".into(); }
+    fn edit(&mut self) { self.count += 1; self.name.push('B'); }
+    fn hide(&mut self) { self.shown = !self.shown; }
+    fn toggle(&mut self) { self.live = !self.live; }
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 8px; }
+button { height: 32px; }
+</style>

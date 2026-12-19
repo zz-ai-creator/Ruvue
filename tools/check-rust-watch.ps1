@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -8,7 +8,13 @@ $root = Split-Path -Parent $PSScriptRoot
 $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
-if ($Editing) {
+if ($Lifecycle) {
+    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/lifecycle'
+    $source = Join-Path $folder 'App.rv'
+    $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv'))
+    [IO.File]::WriteAllText($source, $init)
+    Copy-Item -LiteralPath (Join-Path $fixture 'Panel.rv') -Destination $folder
+} elseif ($Editing) {
     $fixture = Join-Path $root 'examples/rust-tasks'
     $source = Join-Path $folder 'App.rv'
     foreach ($file in 'App.rv', 'Entry.rv') {
@@ -118,7 +124,29 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($Editing) {
+    if ($Lifecycle) {
+        $null = Wait-WatchControl 'Root ready'
+        $before = $process.MainWindowHandle
+        $null = Wait-WatchControl 'Panel mount A 1'
+        $null = Wait-WatchControl 'Ticks 1'
+        Invoke-WatchAction (Wait-WatchControl 'Increment')
+        $null = Wait-WatchControl 'Local 1'
+        $changed = $init.Replace(':count="count"', ':count="count + 1"')
+        $bad = $changed.Replace('<text>Root', '<text :id="''probe'' + count">Root').Replace(
+            '<button @click="edit"', '<button id="probe1" @click="edit"')
+        [IO.File]::WriteAllText($source, $bad)
+        Wait-WatchMessage 'Invalid or duplicate id probe1'
+        $null = Wait-WatchControl 'Panel mount A 1'
+        [IO.File]::WriteAllText($source, $changed)
+        $null = Wait-WatchControl 'Panel 1 A 2'
+        $null = Wait-WatchControl 'Local 1'
+        [IO.File]::WriteAllText($source, $changed.Replace('gap: 8px', 'gap: 12px').Replace('Root {{', 'Parent {{'))
+        $null = Wait-WatchControl 'Parent ready'
+        Invoke-WatchAction (Wait-WatchControl 'Edit')
+        $null = Wait-WatchControl 'Panel 2 AB 3'
+        $null = Wait-WatchControl 'Local 1'
+        $final = 'Panel 2 AB 3, Local 1'
+    } elseif ($Editing) {
         $null = Wait-WatchControl 'Tasks'
         $before = $process.MainWindowHandle
         # Let TranslateMessage deliver WM_CHAR before queuing another key.

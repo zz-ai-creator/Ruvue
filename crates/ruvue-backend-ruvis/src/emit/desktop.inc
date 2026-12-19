@@ -17,6 +17,12 @@ impl WindowState {
         if let Err(e)=self.bridge.replace_hint(&self.live,scene){self.fail(e);return;}
         if let Err(e) = self.live.sync(scene, &self.bridge.model) {
             self.fail(e);
+        } else {
+            match self.bridge.session.worker.commit_view() {
+                Ok(true)=>self.bridge.deadline=std::time::Instant::now()+Duration::from_secs(2),
+                Ok(false)=>{},
+                Err(e)=>self.fail(e),
+            }
         }
     }
 }
@@ -86,7 +92,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
             view.clocks.insert(i, clock);
         }
     }
-    if view.bridge.session.worker.queued() > 0 {
+    if view.bridge.session.worker.queued() > 0 || view.bridge.session.worker.busy() {
         drop(view);
         arm(scene, state.clone());
     }

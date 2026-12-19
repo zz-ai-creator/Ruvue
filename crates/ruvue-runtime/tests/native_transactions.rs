@@ -8,14 +8,90 @@ use ruvue_runtime::{
 use std::time::Duration;
 const WAIT: Duration = Duration::from_secs(5);
 
+#[test]
+fn callbacks_run_only_after_ack_and_repeated_publication_is_bounded() {
+    use ruvue_runtime::{Behavior, Patch};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    struct Cycle(Arc<AtomicUsize>);
+    impl Behavior for Cycle {
+        fn pending_commit(&self) -> bool {
+            true
+        }
+        fn after_commit(&mut self) -> Result<()> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+        fn settle(&mut self) -> Result<Patch> {
+            Ok(Patch::default())
+        }
+        fn action(&mut self, _: &str, _: &[Value]) -> Result<()> {
+            unreachable!()
+        }
+    }
+    let count = Arc::new(AtomicUsize::new(0));
+    let shared = count.clone();
+    let mut worker = Worker::mount(
+        move |_| Ok((Cycle(shared), Patch::default())),
+        &[],
+        vec![],
+        || {},
+    )
+    .unwrap();
+    worker.checkpoint(WAIT).unwrap();
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+    for round in 1..=64 {
+        assert!(worker.pending_commit());
+        assert!(matches!(worker.submit(), Err(Error::Busy)));
+        assert!(worker.commit_view().unwrap());
+        assert!(!worker.commit_view().unwrap());
+        worker.checkpoint(WAIT).unwrap();
+        assert_eq!(count.load(Ordering::SeqCst), round);
+    }
+    assert!(matches!(worker.commit_view(), Err(Error::Script(_))));
+    assert_eq!(count.load(Ordering::SeqCst), 64);
+}
+
 #[derive(Default)]
 struct State {
+    trace_name: Option<&'static str>,
     tasks: Option<Tasks<String>>,
     value: String,
     items: Vec<String>,
     hidden: bool,
 }
+thread_local! {
+    static TRACE:std::cell::RefCell<Vec<(&'static str,&'static str)>>=const { std::cell::RefCell::new(Vec::new()) };
+}
+impl State {
+    fn log(&self, event: &'static str) {
+        if let Some(name) = self.trace_name {
+            TRACE.with_borrow_mut(|t| t.push((name, event)));
+        }
+    }
+}
 impl Component for State {
+    fn has_hooks(&self) -> bool {
+        self.trace_name.is_some()
+    }
+    fn mounted(&mut self) -> Result<()> {
+        self.log("mounted");
+        Ok(())
+    }
+    fn props_changed(&mut self) -> Result<()> {
+        self.log("changed");
+        Ok(())
+    }
+    fn detach_tasks(&mut self) {
+        self.tasks.take();
+        self.log("detach");
+    }
+    fn unmounted(&mut self) -> Result<()> {
+        self.log("unmounted");
+        Ok(())
+    }
     fn attach_tasks(&mut self, port: &TaskPort, owner: &(String, String)) {
         self.tasks = Some(Tasks::attach(port, owner));
     }
@@ -82,6 +158,61 @@ fn create(_: &[Scalar]) -> Result<Box<dyn Component>> {
         items: vec!["a".into(), "b".into()],
         ..State::default()
     }))
+}
+#[test]
+fn lifecycle_waits_for_commit_and_preserves_the_live_tree_on_rollback() {
+    use ruvue_runtime::Behavior;
+    fn traced(name: &'static str) -> Result<Box<dyn Component>> {
+        Ok(Box::new(State {
+            trace_name: Some(name),
+            ..Default::default()
+        }))
+    }
+    fn take() -> Vec<(&'static str, &'static str)> {
+        TRACE.with_borrow_mut(std::mem::take)
+    }
+    fn tree(seed: i32, child: &str) -> &'static Plan {
+        let mut p = plan();
+        p.sites.truncate(2);
+        p.sites[1].identity = format!("root/{child}");
+        p.sites[1].props = vec![Expr::Const(Scalar::Int(seed))];
+        p.slots.truncate(3);
+        p.events.clear();
+        Box::leak(Box::new(p))
+    }
+    let (mut view, _) =
+        NativeView::mount(tree(0, "fixed"), &[|_| traced("root"), |_| traced("child")]).unwrap();
+    assert!(view.pending_commit());
+    assert!(take().is_empty());
+    view.after_commit().unwrap();
+    assert_eq!(take(), [("child", "mounted"), ("root", "mounted")]);
+    view.settle().unwrap();
+    assert!(!view.pending_commit());
+    view.reproject(tree(1, "fixed")).unwrap();
+    view.finish_reproject(false).unwrap();
+    assert!(!view.pending_commit());
+    view.after_commit().unwrap();
+    assert!(take().is_empty());
+    view.reproject(tree(2, "fixed")).unwrap();
+    view.finish_reproject(true).unwrap();
+    assert!(take().is_empty());
+    view.after_commit().unwrap();
+    assert_eq!(take(), [("child", "changed")]);
+    view.reproject(tree(3, "other")).unwrap();
+    view.finish_reproject(false).unwrap();
+    view.after_commit().unwrap();
+    assert_eq!(take(), [("child", "detach")]);
+    view.unmount();
+    view.unmount();
+    assert_eq!(
+        take(),
+        [
+            ("child", "detach"),
+            ("child", "unmounted"),
+            ("root", "detach"),
+            ("root", "unmounted")
+        ]
+    );
 }
 fn slot(site: usize, ty: Type, expr: Expr) -> Slot {
     Slot {

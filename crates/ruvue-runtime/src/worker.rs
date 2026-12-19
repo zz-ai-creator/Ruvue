@@ -149,6 +149,7 @@ impl Trace {
 }
 
 enum Message {
+    Commit,
     Events(Request),
     Reproject(&'static crate::view::Plan, &'static [Kind], Receiver<bool>),
 }
@@ -156,7 +157,7 @@ struct Request {
     events: Vec<Event>,
     trace: Option<Box<Trace>>,
 }
-type Response = Result<(Output, Option<Box<Trace>>, u64)>;
+type Response = Result<(Output, Option<Box<Trace>>, u64, bool)>;
 
 struct Executing<'a>(&'a AtomicBool);
 impl Drop for Executing<'_> {
@@ -199,6 +200,12 @@ impl Inputs {
 /// One behavior per root, created and dropped on its worker. Only projected
 /// values cross the boundary. Private state need not implement Send or Clone.
 pub trait Behavior {
+    fn pending_commit(&self) -> bool {
+        false
+    }
+    fn after_commit(&mut self) -> Result<()> {
+        Ok(())
+    }
     /// Native projections publish a monotonic stamp. Zero retains VM batching.
     fn publication(&self) -> u64 {
         0
@@ -353,12 +360,14 @@ impl Mirror {
             t.stats.native = s.native_profile();
             t.ready(&output);
         }
-        Ok((output, trace, s.publication()))
+        Ok((output, trace, s.publication(), s.pending_commit()))
     }
 }
 
 /// UI-owned endpoint. Queue edits before the event that observed them.
 pub struct Worker {
+    pending_commit: bool,
+    commit_rounds: u8,
     publication: u64,
     input_origin: u64,
     tx: SyncSender<Message>,
@@ -424,7 +433,12 @@ impl Worker {
                     })?;
                     let mut root = Mounted(behavior);
                     mirror.accept(patch, true)?;
-                    if !send(Ok((mirror.output()?, None, root.0.publication()))) {
+                    if !send(Ok((
+                        mirror.output()?,
+                        None,
+                        root.0.publication(),
+                        root.0.pending_commit(),
+                    ))) {
                         return Ok(());
                     }
                     while let Ok(batch) = requests.recv() {
@@ -432,6 +446,19 @@ impl Worker {
                             break;
                         }
                         let batch = match batch {
+                            Message::Commit => {
+                                root.0.after_commit()?;
+                                mirror.flush(&mut root.0, None, true)?;
+                                if !send(Ok((
+                                    mirror.output()?,
+                                    None,
+                                    root.0.publication(),
+                                    root.0.pending_commit(),
+                                ))) {
+                                    break;
+                                }
+                                continue;
+                            }
                             Message::Events(batch) => batch,
                             Message::Reproject(plan, types, decision) => {
                                 let result = (|| {
@@ -451,7 +478,12 @@ impl Worker {
                                 })();
                                 match result {
                                     Ok((output, next)) => {
-                                        if !send(Ok((output, None, root.0.publication()))) {
+                                        if !send(Ok((
+                                            output,
+                                            None,
+                                            root.0.publication(),
+                                            root.0.pending_commit(),
+                                        ))) {
                                             break;
                                         }
                                         let commit = decision.recv().unwrap_or(false);
@@ -488,6 +520,8 @@ impl Worker {
             .map_err(|e| Error::Script(e.to_string()))?;
         Ok(Self {
             publication: 1,
+            pending_commit: false,
+            commit_rounds: 0,
             input_origin: 1,
             tx,
             rx,
@@ -601,14 +635,14 @@ impl Worker {
         types: &'static [Kind],
         validate: impl FnOnce(&Output) -> Result<()>,
     ) -> Result<Output> {
-        if self.busy || !self.events.is_empty() || !self.inputs.is_empty() {
+        if self.busy || self.pending_commit || !self.events.is_empty() || !self.inputs.is_empty() {
             return Err(Error::Busy);
         }
         let (ack, decision) = mpsc::sync_channel(1);
         self.tx
             .try_send(Message::Reproject(plan, types, decision))
             .map_err(|_| Error::Closed)?;
-        let (values, _, publication) =
+        let (values, _, publication, pending_commit) =
             self.rx.recv_timeout(Duration::from_secs(2)).map_err(|_| {
                 self.cancel();
                 Error::Closed
@@ -617,11 +651,39 @@ impl Worker {
         ack.send(checked.is_ok()).map_err(|_| Error::Closed)?;
         checked?;
         self.publication = publication;
+        self.pending_commit = pending_commit;
         self.types = types;
         self.revisions = vec![0; types.len()];
         Ok(values)
     }
+    pub fn pending_commit(&self) -> bool {
+        self.pending_commit
+    }
+    /// Acknowledge a successfully synchronized view. Hooks run on the owning worker.
+    pub fn commit_view(&mut self) -> Result<bool> {
+        if !self.pending_commit {
+            return Ok(false);
+        }
+        if self.busy {
+            return Err(Error::Busy);
+        }
+        if self.commit_rounds >= 64 {
+            return Err(Error::Script(
+                "Lifecycle updates did not settle after 64 commits".into(),
+            ));
+        }
+        self.tx
+            .try_send(Message::Commit)
+            .map_err(|_| Error::Closed)?;
+        self.pending_commit = false;
+        self.commit_rounds += 1;
+        self.busy = true;
+        Ok(true)
+    }
     pub fn submit(&mut self) -> Result<()> {
+        if self.pending_commit {
+            return Err(Error::Busy);
+        }
         if self.stop.load(Ordering::Acquire) {
             return Err(Error::Closed);
         }
@@ -689,7 +751,11 @@ impl Worker {
     }
     fn finish(&mut self, r: Response) -> Reply {
         self.busy = false;
-        let (mut values, trace, publication) = r?;
+        let (mut values, trace, publication, pending_commit) = r?;
+        self.pending_commit = pending_commit;
+        if !pending_commit {
+            self.commit_rounds = 0;
+        }
         self.publication = publication;
         if let Some(mut t) = trace {
             t.stats.delivery = t.stamp.elapsed();

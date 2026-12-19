@@ -55,6 +55,19 @@ pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
 pub trait Component {
+    fn has_hooks(&self) -> bool {
+        false
+    }
+    fn mounted(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn props_changed(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn unmounted(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn detach_tasks(&mut self) {}
     fn attach_tasks(&mut self, _port: &TaskPort, _key: &(String, String)) {}
     fn deliver_task(&mut self, _id: usize, _clock: bool) -> bool {
         false
@@ -99,6 +112,7 @@ fn output(v: Scalar) -> Result<Value> {
 }
 type Key = (String, String);
 struct Instance {
+    committed_inputs: Option<Vec<Scalar>>,
     born: u64,
     profile: Profiler,
     component: Box<dyn Component>,
@@ -181,6 +195,7 @@ struct Table {
 }
 type Rows = BTreeMap<usize, Table>;
 struct PreviousView {
+    hooks: BTreeSet<Key>,
     detached: BTreeMap<Key, Instance>,
     plan: &'static Plan,
     rows: Rows,
@@ -206,6 +221,7 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
     affected
 }
 pub struct NativeView {
+    hooks: BTreeSet<Key>,
     tasks: TaskPort,
     deltas: bool,
     pending: BTreeMap<usize, Option<Table>>,
@@ -254,6 +270,7 @@ impl NativeView {
         tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
+            hooks: Default::default(),
             tasks,
             deltas,
             pending: Default::default(),
@@ -307,6 +324,9 @@ impl NativeView {
                 }
             }
             instance.component.update(&effective)?;
+            if instance.component.has_hooks() && instance.props != props {
+                self.hooks.insert(key.clone());
+            }
             instance.props = props.to_vec();
             instance.restore_props = false;
             self.dirty.mark(site, key, None);
@@ -320,9 +340,13 @@ impl NativeView {
             self.dirty.mark(site, key.clone(), None);
             let mut component = create(props)?;
             component.attach_tasks(&self.tasks, &key);
+            if component.has_hooks() {
+                self.hooks.insert(key.clone());
+            }
             self.instances.insert(
                 key,
                 Instance {
+                    committed_inputs: None,
                     born: self.serial,
                     profile: self.profile.clone(),
                     component,
@@ -755,6 +779,41 @@ impl NativeView {
     }
 }
 impl Behavior for NativeView {
+    fn pending_commit(&self) -> bool {
+        !self.hooks.is_empty()
+    }
+    fn after_commit(&mut self) -> Result<()> {
+        for key in std::mem::take(&mut self.hooks).into_iter().rev() {
+            let Some(instance) = self.instances.get_mut(&key) else {
+                continue;
+            };
+            if instance.committed_inputs.as_ref() == Some(&instance.props) {
+                continue;
+            }
+            if instance.committed_inputs.is_some() {
+                instance.component.props_changed()?;
+            } else {
+                instance.component.mounted()?;
+            }
+            instance.committed_inputs = Some(instance.props.clone());
+            instance.cache.clear();
+            let site = self
+                .plan
+                .sites
+                .iter()
+                .position(|site| site.identity == key.0)
+                .ok_or(Error::Closed)?;
+            self.dirty.mark(site, key, None);
+        }
+        Ok(())
+    }
+    fn unmount(&mut self) {
+        if let Some(previous) = self.previous.take() {
+            self.instances.extend(previous.detached);
+        }
+        self.active.clear();
+        let _ = self.retire();
+    }
     fn publication(&self) -> u64 {
         self.serial
     }
@@ -789,6 +848,7 @@ impl Behavior for NativeView {
             }
         }
         self.previous = Some(PreviousView {
+            hooks: std::mem::take(&mut self.hooks),
             detached,
             plan: std::mem::replace(&mut self.plan, plan),
             rows: std::mem::take(&mut self.rows),
@@ -812,8 +872,11 @@ impl Behavior for NativeView {
             self.reset_projection();
             // Restore public inputs in place. Private state was never cloned.
             self.settle()?;
+            self.hooks = previous.hooks;
         } else {
-            self.instances.retain(|key, _| self.active.contains(key));
+            self.hooks.extend(previous.hooks);
+            Self::dispose(previous.detached.into_values().rev())?;
+            self.retire()?;
         }
         Ok(())
     }
@@ -874,6 +937,24 @@ impl Behavior for NativeView {
     }
 }
 impl NativeView {
+    fn dispose(instances: impl Iterator<Item = Instance>) -> Result<()> {
+        for mut instance in instances {
+            instance.component.detach_tasks();
+            if instance.committed_inputs.is_some() {
+                instance.component.unmounted()?;
+            }
+        }
+        Ok(())
+    }
+    fn retire(&mut self) -> Result<()> {
+        // Child identities extend their parent's path. Reverse order disposes children first.
+        let retired = self
+            .instances
+            .extract_if(.., |key, _| !self.active.contains(key))
+            .map(|(_, instance)| instance)
+            .collect::<Vec<_>>();
+        Self::dispose(retired.into_iter().rev())
+    }
     fn reset_projection(&mut self) {
         self.pending.clear();
         self.deps = dependencies(self.plan);
@@ -894,7 +975,7 @@ impl NativeView {
         }
         let values = self.evaluate(&self.plan.slots, &root, &[])?;
         if self.previous.is_none() {
-            self.instances.retain(|key, _| self.active.contains(key));
+            self.retire()?;
         }
         let mut patch = Patch::default();
         for (i, v) in values.iter().enumerate() {

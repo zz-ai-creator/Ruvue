@@ -437,6 +437,28 @@ fn nested_templates_validate_lexical_scopes_and_keys() {
 }
 
 #[test]
+fn lifecycle_hooks_are_reserved_and_checked() {
+    let dir = Fixture::new();
+    for code in [
+        "fn mounted(x:i32){}",
+        "fn props_changed()->i32{1}",
+        "fn unmounted(t:&mut Tasks<State>){}",
+        "fn mounted(){} fn mounted(){}",
+    ] {
+        let doc = format!(
+            r#"<template><window><text>Test</text></window></template><script lang="rust">type State=i32; {code}</script>"#
+        );
+        let rejected = dir.emit(&doc, false);
+        assert!(
+            rejected["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("lifecycle hook")
+        );
+    }
+}
+
+#[test]
 fn native_float_bindings_preserve_width_and_require_finite_literals() {
     let dir = Fixture::new();
     let app = include_str!("fixtures/rust/float-ports/App.rv");
@@ -693,6 +715,7 @@ fn native_task_scenarios() {
         ("apps/cli/tests/fixtures/rust/optional", 14),
         ("apps/cli/tests/fixtures/rust/public-names", 6),
         ("apps/cli/tests/fixtures/rust/float-ports", 4),
+        ("apps/cli/tests/fixtures/rust/lifecycle", 24),
     ] {
         let dir = root().join(folder);
         for (theme, scale) in [("light", "1"), ("light", "2"), ("dark", "1"), ("dark", "2")] {

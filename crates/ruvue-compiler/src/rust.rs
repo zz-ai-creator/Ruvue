@@ -68,6 +68,7 @@ pub struct Module {
     pub reads: BTreeMap<String, (Type, String)>,
     pub getters: BTreeSet<String>,
     pub actions: BTreeMap<String, Action>,
+    pub hooks: BTreeMap<String, Action>,
     pub writes: BTreeSet<String>,
     pub lists: BTreeMap<String, Vec<Column>>,
     pub props: BTreeMap<String, Type>,
@@ -320,6 +321,32 @@ impl Module {
         Ok(())
     }
     fn function(&mut self, s: &Signature, method: bool) -> Result<()> {
+        let name = s.ident.to_string();
+        if !matches!(name.as_str(), "mounted" | "props_changed" | "unmounted") {
+            return self.register_function(s, method);
+        }
+        self.register_function(s, method)?;
+        let hook = self
+            .actions
+            .remove(&name)
+            .filter(|a| a.args.is_empty() && a.emits.is_none() && !(a.tasks && name == "unmounted"))
+            .ok_or_else(|| {
+                Error::new(
+                    self.offset,
+                    format!(
+                        "Invalid lifecycle hook {name}: use state and read-only inputs, return ()"
+                    ),
+                )
+            })?;
+        if self.hooks.insert(name.clone(), hook).is_some() {
+            return Err(Error::new(
+                self.offset,
+                format!("Duplicate lifecycle hook {name}"),
+            ));
+        }
+        Ok(())
+    }
+    fn register_function(&mut self, s: &Signature, method: bool) -> Result<()> {
         let name = s.ident.to_string();
         if !method && name == "init" {
             self.init = true;

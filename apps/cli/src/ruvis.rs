@@ -39,6 +39,7 @@ pub(super) fn capabilities() -> Value {
     };
     let rust_view = json!({
         "lang": "rust",
+        "lifecycle":{"hooks":["mounted","props_changed","unmounted"],"mountOrder":"childrenFirst","commitLimit":64},
         "state": ["alias", "struct", "enum"],
         "scalars": ["i32", "bool", "String", "f32", "f64"],
         "componentContracts":{"version":1,"optionalInputs":"Option<T>","finiteFloats":true,"names":"lowerCamelCase","templateAliases":["kebab-case","lowerCamelCase"]},

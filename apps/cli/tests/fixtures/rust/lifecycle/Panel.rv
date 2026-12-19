@@ -1,0 +1,24 @@
+<template>
+  <div>
+    <text>Panel {{ status }}</text>
+    <button @click="increment">Increment</button>
+    <text>Local {{ local }}</text>
+    <text>Ticks {{ ticks }}</text>
+  </div>
+</template>
+<script lang="rust">
+struct Props { count: i32, name: String }
+#[derive(Default)]
+struct State { status: String, updates: i32, local: i32, ticks: i32 }
+fn mounted(s: &mut State, p: &Props, tasks: &mut Tasks<State>) {
+    s.status = format!("mount {} {}", p.name, p.count);
+    tasks.after("tick", 250, |s| s.ticks += 1).unwrap();
+}
+fn props_changed(s: &mut State, p: &Props) {
+    s.updates += 1;
+    s.status = format!("{} {} {}", s.updates, p.name, p.count);
+}
+fn unmounted(s: &mut State) { assert!(!s.status.is_empty()); }
+fn increment(s: &mut State) { s.local += 1; }
+</script>
+<style scoped>button { height: 32px; }</style>

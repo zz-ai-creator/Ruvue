@@ -36,6 +36,18 @@ ruvue run examples/rust-tasks/App.rv --watch
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
 - 原生组件图目前限同目录 Rust 组件和静态组件。尚无完整 Vue 运行时、跨包 Rust 组件或同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 默认创建 Rust 工程，可用 `--lang ts` 或 `--lang js` 选择脚本。
 
+## Rust 生命周期
+
+按需声明钩子，见[父组件](../apps/cli/tests/fixtures/rust/lifecycle/App.rv)与[子组件](../apps/cli/tests/fixtures/rust/lifecycle/Panel.rv)。这些名称保留给框架，模板不能将其当作普通事件调用。
+
+```rust
+fn mounted(s: &mut State, p: &Props) { s.title = p.name.clone(); }
+fn props_changed(s: &mut State, p: &Props) { s.title = p.name.clone(); }
+fn unmounted(s: &mut State) { s.title.clear(); }
+```
+
+也可以写成使用 `&mut self` 的 `State` 方法。钩子返回 `()`，可接收 `&Props` 与 `&Models`，前两个钩子还可接收 `&mut Tasks<State>`。界面同步成功后，工作线程按子先父后的顺序执行 `mounted`。每批已提交的父级输入变化触发一次 `props_changed`。回调中的写入在下一轮更新，连续回调上限为 64 轮。`v-show` 保留实例和定时器。移除组件时先取消任务再执行 `unmounted`。拒绝的热更新不会挂载候选实例。自定义 Worker 宿主需在界面同步成功后调用 `commit_view()`，返回 true 时继续接收下一轮更新。
+
 ## 受控模型与编辑历史
 
 `rustAbi` 版本 1 按公开名记录 Rust 输入和事件参数的类型。`f32` 和 `f64` 分开校验，只允许有限值，算术运算要求两侧同型。模板中非整数小数字面量为 `f64`，整数为 `i32`。要传 `f32` 时可使用对应 Rust 字段或显式类型的取值函数。见[浮点端口测试](../apps/cli/tests/fixtures/rust/float-ports/App.rv)。

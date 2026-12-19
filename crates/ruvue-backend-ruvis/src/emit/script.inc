@@ -84,7 +84,7 @@ impl Bridge {
     fn publish(&mut self, patch: Vec<(usize, u64, Value)>) -> ScriptResult<bool> {
         // @task_clocks
         // @native_ack
-        if self.mounted && patch.is_empty() {
+        if self.mounted && patch.is_empty() && !self.session.worker.pending_commit() {
             return Ok(false);
         }
         let mut changed: BTreeSet<_> = patch.iter().map(|p| p.0).collect();
@@ -483,7 +483,7 @@ impl Bridge {
             self.session.worker.cancel();
             return Err(ScriptError::Script("Script frame timed out".into()));
         }
-        if !self.session.worker.busy() && self.session.worker.queued() > 0 {
+        if !self.session.worker.pending_commit() && !self.session.worker.busy() && self.session.worker.queued() > 0 {
             self.deadline = std::time::Instant::now() + Duration::from_secs(2);
             self.session.worker.submit()?;
         }
@@ -507,6 +507,7 @@ impl Bridge {
             }
             let patch = self.session.worker.checkpoint(Duration::from_secs(5))?;
             changed |= self.publish(patch)?;
+            if self.session.worker.pending_commit(){return Ok(true);}
         }
     }
 }

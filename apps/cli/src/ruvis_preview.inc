@@ -183,6 +183,10 @@ impl Preview {
     fn flush(&mut self) -> Check<()> {
         for _ in 0..64 {
             self.flush_state()?;
+            #[cfg(feature="script")]
+            if self.bridge.session.worker.commit_view().map_err(|e|e.to_string())? {
+                continue;
+            }
             if self.live.images.pending() {
                 let events=self.live.images.pump(&mut self.scene,true)?;
                 if !events.is_empty() {

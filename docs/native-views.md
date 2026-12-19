@@ -36,6 +36,18 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 - Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
 - Native component graphs currently accept local Rust and static siblings. The full Vue runtime, cross-package Rust components and TS/JS children of native components remain unsupported. Existing TS/JS apps continue to use QuickJS or V8. `ruvue new` defaults to Rust. Choose `--lang ts` or `--lang js` for a script worker.
 
+## Rust lifecycle
+
+Declare only the callbacks you need. See the [parent](../apps/cli/tests/fixtures/rust/lifecycle/App.rv) and [child](../apps/cli/tests/fixtures/rust/lifecycle/Panel.rv) fixtures. These names are reserved and cannot be invoked as template actions.
+
+```rust
+fn mounted(s: &mut State, p: &Props) { s.title = p.name.clone(); }
+fn props_changed(s: &mut State, p: &Props) { s.title = p.name.clone(); }
+fn unmounted(s: &mut State) { s.title.clear(); }
+```
+
+Methods on `State` can use `&mut self`. Callbacks return `()` and may read `&Props` and `&Models`. The first two may also take `&mut Tasks<State>`. After the UI synchronizes the view, the worker calls `mounted` child first. Changed parent inputs trigger one `props_changed` per committed batch. Writes project again, with a limit of 64 consecutive callback rounds. `v-show` preserves instances and clocks. Removing an instance cancels its tasks before `unmounted`. Rejected reloads do not mount provisional instances. Custom Worker hosts must call `commit_view()` after successful UI synchronization and consume the next projection when it returns true.
+
 ## Controlled models and editor history
 
 `rustAbi` version 1 records Rust input and event argument types by public name. `f32` and `f64` are distinct and must be finite. Arithmetic uses equal operand types. Nonintegral literals in templates use `f64`, and integers use `i32`. To bind an `f32`, use a field or typed Rust getter. See the [floating-point fixture](../apps/cli/tests/fixtures/rust/float-ports/App.rv).

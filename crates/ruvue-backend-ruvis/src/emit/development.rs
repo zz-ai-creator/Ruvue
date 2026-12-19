@@ -411,7 +411,7 @@ fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
         fields.push(format!("&[{types}]"));
         factories.push(format!("{name}::binding::create"));
         let glue = component_binding(m);
-        let imports = if m.actions.values().any(|a| a.tasks) {
+        let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
             "#[allow(unused_imports)] use super::ruvue_runtime::tasks::{Tasks,TaskError,Cancellation};"
         } else {
             ""
@@ -584,14 +584,28 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .unwrap();
         }
     }
-    let tasks = m.actions.values().any(|a| a.tasks);
+    let tasks = m.actions.values().chain(m.hooks.values()).any(|a| a.tasks);
+    let mut lifecycle = String::new();
+    if !m.hooks.is_empty() {
+        lifecycle.push_str("fn has_hooks(&self)->bool{true}\n");
+        for (name, hook) in &m.hooks {
+            writeln!(
+                lifecycle,
+                "fn {name}(&mut self)->Result<()>{{{};Ok(())}}",
+                hook.code
+            )
+            .unwrap();
+        }
+    }
     include_str!("rust_behavior.inc")
+        .replace("// @lifecycle",&lifecycle)
         .replace("/* @task_field */", if tasks {",Option<super::super::ruvue_runtime::tasks::Tasks<super::State>>"} else {""})
         .replace("/* @task_init */", if tasks {",None"} else {""})
         .replace("// @task_impl", if tasks {r#"
     fn attach_tasks(&mut self, port:&super::super::ruvue_runtime::tasks::TaskPort, owner:&(String,String)) {
         self.2=Some(super::super::ruvue_runtime::tasks::Tasks::attach(port,owner));
     }
+    fn detach_tasks(&mut self){self.2.take();}
     fn deliver_task(&mut self,id:usize,clock:bool)->bool {
         self.2.as_mut().is_some_and(|tasks| tasks.deliver(&mut self.0,id,clock))
     }"#} else {""})

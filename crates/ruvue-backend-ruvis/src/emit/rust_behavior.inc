@@ -9,6 +9,7 @@ impl Parameters {
 }
 struct Instance(/* @state */,Parameters /* @task_field */);
 impl Component for Instance {
+    // @lifecycle
     // @task_impl
     fn direct_fields(&self)->bool {true}
     fn is_getter(&self,index:usize)->bool { [/* @getters */].contains(&index) }
