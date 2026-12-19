@@ -4,6 +4,24 @@
 
 新组件统一使用 `.rv`。同一份模板解析器也接受 `.vue`，旧项目仍可以显式引用 `.ruvue`。同一目录自动查找入口或 Rust 同目录组件时，依次尝试 `.rv`、`.vue`、`.ruvue`。显式入口和导入以实际路径为准。迁移时同步修改路径、清单和导出表。保留 `[package.metadata.ruvue]`、`ruvue.json`、`ruvue` 命令及生成的 `.rvui` 视图文档名称。
 
+## 发布构建
+
+`ruvue build --release` 将 Rust 视图的模板、样式和类型化绑定计划编译到应用中，运行时无需 RVUI。混合组件仍需所选脚本引擎。CLI 返回 `execution = static-rust`。发布时加 `--dynamic-view` 可继续使用外置 RVUI，分发时保留同名配套文件。开发构建和 `run --watch` 继续使用动态文档。
+
+Rust 视图显式指定 `--dynamic-view` 构建或执行普通 `prepare` 时写入 [RVUI 二进制 v2](rvui-native-v2.md)。旧 JSON 或 v1 文件需与宿主一起重新构建。调试时查看 `ruvue emit --release --dynamic-view --json` 的 `view` 字段。热更新继续使用 JSON。
+
+使用 `ruvue::prepared!()` 时，先运行 `ruvue prepare`。启用调试断言的构建读取开发文档，标准 `cargo build --release` 仅编译静态源码。新项目可通过 `--features dynamic-view` 读取项目 target 目录中的文档。仅发布时可运行 `ruvue prepare --release`，只生成独立的 `target/ruvue/app.rs`。返回开发模式前重新运行普通 `prepare`。使用 `compile_rust()` 构建脚本时，Release 默认静态，`RUVUE_DYNAMIC_VIEW=1` 可切换到内嵌文档。
+
+Windows CLI 图形发布和新建 Cargo 项目默认使用 GUI 子系统。通过 CLI `--console` 或 Cargo `--features console` 开启控制台。已有 Cargo 工程自行管理入口，可在 `ruvue::prepared!()` 前加入下列属性，并在 Cargo.toml 的 features 中声明 `console = []` 和 `dynamic-view = []`。
+
+```rust
+#![cfg_attr(all(windows, not(debug_assertions), not(feature = "console")), windows_subsystem = "windows")]
+```
+
+默认发布保留 Cargo 的速度优先和栈展开设置。体积优先可用 `ruvue build --size` 或 `cargo build --release --config /path/to/Ruvue/apps/cli/size-profile.toml`。[体积配置](../apps/cli/size-profile.toml) 启用 s、fat LTO、单代码生成单元和 panic abort。panic 将终止整个进程，无法捕获并转为任务错误，也不会展开栈或执行栈展开期间的析构清理。普通 Result 错误不受影响。
+
+将 `RUVUE_STARTUP_TRACE` 设为可写文件路径即可记录一次桌面启动。记录以生成入口为起点的纳秒时间戳、首次回调和已挂载应用状态的首次提交。布局计算为耗时。动态视图另记录文档读取、解析和解码。外部计时和独立的字体探针见 [M1 实测](native-release-m1.md)。
+
 ## 运行示例
 
 安装匹配版本的 CLI，按 [CLI 说明](cli.zh-CN.md) 配好 Ruvis 源码路径。在仓库根目录执行以下命令。

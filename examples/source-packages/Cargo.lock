@@ -2690,6 +2690,7 @@ dependencies = [
  "cssparser",
  "cssparser-color",
  "ruvue-compiler",
+ "ruvue-view",
  "serde",
  "serde_json",
  "svgtypes",
@@ -2752,6 +2753,7 @@ dependencies = [
 name = "ruvue-view"
 version = "0.2.0"
 dependencies = [
+ "crc32fast",
  "serde",
 ]
 

@@ -2423,8 +2423,12 @@ pub(super) fn standalone(ui: &StaticUi) -> String {
     code
 }
 fn generate(ui: &StaticUi, links: &[Link]) -> String {
-    let root = &ui.nodes[0];
     let mut out = runtime(ui, links, false);
+    append_templates(&mut out, ui, links);
+    out
+}
+fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
+    let root = &ui.nodes[0];
     writeln!(
         out,
         "const TAB_BOUNDARY:ui::TabBoundary=ui::TabBoundary::{};",
@@ -2501,7 +2505,7 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
             link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
-        inline::emit_runs(&mut out, node, link);
+        inline::emit_runs(out, node, link);
         writeln!(out, "vector:{:?},", link.vector).unwrap();
         writeln!(
             out,
@@ -2694,7 +2698,6 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         writeln!(out, "fn effect_{id}()->Effects{{{body}}}").unwrap();
     }
     out.push_str("DATA}\n");
-    out
 }
 
 fn script_module(
@@ -2936,15 +2939,11 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
         .iter()
         .flat_map(|node| node.live_styles.iter())
         .any(|style| style.inset_outline.is_some() || style.outer_outline.is_some());
-    let data = include_str!("../style/motion/data.rs").replace(
-        ", serde::Serialize)]",
-        if shared {
-            r#", serde::Deserialize)]
-#[serde(crate = "serde")]"#
-        } else {
-            ")]"
-        },
-    );
+    let data = if shared {
+        "use ruvue_runtime::view::binary::motion::*;".to_owned()
+    } else {
+        ruvue_view::binary::MOTION_SOURCE.replace(", serde::Serialize, serde::Deserialize)]", ")]")
+    };
     let mut out = include_str!("runtime.inc").replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {

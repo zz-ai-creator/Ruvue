@@ -1,11 +1,6 @@
-type Wire = serde_json::Value;
-type Data<'a> = &'a Wire;
-fn read_wire<'a,T: serde::Deserialize<'a>>(v: Data<'a>) -> T {
-    T::deserialize(v).expect("Invalid development field")
-}
-fn items(v: Data<'_>) -> impl Iterator<Item = Data<'_>> + Clone {
-    v.as_array().expect("Expected array").iter()
-}
+use ruvue_runtime::view::binary as rvui;
+type ViewPaint=rvui::Paint;
+type Wire=rvui::View;
 fn table<T>(it: impl Iterator<Item = T>) -> ViewTable<T> {
     it.collect()
 }
@@ -23,25 +18,37 @@ fn symbol(s: &str) -> &'static str {
     pool.0.insert(value);
     value
 }
-trait Binding { fn decode(v: Data)->Self; }
-fn binding<T:Binding>(v:Data)->T{T::decode(v)}
-impl Binding for &'static str{fn decode(v:Data)->Self{symbol(v.as_str().unwrap())}}
-impl<T:Binding> Binding for Option<T>{fn decode(v:Data)->Self{(!v.is_null()).then(||binding(v))}}
-impl<T:Binding,const N:usize> Binding for [T;N]{fn decode(v:Data)->Self{std::array::from_fn(|i|binding(&v[i]))}}
+trait Bind {
+    type Output;
+    fn bind(&self)->Self::Output;
+}
+impl Bind for String {
+    type Output=&'static str;
+    fn bind(&self)->Self::Output{symbol(self)}
+}
+impl<T:Bind> Bind for Option<T>{
+    type Output=Option<T::Output>;
+    fn bind(&self)->Self::Output{self.as_ref().map(Bind::bind)}
+}
+impl<T:Bind,const N:usize> Bind for [T;N]{
+    type Output=[T::Output;N];
+    fn bind(&self)->Self::Output{std::array::from_fn(|i|self[i].bind())}
+}
 macro_rules! tuple_binding {
     ($($name:ident:$i:tt),*) => {
-        impl<$($name:Binding),*> Binding for ($($name),*) {
-            fn decode(v:Data)->Self{($(binding(&v[$i])),*)}
+        impl<$($name:Bind),*> Bind for ($($name),*) {
+            type Output=($($name::Output),*);
+            fn bind(&self)->Self::Output {($(self.$i.bind()),*)}
         }
     }
 }
 tuple_binding!(A:0,B:1);
 tuple_binding!(A:0,B:1,C:2);
 tuple_binding!(A:0,B:1,C:2,D:3);
-impl Binding for bool {fn decode(v:Data)->Self{read_wire(v)}}
-impl Binding for u8 {fn decode(v:Data)->Self{read_wire(v)}}
-impl Binding for u32 {fn decode(v:Data)->Self{read_wire(v)}}
-impl Binding for usize {fn decode(v:Data)->Self{read_wire(v)}}
+macro_rules! scalar_binding{
+    ($($t:ty),*)=>{$(impl Bind for $t{type Output=$t;fn bind(&self)->$t{*self}})*};
+}
+scalar_binding!(bool,u8,u32,usize);
 struct Document {
     size: (u32, u32),
     title: &'static str,
@@ -51,8 +58,8 @@ struct Document {
     motion_media: bool,
     breakpoints: ViewTable<u32>,
     switches: usize,
-    nodes: Wire,
-    styles: Wire,
+    nodes: Vec<rvui::Node>,
+    styles: Vec<ViewPaint>,
     #[cfg(feature = "script")]
     // @behavior_field
     #[cfg(feature = "script")]
@@ -75,85 +82,71 @@ fn handler(name: &str) -> &'static str {
 }
 fn install() -> Result<(), String> {
     use std::io::Read;
-    let value: Wire = serde_json::from_reader(/* @document_reader */)
-        .map_err(|e| format!("Development IR: {e}"))?;
+    let mut bytes=Vec::new();
+    (/* @document_reader */).read_to_end(&mut bytes).map_err(|e|e.to_string())?;
+    // @startup_read
+    if bytes.len()>rvui::LIMIT{return Err("View exceeds 128 MiB".into());}
+    let value: Wire = /* @read_view */;
+    drop(bytes);
+    // @startup_parse
     let doc=decode_document(value)?;
+    // @startup_decode
     store_document(doc)
         .map_err(|_| "Document already loaded".to_string())
 }
-fn decode_document(value:Wire)->Result<Document,String>{
-    let data: Data = &value;
-    if data["version"] != HOST.0
-        || data["contract"] != ui::CONTRACT_VERSION
-        || data["engine"] != HOST.1
-        || data["renderer"] != HOST.2
-        || data["mode"] != HOST.3
-    {
+fn decode_document(data:Wire)->Result<Document,String>{
+    if data.version!=HOST.0 || data.contract!=ui::CONTRACT_VERSION || data.engine!=HOST.1
+        || data.renderer!=HOST.2 || data.mode!=HOST.3 {
         return Err("Incompatible development IR version, engine, renderer or mode".into());
     }
     if /* @behavior_check */ {
         return Err("Incompatible development IR behavior contract. Restore the matching executable and view.".into());
     }
-    let nodes = &data["nodes"];
-    if !nodes.as_array().is_some_and(|a| !a.is_empty()) {
-        return Err("Missing document root".into());
-    }
+    data.validate_tables()?;
     #[cfg(feature = "script")]
-    let bridge = &data["bridge"];
+    let bridge=data.bridge.ok_or("Missing script bridge")?;
     #[cfg(feature = "script")]
     let mut handlers = HashMap::new();
-    for (i, n) in items(nodes).enumerate() {
-        if (i == 0 && !n["parent"].is_null())
-            || (i > 0 && !n["parent"].as_u64().is_some_and(|p| p < i as u64))
-        {
-            return Err("Invalid development node parent".into());
-        }
-        #[cfg(feature = "script")]
-        {
-            let b = &n["bindings"];
-            for event in [&b["click"], &b["close"], &b["focus"], &b["blur"], &b["pointer_enter"], &b["pointer_leave"], &b["load"], &b["error"]]
-                .into_iter()
-                .chain(items(&b["form_events"]))
-                .chain(items(&b["keys"]).map(|k| &k["handler"]))
-            {
-                if let Some(s) = event.as_str() {
-                    handlers.insert(symbol(s), symbol(&(/* @event_name */)));
-                }
-            }
+    #[cfg(feature = "script")]
+    for n in &data.nodes {
+        let b=&n.bindings;
+        for s in [&b.click,&b.close,&b.focus,&b.blur,&b.pointer_enter,&b.pointer_leave,&b.load,&b.error]
+            .into_iter().chain(&b.form_events).filter_map(Option::as_deref)
+            .chain(b.keys.iter().map(|k|k.handler.as_str())) {
+            let name=/* @event_name */;
+            handlers.insert(symbol(s),symbol(&name));
         }
     }
-    let doc = Document {
-        title: binding(&data["title"]),
-        tab_boundary: match data.get("tabBoundary").and_then(|v|v.as_str()) {
-            Some("Cycle") => ui::TabBoundary::Cycle,
-            Some("Stop") => ui::TabBoundary::Stop,
-            Some("Exit") | None => ui::TabBoundary::Exit,
-            _ => return Err("Unknown window tab boundary".into()),
+    let doc=Document{
+        title:symbol(&data.title),
+        tab_boundary:match data.tab_boundary.as_str(){
+            "Cycle"=>ui::TabBoundary::Cycle,
+            "Stop"=>ui::TabBoundary::Stop,
+            "Exit"=>ui::TabBoundary::Exit,
+            _=>return Err("Unknown window tab boundary".into()),
         },
-        size: read_wire(&data["size"]),
-        switches: read_wire(&data["switches"]),
-        styles: data["styles"].clone(),
-        tags: table(items(nodes).map(|n| binding(&n["tag"]))),
-        nodes:nodes.clone(),
-        strings: table(items(&data["strings"]).map(read_wire)),
-        motion_media: read_wire(&data["motionMedia"]),
-        breakpoints: table(items(&data["breakpoints"]).map(read_wire)),
+        size:data.size,
+        switches:data.switches,
+        styles:data.styles,
+        tags:table(data.nodes.iter().map(|n|symbol(&n.tag))),
+        nodes:data.nodes,
+        strings:data.strings.into(),
+        motion_media:data.motion_media,
+        breakpoints:data.breakpoints.into(),
         #[cfg(feature = "script")]
         // @behavior_init
         #[cfg(feature = "script")]
-        slots: table(items(&bridge["slots"]).map(binding)),
+        slots:table(bridge.slots.iter().map(Bind::bind)),
         #[cfg(feature = "script")]
-        arrays: table(items(&bridge["arrays"]).map(binding)),
+        arrays:table(bridge.arrays.iter().map(Bind::bind)),
         #[cfg(feature = "script")]
-        flags: table(items(&bridge["flags"]).map(read_wire)),
+        flags:bridge.flags.into(),
         #[cfg(feature = "script")]
-        kinds: table(items(&bridge["kinds"]).map(|k| match k.as_str().unwrap() {
-            "Float" => Kind::Float,
-            "Int" => Kind::Int,
-            "Bool" => Kind::Bool,
-            "String" => Kind::String,
-            _ => panic!("Invalid slot type"),
-        })),
+        kinds:bridge.kinds.iter().map(|k|match k.as_str(){
+            "Float"=>Ok(Kind::Float), "Int"=>Ok(Kind::Int),
+            "String"=>Ok(Kind::String),"Bool"=>Ok(Kind::Bool),
+            _=>Err("Invalid slot type")
+        }).collect::<Result<Vec<_>,_>>()?.into(),
         #[cfg(feature = "script")]
         handlers,
     };
@@ -170,17 +163,16 @@ fn main() {
 }
 
 fn templates() -> ViewTable<Template> {
-    table(items(&document().nodes).map(template))
+    table(document().nodes.iter().map(template))
 }
-fn template(node: Data) -> Template {
-    let b = &node["bindings"];
+fn template(node:&rvui::Node)->Template{
+    let b=&node.bindings;
     let doc=document();
-    let source = node["styleOwner"].as_u64()
-        .map_or(node, |id| &doc.nodes[id as usize]);
-    let ids: Vec<usize> = read_wire(&source["styles"]);
-    let data = table(ids.iter().map(|i| &doc.styles[*i]));
-    let variants = data.iter().copied();
-    let literal: Option<usize> = read_wire(&node["literal"]);
+    let source=node.style_owner.map_or(node,|i|&doc.nodes[i]);
+    let ids=source.styles.clone();
+    let data=table(ids.iter().map(|&i|&doc.styles[i]));
+    let variants=data.iter().copied();
+    let literal=node.literal;
     let mut pool = HashMap::new();
     let styles = table(ids.iter().copied().map(|id| {
         pool.entry(id).or_insert_with(|| {
@@ -190,33 +182,17 @@ fn template(node: Data) -> Template {
     }));
     let effects=styles.clone();
     let layouts=ids.clone();
-    let viewport: Vec<bool> = variants
-        .clone()
-        .map(|v| {
-            v["layout"]
-                .as_object()
-                .unwrap()
-                .values()
-                .any(Wire::is_array)
-        })
-        .collect();
-    let inherited: Vec<usize> = read_wire(&source["inherited"]);
-    let lookup: Vec<((usize, usize, usize), usize)> = read_wire(&source["lookup"]);
-    let role: Option<&'static str> = binding(&b["role"]);
-    let state = if role == Some("combobox") && !b["expanded"].is_null() {
-        &b["expanded"]
-    } else if !b["selected"].is_null() {
-        &b["selected"]
-    } else {
-        &b["checked"]
-    };
-    let image = if b["image"].is_null() {
-        None
-    } else {
-        let mut files = BTreeMap::new();
-        for (name, file) in b["image"]["paths"].as_object().unwrap() {
-            let key: &'static str = binding(&file[0]);
-            let path: String = read_wire(&file[1]);
+    let viewport:Vec<bool>=variants.clone().map(|v|v.layout.values().any(|v|matches!(v,rvui::LayoutValue::Formula(..)))).collect();
+    let inherited=source.inherited.clone();
+    let lookup=source.lookup.clone();
+    let role=b.role.bind();
+    let state=if role==Some("combobox") && b.expanded.is_some(){&b.expanded}
+        else if b.selected.is_some(){&b.selected}else{&b.checked};
+    let image=if let Some(image)=&b.image {
+        let mut files=BTreeMap::new();
+        for (name,(key,path)) in &image.paths {
+            let key=symbol(key);
+            let path=path.clone();
             let load: std::sync::Arc<dyn Fn() -> ImageBytes + Send + Sync> =
                 std::sync::Arc::new(move || {
                     std::fs::read(&path)
@@ -226,42 +202,42 @@ fn template(node: Data) -> Template {
             files.insert(name.clone(), (key, load));
         }
         Some(std::rc::Rc::new(ImageSpec {
-            src: binding(&b["image"]["literal"]),
-            load: binding(&b["load"]),
-            error: binding(&b["error"]),
+            src: image.literal.bind(),
+            load: b.load.bind(),
+            error: b.error.bind(),
             lookup: Box::new(move |name| files.get(name).cloned()),
             styles: table(variants.clone().map(image_style)),
         }))
-    };
+    }else{None};
     let layout_doc=document();
     let editor_doc=document();
     Template {
-        source_tag: binding(&node["source_tag"]),
+        source_tag: node.source_tag.bind(),
         image,
         role,
-        choice_model: binding(&b["choice_model"]),
-        radio_group: binding(&b["radio_group"]),
-        native_choice: matches!(node["tag"].as_str(),Some("input" | "progress" | "select")) && b["editor"].is_null(),
-        state: binding(state),
-        event: binding(&b["click"]),
-        layout_event: binding(&b["layout_event"]),
-        parent: binding(&node["parent"]),
-        switch: binding(&node["switch"]),
+        choice_model: b.choice_model.bind(),
+        radio_group: b.radio_group.bind(),
+        native_choice: matches!(node.tag.as_str(),"input" | "progress" | "select") && b.editor.is_none(),
+        state: state.bind(),
+        event: b.click.bind(),
+        layout_event: b.layout_event.bind(),
+        parent: node.parent.bind(),
+        switch: node.switch.bind(),
         literal_text: literal,
-        runs: table(items(&b["runs"]).map(binding)),
-        href: binding(&b["href"]),
-        run_styles: table(variants.clone().map(|v| table(items(&v["runs"]).map(read_wire)))),
-        class_fields: table(items(&node["classes"]).map(binding)),
-        inline: table(items(&b["inline"]).map(binding)),
-        keys: table(items(&b["keys"]).map(|k| KeyBinding {
-            key: binding(&k["key"]),
-            pressed: binding(&k["pressed"]),
-            prevent: binding(&k["prevent"]),
-            handler: binding(&k["handler"]),
-            generation: binding(&k["generation"]),
+        runs: table(b.runs.iter().map(Bind::bind)),
+        href: b.href.bind(),
+        run_styles: table(variants.clone().map(|v| table(v.runs.iter().copied()))),
+        class_fields: table(node.classes.iter().map(Bind::bind)),
+        inline: table(b.inline.iter().map(Bind::bind)),
+        keys: table(b.keys.iter().map(|k| KeyBinding {
+            key: k.key.bind(),
+            pressed: k.pressed.bind(),
+            prevent: k.prevent.bind(),
+            handler: k.handler.bind(),
+            generation: k.generation.bind(),
         })),
-        language: binding(&data[0]["language"]),
-        mask: binding(&node["mask"]),
+        language: data[0].language.bind(),
+        mask: node.mask.bind(),
         motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
             *g >= ((document().breakpoints.len() * 2 + 1) << document().switches) * 2
         }),
@@ -270,46 +246,25 @@ fn template(node: Data) -> Template {
             let key = (group, inherited[parent], flags);
             lookup[lookup.binary_search_by_key(&key, |r| r.0).unwrap()].1
         }),
-        transition: table(variants.clone().map(|v| read_wire(&v["transition"]))),
-        editor_inks: table(variants.clone().map(text_ink)),
-        placeholder_inks: table(
-            variants
-                .clone()
-                .map(|v| ink(&v["placeholder"]).unwrap_or(ui::Ink::Rgb(0x757575))),
-        ),
-        outlines: table(variants.clone().map(|v| v["hide_outline"] != true)),
-        inset_outlines: table(variants.clone().map(|v| {
-            v["inset_outline"]
-                .as_array()
-                .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
+        transition:table(variants.clone().map(|v|v.transition)),
+        editor_inks:table(variants.clone().map(text_ink)),
+        placeholder_inks:table(variants.clone().map(|v|ink(v.placeholder.as_deref()).unwrap_or(ui::Ink::Rgb(0x757575)))),
+        outlines:table(variants.clone().map(|v|!v.hide_outline)),
+        inset_outlines:table(variants.clone().map(|v|v.inset_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
+        outer_outlines:table(variants.clone().map(|v|v.outer_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
+        outline_offsets:table(variants.clone().map(|v|v.outline_offset.unwrap_or_default())),
+        interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.contain_scroll,v.plain_control))),
+        typography:table(variants.clone().map(|v|{
+            let t=&v.typography;
+            (t.spacing,table(t.features.iter().copied()),table(t.variations.iter().copied()))
         })),
-        outer_outlines: table(variants.clone().map(|v| {
-            v["outer_outline"]
-                .as_array()
-                .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
-        })),
-        outline_offsets: table(variants.clone().map(|v| v["outline_offset"].as_f64().unwrap_or_default() as f32)),
-        interaction: table(variants.clone().map(|v| (
-            v["cursor"].as_str().map(symbol), v["selectable"].as_bool(),
-            v["contain_scroll"].as_bool().unwrap_or(false), v["plain_control"].as_bool().unwrap_or(false),
-        ))),
-        typography: table(variants.clone().map(|v| {
-            let t = &v["typography"];
-            if t.is_null() { return (0., table(std::iter::empty()), table(std::iter::empty())); }
-            (read_wire(&t["spacing"]), table(items(&t["features"]).map(read_wire)), table(items(&t["variations"]).map(read_wire)))
-        })),
-        inset_shadows: table(variants.clone().map(|v| {
-            table(items(&v["inset_shadows"]).map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap())))
-        })),
-        important: table(variants.clone().map(|v| match v.get("important") {
-            Some(keys) => table(items(keys).map(binding)),
-            None => std::sync::Arc::from([]),
-        })),
-        local_colors: table(variants.map(|v| read_wire(&v["local_color"]))),
+        inset_shadows:table(variants.clone().map(|v|table(v.inset_shadows.iter().map(|(w,c)|(*w,ink(Some(c)).unwrap()))))),
+        important:table(variants.clone().map(|v|table(v.important.iter().map(Bind::bind)))),
+        local_colors:table(variants.map(|v|v.local_color)),
         effects: Box::new(move |i| effects[i].3.clone()),
         style: Box::new(move |i, vp| {
             let layout = if viewport[i] {
-                decode_layout(&layout_doc.styles[layouts[i]]["layout"], vp)
+                decode_layout(&layout_doc.styles[layouts[i]].layout, vp)
             } else {
                 styles[i].0.clone()
             };
@@ -318,75 +273,75 @@ fn template(node: Data) -> Template {
         editor_style: Box::new(move |i| {
             let v = &editor_doc.styles[ids[i]];
             (
-                read_wire::<Option<_>>(&v["size"]).unwrap_or(16.),
-                read_wire::<Option<_>>(&v["weight"]).unwrap_or(400),
+                v.size.unwrap_or(16.),
+                v.weight.unwrap_or(400),
                 text_style(v),
             )
         }),
-        aria_current: binding(&b["aria_current"]),
-        aria_modal: binding(&b["aria_modal"]),
-        viewport_modal: binding(&b["viewport_modal"]),
-        dismiss_clear: binding(&b["dismiss_clear"]),
-        aria_pressed: binding(&b["aria_pressed"]),
-        expanded: binding(&b["expanded"]),
-        controls: binding(&b["controls"]),
-        aria_disabled: binding(&b["aria_disabled"]),
-        has_popup: binding(&b["has_popup"]),
-        popup_height: binding(&b["popup_height"]),
-        popup_gap: binding(&b["popup_gap"]),
-        popup_auto_width: binding(&b["popup_auto_width"]),
-        popup_autofocus: binding(&b["popup_autofocus"]),
-        popup_placement: binding(&b["popup_placement"]),
-        tab_index: binding(&b["tab_index"]),
-        orientation: binding(&b["orientation"]),
-        value_min: binding(&b["value_min"]),
-        value_max: binding(&b["value_max"]),
-        value_now: binding(&b["value_now"]),
-        element_id: binding(&b["element_id"]),
-        label_for: binding(&b["label_for"]),
-        value_text: binding(&b["value_text"]),
-        readonly: binding(&b["readonly"]),
-        invalid: binding(&b["invalid"]),
-        required: binding(&b["required"]),
-        aria_hidden: binding(&b["aria_hidden"]),
-        aria_description: binding(&b["aria_description"]),
-        indeterminate: binding(&b["indeterminate"]),
-        autofocus: b["autofocus"].as_bool().unwrap_or(false),
-        aria_required: binding(&b["aria_required"]),
-        labelled_by: binding(&b["labelled_by"]),
-        described_by: binding(&b["described_by"]),
-        placeholder: binding(&b["placeholder"]),
-        generation: binding(&b["generation"]),
-        vector: binding(&b["vector"]),
-        label_field: binding(&b["label_field"]),
-        disabled: binding(&b["disabled"]),
-        label: binding(&b["label"]),
-        model_owner: binding(&b["model_owner"]),
-        editor: binding(&b["editor"]),
-        multiline: binding(&b["multiline"]),
-        password: binding(&b["password"]),
-        form_events: binding(&b["form_events"]),
-        button_action: binding(&b["button_action"]),
-        resize: table(data.iter().copied().map(|v| read_wire(&v["resize"]))),
-        popup: binding(&b["popup"]),
-        fragments: table(items(&b["fragments"]).map(binding)),
-        list: binding(&b["list"]),
-        key: binding(&b["key"]),
-        condition: binding(&b["condition"]),
-        text: binding(&b["text"]),
-        close: binding(&b["close"]),
-        focus: binding(&b["focus"]),
-        blur: binding(&b["blur"]),
-        pointer_enter: binding(&b["pointer_enter"]),
-        drag: binding(&b["drag"]),
-        graphics: binding(&b["graphics"]),
-        pick: binding(&b["pick"]),
-        pointer_leave: binding(&b["pointer_leave"]),
-        hint: binding(&b["hint"]),
-        slot_label: binding(&b["slot_label"]),
-        slot_description: binding(&b["slot_description"]),
-        edge_versions: binding(&b["edge_versions"]),
+        aria_current: b.aria_current.bind(),
+        aria_modal: b.aria_modal.bind(),
+        viewport_modal: b.viewport_modal.bind(),
+        dismiss_clear: b.dismiss_clear.bind(),
+        aria_pressed: b.aria_pressed.bind(),
+        expanded: b.expanded.bind(),
+        controls: b.controls.bind(),
+        aria_disabled: b.aria_disabled.bind(),
+        has_popup: b.has_popup.bind(),
+        popup_height: b.popup_height.bind(),
+        popup_gap: b.popup_gap.bind(),
+        popup_auto_width: b.popup_auto_width.bind(),
+        popup_autofocus: b.popup_autofocus.bind(),
+        popup_placement: b.popup_placement.bind(),
+        tab_index: b.tab_index.bind(),
+        orientation: b.orientation.bind(),
+        value_min: b.value_min.bind(),
+        value_max: b.value_max.bind(),
+        value_now: b.value_now.bind(),
+        element_id: b.element_id.bind(),
+        label_for: b.label_for.bind(),
+        value_text: b.value_text.bind(),
+        readonly: b.readonly.bind(),
+        invalid: b.invalid.bind(),
+        required: b.required.bind(),
+        aria_hidden: b.aria_hidden.bind(),
+        aria_description: b.aria_description.bind(),
+        indeterminate: b.indeterminate.bind(),
+        autofocus: b.autofocus,
+        aria_required: b.aria_required.bind(),
+        labelled_by: b.labelled_by.bind(),
+        described_by: b.described_by.bind(),
+        placeholder: b.placeholder.bind(),
+        generation: b.generation.bind(),
+        vector: b.vector.bind(),
+        label_field: b.label_field.bind(),
+        disabled: b.disabled.bind(),
+        label: b.label.bind(),
+        model_owner: b.model_owner.bind(),
+        editor: b.editor.bind(),
+        multiline: b.multiline.bind(),
+        password: b.password.bind(),
+        form_events: b.form_events.bind(),
+        button_action: b.button_action.bind(),
+        resize: table(data.iter().copied().map(|v| v.resize)),
+        popup: b.popup.bind(),
+        fragments: table(b.fragments.iter().map(Bind::bind)),
+        list: b.list.bind(),
+        key: b.key.bind(),
+        condition: b.condition.bind(),
+        text: b.text.bind(),
+        close: b.close.bind(),
+        focus: b.focus.bind(),
+        blur: b.blur.bind(),
+        pointer_enter: b.pointer_enter.bind(),
+        drag: b.drag.bind(),
+        graphics: b.graphics.bind(),
+        pick: b.pick.bind(),
+        pointer_leave: b.pointer_leave.bind(),
+        hint: b.hint.bind(),
+        slot_label: b.slot_label.bind(),
+        slot_description: b.slot_description.bind(),
+        edge_versions: b.edge_versions.bind(),
 
-        editor_input: binding(&b["editor_input"]),
+        editor_input: b.editor_input.bind(),
     }
 }

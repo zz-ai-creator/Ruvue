@@ -1,4 +1,5 @@
 use super::ink;
+use super::motion::emit::EmitMotion;
 use cssparser::{ParseError, Parser, Token};
 use serde::Serialize;
 

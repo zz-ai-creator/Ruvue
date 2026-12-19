@@ -159,6 +159,7 @@ fn run_desktop_with(
     let mut scene = Scene::new(size.0, size.1, 1.).unwrap();
     #[cfg(feature = "gles")]
     scene.prefer_angle(true);
+    // @startup_scene
     let wake = Arc::new(OnceLock::<desktop::Wake>::new());
     let endpoint = wake.clone();
     let bridge = Bridge::start(SCRIPT, move || {
@@ -167,6 +168,7 @@ fn run_desktop_with(
         }
     })
     .unwrap();
+    // @startup_state
     let state = Rc::new(RefCell::new(WindowState {
         bridge,
         live: Live::new(),
@@ -180,6 +182,7 @@ fn run_desktop_with(
         if let Some(w)=endpoint.get(){w.update(Vec::new);}
     });
     arm(&mut scene, state.clone());
+    // @startup_window
     let input = state.clone();
     let presented = state.clone();
     let frame = state.clone();
@@ -203,8 +206,10 @@ fn run_desktop_with(
     let prepare_frame = move |s: &mut Scene| {
         before(s, &mut frame.borrow_mut());
         prepare(&frame, s);
+        // @startup_prepare
     };
     let presented_frame = move |s: &Scene, stats: &ui::Stats, w: &desktop::Wake| {
+        // @startup_present
         #[cfg(feature = "gles")]
         require_hardware(stats);
         if wake.get().is_none() && wake.set(w.clone()).is_ok(){

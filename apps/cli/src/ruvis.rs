@@ -38,7 +38,7 @@ pub(super) fn capabilities() -> Value {
     } else {
         &["software"]
     };
-    let rust_view = json!({
+    let mut rust_view = json!({
         "lang": "rust",
         "lifecycle":{"hooks":["mounted","props_changed","unmounted"],"mountOrder":"childrenFirst","commitLimit":64},
         "state": ["alias", "struct", "enum"],
@@ -121,6 +121,7 @@ pub(super) fn capabilities() -> Value {
             "linking": false,
         },
     });
+    rust_view["release"] = json!({"viewFormat":"rvui-binary-v2","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size"});
     let mut capabilities = json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}});
     capabilities["cssLite"]["documentCascade"] = json!({
         "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
@@ -431,8 +432,20 @@ pub fn execute(o: &Options) -> Result<Value> {
     } else {
         vec![]
     };
+    let compiled = rust && o.release && !o.dynamic_view;
     let generate = |probe: bool| -> Result<String> {
-        let mut code = source(&program, offline, probe, &o.renderer, engine, o.release);
+        let mut code = source(
+            &program,
+            offline,
+            probe,
+            &o.renderer,
+            engine,
+            o.release || (o.dynamic_view && !o.watch),
+            compiled,
+        );
+        if o.release && !offline && !o.console {
+            code.insert_str(0, "#![cfg_attr(windows, windows_subsystem=\"windows\")]\n");
+        }
         ruvue_build::bindings::install(o.project.as_ref(), &program.native, &mut code, true)?;
         if rust {
             return Ok(code);
@@ -505,7 +518,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             result["checkMode"] = json!(if o.fast { "contracts" } else { "full" });
             result["nativeChecked"] = json!(false);
             if !o.fast && (rust || has_rs) {
-                let mut code = source(&program, true, false, "software", engine, o.release);
+                let mut code = source(&program, true, false, "software", engine, o.release, false);
                 ruvue_build::bindings::install(
                     o.project.as_ref(),
                     &program.native,
@@ -531,10 +544,27 @@ pub fn execute(o: &Options) -> Result<Value> {
                 .ok_or("prepare requires a Cargo project")?
                 .package()
                 .root;
-            let path =
-                ruvue_build::prepare_with_engine(root, &o.entry, &program, &o.renderer, engine)?;
-            result["source"] = json!(path);
-            result["view"] = json!(path.with_extension("rvui"));
+            if compiled {
+                result["source"] = json!(ruvue_build::prepare_release(
+                    root,
+                    &o.entry,
+                    &program,
+                    &o.renderer,
+                    engine
+                )?);
+                result["execution"] = json!("static-rust");
+            } else {
+                let path = ruvue_build::prepare_with_engine(
+                    root,
+                    &o.entry,
+                    &program,
+                    &o.renderer,
+                    engine,
+                )?;
+                result["source"] = json!(path);
+                result["view"] = json!(path.with_extension("rvui"));
+                result["viewFormat"] = json!("rvui-binary-v2");
+            }
         }
         "emit" => {
             let mut code = generate(false)?;
@@ -551,7 +581,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 return Ok(code.into());
             }
             result["rust"] = code.into();
-            if rust {
+            if rust && !compiled {
                 result["view"] = program.development_ir(engine, &o.renderer, "desktop")?;
             }
             result["javascript"] = json!(program.script);
@@ -567,13 +597,15 @@ pub fn execute(o: &Options) -> Result<Value> {
                 };
             let mode = if offline { "inspect" } else { "desktop" };
             let mut document = None;
-            if rust {
-                let data = program.development_ir(
-                    engine,
-                    if offline { "software" } else { &o.renderer },
-                    mode,
-                )?;
-                let bytes = serde_json::to_vec(&data)?;
+            if rust && !compiled {
+                let renderer = if offline { "software" } else { &o.renderer };
+                // Watch uses line-framed JSON. Packaged views never pass through UTF-8.
+                let bytes = if !o.watch && o.dynamic_view {
+                    result["viewFormat"] = json!("rvui-binary-v2");
+                    program.binary_view(engine, renderer, mode)?
+                } else {
+                    serde_json::to_vec(&program.development_ir(engine, renderer, mode)?)?
+                };
                 if bytes.len() > 128 << 20 {
                     return Err("Rust view exceeds 128 MiB".into());
                 }
@@ -642,12 +674,14 @@ pub fn execute(o: &Options) -> Result<Value> {
                 (rust || !shared).then_some(&program),
             )?
             .ok_or("Missing build artifact")?;
-            if rust && cmd == "build" {
+            if rust && !compiled && cmd == "build" {
                 let view = binary.with_extension("rvui");
-                builder::update(&view, std::str::from_utf8(document.as_ref().unwrap())?)?;
+                builder::update_bytes(&view, document.as_deref().unwrap())?;
                 result["view"] = json!(view);
             }
-            result["execution"] = json!(if rust {
+            result["execution"] = json!(if compiled {
+                "static-rust"
+            } else if rust {
                 "rust-view"
             } else if shared {
                 "shared"
@@ -742,13 +776,16 @@ fn source(
     renderer: &str,
     engine: &str,
     release: bool,
+    compiled: bool,
 ) -> String {
     let mut out = String::from("#![allow(dead_code, unused_imports)]\n");
     if let Some(module) = &p.behavior {
-        let tail = host_tail(p, offline, probe, true);
+        let tail = host_tail(p, offline, probe, !compiled);
         out.push_str("use ::ruvue_runtime;\n");
         out.push_str(&module.marker(&p.sources[0]));
-        let host = if release {
+        let host = if compiled {
+            Program::static_host
+        } else if release {
             Program::release_host
         } else {
             Program::development_host
@@ -888,7 +925,7 @@ fn watch(
                 paths = p.sources.clone();
                 previous.clear();
             }
-            let mut candidate = source(&p, false, false, &o.renderer, engine, false);
+            let mut candidate = source(&p, false, false, &o.renderer, engine, false, false);
             if let Err(e) =
                 ruvue_build::bindings::install(o.project.as_ref(), &p.native, &mut candidate, true)
             {
@@ -1277,6 +1314,7 @@ fn build(
     } else {
         digest.update(source.as_bytes());
     }
+    digest.update([o.dynamic_view as u8, o.console as u8, o.size as u8]);
     let hash = format!("{:x}", digest.finalize())[..32].to_owned();
     let name = format!("ruvue-{hash}");
     let lease = policy.lease(&hash)?;
@@ -1390,8 +1428,10 @@ ruvis={{{},features=["{api}"]}}
         )?;
     }
     let aliases = packages::merge_native(&mut manifest, extra)?;
-    // Keep application code debuggable. The interpreter runs every bytecode
-    // instruction inside the same wall-clock budget as a release host.
+    if o.size {
+        manifest.push_str(include_str!("../size-profile.toml"));
+    }
+    // Give debug QuickJS the same interpreter budget as a release host.
     if engine == "quickjs" && !o.release {
         writeln!(manifest, "[profile.dev.package.rquickjs-sys]\nopt-level=2")?;
     }
@@ -1588,7 +1628,7 @@ ruvis={{{},features=["{api}"]}}
         binary,
         cached: fresh && assets_fresh && !missing,
         cache_info: json!({"key":hash,"mode":mode,"engine":engine,"renderer":o.renderer,
-            "profile":if o.release {"release"}else{"dev"},"cargoFresh":fresh,"changes":reasons}),
+            "profile":if o.size {"size"}else if o.release {"release"}else{"dev"},"cargoFresh":fresh,"changes":reasons}),
         rebuilt,
         _lease: lease,
         _lock: rust.is_some().then_some(lock),

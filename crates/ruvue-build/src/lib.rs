@@ -198,6 +198,17 @@ pub fn compile_rust() -> Result<()> {
     }
     let engine = cfg.runtime.engine.as_deref().unwrap_or("native");
     let renderer = cfg.renderer.backend.as_deref().unwrap_or("software");
+    println!("cargo:rerun-if-env-changed=RUVUE_DYNAMIC_VIEW");
+    if env::var("PROFILE").as_deref() == Ok("release")
+        && env::var_os("CARGO_FEATURE_DYNAMIC_VIEW").is_none()
+        && env::var("RUVUE_DYNAMIC_VIEW").as_deref() != Ok("1")
+    {
+        output(
+            "app.rs",
+            static_application(&entry, &program, renderer, engine)?.as_bytes(),
+        )?;
+        return Ok(());
+    }
     let (module, view) = rust_application(&entry, &program, renderer, engine, true)?;
     output("app.rvui", &view)?;
     output("app.rs", module.as_bytes())?;
@@ -225,9 +236,52 @@ pub fn prepare_with_engine(
 ) -> Result<PathBuf> {
     check_marker(root, "src/main.rs")?;
     let (body, view) = rust_application(entry, program, renderer, engine, false)?;
+    // Older manifests may not declare the feature. Avoid unexpected_cfgs in their crates.
+    let manifest: toml::Value = toml::from_str(&fs::read_to_string(root.join("Cargo.toml"))?)?;
+    let dynamic = if manifest
+        .get("features")
+        .and_then(|v| v.get("dynamic-view"))
+        .is_some()
+    {
+        r#"any(debug_assertions,feature="dynamic-view")"#
+    } else {
+        "debug_assertions"
+    };
+    let selector = format!(
+        "#[cfg({dynamic})]\ninclude!(\"dynamic.rs\");\n#[cfg(not({dynamic}))]\ninclude!(\"static.rs\");\n"
+    );
+    write_prepared(
+        root,
+        [
+            ("app.rvui", view),
+            (
+                "static.rs",
+                static_application(entry, program, renderer, engine)?.into_bytes(),
+            ),
+            ("dynamic.rs", body.into_bytes()),
+            ("app.rs", selector.into_bytes()),
+        ],
+    )
+}
+
+/// Prepare only the standalone Rust source for a release-only build directory.
+pub fn prepare_release(
+    root: &Path,
+    entry: &Path,
+    program: &ruvue_backend_ruvis::Program,
+    renderer: &str,
+    engine: &str,
+) -> Result<PathBuf> {
+    check_marker(root, "src/main.rs")?;
+    let source = static_application(entry, program, renderer, engine)?;
+    write_prepared(root, [("app.rs", source.into_bytes())])
+}
+
+fn write_prepared<const N: usize>(root: &Path, files: [(&str, Vec<u8>); N]) -> Result<PathBuf> {
     let dest = root.join("target/ruvue");
     fs::create_dir_all(&dest)?;
-    for (name, bytes) in [("app.rs", body.as_bytes()), ("app.rvui", &view)] {
+    for (name, bytes) in files {
+        let bytes = bytes.as_slice();
         let path = dest.join(name);
         if fs::read(&path).as_deref().ok() != Some(bytes) {
             fs::write(path, bytes)?;
@@ -236,13 +290,21 @@ pub fn prepare_with_engine(
     Ok(dest.join("app.rs"))
 }
 
-fn rust_application(
+fn static_application(
     entry: &Path,
     program: &ruvue_backend_ruvis::Program,
     renderer: &str,
     engine: &str,
-    embedded: bool,
-) -> Result<(String, Vec<u8>)> {
+) -> Result<String> {
+    let module = checked_module(program, engine)?;
+    let host = cargo_renderer(program.static_cargo_host(engine, renderer, &desktop(true, None)));
+    Ok(application_module(&module.marker(entry), &host))
+}
+
+fn checked_module<'a>(
+    program: &'a ruvue_backend_ruvis::Program,
+    engine: &str,
+) -> Result<&'a ruvue_compiler::rust::Module> {
     let module = program
         .behavior
         .as_ref()
@@ -253,7 +315,17 @@ fn rust_application(
         (true, _) => return Err("Mixed prepared applications require quickjs or v8".into()),
         (false, _) => return Err("Pure Rust prepared applications require native".into()),
     }
-    let view = serde_json::to_vec(&program.development_ir(engine, renderer, "desktop")?)?;
+    Ok(module)
+}
+fn rust_application(
+    entry: &Path,
+    program: &ruvue_backend_ruvis::Program,
+    renderer: &str,
+    engine: &str,
+    embedded: bool,
+) -> Result<(String, Vec<u8>)> {
+    let module = checked_module(program, engine)?;
+    let view = program.binary_view(engine, renderer, "desktop")?;
     if view.len() > 128 << 20 {
         return Err("Rust view exceeds 128 MiB".into());
     }
@@ -263,9 +335,11 @@ fn rust_application(
     } else {
         program.prepared_host_with_engine(engine, renderer, &tail)
     });
-    let body = format!(
+    Ok((application_module(&module.marker(entry), &host), view))
+}
+fn application_module(marker: &str, host: &str) -> String {
+    format!(
         "{}#[allow(dead_code,unused_imports,clippy::all)]\nmod ruvue_ui {{\nuse ::ruvue::*;\n{host}\npub(super) fn run() {{ main() }}\n}}\npub fn run() {{ruvue_ui::run()}}\n",
-        module.marker(entry)
-    );
-    Ok((body, view))
+        marker
+    )
 }

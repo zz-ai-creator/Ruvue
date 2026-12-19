@@ -395,7 +395,8 @@ impl StaticUi {
             let key = attr.name.as_str();
             if attr.role == Role::Literal
                 && (matches!(key, "class" | "lang" | "dir")
-                    || ruvue_compiler::metadata_attribute(&node.source_tag, key)
+                    || (ruvue_compiler::metadata_attribute(&node.source_tag, key)
+                        && !(node.root && key == "title"))
                     || (crate::style::is_editor_node(node)
                         && ruvue_compiler::intrinsic_count(&node.source_tag, key))
                     || key == "hidden"
@@ -873,7 +874,7 @@ mod reuse_tests {
 
     #[test]
     fn document_canvas_retains_both_body_paint_variants() {
-        let src = r#"<template><window width="320px" class="app"><div/></window></template>
+        let src = r#"<template><window width="320px" title="Canvas" class="app"><div/></window></template>
         <style>body {background:#123456}
         @media (min-width:300px) { :root {background:#abcdef} }
         html > body > window.app > div {background:#fedcba}</style>"#;
@@ -886,6 +887,7 @@ mod reuse_tests {
         .unwrap();
         let nodes = &ui.nodes;
         assert_eq!(nodes[0].px("width", 0.), 320.);
+        assert_eq!(ui.resources[nodes[0].resource("title").unwrap()], "Canvas");
         let panels = |index: usize| {
             nodes[index]
                 .live_styles

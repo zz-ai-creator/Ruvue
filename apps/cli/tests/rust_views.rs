@@ -358,6 +358,50 @@ fn same_rust_changes_only_the_view_document() {
 }
 
 #[test]
+fn release_emits_typed_tables_without_the_document_host() {
+    let dir = Fixture::new();
+    let entry = dir.0.join("Counter.rv");
+    let sample = include_str!("../../../examples/rust-counter/Counter.rv");
+    fs::write(&entry, sample).unwrap();
+    let result = invoke(&dir.0, &["emit", "Counter.rv", "--release"], true);
+    assert_eq!(result["requiresVm"], false);
+    assert!(result.get("view").is_none());
+    let code = result["rust"].as_str().unwrap();
+    assert_eq!(code.matches("fn native_full(").count(), 1);
+    for required in [
+        "fn binding_plan()",
+        "fn templates()",
+        "fn style_",
+        "Expr::",
+        "Worker::mount",
+    ] {
+        assert!(code.contains(required), "{required}");
+    }
+    for forbidden in [
+        "app.rvui",
+        "decode_document",
+        "document()",
+        "RUVUE_VIEW_STDIN",
+        "ViewUpdates",
+        "decode_style(",
+    ] {
+        assert!(!code.contains(forbidden), "{forbidden}");
+    }
+    let dynamic = invoke(
+        &dir.0,
+        &["emit", "Counter.rv", "--release", "--dynamic-view"],
+        true,
+    );
+    assert!(dynamic["view"].is_object());
+    assert!(
+        dynamic["rust"]
+            .as_str()
+            .unwrap()
+            .contains("decode_document")
+    );
+}
+
+#[test]
 fn invalid_expressions_do_not_fall_back_to_a_vm() {
     let dir = Fixture::new();
     let sample = include_str!("../../../examples/rust-counter/Counter.rv");

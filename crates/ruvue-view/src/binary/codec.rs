@@ -1,0 +1,1009 @@
+use super::*;
+use crate::{
+    Each, Event, Expr, ListSource, Op, Scalar, ScriptFactory, SelectAction, Selection, Site, Slot,
+    Target, Type,
+};
+use motion::*;
+type R<T> = Result<T, &'static str>;
+const BAD: &str = "invalid native table";
+const NODE: usize = 24;
+const STYLE: usize = 16;
+
+#[derive(Default)]
+struct Writer {
+    invalid: bool,
+    bytes: Vec<u8>,
+    ids: std::collections::HashMap<String, u32>,
+    pool: Vec<u8>,
+    offsets: Vec<u32>,
+}
+impl Writer {
+    fn patch(&mut self, at: usize, n: usize) {
+        self.bytes[at..at + 4].copy_from_slice(&(n as u32).to_le_bytes());
+    }
+    fn intern(&mut self, s: &str) -> u32 {
+        if let Some(id) = self.ids.get(s) {
+            return *id;
+        }
+        let id = self.ids.len() as u32;
+        self.ids.insert(s.to_owned(), id);
+        self.offsets.push(self.pool.len() as u32);
+        self.pool.extend_from_slice(s.as_bytes());
+        id
+    }
+}
+struct Reader<'a, 'b> {
+    bytes: &'a [u8],
+    archive: &'b Archive<'a>,
+    budget: &'b mut usize,
+    depth: u8,
+}
+impl Reader<'_, '_> {
+    fn reserve(&mut self, n: usize) -> R<()> {
+        *self.budget = self
+            .budget
+            .checked_sub(n)
+            .ok_or("expanded view too large")?;
+        Ok(())
+    }
+    fn take<const N: usize>(&mut self) -> R<[u8; N]> {
+        let (x, tail) = self.bytes.split_first_chunk::<N>().ok_or(BAD)?;
+        self.bytes = tail;
+        Ok(*x)
+    }
+    fn end(self) -> R<()> {
+        if self.bytes.is_empty() {
+            Ok(())
+        } else {
+            Err(BAD)
+        }
+    }
+    fn get<T: Wire>(&mut self) -> R<T> {
+        T::read(self)
+    }
+    fn string(&mut self, id: u32) -> R<String> {
+        let s = self.archive.string(id).ok_or(BAD)?;
+        self.reserve(s.len())?;
+        Ok(s.to_owned())
+    }
+    fn count<T>(&mut self) -> R<usize> {
+        let n = self.get::<usize>()?;
+        if n > self.bytes.len() {
+            return Err(BAD);
+        }
+        self.reserve(n.saturating_mul(size_of::<T>()))?;
+        Ok(n)
+    }
+}
+trait Wire: Sized {
+    fn put(&self, w: &mut Writer);
+    fn read(r: &mut Reader) -> R<Self>;
+}
+macro_rules! numbers {
+    ($($t:ty),*) => { $(
+ impl Wire for $t{
+ fn put(&self,w:&mut Writer){w.bytes.extend_from_slice(&self.to_le_bytes())}
+ fn read(r:&mut Reader)->R<Self>{Ok(Self::from_le_bytes(r.take()?))}
+ }
+)* };
+}
+numbers!(u8, u16, u32, u64, i32, i64, f32, f64);
+// Counts and indices below 255 occupy one byte. The escape is followed by LE u64.
+impl Wire for usize {
+    fn put(&self, w: &mut Writer) {
+        if *self < 255 {
+            (*self as u8).put(w)
+        } else {
+            255u8.put(w);
+            (*self as u64).put(w)
+        }
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        match r.get::<u8>()? {
+            255 => u64::read(r)?.try_into().map_err(|_| BAD),
+            n => Ok(n as usize),
+        }
+    }
+}
+impl Wire for bool {
+    fn put(&self, w: &mut Writer) {
+        (*self as u8).put(w)
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        match r.get::<u8>()? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(BAD),
+        }
+    }
+}
+impl Wire for String {
+    fn put(&self, w: &mut Writer) {
+        w.intern(self).put(w)
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        let id = r.get()?;
+        r.string(id)
+    }
+}
+impl<T: Wire> Wire for Option<T> {
+    fn put(&self, w: &mut Writer) {
+        self.is_some().put(w);
+        if let Some(v) = self {
+            v.put(w)
+        }
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        if r.get()? {
+            Ok(Some(r.get()?))
+        } else {
+            Ok(None)
+        }
+    }
+}
+impl<T: Wire> Wire for Box<T> {
+    fn put(&self, w: &mut Writer) {
+        (**self).put(w)
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        r.reserve(size_of::<T>())?;
+        Ok(Box::new(r.get()?))
+    }
+}
+impl<T: Wire> Wire for Vec<T> {
+    fn put(&self, w: &mut Writer) {
+        self.len().put(w);
+        for v in self {
+            v.put(w)
+        }
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        let n = r.count::<T>()?;
+        let mut v = Vec::with_capacity(n.min(4096));
+        for _ in 0..n {
+            v.push(r.get()?)
+        }
+        Ok(v)
+    }
+}
+impl<T: Wire, const N: usize> Wire for [T; N] {
+    fn put(&self, w: &mut Writer) {
+        for v in self {
+            v.put(w)
+        }
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        let mut a = [const { None }; N];
+        for v in &mut a {
+            *v = Some(r.get()?)
+        }
+        Ok(a.map(Option::unwrap))
+    }
+}
+impl<K: Wire + Ord, V: Wire> Wire for BTreeMap<K, V> {
+    fn put(&self, w: &mut Writer) {
+        self.len().put(w);
+        for (k, v) in self {
+            k.put(w);
+            v.put(w)
+        }
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        let mut m = Self::new();
+        for _ in 0..r.count::<(K, V)>()? {
+            if m.insert(r.get()?, r.get()?).is_some() {
+                return Err(BAD);
+            }
+        }
+        Ok(m)
+    }
+}
+macro_rules! tuple{($($t:ident:$i:tt),*)=>{
+ impl<$($t:Wire),*> Wire for ($($t,)*){
+ fn put(&self,w:&mut Writer){$(self.$i.put(w);)*}
+ fn read(r:&mut Reader)->R<Self>{Ok(($($t::read(r)?,)*))}
+ }
+}}
+tuple!(A:0,B:1);
+tuple!(A:0,B:1,C:2);
+tuple!(A:0,B:1,C:2,D:3);
+tuple!(A:0,B:1,C:2,D:3,E:4,F:5);
+macro_rules! record{($name:ident{$($field:ident),*$(,)?} $(skip $extra:ident)?)=>{
+ impl Wire for $name{
+ fn put(&self,w:&mut Writer){$(self.$field.put(w);)*}
+ fn read(r:&mut Reader)->R<Self>{
+ if r.depth>=64{return Err(BAD)}r.depth+=1;
+ let v=Self{$($field:r.get()?,)* $($extra:Default::default(),)?};
+ r.depth-=1;Ok(v)
+ }
+ }
+}}
+// Tags are explicit so that Rust declaration order cannot silently change them.
+macro_rules! variants{($name:ident{$($tag:literal => $variant:ident $(($($a:ident),*))? $({$($f:ident),*})?),*$(,)?} $(skip $extra:ident)?)=>{
+ impl Wire for $name{
+ fn put(&self,w:&mut Writer){match self{
+ $(Self::$variant $(($($a),*))? $({$($f),*})?=>{($tag as u8).put(w);$($($a.put(w);)*)? $($($f.put(w);)*)?},)*
+ $(Self::$extra(_)=>w.invalid=true,)?
+ }}
+ fn read(r:&mut Reader)->R<Self>{
+ if r.depth>=64{return Err(BAD)}r.depth+=1;
+ let v=match r.get::<u8>()?{
+ $($tag=>Self::$variant $(($({let $a=r.get()?;$a}),*))? $({$($f:r.get()?),*})?,)*
+ _=>return Err(BAD)};
+ r.depth-=1;Ok(v)
+ }
+ }
+}}
+variants!(Type {
+    0 => F32,
+    1 => F64,
+    2 => Bool,
+    3 => Int,
+    4 => String,
+    5 => Rows
+});
+variants!(Scalar {
+    0 => F32(x),
+    1 => F64(x),
+    2 => Absent(x),
+    3 => Bool(x),
+    4 => Int(x),
+    5 => String(x)
+} skip Rows);
+variants!(Op {
+    0 => Add,
+    1 => Sub,
+    2 => Mul,
+    3 => Div,
+    4 => Rem,
+    5 => Eq,
+    6 => Ne,
+    7 => Lt,
+    8 => Le,
+    9 => Gt,
+    10 => Ge,
+    11 => And,
+    12 => Or
+});
+variants!(Selection {
+    0 => Label(x),
+    1 => Open,
+    2 => Selected(x)
+});
+variants!(SelectAction {
+    0 => Toggle,
+    1 => Close,
+    2 => Previous,
+    3 => Next,
+    4 => First,
+    5 => Last,
+    6 => Pick(x)
+});
+variants!(Expr {
+    0 => Select{field,slot,read},
+    1 => Read(x),
+    2 => Local(x,y),
+    3 => Length(x),
+    4 => Index(a,b,c,d),
+    5 => Const(x),
+    6 => Text(x),
+    7 => HasClass(x,y),
+    8 => Not(x),
+    9 => Binary(a,b,c),
+    10 => Choose(a,b,c)
+});
+variants!(Target {
+    0 => Select(x,y),
+    1 => Field(x),
+    2 => Column{list,column}
+});
+variants!(ListSource {
+    0 => Field(x),
+    1 => Column{list,column},
+    2 => Range(x)
+});
+variants!(LayoutValue {
+    0 => Literal(x),
+    1 => Formula(x,y)
+});
+variants!(CssOp {
+    0 => Translate(x),
+    1 => Rotate(x),
+    2 => Scale(x),
+    3 => Matrix(x)
+});
+variants!(CssValue {
+    0 => Scalar(x),
+    1 => Pair(x),
+    2 => Position(x),
+    3 => Transform(x),
+    4 => Ink(x),
+    5 => Gradient(x,y,z),
+    6 => BorderColors(x),
+    7 => Shadows(x),
+    8 => Length(x),
+    9 => Path(x,y),
+    10 => Travel(x,y,z)
+});
+record!(Bridge {
+    slots,
+    arrays,
+    flags,
+    kinds,
+    catalog,
+    adapter,
+    plan
+});
+record!(Image { literal, paths });
+// Sparse binding fields share one 64-bit presence mask.
+macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($field:ident),*)=>{
+ impl Wire for Bindings{
+ fn put(&self,w:&mut Writer){
+ let mask=0u64 $(| ((self.$opt.is_some() as u64)<<$bit))*;
+ mask.put(w);
+ $(if let Some(v)=&self.$opt{v.put(w)})*
+ $(self.$field.put(w);)*
+ }
+ fn read(r:&mut Reader)->R<Self>{
+ let mask=r.get::<u64>()?;
+ if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
+ Ok(Self{$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($field:r.get()?,)*})
+ }
+ }
+}}
+bindings!(
+    0: href,
+    1: vector,
+    2: image,
+    3: surface,
+    4: graphics,
+    5: pick,
+    6: load,
+    7: layout_event,
+    8: error,
+    9: model_owner,
+    10: generation,
+    11: label_field,
+    12: disabled,
+    13: list,
+    14: key,
+    15: condition,
+    16: text,
+    17: click,
+    18: close,
+    19: focus,
+    20: blur,
+    21: pointer_enter,
+    22: pointer_leave,
+    23: slot_label,
+    24: slot_description,
+    25: editor_input,
+    26: role,
+    27: element_id,
+    28: label_for,
+    29: aria_current,
+    30: aria_pressed,
+    31: aria_modal,
+    32: expanded,
+    33: controls,
+    34: aria_disabled,
+    35: popup_gap,
+    36: popup_placement,
+    37: popup_height,
+    38: selected,
+    39: checked,
+    40: radio_group,
+    41: choice_model,
+    42: value_text,
+    43: tab_index,
+    44: orientation,
+    45: value_min,
+    46: value_max,
+    47: value_now,
+    48: readonly,
+    49: placeholder,
+    50: invalid,
+    51: required,
+    52: aria_hidden,
+    53: aria_description,
+    54: indeterminate,
+    55: aria_required,
+    56: labelled_by,
+    57: described_by,
+    58: label,
+    59: editor,
+    60: button_action,
+    61: popup;
+    runs,
+    inline,
+    byte,
+    fragments,
+    drag,
+    hint,
+    edge_versions,
+    keys,
+    dismiss_clear,
+    viewport_modal,
+    has_popup,
+    popup_auto_width,
+    popup_autofocus,
+    autofocus,
+    multiline,
+    password,
+    form_events);
+record!(KeyBinding {
+    key,
+    pressed,
+    prevent,
+    handler,
+    generation
+});
+record!(Typography {
+    spacing,
+    features,
+    variations
+});
+record!(Gradient {
+    start,
+    end,
+    from,
+    to
+});
+record!(Transform {
+    translate,
+    degrees,
+    scale
+});
+record!(Length {
+    px,
+    vw,
+    vh,
+    percent
+});
+record!(Effects {
+    motion,
+    animation,
+    overlay,
+    mask,
+    opacity,
+    z,
+    gradient,
+    transform,
+    opacity_ns,
+    transform_ns,
+    height_ns,
+    width_ns,
+    border_ns,
+    color_ns,
+    easing
+});
+record!(CssTiming {
+    duration,
+    delay,
+    easing,
+    iterations,
+    direction,
+    fill,
+    paused,
+    name
+});
+record!(CssPath {
+    start,
+    cubics,
+    closed
+});
+record!(CssKey {
+    offset,
+    value,
+    easing
+});
+record!(CssPlayer { timing, tracks });
+record!(CssPlan {
+    animations,
+    transitions,
+    base
+});
+
+record!(ScriptFactory{source,revision,types,events,exposed} skip symbols);
+record!(Plan {
+    script_factories,
+    slots,
+    events,
+    sites
+});
+record!(Site {
+    module,
+    identity,
+    keyed,
+    parent,
+    props,
+    context,
+    script_context,
+    script_payloads,
+    script_parent,
+    reference,
+    listeners,
+    models,
+    local_models,
+    model_events,
+    depth
+});
+record!(Slot {
+    site,
+    guard,
+    ty,
+    expr,
+    write,
+    mount,
+    each
+});
+record!(Each {
+    source,
+    key,
+    offset,
+    parent,
+    parent_guard,
+    columns
+});
+record!(Event {
+    site,
+    list,
+    name,
+    args,
+    assign,
+    next
+});
+
+// The directory contains absolute starts. Each table has a fixed prefix of
+// rows followed by concatenated variable payloads. No pointer casts required.
+/// Borrowed RVUI directory. No per-row allocation or alignment requirements.
+pub struct Archive<'a> {
+    bytes: &'a [u8],
+    nodes: usize,
+    styles: usize,
+    plan: usize,
+    pool: usize,
+    node_count: usize,
+    style_count: usize,
+    strings: usize,
+}
+pub struct NodeRow<'a> {
+    pub source_tag: &'a str,
+    pub tag: &'a str,
+    pub parent: Option<usize>,
+    pub literal: Option<usize>,
+    payload: &'a [u8],
+}
+pub struct StyleRow<'a> {
+    pub transition: u64,
+    payload: &'a [u8],
+}
+fn word(bytes: &[u8], at: usize) -> usize {
+    u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize
+}
+impl<'a> Archive<'a> {
+    /// Validate checksum, boundaries, UTF-8 and table extents once. Field references
+    /// are checked on access. Call View::validate_tables before mounting a full view.
+    pub fn open(bytes: &'a [u8]) -> Result<Self, String> {
+        Self::parse(bytes).map_err(error)
+    }
+    fn parse(bytes: &'a [u8]) -> R<Self> {
+        if !(HEADER..=LIMIT).contains(&bytes.len())
+            || !bytes.starts_with(MAGIC)
+            || word(bytes, 4) != FORMAT as usize
+            || word(bytes, 8) != bytes.len()
+        {
+            return Err("invalid header or version");
+        }
+        if crc32fast::hash(&bytes[16..]) != word(bytes, 12) as u32 {
+            return Err("checksum mismatch");
+        }
+        let a = Self {
+            bytes,
+            nodes: word(bytes, 16),
+            node_count: word(bytes, 20),
+            styles: word(bytes, 24),
+            style_count: word(bytes, 28),
+            plan: word(bytes, 32),
+            pool: word(bytes, 36),
+            strings: word(bytes, 40),
+        };
+        if !(HEADER <= a.nodes
+            && a.nodes <= a.styles
+            && a.styles <= a.plan
+            && a.plan <= a.pool
+            && a.pool <= bytes.len())
+            || a.strings > (bytes.len() - a.pool) / 4
+            || a.strings == 0
+        {
+            return Err(BAD);
+        }
+        let mut start = a.pool + a.strings * 4;
+        for i in 0..a.strings {
+            let end = word(bytes, a.pool + i * 4);
+            std::str::from_utf8(bytes.get(start..end).ok_or(BAD)?).map_err(|_| BAD)?;
+            start = end;
+        }
+        if start != bytes.len() {
+            return Err(BAD);
+        }
+        for (base, n, width, end) in [
+            (a.nodes, a.node_count(), NODE, a.styles),
+            (a.styles, a.style_count(), STYLE, a.plan),
+        ] {
+            if n > (end - base) / width {
+                return Err(BAD);
+            }
+            let mut next = base + n * width;
+            for i in 0..n {
+                let row = base + i * width;
+                if word(bytes, row) != next {
+                    return Err(BAD);
+                }
+                let stop = word(bytes, row + 4);
+                if stop < next || stop > end {
+                    return Err(BAD);
+                }
+                next = stop;
+            }
+            if next != end {
+                return Err(BAD);
+            }
+        }
+        Ok(a)
+    }
+    pub fn node_count(&self) -> usize {
+        self.node_count
+    }
+    pub fn style_count(&self) -> usize {
+        self.style_count
+    }
+    pub fn string_count(&self) -> usize {
+        self.strings
+    }
+    pub fn string(&self, id: u32) -> Option<&'a str> {
+        let i = id as usize;
+        if i >= self.strings {
+            return None;
+        }
+        let at = self.pool + 4 * i;
+        let start = if i == 0 {
+            self.pool + self.strings * 4
+        } else {
+            word(self.bytes, at - 4)
+        };
+        std::str::from_utf8(&self.bytes[start..word(self.bytes, at)]).ok()
+    }
+    fn payload(&self, p: usize) -> &'a [u8] {
+        &self.bytes[word(self.bytes, p)..word(self.bytes, p + 4)]
+    }
+    pub fn node(&self, i: usize) -> Option<NodeRow<'a>> {
+        if i >= self.node_count() {
+            return None;
+        }
+        let p = self.nodes + NODE * i;
+        let get = |k| word(self.bytes, p + k) as u32;
+        let opt = |n: u32| (n != u32::MAX).then_some(n as usize);
+        Some(NodeRow {
+            source_tag: self.string(get(8))?,
+            tag: self.string(get(12))?,
+            parent: opt(get(16)),
+            literal: opt(get(20)),
+            payload: self.payload(p),
+        })
+    }
+    pub fn style(&self, i: usize) -> Option<StyleRow<'a>> {
+        if i >= self.style_count() {
+            return None;
+        }
+        let p = self.styles + STYLE * i;
+        Some(StyleRow {
+            transition: u64::from_le_bytes(self.bytes[p + 8..p + 16].try_into().unwrap()),
+            payload: self.payload(p),
+        })
+    }
+    fn reader<'b>(&'b self, bytes: &'a [u8], budget: &'b mut usize) -> Reader<'a, 'b> {
+        Reader {
+            bytes,
+            archive: self,
+            budget,
+            depth: 0,
+        }
+    }
+    /// Decode just one row and its bindings without traversing other nodes.
+    pub fn read_node(&self, i: usize) -> Result<Node, String> {
+        self.node_value(i, &mut { LIMIT }).map_err(error)
+    }
+    /// Decode just one paint payload from its absolute byte range.
+    pub fn read_style(&self, i: usize) -> Result<Paint, String> {
+        self.style_value(i, &mut { LIMIT }).map_err(error)
+    }
+    fn node_value(&self, i: usize, budget: &mut usize) -> R<Node> {
+        let row = self.node(i).ok_or(BAD)?;
+        let mut r = self.reader(row.payload, budget);
+        r.reserve(row.source_tag.len() + row.tag.len())?;
+        let v = Node {
+            source_tag: row.source_tag.to_owned(),
+            tag: row.tag.to_owned(),
+            parent: row.parent,
+            literal: row.literal,
+            classes: r.get()?,
+            mask: r.get()?,
+            switch: r.get()?,
+            bindings: r.get()?,
+            style_owner: r.get()?,
+            inherited: r.get()?,
+            lookup: r.get()?,
+            styles: r.get()?,
+        };
+        r.end()?;
+        Ok(v)
+    }
+    fn style_value(&self, i: usize, budget: &mut usize) -> R<Paint> {
+        let row = self.style(i).ok_or(BAD)?;
+        let mut r = self.reader(row.payload, budget);
+        let v = Paint {
+            transition: row.transition,
+            important: r.get()?,
+            layout: r.get()?,
+            effects: r.get()?,
+            background: r.get()?,
+            propagate_body: r.get()?,
+            themed_button: r.get()?,
+            cursor: r.get()?,
+            selectable: r.get()?,
+            contain_scroll: r.get()?,
+            plain_control: r.get()?,
+            hide_outline: r.get()?,
+            inset_outline: r.get()?,
+            outer_outline: r.get()?,
+            inset_shadows: r.get()?,
+            outline_offset: r.get()?,
+            typography: r.get()?,
+            radii: r.get()?,
+            image_radius: r.get()?,
+            object_fit: r.get()?,
+            object_position: r.get()?,
+            border: r.get()?,
+            sides: r.get()?,
+            visible_overflow: r.get()?,
+            shadows: r.get()?,
+            scroll: r.get()?,
+            families: r.get()?,
+            language: r.get()?,
+            line: r.get()?,
+            align: r.get()?,
+            resize: r.get()?,
+            wrap: r.get()?,
+            italic: r.get()?,
+            underline: r.get()?,
+            runs: r.get()?,
+            white_space: r.get()?,
+            ellipsis: r.get()?,
+            alpha: r.get()?,
+            text_alpha: r.get()?,
+            placeholder: r.get()?,
+            local_color: r.get()?,
+            color: r.get()?,
+            size: r.get()?,
+            weight: r.get()?,
+            svg: r.get()?,
+        };
+        r.end()?;
+        Ok(v)
+    }
+    fn materialize(&self, mut observe: impl FnMut(&'static str)) -> R<View> {
+        let mut budget = LIMIT * 2;
+        let mut r = self.reader(&self.bytes[HEADER..self.nodes], &mut budget);
+        let mut view = View {
+            version: r.get()?,
+            contract: r.get()?,
+            engine: r.get()?,
+            renderer: r.get()?,
+            mode: r.get()?,
+            title: r.get()?,
+            tab_boundary: r.get()?,
+            size: r.get()?,
+            switches: r.get()?,
+            motion_media: r.get()?,
+            breakpoints: r.get()?,
+            strings: r.get()?,
+            script: r.get()?,
+            bridge: r.get()?,
+            nodes: Vec::new(),
+            styles: Vec::new(),
+        };
+        r.reserve(self.node_count().saturating_mul(size_of::<Node>()))?;
+        r.reserve(self.style_count().saturating_mul(size_of::<Paint>()))?;
+        r.end()?;
+        view.nodes = (0..self.node_count())
+            .map(|i| self.node_value(i, &mut budget))
+            .collect::<R<_>>()?;
+        view.styles = (0..self.style_count())
+            .map(|i| self.style_value(i, &mut budget))
+            .collect::<R<_>>()?;
+        if let Some(b) = view.bridge.as_mut() {
+            if b.plan.is_some() {
+                return Err(BAD);
+            }
+            if self.plan < self.pool {
+                observe("plan_begin");
+                let mut r = self.reader(&self.bytes[self.plan..self.pool], &mut budget);
+                b.plan = Some(r.get()?);
+                r.end()?;
+                observe("plan_end");
+            }
+        } else if self.plan != self.pool {
+            return Err(BAD);
+        }
+        Ok(view)
+    }
+}
+pub fn decode(bytes: &[u8]) -> Result<View, String> {
+    decode_measured(bytes, |_| {})
+}
+pub fn decode_measured(bytes: &[u8], observe: impl FnMut(&'static str)) -> Result<View, String> {
+    Archive::open(bytes)?.materialize(observe).map_err(error)
+}
+pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
+    view.validate_tables()?;
+    let plan = view.bridge.as_mut().and_then(|b| b.plan.take());
+    let mut w = Writer::default();
+    w.bytes.resize(HEADER, 0);
+    w.bytes[..4].copy_from_slice(MAGIC);
+    w.patch(4, FORMAT as usize);
+    view.version.put(&mut w);
+    view.contract.put(&mut w);
+    view.engine.put(&mut w);
+    view.renderer.put(&mut w);
+    view.mode.put(&mut w);
+    view.title.put(&mut w);
+    view.tab_boundary.put(&mut w);
+    view.size.put(&mut w);
+    view.switches.put(&mut w);
+    view.motion_media.put(&mut w);
+    view.breakpoints.put(&mut w);
+    view.strings.put(&mut w);
+    view.script.put(&mut w);
+    view.bridge.put(&mut w);
+    let base = w.bytes.len();
+    w.patch(16, base);
+    w.patch(20, view.nodes.len());
+    w.bytes.resize(base + NODE * view.nodes.len(), 0);
+    for (i, v) in view.nodes.iter().enumerate() {
+        let p = base + i * NODE;
+        w.patch(p, w.bytes.len());
+        let source = w.intern(&v.source_tag);
+        let tag = w.intern(&v.tag);
+        w.patch(p + 8, source as usize);
+        w.patch(p + 12, tag as usize);
+        w.patch(p + 16, v.parent.unwrap_or(usize::MAX));
+        w.patch(p + 20, v.literal.unwrap_or(usize::MAX));
+        v.classes.put(&mut w);
+        v.mask.put(&mut w);
+        v.switch.put(&mut w);
+        v.bindings.put(&mut w);
+        v.style_owner.put(&mut w);
+        v.inherited.put(&mut w);
+        v.lookup.put(&mut w);
+        v.styles.put(&mut w);
+        w.patch(p + 4, w.bytes.len());
+    }
+    let base = w.bytes.len();
+    w.patch(24, base);
+    w.patch(28, view.styles.len());
+    w.bytes.resize(base + STYLE * view.styles.len(), 0);
+    for (i, v) in view.styles.iter().enumerate() {
+        let p = base + i * STYLE;
+        w.patch(p, w.bytes.len());
+        w.bytes[p + 8..p + 16].copy_from_slice(&v.transition.to_le_bytes());
+        v.important.put(&mut w);
+        v.layout.put(&mut w);
+        v.effects.put(&mut w);
+        v.background.put(&mut w);
+        v.propagate_body.put(&mut w);
+        v.themed_button.put(&mut w);
+        v.cursor.put(&mut w);
+        v.selectable.put(&mut w);
+        v.contain_scroll.put(&mut w);
+        v.plain_control.put(&mut w);
+        v.hide_outline.put(&mut w);
+        v.inset_outline.put(&mut w);
+        v.outer_outline.put(&mut w);
+        v.inset_shadows.put(&mut w);
+        v.outline_offset.put(&mut w);
+        v.typography.put(&mut w);
+        v.radii.put(&mut w);
+        v.image_radius.put(&mut w);
+        v.object_fit.put(&mut w);
+        v.object_position.put(&mut w);
+        v.border.put(&mut w);
+        v.sides.put(&mut w);
+        v.visible_overflow.put(&mut w);
+        v.shadows.put(&mut w);
+        v.scroll.put(&mut w);
+        v.families.put(&mut w);
+        v.language.put(&mut w);
+        v.line.put(&mut w);
+        v.align.put(&mut w);
+        v.resize.put(&mut w);
+        v.wrap.put(&mut w);
+        v.italic.put(&mut w);
+        v.underline.put(&mut w);
+        v.runs.put(&mut w);
+        v.white_space.put(&mut w);
+        v.ellipsis.put(&mut w);
+        v.alpha.put(&mut w);
+        v.text_alpha.put(&mut w);
+        v.placeholder.put(&mut w);
+        v.local_color.put(&mut w);
+        v.color.put(&mut w);
+        v.size.put(&mut w);
+        v.weight.put(&mut w);
+        v.svg.put(&mut w);
+        w.patch(p + 4, w.bytes.len());
+    }
+    w.patch(32, w.bytes.len());
+    if let Some(plan) = plan {
+        plan.put(&mut w)
+    }
+    w.patch(36, w.bytes.len());
+    w.patch(40, w.ids.len());
+    let start = w.bytes.len() + w.offsets.len() * 4;
+    if start + w.pool.len() > LIMIT || w.invalid {
+        return Err(error("unsupported data or size"));
+    }
+    for end in w
+        .offsets
+        .iter()
+        .skip(1)
+        .copied()
+        .chain([w.pool.len() as u32])
+    {
+        w.bytes
+            .extend_from_slice(&((start as u32) + end).to_le_bytes());
+    }
+    w.bytes.extend_from_slice(&w.pool);
+    w.patch(8, w.bytes.len());
+    w.patch(12, crc32fast::hash(&w.bytes[16..]) as usize);
+    Ok(w.bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn invalid_offsets_are_rejected_even_with_valid_crc() {
+        let mut bytes = vec![0u8; HEADER + NODE + 5];
+        bytes[..4].copy_from_slice(MAGIC);
+        let end = HEADER + NODE;
+        let len = bytes.len();
+        for (i, n) in [
+            (4, 2),
+            (8, len),
+            (16, HEADER),
+            (20, 1),
+            (24, end),
+            (32, end),
+            (36, end),
+            (40, 1),
+            (HEADER, end),
+            (HEADER + 4, end),
+            (end, len),
+        ] {
+            bytes[i..i + 4].copy_from_slice(&(n as u32).to_le_bytes());
+        }
+        let seal = |b: &mut [u8]| {
+            let crc = crc32fast::hash(&b[16..]);
+            b[12..16].copy_from_slice(&crc.to_le_bytes());
+        };
+        seal(&mut bytes);
+        assert!(Archive::open(&bytes).is_ok());
+        for i in [16, 20, 24, 28, 32, 36, 40, HEADER, HEADER + 4, end, len - 1] {
+            let mut bad = bytes.clone();
+            bad[i] = 255;
+            seal(&mut bad);
+            assert!(Archive::open(&bad).is_err(), "offset {i}");
+        }
+    }
+}

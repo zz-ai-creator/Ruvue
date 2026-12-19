@@ -1,6 +1,6 @@
 //! Resolve CSS motion at the same cascade boundary as the other computed values.
 pub(super) mod data;
-mod emit;
+pub(super) mod emit;
 mod timing;
 mod value;
 use super::{Error, Style, values};
