@@ -16,10 +16,17 @@ struct Call<'a> {
     callee: Option<Span>,
     receiver: Option<(u32, bool)>,
 }
+struct Inline<'a> {
+    call: u32,
+    span: Span,
+    arrow: bool,
+    action: Action<'a>,
+}
 #[derive(Default)]
 struct Frame<'a> {
     calls: Vec<Call<'a>>,
     callbacks: Vec<Frame<'a>>,
+    inline: Vec<Inline<'a>>,
     aliases: BTreeMap<&'a str, Vec<&'a str>>,
     members: BTreeMap<&'a str, Vec<&'a str>>,
     statements: BTreeMap<u32, u32>,
@@ -176,6 +183,28 @@ impl<'a> Visit<'a> for Frame<'a> {
                 receiver: receiver.map(|(_, computed)| (id.span.end, computed)),
             });
         }
+        if !call.optional && matches!(call.callee, Expression::Identifier(_)) {
+            for arg in call.arguments.iter().filter_map(|arg| arg.as_expression()) {
+                let (arrow, action) = match arg {
+                    Expression::ArrowFunctionExpression(f) if !f.r#async => {
+                        (true, Action::arrow(f))
+                    }
+                    Expression::FunctionExpression(f)
+                        if !f.r#async && !f.generator && f.id.is_none() =>
+                    {
+                        let Some(body) = &f.body else { continue };
+                        (false, Action::block(&f.params, body))
+                    }
+                    _ => continue,
+                };
+                self.inline.push(Inline {
+                    call: call.span.start,
+                    span: arg.span(),
+                    arrow,
+                    action,
+                });
+            }
+        }
         walk::walk_call_expression(self, call);
     }
 }
@@ -219,6 +248,18 @@ impl Frame<'_> {
                 insertions.push((start, "yield* __rvmodelResult("));
                 insertions.push((end, ")"));
             }
+        }
+        // Keep the original callable for ordinary uses. Its resumable twin
+        // closes over the same lexical environment at this exact call site.
+        let mut closures = Vec::new();
+        for inline in &self.inline {
+            let code = inline.action.generate(source);
+            let receiver = if inline.arrow { ".bind(this)" } else { "" };
+            closures.push((inline.span, format!(",{code}{receiver})")));
+        }
+        for (span, suffix) in &closures {
+            insertions.push((span.start, "__rvcallback("));
+            insertions.push((span.end, suffix.as_str()));
         }
         insertions.sort_by_key(|(pos, _)| *pos);
         let mut out = String::new();
@@ -279,6 +320,55 @@ impl<'a> Action<'a> {
         }
     }
 
+    fn prepare_inline(
+        &mut self,
+        outer: &Frame<'a>,
+        emitters: &BTreeSet<&'a str>,
+        models: &BTreeSet<&'a str>,
+    ) {
+        if self.frame.inline.is_empty() {
+            return;
+        }
+        let mut functions = emitters.clone();
+        functions.extend(&self.arguments);
+        let mut cells = models.clone();
+        for &name in self.frame.aliases.keys().chain(outer.aliases.keys()) {
+            let names = targets(name, &self.frame, outer);
+            if !names.is_disjoint(emitters) || !names.is_disjoint(&self.arguments) {
+                functions.insert(name);
+            }
+            if !names.is_disjoint(models) {
+                cells.insert(name);
+            }
+        }
+        let frame = &mut self.frame;
+        frame.inline.retain_mut(|inline| {
+            if !frame
+                .calls
+                .iter()
+                .any(|call| call.span.start == inline.call)
+            {
+                return false;
+            }
+            let child = &mut inline.action;
+            let mut calls = std::mem::take(&mut child.frame.calls);
+            calls.retain(|call| {
+                let candidates = call.candidates(&child.frame, outer);
+                if call.callee.is_some() {
+                    !functions.is_disjoint(&candidates) || !child.arguments.is_disjoint(&candidates)
+                } else {
+                    !cells.is_disjoint(&candidates)
+                }
+            });
+            child.frame.calls = calls;
+            if child.frame.calls.is_empty() {
+                return false;
+            }
+            child.prepare_inline(outer, &functions, &cells);
+            true
+        });
+    }
+
     fn generate(&self, source: &str) -> String {
         let mut code = String::from("function*");
         let params = self.params.source_text(source);
@@ -317,6 +407,22 @@ fn targets<'a>(name: &'a str, local: &Frame<'a>, outer: &Frame<'a>) -> BTreeSet<
         }
     }
     seen
+}
+
+impl<'a> Call<'a> {
+    fn candidates(&self, local: &Frame<'a>, outer: &Frame<'a>) -> BTreeSet<&'a str> {
+        let mut names = targets(self.name, local, outer);
+        if self.receiver.is_some() {
+            for receiver in std::mem::take(&mut names) {
+                for frame in [local, outer] {
+                    for member in frame.members.get(receiver).into_iter().flatten() {
+                        names.extend(targets(member, local, outer));
+                    }
+                }
+            }
+        }
+        names
+    }
 }
 
 #[cfg(test)]
@@ -370,7 +476,7 @@ pub(super) fn checked_actions(
     let mut checkpoints = BTreeMap::<_, BTreeSet<u32>>::new();
     for (&key, action) in &frames {
         for call in &action.frame.calls {
-            let mut candidates = targets(call.name, &action.frame, &outer);
+            let candidates = call.candidates(&action.frame, &outer);
             // A synchronous helper can receive a callback from any caller.
             // Resolve the actual function at invocation, including local aliases.
             // Ordinary callbacks return without yielding to the native owner.
@@ -383,16 +489,6 @@ pub(super) fn checked_actions(
                     pending.push(key);
                 }
                 sites.insert(call.span.start);
-            }
-            if call.receiver.is_some() {
-                let receivers = std::mem::take(&mut candidates);
-                for receiver in receivers {
-                    for frame in [&action.frame, &outer] {
-                        for member in frame.members.get(receiver).into_iter().flatten() {
-                            candidates.extend(targets(member, &action.frame, &outer));
-                        }
-                    }
-                }
             }
             if call.callee.is_some() {
                 for target in candidates {
@@ -419,7 +515,11 @@ pub(super) fn checked_actions(
             sites.insert(pos);
         }
     }
-    for action in frames.values() {
+    // An iteration inside a helper callback has the same suspension limit
+    // as one in its enclosing action.
+    let mut scopes = frames.values().collect::<Vec<_>>();
+    while let Some(action) = scopes.pop() {
+        scopes.extend(action.frame.inline.iter().map(|inline| &inline.action));
         let mut nested = action.frame.callbacks.iter().collect::<Vec<_>>();
         while let Some(callback) = nested.pop() {
             nested.extend(&callback.callbacks);
@@ -445,12 +545,15 @@ pub(super) fn checked_actions(
         }
     }
     let mut out = String::new();
+    let functions = checkpoints.keys().copied().chain([emitter]).collect();
+    let cells = models.values().map(String::as_str).collect();
     for (name, sites) in checkpoints {
         let mut action = frames.remove(name).unwrap();
         action
             .frame
             .calls
             .retain(|call| sites.contains(&call.span.start));
+        action.prepare_inline(&outer, &functions, &cells);
         let code = action.generate(source);
         out.push_str(&format!(
             "\n;__rvsync.set({name:?},{code});__rvtargets.set({name},__rvsync.get({name:?}));"
@@ -467,6 +570,7 @@ fn reject_unresumable_iteration_callbacks() {
         "rows['forEach'](function () { draft.value++ })",
         "rows.reduce(() => { const send = notify; send('tick') }, 0)",
         "rows.filter(sendTick)",
+        "invoke(() => rows.map(() => notify('tick')))",
         "rows.some(() => rows.every(() => sendTick()))",
     ] {
         let src = format!("function sendTick(){{notify('tick')}} function run(){{{body}}}");
@@ -574,6 +678,30 @@ fn checkpoints_only_for_model_writes_in_the_current_frame() {
     assert!(js.contains("__rvmodelResult(++draft.value)"));
     assert!(js.contains("yield* __rvresolve(step)"));
     assert!(js.contains("later(() => draft.value++)"));
+}
+
+#[test]
+fn inline_callbacks_share_the_action_scope() {
+    let js = actions(
+        r#"
+        function invoke(cb) { return cb() }
+        function run() {
+            const send = notify;
+            invoke(() => invoke(function() {
+                const a = send, b = a;
+                b("tick"); return total.value
+            }));
+            invoke(() => 42);
+        }
+        "#,
+        "notify",
+        &BTreeMap::new(),
+    );
+    assert_eq!(js.matches("__rvcallback(").count(), 2, "{js}");
+    assert!(js.contains("yield* __rvresolve(b)"));
+    let arena = oxc_allocator::Allocator::default();
+    let generated = oxc_parser::Parser::new(&arena, &js, SourceType::mjs()).parse();
+    assert!(generated.diagnostics.is_empty(), "{js}");
 }
 
 #[test]

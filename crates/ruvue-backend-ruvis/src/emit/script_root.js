@@ -63,7 +63,13 @@
         return value;
     }
     const __rvsync = new Map();
-    const __rvtargets = new Map();
+    // Inline callbacks can be created on every input. Their registrations
+    // must not keep the closures or captured component state alive.
+    const __rvtargets = new WeakMap();
+    function __rvcallback(fn, action) {
+        __rvtargets.set(fn, action);
+        return fn;
+    }
     __rvtargets.set(__rvemit, function* (...args) { yield __rvemit(...args); });
     // A parameter or block binding can shadow a top-level helper. Resolve by
     // function identity before delegating, and evaluate arguments only once.

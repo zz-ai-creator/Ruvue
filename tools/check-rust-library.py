@@ -391,6 +391,26 @@ const tick = () => {
         for engine in ("quickjs", "v8"):
             assert len(run(app, "test", "--engine", engine)["steps"]) == 5
             print("Higher-order callback", engine, flush=True)
+        write(pulse, original.replace("const tick = () => fire()", """
+function invoke(callback) { const f = callback; return f() }
+const forward = fn => invoke(fn)
+const tick = () => {
+    let count = 0
+    const result = forward(() => {
+        const a = notify, b = a
+        return forward(function() {
+            const first = b, second = first
+            count++
+            second("tick")
+            return total.value
+        })
+    })
+    if (count !== 1) throw Error("replayed")
+    return result
+}"""))
+        for engine in ("quickjs", "v8"):
+            assert len(run(app, "test", "--engine", engine)["steps"]) == 5
+            print("Inline closures", engine, flush=True)
         write(pulse, original.replace("i<3", "i<1025"))
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)
