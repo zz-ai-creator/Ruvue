@@ -10,7 +10,7 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 
 **纯 Rust 应用无需 JavaScript 引擎。** 也可以用 TypeScript 或 JavaScript 编写组件，在同一工程中与 Rust 组件混用。
 
-[English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [路线图](#路线图)
+[English](README.md) · [快速开始](#快速开始) · [Studio](#示例与-css-生态) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [路线图](#路线图)
 
 [![Still 专注计时器，背景为暮色中的山湖](docs/media/focus.png)](examples/focus/App.rv)
 
@@ -134,6 +134,27 @@ function add(): void {
 **混合模式。** [TypeScript 父组件](apps/cli/tests/fixtures/rust/mixed/App.rv)向 [Rust 编辑器](apps/cli/tests/fixtures/rust/mixed/ClearField.rv)传入标签。用户点击 Clear 后，编辑器通过事件传回清空前的值，由父组件显示。[脚本支持范围](docs/guide/scripts.zh-CN.md)
 
 ## 示例与 CSS 生态
+
+### Forma Studio · 矢量海报编辑器
+
+[![Forma Studio 原生窗口，左侧为图层，中间是花卉海报，右侧为选中花朵的颜色、位置与缩放属性](docs/media/studio.png)](examples/studio/App.rv)
+
+**Rust + Drawing**　[组件源码](examples/studio/App.rv) · [交互测试](examples/studio/test.json) · [复现两张截图](examples/studio/showcase.json)
+
+双击黄色雏菊，在右侧换色、移动或缩放，再用 **Undo** 和 **Redo** 比较效果。工具栏的缩放只改变视口，右侧的缩放改变选中对象。Rust 为每条矢量路径分配稳定的 ID，[Drawing](docs/guide/graphics.zh-CN.md) 用它识别双击的对象，缩放后也能选中同一朵花。
+
+<details>
+<summary>查看改色、移动雏菊并将视口放大到 110% 后的 Preview 效果</summary>
+
+![Forma Studio 原生预览，紫色雏菊、黄色紫菀和深蓝花瓶](docs/media/studio-preview.png)
+
+</details>
+
+```sh
+ruvue run examples/studio/App.rv --watch
+```
+
+### 更多示例与样式库
 
 从[任务列表](examples/rust-tasks/App.rv)了解带键列表与子组件事件，在 [Rust 工作台](examples/rust-workbench/README.md)中查看跨包组件复用，或运行[图形示例](apps/cli/tests/fixtures/rust/graphics/App.rv)体验平移、缩放与命中测试。
 

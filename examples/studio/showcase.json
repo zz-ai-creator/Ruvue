@@ -1,0 +1,14 @@
+[
+  {"screenshot":"docs/media/studio.png"},
+  {"doubleClick":[619,305]},
+  {"click":"Lilac"},
+  {"click":"Move right"},
+  {"click":"Grow"},
+  {"click":"Select Aster"},
+  {"click":"Marigold"},
+  {"click":"Select Vase"},
+  {"click":"Ink"},
+  {"click":"Zoom in"},
+  {"click":"Preview"},
+  {"screenshot":"docs/media/studio-preview.png"}
+]

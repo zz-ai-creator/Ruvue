@@ -14,6 +14,7 @@ ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events
 
 | 任务 | Rust | 脚本对照 | 测试 |
 |---|---|---|---|
+| Forma Studio 矢量海报编辑器 | [App.rv](studio/App.rv) | Rust + Drawing | [JSON](studio/test.json) |
 | Still 专注计时器 | [App.rv](focus/App.rv) | 纯 Rust | [JSON](focus/test.json) |
 | 首次点击 | [Rust.rv](languages/Rust.rv) | [TypeScript.rv](languages/TypeScript.rv) | [JSON](languages/test.json) |
 | 输入与重置 | [Rust.rv](hello-world/Rust.rv) | [App.rv](hello-world/App.rv) | [JSON](hello-world/smoke.json) |

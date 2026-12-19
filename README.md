@@ -10,7 +10,7 @@ Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change app
 
 **Pure Rust needs no JavaScript engine.** You can also write components in TypeScript or JavaScript and mix them with Rust in the same project.
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Roadmap](#roadmap)
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Studio](#examples-and-css-libraries) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Roadmap](#roadmap)
 
 [![Still focus timer overlooking a mountain lake at sunset](docs/media/focus.png)](examples/focus/App.rv)
 
@@ -134,6 +134,27 @@ Both run the [same test](examples/languages/test.json). [More syntax pairs](docs
 **Mixed mode.** A [TypeScript parent](apps/cli/tests/fixtures/rust/mixed/App.rv) passes a label to a [Rust editor](apps/cli/tests/fixtures/rust/mixed/ClearField.rv). When the user clicks Clear, the editor emits the previous value and the parent displays it. [Supported script features](docs/guide/scripts.md)
 
 ## Examples and CSS libraries
+
+### Forma Studio · Vector poster editor
+
+[![Native Forma Studio window with a layer list, a botanical poster and the selected flower’s properties](docs/media/studio.png)](examples/studio/App.rv)
+
+**Rust + Drawing** · [Component source](examples/studio/App.rv) · [Interaction test](examples/studio/test.json) · [Reproduce both screenshots](examples/studio/showcase.json)
+
+Double-click the yellow daisy. Change its fill, position or scale in **Properties**, then compare the results with **Undo** and **Redo**. The toolbar zooms the viewport while the inspector scales the selected object. Rust assigns stable IDs to vector paths so [Drawing](docs/guide/graphics.md) can identify the same flower after you zoom.
+
+<details>
+<summary>Show Preview after recoloring the artwork, moving the daisy and zooming to 110%</summary>
+
+![Native Forma Studio preview with a lilac daisy, golden aster and ink-blue vase](docs/media/studio-preview.png)
+
+</details>
+
+```sh
+ruvue run examples/studio/App.rv --watch
+```
+
+### More examples and CSS libraries
 
 Try the [task list](examples/rust-tasks/App.rv) for keyed rows and child events, the [Rust workbench](examples/rust-workbench/README.md) for a multi-package application, or the [graphics example](apps/cli/tests/fixtures/rust/graphics/App.rv) for panning, zooming and hit testing.
 

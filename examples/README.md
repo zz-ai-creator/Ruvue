@@ -14,6 +14,7 @@ ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events
 
 | Task | Rust | Script comparison | Test |
 |---|---|---|---|
+| Forma Studio vector poster editor | [App.rv](studio/App.rv) | Rust + Drawing | [JSON](studio/test.json) |
 | Still focus timer | [App.rv](focus/App.rv) | Rust only | [JSON](focus/test.json) |
 | First click | [Rust.rv](languages/Rust.rv) | [TypeScript.rv](languages/TypeScript.rv) | [JSON](languages/test.json) |
 | Edit and reset | [Rust.rv](hello-world/Rust.rv) | [App.rv](hello-world/App.rv) | [JSON](hello-world/smoke.json) |

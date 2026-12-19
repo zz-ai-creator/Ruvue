@@ -1,0 +1,462 @@
+<template>
+  <window title="Forma Studio" width="1100px" height="660px" class="app">
+    <div class="bar">
+      <img class="logo" src="./mark.svg" alt="" width="30px" height="30px" />
+      <text class="wordmark">Forma Studio</text>
+      <text class="file">Botanical study</text>
+      <div class="spacer"/>
+      <button :disabled="undo_stack.length === 0" @click="undo">Undo</button>
+      <button :disabled="redo_stack.length === 0" @click="redo">Redo</button>
+      <div class="divider"/>
+      <button @click="zoom_out" aria-label="Zoom out">−</button>
+      <button @click="fit" aria-label="Actual size">{{ zoom }}%</button>
+      <button @click="zoom_in" aria-label="Zoom in">+</button>
+      <div class="divider"/>
+      <button @click="reset">Reset</button>
+      <button class="primary" @click="toggle">{{ preview ? 'Edit' : 'Preview' }}</button>
+    </div>
+    <div class="workspace">
+      <div class="layers">
+        <text class="heading">Layers</text>
+        <div class="entry" v-for="item in layers" :key="item.id">
+          <div class="dot" :class="{ c0: item.color === 0, c1: item.color === 1, c2: item.color === 2, c3: item.color === 3, c4: item.color === 4, c5: item.color === 5 }"/>
+          <button class="layer" :aria-label="item.label" :class="{ selected: selected === item.id }" @click="select(item.id)">{{ item.name }}</button>
+        </div>
+        <div class="spacer"/>
+        <text class="caption">ARTBOARD</text>
+        <text class="detail">440 × 480 px</text>
+      </div>
+      <div class="stage">
+        <drawing class="art" :source="art" aria-label="Botanical poster" @dblclick="pick"/>
+      </div>
+      <div class="panel">
+        <text class="heading">Properties</text>
+        <text class="caption">SELECTION</text>
+        <text class="name">{{ name }}</text>
+        <text class="caption">FILL</text>
+        <div class="palette">
+          <button class="swatch c0" @click="paint(0)" aria-label="Vermilion">{{ color === 0 ? '✓' : '' }}</button>
+          <button class="swatch c1" @click="paint(1)" aria-label="Marigold">{{ color === 1 ? '✓' : '' }}</button>
+          <button class="swatch c2" @click="paint(2)" aria-label="Jade">{{ color === 2 ? '✓' : '' }}</button>
+          <button class="swatch c3" @click="paint(3)" aria-label="Cobalt">{{ color === 3 ? '✓' : '' }}</button>
+          <button class="swatch c4" @click="paint(4)" aria-label="Lilac">{{ color === 4 ? '✓' : '' }}</button>
+          <button class="swatch c5" @click="paint(5)" aria-label="Ink">{{ color === 5 ? '✓' : '' }}</button>
+        </div>
+        <text class="detail">{{ hex }}</text>
+        <text class="caption">POSITION</text>
+        <div class="pair">
+          <text class="field">X   {{ x }}</text>
+          <text class="field">Y   {{ y }}</text>
+        </div>
+        <div class="pair">
+          <button class="key" aria-label="Move left" @click="left">←</button>
+          <button class="key" aria-label="Move up" @click="up">↑</button>
+          <button class="key" aria-label="Move down" @click="down">↓</button>
+          <button class="key" aria-label="Move right" @click="right">→</button>
+        </div>
+        <text class="caption">SCALE</text>
+        <div class="pair">
+          <button class="key" aria-label="Shrink" @click="shrink">−</button>
+          <text class="scale">{{ scale }}%</text>
+          <button class="key" aria-label="Grow" @click="grow">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="status">
+      <text>Double-click a shape to select it</text>
+      <div class="spacer"/>
+      <text>Ruvue   /   Rust + Drawing</text>
+    </div>
+  </window>
+</template>
+
+<script lang="rust">
+use ruvue_runtime::graphics::{DrawingSource, Path};
+use std::f32::consts::TAU;
+
+#[derive(Clone, PartialEq)]
+struct Layer {
+    label: String,
+    id: i32,
+    name: String,
+    x: i32,
+    y: i32,
+    scale: i32,
+    color: i32,
+}
+
+struct State {
+    layers: Vec<Layer>,
+    undo_stack: Vec<Layer>,
+    redo_stack: Vec<Layer>,
+    selected: i32,
+    zoom: i32,
+    preview: bool,
+    art: DrawingSource,
+}
+
+fn ink(index: i32) -> u32 {
+    [0xff5036, 0xffb800, 0x008675, 0x304ce0, 0xb79af8, 0x19223b][index as usize]
+}
+
+fn init() -> State {
+    let mut state = State {
+        layers: [
+            ("Poppy", 158, 132, 0),
+            ("Daisy", 315, 203, 1),
+            ("Aster", 297, 75, 4),
+            ("Vase", 220, 373, 3),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (name, x, y, color))| Layer {
+            label: format!("Select {name}"),
+            id: i as i32,
+            name: name.into(),
+            x,
+            y,
+            scale: 100,
+            color,
+        })
+        .collect(),
+        undo_stack: Vec::new(),
+        redo_stack: Vec::new(),
+        selected: 0,
+        preview: false,
+        zoom: 100,
+        art: DrawingSource::default(),
+    };
+    state.art.edit(|paths| {
+        paths.insert(1, Path::rect([4., 6., 440., 480.], 0xd9dbe6).unwrap());
+        paths.insert(2, Path::rect([0., 0., 440., 480.], 0xfff3d8).unwrap());
+        for (i, (x, y, r)) in [
+            (48., 65., 15.),
+            (374., 109., 19.),
+            (65., 375., 12.),
+            (357., 404., 14.),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            paths.insert(
+                3 + i as u64,
+                curve(ink(5), |t| {
+                    [x + r * t.cos().powi(3), y + r * t.sin().powi(3)]
+                }),
+            );
+        }
+    });
+    state.redraw(3);
+    state.fit();
+    state
+}
+
+// Sample a closed curve directly into a filled vector path.
+fn curve(color: u32, point: impl Fn(f32) -> [f32; 2]) -> Path {
+    let points = (0..96)
+        .map(|i| point(TAU * i as f32 / 96.))
+        .collect::<Vec<_>>();
+    Path::polygon(points, color).unwrap()
+}
+
+impl State {
+    fn name(&self) -> String {
+        self.layers[self.selected as usize].name.clone()
+    }
+    fn x(&self) -> i32 {
+        self.layers[self.selected as usize].x
+    }
+    fn y(&self) -> i32 {
+        self.layers[self.selected as usize].y
+    }
+    fn color(&self) -> i32 {
+        self.layers[self.selected as usize].color
+    }
+    fn hex(&self) -> String {
+        format!("#{:06X}", ink(self.color()))
+    }
+    fn scale(&self) -> i32 {
+        self.layers[self.selected as usize].scale
+    }
+
+    // A vase edit moves every stem. Flower edits only touch their own group.
+    // A selection change (-1) only updates the eight corner paths.
+    fn redraw(&mut self, changed: i32) {
+        let vase = &self.layers[3];
+        let (vx, vy) = (vase.x as f32, vase.y as f32);
+        self.art.edit(|paths| {
+            // Keep stems behind the flowers. Each group owns a hundred IDs.
+            for layer in &self.layers {
+                if changed != 3 && changed != layer.id {
+                    continue;
+                }
+                let (x, y) = (layer.x as f32, layer.y as f32);
+                let s = layer.scale as f32 / 100.;
+                let fill = ink(layer.color);
+                let base = (layer.id as u64 + 1) * 100;
+                if layer.id == 3 {
+                    paths.insert(
+                        base,
+                        curve(fill, |t| [x + 91. * s * t.cos(), y + 74. * s * t.sin()]),
+                    );
+                    paths.insert(
+                        base + 1,
+                        Path::rect([x - 50. * s, y - 89. * s, 100. * s, 58. * s], fill).unwrap(),
+                    );
+                    for i in 0..5 {
+                        let dx = (i as f32 - 2.) * 26.;
+                        paths.insert(
+                            base + 2 + i,
+                            curve(0xfff3d8, |t| {
+                                [
+                                    x + (dx + 5. * t.cos()) * s,
+                                    y + (56. - dx.abs() * 0.28) * s * t.sin(),
+                                ]
+                            }),
+                        );
+                    }
+                    continue;
+                }
+                let stem = 10 + layer.id as u64 * 10;
+                paths.insert(
+                    stem,
+                    Path::polygon(
+                        [[vx - 4., vy], [x - 4., y], [x + 4., y], [vx + 4., vy]],
+                        ink(5),
+                    )
+                    .unwrap(),
+                );
+                let (radius, petals, core) =
+                    [(84., 8, 26.), (68., 13, 21.), (47., 10, 14.)][layer.id as usize];
+                for i in 0..petals {
+                    let a = TAU * i as f32 / petals as f32 + 0.16;
+                    paths.insert(
+                        base + i,
+                        curve(fill, |t| {
+                            let u = radius * (0.53 + 0.47 * t.cos());
+                            let v = radius * 2.88 / petals as f32 * t.sin();
+                            [
+                                x + (u * a.cos() - v * a.sin()) * s,
+                                y + (u * a.sin() + v * a.cos()) * s,
+                            ]
+                        }),
+                    );
+                }
+                paths.insert(
+                    base + 20,
+                    curve(ink(5), |t| [x + core * s * t.cos(), y + core * s * t.sin()]),
+                );
+                if layer.id == 0 {
+                    for i in 0..12 {
+                        let a = TAU * i as f32 / 12.;
+                        paths.insert(
+                            base + 21 + i,
+                            curve(0xffd459, |t| {
+                                [
+                                    x + s * (17. * a.cos() + 2. * t.cos()),
+                                    y + s * (17. * a.sin() + 2. * t.sin()),
+                                ]
+                            }),
+                        );
+                    }
+                }
+            }
+            if changed == 3 {
+                for (i, (dx, dy)) in [
+                    (-165., -152.),
+                    (-176., -79.),
+                    (159., -87.),
+                    (145., -37.),
+                    (-125., -26.),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let x = (vx + dx).clamp(14., 426.);
+                    let y = (vy + dy).clamp(14., 466.);
+                    paths.insert(
+                        50 + i as u64,
+                        curve(if i % 2 == 0 { ink(2) } else { ink(5) }, |t| {
+                            let along = (1. + t.cos()) * 0.5;
+                            let across = t.sin() * t.sin().abs() * 0.17;
+                            [
+                                x + (vx - x) * along + (y - vy) * across,
+                                y + (vy - y) * along - (x - vx) * across,
+                            ]
+                        }),
+                    );
+                }
+            }
+            // Corner marks are editor chrome and disappear in preview.
+            paths.retain(|id, _| *id < 500);
+            if !self.preview {
+                let layer = &self.layers[self.selected as usize];
+                let radius =
+                    [84., 68., 47., 91.][self.selected as usize] * layer.scale as f32 / 100. + 6.;
+                for i in 0..4 {
+                    let x = layer.x as f32 + if i % 2 == 0 { -radius } else { radius };
+                    let y = layer.y as f32 + if i < 2 { -radius } else { radius };
+                    for (j, (w, h)) in [(14., 2.), (2., 14.)].into_iter().enumerate() {
+                        let left = if i % 2 == 0 { x } else { x - w };
+                        let top = if i < 2 { y } else { y - h };
+                        paths.insert(
+                            500 + i * 2 + j as u64,
+                            Path::rect([left, top, w, h], 0x6747ed).unwrap(),
+                        );
+                    }
+                }
+            }
+        });
+    }
+
+    fn pick(&mut self, id: String, _x: f64, _y: f64) {
+        let key = id.parse::<i32>().unwrap_or(0);
+        let group = key / 100;
+        if (1..=4).contains(&group) {
+            self.select(group - 1);
+        } else if (10..=30).contains(&key) {
+            self.select(key / 10 - 1);
+        } else if (50..55).contains(&key) {
+            self.select(3);
+        }
+    }
+    fn select(&mut self, id: i32) {
+        self.selected = id;
+        self.preview = false;
+        self.redraw(-1);
+    }
+    fn paint(&mut self, color: i32) {
+        let mut next = self.layers[self.selected as usize].clone();
+        next.color = color;
+        self.apply(next);
+    }
+    fn adjust(&mut self, dx: i32, dy: i32, ds: i32) {
+        let mut layer = self.layers[self.selected as usize].clone();
+        layer.scale = (layer.scale + ds).clamp(60, 125);
+        let edge = ([84, 68, 47, 91][self.selected as usize] * layer.scale + 99) / 100;
+        layer.x = (layer.x + dx).clamp(edge, 440 - edge);
+        layer.y = (layer.y + dy).clamp(edge, 480 - edge);
+        if layer.id == 3 {
+            layer.x = layer.x.clamp(180, 260);
+            layer.y = layer.y.clamp(300, 390.min(480 - edge));
+        }
+        self.apply(layer);
+    }
+    fn apply(&mut self, next: Layer) {
+        let slot = &mut self.layers[self.selected as usize];
+        if *slot == next {
+            return;
+        }
+        if self.undo_stack.len() == 64 {
+            self.undo_stack.remove(0);
+        }
+        self.undo_stack.push(std::mem::replace(slot, next));
+        self.redo_stack.clear();
+        self.preview = false;
+        self.redraw(self.selected);
+    }
+    fn undo(&mut self) {
+        if let Some(previous) = self.undo_stack.pop() {
+            let id = previous.id;
+            self.redo_stack
+                .push(std::mem::replace(&mut self.layers[id as usize], previous));
+            self.selected = id;
+            self.preview = false;
+            self.redraw(id);
+        }
+    }
+    fn redo(&mut self) {
+        if let Some(next) = self.redo_stack.pop() {
+            let id = next.id;
+            self.undo_stack
+                .push(std::mem::replace(&mut self.layers[id as usize], next));
+            self.selected = id;
+            self.preview = false;
+            self.redraw(id);
+        }
+    }
+    fn left(&mut self) {
+        self.adjust(-8, 0, 0);
+    }
+    fn right(&mut self) {
+        self.adjust(8, 0, 0);
+    }
+    fn up(&mut self) {
+        self.adjust(0, -8, 0);
+    }
+    fn down(&mut self) {
+        self.adjust(0, 8, 0);
+    }
+    fn grow(&mut self) {
+        self.adjust(0, 0, 5);
+    }
+    fn shrink(&mut self) {
+        self.adjust(0, 0, -5);
+    }
+    fn view(&mut self, percent: i32) {
+        self.zoom = percent.clamp(50, 150);
+        let z = self.zoom as f32 / 100.;
+        self.art.camera([324. - 220. * z, 278. - 240. * z], z);
+    }
+    fn fit(&mut self) {
+        self.view(100);
+    }
+    fn zoom_in(&mut self) {
+        self.view(self.zoom + 10);
+    }
+    fn zoom_out(&mut self) {
+        self.view(self.zoom - 10);
+    }
+    fn toggle(&mut self) {
+        self.preview = !self.preview;
+        self.redraw(-1);
+    }
+    fn reset(&mut self) {
+        *self = init();
+    }
+}
+</script>
+
+<style scoped>
+.app { background: #ffffff; font-family: "Segoe UI"; font-size: 14px; color: #242437; }
+.bar, .workspace, .status, .palette, .pair { display: flex; align-items: center; }
+.bar { height: 64px; padding: 0px 22px; gap: 6px; border: 1px solid #e5e5ef; }
+.wordmark { font-size: 21px; font-weight: 700; margin-left: 3px; }
+.file { margin-left: 40px; font-size: 15px; font-weight: 600; }
+.spacer { flex: 1; }
+.divider { width: 1px; height: 22px; margin: 0px 12px; background: #dedee8; }
+button { height: 36px; padding: 0px 12px; color: #35354c; background: #ffffff; border: 0; border-radius: 8px; font-family: "Segoe UI"; font-size: 14px; font-weight: 600; }
+button:disabled { color: #9595a9; }
+button:hover { background: #efeff9; }
+.primary { width: 96px; color: #ffffff; background: #6546e8; }
+.primary:hover { background: #5136c8; }
+.workspace { height: 556px; width: 1100px; }
+.layers, .panel { box-sizing: border-box; flex-shrink: 0; display: flex; flex-direction: column; height: 556px; padding: 24px 16px; }
+.layers { width: 200px; padding: 24px; }
+.panel { width: 252px; padding: 24px; }
+.heading { font-size: 17px; font-weight: 600; margin-bottom: 20px; }
+.entry { display: flex; align-items: center; gap: 12px; height: 48px; }
+.dot { width: 16px; height: 16px; border-radius: 8px; }
+.layer { flex: 1; height: 40px; }
+.selected { color: #5e3ed9; background: #ede9ff; }
+.caption { color: #73748c; font-size: 12px; font-weight: 600; margin-top: 24px; margin-bottom: 10px; }
+.name { font-size: 20px; font-weight: 600; }
+.detail { color: #626278; font-size: 14px; }
+.stage, .art { flex-shrink: 0; box-sizing: border-box; width: 648px; height: 556px; background: #eeeff5; }
+.palette { gap: 7px; margin-bottom: 10px; }
+.swatch:hover { border: 2px solid #382e59; }
+.swatch { width: 28px; height: 28px; padding: 0px; border-radius: 14px; color: #ffffff; }
+.c0 { background: #ff5036; }
+.c1 { background: #ffb800; color: #222236; }
+.c2 { background: #008675; }
+.c3 { background: #304ce0; }
+.c4 { background: #b79af8; color: #222236; }
+.c5 { background: #19223b; }
+.pair { gap: 8px; margin-bottom: 8px; }
+.key { background: #f2f3f8; border-radius: 7px; }
+.field { box-sizing: border-box; width: 98px; padding: 9px 12px; }
+.key { width: 45px; font-size: 18px; padding: 0px; }
+.key:hover { background: #e2e0f8; }
+.scale { flex: 1; text-align: center; }
+.status { height: 40px; padding: 0px 22px; border: 1px solid #e5e5ef; color: #65667b; font-size: 13px; }
+</style>
