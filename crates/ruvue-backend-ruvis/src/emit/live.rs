@@ -44,6 +44,7 @@ struct Link {
     vector: Option<String>,
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
+    graphics: Option<(bool, String)>,
     load: Option<String>,
     layout_event: Option<(String, Option<String>)>,
     error: Option<String>,
@@ -794,6 +795,24 @@ impl Pass<'_> {
                 n.byte,
                 "Conflicting accessible names on the same native element".into(),
             ));
+        }
+        if matches!(n.tag.as_str(), "canvas" | "drawing") {
+            let mut sources = n.attributes.iter().filter(|a| a.name == "source");
+            let Some(source) = sources
+                .next()
+                .filter(|a| a.role == Role::Binding && self.native)
+            else {
+                return Err(error(n.byte, "Expected a native :source binding".into()));
+            };
+            if sources.next().is_some() || !n.children.is_empty() || n.content.is_some() {
+                return Err(error(
+                    n.byte,
+                    "Graphics nodes require one source and no children".into(),
+                ));
+            }
+            link.graphics = Some((n.tag == "drawing", binding(&source.value, source.byte)?));
+            n.attributes.retain(|a| a.name != "source");
+            n.tag = "div".into();
         }
         if n.tag == "surface" {
             if !n.children.is_empty() || n.content.is_some() {
@@ -2272,7 +2291,8 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
         .unwrap();
         writeln!(
             out,
-            "drag:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            "graphics:{:?},drag:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            link.graphics,
             link.drag,
             link.pointer_enter,link.pointer_leave,link.hint,link.slot_label,link.slot_description,link.edge_versions,link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
         )

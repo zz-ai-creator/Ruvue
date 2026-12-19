@@ -1,5 +1,33 @@
 # Drawing 视口接入计划
 
+## 协议 27 已接入的 Rust 子集
+
+在 Rust 的 State 里声明 `CanvasSource` 或 `DrawingSource`，从 `ruvue_runtime::graphics` 导入，使用门面包时也可从 `ruvue::graphics` 导入。模板使用同类型字段或同类型条件表达式。
+
+```html
+<drawing class="world" :source="alternate ? second : first"/>
+<canvas class="meter" :source="meter"/>
+```
+
+用 CSS 指定宽高。宿主将绘图放入内容区的专用节点，外层保留边框与内边距。路径使用逻辑坐标和 0xRRGGBB 不透明颜色。首版支持非零环绕闭合多边形和矩形。
+
+```rust
+let bar = Path::rect([8., 8., 24., 24.], 0x158274).unwrap();
+let mut first = DrawingSource::default();
+first.set(1, bar.clone());
+let meter = CanvasSource::new([bar]);
+```
+
+更新即时画面时替换整个 CanvasSource。保留式绘图使用 set、remove、edit 和 camera，批量更新请用 edit。相机变化共享几何数据，几何编辑使用写时复制，UI 线程逐项比较新旧集合并只更新变化的图形。大集合的编辑仍可能复制索引，时间轴仅提交当前片段的 128 个采样条。
+
+每个视图独立维护弱引用目录。组件持有不可变版本，普通补丁只传版本键，UI 线程读取共享路径。相机和 Ruvis 节点仅存在于 UI 线程。卸载和开发视图替换前解除 Drawing 的瓦片关联。隐藏后重新显示时同步最新版本。组件库示例见 [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv)。
+
+验证时运行 `python tools/check-rust-graphics.py CLI 新目录`。切换来源、平移、隐藏后换源、恢复、条件卸载重建、模板和 CSS 热编辑在 1× 和 2× 下对照 96 个完整裁区。检查实际 rustc 调用和宿主哈希及修改时间。另用 `python tools/check-rust-workbench.py CLI 新目录 --timeline` 检查跨语言消费和提交类型。设置 `RUVUE_GRAPHICS_TRACE=1` 可从宿主标准错误读取 Paths 与 Bitmap 提交计数。直接路径提交不证明 GPU 后端无回退。
+
+尚未覆盖完整 Canvas2D API、绘图对象点击命中、设备丢失和实窗 GPU 性能。现有 surface 来源单独维护。
+
+## 原定范围
+
 与 Rust-first 并行接入。Ruvis 锁定 208a6ae96d1891e59c77d37dfde36f86ae43c081，能力版本为 canvas2d 2、drawing 2、path-submission 1。以下为目标契约，锁定依赖本身不代表模板接入已验收。
 
 - `<canvas>` 对应 Ruvis Canvas2D 的即时绘图。使用 Canvas2D::recording 和 sync，分别记录 Paths、Bitmap 提交及渲染器软件回退。

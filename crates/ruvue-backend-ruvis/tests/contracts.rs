@@ -69,6 +69,42 @@ impl Drop for Project {
     }
 }
 #[test]
+fn native_graphics_sources_are_distinct_and_opaque() {
+    let p = Project::new("native-graphics");
+    let compile = |body: &str| {
+        let source = format!(
+            r#"<template><window>{body}</window></template>
+<script lang="rust">
+use ruvue_runtime::graphics::{{CanvasSource, DrawingSource}};
+#[derive(Default)]
+struct State {{ a: DrawingSource, b: DrawingSource, ink: CanvasSource, flag: bool }}
+</script>"#
+        );
+        p.write("App.rv", &source);
+        ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+    };
+    let program = compile(r#"<drawing :source="flag ? a : b"/><canvas :source="ink"/>"#).unwrap();
+    let ir = program
+        .development_ir("native", "software", "inspect")
+        .unwrap();
+    assert_eq!(ir["nodes"][1]["bindings"]["graphics"][0], true);
+    assert_eq!(ir["nodes"][2]["bindings"]["graphics"][0], false);
+    for invalid in [
+        r#"<drawing :source="ink"/>"#,
+        r#"<drawing :source="flag ? a : ink"/>"#,
+        r#"<canvas :source="b"/>"#,
+        r#"<drawing :source="flag"/>"#,
+        r#"<canvas source="ink"/>"#,
+        r#"<drawing/>"#,
+        r#"<drawing :source="a"><div/></drawing>"#,
+        r#"<surface :source="a"/>"#,
+        r#"<text>{{ ink }}</text>"#,
+    ] {
+        assert!(compile(invalid).is_err(), "{invalid}");
+    }
+}
+
+#[test]
 fn captured_drag_has_typed_offsets_and_requires_a_move_handler() {
     let p = Project::new("native-drag");
     let src = r#"<template><window><button @click="done" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>

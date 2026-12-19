@@ -59,6 +59,7 @@ struct Registry {
 }
 
 struct Shared {
+    graphics: crate::graphics::GraphicsPort,
     registry: Mutex<Registry>,
     dirty: AtomicBool,
     available: Condvar,
@@ -75,8 +76,12 @@ impl Default for TaskPort {
     }
 }
 impl TaskPort {
+    pub fn graphics(&self) -> &crate::graphics::GraphicsPort {
+        &self.0.graphics
+    }
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
         Self(Arc::new(Shared {
+            graphics: Default::default(),
             registry: Mutex::default(),
             dirty: AtomicBool::new(false),
             available: Condvar::new(),
@@ -223,6 +228,10 @@ fn delay(ms: u64) -> Outcome<u64> {
     }
 }
 impl<S> Tasks<S> {
+    #[doc(hidden)]
+    pub fn graphics(&self) -> &crate::graphics::GraphicsPort {
+        self.port.graphics()
+    }
     #[doc(hidden)]
     pub fn attach(port: &TaskPort, owner: &(String, String)) -> Self {
         Self {

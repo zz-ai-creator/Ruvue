@@ -14,31 +14,52 @@
       <button @click="preview">Preview peak</button>
       <button @click="cancel">Cancel</button>
     </div>
+    <drawing class="world" :source="world"/>
+    <canvas class="meter" :source="meter"/>
   </div>
 </template>
 <script lang="rust">
-struct State { project: crate::project::Project, peak: i32, origin: Option<i32> }
-fn init() -> State { State { project: crate::project::Project::demo(), peak: -1, origin: None } }
+use ruvue_runtime::graphics::{DrawingSource, CanvasSource, Path};
+struct State { world: DrawingSource, meter: CanvasSource, project: crate::project::Project, peak: i32, origin: Option<i32> }
+fn init() -> State {
+    let mut s = State { world: DrawingSource::default(), meter: CanvasSource::default(),
+        project: crate::project::Project::demo(), peak: -1, origin: None };
+    s.paint();
+    s
+}
 impl State {
+    fn paint(&mut self) {
+        self.world.edit(|paths| {
+            for (i, sample) in self.project.waveform().iter().enumerate() {
+                let h = 1.0 + f32::from(*sample) * 40.0 / 2048.0;
+                paths.insert(i as u64, Path::rect([i as f32 * 5.0, 42.0 - h, 3.0, h], 0x158274).unwrap());
+            }
+        });
+        let x = self.project.index() as f32 * 635.0 / 99_999.0;
+        self.meter = CanvasSource::new([
+            Path::rect([0., 0., 640., 8.], 0xc9eae2).unwrap(),
+            Path::rect([x, 0., 5., 8.], 0x085448).unwrap(),
+        ]);
+    }
     fn selected(&self) -> i32 { self.project.index() }
     fn gain(&self) -> i32 { self.project.gain() }
     fn start(&mut self, tasks: &mut Tasks<Self>) {
         self.cancel(tasks);
-        self.project.seek(0);
+        self.project.seek(0); self.paint();
     }
     fn end(&mut self, tasks: &mut Tasks<Self>) {
         self.cancel(tasks);
-        self.project.seek(2_399_999);
+        self.project.seek(2_399_999); self.paint();
     }
     fn scrub(&mut self, dx: f64, _dy: f64, tasks: &mut Tasks<Self>) {
         self.cancel(tasks);
         let origin = *self.origin.get_or_insert(self.project.index());
         let clip = (f64::from(origin) + dx * 200.0).round().clamp(0.0, 99_999.0);
-        self.project.seek(clip as u32 * 24);
+        self.project.seek(clip as u32 * 24); self.paint();
     }
     fn commit(&mut self) { self.origin = None; }
     fn revert(&mut self) {
-        if let Some(index) = self.origin.take() { self.project.seek(index as u32 * 24); }
+        if let Some(index) = self.origin.take() { self.project.seek(index as u32 * 24); self.paint(); }
     }
     fn raise(&mut self) { self.project.raise(); }
     fn undo(&mut self) { self.project.undo(); }
@@ -59,6 +80,8 @@ impl State {
 .timeline { display:flex; flex-direction:column; gap:16px; }
 .row { display:flex; gap:8px; flex-direction:row; }
 button { background:#e1f3ef; color:#085448; border-radius:5px; width:120px; height:32px; }
+.world { width:640px; height:44px; }
+.meter { width:640px; height:8px; }
 .scrub { width:600px; }
 button:focus-visible { border:2px solid #158274; }
 </style>

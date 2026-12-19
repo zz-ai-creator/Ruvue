@@ -198,6 +198,10 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 处理器 `fn scrub(&mut self, dx: f64, dy: f64)` 接收从按下位置算起的逻辑像素偏移。每次移动都使用同一个起点。Ruvis 在任一方向达到 4 个物理像素后开始拖动，捕获期间可以移出按钮，释放不会再激活点击。可选的 `@dragend` 和 `@dragcancel` 无参数，分别处理释放和取消。示例在第一次移动时记住原值，在 Tab 取消时恢复。见 [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv)。开发协议已升至 26，旧宿主需先重建一次。
 
+## 原生绘图
+
+协议 27 支持 [canvas 与 drawing](drawing-surface-plan.zh-CN.md)。现有 surface 仍用于外部表面。
+
 ## 复验
 
 - `python tools/check-rust-updates.py <CLI> --stress` 对照 1,000 行的切换、连续编辑和反转。`--lifetime` 单独采样同一宿主内的挂载、取消和资源释放，需要 Python 的 `psutil`。Windows 实窗可运行 `powershell -NoProfile -File tools/check-rust-watch.ps1 <CLI> -Jobs` 检查结果唤醒和热更新后的计时器。

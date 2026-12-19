@@ -53,6 +53,8 @@ Toggle timeline removes and recreates the component.
 Pass `--timeline` to the comparison tool with a fresh output directory. It runs
 the same five consumers and records 100 alternating seeks followed by an edit,
 undo, redo and a display assertion, then 100 pointer moves during a captured
-drag. The trace checks a single small patch per seek or move and no list or VM
+drag. Each seek or move updates the selected index and two graphics revision
+keys. The trace checks all three entries in one patch and no list or VM
 traffic. Drag Scrub to seek, press Tab during a drag to revert, or activate
-Scrub to return to the beginning. A native drawing viewport remains to be tested.
+Scrub to return to the beginning. Drawing presents the selected waveform and
+Canvas2D presents the position marker. See submissions.log for path counts.

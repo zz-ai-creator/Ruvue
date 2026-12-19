@@ -1,0 +1,53 @@
+<template>
+  <window width="400px" height="280px" title="Graphics">
+    <div class="page">
+      <div class="tools">
+        <button @click="swap">Swap</button>
+        <button @click="pan">Pan</button>
+        <button @click="hide">Hide</button>
+        <button @click="toggle">Mount</button>
+      </div>
+      <div v-if="mounted" v-show="visible" class="images">
+        <drawing class="box" :source="alternate ? second : first"/>
+        <canvas class="box" :source="alternate ? blue : red"/>
+      </div>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use ruvue_runtime::graphics::{CanvasSource, DrawingSource, Path};
+struct State {
+    first: DrawingSource,
+    second: DrawingSource,
+    red: CanvasSource,
+    blue: CanvasSource,
+    mounted: bool,
+    visible: bool,
+    alternate: bool,
+}
+fn init() -> State {
+    let red = Path::rect([8., 8., 24., 24.], 0xd13042).unwrap();
+    let blue = Path::rect([8., 8., 24., 24.], 0x1278cb).unwrap();
+    let mut first = DrawingSource::default();
+    let mut second = DrawingSource::default();
+    first.set(1, red.clone());
+    second.set(2, blue.clone());
+    State {
+        first, second, red: CanvasSource::new([red]), blue: CanvasSource::new([blue]),
+        mounted: true, visible: true, alternate: false,
+    }
+}
+impl State {
+    fn swap(&mut self) { self.alternate = !self.alternate; }
+    fn hide(&mut self) { self.visible = !self.visible; }
+    fn toggle(&mut self) { self.mounted = !self.mounted; }
+    fn pan(&mut self) { self.second.camera([40., 0.], 1.); }
+}
+</script>
+<style scoped>
+.page { display:flex; flex-direction:column; background:#ffffff; width:400px; height:280px; }
+.tools { height:40px; display:flex; flex-direction:row; }
+button { width:88px; height:32px; }
+.images { display:flex; flex-direction:column; }
+.box { width:180px; height:96px; padding:3px; border:2px solid #161616; }
+</style>

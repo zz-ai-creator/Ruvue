@@ -44,7 +44,7 @@ impl WindowState{
         // Check the same slots, native bindings and layout in an isolated scene.
         // Keep both the old handles and the worker's old instances until it succeeds.
         let mut slots=Slots{values:vec![Value::Undefined;doc.kinds.len()],dirty:BTreeSet::new()};
-        let mut model=Model::default();
+        let mut model=Model{graphics:self.bridge.tasks.graphics().clone(),..Default::default()};
         let mut timers=BTreeMap::new();
         self.bridge.session.worker.try_reproject(&doc.plan,doc.kinds,|patch|{
             for (i,_,v) in patch {slots.values[*i]=v.clone();}
@@ -72,6 +72,7 @@ impl WindowState{
         self.bridge.observed_focus=None;
         self.bridge.observed_hover.clear();
         self.bridge.mounted=true;
+        self.live.remove_graphics(scene, |_|true)?;
         for key in self.live.order.iter().rev(){
             let h=self.live.mounted[key].handle;
             if h!=scene.root() && scene.properties(h).is_ok(){

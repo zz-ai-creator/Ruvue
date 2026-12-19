@@ -1251,6 +1251,17 @@ impl Pass<'_> {
                         true,
                     )?;
                 }
+                Role::Binding
+                    if matches!(n.tag.as_str(), "drawing" | "canvas") && a.name == "source" =>
+                {
+                    let module = self.rust.as_deref_mut().ok_or_else(|| {
+                        Error::new(a.byte, "Graphics sources require a Rust component")
+                    })?;
+                    let arena = Allocator::default();
+                    let expr = parse(&arena, a.value.trim(), a.byte)?;
+                    let value = module.graphics_source(&n.tag, &expr, a.byte)?;
+                    a.value = module.project(self.setup, value, ValueType::String, a.byte)?;
+                }
                 Role::Binding if n.tag == "surface" && a.name == "source" => {
                     // Never evaluate a native factory on every layout update.
                     let arena = Allocator::default();

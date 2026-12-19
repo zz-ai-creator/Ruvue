@@ -399,7 +399,17 @@ impl Module {
             let Some(name) = &field.ident else { continue };
             let path = format!("{prefix}{name}");
             let code = format!("{base}.{name}");
-            if let Some(ty) = owned(&field.ty) {
+            if let SynType::Path(t) = &field.ty
+                && let Some(segment) = t.path.segments.last()
+                && let Some(tag) = match segment.ident.to_string().as_str() {
+                    "DrawingSource" => Some("drawing"),
+                    "CanvasSource" => Some("canvas"),
+                    _ => None,
+                }
+            {
+                // An opaque key is only projectable through the matching source binding.
+                self.read(format!("@{tag}.{path}"), Type::String, code)?;
+            } else if let Some(ty) = owned(&field.ty) {
                 self.writes.insert(path.clone());
                 self.read(path, ty, code)?;
             } else if let SynType::Path(t) = &field.ty {
@@ -1009,6 +1019,34 @@ impl Module {
             }
             _ => return Err(unsupported()),
         })
+    }
+    pub(crate) fn graphics_source(
+        &self,
+        tag: &str,
+        e: &oxc_ast::ast::Expression<'_>,
+        at: usize,
+    ) -> Result<Expr> {
+        if let oxc_ast::ast::Expression::ConditionalExpression(choice) = e {
+            return Ok(Expr::Choose(
+                Box::new(self.expression(&choice.test, at, 0)?),
+                Box::new(self.graphics_source(tag, &choice.consequent, at)?),
+                Box::new(self.graphics_source(tag, &choice.alternate, at)?),
+            ));
+        }
+        if let Some(key) = path(e)
+            && let Ok((index, _)) = self.field(&format!("@{tag}.{}", unqualify(&key)), at)
+        {
+            return Ok(Expr::Read(index));
+        }
+        let expected = if tag == "drawing" {
+            "DrawingSource"
+        } else {
+            "CanvasSource"
+        };
+        Err(Error::new(
+            at,
+            format!("<{tag}> requires a Rust {expected} field"),
+        ))
     }
     pub(crate) fn project(
         &mut self,

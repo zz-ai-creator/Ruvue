@@ -50,6 +50,9 @@ impl Project {
     pub(crate) fn gain(&self) -> i32 {
         self.clips[self.selected].gain
     }
+    pub(crate) fn waveform(&self) -> &[i16; 128] {
+        &self.clips[self.selected].waveform
+    }
     pub(crate) fn peak(&self) -> i32 {
         i32::from(*self.clips[self.selected].waveform.iter().max().unwrap())
     }

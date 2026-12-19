@@ -197,6 +197,15 @@ cancellation. [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv) save
 the starting value on the first move and restores it when Tab cancels the drag.
 Development protocol 26 requires a one-time rebuild of older hosts.
 
+## Native graphics
+
+Protocol 27 adds `<canvas :source="meter"/>` and `<drawing :source="world"/>`.
+Use `CanvasSource` and `DrawingSource` fields from `ruvue_runtime::graphics`.
+Size the nodes with CSS. Replace canvas frames or edit retained shapes by ID.
+The initial API supports filled rectangles and closed polygons in logical units.
+See [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv).
+External window, bitmap and texture sources continue to use `surface`.
+
 ## Verify
 
 - `python tools/check-rust-updates.py <CLI> --stress` compares the two paths with 1,000 rows. Run separately with `--lifetime` to sample memory over repeated cancellation and unmount cycles using Python's `psutil`. On Windows, run `powershell -NoProfile -File tools/check-rust-watch.ps1 <CLI> -Jobs` to verify desktop wakeups and timer continuity across reloads.

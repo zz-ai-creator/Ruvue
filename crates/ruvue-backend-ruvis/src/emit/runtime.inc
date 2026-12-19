@@ -305,6 +305,7 @@ fn names_from_content(role: Option<&str>) -> bool {
     matches!(role, Some("alert" | "tooltip" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
 struct Template {
+    graphics: Option<(bool, &'static str)>,
     source_tag: &'static str,
     choice_model: Option<&'static str>,
     radio_group: Option<&'static str>,
@@ -431,6 +432,7 @@ impl Template {
     }
 }
 struct Desired {
+    graphics: Option<(bool, String)>,
     layout_version: Option<String>,
 
     key: Key,
@@ -540,6 +542,7 @@ struct FlatRows {
     switches: usize,
 }
 struct Live {
+    // @graphics_state
     flat:Option<FlatRows>,
     global_in_row:std::cell::Cell<bool>,
     // @surface_state
@@ -665,6 +668,7 @@ impl Live {
     fn new() -> Self {
         Self {
             flat:None,
+            // @graphics_init
             global_in_row:Default::default(),
             images: Default::default(),
     // @surface_init
@@ -900,6 +904,7 @@ impl Live {
                         return Err("Expected a single ID for aria-controls".into());
                     }
                     result.push(Desired {
+                        graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
                         semantics: Semantics {
                             popup_placement: match t.popup_placement.map(resolve).transpose()?.as_deref() {
                                 Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
@@ -1093,6 +1098,7 @@ impl Live {
             self.sync_view(scene, model)?;
         }
         // @surface_sync
+        // @graphics_sync
         // @image_sync
         Ok(())
     }
@@ -1152,6 +1158,7 @@ impl Live {
                 *start = usize::MAX
             }
         }
+        // @graphics_remove
         // Each overlay lives under the scene root, even when logically nested.
         // Remove inner overlays first so restoration targets are still live.
         for k in self.order.iter().rev() {
@@ -1525,6 +1532,7 @@ impl Live {
                     self.focus_listeners.insert(p.handle, d.key.clone());
                 }
                 if !partial { self.order.push(d.key.clone()); }
+                // @graphics_reuse
                 self.mounted.insert(d.key, prev.unwrap());
                 continue;
             }
@@ -2084,6 +2092,7 @@ impl Live {
                 self.focus_listeners.insert(h, d.key.clone());
             }
             if !partial { self.order.push(d.key.clone()); }
+            // @graphics_bind
             self.mounted.insert(
                 d.key,
                 Mounted {

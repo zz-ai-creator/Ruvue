@@ -56,6 +56,8 @@ pub(super) fn capabilities() -> Value {
         },
         "loop": true,
         "eventArguments": true,
+        "buttonDrag":{"events":["drag","dragend","dragcancel"],"offsets":"logical-pixels-from-press"},
+        "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["after","every","ordered","latest","cancel"],"checkpoint":"awaitTasks"},
         "watch": true,
         "components": ["Props", "Models", "Emit", "slot"],

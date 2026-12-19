@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 pub(crate) const TAGS: &[&str] = &[
     "window", "switch", "div", "button", "text", "input", "textarea", "label", "dialog", "svg",
     "surface", "img", "span", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "a", "form",
-    "select", "option", "progress",
+    "select", "option", "progress", "canvas", "drawing",
 ];
 
 pub(crate) fn contracts() -> Value {
@@ -203,6 +203,17 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                 "limitations":["Provide exactly one static path with d and fill=currentColor."]
             }),
         ),
+        "canvas" | "drawing" => (
+            ":source",
+            false,
+            false,
+            json!({
+                "defaults":{},
+                "requiredAttributes":[":source"],
+                "sourceType": if tag == "canvas" { "CanvasSource" } else { "DrawingSource" },
+                "limitations":["Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported."]
+            }),
+        ),
         "surface" => (
             ":source width height :width :height @layout",
             false,
@@ -225,7 +236,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     data["name"] = tag.into();
     data["backend"] = "ruvis".into();
     data["semantics"] = match tag {
-        "window" | "switch" | "text" | "surface" => "native",
+        "window" | "switch" | "text" | "surface" | "canvas" | "drawing" => "native",
         "svg" => "svg-subset",
         _ => "html-subset",
     }

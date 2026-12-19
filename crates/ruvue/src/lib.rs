@@ -4,6 +4,7 @@ pub use ruvis;
 pub use ruvue_quickjs;
 pub use ruvue_runtime;
 pub use ruvue_runtime::Handle;
+pub use ruvue_runtime::graphics;
 pub use ruvue_runtime::surface;
 /// Host context injected into an exported Rust adapter.
 pub type Context = ruvue_runtime::NativeContext<ruvis::desktop::Wake>;

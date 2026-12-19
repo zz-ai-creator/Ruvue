@@ -2,8 +2,8 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-// v26 adds captured drag callbacks on native buttons.
-const VERSION: u32 = 26;
+// v27 adds typed native canvas and drawing sources.
+const VERSION: u32 = 27;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;
@@ -295,7 +295,14 @@ impl Program {
             code.push_str(&worker_source(rust, !self.native.is_empty()));
         }
         if rust {
-            code = code.replace("// @native_drafts","drafts: HashMap<Handle,String>,")
+            code.push_str(include_str!("graphics.inc"));
+            code = code.replace("// @native_drafts","drafts: HashMap<Handle,String>, graphics:ruvue_runtime::graphics::GraphicsPort,")
+                .replace("// @graphics_state","graphics:BTreeMap<Key,NativeGraphic>,")
+                .replace("// @graphics_init","graphics:BTreeMap::new(),")
+                .replace("// @graphics_sync","self.sync_graphics(scene)?;")
+                .replace("// @graphics_remove","self.remove_graphics(scene, |k| positions.contains_key(k) && !keep.contains(k))?;")
+                .replace("// @graphics_bind","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, h, *drawing, token)?; }")
+                .replace("// @graphics_reuse","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, p.handle, *drawing, token)?; }")
                 .replace("/* @native_epoch_field */", ", u64")
                 .replace("/* @native_epoch */", r#", row.and_then(|r| r.get("rvEpoch"))
                     .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
@@ -460,7 +467,8 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                 }"#)
         .replace("// @row_edge","if !key.1.is_empty(){args.push(Value::String(key.1.clone()));}")
         .replace("// @task_field","tasks:ruvue_runtime::tasks::TaskPort,")
-        .replace("// @task_init","tasks,")
+        .replace("model: Model::default(),","model: Model { graphics: tasks.graphics().clone(), ..Default::default() },")
+        .replace("// @task_init","tasks:tasks.clone(),")
         .replace("// @task_clocks","self.tasks.update_clocks(&mut self.timers);")
         .replace("// @task_ready",r#"
         // Offline hosts only consume completions at an explicit checkpoint.
@@ -747,6 +755,16 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                 }
                 format!("{code}.clone().unwrap_or_default()")
             }
+            "String" if name.starts_with('@') => {
+                let ty = if name.starts_with("@drawing.") {
+                    "DrawingSource"
+                } else {
+                    "CanvasSource"
+                };
+                format!(
+                    "super::super::ruvue_runtime::graphics::{ty}::publish(&{code}, self.2.as_ref().ok_or_else(invalid)?.graphics())"
+                )
+            }
             "String" => format!("({code}).to_string()"),
             "Rows" => row_bindings(&m.lists[name], i, code, code, "", 0, &mut rows),
             _ => code.to_owned(),
@@ -840,7 +858,8 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .unwrap();
         }
     }
-    let tasks = m.actions.values().chain(m.hooks.values()).any(|a| a.tasks);
+    let tasks = m.reads.keys().any(|name| name.starts_with('@'))
+        || m.actions.values().chain(m.hooks.values()).any(|a| a.tasks);
     let mut lifecycle = String::new();
     if let Some(call) = &m.expose {
         let values = m

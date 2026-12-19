@@ -37,14 +37,21 @@ def profile(cli, desk, engine, executable, folder, timeline):
         [cli, "emit", "--engine", engine, "--json"], cwd=desk))["view"]
     wire["mode"] = "inspect"
     process = subprocess.run([executable, '{"command":"measure","theme":"light","scale":1}'],
-                             cwd=desk, env=dict(os.environ, RUVUE_VIEW_WATCH="1", RUVUE_TRACE="1"),
+                             cwd=desk, env=dict(os.environ, RUVUE_VIEW_WATCH="1", RUVUE_TRACE="1",
+                                                RUVUE_GRAPHICS_TRACE="1"),
                              input=json.dumps(wire) + "\n" + json.dumps(actions) + "\n",
                              capture_output=True, text=True, timeout=90)
     (folder / "profile.jsonl").write_text(process.stdout, encoding="utf-8")
+    (folder / "submissions.log").write_text(process.stderr, encoding="utf-8")
     assert not process.returncode, process.stderr[-900:]
     _, rows, done = map(json.loads, process.stdout.splitlines())
     assert done["done"]
     if timeline:
+        assert "canvas Paths(2)" in process.stderr and "drawing paths=" in process.stderr
+        assert "canvas Bitmap" not in process.stderr
+        for line in process.stderr.splitlines():
+            if line.startswith("drawing paths="):
+                assert line.endswith(" bitmap=0") and not line.startswith("drawing paths=0 "), line
         validate_timeline(rows)
         return
     validate_profile(actions, rows, engine)
@@ -59,7 +66,8 @@ def validate_timeline(rows):
                       "listSnapshots", "listDeltas", "rows", "encodedBytes"):
             assert stats[field] == 0, (index, stats)
         if index < 100 or 105 <= index < 205:
-            assert worker["patchEntries"] == 1 and 0 < worker["patchBytes"] <= 128, worker
+            # Selection, retained geometry revision and canvas revision.
+            assert worker["patchEntries"] == 3 and 0 < worker["patchBytes"] <= 256, worker
 
 
 def validate_profile(actions, rows, engine):
@@ -128,6 +136,16 @@ function toggle() { shown.value = !shown.value; }
                             s for s in baseline["steps"] if s["action"] != "screenshot"]
                 for frame in frames:
                     checks[frame] = (folder / frame).read_bytes() == (ref / frame).read_bytes()
+                if timeline:
+                    from PIL import Image
+                    with Image.open(folder / "0.png") as start, Image.open(folder / "7.png") as end, Image.open(folder / "32.png") as restored:
+                        left, right = (26 * scale, 360 * scale), (661 * scale, 360 * scale)
+                        ink = (8, 84, 72)
+                        checks["meter"] = (start.getpixel(left)[:3] == end.getpixel(right)[:3] == ink
+                                           and start.getpixel(right)[:3] == end.getpixel(left)[:3] != ink)
+                        region = tuple(v * scale for v in (24, 296, 664, 340))
+                        checks["waveform"] = start.crop(region).tobytes() != end.crop(region).tobytes()
+                        checks["remount"] = start.tobytes() == restored.tobytes()
                 if theme == "light" and scale == 1:
                     profile(cli, desk, vm, data["executable"], folder, timeline)
                 print(case, len(steps), [key for key in checks if not checks[key]], flush=True)
