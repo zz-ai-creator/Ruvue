@@ -8,6 +8,7 @@ struct Packet(
     Vec<(usize, serde_json::Value)>,
     Vec<Timer>,
     Vec<(usize, Vec<serde_json::Value>)>,
+    #[serde(default)] Vec<u64>,
 );
 pub type ScriptEvents = &'static [(&'static str, &'static [Type])];
 
@@ -66,6 +67,8 @@ type EngineFactory = fn() -> Result<Box<dyn ScriptEngine>>;
 pub struct ScriptSession {
     engine: std::cell::RefCell<Box<dyn ScriptEngine>>,
     serial: Cell<u64>,
+    pub(super) owners: std::cell::RefCell<std::collections::BTreeMap<u64, (usize, Key)>>,
+    pub(super) dirty: std::cell::RefCell<BTreeSet<u64>>,
     pub(super) stats: Cell<NativeProfile>,
 }
 impl ScriptSession {
@@ -97,6 +100,7 @@ pub struct ScriptRoot {
 impl Drop for ScriptRoot {
     fn drop(&mut self) {
         if let Some(session) = &self.session {
+            session.owners.borrow_mut().remove(&self.id);
             let _ = session.call("__rvRelease", &[Value::Number(self.id as f64)]);
         }
     }
@@ -128,7 +132,7 @@ impl ScriptRoot {
         let Value::String(packet) = value else {
             return Err(error("Missing script state packet"));
         };
-        let Packet(values, timers, emissions) =
+        let Packet(values, timers, emissions, dirty) =
             serde_json::from_str(&packet).map_err(|_| error("Invalid script state packet"))?;
         if (initial && values.len() != self.types.len())
             || values.windows(2).any(|w| w[0].0 >= w[1].0)
@@ -177,6 +181,7 @@ impl ScriptRoot {
             }
         }
         let session = self.session.as_ref().ok_or(Error::Closed)?;
+        session.dirty.borrow_mut().extend(dirty);
         let mut stats = session.stats.get();
         stats.vm_response_bytes += packet.len();
         stats.vm_packets += 1;
@@ -224,13 +229,43 @@ impl Component for ScriptRoot {
         }
         Ok(false)
     }
-    fn bind_script(&mut self, slot: &mut Option<Rc<ScriptSession>>) -> Result<()> {
+    fn refresh_script(&mut self) -> Result<()> {
+        let session = self.session.as_ref().ok_or(Error::Closed)?;
+        let packet = session.call("__rvSnapshot", &[Value::Number(self.id as f64)])?;
+        self.accept(packet, false)
+    }
+    fn script_id(&self) -> Option<u64> {
+        Some(self.id)
+    }
+    fn has_hooks(&self) -> bool {
+        true
+    }
+    fn unmounted(&mut self) -> Result<()> {
+        if let Some(session) = self.session.take() {
+            session.owners.borrow_mut().remove(&self.id);
+            if let Value::String(packet) =
+                session.call("__rvUnmount", &[Value::Number(self.id as f64)])?
+            {
+                let ids: Vec<u64> = serde_json::from_str(&packet)
+                    .map_err(|_| error("Invalid unmount notifications"))?;
+                session.dirty.borrow_mut().extend(ids);
+            }
+        }
+        Ok(())
+    }
+    fn bind_script(
+        &mut self,
+        slot: &mut Option<Rc<ScriptSession>>,
+        parent: Option<u64>,
+    ) -> Result<()> {
         if slot.is_none() {
             let mut engine = (self.engine)()?;
             engine.eval(self.script)?;
             *slot = Some(Rc::new(ScriptSession {
                 engine: std::cell::RefCell::new(engine),
                 serial: Cell::new(0),
+                owners: Default::default(),
+                dirty: Default::default(),
                 stats: Cell::default(),
             }));
         }
@@ -243,6 +278,7 @@ impl Component for ScriptRoot {
         let mut args = vec![
             Value::Number(self.id as f64),
             Value::Number(self.module as f64),
+            parent.map_or(Value::Null, |id| Value::Number(id as f64)),
         ];
         for p in self.props.drain(..) {
             args.push(if matches!(p, Scalar::Absent(_)) {

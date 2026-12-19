@@ -1,0 +1,7 @@
+[
+ {"assertVisible":"Outer"},{"assertVisible":"Inner"},{"assertVisible":"Closed 0"},
+ {"click":"Toggle"},{"assertHidden":"Inner"},{"assertVisible":"Closed 1"},{"click":"Inspect"},{"assertVisible":"Closed 1"},
+ {"click":"Toggle"},{"assertVisible":"Inner"},{"click":"Toggle"},{"click":"Inspect"},
+ {"assertVisible":"Closed 2"},{"assertVisible":"Outer"},
+ {"click":"Toggle"},{"click":"Rename"},{"assertVisible":"New"},{"assertVisible":"Inner"}
+]

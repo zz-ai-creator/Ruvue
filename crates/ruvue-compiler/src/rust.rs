@@ -143,6 +143,7 @@ impl Module {
             keyed: true,
             props: vec![],
             context: vec![],
+            script_parent: None,
             reference: None,
             listeners: Default::default(),
             models: Default::default(),

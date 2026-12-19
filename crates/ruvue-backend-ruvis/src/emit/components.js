@@ -32,28 +32,6 @@ function __references() {
     };
 }
 let __rvRecordEmission;
-// Services live only in JS. Keep refs and callbacks by identity.
-function __context(parent) {
-    const values = new Map();
-    const check = key => {
-        if (typeof key !== "string" && typeof key !== "symbol")
-            throw TypeError("Expected a string or symbol context key");
-    };
-    return {
-        parent, values,
-        provide(key, value) {
-            check(key);
-            values.set(key, value);
-        },
-        inject(key, fallback, factory = false) {
-            check(key);
-            for (let owner = parent; owner; owner = owner.parent) {
-                if (owner.values.has(key)) return owner.values.get(key);
-            }
-            return factory && typeof fallback === "function" ? fallback() : fallback;
-        }
-    };
-}
 
 function __components(rootContext,rootRefs,root, callbacks, sites, lists, publish = (key, value) => { root(key).value = value; }) {
     const live = new Map();

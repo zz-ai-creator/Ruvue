@@ -59,7 +59,7 @@ function __derivedCell(key, fn, history) {
     const cell = Object.freeze({ get value() { return __track(cell, evaluate()); } });
     return cell;
 }
-function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true) {
+function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true, observe) {
     const locals = new Map();
     const has = key => Object.prototype.hasOwnProperty.call(vectors, key) ? locals.has(key) : __slots.has(ids[key]);
     function slot(key) {
@@ -67,8 +67,15 @@ function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true) {
             if (!locals.has(key)) {
                 let current;
                 const cell = Object.freeze({
-                    get value() { return __track(cell, current); },
-                    set value(v) { current = __checkValue(vectors[key], v); }
+                    get value() {
+                        observe?.read(cell);
+                        return __track(cell, current);
+                    },
+                    set value(v) {
+                        const next = __checkValue(vectors[key], v);
+                        if (!Object.is(next, current)) observe?.write(cell);
+                        current = next;
+                    }
                 });
                 locals.set(key, cell);
             }
@@ -142,3 +149,26 @@ function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true) {
 }
 globalThis.__rvEvent_refreshBindings = () => {};
 globalThis.__rvDerive = () => { for (const update of __derivations) update(); };
+
+// Services live only in JS. Keep refs and callbacks by identity.
+function __context(parent) {
+    const values = new Map();
+    const check = key => {
+        if (typeof key !== "string" && typeof key !== "symbol")
+            throw TypeError("Expected a string or symbol context key");
+    };
+    return {
+        parent, values,
+        provide(key, value) {
+            check(key);
+            values.set(key, value);
+        },
+        inject(key, fallback, factory = false) {
+            check(key);
+            for (let owner = parent; owner; owner = owner.parent) {
+                if (owner.values.has(key)) return owner.values.get(key);
+            }
+            return factory && typeof fallback === "function" ? fallback() : fallback;
+        }
+    };
+}

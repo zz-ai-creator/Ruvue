@@ -476,6 +476,24 @@ impl Module {
             keyed: n.attribute("key").is_some(),
             props: vec![],
             context: vec![],
+            script_parent: if child.adapter.is_some() {
+                self.scope
+                    .hosts
+                    .iter()
+                    .rev()
+                    .copied()
+                    .chain([0])
+                    .find(|&host| {
+                        let module = self.plan.sites[host].module;
+                        if module == 0 {
+                            self.adapter.is_some()
+                        } else {
+                            self.modules[module - 1].adapter.is_some()
+                        }
+                    })
+            } else {
+                None
+            },
             reference: None,
             models: Default::default(),
             model_events: Default::default(),

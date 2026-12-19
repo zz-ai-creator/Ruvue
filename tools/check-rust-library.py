@@ -156,6 +156,14 @@ scenario="test.json"
                 result = run(app, "test", "--engine", engine)
                 assert result["requiresVm"] and len(result["steps"]) == 31
                 print("Rust model", lang, engine, len(result["steps"]), flush=True)
+        context = mixed / "context"
+        for file in context.glob("*.rv"):
+            write(app / "src" / file.name, file.read_text())
+        write(app / "test.json", (context / "test.json").read_text())
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert result["requiresVm"] and len(result["steps"]) == 18
+            print("script context through Rust slots", engine, len(result["steps"]), flush=True)
         nested = mixed / "nested"
         for file in nested.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())

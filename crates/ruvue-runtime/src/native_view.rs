@@ -63,7 +63,17 @@ pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
 pub trait Component {
-    fn bind_script(&mut self, _session: &mut Option<Rc<ScriptSession>>) -> Result<()> {
+    fn refresh_script(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn script_id(&self) -> Option<u64> {
+        None
+    }
+    fn bind_script(
+        &mut self,
+        _session: &mut Option<Rc<ScriptSession>>,
+        _parent: Option<u64>,
+    ) -> Result<()> {
         Ok(())
     }
     fn expose(&self) -> Result<Vec<Scalar>> {
@@ -332,6 +342,27 @@ impl NativeView {
         let patch = view.settle()?;
         Ok((view, patch))
     }
+    fn script_updates(&self) -> bool {
+        self.scripts
+            .as_ref()
+            .is_some_and(|s| !s.dirty.borrow().is_empty())
+    }
+    fn refresh_scripts(&mut self) -> Result<()> {
+        let Some(session) = &self.scripts else {
+            return Ok(());
+        };
+        for id in session.dirty.take() {
+            let Some((site, key)) = session.owners.borrow().get(&id).cloned() else {
+                continue;
+            };
+            if let Some(instance) = self.instances.get_mut(&key) {
+                instance.component.refresh_script()?;
+                instance.cache.clear();
+                self.dirty.mark(site, key, None);
+            }
+        }
+        Ok(())
+    }
     fn key(&self, site: usize, row: &Row) -> Result<Key> {
         let s = self
             .plan
@@ -378,8 +409,20 @@ impl NativeView {
                 .ok_or_else(|| error("Missing component factory"))?;
             self.dirty.mark(site, key.clone(), None);
             let mut component = create(props)?;
-            component.bind_script(&mut self.scripts)?;
+            let parent = self.plan.sites[site]
+                .script_parent
+                .map(|host| {
+                    self.instance(host, row)?
+                        .component
+                        .script_id()
+                        .ok_or_else(|| error("Missing script context parent"))
+                })
+                .transpose()?;
+            component.bind_script(&mut self.scripts, parent)?;
             component.bind_tasks(&self.tasks, &key)?;
+            if let (Some(session), Some(id)) = (&self.scripts, component.script_id()) {
+                session.owners.borrow_mut().insert(id, (site, key.clone()));
+            }
             if component.has_hooks() {
                 self.hooks.insert(key.clone());
             }
@@ -836,7 +879,7 @@ impl NativeView {
 }
 impl Behavior for NativeView {
     fn pending_commit(&self) -> bool {
-        self.staged_refs.is_some() || !self.hooks.is_empty()
+        self.staged_refs.is_some() || !self.hooks.is_empty() || self.script_updates()
     }
     fn after_commit(&mut self) -> Result<()> {
         if let Some(next) = self.staged_refs.take() {
@@ -1118,7 +1161,20 @@ impl NativeView {
         if self.full {
             self.instance(0, &root)?.cache.clear();
         }
-        let values = self.evaluate(&self.plan.slots, &root, &[])?;
+        let mut passes = 0;
+        let values = loop {
+            self.refresh_scripts()?;
+            let values = self.evaluate(&self.plan.slots, &root, &[])?;
+            if !self.script_updates() {
+                break values;
+            }
+            passes += 1;
+            if passes >= 64 {
+                return Err(error("Unstable script context"));
+            }
+            self.active.clear();
+            self.active.insert(self.key(0, &root)?);
+        };
         if publish {
             self.stage_references()?;
         }

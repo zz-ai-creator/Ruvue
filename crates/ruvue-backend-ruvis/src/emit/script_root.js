@@ -1,4 +1,4 @@
-(__rvinitial) => {
+(__rvinitial, __rvcontext, __rvid) => {
     "use strict";
     let __rvpending = 0;
     let __rvfailure;
@@ -13,8 +13,14 @@
             }
         );
     }
+    const {provide, inject} = __rvcontext;
+    const __rvcleanup = [];
+    const onUnmounted = fn => {
+        if (typeof fn !== "function") throw TypeError("Expected an unmount callback");
+        __rvcleanup.push(fn);
+    };
     /* @timers */
-    const __rv = __scope({}, [], [], /* @types */, false);
+    const __rv = __scope({}, [], [], /* @types */, false, __rvtrack(__rvid));
     const __rvraw = __rv.ref;
     const __rvmodels = new Map();
     /* @props */
@@ -47,7 +53,10 @@
                 changes.push([index, value]);
             }
         }
-        const packet = JSON.stringify([changes, __rvclock?.entries() ?? [], __rvqueue]);
+        const payload = [changes, __rvclock?.entries() ?? [], __rvqueue];
+        const invalid = __rvchanged(__rvid);
+        if (invalid.length) payload.push(invalid);
+        const packet = JSON.stringify(payload);
         __rvqueue.length = 0;
         for (const [index, value] of changes) __rvlast[index] = value;
         return packet;
@@ -65,5 +74,7 @@
         }
         return __rvpending ? null : __rvsnapshot();
     };
-    return {snapshot: __rvsnapshot, dispatch: __rvdispatch};
+    return {snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
+        unmount() { for (const fn of __rvcleanup.splice(0)) fn(); }
+    };
 }

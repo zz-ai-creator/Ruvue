@@ -356,6 +356,9 @@ pub struct Site {
     /// Render ancestor site and registered getter for each injected input.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub context: Vec<(usize, usize)>,
+    /// Nearest script render ancestor, including slot outlets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script_parent: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
     pub listeners: std::collections::BTreeMap<String, String>,
@@ -427,6 +430,11 @@ impl Plan {
             }
             if s.reference.is_some() && (i == 0 || s.depth != self.sites[s.parent].depth) {
                 return Err("Invalid component reference");
+            }
+            if s.script_parent
+                .is_some_and(|host| host >= i || self.sites[host].depth > s.depth)
+            {
+                return Err("Invalid script context parent");
             }
             for &(host, index) in &s.context {
                 if host >= i || self.sites[host].depth > s.depth || index >= field(host)?.len() {

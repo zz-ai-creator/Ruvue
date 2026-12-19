@@ -1,0 +1,7 @@
+<template><text>{{ name }}</text></template>
+<script setup lang="ts">
+const service = inject(Symbol.for("title"))
+const cleanup = inject("cleanup")
+const name = computed<string>(() => service.name.value)
+onUnmounted(() => cleanup())
+</script>
