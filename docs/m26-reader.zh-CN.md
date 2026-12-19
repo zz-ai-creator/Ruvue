@@ -46,3 +46,9 @@ python tools/workbench-reader.py $out $sheet
 ## 当前结果
 
 本轮 `589b38f` 运行时配合 Ruvis `d0f28da`，自动化 155 条记录通过。已实际生成空表，审计返回 40 项未测并退出非零。删除步骤、空听写标通过、替换程序指纹、替换视图指纹、无效状态和覆盖旧表六种反例均被拒绝。尚无听写数据。
+
+## 对话框归属与实际播报
+
+复用上述五份工作台，外部 UIA 客户端沿 ControlViewWalker 从焦点按钮和标题文字分别向上查找最近的 Window，按 UIA 元素身份与命名模态窗口比较。五种配置各 31 条既有记录通过。新增 dialogPaths 共 15 组，依次为 Review tasks 内的 Confirm、Confirm review 内的 Done、返回 Review tasks 内的 Confirm。该路径使用 InvokePattern 打开与关闭，未模拟 Esc 或 Tab。
+
+纯 Rust 中文 Windows 讲述人默认设置的人工反馈已确认输入回声、按钮角色和按钮名称，另反馈只读不可写、禁用不可选。对话框标题是否播报及拒绝输入后的实际读值尚未确认。UIA 归属检查不作为语音证据。

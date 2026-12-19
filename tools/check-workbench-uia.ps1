@@ -5,6 +5,7 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $app = Start-Process -FilePath (Resolve-Path -LiteralPath $Binary).Path -WindowStyle Hidden -PassThru
 $trace = [Collections.Generic.List[object]]::new()
+$dialogPaths = [Collections.Generic.List[object]]::new()
 $issues = [Collections.Generic.List[string]]::new()
 
 function Find-WorkbenchNode([string]$Kind, [string]$Label) {
@@ -34,13 +35,25 @@ function Invoke-WorkbenchButton([string]$Label) {
     (Wait-WorkbenchNode Button $Label).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 function Assert-WorkbenchDialog([string]$Title, [string]$Focus) {
-    $null = Wait-WorkbenchNode Button $Focus -Focused
+    $button = Wait-WorkbenchNode Button $Focus -Focused
     $dialog = Wait-WorkbenchNode Window $Title
     if (!$dialog.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Current.IsModal) {
         throw "Not modal $Title"
     }
     if (Find-WorkbenchNode Button 'Review') { throw 'Background control exposed during modal' }
-    $null = Wait-WorkbenchNode Text $Title
+    $heading = Wait-WorkbenchNode Text $Title
+    $walker = [Windows.Automation.TreeWalker]::ControlViewWalker
+    foreach ($node in $button, $heading) {
+        $parent = $walker.GetParent($node)
+        while ($parent -and $parent.Current.ProcessId -eq $app.Id -and
+               $parent.Current.ControlType -ne [Windows.Automation.ControlType]::Window) {
+            $parent = $walker.GetParent($parent)
+        }
+        if (!$parent -or ![Windows.Automation.Automation]::Compare($parent, $dialog)) {
+            throw "Wrong dialog ancestor for $($node.Current.Name), expected $Title"
+        }
+    }
+    $dialogPaths.Add(@{ modal=$dialog.Current.Name; button=$button.Current.Name; heading=$heading.Current.Name })
 }
 function Test-WorkbenchEdit([string]$Label, [string]$Text, [string]$Expected, [string]$Summary) {
     $field = Wait-WorkbenchNode Edit $Label
@@ -93,6 +106,6 @@ try {
         if (!$app.WaitForExit(3000)) { $app.Kill(); $issues.Add('Shutdown timeout') }
     }
     if ($app.HasExited -and $app.ExitCode -ne 0) { $issues.Add("Exit code $($app.ExitCode)") }
-    @{ trace=$trace; issues=$issues } | ConvertTo-Json -Depth 5
+    @{ trace=$trace; dialogPaths=$dialogPaths; issues=$issues } | ConvertTo-Json -Depth 5
 }
 if ($issues.Count) { exit 1 }
