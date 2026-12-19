@@ -76,6 +76,46 @@ impl Effects {
             self.width_ns
         )
     }
+    // Measured sizes and old renderers use per-property clocks. Rebuild
+    // those clocks after longhands or extended shorthand override a row.
+    pub fn project_transitions(&mut self, panel: bool) -> u64 {
+        let _ = self.transition("none", panel);
+        let mut durations = [0; 7];
+        if let Some(plan) = &self.motion {
+            for row in &plan.transitions {
+                let i = match row.name.as_str() {
+                    "opacity" => 0,
+                    "transform" => 1,
+                    "height" if panel => 2,
+                    "width" if panel => 3,
+                    "background-color" if panel => 4,
+                    "border-color" if panel => 5,
+                    "color" => 6,
+                    "all" => {
+                        // The native track resolver handles wildcard matching.
+                        durations.fill(0);
+                        self.easing.fill(None);
+                        continue;
+                    }
+                    _ => continue,
+                };
+                durations[i] = if row.delay == 0 { row.duration } else { 0 };
+                self.easing[i] = row.easing;
+            }
+        }
+        let background;
+        [
+            self.opacity_ns,
+            self.transform_ns,
+            self.height_ns,
+            self.width_ns,
+            background,
+            self.border_ns,
+            self.color_ns,
+        ] = durations;
+        background
+    }
+
     pub fn transition(&mut self, v: &str, panel: bool) -> Option<u64> {
         self.opacity_ns = 0;
         self.transform_ns = 0;

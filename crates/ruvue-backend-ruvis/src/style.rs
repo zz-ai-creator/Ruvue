@@ -1052,6 +1052,7 @@ impl Style {
         let mut scale_source = None;
         let mut motion = motion::Cascade::default();
         let mut motion_at = None;
+        let mut project_transitions = false;
         let mut motion_dark = state & 8192 != 0;
         let native_motion = declarations.iter().any(|d| {
             d.name.starts_with("animation")
@@ -1431,11 +1432,16 @@ impl Style {
                             .and_then(|sets| sets.last())
                             .and_then(|s| effects::animation(v, &s.frames));
                     } else if d.name == "transition" {
-                        let mut candidate = style.effects.clone();
-                        if let Some(t) = candidate.transition(v, node.tag != "text") {
-                            style.effects = candidate;
-                            style.transition = t;
-                        }
+                        project_transitions = match style.effects.transition(v, node.tag != "text")
+                        {
+                            Some(t) => {
+                                style.transition = t;
+                                false
+                            }
+                            None => true,
+                        };
+                    } else if d.name.starts_with("transition-") {
+                        project_transitions = true;
                     }
                     return Ok(());
                 }
@@ -1590,6 +1596,9 @@ impl Style {
         }
         if let Some(at) = motion_at {
             motion.finish(&mut style, viewport, state & 16384 != 0, motion_dark, at)?;
+            if project_transitions {
+                style.transition = style.effects.project_transitions(node.tag != "text");
+            }
         }
         style.themed_button &= native_appearance;
         if style
@@ -2940,6 +2949,23 @@ mod selector_list_tests {
         assert!(style.effects.emit("ink").contains("translate:[3.0, 0.5]"));
         assert!(effects::translation("10%").is_none());
         assert!(effects::translation("0 10%").is_none());
+    }
+
+    #[test]
+    fn measured_transitions_follow_the_final_cascade() {
+        for (suffix, ns) in [
+            ("transition-duration:1s", 1_000_000_000),
+            ("transition-property:none", 0),
+            ("transition-delay:50ms", 0),
+            ("transition-property:height", 0),
+            (
+                "transition-duration:1s;transition:width 20ms linear",
+                20_000_000,
+            ),
+        ] {
+            let style = css_box(&format!("transition:width 200ms linear;{suffix}")).unwrap();
+            assert_eq!(style.effects.width_ns, ns, "{suffix}");
+        }
     }
 
     fn css_box(css: &str) -> Result<Style, Error> {

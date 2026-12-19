@@ -41,6 +41,11 @@ with sync_playwright() as pw:
         if run.returncode:
             raise RuntimeError((run.stdout + run.stderr).decode(errors="replace")[:1000])
         page = browser.new_page(viewport={"width": 320, "height": 320}, color_scheme=theme)
+        # Freeze the document timeline before constructing the page. Otherwise
+        # compositor animations may run for a frame before pause() takes effect.
+        session = page.context.new_cdp_session(page)
+        session.send("Animation.enable")
+        session.send("Animation.setPlaybackRate", {"playbackRate": 0})
         page.set_content(html)
         for ms in times:
             page.evaluate("""async t => {
