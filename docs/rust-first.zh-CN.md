@@ -2,17 +2,17 @@
 
 [English](rust-first.md) · 简体中文 · [当前设计](design.zh-CN.md) · [现行语言规范](language.zh-CN.md)
 
-**当前第一优先级是 Rust 默认、TS/JS 可选。** 下一步执行 M23.0，然后依次推进 M23.1～23.3、M24、M25、M26。M22.13～22.14 已开始的验证暂停，保留交互夹具、焦点差异和性能证据。M22.15～22.18 另行排期。窗口化、GPU 优化和 Rufluent 联调均不作为主线前置条件。
+**当前第一优先级是 Rust 默认、TS/JS 可选。** [M23.0 新建应用复审](m23-starter-review.zh-CN.md)后依次推进 M23.1～23.3、M24、M25、M26。M22.13～22.14 已开始的验证暂停，保留交互夹具、焦点差异和性能证据。M22.15～22.18 另行排期。窗口化、GPU 优化和 Rufluent 联调均不作为主线前置条件。
 
 ### M23.0 实施顺序与验收
 
 1. **冻结兼容性。** 记录现有新建模板、已有 JS/TS 工程和无脚本组件的引擎选择、依赖与行为。对已有项目执行初始化不得改写其入口或脚本。
-2. **默认创建原生应用。** 计划让 `ruvue new DIR` 生成 `.rv`、标准 `<script lang="rust">`、模板与 CSS，复用现有 `prepare` 和 Cargo 原生宿主。生成清单明确关闭默认脚本依赖。保留显式 Rust 语法和旧 `<script setup>` 含义。
-3. **按需启用脚本。** 拟用 `--lang rust|ts|js` 选择新项目语言。TS/JS 才引入所选的 QuickJS 或 V8 适配器。语言与引擎分别校验，冲突时报告定位与修正方法，禁止静默加载 VM。先保证新应用依赖闭包，现有 crate 默认 feature 的兼容调整单独验收。
+2. **默认创建原生应用。** `ruvue new DIR` 生成 `.rv`、标准 `<script lang="rust">`、模板与 CSS，复用现有 `prepare` 和 Cargo 原生宿主。生成清单明确关闭默认脚本依赖。保留显式 Rust 语法和旧 `<script setup>` 含义。
+3. **按需启用脚本。** 使用 `--lang rust|ts|js` 选择新项目语言。TS/JS 才引入所选的 QuickJS 或 V8 适配器。语言与引擎分别校验，冲突时报告定位与修正方法，禁止静默加载 VM。先保证新应用依赖闭包，现有 crate 默认 feature 的兼容调整单独验收。
 4. **从空目录实测。** 无引擎参数执行检查、交互测试、桌面启动与发布构建。核对 `engine=native`、`requiresVm=false`、实际 Cargo 依赖树和启动路径。热宿主单改模板或 CSS 编译及链接均为零，Rust 函数体修改触发局部构建。显式 TS/JS 各跑双引擎并回归旧工程。
 5. **暂停复审。** 分别报告新建默认值、无 VM 构建、旧项目兼容及回退。M23.1～23.3 补足组件组合与跨包能力，M24 再验收 TS/JS 共用 Rust 组件契约、调度与生命周期。仅切换脚手架不代表统一架构已完成。
 
-M20 和 M21 已完成。复审后已实现部分表单、列表、同目录组件和视图热更新，详见[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)和 [T1～T4 模板复评](rust-template-review.zh-CN.md)。后续里程碑以实际验收范围为准，默认脚本引擎保持不变。
+M20 和 M21 已完成。复审后已实现部分表单、列表、同目录组件和视图热更新，详见[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)和 [T1～T4 模板复评](rust-template-review.zh-CN.md)。后续里程碑以实际验收范围为准，已有脚本工程默认引擎保持不变。
 
 [M22 实施进度](m22-plan.zh-CN.md)已到 M22.12 并暂停，见[万行窗口化与架构性能复审](m22-scaling-review.zh-CN.md)、[布局与可见区复审](m22-viewport-review.zh-CN.md)、[批量重排复审](m22-reorder-review.zh-CN.md)、[增量更新复审](m22-incremental-review.zh-CN.md)和[任务、资源与性能复审](m22-final-review.zh-CN.md)。[M22.7～M22.12 长列表优化方案](m22-scaling.zh-CN.md)保留各阶段与验收目标。[可选国际化模块](i18n-plan.zh-CN.md)单独排期。
 

@@ -39,7 +39,14 @@ fn ruvis_selection_diagnostics_and_template() {
     ));
     cli(
         &root(),
-        &["new", dir.to_str().unwrap(), "--backend", "ruvis"],
+        &[
+            "new",
+            dir.to_str().unwrap(),
+            "--backend",
+            "ruvis",
+            "--lang",
+            "js",
+        ],
         true,
     );
     let d = cli(&dir, &["context"], true);

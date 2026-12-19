@@ -117,8 +117,89 @@ defineProps<{label: string}>()
 
 #[test]
 fn new_application_uses_default_commands() {
+    let root = fixture("rust-default");
+    cli(&root, &["new", "counter"], true);
+    let dir = root.join("counter");
+    assert!(
+        fs::read_to_string(dir.join("src/App.rv"))
+            .unwrap()
+            .contains("lang=\"rust\"")
+    );
+    assert!(!dir.join("build.rs").exists());
+    let doc = cli(&dir, &["emit"], true);
+    assert_eq!(doc["engine"], "native");
+    assert_eq!(doc["requiresVm"], false);
+    let manifest = fs::read_to_string(dir.join("Cargo.toml")).unwrap();
+    assert!(manifest.contains("default-features = false"));
+    assert!(!manifest.contains("ruvue-build"));
+    let supported = cli(&root, &["capabilities"], true);
+    assert_eq!(supported["starter"]["defaultLanguage"], "rust");
+    cli(
+        &root,
+        &["new", "typed", "--lang", "ts", "--engine", "v8"],
+        true,
+    );
+    let typed = root.join("typed");
+    assert_eq!(cli(&typed, &["context"], true)["engine"], "v8");
+    assert!(
+        fs::read_to_string(typed.join("Cargo.toml"))
+            .unwrap()
+            .contains("features = [\"v8\"]")
+    );
+    for args in [
+        vec!["new", "invalid", "--lang", "rust", "--engine", "quickjs"],
+        vec!["new", "invalid", "--lang", "ts", "--engine", "native"],
+        vec!["new", "invalid", "--lang", "bad"],
+    ] {
+        cli(&root, &args, false);
+        assert!(!root.join("invalid").exists());
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+#[ignore = "builds native, QuickJS and V8 hosts"]
+fn starter_engine_matrix() {
+    let root = fixture("starter-hosts");
+    for (name, engine, flags) in [
+        ("counter", "native", &[][..]),
+        ("js", "quickjs", &["--lang", "js"]),
+        ("ts", "quickjs", &["--lang", "ts"]),
+        ("js-v8", "v8", &["--lang", "js", "--engine", "v8"]),
+        ("ts-v8", "v8", &["--lang", "ts", "--engine", "v8"]),
+    ] {
+        let mut args = vec!["new", name];
+        args.extend_from_slice(flags);
+        cli(&root, &args, true);
+        let dir = root.join(name);
+        let result = cli(&dir, &["test"], true);
+        assert_eq!(result["engine"], engine);
+        assert_eq!(result["steps"].as_array().unwrap().len(), 3);
+        if engine == "native" {
+            assert_eq!(result["requiresVm"], false);
+            let tree = Command::new("cargo")
+                .current_dir(&dir)
+                .args(["tree", "--edges", "normal,build", "--prefix", "none"])
+                .output()
+                .unwrap();
+            assert!(tree.status.success(), "{tree:?}");
+            for dep in String::from_utf8(tree.stdout).unwrap().lines() {
+                assert!(
+                    !dep.contains("quickjs")
+                        && !dep.starts_with("v8 ")
+                        && !dep.starts_with("ruvue-v8 "),
+                    "{dep}"
+                );
+            }
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn explicit_js_application_uses_script_commands() {
     let root = fixture("new");
-    cli(&root, &["new", "sample"], true);
+    cli(&root, &["new", "sample", "--lang", "js"], true);
     let dir = root.join("sample");
     assert!(dir.join("src/App.rv").is_file());
     let data = cli(&dir, &["context"], true);
@@ -457,7 +538,11 @@ fn builtin_tags_are_case_sensitive() {
 fn portable_starter_uses_one_git_source_for_host_and_target() {
     let root = fixture("portable");
     let url = "https://example.org/ui.git";
-    cli(&root, &["new", "reader", "--git", url], true);
+    cli(
+        &root,
+        &["new", "reader", "--git", url, "--lang", "ts"],
+        true,
+    );
     let manifest: toml::Value =
         toml::from_str(&fs::read_to_string(root.join("reader/Cargo.toml")).unwrap()).unwrap();
     for (table, name) in [

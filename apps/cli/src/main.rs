@@ -14,7 +14,7 @@ use std::{
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const USAGE: &str =
-    "ruvue new DIR [--git URL] | init [DIR] | metadata | schema | task NAME | inspect project|assets\nCargo selection: --manifest-path Cargo.toml, -p NAME, --workspace\nruvue cache info|list|prune|clean [--dry-run] [--json] (prune also accepts --legacy)
+    "ruvue new DIR [--lang rust|ts|js] [--engine native|quickjs|v8] [--git URL] | init [DIR] | metadata | schema | task NAME | inspect project|assets\nCargo selection: --manifest-path Cargo.toml, -p NAME, --workspace\nruvue cache info|list|prune|clean [--dry-run] [--json] (prune also accepts --legacy)
 ruvue exports [PACKAGE] [--json]\nruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
 Use inspect TAG --json for defaults, content rules, attributes and limitations.\nExample: ruvue inspect textarea --json. Use input for single-line text and textarea for multiline text.
 ruvue ir|check|emit|prepare|build|run|preview|tree|render|test [FILE] [--json]

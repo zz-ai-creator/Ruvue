@@ -506,7 +506,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         let mut init = String::new();
         for (i, (name, ty)) in m.props.iter().enumerate() {
             if m.models.contains(name) == model {
-                writeln!(init,"{name}:match values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
+                writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
             }
         }
         if !init.is_empty() {

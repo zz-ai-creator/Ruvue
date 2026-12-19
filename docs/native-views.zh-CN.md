@@ -34,7 +34,7 @@ ruvue run examples/rust-tasks/App.rv --watch
 - `v-for` 可以嵌套，数据源可用 `Vec` 标量列表、记录列表、记录中的列表或整数范围。键在同一父项内必须是唯一的非空字符串或整数，不能使用位置索引。先用 `v-if="tasks.length > 0"` 保护 `tasks[0].title`。列表重排时，子实例和表单写回跟随键。不要通过双向绑定改键。
 - `input` 与 `textarea` 绑定字符串，复选框与 `switch` 绑定布尔值。单选框的静态 `value` 为字符串，动态 `:value` 支持 `String` 或 `i32`，必须与可写模型同型。受控文本输入用 `:value="label" @input="edit($event)"`。事件参数是传入的值。
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
-- 原生组件图目前限同目录 Rust 组件和静态组件。尚无完整 Vue 运行时、跨包 Rust 组件或同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 保留原有脚本默认值。
+- 原生组件图目前限同目录 Rust 组件和静态组件。尚无完整 Vue 运行时、跨包 Rust 组件或同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 默认创建 Rust 工程，可用 `--lang ts` 或 `--lang js` 选择脚本。
 
 ## 受控模型与编辑历史
 

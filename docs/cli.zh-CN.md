@@ -6,7 +6,7 @@
 
 [M20 行为接口](m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](m21.zh-CN.md) · [架构复审](m21-review.zh-CN.md)
 
-使用 `ruvue new desk --git URL` 从同一个 Git 仓库获取运行时和构建库，避免写入本地路径。提交 Cargo.lock 锁定版本。
+`ruvue new desk` 默认创建不带脚本引擎的 Rust 计数器。使用 `ruvue new desk --lang ts` 或 `--lang js` 选择 QuickJS，追加 `--engine v8` 可选择 V8。用 `--git URL` 从 Git 获取 Ruvue 依赖，提交 Cargo.lock 锁定版本。直接用 Cargo 构建 Rust 示例时，首次运行 `cargo run` 前和每次修改源码后先执行 `ruvue prepare`。已有项目保留原脚本语言。
 
 使用 [Cargo 源码包](m11.zh-CN.md) 配置项目。使用 `ruvue ir FILE --json` 查看编译结果。
 
@@ -38,7 +38,7 @@ ruvue test --scenario smoke.json --json
 
 桌面命令 `build` 和 `run` 默认使用 `--renderer software`。Windows 上可用 `ruvue run --renderer gles --release --smoke` 请求 ANGLE D3D11 硬件渲染。将 `RUVUE_ANGLE_DIR` 指向可信目录，其中需包含相同构建、匹配架构的 `libEGL.dll` 和 `libGLESv2.dll`，也可以自行将两者放到 `build --json` 返回的可执行文件旁。分发时保留适用的 ANGLE 及第三方声明。构建结果中的 `requestedRenderer` 记录请求值。GLES 应用会逐帧检查，回退到软件渲染时会报错退出。用 `--renderer software` 可重新构建无需 ANGLE 的版本。
 
-无脚本界面直接运行原生代码。脚本由工作线程上的 QuickJS 执行，可用 `--engine v8` 或 `runtime.engine` 选择 V8。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。修改源码后需重新启动预览。
+Rust 和无脚本界面直接运行原生代码。JS 和 TS 由工作线程执行。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。使用 `ruvue run --watch` 热更新 Rust 组件的模板与 CSS。
 
 `tree`、`render` 和 `test` 无需打开窗口。用 `--motion reduce|no-preference|system` 指定运动偏好。`tree` 和 `render` 支持 `--advance-ms 750`，在采样前推进虚拟时钟，包含脚本定时器。默认值为零，上限为 3600000 毫秒。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。用 `{"clickAt":[150,200]}` 按窗口逻辑坐标点击。所有场景动作及参数示例见 capabilities 的 scenario.examples。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
 

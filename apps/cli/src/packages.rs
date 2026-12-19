@@ -373,7 +373,7 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
         );
     }
     if matches!(o.command.as_str(), "new" | "init") {
-        return project::create_ruvis(&o.entry, o.command == "init", o.git.as_deref());
+        return project::create_ruvis(&o);
     }
     if o.command == "schema" {
         return Ok(serde_json::from_str(include_str!(

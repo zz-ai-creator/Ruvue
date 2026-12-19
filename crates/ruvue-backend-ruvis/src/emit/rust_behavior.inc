@@ -3,7 +3,7 @@ use super::super::ruvue_runtime::{Error,Result,view::Scalar,native_view::{Compon
 fn invalid()->Error { Error::Type("Invalid native component binding".into()) }
 struct Parameters { /* @fields */ }
 impl Parameters {
-    fn from_values(values:&[Scalar])->Result<Self>{
+    fn from_values(_values:&[Scalar])->Result<Self>{
         Ok(Self{ /* @params */ })
     }
 }

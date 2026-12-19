@@ -6,7 +6,7 @@ English · [Chinese (Simplified)](cli.zh-CN.md)
 
 [M20 Behavior API](m20.md) · [M21 Rust scripts and Vue templates](m21.md) · [Architecture review](m21-review.md)
 
-Use `ruvue new desk --git URL` to source the runtime and build library from a single Git repository without local paths. Commit Cargo.lock to pin the revision.
+`ruvue new desk` creates a Rust counter without a script engine. Use `ruvue new desk --lang ts` or `--lang js` for QuickJS, adding `--engine v8` to select V8. Use `--git URL` to source the Ruvue dependencies from Git. Commit Cargo.lock to pin the revision. For direct Cargo builds of the Rust starter, run `ruvue prepare` before `cargo run` and after source edits. Existing projects keep their script language.
 
 Configure a [Cargo source package](m11.md). Inspect the program with `ruvue ir FILE --json`.
 
@@ -38,7 +38,7 @@ ruvue test --scenario smoke.json --json
 
 Desktop `build` and `run` default to `--renderer software`. On Windows, `ruvue run --renderer gles --release --smoke` requests hardware ANGLE D3D11. Set `RUVUE_ANGLE_DIR` to a trusted directory containing an architecture-matched `libEGL.dll` and `libGLESv2.dll` pair, or place both beside the executable returned by `build --json`. Keep all applicable ANGLE and third-party notices when redistributing. The build field `requestedRenderer` records intent. The GLES application checks each presented frame and exits with an error on software fallback. Use `--renderer software` to rebuild without ANGLE.
 
-Script-free views run natively. Scripts run on a worker using QuickJS by default or V8 via `--engine v8` or `runtime.engine`. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Restart preview after edits.
+Rust and script-free views run natively. JS and TS run on a worker. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Use `ruvue run --watch` for live Rust view and CSS edits.
 
 `tree`, `render` and `test` run headlessly. Set `--motion reduce|no-preference|system` to select a motion preference. For `tree` and `render`, `--advance-ms 750` advances the virtual clock, including script timers, before sampling. The default is zero and the maximum is 3600000 ms. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Discover every action and its argument example in scenario.examples from capabilities. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
 

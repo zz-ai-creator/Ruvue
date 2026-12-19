@@ -5,6 +5,7 @@ pub struct Options {
     pub command: String,
     pub package: Option<String>,
     pub git: Option<String>,
+    pub lang: Option<String>,
     pub workspace: bool,
     pub project: Option<packages::Project>,
     pub engine: String,
@@ -52,6 +53,7 @@ impl Options {
                     opts.git = Some(url);
                 }
                 "--backend" => opts.backend = value()?,
+                "--lang" if command == "new" && opts.lang.is_none() => opts.lang = Some(value()?),
                 "--engine" => opts.engine = value()?,
                 "--texture-d3d11"
                     if matches!(
@@ -183,7 +185,25 @@ impl Options {
         Ok(())
     }
 }
-pub fn create_ruvis(dir: &Path, init: bool, git: Option<&str>) -> Result<Value> {
+pub fn create_ruvis(options: &Options) -> Result<Value> {
+    let dir = &options.entry;
+    let init = options.command == "init";
+    let git = options.git.as_deref();
+    let lang = options
+        .lang
+        .as_deref()
+        .unwrap_or(if init { "js" } else { "rust" });
+    let engine = match (lang, options.engine.as_str()) {
+        ("rust", "" | "native") => "native",
+        ("js" | "ts", "" | "quickjs") => "quickjs",
+        ("js" | "ts", "v8") => "v8",
+        _ => {
+            return Err(
+                "Use --lang rust with --engine native or --lang js|ts with --engine quickjs|v8"
+                    .into(),
+            );
+        }
+    };
     if !init && dir.exists() {
         return Err("Choose a new project directory".into());
     }
@@ -239,11 +259,19 @@ pub fn create_ruvis(dir: &Path, init: bool, git: Option<&str>) -> Result<Value> 
         && !dir.join("src/main.rs").exists()
         && !dir.join("src/lib.rs").exists();
     if native {
+        if !init {
+            text.push_str(&format!(
+                "\n[package.metadata.ruvue.runtime]\nengine = {engine:?}\n"
+            ));
+        }
         let root = dynamic::root();
         for (kind, name) in [
             ("dependencies", "ruvue"),
             ("build-dependencies", "ruvue-build"),
         ] {
+            if lang == "rust" && name == "ruvue-build" {
+                continue;
+            }
             let (key, source) = if let Some(url) = git {
                 ("git", url.to_owned())
             } else {
@@ -256,14 +284,26 @@ pub fn create_ruvis(dir: &Path, init: bool, git: Option<&str>) -> Result<Value> 
                 )
             };
             let value = toml::Value::String(source);
-            text.push_str(&format!("\n[{kind}]\n{name} = {{ {key} = {value} }}\n"));
+            let features = match name {
+                "ruvue" if lang == "rust" => ", default-features = false".to_string(),
+                "ruvue" if !init => format!(", default-features = false, features = [{engine:?}]"),
+                _ => String::new(),
+            };
+            text.push_str(&format!(
+                "\n[{kind}]\n{name} = {{ {key} = {value}{features} }}\n"
+            ));
         }
     }
     let data: toml::Value = toml::from_str(&text)?;
     for d in ["src", "assets"] {
         fs::create_dir_all(dir.join(d))?
     }
-    if native {
+    if native && lang == "rust" {
+        fs::write(
+            dir.join("src/main.rs"),
+            "ruvue::prepared!();\n\nfn main() {\n    run();\n}\n",
+        )?;
+    } else if native {
         fs::write(
             dir.join("build.rs"),
             "fn main() -> Result<(), Box<dyn std::error::Error>> {\n    ruvue_build::compile()\n}\n",
@@ -288,12 +328,34 @@ pub fn create_ruvis(dir: &Path, init: bool, git: Option<&str>) -> Result<Value> 
         fs::write(dir.join(".gitignore"), "/target/\n/preview.png\n")?;
     }
     if entry.is_none() {
-        fs::write(
-            dir.join(&app),
+        let script = if lang == "rust" {
+            r#"<script lang="rust">
+type State = i32;
+
+fn init() -> State {
+    0
+}
+
+fn increment(n: &mut State) {
+    *n = n.saturating_add(1);
+}
+</script>"#
+                .to_string()
+        } else {
             r#"<script setup>
 const count = ref(0)
 function increment() { count.value++ }
-</script>
+</script>"#
+                .replace(
+                    "<script setup>",
+                    if lang == "ts" {
+                        r#"<script setup lang="ts">"#
+                    } else {
+                        "<script setup>"
+                    },
+                )
+        };
+        let view = r#"
 <template>
   <window title="Counter" width="320px" height="180px">
     <div class="stack">
@@ -306,8 +368,16 @@ function increment() { count.value++ }
 .stack { display: flex; flex-direction: column; padding: 24px; gap: 16px; }
 .action { display: flex; padding: 10px; background: #5242bc; color: #fff; border-radius: 8px; }
 </style>
-"#,
-        )?;
+"#
+        .replace(
+            "{{ count }}",
+            if lang == "rust" {
+                "{{ state }}"
+            } else {
+                "{{ count }}"
+            },
+        );
+        fs::write(dir.join(&app), script + &view)?;
         if !dir.join("smoke.json").exists() {
             fs::write(
                 dir.join("smoke.json"),
