@@ -513,6 +513,16 @@ impl Module {
                 Role::Binding => self.parse_expr(&a.value, a.byte)?,
                 Role::Literal if !child.models.contains(&key) => Expr::Const(match ty {
                     Type::String => Scalar::String(a.value.clone()),
+                    Type::F32 => Scalar::F32(
+                        a.value
+                            .parse()
+                            .map_err(|_| Error::new(a.byte, "Expected f32"))?,
+                    ),
+                    Type::F64 => Scalar::F64(
+                        a.value
+                            .parse()
+                            .map_err(|_| Error::new(a.byte, "Expected f64"))?,
+                    ),
                     Type::Bool if a.value.is_empty() => Scalar::Bool(true),
                     Type::Bool => Scalar::Bool(
                         a.value
@@ -616,6 +626,7 @@ pub(crate) fn value_type(t: Type) -> ValueType {
         Type::String => ValueType::String,
         Type::Bool => ValueType::Bool,
         Type::Int => ValueType::Int,
+        Type::F32 | Type::F64 => ValueType::Float,
         Type::Rows => ValueType::List(Box::new(ValueType::Inferred)),
     }
 }

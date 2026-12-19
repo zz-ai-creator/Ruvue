@@ -38,9 +38,11 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 
 ## Controlled models and editor history
 
+`rustAbi` version 1 records Rust input and event argument types by public name. `f32` and `f64` are distinct and must be finite. Arithmetic uses equal operand types. Nonintegral literals in templates use `f64`, and integers use `i32`. To bind an `f32`, use a field or typed Rust getter. See the [floating-point fixture](../apps/cli/tests/fixtures/rust/float-ports/App.rv).
+
 Use ASCII snake case for Rust inputs and Pascal case for event variants. Callers can bind `file_name` as `fileName` or `file-name` and listen for `URLChanged` with `@urlChanged` or `@url-changed`. The component API publishes lower camel case names and keeps original identifiers in `rustNames`. Collisions fail compilation. See [component calls with a named slot](../apps/cli/tests/fixtures/rust/public-names/App.rv).
 
-Use `Option<bool>`, `Option<i32>` or `Option<String>` in `Props` and `Models`. Omission passes `None` to Rust. Zero values remain `Some`. With an omitted model, updates stay local and an optional `@update:checked` observer still runs. A direct template read uses the type's default value when absent. For custom defaults or presence checks, write a Rust getter accepting `&Props` or `&Models`. See the [optional input fixture](../apps/cli/tests/fixtures/rust/optional/Choice.rv).
+Use `Option<bool>`, `Option<i32>`, `Option<f32>`, `Option<f64>` or `Option<String>` in `Props` and `Models`. Omission passes `None` to Rust. Zero values remain `Some`. With an omitted model, updates stay local and an optional `@update:checked` observer still runs. A direct template read uses the type's default value when absent. For custom defaults or presence checks, write a Rust getter accepting `&Props` or `&Models`. See the [optional input fixture](../apps/cli/tests/fixtures/rust/optional/Choice.rv).
 
 For a child with `struct Models { model_value: String }`, use `<Field v-model="title" />` for direct assignment. To let a parent action accept, transform or decline each request, bind the value and its update listener together.
 
@@ -59,7 +61,7 @@ fn edit(value: String) -> Vec<Emit> {
 }
 ```
 
-Even if the parent declines the update, `changed` receives the requested value. A direct `v-model` updates its target before notifying an optional update listener. A bound value alone initializes local state. Changing that value replaces local edits. Updating unrelated props preserves them. A named field such as `checked: bool` supports `v-model:checked` or `:checked` with `@update:checked`. An update takes one matching `String`, `bool` or `i32`.
+Even if the parent declines the update, `changed` receives the requested value. A direct `v-model` updates its target before notifying an optional update listener. A bound value alone initializes local state. Changing that value replaces local edits. Updating unrelated props preserves them. A named field such as `checked: bool` supports `v-model:checked` or `:checked` with `@update:checked`. An update takes one matching scalar.
 
 The running editor preserves normal history when confirmed. Corrections map the selection to grapheme boundaries. Rejection restores the selection and both history stacks from before the local batch. A different external value starts a fresh history when there is no pending edit. IME preedit stays local. See the [working fixture](../apps/cli/tests/fixtures/rust/controlled/App.rv).
 

@@ -1,0 +1,15 @@
+<template>
+  <div>
+    <text>Sum {{ model_value + 0.25 }}</text>
+    <button @click="raise">Raise</button>
+  </div>
+</template>
+<script lang="rust">
+struct Models { model_value: f64 }
+struct Props { factor: f32 }
+enum Emit { UpdateModelValue(f64), Measured(f32) }
+fn raise(p: &Props, m: &Models) -> Vec<Emit> {
+    vec![Emit::UpdateModelValue(m.model_value + 0.25), Emit::Measured(p.factor)]
+}
+</script>
+<style scoped>button { height: 32px; }</style>

@@ -38,9 +38,11 @@ ruvue run examples/rust-tasks/App.rv --watch
 
 ## 受控模型与编辑历史
 
+`rustAbi` 版本 1 按公开名记录 Rust 输入和事件参数的类型。`f32` 和 `f64` 分开校验，只允许有限值，算术运算要求两侧同型。模板中非整数小数字面量为 `f64`，整数为 `i32`。要传 `f32` 时可使用对应 Rust 字段或显式类型的取值函数。见[浮点端口测试](../apps/cli/tests/fixtures/rust/float-ports/App.rv)。
+
 Rust 对外输入用 ASCII 蛇形命名，事件用大驼峰命名。`file_name` 在调用处可写 `fileName` 或 `file-name`，`URLChanged` 可写 `@urlChanged` 或 `@url-changed`。组件接口使用小驼峰公开名，`rustNames` 保存对应 Rust 标识符。会产生同一公开名的声明在编译时拒绝。见[跨组件调用与具名插槽](../apps/cli/tests/fixtures/rust/public-names/App.rv)。
 
-`Props` 与 `Models` 的字段可声明为 `Option<bool>`、`Option<i32>` 或 `Option<String>`。省略时 Rust 收到 `None`，传入零值仍为 `Some`。省略模型值时，子组件本地保存更新，`@update:checked` 仍可监听。模板直接读缺省字段时使用类型零值，需区分存在性或给出自定义默认值时请用接收 `&Props` 或 `&Models` 的 Rust 取值函数。见[可选输入测试](../apps/cli/tests/fixtures/rust/optional/Choice.rv)。
+`Props` 与 `Models` 的字段可声明为 `Option<bool>`、`Option<i32>`、`Option<f32>`、`Option<f64>` 或 `Option<String>`。省略时 Rust 收到 `None`，传入零值仍为 `Some`。省略模型值时，子组件本地保存更新，`@update:checked` 仍可监听。模板直接读缺省字段时使用类型零值，需区分存在性或给出自定义默认值时请用接收 `&Props` 或 `&Models` 的 Rust 取值函数。见[可选输入测试](../apps/cli/tests/fixtures/rust/optional/Choice.rv)。
 
 子组件在 `Models` 中声明 `model_value: String`。父级可用 `<Field v-model="title" />` 直接写入，也可把决定权留给 Rust 动作。
 
@@ -59,7 +61,7 @@ fn edit(value: String) -> Vec<Emit> {
 }
 ```
 
-`request` 可接受、改写或忽略请求。即使父级拒绝，`changed` 仍会收到原请求。直接 `v-model` 先写入父级，再通知可选的更新监听器。只绑定值时本地状态跟随该值的实际变化，修改其他属性保留本地编辑。命名字段 `checked: bool` 可用 `v-model:checked` 或 `:checked` 加 `@update:checked`。更新事件只接收一个同型的 `String`、`bool` 或 `i32`。
+`request` 可接受、改写或忽略请求。即使父级拒绝，`changed` 仍会收到原请求。直接 `v-model` 先写入父级，再通知可选的更新监听器。只绑定值时本地状态跟随该值的实际变化，修改其他属性保留本地编辑。命名字段 `checked: bool` 可用 `v-model:checked` 或 `:checked` 加 `@update:checked`。更新事件只接收一个同型标量。
 
 运行中的编辑器原位确认或校正输入。接受保留本次历史，改写按字素边界映射选区，拒绝恢复本批输入前的选区和撤销、重做记录。没有待确认编辑时，父级赋予不同的值会开始新历史。预编辑不写入模型。见[完整示例](../apps/cli/tests/fixtures/rust/controlled/App.rv)。
 

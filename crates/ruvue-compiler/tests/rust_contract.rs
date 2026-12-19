@@ -2,6 +2,26 @@ use ruvue_compiler::compile;
 use std::path::Path;
 
 #[test]
+fn numeric_contract_carries_native_widths() {
+    let src = r#"<template><div/></template><script lang="rust">
+struct Props { gain: f32 }
+struct Models { amount: Option<f64> }
+enum Emit { Changed(f32,f64,i32) }
+</script>"#;
+    let abi = compile(src, Path::new("."))
+        .unwrap()
+        .public_api()
+        .rust_abi
+        .unwrap();
+    use ruvue_view::Type::*;
+    assert_eq!(abi.version, 1);
+    assert_eq!(abi.inputs["gain"], F32);
+    assert_eq!(abi.inputs["amount"], F64);
+    assert_eq!(abi.events["update:amount"], [F64]);
+    assert_eq!(abi.events["changed"], [F32, F64, Int]);
+}
+
+#[test]
 fn native_public_api_preserves_names_and_presence() {
     let src = r#"<template><div><slot name="footer"/></div></template>
 <script lang="rust">

@@ -91,6 +91,8 @@ fn output(v: Scalar) -> Result<Value> {
     Ok(match v {
         Scalar::Bool(x) => Value::Bool(x),
         Scalar::Int(x) => Value::Number(x.into()),
+        Scalar::F32(x) => Value::Number(x.into()),
+        Scalar::F64(x) => Value::Number(x),
         Scalar::String(x) => Value::String(x),
         Scalar::Rows(_) | Scalar::Absent(_) => return Err(error("Select a scalar column")),
     })
@@ -111,6 +113,9 @@ impl Instance {
             return Ok(v.clone());
         }
         let v = self.component.read(index)?;
+        if !v.finite() {
+            return Err(error("Non-finite Rust field"));
+        }
         self.profile.record(|p| {
             p.reads += 1;
             p.getters += usize::from(self.component.is_getter(index));
@@ -125,7 +130,8 @@ impl Instance {
                     .cloned()
                     .ok_or("Missing row or event operand")
             } else {
-                self.get(i).map_err(|_| "Unregistered Rust field")
+                self.get(i)
+                    .map_err(|_| "Expected a registered Rust field with finite values")
             }
         })
         .map_err(error)
@@ -497,6 +503,13 @@ impl NativeView {
             }
         } else {
             let events = instance.component.call(&event.name, &args)?;
+            if events
+                .iter()
+                .flat_map(|(_, args)| args)
+                .any(|v| !v.finite())
+            {
+                return Err(error("Non-finite Rust event argument"));
+            }
             self.invalidate(event.site, row, None)?;
             for (name, args) in events {
                 let binding = &self.plan.sites[event.site];
@@ -543,6 +556,8 @@ impl NativeView {
                 } else {
                     match slot.ty {
                         Type::Int => Scalar::Int(0),
+                        Type::F32 => Scalar::F32(0.0),
+                        Type::F64 => Scalar::F64(0.0),
                         Type::Bool => Scalar::Bool(false),
                         _ => Scalar::String(String::new()),
                     }

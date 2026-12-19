@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Type {
+    F32,
+    F64,
     Bool,
     Int,
     String,
@@ -10,6 +12,8 @@ pub enum Type {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Scalar {
+    F32(f32),
+    F64(f64),
     /// An omitted optional input. Only valid at component boundaries.
     Absent(Type),
     Bool(bool),
@@ -21,11 +25,21 @@ pub enum Scalar {
     Rows(std::sync::Arc<[Vec<Scalar>]>),
 }
 impl Scalar {
+    pub fn finite(&self) -> bool {
+        match self {
+            Self::F32(x) => x.is_finite(),
+            Self::F64(x) => x.is_finite(),
+            Self::Rows(rows) => rows.iter().flatten().all(Self::finite),
+            _ => true,
+        }
+    }
     pub fn ty(&self) -> Type {
         match self {
             Self::Bool(_) => Type::Bool,
             Self::Absent(ty) => *ty,
             Self::Int(_) => Type::Int,
+            Self::F32(_) => Type::F32,
+            Self::F64(_) => Type::F64,
             Self::String(_) => Type::String,
             Self::Rows(_) => Type::Rows,
         }
@@ -35,6 +49,8 @@ impl Scalar {
             Self::Bool(b) => b.to_string(),
             Self::Absent(_) => String::new(),
             Self::Int(i) => i.to_string(),
+            Self::F32(x) => x.to_string(),
+            Self::F64(x) => x.to_string(),
             Self::String(s) => s,
             Self::Rows(_) => unreachable!("list is not scalar text"),
         }
@@ -56,6 +72,34 @@ pub enum Op {
     And,
     Or,
 }
+fn float_op<T>(op: Op, a: T, b: T, wrap: fn(T) -> Scalar) -> Result<Scalar>
+where
+    T: PartialOrd
+        + std::ops::Add<Output = T>
+        + std::ops::Sub<Output = T>
+        + std::ops::Mul<Output = T>
+        + std::ops::Div<Output = T>
+        + std::ops::Rem<Output = T>,
+{
+    use Op::*;
+    let result = match op {
+        Lt => Scalar::Bool(a < b),
+        Le => Scalar::Bool(a <= b),
+        Gt => Scalar::Bool(a > b),
+        Ge => Scalar::Bool(a >= b),
+        Add => wrap(a + b),
+        Sub => wrap(a - b),
+        Mul => wrap(a * b),
+        Div => wrap(a / b),
+        Rem => wrap(a % b),
+        _ => return Err("Unexpected floating-point operation"),
+    };
+    if result.finite() {
+        Ok(result)
+    } else {
+        Err("Non-finite view expression")
+    }
+}
 impl Op {
     pub fn result(self, a: Type, b: Type) -> Option<Type> {
         use Op::*;
@@ -70,9 +114,11 @@ impl Op {
         }
         match self {
             Eq | Ne => Some(Type::Bool),
-            Lt | Le | Gt | Ge if a == Type::Int => Some(Type::Bool),
+            Lt | Le | Gt | Ge if matches!(a, Type::Int | Type::F32 | Type::F64) => Some(Type::Bool),
             And | Or if a == Type::Bool => Some(Type::Bool),
-            Add | Sub | Mul | Div | Rem if a == Type::Int => Some(Type::Int),
+            Add | Sub | Mul | Div | Rem if matches!(a, Type::Int | Type::F32 | Type::F64) => {
+                Some(a)
+            }
             _ => None,
         }
     }
@@ -130,6 +176,7 @@ impl Expr {
                 Ok(*ty)
             }
             Self::Read(i) => fields.get(*i).copied().ok_or("Invalid view field"),
+            Self::Const(v) if !v.finite() => Err("Expected a finite numeric literal"),
             Self::Const(v) => Ok(v.ty()),
             Self::Text(parts) => {
                 for x in parts {
@@ -213,6 +260,8 @@ impl Expr {
                         Ok(String(a))
                     }
                     (Add, a, String(b)) => Ok(String(a.text() + &b)),
+                    (op, F32(a), F32(b)) => float_op(*op, a, b, F32),
+                    (op, F64(a), F64(b)) => float_op(*op, a, b, F64),
                     (op, Int(a), Int(b)) => match op {
                         Lt => return Ok(Bool(a < b)),
                         Le => return Ok(Bool(a <= b)),
@@ -237,6 +286,23 @@ impl Expr {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn float_widths_and_nonfinite_results_are_checked() {
+        use Expr::{Binary, Const};
+        assert!(Const(Scalar::F32(f32::NAN)).ty(&[]).is_err());
+        assert!(Const(Scalar::F64(f64::INFINITY)).ty(&[]).is_err());
+        assert_eq!(Op::Add.result(Type::F32, Type::F64), None);
+        for (op, left, right) in [
+            (Op::Div, Scalar::F64(1.), Scalar::F64(0.)),
+            (Op::Mul, Scalar::F32(f32::MAX), Scalar::F32(2.)),
+        ] {
+            let expr = Binary(op, Box::new(Const(left)), Box::new(Const(right)));
+            assert_eq!(
+                expr.evaluate(&mut |_| unreachable!()),
+                Err("Non-finite view expression")
+            );
+        }
+    }
     #[test]
     fn type_checks_both_branches_and_only_reads_the_selected_one() {
         use Expr::*;

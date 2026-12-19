@@ -437,6 +437,27 @@ fn nested_templates_validate_lexical_scopes_and_keys() {
 }
 
 #[test]
+fn native_float_bindings_preserve_width_and_require_finite_literals() {
+    let dir = Fixture::new();
+    let app = include_str!("fixtures/rust/float-ports/App.rv");
+    fs::write(
+        dir.0.join("Meter.rv"),
+        include_str!("fixtures/rust/float-ports/Meter.rv"),
+    )
+    .unwrap();
+    dir.emit(app, true);
+    for src in [
+        app.replace(":factor=\"scale\"", ":factor=\"price\""),
+        app.replace(":factor=\"scale\"", "factor=\"NaN\""),
+        app.replace(":factor=\"scale\"", "factor=\"1e99\""),
+        app.replace("v: f32", "v: f64"),
+    ] {
+        let diagnostic = dir.emit(&src, false);
+        assert_eq!(diagnostic["diagnostics"][0]["code"], "RV9001");
+    }
+}
+
+#[test]
 fn rust_model_observers_require_matching_types() {
     let dir = Fixture::new();
     for name in ["Field", "Line", "Stepper", "Flag"] {
@@ -671,6 +692,7 @@ fn native_task_scenarios() {
         ("apps/cli/tests/fixtures/rust/local-model", 9),
         ("apps/cli/tests/fixtures/rust/optional", 14),
         ("apps/cli/tests/fixtures/rust/public-names", 6),
+        ("apps/cli/tests/fixtures/rust/float-ports", 4),
     ] {
         let dir = root().join(folder);
         for (theme, scale) in [("light", "1"), ("light", "2"), ("dark", "1"), ("dark", "2")] {

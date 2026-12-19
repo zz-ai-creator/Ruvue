@@ -471,6 +471,8 @@ pub struct Component {
 /// Public source contract. Compiler temporaries and private state are never exported.
 #[derive(Debug, Clone, Serialize)]
 pub struct ComponentApi {
+    #[serde(rename = "rustAbi", skip_serializing_if = "Option::is_none")]
+    pub rust_abi: Option<Box<RustComponentAbi>>,
     #[serde(rename = "rustNames", skip_serializing_if = "Option::is_none")]
     pub rust_names: Option<RustNames>,
     pub props: BTreeMap<String, PublicProperty>,
@@ -478,6 +480,13 @@ pub struct ComponentApi {
     pub emits: BTreeMap<String, Vec<ValueType>>,
     pub exposed: BTreeMap<String, ValueType>,
     pub slots: BTreeSet<String>,
+}
+/// Port types keyed by public name. Optionality lives on PublicProperty.
+#[derive(Debug, Clone, Serialize)]
+pub struct RustComponentAbi {
+    pub version: u32,
+    pub inputs: BTreeMap<String, ruvue_view::Type>,
+    pub events: BTreeMap<String, Vec<ruvue_view::Type>>,
 }
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct RustNames {
@@ -508,6 +517,7 @@ impl ComponentApi {
         };
         ComponentApi {
             rust_names: None,
+            rust_abi: None,
             props: setup
                 .interface
                 .properties

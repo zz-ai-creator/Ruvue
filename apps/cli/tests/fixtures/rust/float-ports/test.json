@@ -1,0 +1,6 @@
+[
+  {"assertVisible":"Sum 2.5"},
+  {"click":"Raise"},
+  {"assertVisible":"Total 2.5 measured 0.5"},
+  {"assertVisible":"Sum 2.75"}
+]

@@ -91,6 +91,8 @@ fn scalar(t: &syn::Type) -> Option<Type> {
         syn::Type::Path(p) => match p.path.segments.last()?.ident.to_string().as_str() {
             "bool" => Some(Type::Bool),
             "i32" => Some(Type::Int),
+            "f32" => Some(Type::F32),
+            "f64" => Some(Type::F64),
             "String" | "str" => Some(Type::String),
             _ => None,
         },
@@ -469,6 +471,11 @@ fn camel(name: &str) -> String {
 impl Module {
     pub(super) fn publish_names(&self, api: &mut ComponentApi) -> Result<()> {
         let mut names = RustNames::default();
+        let mut abi = RustComponentAbi {
+            version: 1,
+            inputs: BTreeMap::new(),
+            events: BTreeMap::new(),
+        };
         for (ports, originals) in [
             (&mut api.props, &mut names.props),
             (&mut api.models, &mut names.models),
@@ -481,6 +488,7 @@ impl Module {
                         format!("Use an unambiguous ASCII snake_case input name for {raw}"),
                     ));
                 }
+                abi.inputs.insert(public.clone(), self.props[&raw]);
                 originals.insert(public.clone(), raw);
                 ports.insert(public, property);
             }
@@ -495,6 +503,7 @@ impl Module {
                 ));
             }
             names.emits.insert(public.clone(), variant.clone());
+            abi.events.insert(public.clone(), args.clone());
             api.emits
                 .insert(public, args.iter().copied().map(value_type).collect());
         }
@@ -510,12 +519,15 @@ impl Module {
                 }
                 let alias = camel(&event);
                 names.emits.remove(&alias);
+                abi.events.remove(&alias);
                 api.emits.remove(&alias);
                 names.emits.insert(update.clone(), variant.clone());
             }
+            abi.events.insert(update.clone(), vec![self.props[raw]]);
             api.emits.insert(update, vec![value_type(self.props[raw])]);
         }
         api.rust_names = Some(names);
+        api.rust_abi = Some(Box::new(abi));
         Ok(())
     }
 }
@@ -783,6 +795,9 @@ impl Module {
             E::NumericLiteral(x) if (x.value as i32) as f64 == x.value => {
                 Expr::Const(Scalar::Int(x.value as i32))
             }
+            E::NumericLiteral(x) if x.value.is_finite() && x.value.fract() != 0.0 => {
+                Expr::Const(Scalar::F64(x.value))
+            }
             E::StringLiteral(x) => Expr::Const(Scalar::String(
                 x.value.as_str().ok_or_else(unsupported)?.into(),
             )),
@@ -805,11 +820,15 @@ impl Module {
                 Expr::Text(parts)
             }
             E::UnaryExpression(x) if x.operator.as_str() == "!" => Expr::Not(sub(&x.argument)?),
-            E::UnaryExpression(x) if x.operator.as_str() == "-" => Expr::Binary(
-                Op::Sub,
-                Box::new(Expr::Const(Scalar::Int(0))),
-                sub(&x.argument)?,
-            ),
+            E::UnaryExpression(x) if x.operator.as_str() == "-" => {
+                let rhs = sub(&x.argument)?;
+                let zero = match rhs.ty(&self.types()) {
+                    Ok(Type::F32) => Scalar::F32(0.0),
+                    Ok(Type::F64) => Scalar::F64(0.0),
+                    _ => Scalar::Int(0),
+                };
+                Expr::Binary(Op::Sub, Box::new(Expr::Const(zero)), rhs)
+            }
             E::BinaryExpression(x) => {
                 Expr::Binary(op(x.operator.as_str())?, sub(&x.left)?, sub(&x.right)?)
             }
@@ -833,8 +852,9 @@ impl Module {
         let ty = match (&kind, ty) {
             (ValueType::String, Type::String)
             | (ValueType::Bool, Type::Bool)
+            | (ValueType::Float, Type::F32 | Type::F64)
             | (ValueType::Int | ValueType::Float, Type::Int) => ty,
-            (ValueType::String, Type::Int | Type::Bool) => {
+            (ValueType::String, Type::Int | Type::Bool | Type::F32 | Type::F64) => {
                 expr = Expr::Text(vec![expr]);
                 Type::String
             }
