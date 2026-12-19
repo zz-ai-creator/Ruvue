@@ -2225,9 +2225,9 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "ruvis"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ebd05a2c30bc690e57d74dd080e19df3b0f2fe9a1a12cf1e042ad8467349a8e7"
+checksum = "a9538fab818b613b6089743637ca62fe6144ef218e5e8ef076ae07f672998366"
 dependencies = [
  "accesskit",
  "accesskit_winit",

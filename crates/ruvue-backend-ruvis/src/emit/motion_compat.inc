@@ -1,6 +1,9 @@
 // Registry Ruvis 0.2.x has two looping primitives, and native style
 // transitions, but no typed timeline. Reject unsupported animation plans.
 const CSS_TRACKS: bool = false;
+fn css_gradient_dither(_: &mut Scene, _: Handle) -> Result<(), ui::Error> {
+    Ok(())
+}
 // A transition declaration must not disable independent static transforms.
 // Fold the representable T R S prefix into the old renderer's affine value.
 fn css_static_transform(fx: &mut Effects) -> Result<(), String> {

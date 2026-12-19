@@ -1613,6 +1613,13 @@ impl Live {
             let height = layout.size.height;
             let mut fx = (t.effects)(variant);
             css_static_transform(&mut fx)?;
+            // Image-only keyframes still need a paint surface if the
+            // underlying element has neither a background nor a border.
+            let animated_image = fx.plan.as_ref().is_some_and(|plan| plan.animations.iter()
+                .any(|a| a.tracks.iter().any(|(property, _)| property == "background-image")));
+            if animated_image && matches!(visual, Visual::Empty) {
+                visual = Visual::Panel(ui::Ink::Rgba(0), 0.);
+            }
             // Intrinsic endpoints and inline width bindings are resolved by
             // the existing measured-size clocks after child layout.
             if (fx.height_ns>0||fx.width_ns>0) && let Some(plan)=&mut fx.plan {
@@ -1853,6 +1860,9 @@ impl Live {
                 } else {
                     scene.set_transform(h, fx.transform).unwrap();
                 }
+            }
+            if animated_image || fx.overlay.is_some() {
+                css_gradient_dither(scene,h).map_err(|e| format!("Gradient dither: {e:?}"))?;
             }
             if old.and_then(|o| o.overlay) != fx.overlay {
                 scene.set_background_gradient(h,fx.overlay.map(|(start,end,stops)| ui::BackgroundGradient {

@@ -1,4 +1,12 @@
 const CSS_TRACKS: bool = true;
+fn css_gradient_dither(scene: &mut Scene, h: Handle) -> Result<(), ui::Error> {
+    scene.set_gradient_dither(h, true)
+}
+
+fn css_compositor_opacity() -> bool {
+    static COMPOSITE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *COMPOSITE.get_or_init(|| std::env::var("RUVUE_ANIMATED_OPACITY").as_deref() != Ok("native"))
+}
 fn css_static_transform(_: &mut Effects) -> Result<(), String> {
     Ok(())
 }
@@ -145,7 +153,7 @@ fn css_value(v: &CssValue) -> CssNative {
                 })
                 .collect(),
         ),
-        CssValue::Gradient(start, end, stops) => Gradient(ui::BackgroundGradient {
+        CssValue::Gradient(start, end, stops) => DiscreteGradient(ui::BackgroundGradient {
             start: *start,
             end: *end,
             stops: stops.map(|(p, c)| (p, ui::Ink::Rgba(c))),
@@ -268,6 +276,9 @@ impl CssClocks {
         if self.previous.as_ref() == plan {
             return Ok(());
         }
+        if self.previous.is_none() {
+            scene.set_compositor_opacity(h, css_compositor_opacity())?;
+        }
         let before = self.previous.take();
         let empty = CssPlan::default();
         let old = before.as_ref().unwrap_or(&empty);
@@ -336,7 +347,10 @@ impl CssClocks {
                 .transitions
                 .iter()
                 .rev()
-                .find(|t| t.name == "all" || css_property(&t.name) == p);
+                .find(|t| t.name == "all" || css_property(&t.name) == p)
+                // CSS background-image flips in keyframes. Normal transitions
+                // do not start for discrete properties, even under "all".
+                .filter(|_| p != CssProp::Gradient);
             if from == to
                 && before.is_some()
                 && (timing.is_some() || !self.running.contains_key(&p))
@@ -452,6 +466,12 @@ impl CssClocks {
                         .or_else(|| base(next, p))
                         .or_else(|| scene.motion_base(h, p))
                         .ok_or(ui::Error::Invalid)?;
+                    // An omitted endpoint can come from the renderer's
+                    // continuous base gradient. Give both ends CSS semantics.
+                    let value = match value {
+                        CssNative::Gradient(g) => CssNative::DiscreteGradient(g),
+                        other => other,
+                    };
                     frames.push(ui::MotionKey {
                         offset: key.offset,
                         value,

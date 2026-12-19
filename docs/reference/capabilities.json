@@ -171,7 +171,7 @@
       "keyframes": "per-property",
       "multiple": true,
       "playState": true,
-      "registryDefault": false,
+      "registryDefault": true,
       "requires": "Ruvis motion-tracks 1",
       "revision": 1
     },

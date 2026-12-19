@@ -23,7 +23,7 @@
 - layoutShorthands · `place-items` `place-content` `place-self` `flex-flow` `gap`
 - logicalSelectorAtoms · `type` `static-attribute` `:root`
 - media · `min-width` `max-width` `prefers-reduced-motion`
-- motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": false, "requires": "Ruvis motion-tracks 1", "revision": 1}`
+- motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
 - outlineOffset · `signed-px`
 - parser · `cssparser`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`

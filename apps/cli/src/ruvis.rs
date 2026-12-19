@@ -182,7 +182,7 @@ pub(super) fn capabilities() -> Value {
     ]);
     capabilities["cssLite"]["animations"] = motion.clone();
     capabilities["cssLite"]["transitions"] = motion;
-    capabilities["cssLite"]["motionTracks"] = json!({"revision":1,"requires":"Ruvis motion-tracks 1","registryDefault":false,"keyframes":"per-property","clock":"nanoseconds","multiple":true,"playState":true});
+    capabilities["cssLite"]["motionTracks"] = json!({"revision":1,"requires":"Ruvis motion-tracks 1","registryDefault":true,"keyframes":"per-property","clock":"nanoseconds","multiple":true,"playState":true});
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
     capabilities
@@ -1037,7 +1037,7 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
 }
 
 fn supports_motion_tracks(root: Option<&Path>) -> bool {
-    root.is_some_and(|path| {
+    root.is_none_or(|path| {
         fs::read_to_string(path.join("Cargo.toml"))
             .ok()
             .and_then(|text| text.parse::<toml::Table>().ok())
@@ -1222,7 +1222,7 @@ fn build(
         source
     } else {
         if probe && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("motion") {
-            return Err("Motion probe requires --ruvis-path with motion-tracks revision 1".into());
+            return Err("Motion probe requires a renderer with motion-tracks revision 1".into());
         }
         compatible = ruvue_backend_ruvis::registry_02_host(source);
         &compatible
@@ -1320,7 +1320,7 @@ ruvis={{{},features=["{api}"]}}
 "#,
         match &ruvis {
             Some(path) => format!("path={}", toml_path(path)?),
-            None => "version=\"0.2.1\"".to_string(),
+            None => "version=\"0.2.2\"".to_string(),
         }
     );
 

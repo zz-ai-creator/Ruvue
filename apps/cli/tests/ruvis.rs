@@ -942,6 +942,14 @@ input { width: 100px; height: 24px; border: 1px solid black; padding: 4px; }
 
 #[test]
 fn emit_uses_the_selected_renderer_contract() {
+    let old = std::env::temp_dir().join(format!("ruvue-legacy-renderer-{}", std::process::id()));
+    fs::create_dir_all(old.join("src")).unwrap();
+    fs::write(old.join("src/lib.rs"), "").unwrap();
+    fs::write(
+        old.join("Cargo.toml"),
+        "[package]\nname='ruvis'\nversion='0.2.1'\n",
+    )
+    .unwrap();
     for json in [false, true] {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_ruvue"));
         cmd.current_dir(root())
@@ -953,7 +961,14 @@ fn emit_uses_the_selected_renderer_contract() {
         let output = cmd.output().unwrap();
         assert!(output.status.success(), "{:?}", output.stderr);
         let source = String::from_utf8(output.stdout).unwrap();
+        assert!(source.contains("const CSS_TRACKS: bool = true;"));
+        assert!(source.contains("DiscreteGradient"));
+        let legacy = cmd.env("RUVIS_PATH", &old).output().unwrap();
+        assert!(legacy.status.success(), "{:?}", legacy.stderr);
+        let source = String::from_utf8(legacy.stdout).unwrap();
         assert!(source.contains("const CSS_TRACKS: bool = false;"));
         assert!(!source.contains("ui::MotionProperty"));
+        assert!(!source.contains("DiscreteGradient"));
     }
+    fs::remove_dir_all(old).unwrap();
 }

@@ -7,10 +7,10 @@ use std::{
     sync::Arc,
 };
 
-// Cargo owns its own Ruvis dependency. Opt in only when it supplies the
-// same motion API as the CLI's explicit development renderer.
+// The framework requires Ruvis 0.2.2. Allow an explicit compatibility
+// runtime for projects testing older standalone emit targets.
 fn cargo_renderer(source: String) -> String {
-    if env::var("RUVUE_MOTION_TRACKS").as_deref() == Ok("1") {
+    if env::var("RUVUE_MOTION_TRACKS").as_deref() != Ok("0") {
         source
     } else {
         ruvue_backend_ruvis::registry_02_host(&source)
