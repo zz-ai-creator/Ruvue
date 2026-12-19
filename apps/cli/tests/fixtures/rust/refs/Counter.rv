@@ -1,0 +1,11 @@
+<template><button @click="add">Increase</button></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { private_count: i32 }
+struct Exposed { total: i32 }
+impl State {
+    fn expose(&self) -> Exposed { Exposed { total: self.private_count } }
+    fn add(&mut self) { self.private_count += 1; }
+}
+</script>
+<style scoped>button { height:32px; }</style>

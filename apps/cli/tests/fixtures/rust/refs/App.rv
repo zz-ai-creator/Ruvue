@@ -1,0 +1,27 @@
+<template>
+  <window width="360px" height="320px">
+    <div>
+      <text>Observed {{ observed }}</text>
+      <text>Mounted {{ initial }}</text>
+      <button @click="toggle">Toggle</button>
+      <button @click="hide">Hide</button>
+      <Counter v-if="live" v-show="shown" ref="counter"/>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Counter;
+struct Snapshot { total: i32 }
+struct Refs { counter: Option<Snapshot> }
+struct State { live: bool, shown: bool, initial: i32 }
+fn init() -> State { State { live:true, shown:true, initial:-1 } }
+fn observed(refs: &Refs) -> i32 {
+    refs.counter.as_ref().map_or(-1, |c| c.total)
+}
+impl State {
+    fn mounted(&mut self, refs: &Refs) { self.initial = observed(refs); }
+    fn toggle(&mut self) { self.live = !self.live; }
+    fn hide(&mut self) { self.shown = !self.shown; }
+}
+</script>
+<style scoped>button { height:32px; }</style>

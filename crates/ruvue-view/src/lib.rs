@@ -356,6 +356,8 @@ pub struct Site {
     /// Render ancestor site and registered getter for each injected input.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub context: Vec<(usize, usize)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
     pub listeners: std::collections::BTreeMap<String, String>,
     pub models: std::collections::BTreeMap<usize, Target>,
     /// Local model field to incoming prop index. Only changed seeds replace local edits.
@@ -422,6 +424,9 @@ impl Plan {
         for (i, s) in self.sites.iter().enumerate() {
             if i > 0 && s.parent >= i {
                 return Err("Invalid component parent");
+            }
+            if s.reference.is_some() && (i == 0 || s.depth != self.sites[s.parent].depth) {
+                return Err("Invalid component reference");
             }
             for &(host, index) in &s.context {
                 if host >= i || self.sites[host].depth > s.depth || index >= field(host)?.len() {

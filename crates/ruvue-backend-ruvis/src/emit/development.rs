@@ -595,6 +595,34 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
     }
     let tasks = m.actions.values().chain(m.hooks.values()).any(|a| a.tasks);
     let mut lifecycle = String::new();
+    if let Some(call) = &m.expose {
+        let values = m
+            .exposed
+            .iter()
+            .map(|(name, ty)| format!("Scalar::{ty:?}(snapshot.{name})"))
+            .collect::<Vec<_>>()
+            .join(",");
+        writeln!(
+            lifecycle,
+            "fn expose(&self)->Result<Vec<Scalar>>{{let snapshot={call};Ok(vec![{values}])}}"
+        )
+        .unwrap();
+    }
+    if !m.refs.is_empty() {
+        fields.push_str("refs:super::Refs,");
+        params.push_str("refs:super::Refs{");
+        lifecycle.push_str("fn set_reference(&mut self,name:&str,values:Option<&[Scalar]>)->Result<()>{match name{");
+        for (name, (record, members)) in &m.refs {
+            write!(params, "{name}:None,").unwrap();
+            let mut init = String::new();
+            for (i, (member, ty)) in members.iter().enumerate() {
+                write!(init,"{member}:match values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
+            }
+            writeln!(lifecycle,"{name:?}=>self.1.refs.{name}=match values{{None=>None,Some(values)=>Some(super::{record}{{{init}}})}},").unwrap();
+        }
+        params.push_str("},");
+        lifecycle.push_str("_=>return Err(invalid())}Ok(())}");
+    }
     if !m.hooks.is_empty() {
         lifecycle.push_str("fn has_hooks(&self)->bool{true}\n");
         for (name, hook) in &m.hooks {
@@ -608,6 +636,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
     }
     include_str!("rust_behavior.inc")
         .replace("// @lifecycle",&lifecycle)
+        .replace("// @preserve_refs",if m.refs.is_empty(){""}else{"let mut next=next;std::mem::swap(&mut next.refs,&mut self.1.refs);"})
         .replace("/* @task_field */", if tasks {",Option<super::super::ruvue_runtime::tasks::Tasks<super::State>>"} else {""})
         .replace("/* @task_init */", if tasks {",None"} else {""})
         .replace("// @task_impl", if tasks {r#"

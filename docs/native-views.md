@@ -36,6 +36,12 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 - Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
 - Native component graphs currently accept local Rust and static siblings. The full Vue runtime, cross-package Rust components and TS/JS children of native components remain unsupported. Existing TS/JS apps continue to use QuickJS or V8. `ruvue new` defaults to Rust. Choose `--lang ts` or `--lang js` for a script worker.
 
+## Rust component references
+
+The [parent](../apps/cli/tests/fixtures/rust/refs/App.rv) uses `<Counter ref="counter"/>` with `struct Refs { counter: Option<Snapshot> }`. Its local snapshot record must match the named scalar fields of the [child](../apps/cli/tests/fixtures/rust/refs/Counter.rv) record `Exposed`. Only the read-only `fn expose(&self) -> Exposed` publishes values.
+
+Read the last committed snapshot through `&Refs`. Initial evaluation sees `None`. References publish before mounted hooks and changes schedule another evaluation. Hiding preserves a reference, removal clears it and remount reads the new instance. Names are unique per owner. Repeated children require a row-local owner at the same loop depth. Arrays of references, mutable borrows and element commands are outside this contract.
+
 ## Read-only Rust context
 
 In the [example](../apps/cli/tests/fixtures/rust/context/App.rv), an ancestor defines `fn provide_tone(&self) -> i32` and a descendant declares `struct Inject { tone: i32 }`. Bind `tone` in the template or accept `&Inject` in getters, actions and hooks. A free provider function may take `&Props`. The application root cannot require injection.

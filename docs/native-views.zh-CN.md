@@ -36,6 +36,12 @@ ruvue run examples/rust-tasks/App.rv --watch
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
 - 原生组件图目前限同目录 Rust 组件和静态组件。尚无完整 Vue 运行时、跨包 Rust 组件或同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 默认创建 Rust 工程，可用 `--lang ts` 或 `--lang js` 选择脚本。
 
+## Rust 组件引用
+
+[父组件](../apps/cli/tests/fixtures/rust/refs/App.rv)使用 `<Counter ref="counter"/>`，声明 `struct Refs { counter: Option<Snapshot> }`。本地 `Snapshot` 的命名标量字段与[子组件](../apps/cli/tests/fixtures/rust/refs/Counter.rv)的 `struct Exposed` 一一对应。子组件用只读 `fn expose(&self) -> Exposed` 提供快照。普通字段、方法和整个状态均不会自动公开。
+
+父级通过 `&Refs` 读取最近一次提交的快照。首次求值为 `None`，视图提交后先发布引用再执行 `mounted`。快照变化会触发新一轮求值。`v-show` 保留引用，`v-if` 卸载清空，重挂载后按新实例读取。引用名在声明方内唯一，循环中的引用要求同一行深度的局部父组件。当前不提供同名数组引用、跨组件可写借用或元素命令。
+
 ## Rust 只读上下文
 
 [可运行示例](../apps/cli/tests/fixtures/rust/context/App.rv)中，祖先声明 `fn provide_tone(&self) -> i32`，后代声明 `struct Inject { tone: i32 }`。后代模板可直接读取 `tone`，派生值、事件和生命周期方法可接收 `&Inject`。提供者也可以是读取 `&Props` 的自由函数。键按 Rust 字段名匹配，类型限已有标量，值变化参与增量更新。应用根不能要求注入。

@@ -453,6 +453,7 @@ impl Module {
             keyed: n.attribute("key").is_some(),
             props: vec![],
             context: vec![],
+            reference: None,
             models: Default::default(),
             model_events: Default::default(),
             local_models: Default::default(),
@@ -495,10 +496,31 @@ impl Module {
                 continue;
             }
             if a.role == Role::Reference {
-                return Err(Error::new(
-                    a.byte,
-                    "Rust component refs are not supported. Use Props and Emit",
-                ));
+                let Some((_, fields)) = self.current().refs.get(&a.value) else {
+                    return Err(Error::new(a.byte, "Declare component refs in struct Refs"));
+                };
+                if fields != &child.exposed {
+                    return Err(Error::new(
+                        a.byte,
+                        "Reference snapshot must match child Exposed fields",
+                    ));
+                }
+                if site.depth != self.plan.sites[parent].depth {
+                    return Err(Error::new(
+                        a.byte,
+                        "Repeated component refs require a row-local owner",
+                    ));
+                }
+                if site.reference.replace(a.value.clone()).is_some()
+                    || self
+                        .plan
+                        .sites
+                        .iter()
+                        .any(|s| s.parent == parent && s.reference.as_ref() == Some(&a.value))
+                {
+                    return Err(Error::new(a.byte, "Duplicate Rust component ref"));
+                }
+                continue;
             }
             if a.role == Role::Event {
                 if let Some(model) = a.name.strip_prefix("update:") {

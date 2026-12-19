@@ -55,6 +55,12 @@ pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
 pub trait Component {
+    fn expose(&self) -> Result<Vec<Scalar>> {
+        Err(Error::Closed)
+    }
+    fn set_reference(&mut self, _name: &str, _values: Option<&[Scalar]>) -> Result<()> {
+        Err(Error::Closed)
+    }
     fn has_hooks(&self) -> bool {
         false
     }
@@ -220,7 +226,12 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
     }
     affected
 }
+type ReferenceKey = (Key, u64, String);
+type Snapshots = BTreeMap<ReferenceKey, Vec<Scalar>>;
 pub struct NativeView {
+    refs: Snapshots,
+    staged_refs: Option<Snapshots>,
+    has_refs: bool,
     hooks: BTreeSet<Key>,
     tasks: TaskPort,
     deltas: bool,
@@ -270,6 +281,9 @@ impl NativeView {
         tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
+            refs: Snapshots::new(),
+            staged_refs: None,
+            has_refs: plan.sites.iter().any(|s| s.reference.is_some()),
             hooks: Default::default(),
             tasks,
             deltas,
@@ -783,9 +797,36 @@ impl NativeView {
 }
 impl Behavior for NativeView {
     fn pending_commit(&self) -> bool {
-        !self.hooks.is_empty()
+        self.staged_refs.is_some() || !self.hooks.is_empty()
     }
     fn after_commit(&mut self) -> Result<()> {
+        if let Some(next) = self.staged_refs.take() {
+            for rk in self
+                .refs
+                .keys()
+                .chain(next.keys().filter(|k| !self.refs.contains_key(k)))
+            {
+                let (owner, born, name) = rk;
+                if self.refs.get(rk) == next.get(rk) {
+                    continue;
+                }
+                let Some(parent) = self.instances.get_mut(owner).filter(|i| i.born == *born) else {
+                    continue;
+                };
+                parent
+                    .component
+                    .set_reference(name, next.get(rk).map(Vec::as_slice))?;
+                parent.cache.clear();
+                let site = self
+                    .plan
+                    .sites
+                    .iter()
+                    .position(|s| s.identity == owner.0)
+                    .ok_or(Error::Closed)?;
+                self.dirty.mark(site, owner.clone(), None);
+            }
+            self.refs = next;
+        }
         for key in std::mem::take(&mut self.hooks).into_iter().rev() {
             let Some(instance) = self.instances.get_mut(&key) else {
                 continue;
@@ -961,11 +1002,49 @@ impl NativeView {
     fn reset_projection(&mut self) {
         self.pending.clear();
         self.deps = dependencies(self.plan);
+        self.has_refs = self.plan.sites.iter().any(|s| s.reference.is_some());
         self.last.clear();
         self.dirty = Changes::default();
         for instance in self.instances.values_mut() {
             instance.cache.clear();
         }
+    }
+    fn stage_references(&mut self) -> Result<()> {
+        self.staged_refs = None;
+        if self.refs.is_empty() && !self.has_refs {
+            return Ok(());
+        }
+        let mut next = Snapshots::new();
+        for site in &self.plan.sites {
+            let Some(name) = &site.reference else {
+                continue;
+            };
+            let parent = &self.plan.sites[site.parent];
+            for key in self
+                .active
+                .range((site.identity.clone(), String::new())..)
+                .take_while(|key| key.0 == site.identity)
+            {
+                let owner = (parent.identity.clone(), key.1.clone());
+                let born = self.instances.get(&owner).ok_or(Error::Closed)?.born;
+                let values = self
+                    .instances
+                    .get(key)
+                    .ok_or(Error::Closed)?
+                    .component
+                    .expose()?;
+                if !values.iter().all(Scalar::finite) {
+                    return Err(error("Non-finite exposed value"));
+                }
+                if next.insert((owner, born, name.clone()), values).is_some() {
+                    return Err(error("Duplicate component ref"));
+                }
+            }
+        }
+        if next != self.refs {
+            self.staged_refs = Some(next);
+        }
+        Ok(())
     }
     fn project(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
@@ -977,6 +1056,9 @@ impl NativeView {
             self.instance(0, &root)?.cache.clear();
         }
         let values = self.evaluate(&self.plan.slots, &root, &[])?;
+        if publish {
+            self.stage_references()?;
+        }
         if self.previous.is_none() {
             self.retire()?;
         }

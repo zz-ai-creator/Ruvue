@@ -14,7 +14,9 @@ impl Component for Instance {
     fn direct_fields(&self)->bool {true}
     fn is_getter(&self,index:usize)->bool { [/* @getters */].contains(&index) }
     fn update(&mut self,props:&[Scalar])->Result<()>{
-        self.1=Parameters::from_values(props)?;
+        let next=Parameters::from_values(props)?;
+        // @preserve_refs
+        self.1=next;
         Ok(())
     }
     fn read(&self,index:usize)->Result<Scalar>{

@@ -62,6 +62,9 @@ use syn::{FnArg, Item, ReturnType, Signature};
 
 #[derive(Clone, Debug, Default)]
 pub struct Module {
+    pub exposed: BTreeMap<String, Type>,
+    pub expose: Option<String>,
+    pub refs: BTreeMap<String, (String, BTreeMap<String, Type>)>,
     pub source: String,
     pub external: Option<PathBuf>,
     pub offset: usize,
@@ -182,6 +185,7 @@ impl Module {
             keyed: true,
             props: vec![],
             context: vec![],
+            reference: None,
             listeners: Default::default(),
             models: Default::default(),
             model_events: Default::default(),
@@ -196,6 +200,51 @@ impl Module {
                 _ => None,
             })
             .collect();
+        for tag in ["Exposed", "Refs"] {
+            if let Some(s) = records.get(tag) {
+                if s.fields.is_empty() {
+                    return Err(err("Expected nonempty Rust reference record"));
+                }
+                for f in &s.fields {
+                    let name = f
+                        .ident
+                        .as_ref()
+                        .ok_or_else(|| err("Expected named reference fields"))?
+                        .to_string();
+                    if tag == "Exposed" {
+                        m.exposed.insert(
+                            name,
+                            owned(&f.ty).ok_or_else(|| err("Expected scalar Exposed fields"))?,
+                        );
+                    } else {
+                        let ty = option_inner(&f.ty)
+                            .and_then(|t| {
+                                if let SynType::Path(p) = t {
+                                    p.path.get_ident()
+                                } else {
+                                    None
+                                }
+                            })
+                            .ok_or_else(|| err("Use Option<Snapshot> for component refs"))?
+                            .to_string();
+                        let record = records.get(&ty).ok_or_else(|| {
+                            err("Declare a local snapshot record for component refs")
+                        })?;
+                        let mut fields = BTreeMap::new();
+                        for item in &record.fields {
+                            let Some((id, kind)) = item.ident.as_ref().zip(owned(&item.ty)) else {
+                                return Err(err("Expected named scalar snapshot fields"));
+                            };
+                            fields.insert(id.to_string(), kind);
+                        }
+                        if fields.is_empty() {
+                            return Err(err("Empty snapshot record"));
+                        }
+                        m.refs.insert(name, (ty, fields));
+                    }
+                }
+            }
+        }
         let mut found = false;
         for item in &file.items {
             match item {
@@ -277,6 +326,9 @@ impl Module {
                 }
                 _ => {}
             }
+        }
+        if !m.exposed.is_empty() && m.expose.is_none() {
+            return Err(err("Expected fn expose returning Exposed"));
         }
         m.has_state = found;
         if !found && m.props.is_empty() && m.inject.is_empty() {
@@ -409,6 +461,10 @@ impl Module {
                         if r.mutability.is_none()
                             && let SynType::Path(t) = &*r.elem
                         {
+                            if t.path.is_ident("Refs") && !self.refs.is_empty() {
+                                params.push("&self.1.refs".into());
+                                continue;
+                            }
                             if t.path.is_ident("Inject") {
                                 params.push("&self.1.inject".into());
                                 continue;
@@ -434,6 +490,20 @@ impl Module {
         }
         let prefix = if method { "self.0." } else { "super::" };
         let code = format!("{prefix}{name}({})", params.join(","));
+        if name == "expose" && !self.exposed.is_empty() {
+            if !args.is_empty()
+                || mutable
+                || tasks
+                || !matches!(&s.output,ReturnType::Type(_,ty) if matches!(ty.as_ref(),SynType::Path(p) if p.path.is_ident("Exposed")))
+                || self.expose.replace(code).is_some()
+            {
+                return Err(Error::new(
+                    self.offset,
+                    "Expected one read-only fn expose returning Exposed",
+                ));
+            }
+            return Ok(());
+        }
         match &s.output {
             ReturnType::Type(_, ty)
                 if args.is_empty() && !mutable && !tasks && scalar(ty).is_some() =>
@@ -513,6 +583,18 @@ fn camel(name: &str) -> String {
 }
 impl Module {
     pub(super) fn publish_names(&self, api: &mut ComponentApi) -> Result<()> {
+        for (name, ty) in &self.exposed {
+            let public = camel(&kebab(name));
+            if !name.is_ascii()
+                || kebab(&public).replace('-', "_") != *name
+                || api.exposed.insert(public, value_type(*ty)).is_some()
+            {
+                return Err(Error::new(
+                    self.offset,
+                    format!("Ambiguous Exposed field {name}"),
+                ));
+            }
+        }
         let mut names = RustNames::default();
         let mut abi = RustComponentAbi {
             version: 1,
@@ -628,6 +710,9 @@ fn list_columns(
     }
 }
 fn optional_input(t: &SynType) -> Option<Type> {
+    owned(option_inner(t)?)
+}
+fn option_inner(t: &SynType) -> Option<&SynType> {
     let SynType::Path(p) = t else { return None };
     let segment = p.path.segments.last()?;
     if segment.ident != "Option" {
@@ -639,7 +724,7 @@ fn optional_input(t: &SynType) -> Option<Type> {
     let syn::GenericArgument::Type(inner) = args.args.first()? else {
         return None;
     };
-    owned(inner).filter(|_| args.args.len() == 1)
+    (args.args.len() == 1).then_some(inner)
 }
 fn owned(t: &SynType) -> Option<Type> {
     match t {
@@ -1051,7 +1136,7 @@ impl Module {
                     "{fields:?}/{actions:?}/{:?}/{:?}/{:?}/{:?}/{:?}",
                     m.lists,
                     m.writes,
-                    (&m.props, &m.inject),
+                    (&m.props, &m.inject, &m.exposed, &m.refs),
                     m.emits,
                     m.optional
                 )

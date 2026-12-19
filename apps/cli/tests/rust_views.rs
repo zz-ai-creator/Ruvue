@@ -437,6 +437,36 @@ fn nested_templates_validate_lexical_scopes_and_keys() {
 }
 
 #[test]
+fn component_refs_require_matching_public_snapshots() {
+    let dir = Fixture::new();
+    fs::write(
+        dir.0.join("Counter.rv"),
+        include_str!("fixtures/rust/refs/Counter.rv"),
+    )
+    .unwrap();
+    let source = include_str!("fixtures/rust/refs/App.rv");
+    for (from, to, expected) in [
+        ("total: i32", "private_count: i32", "Exposed fields"),
+        ("total: i32", "total: bool", "Exposed fields"),
+        (
+            "ref=\"counter\"/>",
+            "ref=\"counter\"/><Counter ref=\"counter\"/>",
+            "Duplicate Rust component ref",
+        ),
+    ] {
+        fs::write(dir.0.join("App.rv"), source.replace(from, to)).unwrap();
+        let result = invoke(&dir.0, &["emit", "App.rv"], false);
+        assert!(
+            result["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains(expected),
+            "{result}"
+        );
+    }
+}
+
+#[test]
 fn injected_inputs_are_resolved_against_render_ancestors() {
     let dir = Fixture::new();
     fs::write(dir.0.join("Reader.rv"),r#"<template><text>{{ tone }}</text></template><script lang="rust">struct Inject {tone:i32}</script>"#).unwrap();
@@ -740,6 +770,7 @@ fn native_task_scenarios() {
         ("apps/cli/tests/fixtures/rust/float-ports", 4),
         ("apps/cli/tests/fixtures/rust/lifecycle", 24),
         ("apps/cli/tests/fixtures/rust/context", 5),
+        ("apps/cli/tests/fixtures/rust/refs", 12),
     ] {
         let dir = root().join(folder);
         for (theme, scale) in [("light", "1"), ("light", "2"), ("dark", "1"), ("dark", "2")] {
