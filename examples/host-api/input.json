@@ -1,0 +1,10 @@
+[
+  {"click":"Bind"},
+  {"contact":{"id":1,"device":"touch","phase":"start","point":[10,10]}},
+  {"contact":{"id":1,"device":"touch","phase":"move","point":[40,20]}},
+  {"contact":{"id":1,"device":"touch","phase":"end","point":[40,20]}},
+  {"dropText":{"point":[20,20],"text":"note"}},
+  {"click":"Read"},
+  {"click":"Show"},
+  {"assertVisible":"Start/pan/Move/touchEnd/End/Enter/note"}
+]

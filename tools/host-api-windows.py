@@ -2,6 +2,7 @@
 import ctypes as c
 from ctypes import wintypes as w
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -37,12 +38,12 @@ function activate() {
 """
 
 
-def probe(exe):
+def probe(exe, name="Window probe", expected="Window confirmed", logical=(400, 240), buttons=None):
     proc = subprocess.Popen([exe])
     hwnd = None
     try:
         for _ in range(150):
-            candidate = user.FindWindowW(None, "Window probe")
+            candidate = user.FindWindowW(None, name)
             pid = w.DWORD()
             if candidate:
                 user.GetWindowThreadProcessId(w.HWND(candidate), c.byref(pid))
@@ -51,8 +52,38 @@ def probe(exe):
                     break
             time.sleep(.1)
         assert hwnd, "No test window"
+        assert user.IsWindow(hwnd)
+
+        def wait_for_title(wanted):
+            buf = c.create_unicode_buffer(160)
+            for _ in range(100):
+                user.GetWindowTextW(hwnd, buf, 160)
+                if buf.value == wanted:
+                    return
+                time.sleep(.05)
+            raise AssertionError((wanted, buf.value))
+
         time.sleep(.6)
-        for key in (9, 13):  # Tab, Enter. Only address our own window.
+        if buttons:
+            for button, wanted in zip(buttons, ["Playing", "Paused", expected], strict=True):
+                # Invoke named actions in the test process without taking foreground focus.
+                command = f"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+$root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]{hwnd.value})
+if ($root.Current.ProcessId -ne {proc.pid}) {{ throw 'Window changed' }}
+$condition = [Windows.Automation.PropertyCondition]::new(
+    [Windows.Automation.AutomationElement]::NameProperty, '{button}')
+$node = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+$node.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+"""
+                shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+                subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command],
+                               check=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
+                wait_for_title(wanted)
+                time.sleep(.35)
+        for key in (() if buttons else (9, 13)):
             scan = user.MapVirtualKeyW(key, 0)
             for msg in (256, 257):
                 flags = 1 | (scan << 16) | (0xc0000000 if msg == 257 else 0)
@@ -65,7 +96,7 @@ def probe(exe):
             assert user.GetClientRect(hwnd, c.byref(rect))
             dpi = user.GetDpiForWindow(hwnd)
             size = (rect.right, rect.bottom)
-            if title.value == "Window confirmed" and size == tuple(round(x*dpi/96) for x in (400, 240)):
+            if title.value == expected and size == tuple(round(x*dpi/96) for x in logical):
                 return title.value, size, dpi
             time.sleep(.1)
         raise AssertionError((title.value, size, dpi))
@@ -81,8 +112,38 @@ def probe(exe):
 
 
 with tempfile.TemporaryDirectory() as directory:
+    buttons = ("Play", "Pause", "Inspect")
     for engine in ("native", "quickjs", "v8"):
-        app = Path(directory) / "App.rv"
-        app.write_text(template + (rust if engine == "native" else ts), encoding="utf-8")
+        if "--studio" not in sys.argv:
+            app = Path(directory) / "App.rv"
+            app.write_text(template + (rust if engine == "native" else ts), encoding="utf-8")
+            output = subprocess.check_output([cli, "build", app, "--engine", engine, "--json"])
+            print(engine, probe(json.loads(output)["executable"]))
+
+            continue
+        # Only instrument a temporary copy. Read the actual action results via the window title.
+        source = Path(__file__).resolve().parents[1] / "examples/host-api"
+        if engine == "native":
+            text = (source / "Studio.rv").read_text(encoding="utf-8").replace(
+                'e[0]["kind"].as_str().unwrap_or_default());',
+                'e[0]["kind"].as_str().unwrap_or("none")); h.window(app::Window::Title(self.status.clone()));')
+        else:
+            text = (source / "StudioScript.rv").read_text(encoding="utf-8").replace(
+                "import { elements", "import { currentWindow, elements").replace(
+                'e.value[0]?.kind].join("/")',
+                'e.value[0]?.kind || "none"].join("/"); currentWindow({title:status.value})')
+        # Synchronize each real activation before advancing to the next focus target.
+        for action, title in (("start", "Playing"), ("sample", "Paused")):
+            if engine == "native":
+                marker = "fn " + action + "(&mut self, tasks: &mut Tasks<Self>) {"
+                command = 'tasks.host().window(app::Window::Title("' + title + '".into()));'
+            else:
+                marker = "function " + action + "() {"
+                command = 'currentWindow({title:"' + title + '"})'
+            assert marker in text, marker
+            text = text.replace(marker, marker + "\n    " + command)
+        app = Path(directory) / "Studio.rv"
+        app.write_text(text, encoding="utf-8")
         output = subprocess.check_output([cli, "build", app, "--engine", engine, "--json"])
-        print(engine, probe(json.loads(output)["executable"]))
+        print(engine, probe(json.loads(output)["executable"], "Motion lab",
+                            "1/1/12/137/true/20/0.5/none", (400, 420), buttons))

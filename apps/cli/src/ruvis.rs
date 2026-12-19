@@ -197,13 +197,16 @@ pub(super) fn capabilities() -> Value {
         "cancel"
     ]);
     capabilities["scriptHost"] = json!({
-        "revision":2,"rust":"Tasks::host","references":{"scope":"ancestor instance","attribute":"native-ref","identity":"mount","order":"live","results":256,"consumption":"once","subscription":"component clock, latest change only"},"runtime":["native","quickjs","v8"],
+        "revision":3,"rust":"Tasks::host",
+        "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
+        "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
+        "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"references":{"scope":"ancestor instance","attribute":"native-ref","identity":"mount","order":"live","results":256,"consumption":"once","subscription":"component clock, latest change only"},"runtime":["native","quickjs","v8"],
         "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
         "clipboard":{"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
-        "arguments":{"scroll":"Pair","scrollBy":"Pair","select":"Pair","selectText":"Pair","local":"Pair","pick":"Pair","insert":"string","type":"string","announce":"[string,boolean]","smooth":"[Pair,number]","placeCaret":"[Pair,boolean]","measure":"number | null"},
-        "results":["applied","unchanged","rejected","cancelled","unsupported","point","metrics","text"],
-        "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick","firstFocus","scrollBy","smooth","stopScroll","top","bottom","reveal","local","measure","extendLeft","extendRight","extendUp","extendDown","extendHome","extendEnd","type","placeCaret","copy","cut","paste","selected","selectText","clearSelection","selectionText","announce"],"pick":"Rust Drawing viewport"},
+        "arguments":{"listen":"Listener","canvas":"Paint[]","drawing":"Draw[]","motion":"Motion","scroll":"Pair","scrollBy":"Pair","select":"Pair","selectText":"Pair","local":"Pair","pick":"Pair","insert":"string","type":"string","announce":"[string,boolean]","smooth":"[Pair,number]","placeCaret":"[Pair,boolean]","measure":"number | null"},
+        "results":["data","applied","unchanged","rejected","cancelled","unsupported","point","metrics","text"],
+        "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick","firstFocus","scrollBy","smooth","stopScroll","top","bottom","reveal","local","measure","extendLeft","extendRight","extendUp","extendDown","extendHome","extendEnd","type","placeCaret","copy","cut","paste","selected","selectText","clearSelection","selectionText","announce","listen","canvas","drawing","motion","nextFrame"],"pick":"Rust Drawing viewport"},
         "snapshots":["viewport","element","pick"],"snapshotClock":"last presented frame"
     });
     capabilities["tabBoundary"] = json!("exit");
@@ -590,7 +593,11 @@ pub fn execute(o: &Options) -> Result<Value> {
         }
         "emit" => {
             let mut code = generate(false)?;
-            if !supports_motion_tracks(crate_dir(o)?.as_deref()) {
+            let renderer = crate_dir(o)?;
+            if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
+                code = ruvue_backend_ruvis::listener_host(&code);
+            }
+            if !supports_motion_tracks(renderer.as_deref()) {
                 code = ruvue_backend_ruvis::registry_02_host(&code);
             }
             let mut inputs = program.sources.clone();
@@ -1096,7 +1103,10 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
 }
 
 fn supports_motion_tracks(root: Option<&Path>) -> bool {
-    root.is_none_or(|path| {
+    root.is_none() || supports_renderer_capability(root, "motion-tracks")
+}
+fn supports_renderer_capability(root: Option<&Path>, name: &str) -> bool {
+    root.is_some_and(|path| {
         fs::read_to_string(path.join("Cargo.toml"))
             .ok()
             .and_then(|text| text.parse::<toml::Table>().ok())
@@ -1106,7 +1116,7 @@ fn supports_motion_tracks(root: Option<&Path>) -> bool {
                     .get("metadata")?
                     .get("ruvis")?
                     .get("capabilities")?
-                    .get("motion-tracks")?
+                    .get(name)?
                     .as_integer()
             })
             .is_some_and(|revision| revision >= 1)
@@ -1276,6 +1286,13 @@ fn build(
         "app"
     };
     let ruvis = crate_dir(o)?;
+    let upgraded;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
+        upgraded = ruvue_backend_ruvis::listener_host(source);
+        upgraded.as_str()
+    } else {
+        source
+    };
     let compatible;
     let source = if supports_motion_tracks(ruvis.as_deref()) {
         source

@@ -1,0 +1,183 @@
+struct Art {
+    host: Handle,
+    camera: ui::Camera,
+    world: Option<ui::Drawing>,
+    ids: BTreeSet<u32>,
+    paint: Vec<app::Paint>,
+    viewport: Option<([u32; 2], f32)>,
+}
+fn canvas(size: [u32; 2], scale: f32, commands: &[app::Paint]) -> Result<ui::Canvas2D, ui::Error> {
+    use app::Paint::*;
+    use ui::canvas::{Brush, FillRule};
+    let mut c = ui::Canvas2D::recording(size[0], size[1])?;
+    c.scale(scale, scale);
+    for cmd in commands {
+        match cmd {
+            Save => c.save(),
+            Restore => c.restore(),
+            Translate([x, y]) => c.translate(*x, *y),
+            Scale([x, y]) => c.scale(*x, *y),
+            Rotate(r) => c.rotate(*r),
+            Alpha(a) => c.state.alpha = *a,
+            FillColor(rgba) => c.state.fill = Brush::Solid(*rgba),
+            StrokeColor(rgba) => c.state.stroke = Brush::Solid(*rgba),
+            LineWidth(w) => c.state.line.width = *w,
+            FillRect(r) => c.fill_rect(*r),
+            StrokeRect(r) => c.stroke_rect(*r),
+            ClearRect(r) => c.clear_rect(*r),
+            Begin => c.begin_path(),
+            Close => c.close_path(),
+            Move([x, y]) => c.move_to(*x, *y),
+            Line([x, y]) => c.line_to(*x, *y),
+            Rect(r) => c.rect(*r),
+            Arc(p, r, a, b, ccw) => c.arc(*p, *r, *a, *b, *ccw)?,
+            Quadratic(a, b) => c.quadratic_curve_to(*a, *b),
+            Cubic(a, b, d) => c.bezier_curve_to(*a, *b, *d),
+            Fill => c.fill(FillRule::Winding),
+            Stroke => c.stroke(),
+            Clip => c.clip(FillRule::Winding),
+            FillText(t, p) => c.fill_text(t, *p),
+            StrokeText(t, p) => c.stroke_text(t, *p),
+        }
+    }
+    Ok(c)
+}
+impl Art {
+    fn sync(&mut self, s: &mut Scene) -> Result<Option<Data>, String> {
+        let err = |e| format!("{e:?}");
+        if s.properties(self.host).is_err() {
+            return Ok(None);
+        }
+        s.resolved_width(self.host).map_err(err)?;
+        let Some([_, _, w, h]) = s.layout_bounds(self.host).map_err(err)? else {
+            return Ok(None);
+        };
+        let scale = s.physical_size()[0] as f32 / s.logical_size()[0];
+        let size = [w, h].map(|n| (n * scale).ceil() as u32);
+        if size.contains(&0) || self.viewport == Some((size, scale)) {
+            return Ok(None);
+        }
+        let data = if let Some(world) = &mut self.world {
+            let Some(f) = world
+                .sync_viewport(s, self.host, self.camera)
+                .map_err(err)?
+            else {
+                return Ok(None);
+            };
+            payload!({"vectorTiles":f.vector_tiles,"bitmapTiles":f.bitmap_tiles})
+        } else {
+            let c = canvas(size, scale, &self.paint).map_err(err)?;
+            match c.sync(s, self.host).map_err(err)? {
+                ui::canvas::CanvasSubmission::Paths(n) => payload!({"paths":n}),
+                ui::canvas::CanvasSubmission::Bitmap => payload!({"bitmap":true}),
+            }
+        };
+        self.viewport = Some((size, scale));
+        Ok(Some(data))
+    }
+}
+fn art(
+    s: &mut Scene,
+    h: Handle,
+    slot: &mut Slot,
+    spec: &Template,
+    op: Action,
+) -> Option<(R, bool)> {
+    use app::Draw::*;
+    let drawing = matches!(op, Action::Drawing(_));
+    if spec.graphics.is_some() || spec.source_tag != if drawing { "drawing" } else { "canvas" } {
+        return None;
+    }
+    if slot.art.is_none() {
+        let mut layout = Style {
+            size: Size {
+                width: percent(1.),
+                height: percent(1.),
+            },
+            flex_shrink: 0.,
+            ..Default::default()
+        };
+        layout.overflow.x = ui::taffy::Overflow::Hidden;
+        layout.overflow.y = ui::taffy::Overflow::Hidden;
+        let host = s.append(h, layout, Visual::Empty).ok()?;
+        slot.art = Some(Art {
+            host,
+            camera: Default::default(),
+            world: drawing.then(ui::Drawing::new),
+            ids: BTreeSet::new(),
+            paint: vec![],
+            viewport: None,
+        });
+    }
+    let a = slot.art.as_mut()?;
+    let mut results = vec![];
+    let mut dirty = false;
+    if let Action::Canvas(commands) = op {
+        a.paint = commands;
+        dirty = true;
+    } else if let Action::Drawing(commands) = op {
+        let world = a.world.as_mut()?;
+        for cmd in commands {
+            match cmd {
+                Hit(p) => results.push(payload!(world.hit(p))),
+                Project(p) => results.push(payload!(a.camera.project(p))),
+                Unproject(p) => results.push(payload!(a.camera.unproject(p))),
+                Export(r, scale) => {
+                    let image = world.export(r, scale, 0).ok()?;
+                    results.push(payload!({"size":image.size(),"png":image.png().ok()?}));
+                }
+                Pan(p) => {
+                    a.camera.pan(p).ok()?;
+                    dirty = true
+                }
+                ZoomAt(p, z) => {
+                    a.camera.zoom_at(p, z).ok()?;
+                    dirty = true
+                }
+                Remove(id) => {
+                    world.remove(id.into());
+                    a.ids.remove(&id);
+                    dirty = true
+                }
+                Clear => {
+                    for id in std::mem::take(&mut a.ids) {
+                        world.remove(id.into());
+                    }
+                    dirty = true
+                }
+                Rect(id, _, rgb) | Polygon(id, _, rgb) => {
+                    let mut path = ui::canvas::PathBuilder::new();
+                    let points = match cmd {
+                        Rect(_, [x, y, w, h], _) => {
+                            vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+                        }
+                        Polygon(_, p, _) => p,
+                        _ => unreachable!(),
+                    };
+                    path.move_to(points[0][0], points[0][1]);
+                    for [x, y] in &points[1..] {
+                        path.line_to(*x, *y);
+                    }
+                    path.close();
+                    let v = ui::Vector::path(
+                        path.finish()?,
+                        Some((ui::Ink::Rgb(rgb), ui::canvas::FillRule::Winding)),
+                        None,
+                    )
+                    .ok()?;
+                    world.set(id.into(), ui::Graphic::new(v)).ok()?;
+                    a.ids.insert(id);
+                    dirty = true;
+                }
+            }
+        }
+    }
+    if dirty {
+        a.viewport = None;
+    }
+    let submission = a.sync(s).ok()?;
+    Some((
+        R::Data(payload!({"submission":submission,"results":results,"count":a.ids.len()})),
+        dirty,
+    ))
+}

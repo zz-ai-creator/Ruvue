@@ -23,6 +23,7 @@ declare module "ruvue/host" {
   export interface ElementSnapshot {
     instance: number
     drawing: boolean
+    canvas: boolean
     editor: boolean
     bounds: [number, number, number, number] | null
     focused: boolean
@@ -38,6 +39,30 @@ declare module "ruvue/host" {
     caret: [number,number,number] | null
     scroll: Pair | null
   }
+  type Rect = [number,number,number,number]
+  export interface Chord { key:string; physical?:boolean; ctrl?:boolean; alt?:boolean; shift?:boolean; meta?:boolean; repeat?:boolean }
+  export type Listener = {shortcut:Chord} | {unlisten:string} | "clearShortcuts" | "gesture" | "contact"
+    | {touch:Pair} | {dragSource:string|null} | {drop:boolean} | "events"
+  export type Paint = "save" | "restore" | "begin" | "close" | "fill" | "stroke" | "clip"
+    | {translate:Pair} | {scale:Pair} | {rotate:number} | {alpha:number}
+    | {fillColor:Rect} | {strokeColor:Rect} | {lineWidth:number}
+    | {fillRect:Rect} | {strokeRect:Rect} | {clearRect:Rect} | {rect:Rect}
+    | {move:Pair} | {line:Pair} | {arc:[Pair,number,number,number,boolean]}
+    | {quadratic:[Pair,Pair]} | {cubic:[Pair,Pair,Pair]}
+    | {fillText:[string,Pair]} | {strokeText:[string,Pair]}
+  export type Draw = {rect:[number,Rect,number]} | {polygon:[number,Pair[],number]} | {remove:number}
+    | "clear" | {pan:Pair} | {zoomAt:[Pair,number]} | {project:Pair} | {unproject:Pair}
+    | {hit:Pair} | {export:[Rect,number]}
+  export interface Keyframe {offset:number; easing?:Rect; opacity?:number; translate?:Pair; rotate?:number; scale?:Pair}
+  export interface Animation {duration:number; delay?:number; iterations?:number; alternate?:boolean;
+    reverse?:boolean; fill?:"none"|"forwards"|"backwards"|"both"; frames:Keyframe[]}
+  export type Motion = {play:Animation} | {update:Animation} | "sample" | "presented" | "pause" | "resume" | "cancel" | "freeze"
+  export interface MotionSample {phase:"Before"|"Active"|"After"; elapsedMs:number; values:Partial<Pick<Keyframe,"opacity"|"translate"|"rotate"|"scale">>}
+  export interface InputEvent {kind:string; phase?:string; point?:Pair; text?:string|null; chord?:Chord; pressure?:number|null; tilt?:Pair|null; device?:string; id?:string; delta?:Pair; center?:Pair; pan?:Pair; scale?:number; radians?:number}
+  export interface DrawingExport {size:Pair; png:number[]}
+  export interface Submission {paths?:number; bitmap?:boolean; vectorTiles?:number; bitmapTiles?:number}
+  export interface DrawingResult {submission:Submission|null; count:number; results:(number|null|Pair|DrawingExport)[]}
+  export type HostData = MotionSample | InputEvent[] | DrawingResult | {frame:number}
   export type Action =
     "focus"
     | {scroll: Pair}
@@ -80,9 +105,14 @@ declare module "ruvue/host" {
     | "clearSelection"
     | "selectionText"
     | {announce: [string,boolean]}
+    | {listen: Listener}
+    | {canvas: Paint[]}
+    | {drawing: Draw[]}
+    | {motion: Motion}
+    | "nextFrame"
   export type Reply = {status:"applied"|"unchanged"|"rejected"|"cancelled"|"unsupported"}
     | {status:"point",value:Pair} | {status:"metrics",value:[number,number,number]}
-    | {status:"text",value:string}
+    | {status:"text",value:string} | {status:"data",value:HostData}
   export interface ElementRef {
     readonly token: string
     snapshot(): ElementSnapshot | null

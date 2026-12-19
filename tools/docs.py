@@ -145,7 +145,7 @@ notes = {
     "surface": "外部帧。纹理需兼容的 Windows ANGLE 宿主，离线只验证几何。",
 }
 for tag in "canvas drawing".split():
-    notes[tag] = "绑定 Rust 图形字段，用 CSS 设置视口，暂不支持图形子标签。"
+    notes[tag] = "绑定 Rust 图形字段，或用 native-ref 提交脚本批次。用 CSS 设置视口，不支持图形子标签。"
 for tag in "section article header footer main aside figure figcaption blockquote address hgroup dl dt dd search".split():
     notes[tag] = "提供块布局和类型选择器，无隐式地标角色。"
 for tag in "b strong span em i u ins small mark code kbd samp var cite abbr time data dfn".split():

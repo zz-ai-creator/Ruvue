@@ -1,0 +1,68 @@
+<template>
+  <window title="Resource lifetime" width="360px" height="420px">
+    <div v-for="row in rows" :key="row.id">
+      <drawing class="box" native-ref="world"/>
+      <canvas class="box" native-ref="layer"/>
+    </div>
+    <button @click="play">Play</button>
+    <button @click="replace">Replace</button>
+    <button @click="read">Read</button>
+    <button @click="report">Report</button>
+    <button @click="remove">Remove</button>
+    <button @click="restore">Restore</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<style>.box { width: 160px; height: 64px; }</style>
+<script lang="rust">
+use app::{Action, Animation, Draw, Keyframe, Motion, Paint, Reply};
+struct Row { id: String }
+struct State { rows: Vec<Row>, status: String, original: u64, frame: u64, hit: u64 }
+fn init() -> State {
+    State { rows: vec![Row { id:"a".into() }], status:"Ready".into(), original:0, frame:0, hit:0 }
+}
+fn slide(end:f32) -> Animation {
+    Animation {
+        duration:200, delay:0, iterations:None, alternate:false, reverse:false, fill:app::Fill::Forwards,
+        frames:vec![
+            Keyframe { offset:0., translate:Some([0.,0.]), ..Default::default() },
+            Keyframe { offset:1., translate:Some([end,0.]), ..Default::default() }
+        ]
+    }
+}
+impl State {
+    fn play(&mut self, tasks:&mut Tasks<Self>) {
+        let h=tasks.host();
+        if let Some(w)=h.elements("world",None).first() {
+            self.original=w.instance();
+            w.draw(vec![Draw::Rect(17,[0.,0.,25.,25.],0xaa55ff),Draw::ZoomAt([0.,0.],2.)]);
+            w.animate(slide(40.));
+        }
+        if let Some(c)=h.elements("layer",None).first(){
+            c.paint(vec![Paint::FillColor([34,68,102,255]),Paint::FillRect([0.,0.,30.,24.])]);
+        }
+    }
+    fn replace(&mut self,tasks:&mut Tasks<Self>){
+        if let Some(w)=tasks.host().elements("world",None).first(){w.animate(slide(12.));}
+    }
+    fn read(&mut self,tasks:&mut Tasks<Self>) {
+        if let Some(w)=tasks.host().elements("world",None).first(){
+            self.hit=w.draw(vec![Draw::Hit([10.,10.]),Draw::Unproject([20.,20.])]).unwrap_or_default();
+            self.frame=w.request(Action::Motion(Motion::Sample)).unwrap_or_default();
+        }
+    }
+    fn report(&mut self,tasks:&mut Tasks<Self>) {
+        let h=tasks.host();
+        if let (Some(Reply::Data(data)),Some(w))=(h.take_result(self.hit),h.elements("world",None).first()) {
+            let x=match h.take_result(self.frame){
+                Some(Reply::Data(frame))=>frame["values"]["translate"][0].as_f64().unwrap_or_default(),
+                Some(Reply::Rejected)=>-1.,
+                _=>-2.
+            };
+            self.status=format!("{} {} {} {} {}", w.instance()==self.original,data["count"],data["results"][0],data["results"][1][0].as_f64().unwrap_or_default(),x);
+        }
+    }
+    fn remove(&mut self){self.rows.clear();}
+    fn restore(&mut self){self.rows=init().rows;}
+}
+</script>

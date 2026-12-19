@@ -1011,34 +1011,32 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### canvas
 
-属性 · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
+属性 · `:source` `native-ref` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
-绑定 Rust 图形字段，用 CSS 设置视口，暂不支持图形子标签。
+绑定 Rust 图形字段，或用 native-ref 提交脚本批次。用 CSS 设置视口，不支持图形子标签。
 
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
-- 必需属性 · `[":source"]`
 - 来源 · `CanvasSource`
 - 布局分类 · `canvas`
 - 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
-Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported.
+Use a Rust :source or a native-ref for script batches. Set the viewport size in CSS. Shape child elements are unsupported.
 
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### drawing
 
-属性 · `:source` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
+属性 · `:source` `native-ref` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `className`
 
-绑定 Rust 图形字段，用 CSS 设置视口，暂不支持图形子标签。
+绑定 Rust 图形字段，或用 native-ref 提交脚本批次。用 CSS 设置视口，不支持图形子标签。
 
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
 - 事件 · `["dblclick"]`
-- 必需属性 · `[":source"]`
 - 来源 · `DrawingSource`
 - 布局分类 · `drawing`
 - 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
-Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported.
+Use a Rust :source or a native-ref for script batches. Set the viewport size in CSS. Shape child elements are unsupported.
 
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 

@@ -659,7 +659,13 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
     let shared = concat!(
         include_str!("script.inc"),
         "\n",
-        include_str!("script_host.inc")
+        include_str!("script_host.inc"),
+        "\nmod script_tools {\n",
+        include_str!("listeners_legacy.inc"),
+        include_str!("script_tools.inc"),
+        include_str!("script_art.inc"),
+        include_str!("script_motion.inc"),
+        "\n}\n"
     )
     .replace("\r\n", "\n");
     if rust {

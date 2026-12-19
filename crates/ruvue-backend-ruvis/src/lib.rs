@@ -272,5 +272,13 @@ pub fn registry_02_host(source: &str) -> String {
     source.replace(
         include_str!("emit/motion.inc"),
         include_str!("emit/motion_compat.inc"),
+    ).replace(include_str!("emit/script_motion.inc"),"fn motion(_: &mut Scene,_:Handle,_:&mut Slot,_:bool,_:app::Motion)->Option<(R,bool)>{Some((R::Unsupported,false))}")
+}
+
+/// Upgrade generated input bindings only for renderers advertising listener-lifecycle 1.
+pub fn listener_host(source: &str) -> String {
+    source.replace(
+        include_str!("emit/listeners_legacy.inc"),
+        include_str!("emit/listeners_native.inc"),
     )
 }

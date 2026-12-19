@@ -1,0 +1,15 @@
+[
+  {"click":"Play"},
+  {"assertFocused":"Play"},
+  {"key":"Control+k"},
+  {"advanceMs":100},
+  {"click":"Pause"},
+  {"advanceMs":300},
+  {"click":"Inspect"},
+  {"assertVisible":"1/1/12/137/true/10/0.75/shortcut"},
+  {"click":"Resume"},
+  {"advanceMs":100},
+  {"click":"Finish"},
+  {"click":"Report"},
+  {"assertVisible":"After 20"}
+]

@@ -48,6 +48,11 @@ impl Window {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
+    Listen(Listener),
+    Canvas(Vec<Paint>),
+    Drawing(Vec<Draw>),
+    Motion(Motion),
+    NextFrame,
     FirstFocus,
     ScrollBy([f64; 2]),
     Smooth([f64; 2], u32),
@@ -103,6 +108,7 @@ pub struct Element {
     pub selection: Option<[usize; 2]>,
     pub composing: bool,
     pub read_only: bool,
+    pub canvas: bool,
     pub horizontal: Option<(f64, f64)>,
     pub hovered: bool,
     pub pressed: bool,
@@ -148,6 +154,8 @@ pub enum Clipboard {
     Read,
     Write(String),
 }
+mod tools;
+pub use tools::*;
 mod references;
 pub use references::*;
 #[derive(Default)]
@@ -257,6 +265,11 @@ impl Host {
             || node.disabled
             || node.composing
             || match &op {
+                Action::Listen(a) => !a.valid(),
+                Action::Canvas(cmds) => !valid_canvas(cmds),
+                Action::Drawing(cmds) => !valid_drawing(cmds),
+                Action::Motion(cmd) => !cmd.valid(),
+                Action::NextFrame => !receipt,
                 Action::Pick(point) => !node.drawing || !point.iter().all(|v| v.is_finite()),
                 Action::Focus
                 | Action::Scroll(_)

@@ -131,3 +131,50 @@ function read() {
 - `tasks.watch_host` 和 `watchHost` 按指定毫秒间隔使用组件定时器，首次和变化后回调，同间隔内合并。读取可比较的快照或可 JSON 序列化值。Rust 按键取消，TS 调用返回函数，卸载自动清理。采样会唤醒宿主。可用 `revision()` 主动比对。
 - `horizontal` 与 `scroll` 分别提供横纵当前位置与上限。`smooth` 使用逻辑目标和毫秒数，`reveal` 滚动祖先，`firstFocus` 聚焦首个可用后代。`local` 将窗口物理像素映射到裁剪内局部物理坐标。`measure` 对文本接受正逻辑宽度或 null，返回宽、高及首行基线。`caret` 为物理 x、y 和高度。
 - `selectText` 选择普通文字，`selectionText` 读取场景普通选区，`selected` 读取编辑器选区。`placeCaret` 接受物理位置和扩选标志。`type` 连续键入合并撤销，`insert` 独立提交。剪切仅在复制成功后删除。`announce` 第二参数表示紧急播报。完整参数见[类型声明](../../types/ruvue.d.ts)。
+
+## 宿主契约 3 · 输入、图形与动画
+
+下面两个脚本共用第一段的模板和 CSS。点击 Paint 提交一整帧。在后续动作中用 Rust 的 `host.take_result(ticket)` 或脚本模块的 `takeResult(ticket)` 消费一次回执。
+
+```vue
+<template>
+  <window>
+    <button @click="paint">Paint</button>
+    <canvas native-ref="grid" class="box"/>
+  </window>
+</template>
+<style>.box { width: 120px; height: 80px; }</style>
+<script lang="rust">
+struct State { ticket: u64 }
+fn init() -> State { State { ticket: 0 } }
+impl State {
+    fn paint(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(grid) = tasks.host().elements("grid", None).first() {
+            self.ticket = grid.paint(vec![
+                app::Paint::FillColor([15, 90, 212, 255]),
+                app::Paint::FillRect([0., 0., 100., 60.])
+            ]).unwrap_or_default();
+        }
+    }
+}
+</script>
+```
+
+```vue
+<script setup lang="ts">
+import { elements } from "ruvue/host"
+const ticket = ref("")
+function paint() {
+  ticket.value = elements("grid")[0]?.request({canvas:[
+    {fillColor:[15,90,212,255]}, {fillRect:[0,0,100,60]}
+  ]}) || ""
+}
+</script>
+```
+
+完整示例见 [Rust](../../examples/host-api/Studio.rv)、[TypeScript](../../examples/host-api/StudioScript.rv) 和[输入事件](../../examples/host-api/Input.rv)。同一份 TS 示例去掉类型标注即可用于 JS。
+
+- **输入**。`element.listen(app::Listener::Events)` 和 `el.request({listen:"events"})` 按序取走本节点的待处理事件，最多保留最近 128 条。支持作用域快捷键、原始接触、触摸手势、鼠标手势和文本拖放。物理快捷键要求宿主提供物理键码。接触与拖放位置使用物理坐标。模板已绑定拖动时，脚本手势不能覆盖原处理器。
+- **解绑**。在 CLI 选择带 `listener-lifecycle` 1 的 Ruvis 时，把注册请求返回的票号转成字符串，交给同一元素的 `Listener::Unlisten` 或 `{listen:{unlisten:ticket}}`。旧票、重复解绑返回 `unchanged`。默认注册表 0.2.2 返回 `unsupported`。旧版可以清空该节点全部快捷键、关闭文本来源或停止接收文本，停止接收不会移除底层槽位。节点销毁会清理监听。
+- **图形**。`paint` 重放完整 Canvas 帧，`draw` 按 ID 增量修改 Drawing。脚本使用 `native-ref` 单独管理空图形叶，Rust `:source` 保持原所有权。每批最多 4096 条。画布用逻辑像素，Drawing 的 `hit` 在世界坐标查询，`unproject` 把视口点转为世界坐标。`export` 必须放在批尾，输出 PNG 最大 512×512。批次顺序执行，后端失败可能保留此前的修改。`submission` 区分路径和位图，不能据此判断 GPU 已显示。
+- **动画**。`animate` 或 `{motion:{play:animation}}` 按毫秒播放，平移用逻辑像素，旋转用弧度。各轨道需有 0 和 1 两个端点。`update` 保留时间线，`play` 替换当前脚本动画。支持暂停、恢复、冻结及取消恢复。`sample` 取当前时钟，`presented` 取最近应用值。减弱动态下提交时延迟和时长归零，仅执行一次。`next_frame()` 或 `request("nextFrame")` 等待下一次宿主快照，不能用来确认显示器刷新。

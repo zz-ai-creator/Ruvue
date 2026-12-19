@@ -25,7 +25,8 @@ impl Bridge {
             let drawing = false /* @host_drawing */;
             let node = Element {
                 instance: n.instance,
-                drawing,
+                drawing:drawing || live.specs[key.0].source_tag=="drawing",
+                canvas:live.specs[key.0].source_tag=="canvas",
                 editor: editor.is_some(),
                 bounds: scene.layout_bounds(h).ok().flatten(),
                 focused: scene.focused() == Some(h),
@@ -59,6 +60,7 @@ impl Bridge {
         for id in duplicates {
             nodes.remove(&id);
         }
+        self.ports.borrow_mut().presented(&index,&self.app);
         self.app.publish_frame(
             Viewport {
                 logical: scene.logical_size(),
@@ -84,7 +86,13 @@ impl Bridge {
         use ruvue_runtime::app::{Action as A, byte_offset};
         let mut changed = false;
         use ruvue_runtime::app::{Reply as R,Clipboard as C};
-        for (id, instance, op,ticket) in self.app.drain() {
+        let mut ports=self.ports.borrow_mut();
+        ports.resize(scene);
+        let batch=self.app.drain();
+        if batch.is_empty(){return false}
+        css_batch(scene, |scene|{
+        for (id, instance, op,ticket) in batch {
+            let mut deferred=false;
             let result=(|| -> Option<R>{
             let Some((_key, n)) = live.mounted.iter().find(|(key, n)| {
                 n.instance == instance && (n.semantics.element_id.as_ref() == Some(&id)||live.specs[key.0].native_ref==Some(id.as_str()))
@@ -96,6 +104,12 @@ impl Bridge {
             if Self::host_flags(live,n)!=(false,false)||editor.is_some_and(ui::Editor::composing){return None}
             let focused=scene.focused()==Some(h);
             let dirty=match op {
+                A::NextFrame=>{ports.wait(instance,ticket);deferred=true;true}
+                A::Listen(_) | A::Canvas(_) | A::Drawing(_) | A::Motion(_)=>{
+                    let (reply,dirty)=ports.execute(scene,h,instance,&live.specs[_key.0],live.reduce_motion,op,ticket)?;
+                    changed|=dirty;
+                    return Some(reply)
+                }
                 A::FirstFocus=>{scene.focus_first_descendant(h).ok()??;true},
                 A::Top|A::Bottom=>scene.scroll_to(h,if matches!(op,A::Bottom){scene.scroll_range(h)?.1}else{0.}).ok()?,
                 A::ScrollBy([x,y])=>scene.scroll_xy(h,scene.horizontal_range(h)?.0+x,scene.scroll_range(h)?.0+y).ok()?,
@@ -138,6 +152,10 @@ impl Bridge {
                 }
                 A::Focus => {scene.focus_preserving_modality(h).ok()?;true}
                 A::Pick(_position) => {
+                    if let Some(pick)=ports.pick(scene,instance,_position){
+                        self.app.picked(&id,instance,pick);
+                        return Some(R::Applied);
+                    }
                     // @host_pick
                     return Some(R::Unsupported);
                 }
@@ -174,8 +192,9 @@ impl Bridge {
             changed|=dirty;
             Some(if dirty{R::Applied}else{R::Unchanged})
             })();
-            self.app.finish(ticket,result.unwrap_or(R::Rejected));
+            if !deferred {self.app.finish(ticket,result.unwrap_or(R::Rejected));}
         }
+        });
         changed
     }
 }

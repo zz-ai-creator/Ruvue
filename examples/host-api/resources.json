@@ -1,0 +1,18 @@
+[
+  {"click": "Play"},
+  {"advanceMs": 100},
+  {"click": "Read"},
+  {"click": "Report"},
+  {"assertVisible": "true 1 17 10 20"},
+  {"click": "Replace"},
+  {"advanceMs": 100},
+  {"click": "Read"},
+  {"click": "Report"},
+  {"assertVisible": "true 1 17 10 6"},
+  {"click": "Remove"},
+  {"click": "Restore"},
+  {"advanceMs": 100},
+  {"click": "Read"},
+  {"click": "Report"},
+  {"assertVisible": "false 0 null 20 -1"}
+]

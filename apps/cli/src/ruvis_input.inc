@@ -144,6 +144,31 @@ impl Preview {
                 };
                 self.scene.wheel_xy(x, y, dx, dy);
             }
+            "contact" => {
+                let (x,y)=self.input_point(&arg["point"])?;
+                let device=match arg["device"].as_str(){
+                    Some("touch")=>ui::PointerDevice::Touch,
+                    Some("pen")=>ui::PointerDevice::Pen,
+                    Some("mouse")=>ui::PointerDevice::Mouse,
+                    _=>return Err("Expected touch, pen or mouse".into()),
+                };
+                let phase=match arg["phase"].as_str(){
+                    Some("start")=>ui::PointerPhase::Start,
+                    Some("move")=>ui::PointerPhase::Move,
+                    Some("end")=>ui::PointerPhase::End,
+                    Some("cancel")=>ui::PointerPhase::Cancel,
+                    _=>return Err("Unknown contact phase".into()),
+                };
+                let pressure=if arg["pressure"].is_null(){None}else{Some(arg["pressure"].as_f64().ok_or("Expected numeric pressure")? as f32)};
+                self.scene.dispatch_contact(ui::Contact{id:arg["id"].as_u64().ok_or("Expected contact id")?,device,phase,position:[x.into(),y.into()],pressure,tilt:None})
+                    .map_err(|e|format!("Contact: {e:?}"))?;
+            }
+            "dragOverText" | "dropText" => {
+                let (x,y)=self.input_point(&arg["point"])?;
+                let text=arg["text"].as_str().ok_or("Expected drop text")?;
+                let offer=ui::DragOffer::new(ui::Transfer::Text(text.into()),None).map_err(|e|format!("Offer: {e:?}"))?;
+                if !(if op=="dragOverText"{self.scene.drag_over(&offer,[x,y])}else{self.scene.drop_offer(&offer,[x,y])}){return Err("Drop refused".into())}
+            }
             "pointerMove" | "pointerDown" | "pointerUp" | "clickAt" | "doubleClick" => {
                 let (x, y) = self.input_point(arg)?;
                 match op {

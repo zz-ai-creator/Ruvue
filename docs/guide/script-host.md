@@ -131,3 +131,50 @@ function read() {
 - `tasks.watch_host` and `watchHost` sample on component timers in milliseconds. The callback runs on first sample and changes, coalescing intermediate values. Use comparable snapshots or JSON data. Cancel by key in Rust or via the returned function in TS. Unmount disposes the timer. Polling wakes the host. Use `revision()` for manual comparisons.
 - `horizontal` and `scroll` give current and maximum offsets. `smooth` takes a logical destination and milliseconds. `reveal` scrolls ancestors. `firstFocus` targets the first eligible descendant. `local` maps a physical window pixel to a clipped local physical point. `measure` takes positive logical width or null and returns width, height and first baseline for text. `caret` gives physical x, y and height.
 - `selectText` selects ordinary text. `selectionText` reads scene selection and `selected` reads editor selection. `placeCaret` takes physical coordinates and an extend flag. `type` groups typing for undo, `insert` commits independently. Cut deletes only on successful copy. The second `announce` argument enables assertive announcements. See [types](../../types/ruvue.d.ts).
+
+## Host contract 3 · Input, graphics and motion
+
+Both scripts use the first template and CSS. Paint submits one complete frame. Consume the receipt once in a later action with Rust `host.take_result(ticket)` or the script module’s `takeResult(ticket)`.
+
+```vue
+<template>
+  <window>
+    <button @click="paint">Paint</button>
+    <canvas native-ref="grid" class="box"/>
+  </window>
+</template>
+<style>.box { width: 120px; height: 80px; }</style>
+<script lang="rust">
+struct State { ticket: u64 }
+fn init() -> State { State { ticket: 0 } }
+impl State {
+    fn paint(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(grid) = tasks.host().elements("grid", None).first() {
+            self.ticket = grid.paint(vec![
+                app::Paint::FillColor([15, 90, 212, 255]),
+                app::Paint::FillRect([0., 0., 100., 60.])
+            ]).unwrap_or_default();
+        }
+    }
+}
+</script>
+```
+
+```vue
+<script setup lang="ts">
+import { elements } from "ruvue/host"
+const ticket = ref("")
+function paint() {
+  ticket.value = elements("grid")[0]?.request({canvas:[
+    {fillColor:[15,90,212,255]}, {fillRect:[0,0,100,60]}
+  ]}) || ""
+}
+</script>
+```
+
+See [Rust](../../examples/host-api/Studio.rv), [TypeScript](../../examples/host-api/StudioScript.rv) and [input events](../../examples/host-api/Input.rv). The TS example also works as JavaScript.
+
+- **Input**. `element.listen(app::Listener::Events)` and `el.request({listen:"events"})` drain the latest 128 events in order per mount. Register scoped shortcuts, raw contacts, touch or mouse gestures and text drag and drop. Physical shortcuts require physical codes. Contact and drop positions are physical. A script gesture cannot replace template drag handlers.
+- **Removal**. With CLI renderer capability `listener-lifecycle` 1, pass the registration ticket as a string to `Listener::Unlisten` or `{listen:{unlisten:ticket}}` on the same element. Stale and repeated removals return `unchanged`. Registry 0.2.2 returns `unsupported`. It can clear all shortcuts on the node, disable a drag source or reject text drops. Rejection keeps the underlying slot. Removing the node clears registrations.
+- **Graphics**. `paint` replaces the complete Canvas frame. `draw` updates Drawing objects by ID. Use empty leaves with `native-ref` for script batches. Rust `:source` retains ownership of its own graphics. Each batch accepts up to 4096 commands. Canvas uses logical pixels. Drawing `hit` takes world coordinates. Convert viewport points with `unproject`. Place `export` last for PNG output up to 512×512. A backend failure may leave earlier edits applied. Path or bitmap submission does not confirm GPU presentation.
+- **Motion**. `animate` or `{motion:{play:animation}}` uses milliseconds, logical pixels and radians. Include offsets 0 and 1 on each track. `update` retains the timeline. `play` replaces the script animation. Pause, resume, freeze or cancel to restore. `sample` reads the clock and `presented` reads the last applied values. Reduced motion removes delay and duration and runs once at submission. `next_frame()` or `request("nextFrame")` resolves at the next host snapshot without promising a display refresh.

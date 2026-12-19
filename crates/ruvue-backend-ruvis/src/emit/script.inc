@@ -41,6 +41,7 @@ impl UiHost for Host {
 }
 struct Bridge {
     app:ruvue_runtime::app::Host,
+    ports:RefCell<script_tools::Ports>,
     // @task_field
     native: ruvue_runtime::NativeHub,
     timers: BTreeMap<usize, (u64, bool)>,
@@ -71,6 +72,7 @@ impl Bridge {
 // @mount
         Ok(Self {
             app,
+            ports:Default::default(),
             // @task_init
             native,
             session: HostSession { worker, host: Host },

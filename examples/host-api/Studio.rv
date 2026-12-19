@@ -1,0 +1,94 @@
+<template>
+  <window title="Motion lab" width="400px" height="420px">
+    <button id="play" @click="start">Play</button>
+    <canvas native-ref="grid" class="tile"/>
+    <drawing native-ref="art" class="tile"/>
+    <button @click="sample">Pause</button>
+    <button @click="inspect">Inspect</button>
+    <button @click="resume">Resume</button>
+    <button @click="finish">Finish</button>
+    <button @click="report">Report</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<style>
+.tile { width: 120px; height: 80px; }
+</style>
+<script lang="rust">
+use app::{Action, Animation, Chord, Draw, Keyframe, Listener, Motion, Paint, Reply};
+struct State {
+    status: String,
+    art: u64, paint: u64, frame: u64, sample: u64, events: u64,
+}
+fn init() -> State {
+    State { status: "Ready".into(), art: 0, paint: 0, frame: 0, sample: 0, events: 0 }
+}
+fn result(host: &app::Host, ticket: u64) -> Option<app::Data> {
+    match host.take_result(ticket)? {
+        Reply::Data(data) => Some(data),
+        _ => None,
+    }
+}
+impl State {
+    fn start(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        let Some(button) = host.reference("play") else { return };
+        button.listen(Listener::Shortcut(Chord { key: "k".into(), ctrl: true, ..Default::default() }));
+        button.listen(Listener::Gesture);
+        button.focus();
+        if let Some(canvas) = host.elements("grid", None).first() {
+            self.paint = canvas.paint(vec![
+                Paint::FillColor([15,90,212,255]), Paint::FillRect([0.,0.,100.,60.])
+            ]).unwrap_or_default();
+        }
+        if let Some(drawing) = host.elements("art", None).first() {
+            self.art = drawing.draw(vec![
+                Draw::Rect(1,[0.,0.,48.,24.],0xff6600), Draw::Pan([8.,8.]),
+                Draw::Hit([20.,12.]), Draw::Project([4.,4.]), Draw::Export([0.,0.,48.,24.],1.)
+            ]).unwrap_or_default();
+            self.frame = drawing.next_frame().unwrap_or_default();
+            drawing.animate(Animation {
+                duration:200, delay:0, iterations:None, alternate:false, reverse:false, fill:app::Fill::Forwards,
+                frames:vec![
+                    Keyframe { offset:0., opacity:Some(1.), translate:Some([0.,0.]), ..Default::default() },
+                    Keyframe { offset:1., opacity:Some(0.5), translate:Some([20.,0.]), ..Default::default() }
+                ]
+            });
+        }
+    }
+    fn sample(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        if let Some(drawing) = host.elements("art",None).first() {
+            drawing.request(Action::Motion(Motion::Pause));
+            self.sample = drawing.request(Action::Motion(Motion::Sample)).unwrap_or_default();
+        }
+        self.events = host.reference("play").and_then(|b| b.listen(Listener::Events)).unwrap_or_default();
+    }
+    fn inspect(&mut self, tasks: &mut Tasks<Self>) {
+        let h=tasks.host();
+        if let (Some(c),Some(d),Some(f),Some(m),Some(e)) =
+          (result(h,self.paint),result(h,self.art),result(h,self.frame),result(h,self.sample),result(h,self.events)) {
+            let r=&d["results"];
+            self.status=format!("{}/{}/{}/{}/{}/{}/{}/{}", c["submission"]["paths"],r[0],
+                r[1][0].as_f64().unwrap_or_default(),r[2]["png"][0],f["frame"].as_u64().unwrap_or_default()>0,
+                m["values"]["translate"][0].as_f64().unwrap_or_default(),
+                m["values"]["opacity"].as_f64().unwrap_or_default(),e[0]["kind"].as_str().unwrap_or_default());
+        }
+    }
+    fn resume(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(d)=tasks.host().elements("art",None).first(){d.request(Action::Motion(Motion::Resume));}
+    }
+    fn finish(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(d)=tasks.host().elements("art",None).first(){
+            self.sample=d.request(Action::Motion(Motion::Sample)).unwrap_or_default();
+            d.request(Action::Motion(Motion::Cancel));
+        }
+        if let Some(b)=tasks.host().reference("play"){b.listen(Listener::ClearShortcuts);}
+    }
+    fn report(&mut self, tasks:&mut Tasks<Self>) {
+        if let Some(m)=result(tasks.host(),self.sample){
+            self.status=format!("{} {}",m["phase"].as_str().unwrap_or_default(),m["values"]["translate"][0].as_f64().unwrap_or_default());
+        }
+    }
+}
+</script>

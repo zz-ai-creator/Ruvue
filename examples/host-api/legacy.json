@@ -1,0 +1,20 @@
+[
+  {
+    "click": "Bind"
+  },
+  {
+    "key": "ArrowLeft"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "click": "Read"
+  },
+  {
+    "click": "Show"
+  },
+  {
+    "assertVisible": "unsupported|ArrowLeft/ArrowRight|"
+  }
+]

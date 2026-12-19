@@ -827,7 +827,15 @@ impl Pass<'_> {
                 "Conflicting accessible names on the same native element".into(),
             ));
         }
-        if matches!(n.tag.as_str(), "canvas" | "drawing") {
+        if matches!(n.tag.as_str(), "canvas" | "drawing")
+            && n.attribute("native-ref").is_some()
+            && !n.attributes.iter().any(|a| a.name == "source")
+        {
+            if !n.children.is_empty() || n.content.is_some() {
+                return Err(error(n.byte, "Script graphics must be empty".into()));
+            }
+            n.tag = "div".into();
+        } else if matches!(n.tag.as_str(), "canvas" | "drawing") {
             let mut sources = n.attributes.iter().filter(|a| a.name == "source");
             let Some(source) = sources
                 .next()

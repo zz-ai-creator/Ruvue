@@ -1,0 +1,35 @@
+<template>
+  <window title="Input lab" width="320px" height="300px">
+    <button id="pad" class="pad" @click="noop">Surface</button>
+    <button @click="bind">Bind</button>
+    <button @click="drain">Read</button>
+    <button @click="show">Show</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script setup lang="ts">
+import { elements, takeResult } from "ruvue/host"
+const status = ref("Ready")
+const ticket = ref("")
+function noop() {}
+function bind() {
+  const pad = elements("pad")[0]
+  pad.request({listen:"contact"})
+  pad.request({listen:{touch:[2,250]}})
+  pad.request({listen:{drop:true}})
+  pad.request({listen:"gesture"})
+}
+function drain() {
+  ticket.value = elements("pad")[0].request({listen:"events"}) || ""
+}
+function show() {
+  const reply = takeResult(ticket.value)
+  if (reply?.status === "data" && Array.isArray(reply.value)) {
+    const values = reply.value
+    status.value = values.map(event => event.text || event.phase || event.kind).join("/")
+  }
+}
+</script>
+<style>
+.pad { width: 180px; height: 80px; }
+</style>

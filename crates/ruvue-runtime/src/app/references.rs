@@ -11,6 +11,7 @@ pub struct MountedElement {
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(tag = "status", content = "value", rename_all = "camelCase")]
 pub enum Reply {
+    Data(serde_json::Value),
     Applied,
     Unchanged,
     Rejected,
@@ -41,6 +42,21 @@ impl ElementRef {
     pub fn request(&self, action: Action) -> Option<u64> {
         self.host
             .enqueue(&self.id, Some(self.instance), action, true)
+    }
+    pub fn listen(&self, listener: Listener) -> Option<u64> {
+        self.request(Action::Listen(listener))
+    }
+    pub fn draw(&self, batch: Vec<Draw>) -> Option<u64> {
+        self.request(Action::Drawing(batch))
+    }
+    pub fn paint(&self, batch: Vec<Paint>) -> Option<u64> {
+        self.request(Action::Canvas(batch))
+    }
+    pub fn animate(&self, animation: Animation) -> Option<u64> {
+        self.request(Action::Motion(Motion::Play(animation)))
+    }
+    pub fn next_frame(&self) -> Option<u64> {
+        self.request(Action::NextFrame)
     }
     pub fn focus(&self) -> Option<u64> {
         self.request(Action::Focus)
