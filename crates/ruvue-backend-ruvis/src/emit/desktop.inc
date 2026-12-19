@@ -217,6 +217,12 @@ fn run_desktop_with(
         if view.failure.is_some() {
             w.close();
         } else if view.bridge.mounted {
+            #[cfg(feature = "gles")]
+            if std::env::var_os("RUVUE_GRAPHICS_TRACE").is_some() {
+                eprintln!("graphics-present paths={} readback={} uploads={} renderer={}",
+                    stats.gpu_paths, stats.gpu_readback_bytes, stats.gpu_upload_bytes,
+                    stats.gpu_renderer.as_deref().unwrap_or_default());
+            }
             present(s, stats, w, &view);
         }
     };
