@@ -18,6 +18,8 @@
 
 ## 六库工作树补报
 
+最终报告和最小复现见六库工作树 `tools/css-compat/DIFFERENCES.md`。完整六库 101/101 通过，其中 91 例有警告。视觉门禁仍有 6/38 帧失败，不设豁免。
+
 移除补偿后，首轮 38 帧中 5 帧有外环偏移差异（CSS-01，Daisy-light-focus、Daisy-dark-focus、Keyboard-light-first、Keyboard-light-next、Boundary-light-focus）。双控件 Tab 能转移焦点。另有一帧单控件连续 Tab 退出边界差异（CSS-02，Boundary-light-exit）。点击空白失焦用例另行保留。对应工作树的 `tools/css-compat/results/visual/` 保留图像、日志和非零退出结果。
 
 该工作树报告已修复逻辑间距过早按 LTR 展开、声明段去重（CSS-09）和混色端点限制，并新增通用单测。合并后仍需按原标准复核。
