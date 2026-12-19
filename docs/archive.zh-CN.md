@@ -83,7 +83,7 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (89)
+## 历史记录和计划 (91)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -119,6 +119,8 @@
 - [M20–M21 架构复审](m21-review.zh-CN.md) · `m21-review.zh-CN.md`
 - [M21 · Native Rust components with Vue template syntax](m21.md) · `m21.md`
 - [M21 · 用 Vue 模板写原生 Rust 组件](m21.zh-CN.md) · `m21.zh-CN.md`
+- [RV-Explorer M2.2 编译器开发体验核查](m22-compiler-review.zh-CN.md) · `m22-compiler-review.zh-CN.md`
+- [RV-Explorer M2.2 的脚本与运行时复核](m22-explorer-runtime.zh-CN.md) · `m22-explorer-runtime.zh-CN.md`
 - [M22.5～M22.6 · 原生 Rust 组件架构与性能复审](m22-final-review.zh-CN.md) · `m22-final-review.zh-CN.md`
 - [M22.3～M22.4 · 原生 Rust 组件架构与性能复审](m22-incremental-review.zh-CN.md) · `m22-incremental-review.zh-CN.md`
 - [M22 · Reliable updates and incremental execution for Rust components](m22-plan.md) · `m22-plan.md`

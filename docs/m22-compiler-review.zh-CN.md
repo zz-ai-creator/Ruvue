@@ -51,7 +51,7 @@ impl State { fn open(&mut self) {} }
 
 [样式处理](../crates/ruvue-backend-ruvis/src/style.rs#L1458) 有回滚和去重警告路径。[名称解析](../crates/ruvue-backend-ruvis/src/emit/runtime.inc#L662) 在挂载时组合多种来源。编译器负责静态来源和模板位置，Ruvue 宿主负责将动态节点与位置关联。建议调试映射按组件、模板节点、绑定槽及文档版本索引，热更新提交时同步切换，回滚时恢复旧映射。发布产物默认不写本机绝对路径。用中文、多字节字符、外部 CSS、嵌套组件和热更新失败逐一核对位置。
 
-`capabilities --json` 已在 elementContracts.div.attributes 列出 @click、@keydown 等，没有 @dblclick。[drawing](../apps/cli/src/elements.rs#L215) 有专用 dblclick，场景 doubleClick 也不证明 div 有此监听。建议 Ruvue 从同一契约生成按标签、角色、脚本类型、修饰符与载荷划分的表，并用正反例验证真实路由。Ruvis 侧 docs/limitations.zh-CN.md「桌面诊断与输入边界」确认同一可命中交互目标第二次 Down 在 450 ms 内且每轴偏移不超过 4 物理像素时产生 Gesture::Double，未读取系统偏好。普通 div 的冒泡监听不保证命中。应用的 500 ms 同行再次激活有不同语义。复测应分开检查编译、命中、冒泡和脚本回调，覆盖不同目标及阈值两侧。
+`capabilities --json` 已在 elementContracts.div.attributes 列出 @click、@keydown 等，没有 @dblclick。[drawing](../apps/cli/src/elements.rs#L215) 有专用 dblclick，场景 doubleClick 也不证明 div 有此监听。建议 Ruvue 从同一契约生成按标签、角色、脚本类型、修饰符与载荷划分的表，并用正反例验证真实路由。Ruvis 侧 docs/limitations.zh-CN.md「桌面诊断与输入边界」确认同一可命中交互目标第二次 Down 在 450 ms 内且每轴偏移不超过 4 物理像素时产生 Gesture::Double，未读取系统偏好。脚本 Gesture 监听可在命中路径接收 double，普通 div 的冒泡监听不保证命中。应用的 500 ms 同行再次激活有不同语义。复测应分开检查编译、命中、冒泡和脚本回调，覆盖不同目标及阈值两侧。
 
 ## 按 key 更新与测量边界
 
@@ -61,4 +61,4 @@ impl State { fn open(&mut self) {} }
 - 复核 RV-Explorer 本机 target/perf/results.jsonl 和 stats.py。Windows 1 万空文件、每页最多 96 项，8 轮合并后每种构建 832 次新页和 80 次返回。Release 新页和返回中位约 77.94 与 16.26 ms，Size 新页约 97.11 ms。dist/M2.2-benchmark.csv 与本机 summary.csv 内容一致，只有分轮摘要。直接对分轮 P50 再取中位数会得到 76.88、约 16.00 和约 96.97 ms，不能替代合并样本。此处复算已有记录，未重新跑目录基准。
 - 后续单独采样。应用标记点击、任务排队、目录读取、排序与 Session.view。Ruvue 标记投影、差量编码、队列、宿主应用与场景提交。Ruvis 用 Scene::trace、set_render_timing(true) 和 Stats 记录 compute_time、collect_time、layout_time、paint_time、present_time、queued_latency 和 damage。文字布局与绘制为子项，不与包含它们的总时长重复加总。用窗口、动作、请求代次、批次和帧关联，注明合并或丢弃的更新。首行像素改变与提交时间分别报告，导出仅留计数和匿名标识，禁止记录可逆路径 key、文件名或完整状态。
 
-当前点击到首行变化的结果无法定位瓶颈。先完善定位和测量，再决定是否实现外部模型生成或集合更新优化。与 Ruvue 运行时记录 docs/m22-explorer-runtime.zh-CN.md 分工，后者负责命令能力、挂载与运行时观测。
+当前点击到首行变化的结果无法定位瓶颈。先完善定位和测量，再决定是否实现外部模型生成或集合更新优化。[脚本与运行时复核](m22-explorer-runtime.zh-CN.md) 记录命令能力、挂载和事件路由。建议在 [M34.11](m34.zh-CN.md) 评估跨阶段计时与脱敏导出，具体排期未定。
