@@ -1,0 +1,10 @@
+<template><Pulse @tick="ping"/></template>
+<script lang="rust">
+use crate::views::Pulse;
+#[derive(Default)]
+struct State { visits:i32 }
+enum Emit { Ping }
+impl State {
+    fn ping(&mut self)->Emit {self.visits+=1;Emit::Ping}
+}
+</script>

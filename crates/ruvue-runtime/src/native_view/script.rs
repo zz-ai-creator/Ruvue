@@ -9,6 +9,7 @@ struct Packet(
     Vec<Timer>,
     Vec<(usize, Vec<serde_json::Value>)>,
     #[serde(default)] Vec<u64>,
+    #[serde(default)] bool,
 );
 pub type ScriptEvents = &'static [(&'static str, &'static [Type])];
 
@@ -93,6 +94,7 @@ pub struct ScriptRoot {
     props: Vec<Scalar>,
     events: ScriptEvents,
     pending: Emissions,
+    suspended: bool,
     types: &'static [Type],
     values: Vec<Scalar>,
 }
@@ -124,6 +126,7 @@ impl ScriptRoot {
             props: props.to_vec(),
             events,
             pending: vec![],
+            suspended: false,
             types,
             values: vec![],
         }))
@@ -132,7 +135,7 @@ impl ScriptRoot {
         let Value::String(packet) = value else {
             return Err(error("Missing script state packet"));
         };
-        let Packet(values, timers, emissions, dirty) =
+        let Packet(values, timers, emissions, dirty, suspended) =
             serde_json::from_str(&packet).map_err(|_| error("Invalid script state packet"))?;
         if (initial && values.len() != self.types.len())
             || values.windows(2).any(|w| w[0].0 >= w[1].0)
@@ -172,6 +175,7 @@ impl ScriptRoot {
             })
             .collect::<Result<Emissions>>()?;
         self.timers.sync(timers)?;
+        self.suspended = suspended;
         self.pending.extend(events);
         for (index, value) in next {
             if initial {
@@ -228,6 +232,15 @@ impl Component for ScriptRoot {
             return Ok(true);
         }
         Ok(false)
+    }
+    fn event_suspended(&self) -> bool {
+        self.suspended
+    }
+    fn resume_event(&mut self) -> Result<Emissions> {
+        let session = self.session.as_ref().ok_or(Error::Closed)?;
+        let packet = session.call("__rvResume", &[Value::Number(self.id as f64)])?;
+        self.accept(packet, false)?;
+        Ok(self.take_events())
     }
     fn refresh_script(&mut self) -> Result<()> {
         let session = self.session.as_ref().ok_or(Error::Closed)?;

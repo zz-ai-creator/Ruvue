@@ -1,0 +1,12 @@
+<template><button @click="run">Pulse</button></template>
+<script setup lang="js">
+const total = inject("total")
+const notify = defineEmits(["tick"])
+function run() {
+  for (let i=0; i<3; i++) {
+    const before = total.value
+    notify("tick")
+    if (total.value !== before + 1) throw Error("missing synchronous update")
+  }
+}
+</script>

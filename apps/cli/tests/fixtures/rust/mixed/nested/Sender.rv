@@ -3,8 +3,11 @@
 import { setTimeout } from "ruvue/timers"
 const props = defineProps<{label:string}>()
 const emit = defineEmits<{sent:[value:string]}>()
+const history = inject("history")
 function send() {
+  const before = history.value
   emit("sent", props.label)
+  if (history.value === before) throw Error("parent has not run yet")
   emit("sent", "B")
   setTimeout(() => emit("sent", props.label), 20)
 }

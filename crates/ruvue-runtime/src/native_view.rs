@@ -63,6 +63,12 @@ pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
 pub trait Component {
+    fn event_suspended(&self) -> bool {
+        false
+    }
+    fn resume_event(&mut self) -> Result<Emissions> {
+        Err(Error::Unsupported("No suspended action"))
+    }
     fn refresh_script(&mut self) -> Result<()> {
         Ok(())
     }
@@ -618,16 +624,29 @@ impl NativeView {
                 self.invoke_with(next, row, &args)?;
             }
         } else {
-            let events = instance.component.call(&event.name, &args)?;
-            if events
-                .iter()
-                .flat_map(|(_, args)| args)
-                .any(|v| !v.finite())
-            {
-                return Err(error("Non-finite Rust event argument"));
+            let mut events = instance.component.call(&event.name, &args)?;
+            let mut suspended = instance.component.event_suspended();
+            let mut remaining = crate::MAX_EVENTS;
+            loop {
+                remaining = remaining
+                    .checked_sub(events.len().max(usize::from(suspended)))
+                    .ok_or_else(|| error("Component action event limit exceeded"))?;
+                if events
+                    .iter()
+                    .flat_map(|(_, args)| args)
+                    .any(|v| !v.finite())
+                {
+                    return Err(error("Non-finite Rust event argument"));
+                }
+                self.invalidate(event.site, row, None)?;
+                self.route_emissions(event.site, row, events)?;
+                if !suspended {
+                    break;
+                }
+                let component = &mut self.instance(event.site, row)?.component;
+                events = component.resume_event()?;
+                suspended = component.event_suspended();
             }
-            self.invalidate(event.site, row, None)?;
-            self.route_emissions(event.site, row, events)?;
         }
         Ok(())
     }

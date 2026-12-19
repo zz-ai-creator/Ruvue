@@ -1,0 +1,4 @@
+[
+ {"assertVisible":"Total 0"},{"click":"Pulse"},{"assertVisible":"Total 3"},
+ {"click":"Pulse"},{"assertVisible":"Total 6"}
+]

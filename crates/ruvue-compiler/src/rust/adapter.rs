@@ -1,5 +1,6 @@
 //! Attach a setup-script root to the native instance graph.
 use super::*;
+mod synchronous;
 
 pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) -> Result<()> {
     adapt(component, dir, resolver, false)
@@ -86,7 +87,11 @@ pub(super) fn adapt(
         m.emits.insert(name.clone(), (name.clone(), args));
     }
     if let Some(emitter) = &setup.emitter {
-        m.adapter = Some(format!("const {emitter}=__rvemit;\n{}", setup.code));
+        let actions = synchronous::actions(&setup.code, emitter);
+        m.adapter = Some(format!(
+            "const {emitter}=__rvemit;\n{}{actions}",
+            setup.code
+        ));
     }
     m.root_site();
     for (name, p) in &setup.interface.properties {

@@ -40,6 +40,7 @@
         if (index < 0) throw TypeError("Unknown component event " + name);
         __rvqueue.push([index, args]);
     }
+    const __rvsync = new Map();
     /* @setup */
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});
@@ -61,6 +62,17 @@
         for (const [index, value] of changes) __rvlast[index] = value;
         return packet;
     });
+    let __rvframe;
+    function __rvresume() {
+        const frame = __rvframe;
+        __rvframe = undefined;
+        if (!frame.next().done) {
+            __rvframe = frame;
+            // Do not force computed(previous) or publish a partial render.
+            return JSON.stringify([[], __rvclock?.entries() ?? [], __rvqueue.splice(0), [], true]);
+        }
+        return __rvsnapshot();
+    }
     const __rvdispatch = (target, ...args) => {
         if (target === null) {
             __rvclock.tick(args[0]);
@@ -70,11 +82,16 @@
             __rvfields[target].value = args[0];
         } else {
             if (!Object.hasOwn(__rvactions, target)) throw TypeError("Unknown script action");
+            if (__rvsync.has(target)) {
+                if (__rvframe) throw Error("Reentrant script action");
+                __rvframe = __rvsync.get(target)(...args);
+                return __rvresume();
+            }
             __rvobserve(__rvactions[target](...args));
         }
         return __rvpending ? null : __rvsnapshot();
     };
-    return {snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
+    return {resume: __rvresume, snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
         unmount() { for (const fn of __rvcleanup.splice(0)) fn(); }
     };
 }

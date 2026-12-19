@@ -180,6 +180,19 @@ scenario="test.json"
             result = run(app, "test", "--engine", engine)
             assert result["requiresVm"] and len(result["steps"]) == 20
             print("async remount", engine, len(result["steps"]), flush=True)
+        sync = mixed / "sync"
+        for file in sync.glob("*.rv"):
+            write(app / "src" / file.name, file.read_text())
+        write(app / "test.json", (sync / "test.json").read_text())
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert result["requiresVm"] and len(result["steps"]) == 5
+            print("JS -> Rust -> JS synchronous loop", engine, flush=True)
+        pulse = app / "src/Pulse.rv"
+        write(pulse, pulse.read_text().replace("i<3", "i<1025"))
+        for engine in ("quickjs", "v8"):
+            failure = run(app, "test", "--engine", engine, ok=False)
+            assert "Component action event limit exceeded" in str(failure["diagnostics"]), failure["diagnostics"]
         nested = mixed / "nested"
         for file in nested.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())

@@ -71,6 +71,7 @@
         return JSON.stringify(__rvchanged(id));
     };
     globalThis.__rvRelease = id => { live.delete(id); unlink(id); };
+    globalThis.__rvResume = id => live.get(id).resume();
     globalThis.__rvSnapshot = id => live.get(id).snapshot();
     globalThis.__rvDispatch = (id, ...args) => live.get(id).dispatch(...args);
 })();
