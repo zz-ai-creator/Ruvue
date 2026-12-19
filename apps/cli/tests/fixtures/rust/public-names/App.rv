@@ -1,0 +1,24 @@
+<template>
+  <window width="480px" height="320px">
+    <div class="stack">
+      <FileRow fileName="First" @urlChanged="opened">
+        <template #footer><button @click="clear">Clear {{ last }}</button></template>
+      </FileRow>
+      <FileRow file-name="Second" @url-changed="opened"/>
+      <text>Last {{ last }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::FileRow;
+#[derive(Default)]
+struct State { last: String }
+impl State {
+    fn opened(&mut self, file: String) { self.last = file; }
+    fn clear(&mut self) { self.last = "none".into(); }
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 8px; }
+button { height: 32px; }
+</style>

@@ -1,0 +1,15 @@
+<template>
+  <div class="row">
+    <button @click="open">{{ file_name }}</button>
+    <slot name="footer"/>
+  </div>
+</template>
+<script lang="rust">
+struct Props { file_name: String }
+enum Emit { URLChanged(String) }
+fn open(p: &Props) -> Emit { Emit::URLChanged(p.file_name.clone()) }
+</script>
+<style scoped>
+.row { display: flex; flex-direction: column; }
+button { height: 32px; }
+</style>

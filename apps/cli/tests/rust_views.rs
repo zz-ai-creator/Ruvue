@@ -670,6 +670,7 @@ fn native_task_scenarios() {
         ("apps/cli/tests/fixtures/rust/controlled", 59),
         ("apps/cli/tests/fixtures/rust/local-model", 9),
         ("apps/cli/tests/fixtures/rust/optional", 14),
+        ("apps/cli/tests/fixtures/rust/public-names", 6),
     ] {
         let dir = root().join(folder);
         for (theme, scale) in [("light", "1"), ("light", "2"), ("dark", "1"), ("dark", "2")] {

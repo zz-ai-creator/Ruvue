@@ -471,11 +471,19 @@ pub struct Component {
 /// Public source contract. Compiler temporaries and private state are never exported.
 #[derive(Debug, Clone, Serialize)]
 pub struct ComponentApi {
+    #[serde(rename = "rustNames", skip_serializing_if = "Option::is_none")]
+    pub rust_names: Option<RustNames>,
     pub props: BTreeMap<String, PublicProperty>,
     pub models: BTreeMap<String, PublicProperty>,
     pub emits: BTreeMap<String, Vec<ValueType>>,
     pub exposed: BTreeMap<String, ValueType>,
     pub slots: BTreeSet<String>,
+}
+#[derive(Debug, Default, Clone, Serialize)]
+pub struct RustNames {
+    pub props: BTreeMap<String, String>,
+    pub models: BTreeMap<String, String>,
+    pub emits: BTreeMap<String, String>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct PublicProperty {
@@ -499,6 +507,7 @@ impl ComponentApi {
             }
         };
         ComponentApi {
+            rust_names: None,
             props: setup
                 .interface
                 .properties
@@ -737,9 +746,13 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         .iter()
         .map(|(k, v)| (k.clone(), v.iter().map(|t| t.as_str().into()).collect()))
         .collect();
+    let mut api = ComponentApi::from_setup(&setup, &root);
+    if let Some(module) = &rust {
+        module.publish_names(&mut api)?;
+    }
     let mut component = Component {
         rust,
-        api: ComponentApi::from_setup(&setup, &root),
+        api,
         links: vec![],
         root,
         styles,

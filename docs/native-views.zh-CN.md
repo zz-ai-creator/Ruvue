@@ -38,6 +38,8 @@ ruvue run examples/rust-tasks/App.rv --watch
 
 ## 受控模型与编辑历史
 
+Rust 对外输入用 ASCII 蛇形命名，事件用大驼峰命名。`file_name` 在调用处可写 `fileName` 或 `file-name`，`URLChanged` 可写 `@urlChanged` 或 `@url-changed`。组件接口使用小驼峰公开名，`rustNames` 保存对应 Rust 标识符。会产生同一公开名的声明在编译时拒绝。见[跨组件调用与具名插槽](../apps/cli/tests/fixtures/rust/public-names/App.rv)。
+
 `Props` 与 `Models` 的字段可声明为 `Option<bool>`、`Option<i32>` 或 `Option<String>`。省略时 Rust 收到 `None`，传入零值仍为 `Some`。省略模型值时，子组件本地保存更新，`@update:checked` 仍可监听。模板直接读缺省字段时使用类型零值，需区分存在性或给出自定义默认值时请用接收 `&Props` 或 `&Models` 的 Rust 取值函数。见[可选输入测试](../apps/cli/tests/fixtures/rust/optional/Choice.rv)。
 
 子组件在 `Models` 中声明 `model_value: String`。父级可用 `<Field v-model="title" />` 直接写入，也可把决定权留给 Rust 动作。

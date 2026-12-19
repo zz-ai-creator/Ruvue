@@ -13,7 +13,7 @@ impl Module {
             .partition(|a| match a.role {
                 Role::Class | Role::Style => true,
                 Role::Event => {
-                    !self.emits.contains_key(&a.name)
+                    !self.emits.contains_key(&kebab(&a.name))
                         && (matches!(
                             a.name.as_str(),
                             "click" | "focus" | "blur" | "pointerenter" | "pointerleave"
@@ -22,7 +22,7 @@ impl Module {
                 }
                 Role::Literal | Role::Binding => {
                     matches!(a.name.as_str(), "class" | "v-show")
-                        || (!self.props.contains_key(&a.name.replace('-', "_"))
+                        || (!self.props.contains_key(&kebab(&a.name).replace('-', "_"))
                             && (matches!(
                                 a.name.as_str(),
                                 "id" | "role"
@@ -486,19 +486,18 @@ impl Module {
                     ));
                     continue;
                 }
+                let event = kebab(&a.name);
                 let (_, args) = child
                     .emits
-                    .get(&a.name)
+                    .get(&event)
                     .ok_or_else(|| Error::new(a.byte, format!("Unknown event {}", a.name)))?;
-                handlers.push((a, a.name.clone(), args.clone()));
+                handlers.push((a, event, args.clone()));
                 continue;
             }
-            let key = if (a.role == Role::Model && a.name.is_empty())
-                || (a.name == "modelValue" && child.models.contains("model_value"))
-            {
+            let key = if a.role == Role::Model && a.name.is_empty() {
                 "model_value".to_string()
             } else {
-                a.name.replace('-', "_")
+                kebab(&a.name).replace('-', "_")
             };
             let ty = *child
                 .props

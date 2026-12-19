@@ -1,0 +1,8 @@
+[
+  {"click":"First"},
+  {"assertVisible":"Last First"},
+  {"click":"Second"},
+  {"assertVisible":"Last Second"},
+  {"click":"Clear Second"},
+  {"assertVisible":"Last none"}
+]

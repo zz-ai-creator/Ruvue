@@ -432,13 +432,92 @@ impl Module {
 }
 fn kebab(name: &str) -> String {
     let mut out = String::new();
-    for ch in name.chars() {
-        if ch.is_uppercase() && !out.is_empty() {
+    let mut chars = name.chars().peekable();
+    let mut previous = None;
+    while let Some(ch) = chars.next() {
+        if ch.is_ascii_uppercase()
+            && previous.is_some_and(|c: char| {
+                c.is_ascii_lowercase()
+                    || c.is_ascii_digit()
+                    || (c.is_ascii_uppercase()
+                        && chars.peek().is_some_and(char::is_ascii_lowercase))
+            })
+        {
             out.push('-')
         }
-        out.push(ch.to_ascii_lowercase());
+        out.push(if ch == '_' {
+            '-'
+        } else {
+            ch.to_ascii_lowercase()
+        });
+        previous = Some(ch);
     }
     out
+}
+fn camel(name: &str) -> String {
+    let mut parts = name.split('-');
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let mut chars = part.chars();
+        if let Some(first) = chars.next() {
+            out.push(first.to_ascii_uppercase());
+            out.push_str(chars.as_str());
+        }
+    }
+    out
+}
+impl Module {
+    pub(super) fn publish_names(&self, api: &mut ComponentApi) -> Result<()> {
+        let mut names = RustNames::default();
+        for (ports, originals) in [
+            (&mut api.props, &mut names.props),
+            (&mut api.models, &mut names.models),
+        ] {
+            for (raw, property) in std::mem::take(ports) {
+                let public = camel(&kebab(&raw));
+                if !raw.is_ascii() || kebab(&public).replace('-', "_") != raw {
+                    return Err(Error::new(
+                        self.offset,
+                        format!("Use an unambiguous ASCII snake_case input name for {raw}"),
+                    ));
+                }
+                originals.insert(public.clone(), raw);
+                ports.insert(public, property);
+            }
+        }
+        api.emits.clear();
+        for (name, (variant, args)) in &self.emits {
+            let public = camel(name);
+            if !variant.is_ascii() || kebab(&public) != *name {
+                return Err(Error::new(
+                    self.offset,
+                    format!("Ambiguous Rust event {variant}"),
+                ));
+            }
+            names.emits.insert(public.clone(), variant.clone());
+            api.emits
+                .insert(public, args.iter().copied().map(value_type).collect());
+        }
+        for (public, raw) in &names.models {
+            let event = format!("update-{}", kebab(raw));
+            let update = format!("update:{public}");
+            if let Some((variant, args)) = self.emits.get(&event) {
+                if args.as_slice() != [self.props[raw]] {
+                    return Err(Error::new(
+                        self.offset,
+                        format!("{event} must carry one matching model value"),
+                    ));
+                }
+                let alias = camel(&event);
+                names.emits.remove(&alias);
+                api.emits.remove(&alias);
+                names.emits.insert(update.clone(), variant.clone());
+            }
+            api.emits.insert(update, vec![value_type(self.props[raw])]);
+        }
+        api.rust_names = Some(names);
+        Ok(())
+    }
 }
 // Walk declaration types only. Recursive record edges are opaque, just like
 // unsupported field types, so the binding catalog stays finite.
