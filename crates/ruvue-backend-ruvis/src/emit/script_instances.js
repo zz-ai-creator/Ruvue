@@ -93,7 +93,7 @@
         try { instance.unmount(); } finally { unlink(id); }
         return JSON.stringify(__rvchanged(id));
     };
-    globalThis.__rvRelease = id => { live.delete(id); unlink(id); };
+    globalThis.__rvReleaseInstance = id => { live.delete(id); unlink(id); };
     globalThis.__rvProjection = (id, eager) => live.get(id).projection(eager);
     globalThis.__rvRead = (id, field) => live.get(id).read(field);
     globalThis.__rvResume = id => live.get(id).resume();

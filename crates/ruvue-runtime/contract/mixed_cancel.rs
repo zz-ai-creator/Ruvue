@@ -54,7 +54,7 @@ fn failing_child(props: &[Scalar]) -> Result<Box<dyn Component>> {
         function __rvMount(){return "[[],[],[]]"}
         function __rvDispatch(){throw Error("failed after native edit")}
         function __rvUnmount(){return "[]"}
-        function __rvRelease(){}
+        function __rvReleaseInstance(){}
     "#,
         1,
         &[],
@@ -181,6 +181,43 @@ pub fn rollback(factory: Factory) {
 /// A normal removal runs cleanup, while root cancellation must release the
 /// engine and its host functions without calling back into a stopped worker.
 pub fn release(factory: Factory) {
+    // Rejecting the first snapshot leaves an allocated JS instance. Dropping
+    // it must never dispose a native resource with the same numeric handle.
+    let (tx, monitor) = mpsc::channel();
+    BUILD.set(Some(Box::new(move || {
+        let mut engine = factory()?;
+        engine.register(
+            "notify",
+            Box::new(move |args| {
+                tx.send(args[0].clone()).unwrap();
+                Ok(Value::Undefined)
+            }),
+        )?;
+        Ok(engine)
+    })));
+    let mut invalid = ScriptRoot::create(
+        || BUILD.take().unwrap()(),
+        r#"
+        function __rvMount() { return "malformed" }
+        function __rvRelease(id) { notify(-id) }
+        function __rvReleaseInstance(id) { notify(id) }
+        "#,
+        1,
+        &[],
+        &[],
+        &[],
+    )
+    .unwrap();
+    let mut session = None;
+    assert!(matches!(
+        invalid.bind_script(&mut session, None, &[], None),
+        Err(Error::Type(_))
+    ));
+    drop(invalid);
+    assert_eq!(monitor.try_recv().unwrap(), Value::Number(1.0));
+    assert!(monitor.try_recv().is_err());
+    drop(session);
+
     fn tracked(props: &[Scalar]) -> Result<Box<dyn Component>> {
         ScriptRoot::create(
             || BUILD.take().unwrap()(),
@@ -197,7 +234,7 @@ pub fn release(factory: Factory) {
                 notify(-id)
                 return "[]"
             }
-            function __rvRelease(id) { notify(0) }
+            function __rvReleaseInstance(id) { notify(0) }
             function __rvDispatch() { return "[[],[],[]]" }
             "#,
             1,

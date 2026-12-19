@@ -197,7 +197,7 @@ impl Drop for ScriptRoot {
     fn drop(&mut self) {
         if let Some(session) = &self.session {
             session.owners.borrow_mut().remove(&self.id);
-            let _ = session.call("__rvRelease", &[Value::Number(self.id as f64)]);
+            let _ = session.call("__rvReleaseInstance", &[Value::Number(self.id as f64)]);
         }
     }
 }
@@ -224,7 +224,7 @@ impl ScriptRoot {
             suspended: false,
             types,
             values: vec![],
-            eager: String::new(),
+            eager: "[]".into(),
         }))
     }
     fn accept(&mut self, value: Value, initial: bool) -> Result<()> {
