@@ -397,6 +397,49 @@ fn external_syntax_errors_keep_the_original_path() {
 }
 
 #[test]
+fn mixed_rejection_reports_native_parent_chain_and_script_position() {
+    let f = Fixture::new();
+    for (name, source) in [
+        (
+            "App.rv",
+            r#"<template><window><Shell/></window></template>
+<script lang="rust">
+use crate::views::Shell;
+type State = i32;
+</script>"#,
+        ),
+        (
+            "Shell.rv",
+            r#"<template><div><Panel/></div></template>
+<script lang="rust">
+use crate::views::Panel;
+type State = i32;
+</script>"#,
+        ),
+        (
+            "Panel.rv",
+            r#"<template><text>{{ caption }}</text></template>
+<script setup lang="js">
+const caption = ref("Hi")
+</script>"#,
+        ),
+    ] {
+        fs::write(f.0.join(name), source).unwrap();
+    }
+    let result = invoke(&f.0, &["context", "App.rv"], false);
+    let d = &result["diagnostics"][0];
+    let chain = d["chain"].as_array().unwrap_or_else(|| panic!("{d}"));
+    assert_eq!(chain.len(), 3);
+    for (file, name) in chain.iter().zip(["App.rv", "Shell.rv", "Panel.rv"]) {
+        assert!(file.as_str().unwrap().ends_with(name));
+    }
+    assert_eq!(d["code"], "RV9003");
+    assert!(d["file"].as_str().unwrap().ends_with("Panel.rv"));
+    assert_eq!(d["line"], 2);
+    assert!(d["suggestion"].as_str().unwrap().contains("Rust"));
+}
+
+#[test]
 fn native_rejection_includes_the_import_chain() {
     let value = invoke(
         &root(),

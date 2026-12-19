@@ -121,6 +121,51 @@ pub(super) fn capabilities() -> Value {
     json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}})
 }
 
+fn reject_vm(o: &Options, chain: Vec<PathBuf>, mixed: bool) -> Result<Value> {
+    let file = chain.last().unwrap_or(&o.entry);
+    let source = fs::read_to_string(file)?;
+    let offset = ruvue_parser::parse(&source)
+        .ok()
+        .and_then(|s| s.script)
+        .map_or(0, |s| s.body.as_ptr() as usize - source.as_ptr() as usize);
+    let prefix = &source[..offset];
+    let line = prefix.matches('\n').count() + 1;
+    let column = prefix
+        .rsplit('\n')
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .count()
+        + 1;
+    let path = chain
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect::<Vec<_>>()
+        .join(" -> ");
+    let message = if mixed {
+        format!(
+            "Mixed component {} requires quickjs or v8: {path}",
+            file.display()
+        )
+    } else {
+        format!("A Ruvis script requires quickjs or v8: {path}")
+    };
+    let suggestion = "Migrate the reachable script components to Rust or select --engine quickjs or --engine v8.";
+    let rendered = format!(
+        "{}:{line}:{column}: RV9003 {message}\n{suggestion}",
+        file.display()
+    );
+    if !o.json {
+        return Err(rendered.into());
+    }
+    let pos = editor::position(prefix);
+    Ok(json!({"ok":false,"backend":"ruvis","diagnostics":[{
+        "code":"RV9003","severity":"error","file":file,"byte":offset,
+        "line":line,"column":column,"range":{"start":pos,"end":pos},
+        "chain":chain,"message":message,"suggestion":suggestion,"rendered":rendered
+    }]}))
+}
+
 pub fn execute(o: &Options) -> Result<Value> {
     let cmd = o.command.as_str();
     if cmd == "test" && o.preview["scenario"].is_null() {
@@ -209,18 +254,28 @@ pub fn execute(o: &Options) -> Result<Value> {
         return Err("Rust modules require a compiled host".into());
     }
     let eligible = eligible && !has_rs;
-    let script_component = program
-        .behavior
-        .as_ref()
-        .and_then(|m| m.declarations().find(|d| d.adapter.is_some()));
+    let script_component = program.behavior.as_ref().and_then(|root| {
+        root.declarations()
+            .position(|d| d.adapter.is_some())
+            .map(|id| (root, id))
+    });
     let mixed = script_component.is_some();
-    let engine = if let Some(component) = script_component {
+    let engine = if let Some((root, module)) = script_component {
         if !matches!(o.engine.as_str(), "quickjs" | "v8") {
-            return Err(format!(
-                "Mixed component {} requires quickjs or v8",
-                component.path.display()
-            )
-            .into());
+            let declarations = root.declarations().collect::<Vec<_>>();
+            let sites = &root.plan.sites;
+            let mut chain = Vec::new();
+            if let Some(mut i) = sites.iter().position(|s| s.module == module) {
+                while i != 0 {
+                    chain.push(declarations[sites[i].module].path.clone());
+                    i = sites[i].parent;
+                }
+            } else if module != 0 {
+                chain.push(declarations[module].path.clone());
+            }
+            chain.push(o.entry.clone());
+            chain.reverse();
+            return reject_vm(o, chain, true);
         }
         if cmd == "prepare" {
             return Err("Mixed roots currently require the CLI build, run or test host".into());
@@ -233,12 +288,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             } else {
                 program.script_chain.clone()
             };
-            let chain = path
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect::<Vec<_>>()
-                .join(" -> ");
-            return Err(format!("A Ruvis script requires quickjs or v8: {chain}").into());
+            return reject_vm(o, path, false);
         }
         if !eligible
             && !o.fast

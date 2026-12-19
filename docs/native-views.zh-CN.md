@@ -229,3 +229,7 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 将 text 作为 Rust 2024 模块提供给 rust-analyzer。内联模块需要编辑器在匹配的 Cargo 上下文中提供虚拟 .rs 文件。外部模块直接使用 file。将虚拟模块位置映射到原文时，行号加 range.start.line，只有模块第零行的列号需要加 range.start.character。列按 UTF-16 计数。若使用 UTF-8 字节，直接加 byte。写入前确认目标文件完整内容的 SHA-256 等于 sourceHash，再按倒序应用编辑。跨模块重命名仍需检查模板绑定和公开接口。
 
 `ruvue editor App.rv --format --json` 通过 rustfmt 生成 edit，包含原文范围和 newText，不直接写入文件。格式化保留 CRLF 或 LF。可用 `python tools/check-rust-editor.py <CLI>` 在安装了 rust-analyzer、rust-src、rustfmt 和 Clippy 的机器上测试。测试用独立 Cargo 包承载虚拟模块，验证字段补全、定义跳转、三处重命名、格式化幂等和完整检查。外部模块另跑 Clippy。实测 rust-analyzer 1.100.1，临时目录仍有文件监听警告。此接口未提供 IDE 插件或自动跨模板重命名。
+
+### 原生模式遇到脚本依赖
+
+指定 §--engine native§ 后，可达组件需要脚本引擎时，CLI 在构建前返回 §RV9003§。JSON 的 §diagnostics[0].chain§ 从入口列到需要引擎的组件，§file§ 和 §byte§ 指向脚本块正文起点，§range§ 为 UTF-16 零宽位置。将链中的脚本组件逐个迁至 Rust，或显式选择 §--engine quickjs§、§--engine v8§。修复第一条链后再次检查其余依赖。

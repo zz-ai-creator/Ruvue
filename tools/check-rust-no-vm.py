@@ -97,7 +97,12 @@ def main():
     shutil.copytree(ROOT / "apps/cli/tests/fixtures/rust/mixed/lazy", mixed)
     error = run("reject", cli, "context", "App.rv", "--engine", "native", "--json",
                 cwd=mixed, reject=True)
-    assert "Panel.rv requires quickjs or v8" in error
+    diagnostic = json.loads(error)["diagnostics"][0]
+    assert diagnostic["code"] == "RV9003"
+    assert "Panel.rv requires quickjs or v8" in diagnostic["message"]
+    assert [Path(p).name for p in diagnostic["chain"]] == ["App.rv", "Panel.rv"]
+    assert Path(diagnostic["file"]).name == "Panel.rv"
+    assert diagnostic["line"] > 1 and "Rust" in diagnostic["suggestion"]
     for vm in ("quickjs", "v8"):
         config = json.loads(run(vm, cli, "build", "App.rv", "--engine", vm, "--json", cwd=mixed))
         assert config["requiresVm"] and config["ok"]
