@@ -375,6 +375,28 @@ scenario="test.json"
                 result = run(app, "test", "--engine", engine)
                 assert result["requiresVm"] and len(result["steps"]) == 12
                 print("Script snapshot", lang, engine, len(result["steps"]), flush=True)
+        write(app / "src/Counter.rv", (fixtures / "refs/Counter.rv").read_text())
+        reference_steps = (mixed / "refs/test.json").read_text()
+        for lang in ("ts", "js"):
+            parent = (mixed / "refs/App.rv").read_text().replace('lang="ts"', f'lang="{lang}"')
+            if lang == "js":
+                parent = parent.replace("computed<string>", "computed")
+            for engine in ("quickjs", "v8"):
+                write(entry, parent)
+                write(app / "test.json", reference_steps)
+                result = run(app, "test", "--engine", engine)
+                assert result["requiresVm"] and len(result["steps"]) == 16
+                host = Path(result["executable"])
+                stable = trace["fingerprint"](host)
+                write(entry, parent.replace(' ref="counter"', ''))
+                write(app / "test.json", json.dumps([{"assertVisible":"Observed -1"},
+                    {"click":"Increase"}, {"click":"Inspect"}, {"assertVisible":"Read -1"}]))
+                log.write_bytes(b"")
+                detached = run(app, "test", "--engine", engine)
+                assert detached["cached"] and Path(detached["executable"]) == host
+                assert len(detached["steps"]) == 4 and stable == trace["fingerprint"](host)
+                assert not [s for s in log.read_text().splitlines() if s.endswith(" false")]
+                print("Native snapshot", lang, engine, len(result["steps"]), flush=True)
         bridge = mixed / "bridge"
         for file in ("App.rv", "adapter.rs"):
             write(app / "src" / file, (bridge / file).read_text())

@@ -147,6 +147,13 @@ pub trait Component {
     fn expose(&self) -> Result<Vec<Scalar>> {
         Err(Error::Closed)
     }
+    fn set_reference_from(
+        &mut self,
+        name: &str,
+        snapshot: Option<(usize, &[Scalar])>,
+    ) -> Result<()> {
+        self.set_reference(name, snapshot.map(|(_, values)| values))
+    }
     fn set_reference(&mut self, _name: &str, _values: Option<&[Scalar]>) -> Result<()> {
         Err(Error::Closed)
     }
@@ -329,7 +336,7 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
     affected
 }
 type ReferenceKey = (Key, u64, String);
-type Snapshots = BTreeMap<ReferenceKey, Vec<Scalar>>;
+type Snapshots = BTreeMap<ReferenceKey, (usize, Vec<Scalar>)>;
 pub struct NativeView {
     cancellation: Option<crate::ScriptCancellation>,
     scripts: Option<Rc<ScriptSession>>,
@@ -1087,9 +1094,11 @@ impl Behavior for NativeView {
                 let Some(parent) = self.instances.get_mut(owner).filter(|i| i.born == *born) else {
                     continue;
                 };
-                parent
-                    .component
-                    .set_reference(name, next.get(rk).map(Vec::as_slice))?;
+                parent.component.set_reference_from(
+                    name,
+                    next.get(rk)
+                        .map(|(module, values)| (*module, values.as_slice())),
+                )?;
                 parent.cache.clear();
                 let site = self
                     .plan
@@ -1346,7 +1355,10 @@ impl NativeView {
                 if !values.iter().all(Scalar::finite) {
                     return Err(error("Non-finite exposed value"));
                 }
-                if next.insert((owner, born, name.clone()), values).is_some() {
+                if next
+                    .insert((owner, born, name.clone()), (site.module, values))
+                    .is_some()
+                {
                     return Err(error("Duplicate component ref"));
                 }
             }

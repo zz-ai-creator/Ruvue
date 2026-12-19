@@ -1,5 +1,28 @@
 // One registry for the lifetime of the worker, keyed by non-reused native serials.
 (() => {
+    // Publish immutable scalar snapshots only after the native view commits.
+    const __rvExposed = /* @exposed */;
+    function __rvReferences() {
+        const refs = new Map();
+        return {
+            get(key) {
+                if (!refs.has(key)) refs.set(key, { current: null });
+                const ref = refs.get(key);
+                return ref.cell ??= Object.freeze({
+                    get value() { return __track(ref.cell, ref.current); }
+                });
+            },
+            update(key, module, values) {
+                const ref = refs.get(key);
+                const fields = module === null ? [] : __rvExposed[module];
+                if (!ref || !fields || values.length !== fields.length)
+                    throw TypeError("Invalid component reference snapshot");
+                ref.current = module !== null
+                    ? Object.freeze(Object.fromEntries(fields.map((name, i) => [name, values[i]])))
+                    : null;
+            }
+        };
+    }
     // Dependencies are between script instances, never JS references in Rust.
     const readers = new WeakMap(), links = new Map(), dirty = new Set();
     const owners = new WeakMap(), dependencies = new WeakMap();

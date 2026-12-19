@@ -355,6 +355,21 @@ impl ScriptRoot {
     }
 }
 impl Component for ScriptRoot {
+    fn set_reference_from(
+        &mut self,
+        name: &str,
+        snapshot: Option<(usize, &[Scalar])>,
+    ) -> Result<()> {
+        let mut args = vec![
+            Value::Bool(true),
+            Value::String(name.to_owned()),
+            snapshot.map_or(Value::Null, |(module, _)| Value::Number(module as f64)),
+        ];
+        for value in snapshot.map_or(&[][..], |(_, values)| values) {
+            args.push(prop(value.clone())?);
+        }
+        self.dispatch(&args)
+    }
     fn take_events(&mut self) -> Emissions {
         std::mem::take(&mut self.pending)
     }

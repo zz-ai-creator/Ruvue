@@ -83,6 +83,7 @@ pub struct Module {
     pub script_providers: BTreeMap<String, Option<String>>,
     pub script_ports: BTreeMap<String, String>,
     pub script_exposed: BTreeMap<String, String>,
+    pub script_refs: BTreeSet<String>,
     pub script_timers: BTreeSet<String>,
     pub script_untyped_events: BTreeSet<String>,
     pub script_args: BTreeMap<String, Vec<String>>,

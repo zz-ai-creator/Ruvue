@@ -13,7 +13,13 @@ pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String>
         .map(|d| script_factory(d).unwrap_or_else(|| "null".into()))
         .collect::<Vec<_>>()
         .join(",\n");
-    let registry = include_str!("script_instances.js").replace("/* @factories */", &factories);
+    let exposed = m
+        .declarations()
+        .map(|module| module.exposed.keys().collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    let registry = include_str!("script_instances.js")
+        .replace("/* @exposed */", &json!(exposed).to_string())
+        .replace("/* @factories */", &factories);
     Some(format!("{}\n{registry}", ruvue_compiler::SETUP_RUNTIME))
 }
 
@@ -116,7 +122,13 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
             include_str!("timers.js")
         )
     };
+    let references = if m.script_refs.is_empty() {
+        "null"
+    } else {
+        "__rvReferences()"
+    };
     let adapter = include_str!("script_root.js")
+        .replace("/* @references */", references)
         .replace("/* @timers */", &timers)
         .replace(
             "/* @events */",

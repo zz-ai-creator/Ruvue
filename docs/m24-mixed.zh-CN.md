@@ -133,6 +133,14 @@ Windows 上运行 `tools/check-rust-watch.ps1 -Binary <CLI> -Mixed quickjs`，�
 
 在 21 步 bridge 场景之外另起进程执行 Show、Inspect、检查 Drops 0。TS/JS × QuickJS/V8 四组均分别记录 1、1、0 次宿主回调，对应创建计数器、读取析构次数、只读断言。此处验证计量方向和批次隔离，单次计时不作为性能基线。
 
+## 跨语言组件引用
+
+Rust 父组件的 `Refs` 可以声明 `counter: Option<Snapshot>`，其中 `Snapshot` 含 `total: i32`。TS 或 JS 子组件使用 `defineExpose({ total: privateCount })` 对外提供该字段。匹配使用公开名，内部名和模板未公开的字段不进入快照。字段名或类型不一致时编译失败。
+
+反向由脚本父组件声明 `const child = useTemplateRef("counter")` 并在模板使用 `<Counter ref="counter"/>`。子组件的 Rust `Exposed` 或脚本 `defineExpose` 提供字段，父组件读取 `child.value?.total`。同步视图后，核心向引用持有者交付只读标量快照。没有目标时值为 `null`。隐藏保留引用，卸载清除，再挂载读取新实例。单次动作中尚未完成视图同步的变更不会提前发布。该接口不传递 JS 对象、方法或场景句柄，跨行引用集合仍未开放。
+
+`tools/check-rust-library.py --mixed` 复用纯 Rust 引用夹具，分别替换子组件和父组件。每种语言和引擎组合执行 12 步及 16 步。再删除父模板上的引用并复跑 4 步，对比宿主路径、指纹和编译器跟踪。公开字段表按组件声明生成，挂载位置从模板读取。
+
 ## 尚待验证
 
 嵌套回调、动态别名调用、通过别名或动态属性写模型及异步动作仍按批次交付，未证明这些场景的同步语义。非标量上下文、原生表面资源、跨页依赖和混合根 prepare 仍需验证。定时器元数据仍随状态包传递。超时后的恢复与旧应用完整回归仍需独立证据。

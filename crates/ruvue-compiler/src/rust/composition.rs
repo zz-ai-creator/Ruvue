@@ -567,10 +567,22 @@ impl Module {
                 continue;
             }
             if a.role == Role::Reference {
-                let Some((_, fields)) = self.current().refs.get(&a.value) else {
+                let owner = self.current();
+                if owner.adapter.is_some() {
+                    if !owner.script_refs.contains(&a.value) {
+                        return Err(Error::new(
+                            a.byte,
+                            "Declare the component ref with useTemplateRef",
+                        ));
+                    }
+                } else if !owner.refs.contains_key(&a.value) {
                     return Err(Error::new(a.byte, "Declare component refs in struct Refs"));
-                };
-                if fields != &child.exposed {
+                }
+                if owner
+                    .refs
+                    .get(&a.value)
+                    .is_some_and(|(_, fields)| fields != &child.exposed)
+                {
                     return Err(Error::new(
                         a.byte,
                         "Reference snapshot must match child Exposed fields",

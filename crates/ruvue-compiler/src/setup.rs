@@ -135,6 +135,12 @@ fn scalar_output(arg: &Argument<'_>) -> Option<ValueType> {
     match f.body.as_expression()? {
         Expression::CallExpression(call)
             if !call.optional
+                && matches!(&call.callee, Expression::Identifier(id) if id.name == "String") =>
+        {
+            Some(ValueType::String)
+        }
+        Expression::CallExpression(call)
+            if !call.optional
                 && matches!(&call.callee, Expression::StaticMemberExpression(member)
                 if !member.optional && member.property.name=="join" && matches!(member.object,Expression::ArrayExpression(_))) =>
         {

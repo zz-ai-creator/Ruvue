@@ -1,0 +1,10 @@
+[
+ {"assertVisible":"Observed 0"},
+ {"click":"Increase"}, {"assertVisible":"Observed 1"},
+ {"click":"Hide"}, {"assertHidden":"Increase"},
+ {"click":"Inspect"}, {"assertVisible":"Read 1"},
+ {"click":"Toggle"}, {"assertVisible":"Observed -1"},
+ {"click":"Inspect"}, {"assertVisible":"Read -1"},
+ {"click":"Hide"}, {"click":"Toggle"},
+ {"assertVisible":"Observed 0"}, {"click":"Inspect"}, {"assertVisible":"Read 0"}
+]

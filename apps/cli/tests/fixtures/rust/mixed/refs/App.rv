@@ -1,0 +1,24 @@
+<template>
+  <window width="360px" height="320px">
+    <div>
+      <text>Observed {{ observed }}</text>
+      <text>Read {{ last }}</text>
+      <button @click="inspect">Inspect</button>
+      <button @click="toggle">Toggle</button>
+      <button @click="hide">Hide</button>
+      <Counter v-if="live" v-show="shown" ref="counter"/>
+    </div>
+  </window>
+</template>
+<script setup lang="ts">
+import Counter from "./Counter.rv"
+const live = ref(true)
+const shown = ref(true)
+const child = useTemplateRef("counter")
+const observed = computed<string>(() => String(child.value?.total ?? -1))
+const last = ref("unset")
+function inspect() { last.value = String(child.value?.total ?? -1) }
+function toggle() { live.value = !live.value }
+function hide() { shown.value = !shown.value }
+</script>
+<style scoped>button { height:32px; }</style>

@@ -70,6 +70,7 @@
     function __rvresolve(fn) {
         return __rvtargets.get(fn) ?? function* (...args) { return fn(...args); };
     }
+    const __refs = /* @references */;
     /* @setup */
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});
@@ -116,7 +117,10 @@
         return __rvsnapshot();
     }
     const __rvdispatch = (target, ...args) => {
-        if (target === null) {
+        if (target === true) {
+            const [name, module, ...values] = args;
+            __refs.update(name, module, values);
+        } else if (target === null) {
             __rvclock.tick(args[0]);
         } else if (target === false) {
             __rvcontextUpdate?.(args);
