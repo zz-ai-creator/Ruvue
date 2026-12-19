@@ -41,6 +41,13 @@
         __rvqueue.push([index, args]);
     }
     const __rvsync = new Map();
+    const __rvtargets = new Map();
+    __rvtargets.set(__rvemit, function* (...args) { yield __rvemit(...args); });
+    // A parameter or block binding can shadow a top-level helper. Resolve by
+    // function identity before delegating, and evaluate arguments only once.
+    function __rvresolve(fn) {
+        return __rvtargets.get(fn) ?? function* (...args) { return fn(...args); };
+    }
     /* @setup */
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});

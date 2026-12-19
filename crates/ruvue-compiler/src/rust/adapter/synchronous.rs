@@ -1,87 +1,231 @@
-//! Compile direct setup action emits as resumable checkpoints. The original
-//! function stays callable as ordinary JS outside the native action dispatcher.
+//! Compile synchronous setup actions and their emitting helpers as resumable
+//! checkpoints. Keep the originals for ordinary calls outside the dispatcher.
 use oxc_ast::ast::{
-    ArrowFunctionExpression, CallExpression, Class, Expression, ExpressionStatement,
-    FormalParameters, FunctionBody, Statement,
+    ArrowFunctionBody, ArrowFunctionExpression, BindingPattern, CallExpression, Class, Expression,
+    ExpressionStatement, FormalParameters, FunctionBody, Statement,
 };
 use oxc_ast_visit::{Visit, walk};
-use oxc_span::SourceType;
+use oxc_span::{GetSpan, SourceType, Span};
+use std::collections::{BTreeMap, BTreeSet};
 
-struct Checkpoints<'a> {
-    emitter: &'a str,
-    insertions: Vec<(usize, &'static str)>,
+struct Call<'a> {
+    name: &'a str,
+    span: Span,
+    callee: Span,
 }
-impl<'a> Visit<'a> for Checkpoints<'_> {
-    // Inner callbacks have their own call frame and must never inherit yield.
+#[derive(Default)]
+struct Frame<'a> {
+    calls: Vec<Call<'a>>,
+    statements: BTreeMap<u32, u32>,
+}
+impl<'a> Visit<'a> for Frame<'a> {
+    // Nested callbacks have their own frame. Yield is also illegal in defaults.
     fn visit_formal_parameters(&mut self, _: &FormalParameters<'a>) {}
     fn visit_function_body(&mut self, _: &FunctionBody<'a>) {}
     fn visit_arrow_function_expression(&mut self, _: &ArrowFunctionExpression<'a>) {}
     fn visit_class(&mut self, _: &Class<'a>) {}
     fn visit_expression_statement(&mut self, stmt: &ExpressionStatement<'a>) {
-        if let Expression::CallExpression(call) = &stmt.expression
-            && matches!(&call.callee, Expression::Identifier(id) if id.name == self.emitter)
+        let span = stmt.expression.span();
+        self.statements.insert(span.start, span.end);
+        walk::walk_expression_statement(self, stmt);
+    }
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        if let Expression::Identifier(id) = &call.callee
+            && !call.optional
         {
-            self.insertions.push((stmt.span.start as usize, "yield "));
-            walk::walk_call_expression(self, call);
-        } else {
-            let first = self.insertions.len();
-            walk::walk_expression_statement(self, stmt);
-            // A leading '(' could turn an ASI-separated emit into a call on
-            // the preceding line. emit always returns undefined.
-            if let Some((pos, prefix)) = self.insertions.get_mut(first)
-                && *pos == stmt.span.start as usize
-            {
-                *prefix = "void (yield ";
+            self.calls.push(Call {
+                name: id.name.as_str(),
+                span: call.span,
+                callee: id.span,
+            });
+        }
+        walk::walk_call_expression(self, call);
+    }
+}
+
+impl Frame<'_> {
+    fn rewrite(
+        &self,
+        source: &str,
+        body: Span,
+        emitter: &str,
+        resumable: &BTreeSet<&str>,
+    ) -> String {
+        let mut insertions = Vec::new();
+        for call in &self.calls {
+            let direct = call.name == emitter;
+            if !direct && !resumable.contains(call.name) {
+                continue;
             }
+            let Span { start, end, .. } = call.span;
+            let statement = self.statements.get(&start).copied();
+            let standalone = statement == Some(end);
+            // Do not join a previous line to a new leading parenthesis under
+            // automatic semicolon insertion. Discard only the whole statement,
+            // so a helper's return value still drives &&, || and other operators.
+            if let Some(stop) = statement
+                && !standalone
+            {
+                insertions.push((start, "void ("));
+                insertions.push((stop, ")"));
+            }
+            if !standalone {
+                insertions.push((start, "("));
+                insertions.push((end, ")"));
+            }
+            insertions.push((start, "yield* __rvresolve("));
+            insertions.push((call.callee.end, ")"));
+        }
+        insertions.sort_by_key(|(pos, _)| *pos);
+        let mut out = String::new();
+        let mut cursor = body.start as usize;
+        for (pos, text) in insertions {
+            out.push_str(&source[cursor..pos as usize]);
+            out.push_str(text);
+            cursor = pos as usize;
+        }
+        out.push_str(&source[cursor..body.end as usize]);
+        out
+    }
+}
+
+struct Action<'a> {
+    params: Span,
+    body: Span,
+    expression: bool,
+    frame: Frame<'a>,
+}
+
+impl<'a> Action<'a> {
+    fn block(params: Span, body: &FunctionBody<'a>) -> Self {
+        let mut frame = Frame::default();
+        walk::walk_function_body(&mut frame, body);
+        Self {
+            params,
+            body: body.span,
+            expression: false,
+            frame,
+        }
+    }
+    fn arrow(f: &ArrowFunctionExpression<'a>) -> Self {
+        if let ArrowFunctionBody::FunctionBody(body) = &f.body {
+            return Self::block(f.params.span, body);
+        }
+        let expr = f.body.as_expression().expect("concise arrow expression");
+        let mut frame = Frame::default();
+        frame.visit_expression(expr);
+        Self {
+            params: f.params.span,
+            body: expr.span(),
+            expression: true,
+            frame,
         }
     }
 
-    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
-        if matches!(&call.callee, Expression::Identifier(id) if id.name == self.emitter) {
-            // A listener runs before evaluation of the surrounding expression resumes.
-            // next() supplies undefined, the normal return value of emit().
-            self.insertions.push((call.span.start as usize, "(yield "));
-            self.insertions.push((call.span.end as usize, ")"));
+    fn generate(&self, source: &str, emitter: &str, resumable: &BTreeSet<&str>) -> String {
+        let mut code = String::from("function*");
+        let params = self.params.source_text(source);
+        if params.starts_with('(') {
+            code.push_str(params);
+        } else {
+            code.push('(');
+            code.push_str(params);
+            code.push(')');
         }
-        walk::walk_call_expression(self, call);
+        let body = self.frame.rewrite(source, self.body, emitter, resumable);
+        if self.expression {
+            code.push_str("{return (");
+            code.push_str(&body);
+            code.push_str(");}");
+        } else {
+            code.push_str(&body);
+        }
+        code
     }
 }
 
 pub(super) fn actions(source: &str, emitter: &str) -> String {
     let arena = oxc_allocator::Allocator::default();
     let parsed = oxc_parser::Parser::new(&arena, source, SourceType::mjs()).parse();
-    let mut out = String::new();
+    let mut frames = BTreeMap::new();
+    let mut callers = BTreeMap::<_, Vec<_>>::new();
     for stmt in &parsed.program.body {
-        let Statement::FunctionDeclaration(f) = stmt else {
-            continue;
-        };
-        let (Some(name), Some(body)) = (&f.id, &f.body) else {
-            continue;
-        };
-        if f.r#async || f.generator {
-            continue;
+        match stmt {
+            Statement::FunctionDeclaration(f) if !f.r#async && !f.generator => {
+                if let (Some(name), Some(body)) = (&f.id, &f.body) {
+                    frames.insert(name.name.as_str(), Action::block(f.params.span, body));
+                }
+            }
+            Statement::VariableDeclaration(decl) => {
+                for d in &decl.declarations {
+                    let BindingPattern::BindingIdentifier(id) = &d.id else {
+                        continue;
+                    };
+                    let action = match &d.init {
+                        Some(Expression::ArrowFunctionExpression(f)) if !f.r#async => {
+                            Action::arrow(f)
+                        }
+                        Some(Expression::FunctionExpression(f))
+                            if f.id.is_none() && !f.r#async && !f.generator =>
+                        {
+                            let Some(body) = &f.body else { continue };
+                            Action::block(f.params.span, body)
+                        }
+                        _ => continue,
+                    };
+                    frames.insert(id.name.as_str(), action);
+                }
+            }
+            _ => {}
         }
-        let mut points = Checkpoints {
-            emitter,
-            insertions: Vec::new(),
-        };
-        walk::walk_function_body(&mut points, body);
-        if points.insertions.is_empty() {
-            continue;
+    }
+    for (&key, action) in &frames {
+        for call in &action.frame.calls {
+            callers.entry(call.name).or_default().push(key);
         }
-        let start = f.span.start as usize;
-        let mut code = source[start..f.span.end as usize].to_owned();
-        points.insertions.sort_by_key(|(pos, _)| *pos);
-        for (pos, text) in points.insertions.into_iter().rev() {
-            code.insert_str(pos - start, text);
+    }
+    let mut pending = vec![emitter];
+    let mut resumable = BTreeSet::new();
+    while let Some(target) = pending.pop() {
+        for &caller in callers.get(target).into_iter().flatten() {
+            if resumable.insert(caller) {
+                pending.push(caller);
+            }
         }
-        code.insert("function".len(), '*');
+    }
+    let mut out = String::new();
+    for name in &resumable {
+        let code = frames[name].generate(source, emitter, &resumable);
         out.push_str(&format!(
-            "\n;__rvsync.set({:?},{code});",
-            name.name.as_str()
+            "\n;__rvsync.set({name:?},{code});__rvtargets.set({name},__rvsync.get({name:?}));"
         ));
     }
     out
+}
+
+#[test]
+fn delegates_only_reachable_synchronous_helpers() {
+    let js = actions(
+        r#"
+        const send = () => via(3);
+        function via(n) { return n ? via(n - 1) : helper("one") }
+        const helper = function(value) { notify(value); return 7 }
+        const unrelated = v => v + 1;
+        async function deferred() { via(1) }
+    "#,
+        "notify",
+    );
+    assert_eq!(js.matches("__rvsync.set(").count(), 3);
+    assert_eq!(js.matches("yield* __rvresolve(via)").count(), 2);
+    assert!(!js.contains("unrelated"));
+    assert!(!js.contains("deferred"));
+    let arena = oxc_allocator::Allocator::default();
+    let generated = oxc_parser::Parser::new(&arena, &js, SourceType::mjs()).parse();
+    assert!(
+        generated.diagnostics.is_empty(),
+        "{:?}",
+        generated.diagnostics
+    );
 }
 
 #[test]
@@ -101,8 +245,8 @@ fn checkpoints_belong_to_the_dispatch_frame() {
     "#,
         "notify",
     );
-    assert_eq!(js.matches("yield notify").count(), 5);
-    assert!(js.contains(r#"void (yield notify("start")) || observe(previous)"#));
+    assert_eq!(js.matches("yield* __rvresolve(notify)").count(), 5);
+    assert!(js.contains(r#"void ((yield* __rvresolve(notify)("start")) || observe(previous))"#));
     assert!(!js.contains("async"));
     let arena = oxc_allocator::Allocator::default();
     let generated = oxc_parser::Parser::new(&arena, &js, SourceType::mjs()).parse();

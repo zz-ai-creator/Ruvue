@@ -274,6 +274,12 @@ scenario="test.json"
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)
             assert "Script scalar type mismatch" in str(failure["diagnostics"]), failure["diagnostics"]
+        helpers = (mixed / "helpers/Sender.rv").read_text()
+        write(sender, helpers)
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert result["requiresVm"] and len(result["steps"]) == 9
+            print("Synchronous helper chain", engine, len(result["steps"]), flush=True)
         raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>

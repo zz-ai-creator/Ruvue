@@ -1,0 +1,31 @@
+<template><button @click="send">{{ label }}</button></template>
+<script setup lang="ts">
+import { setTimeout } from "ruvue/timers"
+const props = defineProps<{label:string}>()
+const emit = defineEmits<{sent:[value:string]}>()
+const history = inject("history")
+const forward = (value: string) => {
+  const before = history.value
+  const result = emit("sent", value)
+  if (result !== undefined) throw Error("unexpected emit return")
+  if (history.value === before) throw Error("parent has not run yet")
+  return history.value
+}
+const relay = value => forward(value) || "missing"
+function recurse(value: string, left: number) {
+  if (left > 0) return recurse(value, left - 1)
+  return relay(value)
+}
+const send = () => {
+  const saved = recurse(props.label, 2)
+  if (saved !== history.value) throw Error("stale helper return")
+  {
+    const emit = () => 23
+    if (emit() !== 23) throw Error("shadowed emit")
+    const relay = () => 42
+    if (relay() !== 42) throw Error("shadowed helper")
+  }
+  emit("sent", "B")
+  setTimeout(() => emit("sent", props.label), 20)
+}
+</script>
