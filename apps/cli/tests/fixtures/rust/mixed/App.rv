@@ -1,0 +1,13 @@
+<template>
+  <window width="340px" height="260px">
+    <div>
+      <ClearField label="Name" @cleared="remember"/>
+      <text>Previous {{ previous }}</text>
+    </div>
+  </window>
+</template>
+<script setup lang="ts">
+import ClearField from "./ClearField.rv"
+const previous = ref("")
+function remember(value: string) { previous.value = value }
+</script>

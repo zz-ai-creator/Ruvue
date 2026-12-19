@@ -3,6 +3,31 @@ use super::*;
 use serde_json::{Value as Json, json};
 
 const VERSION: u32 = 22;
+pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
+    let setup = m.adapter.as_ref()?;
+    let fields = m.reads.keys().cloned().collect::<Vec<_>>().join(",");
+    let actions = m.script_args.keys().cloned().collect::<Vec<_>>().join(",");
+    let types = m
+        .reads
+        .iter()
+        .map(|(name, (ty, _))| {
+            use ruvue_compiler::rust::Type;
+            let kind = match ty {
+                Type::Bool => "bool",
+                Type::Int => "int",
+                Type::F64 => "float",
+                _ => "string",
+            };
+            (name, kind)
+        })
+        .collect::<BTreeMap<_, _>>();
+    let adapter = include_str!("script_root.js")
+        .replace("/* @fields */", &fields)
+        .replace("/* @actions */", &actions)
+        .replace("/* @types */", &json!(types).to_string())
+        .replace("/* @setup */", setup);
+    Some(format!("{}\n{adapter}", ruvue_compiler::SETUP_RUNTIME))
+}
 impl Program {
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
 
@@ -260,6 +285,11 @@ impl Program {
                 host.push_str(include_str!("watch.inc"));
             }
             host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
+            if module.adapter.is_some() {
+                host.push_str("use ruvue_runtime::ScriptEngine;\n");
+                host.push_str(include_str!("engine.inc"));
+                host.push_str("fn script_root(_: &[ruvue_runtime::view::Scalar])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::mount(engine()?,document().adapter.ok_or(ScriptError::Closed)?,FIELDS[0])}");
+            }
             host.push_str(&rust_module(module));
         }
         host
@@ -338,8 +368,8 @@ impl Bridge {
 fn loader(rust: bool, prepared: bool, can_watch: bool) -> String {
     let loader = include_str!("development.inc").replace("\r\n", "\n");
     let loader = if rust {
-        loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan,")
-        .replace("// @behavior_init","plan: serde_json::from_value(bridge[\"plan\"].clone()).map_err(|e|e.to_string())?,")
+        loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan, adapter: Option<&\x27static str>,")
+        .replace("// @behavior_init","adapter:bridge[\"adapter\"].as_str(),plan: serde_json::from_value(bridge[\"plan\"].clone()).map_err(|e|e.to_string())?,")
         .replace("/* @behavior_check */","!data[\"script\"].is_null() || data[\"bridge\"][\"catalog\"]!=CATALOG")
         .replace("/* @event_name */",r#"{if bridge["plan"]["events"].get(s).is_none(){return Err(format!("Unknown Rust action {s}"))} s.to_string()}"#)
         .replace("// @check_engine\n","")
@@ -409,6 +439,10 @@ fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
             .collect::<Vec<_>>()
             .join(",");
         fields.push(format!("&[{types}]"));
+        if m.adapter.is_some() {
+            factories.push("script_root".to_string());
+            continue;
+        }
         if !m.library.is_empty() {
             factories.push(format!("{}::views::{}", m.library, m.factory));
             continue;

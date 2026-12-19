@@ -1,0 +1,20 @@
+<template>
+  <div>
+    <input :aria-label="label" v-model="name"/>
+    <text>Hello {{ name }}</text>
+    <button @click="clear">Clear</button>
+  </div>
+</template>
+<script lang="rust">
+struct Props { label: String }
+#[derive(Default)]
+struct State { name: String }
+enum Emit { Cleared(String) }
+impl State {
+    fn clear(&mut self) -> Emit { Emit::Cleared(std::mem::take(&mut self.name)) }
+}
+</script>
+<style scoped>
+input { height: 32px; width: 180px; }
+button { height: 32px; }
+</style>

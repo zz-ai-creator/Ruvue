@@ -1,0 +1,14 @@
+<template>
+  <window width="340px" height="260px">
+    <div>
+      <ClearField label="Name" @cleared="remember"/>
+      <text>Previous {{ previous }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::ClearField;
+#[derive(Default)]
+struct State { previous: String }
+fn remember(s: &mut State, value: String) { s.previous = value; }
+</script>

@@ -22,6 +22,8 @@ pub struct NativeProfile {
     pub list_snapshots: usize,
     pub encoded_bytes: usize,
     pub settlements: usize,
+    pub vm_calls: usize,
+    pub vm_response_bytes: usize,
 }
 impl std::ops::AddAssign for NativeProfile {
     fn add_assign(&mut self, rhs: Self) {
@@ -37,6 +39,8 @@ impl std::ops::AddAssign for NativeProfile {
         self.list_snapshots += rhs.list_snapshots;
         self.encoded_bytes += rhs.encoded_bytes;
         self.settlements += rhs.settlements;
+        self.vm_calls += rhs.vm_calls;
+        self.vm_response_bytes += rhs.vm_response_bytes;
     }
 }
 #[derive(Default, Clone)]
@@ -51,10 +55,15 @@ impl Profiler {
 }
 
 mod dependencies;
+mod script;
+pub use script::ScriptRoot;
 pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
 pub trait Component {
+    fn take_script_stats(&mut self) -> (usize, usize) {
+        (0, 0)
+    }
     fn expose(&self) -> Result<Vec<Scalar>> {
         Err(Error::Closed)
     }
@@ -865,6 +874,9 @@ impl Behavior for NativeView {
         self.origin = origin;
     }
     fn begin_profile(&mut self) -> Result<()> {
+        self.instance(0, &Row::default())?
+            .component
+            .take_script_stats();
         self.profile.0.set(Some(NativeProfile::default()));
         Ok(())
     }
@@ -873,7 +885,11 @@ impl Behavior for NativeView {
         Ok((p.reads, p.cached_reads))
     }
     fn native_profile(&mut self) -> NativeProfile {
-        self.profile.0.take().unwrap_or_default()
+        let mut stats = self.profile.0.take().unwrap_or_default();
+        if let Ok(root) = self.instance(0, &Row::default()) {
+            (stats.vm_calls, stats.vm_response_bytes) = root.component.take_script_stats();
+        }
+        stats
     }
     fn reproject(&mut self, plan: &'static Plan) -> Result<Patch> {
         if self.previous.is_some() {

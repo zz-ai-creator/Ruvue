@@ -1,0 +1,8 @@
+[
+ {"key":"Tab"},{"assertFocused":"Name"},{"type":"Ada"},
+ {"assertVisible":"Hello Ada"},{"assertSelection":{"label":"Name","display":"Ada","caret":3}},
+ {"key":"Tab"},{"assertFocused":"Clear"},{"key":"Enter"},
+ {"assertVisible":"Previous Ada"},{"assertSelection":{"label":"Name","display":"","caret":0}},
+ {"key":"Shift+Tab"},{"assertFocused":"Name"},{"type":"Ben"},{"click":"Clear"},
+ {"assertVisible":"Previous Ben"}
+]

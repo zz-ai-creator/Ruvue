@@ -10,6 +10,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
+parser.add_argument("--mixed", action="store_true")
 args = parser.parse_args()
 cli = args.cli.resolve()
 
@@ -81,6 +82,35 @@ scenario="test.json"
 ''')
     write(app / "src/main.rs", 'fn main() {}')
     entry = app / "src/App.rv"
+    if args.mixed:
+        mixed = fixtures / "mixed"
+        with (kit / "Cargo.toml").open("a", encoding="utf-8") as out:
+            out.write('ClearField="src/ClearField.rv"\n')
+        write(kit / "src/ClearField.rv", (mixed / "ClearField.rv").read_text())
+        run(kit, "prepare")
+        scenario = (mixed / "test.json").read_text()
+        write(app / "test.json", scenario)
+        for parent, engines in [("Native", ["native"]), ("App", ["quickjs", "v8"]),
+                                ("Plain", ["quickjs", "v8"])]:
+            write(entry, (mixed / f"{parent}.rv").read_text()
+                  .replace("crate::views", "kit::views")
+                  .replace('ClearField from "./ClearField.rv"', '{ ClearField } from "kit"'))
+            for engine in engines:
+                test = run(app, "test", "--engine", engine)
+                assert len(test["steps"]) == 15
+                wire = run(app, "emit", "--engine", engine)["view"]
+                wire["mode"] = "inspect"
+                result = subprocess.run([test["executable"], '{"command":"measure","theme":"light","scale":1}'],
+                                        env=dict(os.environ, RUVUE_VIEW_WATCH="1", RUVUE_TRACE="1"),
+                                        input=json.dumps(wire) + "\n" + json.dumps(json.loads(scenario)) + "\n",
+                                        capture_output=True, text=True, timeout=90)
+                assert not result.returncode, result.stderr[-900:]
+                _, rows, done = map(json.loads, result.stdout.splitlines())
+                calls = [row["trace"]["worker"]["native"]["vmCalls"] for row in rows]
+                print(parent, engine, calls, flush=True)
+                assert done["done"] and calls == [int(engine != "native" and i in (7, 13))
+                                                  for i in range(15)]
+        raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>
       <EditorField name="Locked" :model-value="text" @update:modelValue="reject"/>

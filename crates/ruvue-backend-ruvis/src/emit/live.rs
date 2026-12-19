@@ -192,6 +192,7 @@ fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Di
         }
     }
     mark(&mut c.root, path);
+    ruvue_compiler::rust::adapt_parent(&mut c, dir, resolver).map_err(diagnostic)?;
     for node in c.root.descendants() {
         if matches!(node.tag.as_str(), "Window" | "Text")
             && !c
@@ -2098,7 +2099,7 @@ fn compile_module(
             .zip(&slots)
             .filter_map(|(s, n)| s.each.as_ref().map(|_| n))
             .collect();
-        script_data = serde_json::json!({"slots":slots,"arrays":arrays,"flags":[],"kinds":kinds,"plan":plan,"catalog":module.catalog()});
+        script_data = serde_json::json!({"slots":slots,"arrays":arrays,"flags":[],"kinds":kinds,"plan":plan,"catalog":module.catalog(),"adapter":development::script_adapter(module)});
     } else if !c.setup.code.trim().is_empty() {
         let (script, js, metadata) = script_module(&c, &pass.links, switches, &graph, trace)
             .map_err(|message| Diagnostic::new(path, &src, c.setup_byte, message))?;

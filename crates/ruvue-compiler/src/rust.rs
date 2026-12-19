@@ -1,7 +1,10 @@
 //! Rust scripts are ordinary modules. The catalog depends only on declarations.
 use super::*;
-use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot, Type};
+pub use ruvue_view::Type;
+use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot};
+mod adapter;
 mod composition;
+pub use adapter::adapt_parent;
 pub use composition::{load_children, load_library};
 pub fn has_views_module(source: &str) -> bool {
     syn::parse_file(source).is_ok_and(|file| {
@@ -72,6 +75,8 @@ use syn::{FnArg, Item, ReturnType, Signature};
 
 #[derive(Clone, Debug, Default)]
 pub struct Module {
+    pub adapter: Option<String>,
+    pub script_args: BTreeMap<String, Vec<String>>,
     pub exposed: BTreeMap<String, Type>,
     pub expose: Option<String>,
     pub refs: BTreeMap<String, (String, BTreeMap<String, Type>)>,
@@ -127,6 +132,22 @@ fn conditional(attrs: &[syn::Attribute]) -> bool {
         .any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr"))
 }
 impl Module {
+    fn root_site(&mut self) {
+        self.plan.sites.push(Site {
+            module: 0,
+            parent: 0,
+            identity: "root".into(),
+            keyed: true,
+            props: vec![],
+            context: vec![],
+            reference: None,
+            listeners: Default::default(),
+            models: Default::default(),
+            model_events: Default::default(),
+            local_models: Default::default(),
+            depth: 0,
+        });
+    }
     pub fn parse(
         attributes: &str,
         body: &str,
@@ -191,20 +212,7 @@ impl Module {
             actions: BTreeMap::new(),
             ..Self::default()
         };
-        m.plan.sites.push(Site {
-            module: 0,
-            parent: 0,
-            identity: "root".into(),
-            keyed: true,
-            props: vec![],
-            context: vec![],
-            reference: None,
-            listeners: Default::default(),
-            models: Default::default(),
-            model_events: Default::default(),
-            local_models: Default::default(),
-            depth: 0,
-        });
+        m.root_site();
         let records: BTreeMap<_, _> = file
             .items
             .iter()
@@ -1124,7 +1132,7 @@ impl Module {
             .unwrap_or("Root");
         let mut names = self
             .declarations()
-            .filter(|m| m.library.is_empty())
+            .filter(|m| m.library.is_empty() && m.adapter.is_none())
             .flat_map(|m| m.imports.values())
             .filter(|n| !n.contains("::"))
             .cloned()
@@ -1151,8 +1159,13 @@ impl Module {
                     .iter()
                     .map(|(k, a)| (k, &a.args))
                     .collect::<Vec<_>>();
+                let adapter = m
+                    .adapter
+                    .as_ref()
+                    .map(|_| format!("/script:{:?}", m.script_args))
+                    .unwrap_or_default();
                 format!(
-                    "{fields:?}/{actions:?}/{:?}/{:?}/{:?}/{:?}/{:?}",
+                    "{fields:?}/{actions:?}{adapter}/{:?}/{:?}/{:?}/{:?}/{:?}",
                     m.lists,
                     m.writes,
                     (&m.props, &m.inject, &m.exposed, &m.refs),

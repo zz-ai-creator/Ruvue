@@ -1,0 +1,91 @@
+//! Attach a setup-script root to the native instance graph.
+use super::*;
+
+pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) -> Result<()> {
+    if component.rust.is_some() || component.setup.component_imports.is_empty() {
+        return Ok(());
+    }
+    let setup = &component.setup;
+    let mut imports = BTreeMap::new();
+    let mut found = false;
+    for site in &setup.component_imports {
+        let path = resolver
+            .component(dir, site)
+            .map_err(|e| Error::new(site.byte, e))?;
+        let src =
+            std::fs::read_to_string(&path).map_err(|e| Error::new(site.byte, e.to_string()))?;
+        found |= ruvue_parser::parse(&src).is_ok_and(|f| {
+            f.script
+                .is_some_and(|s| s.attributes.contains("rust") && s.attributes.contains("lang"))
+        });
+        let Some(alias) = &site.alias else {
+            continue;
+        };
+        let key = if let Some(public) = &site.imported {
+            let owner = resolver
+                .package(dir)
+                .map_err(|e| Error::new(site.byte, e))?;
+            let dep = owner
+                .rust_names
+                .get(&site.source)
+                .cloned()
+                .unwrap_or_else(|| site.source.replace('-', "_"));
+            format!("{dep}::{public}")
+        } else {
+            site.source.clone()
+        };
+        imports.insert(alias.clone(), key);
+    }
+    if !found {
+        return Ok(());
+    }
+    let offset = component.setup_byte;
+    if !setup.timers.is_empty()
+        || !setup.native.is_empty()
+        || !setup.template_refs.is_empty()
+        || setup.props_object
+        || !setup.models.is_empty()
+    {
+        return Err(Error::new(
+            offset,
+            "Mixed script root requires scalar local state and synchronous actions",
+        ));
+    }
+    let mut m = Module {
+        offset,
+        imports,
+        adapter: Some(setup.code.clone()),
+        ..Module::default()
+    };
+    m.root_site();
+    for (name, p) in &setup.interface.properties {
+        let ty = match p.ty {
+            ValueType::Bool => Type::Bool,
+            ValueType::String => Type::String,
+            ValueType::Int => Type::Int,
+            ValueType::Float => Type::F64,
+            _ => {
+                return Err(Error::new(
+                    offset,
+                    format!("Expected a typed scalar script binding for {name}"),
+                ));
+            }
+        };
+        m.read(name.clone(), ty, String::new())?;
+        if p.access == Access::Private {
+            m.writes.insert(name.clone());
+        } else if p.access == Access::Computed {
+            m.getters.insert(name.clone());
+        }
+    }
+    for (name, params) in &setup.functions {
+        m.script_args.insert(name.clone(), params.clone());
+    }
+    let files = std::mem::take(&mut component.setup.files);
+    component.setup = Setup {
+        files,
+        ..Setup::default()
+    };
+    component.rust = Some(m);
+    Ok(())
+}

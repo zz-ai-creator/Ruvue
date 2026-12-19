@@ -194,7 +194,23 @@ pub fn execute(o: &Options) -> Result<Value> {
         return Err("Rust modules require a compiled host".into());
     }
     let eligible = eligible && !has_rs;
-    let engine = if let Some(js) = &program.script {
+    let mixed = program
+        .behavior
+        .as_ref()
+        .is_some_and(|m| m.adapter.is_some());
+    let engine = if mixed {
+        if !matches!(o.engine.as_str(), "quickjs" | "v8") {
+            return Err(format!(
+                "Mixed script root {} requires quickjs or v8",
+                o.entry.display()
+            )
+            .into());
+        }
+        if o.watch || cmd == "prepare" {
+            return Err("Mixed roots currently require the CLI build, run or test host".into());
+        }
+        &o.engine[..]
+    } else if let Some(js) = &program.script {
         if o.engine == "native" {
             let path = if program.script_chain.is_empty() {
                 vec![o.entry.clone()]
@@ -226,8 +242,8 @@ pub fn execute(o: &Options) -> Result<Value> {
     }
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
     if rust {
-        result["behavior"] = json!("rust");
-        result["requiresVm"] = json!(false);
+        result["behavior"] = json!(if mixed { "mixed" } else { "rust" });
+        result["requiresVm"] = json!(mixed);
         result["catalog"] = json!(program.behavior.as_ref().unwrap().catalog());
     }
     for warning in &program.layout_warnings {
@@ -255,7 +271,7 @@ pub fn execute(o: &Options) -> Result<Value> {
         vec![]
     };
     let generate = |probe: bool| -> Result<String> {
-        let mut code = source(&program, offline, probe, &o.renderer);
+        let mut code = source(&program, offline, probe, &o.renderer, engine);
         if rust {
             return Ok(code);
         }
@@ -275,12 +291,12 @@ pub fn execute(o: &Options) -> Result<Value> {
         }
         "check" => {
             if rust {
-                program.development_ir("native", "software", "inspect")?;
-                let code = source(&program, true, false, "software");
-                build(o, "native", &code, true, false, &[], Some(&program))?;
+                program.development_ir(engine, "software", "inspect")?;
+                let code = source(&program, true, false, "software", engine);
+                build(o, engine, &code, true, false, &[], Some(&program))?;
                 result["nativeChecked"] = json!(true);
             } else if has_rs {
-                let mut code = source(&program, true, false, "software");
+                let mut code = source(&program, true, false, "software", engine);
                 ruvue_build::bindings::install(
                     o.project.as_ref(),
                     &program.native,
@@ -380,7 +396,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 dynamic::check(&o.entry, js, engine)?;
             }
             let code = if rust {
-                source(&program, offline, probe, &o.renderer)
+                source(&program, offline, probe, &o.renderer, engine)
             } else if shared {
                 let tail = host_tail(&program, offline, false, true);
                 format!(
@@ -490,14 +506,14 @@ pub fn execute(o: &Options) -> Result<Value> {
     Ok(result)
 }
 
-fn source(p: &Program, offline: bool, probe: bool, renderer: &str) -> String {
+fn source(p: &Program, offline: bool, probe: bool, renderer: &str, engine: &str) -> String {
     let mut out = String::from("#![allow(dead_code, unused_imports)]\n");
     if let Some(module) = &p.behavior {
         let tail = host_tail(p, offline, probe, true);
         out.push_str("use ::ruvue_runtime;\n");
         out.push_str(&module.marker(&p.sources[0]));
         out.push_str(&p.development_host(
-            "native",
+            engine,
             if offline { "software" } else { renderer },
             if offline { "inspect" } else { "desktop" },
             &tail,
@@ -560,7 +576,7 @@ fn watch(
                 paths = p.sources.clone();
                 previous.clear();
             }
-            if p.behavior.is_none() || source(&p, false, false, &o.renderer) != code {
+            if p.behavior.is_none() || source(&p, false, false, &o.renderer, "native") != code {
                 eprintln!(
                     "Rust declarations or implementation changed. Restart to rebuild the application."
                 );
@@ -897,7 +913,7 @@ ruvis={{path={},features=["{api}"]}}
         let path = dynamic::root().join("crates/ruvue-runtime");
         writeln!(manifest, "ruvue-runtime={{path={}}}", toml_path(&path)?)?;
     }
-    if rust.is_some() {
+    if rust.is_some() && engine == "native" {
         features.push("script");
         manifest = manifest.replace("incremental=false", "incremental=true");
     }

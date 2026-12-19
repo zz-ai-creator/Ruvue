@@ -186,13 +186,31 @@ impl Module {
             }
             _ => return Err(bad()),
         };
-        let expected = self
-            .current()
-            .actions
-            .get(name)
-            .ok_or_else(bad)?
-            .args
-            .clone();
+        let expected = if let Some(params) = self.current().script_args.get(name) {
+            params
+                .iter()
+                .enumerate()
+                .map(|(i, ty)| match ty.as_str() {
+                    "string" => Ok(Type::String),
+                    "bool" => Ok(Type::Bool),
+                    "int" => Ok(Type::Int),
+                    "float" => Ok(payload
+                        .get(i)
+                        .copied()
+                        .filter(|t| matches!(t, Type::F32 | Type::Int))
+                        .unwrap_or(Type::F64)),
+                    "_" => payload.get(i).copied().ok_or_else(bad),
+                    _ => Err(bad()),
+                })
+                .collect::<Result<Vec<_>>>()?
+        } else {
+            self.current()
+                .actions
+                .get(name)
+                .ok_or_else(bad)?
+                .args
+                .clone()
+        };
         let args = if let Some(args) = arguments {
             self.scope.payload = payload.first().copied();
             let args = args
@@ -746,7 +764,14 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
             &root.modules[owner - 1]
         };
         let dir = parent.path.parent().unwrap_or(Path::new("."));
-        let (file, library) = if let Some((dep, public)) = name.split_once("::") {
+        let (file, library) = if parent.adapter.is_some() && !name.contains("::") {
+            (
+                resolver
+                    .resolve(dir, ResourceKind::Component, &name)
+                    .map_err(|e| Error::new(parent.offset, e))?,
+                String::new(),
+            )
+        } else if let Some((dep, public)) = name.split_once("::") {
             let package = resolver
                 .package(dir)
                 .map_err(|e| Error::new(parent.offset, e))?;
