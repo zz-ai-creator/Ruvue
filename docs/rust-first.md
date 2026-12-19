@@ -2,7 +2,7 @@
 
 English · [简体中文](rust-first.zh-CN.md) · [Current design](design.md) · [Current language](language.md)
 
-**First priority is Rust by default with optional TS/JS.** Start M23.0 next, followed by M23.1–23.3, M24, M25 and M26. Pause ongoing M22.13–14 tests and preserve the focus discrepancy and fixtures. Defer M22.15–18. Windowing, GPU tuning and Rufluent integration do not block this work.
+The original sequence below is historical. See the [current guides](README.md) and [M31](m31.zh-CN.md). M28 and M22.13–18 remain deferred.
 
 ### M23.0 acceptance
 

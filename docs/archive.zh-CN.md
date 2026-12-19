@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (65)
+## 使用与工程文档 (67)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -45,6 +45,8 @@
 - [CLI 与 AI 开发](guide/tooling.zh-CN.md) · `guide/tooling.zh-CN.md`
 - [Preview .rv in VS Code](guide/vscode.md) · `guide/vscode.md`
 - [在 VS Code 预览 .rv](guide/vscode.zh-CN.md) · `guide/vscode.zh-CN.md`
+- [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
+- [构建并验证任务列表](guide/workflow.zh-CN.md) · `guide/workflow.zh-CN.md`
 - [Ruvue 可选国际化模块计划](i18n-plan.zh-CN.md) · `i18n-plan.zh-CN.md`
 - [Ruvue language and components](language.md) · `language.md`
 - [Ruvue 语言与组件](language.zh-CN.md) · `language.zh-CN.md`
@@ -59,7 +61,7 @@
 - [CSS 支持参考](reference/css.zh-CN.md) · `reference/css.zh-CN.md`
 - [Element reference](reference/elements.md) · `reference/elements.md`
 - [标签参考](reference/elements.zh-CN.md) · `reference/elements.zh-CN.md`
-- [Current parser API](reference/parser.md) · `reference/parser.md`
+- [Parser API](reference/parser.md) · `reference/parser.md`
 - [解析器 API](reference/parser.zh-CN.md) · `reference/parser.zh-CN.md`
 - [Rust and TypeScript syntax](reference/syntax.md) · `reference/syntax.md`
 - [Rust 与 TypeScript 语法对照](reference/syntax.zh-CN.md) · `reference/syntax.zh-CN.md`
@@ -70,7 +72,7 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (83)
+## 历史记录和计划 (84)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -78,8 +80,8 @@
 - [M10-8C · 桌面窗口与 GPU 验收](m10-8c.zh-CN.md) · `m10-8c.zh-CN.md`
 - [M10-6 · Joint acceptance record](m10-acceptance.md) · `m10-acceptance.md`
 - [M10-6 · 三方验收记录](m10-acceptance.zh-CN.md) · `m10-acceptance.zh-CN.md`
-- [M10 · Component architecture, Rufluent and backend adoption](m10.md) · `m10.md`
-- [M10 · 组件架构、Rufluent 重构与后端采用决策](m10.zh-CN.md) · `m10.zh-CN.md`
+- [M10 · Component architecture and backend adoption](m10.md) · `m10.md`
+- [M10 · 组件架构与后端采用决策](m10.zh-CN.md) · `m10.zh-CN.md`
 - [M11 · Cargo source packages](m11.md) · `m11.md`
 - [M11 · Cargo 源码包](m11.zh-CN.md) · `m11.zh-CN.md`
 - [M12 · Cargo-native applications](m12.md) · `m12.md`
@@ -136,6 +138,7 @@
 - [M29 Ruvis 能力覆盖与声明式扩展](m29-declarative.zh-CN.md) · `m29-declarative.zh-CN.md`
 - [M29.0～M29.2 Rust-first 架构复审](m29-review.zh-CN.md) · `m29-review.zh-CN.md`
 - [Ruvis UI declaration index d0f28da5bc7b10fe8174342415968c5700be4d2b](m29-ruvis-ui.md) · `m29-ruvis-ui.md`
+- [M31 文档工程复审](m31-review.zh-CN.md) · `m31-review.zh-CN.md`
 - [M31 面向开发者和 AI 的文档工程](m31.zh-CN.md) · `m31.zh-CN.md`
 - [Script adapters](m4.md) · `m4.md`
 - [脚本适配器](m4.zh-CN.md) · `m4.zh-CN.md`

@@ -126,6 +126,6 @@ flowchart TD
 
 ## 生态与许可
 
-[Ruvis](https://github.com/zz-ai-creator/Ruvis) 提供原生渲染引擎。[Rufluent](https://github.com/zz-ai-creator/Rufluent) 为 Ruvue 提供 Fluent UI 组件。
+[Ruvis](https://github.com/zz-ai-creator/Ruvis) 提供原生渲染引擎。
 
 [贡献指南](AGENTS.md) · [历史文档](docs/archive.zh-CN.md) · [MIT 许可](LICENSE) · [分发说明](docs/licensing.zh-CN.md)

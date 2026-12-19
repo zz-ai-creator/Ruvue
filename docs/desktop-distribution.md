@@ -24,7 +24,7 @@ Repeat with each measured engine and renderer combination. Set `--target` explic
 
 | Material | Evidence to retain |
 | --- | --- |
-| Generated host and runtime | Match `LICENSE-Ruvue.txt` and `LICENSE-Ruvis.txt` to their source notices. Include the applicable Rufluent notice when shipping component code. Check icon and other upstream asset notices separately. |
+| Generated host and runtime | Match `LICENSE-Ruvue.txt` and `LICENSE-Ruvis.txt` to their source notices. Include the applicable component library notices when shipping component code. Check icon and other upstream asset notices separately. |
 | QuickJS and V8 | Inspect the selected bindings, bundled engine source or prebuilt archive, generated snapshots and bundled third-party code. Collect applicable notices for the exact build. |
 | Windows GLES | Supply an architecture-compatible pair of `libEGL.dll` and `libGLESv2.dll` next to the executable. Record exact origin, version, hashes, accompanying license texts and dependency notices. Ruvis selects these files at runtime. The pair can be absent from the executable import table. |
 | Fonts and images | Record the requested family stack and fallback behavior on a clean machine. Check rights separately before redistributing font files. Identify icons and SVG data supplied by libraries even when compiled into source. |

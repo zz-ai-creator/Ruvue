@@ -4,20 +4,29 @@
 /// One borrowed outer block.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct Block<'a> {
+    /// Raw opening-tag attributes with surrounding whitespace trimmed.
     pub attributes: &'a str,
+    /// Block contents without the enclosing tags.
     pub body: &'a str,
 }
 
+/// The outer blocks of one component. The source must outlive all borrowed slices.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Component<'a> {
+    /// The required outer template.
     pub template: Block<'a>,
+    /// The optional script, in its original language.
     pub script: Option<Block<'a>>,
+    /// All style blocks, possibly empty.
     pub styles: Vec<Block<'a>>,
 }
 
+/// A block boundary or structure error.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Error {
+    /// Zero-based UTF-8 byte offset.
     pub offset: usize,
+    /// Short diagnostic without location information.
     pub message: &'static str,
 }
 
@@ -142,7 +151,12 @@ fn rust_block(src: &str) -> Option<(&str, &str)> {
     None
 }
 
-/// Split a component into its outer blocks without allocating.
+/// Split a component into borrowed blocks, collecting styles in source order.
+///
+/// # Errors
+///
+/// Returns an [`Error`] for invalid outer blocks or a missing template.
+/// The offset is a byte index in `source` and may point to its end.
 pub fn parse(source: &str) -> Result<Component<'_>, Error> {
     let mut rest = source;
     let mut styles = vec![];

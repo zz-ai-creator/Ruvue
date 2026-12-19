@@ -18,3 +18,15 @@ ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json --
 3. Use `context` to read the entry and component contracts. Use `check` for validation and `test` to exercise a change. Treat warnings separately from errors. Verify focus and committed values as well as visible labels.
 
 [CLI manual](../cli.md) · [Agent instructions](../../AGENTS.md) · [Reference maintenance](../development/m30.md)
+
+## Choose the contract by engine
+
+This query reads the checked-in snapshot. The top-level `directives` inventory has six entries. For a Rust component query all ten entries in `rustView.directives`, including conditional siblings, text and slots. Use `rustView.scriptAdapter` for mixed boundaries. Check a TS or JS entry with its chosen engine before reusing a Rust example.
+
+```sh
+python tools/doc_query.py native input --property display
+python tools/doc_query.py quickjs button
+python tools/doc_query.py v8 select
+```
+
+Read required attributes, model types, events in the attribute list, defaults and limitations. An empty CSS sample list means untested for this pair. A warning may skip a declaration. Verify computed style and geometry in the scenario, then compare rendered pixels independently. Preserve the source library and failures. See the [tag reference](../reference/elements.md), [CSS probes](../reference/css.md) and [library measurements](../compatibility/libraries.md).

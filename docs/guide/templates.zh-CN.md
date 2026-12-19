@@ -114,3 +114,9 @@ Rust 支持嵌套带键循环。键使用同级唯一、稳定的整数或非空
 表达式有受检范围，参见[交互计数器](../../examples/rust-counter/Interactive.rv)。控件旁的文字需要独立文字节点。句内混排可用 `p` 配合 `span`、`strong`、`b` 和 `br`。参见[标签参考](../reference/elements.zh-CN.md)。
 
 [Rust 与 TS 完整写法](../reference/syntax.zh-CN.md)
+
+## 表达式在哪个阶段生效
+
+Rust 宿主通过相邻的 `v-if`、`v-else-if`、`v-else` 选择一个分支。隐藏时要保留局部状态，用 `v-show`。可重排行用 `v-for` 和 `:key="task.id"`，嵌套循环的键在各自同级内唯一。`v-slot` 向插槽传递内容。`v-text` 读取显示文本，`v-bind` 读取属性，`v-on` 调用动作，`v-model` 需要类型兼容的可写目标。
+
+视图读取派生值时调用 getter。不要依赖具体求值次数，也不要在其中执行 I/O。动作完成后验证提交到界面的值。watch 时修改 CSS 验证文档替换，改变窗口宽度验证布局，二者都无法验证模型回写。试试[写入失败示例](workflow.zh-CN.md)。

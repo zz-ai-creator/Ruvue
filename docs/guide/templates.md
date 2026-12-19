@@ -114,3 +114,9 @@ In [Tasks](../../examples/rust-tasks/App.rv), the action mutates Rust state. The
 Expressions use a checked subset. Try the [interactive counter](../../examples/rust-counter/Interactive.rv). Put separate controls beside explicit text leaves. For one sentence use `p` with `span`, `strong`, `b` and `br`. See [elements](../reference/elements.md).
 
 [Full Rust and TS syntax](../reference/syntax.md)
+
+## Which expression runs where?
+
+With the Rust host, `v-if`, `v-else-if` and `v-else` choose one branch. Keep the chain adjacent. Use `v-show` when local state should survive hiding. Use `v-for` with `:key="task.id"` for reorderable rows. Inside a nested loop choose a key unique within its own siblings. `v-slot` passes content to an outlet. `v-text` reads display text, `v-bind` reads a property, `v-on` invokes an action and `v-model` requires a compatible writable target.
+
+A getter derives a value when the view reads it. Do not rely on a particular evaluation count or perform I/O there. Test the committed view after the action. Editing CSS during watch exercises document replacement, while changing window width exercises layout. Neither checks a model write. Try the [write failure](workflow.md).

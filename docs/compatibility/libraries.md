@@ -18,5 +18,4 @@ Separate the three checks. The CSS UI team reported 101 check/emit cases and 11 
 Inspect Pure’s Button group. It overflows vertically instead of flowing horizontally, with local MAE 5.380 in both states. Pico’s Actions region after Tab measures 2.123. The [issue log](../css-compat-issues.zh-CN.md) retains other runs, including a different Daisy measurement. Do not mix runs.
 
 [![Chrome · Ruvue / Ruvis · absolute difference](../media/css-gallery.png)](../media/css-gallery.png)
-
-Source snapshot from `examples/css-gallery/results` on the CSS UI worktree. To reproduce there, install the locked packages in `tools/css-compat`, generate the Tailwind gallery file per that worktree’s README and run `python examples/css-gallery/gallery.py`. Record library versions, renderer revision and local errors again before reporting results on another branch.
+The snapshot retains its original provenance. To rerun this checkout, follow the [gallery instructions](../../examples/css-gallery/README.md) from the repository root. Keep the Pure button group layout and Pico first Tab discrepancies in the regional results alongside full frames.

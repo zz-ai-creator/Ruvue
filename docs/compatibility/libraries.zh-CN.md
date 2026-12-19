@@ -18,5 +18,4 @@
 请放大观察 Pure 的 Button group。该组应横排，实际纵排溢出，两帧的局部 MAE 都为 5.380。Pico 首次 Tab 后 Actions 区域为 2.123。[问题台账](../css-compat-issues.zh-CN.md)保留了其他批次的数据，包括 Daisy 另一轮测量值。请按批次比较。
 
 [![Chrome · Ruvue / Ruvis · 绝对差值](../media/css-gallery.png)](../media/css-gallery.png)
-
-快照来自 CSS UI 工作树的 `examples/css-gallery/results`。复现时在该工作树的 `tools/css-compat` 安装锁定依赖，按其 README 生成 Tailwind 展示文件，再执行 `python examples/css-gallery/gallery.py`。合并后重新记录库版本、渲染器版本和局部误差。
+快照保留原测试版本。当前检出可按[展示页说明](../../examples/css-gallery/README.md)从仓库根目录复跑。保留 Pure 按钮组布局和 Pico 首次 Tab 的局部差异，分别记录局部与整帧结果。

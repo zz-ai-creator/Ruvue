@@ -65,7 +65,7 @@ def main():
             log.write_text("")
             scenario = case / "test.json"
             steps = []
-            for target in ("Swap", "Pan", "Hide", "Mount", "Zoom", "Swap"):
+            for target in ("Swap", "Pan", "Hide", "Mount", "Zoom", None, "Swap"):
                 steps.extend([{"key": "Tab"}, {"assertFocused": target}])
             for i, action in enumerate([None, "Swap", "Pan", "Hide", "Swap", "Hide", "Mount", "Mount"]):
                 if action:

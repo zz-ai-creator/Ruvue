@@ -1,14 +1,25 @@
 # 解析器 API
 
-直接使用 `ruvue-parser`。解析器借用原始文本，提取必需的 template 和可选的 script、style，顺序不限。
+`ruvue-parser` 借用源文本，提取一个模板、至多一个脚本及按源码顺序排列的零至多个样式块。它不执行脚本或验证表达式。
 
 ```rust
 use ruvue_parser::parse;
 let file = parse(r#"<template><window><text>Hello</text></window></template>
 <style scoped>.title { color: red; }</style>"#).unwrap();
 assert_eq!(file.template.body, "<window><text>Hello</text></window>");
-assert_eq!(file.style.unwrap().attributes, "scoped");
+assert_eq!(file.styles[0].attributes, "scoped");
 assert!(file.script.is_none());
 ```
 
-外层块使用小写成对标签，块之间只能出现空白字符。在唯一的外层模板内，Rust 组件可嵌套 `<template v-if>`、`<template v-for>` 和静态插槽模板。脚本和样式块遇到第一个匹配的结束标签即结束，包括字符串中的标签。错误位置使用 UTF-8 字节偏移。参阅 [Rust 组件模板复评](../rust-template-review.zh-CN.md)。
+外层使用小写成对标签，块间仅允许空白。外层模板内可嵌套模板。Rust 脚本扫描会跳过字符串和注释中的结束标签，其他脚本和样式按首个匹配结束标签截断。错误位置以 UTF-8 字节计算。
+
+```rust
+use ruvue_parser::parse;
+let file = parse("<style>a{}</style><template><template #title>Hi</template></template><style scoped>b{}</style>").unwrap();
+assert_eq!(file.styles.len(), 2);
+assert_eq!(file.styles[1].body, "b{}");
+let source = "<style>中文</style>";
+let error = parse(source).unwrap_err();
+assert_eq!(error.offset, source.len());
+assert_eq!(error.message, "missing template");
+```

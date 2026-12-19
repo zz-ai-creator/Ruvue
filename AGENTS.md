@@ -60,7 +60,7 @@ Save as `App.rv`. Run `ruvue test App.rv --engine native --scenario smoke.json -
 - In Rust components use `State`, declared `Props`, writable `Models`, `Emit` events and local imports such as `use crate::views::Entry;`. Keep complex calculations and multi-step handlers in Rust. Prefer named actions and typed event arguments.
 - In JS/TS components use setup primitives, `.value` in script and field names in templates. Declare inputs with `defineProps`, defaults with `withDefaults`, writable bindings with `defineModel`, events with `defineEmits` and public instance members with `defineExpose`. Use `computed<T>` for derived values. Avoid DOM globals, npm resolution and assumptions about a browser event object.
 - Use `v-if` for mounting and `v-show` for visibility where supported. Give lists stable keys. Rust views support nested keyed loops, including `<template v-for>` with multiple element children. In JS/TS views, extract a child component for nested repetition. Dispose subscriptions and long-lived resources on unmount.
-- A built-in button uses `@click`. Verify a library button independently. For example, Rufluent RButton uses `label` and `@pressed`. Rufluent is optional. Respect the UI library selected by the application.
+- A built-in button uses `@click`. Verify a library button independently. Respect the UI library selected by the application.
 - A div defaults to block layout. Set `display: flex` before using flex container properties, or `display: grid` for grid. Fix RV9101 at the owning declaration. Use explicit dimensions with units. Prefer tokens and shared rules to cloned components.
 - Use `import "./theme.css"` for global rules, `<style scoped>` for local rules and `@import` before ordinary CSS rules. Check the computed effect in both themes when overriding shared styles. Use a terminal `:deep()` for child internals or a whole `:global()` selector in scoped CSS. Declare named layers before importing them. See [M16](docs/m16.md) and the [typography example](examples/typography/App.rv) for reusable presets.
 
@@ -121,3 +121,9 @@ Use [surface](docs/m19.md) only for completed frames. Keep editing and decoding 
 - [CLI](docs/cli.md) · [Scenarios](docs/automation.md) · [Caching](docs/m14.md)
 - [Cargo](docs/m12.md) · [Public modules](docs/m17.md) · [Native Bridge](docs/m18.md)
 - [Component library and consumer](examples/source-packages) · [Native example](examples/native-bridge) · [Workspace](docs/workspace.md)
+
+For a versioned capability lookup run `python tools/doc_query.py native input` from the repository root. Replace the engine and tag for other entries. Follow [the verification workflow](docs/guide/tooling.md) and check actual interactions before reporting support.
+
+## Release lines
+
+Maintain a `release/X.Y` branch per minor line. For each stable release including X.Y.0, create an immutable annotated `vX.Y.Z` tag at its release commit. Keep applicable fixes on both main and the current release branch, preferably by fast-forwarding to the same commit. After divergence, port only applicable fixes and verify both lines. Keep next-version features on main. Preserve historical branches and tags. Never force-push release history. Pre-release artifacts retain the full pre-release identifier.

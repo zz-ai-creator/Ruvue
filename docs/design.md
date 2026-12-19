@@ -14,7 +14,7 @@ Application requirements determine scope, priorities and acceptance criteria. Sp
 
 1. Start with Vue 3 syntax and observable behavior for templates, component contracts, reactivity and lifecycle. Reuse an existing form whenever it expresses the requirement. Check defaults, ownership, timing, errors and cleanup before describing compatibility.
 2. Prefer standard CSS property names, values, units, inheritance and cascade. CSS Lite may implement a subset. Document unsupported cases and diagnose them at the source. A familiar name should carry its familiar meaning.
-3. Design controls around native behavior, accessibility and established component libraries. Use Fluent UI React v9 as the Rufluent reference. Agree on the implementation layer for a demonstrated gap before adding an extension.
+3. Design controls around native behavior, accessibility and established component libraries. Agree on the implementation layer for a demonstrated gap before adding an extension.
 4. Keep native architecture independent. Ruvue compiles UI and coordinates bindings. Ruvis owns rendering and native interaction. The selected JS worker runs user logic. Expose host services through explicit modules. Vue syntax implies no dependency on Vue, a browser or a DOM.
 5. Favor predictable code for authors and coding tools. Give each feature one recommended spelling, a runnable example, CLI capability information and an actionable diagnostic. Justify new syntax with a use case that existing forms cannot cover.
 
@@ -38,7 +38,7 @@ The Ruvis adapter resolves component contracts, emits native views and maps stat
 
 Define types, access, timing, layout results and failure cases before choosing syntax. Use familiar Vue or CSS forms where they fit. Isolate platform extensions and imported native components. Reject unsupported constructs at the source location.
 
-Keep the compiler and runtime cores in pure Rust. Select the UI backend, script engine and renderer independently. Ruvis will evaluate software rendering first. Add GPU support when measurements justify it. Rufluent remains a separate optional library.
+Keep the compiler and runtime cores in pure Rust. Select the UI backend, script engine and renderer independently. Ruvis will evaluate software rendering first. Add GPU support when measurements justify it.
 
 ## References and optimization
 

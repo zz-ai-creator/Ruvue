@@ -18,3 +18,15 @@ ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json --
 3. 用 `context` 获取入口和组件契约，`check` 检查，`test` 执行操作。警告与错误分开记录。除文字外还要检查焦点和实际提交的值。
 
 [CLI 手册](../cli.zh-CN.md) · [AI 工程规则](../../AGENTS.md) · [参考维护](../development/m30.zh-CN.md)
+
+## 按引擎选择契约
+
+下面查询仓库快照。顶层 `directives` 列出六项。Rust 组件读取 `rustView.directives` 中的全部十项，包括条件分支、文本和插槽。混合边界查 `rustView.scriptAdapter`。把 Rust 示例迁移到 TS 或 JS 时用所选引擎验证。
+
+```sh
+python tools/doc_query.py native input --property display
+python tools/doc_query.py quickjs button
+python tools/doc_query.py v8 select
+```
+
+核对必需属性、模型类型、属性列表中的事件、默认值和限制。CSS 样本为空表示该组合未测。告警可能伴随声明跳过。场景中验证计算样式和几何，再独立对比绘制像素。保留库源码和失败记录。参阅[标签](../reference/elements.zh-CN.md)、[CSS 探针](../reference/css.zh-CN.md)与[库对照](../compatibility/libraries.zh-CN.md)。

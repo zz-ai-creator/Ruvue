@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 from urllib.parse import unquote
 
@@ -256,11 +257,51 @@ for zh in (False, True):
 
 # Resolve local paths relative to each document, skipping code samples.
 docs = [*ROOT.glob("README*.md"), *(ROOT / "examples").glob("README*.md"), *DOC.rglob("*.md")]
+# Include tracked package, example and editor guides without walking build trees.
+tracked = subprocess.check_output(["git", "ls-files", "-z", "*.md"], cwd=ROOT).decode().split("\0")
+docs = sorted(set(docs) | {ROOT / name for name in tracked if name})
+for name in ("workflow", "components", "graphics", "tooling", "templates", "reload"):
+    pair = [DOC / "guide" / f"{name}{suffix}.md" for suffix in ("", ".zh-CN")]
+    blocks = [re.findall(r"```.*?```", p.read_text(encoding="utf8"), re.S) for p in pair]
+    if blocks[0] != blocks[1]:
+        errors.append(f"Translated code drift: {name}")
+    text = pair[0].read_text(encoding="utf8")
+    if name == "templates":
+        for directive in cap["rustView"]["directives"]:
+            if f"`{directive}`" not in text:
+                errors.append(f"Missing Rust directive: {directive}")
+    if name == "workflow":
+        steps = json.loads(re.search(r"```json\n(.*?)```", text, re.S)[1])
+        if steps != json.loads((ROOT / "examples/rust-tasks/test.json").read_text())[:6]:
+            errors.append("Task walkthrough drift")
+    if name in ("components", "graphics"):
+        file = ("examples/rust-tasks/Entry.rv" if name == "components" else
+                "apps/cli/tests/fixtures/rust/graphics/App.rv")
+        source = (ROOT / file).read_text(encoding="utf8")
+        snippet = source.split("<style")[0].strip() if name == "components" else source[source.index("<script"):source.index("</script>")+9]
+        if snippet not in text:
+            errors.append(f"Source drift: {file}")
+for suffix in ("", ".zh-CN"):
+    parser_guide = (REF / f"parser{suffix}.md").read_text(encoding="utf8")
+    doctests = (ROOT / "crates/ruvue-parser/README.md").read_text(encoding="utf8")
+    if re.findall(r"```rust.*?```", parser_guide, re.S) != re.findall(r"```rust.*?```", doctests, re.S):
+        errors.append("Parser guide differs from crate doctests")
+for engine, tag in (("native", "input"), ("quickjs", "button"), ("v8", "select")):
+    query = json.loads(subprocess.check_output([
+        sys.executable, ROOT / "tools/doc_query.py", engine, tag, "--property", "display"
+    ]))
+    if query["element"] != contracts[tag] or query["samples"] != [
+            p for p in probes if p["tag"] == tag and p["property"] == "display"]:
+        errors.append(f"Query contract drift: {engine}/{tag}")
+    if engine == "native" and query["rustView"] != cap["rustView"]:
+        errors.append("Rust contract drift")
+    if engine != "native" and query["mixedBoundary"] != cap["rustView"]["scriptAdapter"]:
+        errors.append("Mixed contract drift")
 for path in docs:
     text = path.read_text(encoding="utf8")
     if path.parent == ROOT / "examples" and "```vue\n" + counter + "\n```" not in text:
         errors.append(f"Counter example out of sync: {path}")
-    if path.parent == ROOT:
+    if path.parent == ROOT and path.name.startswith("README"):
         targets = re.findall(r"docs/reference/elements(?:\.zh-CN)?\.md#([a-z0-9]+)", text)
         if sorted(targets) != sorted(contracts):
             errors.append(f"Element navigation out of sync: {path}")

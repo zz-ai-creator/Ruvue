@@ -4,6 +4,8 @@
 
 New here? Run the counter, change its CSS, then follow the task list from editor to event handler. Prefer the Rust example first. The syntax guide keeps a TypeScript equivalent next to each Rust script.
 
+**Use this checkout.** Start with the [task walkthrough](guide/workflow.md). For generated code, check the installed CLI, then the matching JSON and runtime scenarios. Archived plans describe past revisions.
+
 ## Get started
 
 - [Install and run](guide/start.md)

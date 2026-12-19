@@ -126,6 +126,6 @@ The features above are available today within the documented limits. The followi
 
 ## Ecosystem and license
 
-[Ruvis](https://github.com/zz-ai-creator/Ruvis) powers native rendering. [Rufluent](https://github.com/zz-ai-creator/Rufluent) provides Fluent UI components for Ruvue.
+[Ruvis](https://github.com/zz-ai-creator/Ruvis) powers native rendering.
 
 [Contributing](AGENTS.md) · [Documentation archive](docs/archive.md) · [MIT license](LICENSE) · [Distribution](docs/licensing.md)
