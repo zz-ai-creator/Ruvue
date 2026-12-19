@@ -286,6 +286,11 @@ scenario="test.json"
                         result = run(app, "test", "--engine", engine)
                         assert len(result["steps"]) == count
                         print("Aliased model", lang, engine, count, flush=True)
+                    write(field, aliased.replace("const local = draft", "let local; local = draft"))
+                    for engine in ("quickjs", "v8"):
+                        result = run(app, "test", "--engine", engine)
+                        assert len(result["steps"]) == count
+                        print("Reassigned model", lang, engine, count, flush=True)
         context = mixed / "context"
         for file in context.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())
@@ -342,6 +347,12 @@ scenario="test.json"
             result = run(app, "test", "--engine", engine)
             assert len(result["steps"]) == 5
             print("Aliased synchronous loop", engine, flush=True)
+        write(pulse, original.replace('notify("tick")', 'let send; send = notify; send("tick")')
+              .replace("() => fire()", "() => { let invoke; invoke = fire; return invoke() }"))
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert len(result["steps"]) == 5
+            print("Reassigned synchronous loop", engine, flush=True)
         write(pulse, original.replace("i<3", "i<1025"))
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)

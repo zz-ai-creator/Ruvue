@@ -163,6 +163,10 @@ Rust 父组件的 `Refs` 可以声明 `counter: Option<Snapshot>`，其中 `Snap
 
 `cargo test -p ruvue-quickjs --locked --test contract mixed_deadline_recovery` 先在同一批次修改原生状态，再令脚本处理器超时。实测 0.21 秒返回 interrupted，保留 200ms 引擎预算。失败批次不发布，旧实例关闭，新建 worker 拒绝旧目标并能完成新的原生修改。V8 另测主动取消和异常恢复，不以 QuickJS 的时限作为 V8 行为承诺。
 
+## 局部赋值后的同步读取
+
+同步处理器内先声明 `let send` 再执行 `send = notify`，以及 `let invoke; invoke = fire` 时，编译器将直接标识符赋值纳入候选别名链。实际调用仍按函数身份选择同步实现，模型赋值仅在确有事件入队时暂停。QuickJS 和 V8 原先都在 Pulse 第二步报告 `stale helper result`，修正后各 5 步通过。另对 `let local; local = draft` 后经计算属性更新模型，TS 和 JS 分别在两种引擎通过各 21 步。
+
 ## 尚待验证
 
-嵌套回调、运行时重新赋值的别名、经对象属性查找的函数及异步动作仍按批次交付，未证明这些场景的同步语义。非标量上下文、原生表面资源、跨页依赖和混合根 prepare 仍需验证。定时器元数据仍随状态包传递。默认忽略的真实宿主专项需单独记录。
+嵌套回调、跨函数动态赋值、经对象属性查找的函数及异步动作仍按批次交付，未证明这些场景的同步语义。非标量上下文、原生表面资源、跨页依赖和混合根 prepare 仍需验证。定时器元数据仍随状态包传递。默认忽略的真实宿主专项需单独记录。

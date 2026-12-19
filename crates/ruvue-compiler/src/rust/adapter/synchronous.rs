@@ -45,6 +45,16 @@ impl<'a> Visit<'a> for Frame<'a> {
     }
     fn visit_assignment_expression(&mut self, expr: &AssignmentExpression<'a>) {
         match &expr.left {
+            AssignmentTarget::AssignmentTargetIdentifier(id)
+                if let Expression::Identifier(source) = &expr.right =>
+            {
+                // The alias is a possibility, even in a conditional branch.
+                // __rvresolve checks its actual identity at the call site.
+                self.aliases
+                    .entry(id.name.as_str())
+                    .or_default()
+                    .push(source.name.as_str());
+            }
             AssignmentTarget::StaticMemberExpression(field) if field.property.name == "value" => {
                 self.write(&field.object, expr.span)
             }
@@ -215,6 +225,7 @@ pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, Str
     let mut callers = BTreeMap::<_, Vec<_>>::new();
     for stmt in &parsed.program.body {
         match stmt {
+            Statement::ExpressionStatement(stmt) => outer.visit_expression_statement(stmt),
             Statement::FunctionDeclaration(f) if !f.r#async && !f.generator => {
                 if let (Some(name), Some(body)) = (&f.id, &f.body) {
                     frames.insert(name.name.as_str(), Action::block(f.params.span, body));
@@ -287,6 +298,27 @@ pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, Str
         ));
     }
     out
+}
+
+#[test]
+fn reassigned_local_emitter_and_model_pause_before_the_next_read() {
+    let js = actions(
+        r#"
+        function fire() { let send; send = emit; send("tick") }
+        function run() {
+            let invoke, local
+            invoke = fire
+            local = draft
+            invoke()
+            local.value++
+        }
+        "#,
+        "emit",
+        &BTreeMap::from([("modelValue".into(), "draft".into())]),
+    );
+    assert!(js.contains("yield* __rvresolve(send)"));
+    assert!(js.contains("yield* __rvresolve(invoke)"));
+    assert!(js.contains("__rvmodelResult(local.value++)"));
 }
 
 #[test]
