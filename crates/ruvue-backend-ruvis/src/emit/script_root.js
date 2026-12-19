@@ -157,8 +157,19 @@
     return {projection, read, resume: __rvresume, snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
         release() { __rvNativeScope.close(); },
         unmount() {
-            try { for (const fn of __rvcleanup.splice(0)) fn(); }
-            finally { __rvNativeScope.close(); }
+            // Drain hooks before closing native resources. JS can throw any
+            // value, including undefined, so track failure separately.
+            let failed = false, first;
+            for (const fn of __rvcleanup.splice(0)) {
+                try { fn(); }
+                catch (error) {
+                    if (!failed) first = error;
+                    failed = true;
+                }
+            }
+            try { __rvNativeScope.close(); }
+            catch (error) { if (!failed) throw error; }
+            if (failed) throw first;
         }
     };
 }

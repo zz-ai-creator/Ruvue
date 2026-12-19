@@ -187,6 +187,36 @@ pub fn rollback_after(factory: Factory, expected: &str) {
 
 /// A normal removal runs cleanup, while root cancellation must release the
 /// engine and its host functions without calling back into a stopped worker.
+pub fn cleanup_hooks(factory: Factory) {
+    let adapter = include_str!("../../ruvue-backend-ruvis/src/emit/script_root.js")
+        .replace("/* @types */", "{}")
+        .replace("/* @events */", "[]")
+        .replace("/* @references */", "{}")
+        .replace("/* @computed */", "[]")
+        .replace(
+            "/* @setup */",
+            r#"
+            onUnmounted(() => { log.push(1); throw undefined });
+            onUnmounted(() => { log.push(2); throw Error("second") });
+            onUnmounted(() => log.push(3));
+        "#,
+        );
+    let source = format!(
+        r#"
+        const log = [], __scope = () => ({{}}), __rvtrack = () => null;
+        const instance = ({adapter})([], {{}}, 1, null, {{
+            close() {{ log.push(4); throw Error("close") }}
+        }});
+        try {{ instance.unmount() }} catch (error) {{ log.push(error === undefined ? 5 : 0) }}
+        log.join(",")
+    "#
+    );
+    assert_eq!(
+        factory().unwrap().eval(&source).unwrap(),
+        Value::String("1,2,3,4,5".into())
+    );
+}
+
 pub fn release(factory: Factory) {
     // Rejecting the first snapshot leaves an allocated JS instance. Dropping
     // it must never dispose a native resource with the same numeric handle.
