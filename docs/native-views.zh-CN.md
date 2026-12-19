@@ -34,7 +34,9 @@ ruvue run examples/rust-tasks/App.rv --watch
 - `v-for` 可以嵌套，数据源可用 `Vec` 标量列表、记录列表、记录中的列表或整数范围。键在同一父项内必须是唯一的非空字符串或整数，不能使用位置索引。先用 `v-if="tasks.length > 0"` 保护 `tasks[0].title`。列表重排时，子实例和表单写回跟随键。不要通过双向绑定改键。
 - `input` 与 `textarea` 绑定字符串，复选框与 `switch` 绑定布尔值。单选框的静态 `value` 为字符串，动态 `:value` 支持 `String` 或 `i32`，必须与可写模型同型。受控文本输入用 `:value="label" @input="edit($event)"`。事件参数是传入的值。
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
-- 原生组件图支持同目录 Rust 和静态组件，以及已准备的跨包 Rust 组件库。尚不支持完整 Vue 运行时或在同一原生组件图中混用 TS/JS。现有 TS/JS 项目沿用 QuickJS 或 V8，`ruvue new` 默认创建 Rust 工程，可用 `--lang ts` 或 `--lang js` 选择脚本。
+- `ruvue new` 默认创建 Rust 工程。纯 Rust 组件树无需 VM，支持同目录组件和已准备的跨包 Rust 组件库。可用 `--lang ts` 或 `--lang js` 显式创建脚本工程。
+- Rust 父组件可用 `use crate::views::Counter;` 引入同目录的 TS/JS 组件。脚本父组件可用 `import { ClearField } from "kit"` 引入已准备的 Rust 库组件。混合树选择 `--engine quickjs` 或 `--engine v8`，用 `check --json` 检查 `behavior` 和 `requiresVm`。`--engine native` 拒绝依赖脚本的组件树。
+- 混合路径支持标量属性、模型、事件和只读组件快照。完整 Vue 运行时、集合引用和混合根 `prepare` 尚未开放。用 `ruvue capabilities --json` 查看 `rustView.scriptAdapter`，同步回调限制和复测命令见[混合组件记录](m24-mixed.zh-CN.md)。
 
 ## Rust 组件包
 
