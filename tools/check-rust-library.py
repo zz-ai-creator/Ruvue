@@ -411,6 +411,16 @@ const tick = () => {
         for engine in ("quickjs", "v8"):
             assert len(run(app, "test", "--engine", engine)["steps"]) == 5
             print("Inline closures", engine, flush=True)
+        for variant in (
+            "let task; function select(fn) { task = fn } "
+            "const tick = () => { select(fire); return task() }",
+            "function make(fn) { return { id: 7, fn, regular() { return this.id } } } "
+            'const tick = () => { const box = make(fire); if (box.regular() !== 7) throw Error("receiver"); return box.fn() }',
+        ):
+            write(pulse, original.replace("const tick = () => fire()", variant))
+            for engine in ("quickjs", "v8"):
+                assert len(run(app, "test", "--engine", engine)["steps"]) == 5
+                print("Late callback", variant[:12], engine, flush=True)
         write(pulse, original.replace("i<3", "i<1025"))
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)

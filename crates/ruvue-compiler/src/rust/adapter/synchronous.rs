@@ -4,7 +4,7 @@ use oxc_ast::ast::{
     ArrowFunctionBody, ArrowFunctionExpression, AssignmentExpression, AssignmentTarget,
     BindingPattern, CallExpression, Class, Expression, ExpressionStatement, FormalParameters,
     FunctionBody, ObjectPropertyKind, SimpleAssignmentTarget, Statement, UpdateExpression,
-    VariableDeclarator,
+    VariableDeclaration, VariableDeclarationKind, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, SourceType, Span};
@@ -27,6 +27,7 @@ struct Frame<'a> {
     calls: Vec<Call<'a>>,
     callbacks: Vec<Frame<'a>>,
     inline: Vec<Inline<'a>>,
+    late: BTreeSet<&'a str>,
     aliases: BTreeMap<&'a str, Vec<&'a str>>,
     members: BTreeMap<&'a str, Vec<&'a str>>,
     statements: BTreeMap<u32, u32>,
@@ -44,7 +45,26 @@ impl<'a> Frame<'a> {
     }
 }
 impl<'a> Visit<'a> for Frame<'a> {
+    fn visit_variable_declaration(&mut self, decl: &VariableDeclaration<'a>) {
+        if decl.kind != VariableDeclarationKind::Const {
+            for d in &decl.declarations {
+                if let BindingPattern::BindingIdentifier(id) = &d.id {
+                    self.late.insert(id.name.as_str());
+                }
+            }
+        }
+        walk::walk_variable_declaration(self, decl);
+    }
+
     fn visit_variable_declarator(&mut self, decl: &VariableDeclarator<'a>) {
+        // Mutable slots may be populated by another action. A factory can
+        // return either a callback or an object with callable properties.
+        if let BindingPattern::BindingIdentifier(id) = &decl.id
+            && (matches!(&decl.init, Some(Expression::CallExpression(call)) if matches!(call.callee, Expression::Identifier(_)))
+                || matches!(&decl.init, Some(Expression::ConditionalExpression(_))))
+        {
+            self.late.insert(id.name.as_str());
+        }
         if let (BindingPattern::BindingIdentifier(id), Some(Expression::Identifier(source))) =
             (&decl.id, &decl.init)
         {
@@ -342,7 +362,8 @@ impl<'a> Action<'a> {
             }
         }
         let frame = &mut self.frame;
-        frame.inline.retain_mut(|inline| {
+        let mut inlines = std::mem::take(&mut frame.inline);
+        inlines.retain_mut(|inline| {
             if !frame
                 .calls
                 .iter()
@@ -355,7 +376,10 @@ impl<'a> Action<'a> {
             calls.retain(|call| {
                 let candidates = call.candidates(&child.frame, outer);
                 if call.callee.is_some() {
-                    !functions.is_disjoint(&candidates) || !child.arguments.is_disjoint(&candidates)
+                    call.late_bound(&child.frame, outer)
+                        || call.late_bound(frame, outer)
+                        || !functions.is_disjoint(&candidates)
+                        || !child.arguments.is_disjoint(&candidates)
                 } else {
                     !cells.is_disjoint(&candidates)
                 }
@@ -367,6 +391,7 @@ impl<'a> Action<'a> {
             child.prepare_inline(outer, &functions, &cells);
             true
         });
+        frame.inline = inlines;
     }
 
     fn generate(&self, source: &str) -> String {
@@ -410,6 +435,12 @@ fn targets<'a>(name: &'a str, local: &Frame<'a>, outer: &Frame<'a>) -> BTreeSet<
 }
 
 impl<'a> Call<'a> {
+    fn late_bound(&self, local: &Frame<'a>, outer: &Frame<'a>) -> bool {
+        targets(self.name, local, outer)
+            .iter()
+            .any(|name| local.late.contains(name) || outer.late.contains(name))
+    }
+
     fn candidates(&self, local: &Frame<'a>, outer: &Frame<'a>) -> BTreeSet<&'a str> {
         let mut names = targets(self.name, local, outer);
         if self.receiver.is_some() {
@@ -449,8 +480,8 @@ pub(super) fn checked_actions(
                 }
             }
             Statement::VariableDeclaration(decl) => {
+                outer.visit_variable_declaration(decl);
                 for d in &decl.declarations {
-                    outer.visit_variable_declarator(d);
                     let BindingPattern::BindingIdentifier(id) = &d.id else {
                         continue;
                     };
@@ -481,8 +512,8 @@ pub(super) fn checked_actions(
             // Resolve the actual function at invocation, including local aliases.
             // Ordinary callbacks return without yielding to the native owner.
             if call.callee.is_some()
-                && call.receiver.is_none()
-                && !action.arguments.is_disjoint(&candidates)
+                && (call.late_bound(&action.frame, &outer)
+                    || (call.receiver.is_none() && !action.arguments.is_disjoint(&candidates)))
             {
                 let sites = checkpoints.entry(key).or_default();
                 if sites.is_empty() {
@@ -745,6 +776,17 @@ fn delegates_only_reachable_synchronous_helpers() {
         "{:?}",
         generated.diagnostics
     );
+}
+
+#[test]
+fn late_bound_callbacks_preserve_receiver_and_resolve_at_call_time() {
+    let js = actions(
+        "let task; function select(fn) { task = fn } function tick() { select(fire); const alias = task; alias(); const box = make(fire); box.fn() }",
+        "notify",
+        &BTreeMap::new(),
+    );
+    assert!(js.contains("yield* __rvresolve(alias)"), "{js}");
+    assert!(js.contains("yield* __rvmember(box,"), "{js}");
 }
 
 #[test]
