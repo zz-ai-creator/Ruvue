@@ -746,6 +746,26 @@ fn init()->State{ State{items:vec!["x".into(),"x".into()]} }
 }
 
 #[test]
+#[ignore = "builds the ordinary Rust host for the isolated window experiment"]
+fn native_list_static_rows() {
+    let fixture = Fixture::new();
+    let source = root().join("apps/cli/tests/fixtures/rust/viewport");
+    fs::copy(source.join("Static.rv"), fixture.0.join("App.rv")).unwrap();
+    fs::copy(source.join("StaticRow.rv"), fixture.0.join("StaticRow.rv")).unwrap();
+    let steps: Value =
+        serde_json::from_slice(&fs::read(source.join("static.json")).unwrap()).unwrap();
+    let frames = measure_native(&fixture.0, steps);
+    assert_eq!(frames.len(), 27);
+    for i in [3, 5, 10, 12] {
+        assert_eq!(frames[i]["trace"]["mounted"], 0);
+        assert_eq!(frames[i]["trace"]["disposed"], 0);
+    }
+    assert_eq!(frames[19]["trace"]["disposed"], 1000);
+    assert_eq!(frames[21]["trace"]["mounted"], 10);
+    assert_eq!(frames[0]["frame"], frames[22]["frame"]);
+}
+
+#[test]
 #[ignore = "builds and drives a native Rust component host"]
 fn native_list_viewport() {
     let fixture = Fixture::new();

@@ -1,0 +1,28 @@
+<template>
+  <text class="row">{{ label }}</text>
+</template>
+
+<script lang="rust">
+struct Props { label: String }
+use std::sync::atomic::{AtomicUsize, Ordering};
+struct State {}
+
+pub static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+pub static CREATED: AtomicUsize = AtomicUsize::new(0);
+
+fn init() -> State {
+    CREATED.fetch_add(1, Ordering::Relaxed);
+    ACTIVE.fetch_add(1, Ordering::Relaxed);
+    State {}
+}
+
+impl Drop for State {
+    fn drop(&mut self) {
+        ACTIVE.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+</script>
+
+<style scoped>
+.row { font-size: 14px; line-height: 20px; height: 24px; flex-shrink: 0; }
+</style>

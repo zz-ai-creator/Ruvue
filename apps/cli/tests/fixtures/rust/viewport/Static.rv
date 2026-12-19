@@ -1,0 +1,48 @@
+<template>
+  <window title="Static Rust rows" width="360px" height="280px">
+    <div class="stack">
+      <button class="next" @click="change">Next</button>
+      <div class="viewport">
+        <StaticRow v-for="item in items" :key="item.id" :label="item.label"/>
+      </div>
+    </div>
+  </window>
+</template>
+
+<script lang="rust">
+use crate::views::StaticRow;
+
+struct Item { id: i32, label: String }
+struct State { items: Vec<Item>, step: i32 }
+
+fn item(id: i32) -> Item {
+    Item { id, label: format!("Row {id}") }
+}
+
+fn init() -> State {
+    let count = std::env::var("RUVUE_STATIC_ROWS").map_or(1000, |n| n.parse().unwrap());
+    State { items: (1..=count).map(item).collect(), step: 0 }
+}
+
+fn change(s: &mut State) {
+    match s.step {
+        0 => {
+            s.items[1].label = "Updated".into();
+            s.items.last_mut().unwrap().label = "Last".into();
+        }
+        1 => s.items.insert(0, item(0)),
+        2 => { s.items.remove(2); }
+        3 => s.items.reverse(),
+        4 => s.items = Vec::new(),
+        5 => s.items = (1..=10).map(item).collect(),
+        _ => s.items = Vec::new(),
+    }
+    s.step += 1;
+}
+</script>
+
+<style scoped>
+.stack { display: flex; flex-direction: column; }
+.next { height: 40px; flex-shrink: 0; }
+.viewport { display: flex; flex-direction: column; overflow-y: auto; height: 240px; flex-shrink: 0; }
+</style>
