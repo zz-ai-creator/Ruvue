@@ -17,6 +17,8 @@ pub(super) struct Transform {
 }
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(super) struct Effects {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub motion: Option<Box<super::motion::data::CssPlan>>,
     pub animation: Option<(u32, bool, [f32; 3])>,
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
@@ -57,7 +59,10 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{ink:{ink},border_ns:{},color_ns:{},animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{plan:{},ink:{ink},border_ns:{},color_ns:{},animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            self.motion
+                .as_deref()
+                .map_or_else(|| "None".into(), |p| p.emit()),
             self.border_ns,
             self.color_ns,
             self.animation,
@@ -130,7 +135,10 @@ impl Effects {
         Some(color)
     }
 }
-pub(super) fn animation(v: &str, frames: &[(u8, String, String)]) -> Option<(u32, bool, [f32; 3])> {
+pub(super) fn animation(
+    v: &str,
+    frames: &[ruvue_compiler::FrameDeclaration],
+) -> Option<(u32, bool, [f32; 3])> {
     let mut words = v.split_whitespace();
     words.next()?;
     let duration = words.next()?;
@@ -151,11 +159,15 @@ pub(super) fn animation(v: &str, frames: &[(u8, String, String)]) -> Option<(u32
         (n.is_finite() && p.is_exhausted()).then_some(n)
     };
     let opacity = |s: &str| s.parse::<f32>().ok().filter(|x| (0.0..=1.).contains(x));
-    let (fade, values) = match frames {
-        [(0, k, a), (100, l, b)] if k == "transform" && k == l => {
+    let legacy: Vec<_> = frames
+        .iter()
+        .map(|f| (f.offset, f.name.as_str(), f.source.as_str()))
+        .collect();
+    let (fade, values) = match legacy.as_slice() {
+        [(0., k, a), (1., l, b)] if *k == "transform" && k == l => {
             (false, [translate(a)?, 0., translate(b)?])
         }
-        [(0, k, a), (50, l, b), (100, m, c)] if k == "opacity" && k == l && k == m => {
+        [(0., k, a), (0.5, l, b), (1., m, c)] if *k == "opacity" && k == l && k == m => {
             (true, [opacity(a)?, opacity(b)?, opacity(c)?])
         }
         _ => return None,
@@ -277,7 +289,7 @@ pub(super) fn radial_mask(v: &str) -> Option<[[f32; 2]; 4]> {
     parser.is_exhausted().then_some(mask)
 }
 
-fn timing(p: &mut Parser<'_>) -> Result<Option<[f32; 4]>, ParseError<()>> {
+pub(super) fn timing(p: &mut Parser<'_>) -> Result<Option<[f32; 4]>, ParseError<()>> {
     let invalid = ParseError::<()>::unexpected_token;
     if let Ok(name) = p.try_parse(|p| p.expect_ident_cloned()) {
         return Ok(match name.as_ref() {

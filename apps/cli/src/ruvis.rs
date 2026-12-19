@@ -134,6 +134,35 @@ pub(super) fn capabilities() -> Value {
         "font-feature-settings",
         "font-variation-settings"
     ]);
+    let motion = json!([
+        "opacity",
+        "translate",
+        "rotate",
+        "scale",
+        "transform",
+        "transform-origin",
+        "color",
+        "background-color",
+        "background-image",
+        "border-color",
+        "box-shadow",
+        "border-radius",
+        "width",
+        "height",
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "margin",
+        "padding",
+        "column-gap",
+        "row-gap",
+        "d",
+        "offset-distance"
+    ]);
+    capabilities["cssLite"]["animations"] = motion.clone();
+    capabilities["cssLite"]["transitions"] = motion;
+    capabilities["cssLite"]["motionTracks"] = json!({"revision":1,"requires":"Ruvis motion-tracks 1","registryDefault":false,"keyframes":"per-property","clock":"nanoseconds","multiple":true,"playState":true});
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
     capabilities
@@ -508,7 +537,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             let probe = !offline
                 && cmd == "build"
                 && match env::var("RUVUE_DESKTOP_PROBE").as_deref() {
-                    Ok("timeline") => program.behavior.is_some(),
+                    Ok("motion" | "timeline") => program.behavior.is_some(),
                     Ok("counter") => program.behavior.is_some() || program.script.is_some(),
                     Ok("1") => program.script.is_some() && program.behavior.is_none(),
                     _ => false,
@@ -968,7 +997,9 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
         out.push_str(&ruvue_build::desktop(
             p.script.is_some() || p.behavior.is_some(),
             probe.then_some((
-                if env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("counter") {
+                if env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("motion") {
+                    include_str!("ruvis_motion.inc")
+                } else if env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("counter") {
                     include_str!("ruvis_counter.inc")
                 } else if p.behavior.is_some() {
                     include_str!("ruvis_timeline.inc")
@@ -1145,6 +1176,30 @@ fn build(
         "app"
     };
     let ruvis = crate_dir(o)?;
+    let compatible;
+    let source = if ruvis.as_ref().is_some_and(|path| {
+        fs::read_to_string(path.join("Cargo.toml"))
+            .ok()
+            .and_then(|text| text.parse::<toml::Table>().ok())
+            .and_then(|manifest| {
+                manifest
+                    .get("package")?
+                    .get("metadata")?
+                    .get("ruvis")?
+                    .get("capabilities")?
+                    .get("motion-tracks")?
+                    .as_integer()
+            })
+            .is_some_and(|revision| revision >= 1)
+    }) {
+        source
+    } else {
+        if probe && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("motion") {
+            return Err("Motion probe requires --ruvis-path with motion-tracks revision 1".into());
+        }
+        compatible = ruvue_backend_ruvis::registry_02_host(source);
+        &compatible
+    };
     let native = if !offline {
         o.project
             .as_ref()
@@ -1253,7 +1308,7 @@ ruvis={{{},features=["{api}"]}}
         manifest.push_str("tiny-skia=\"0.12\"\n");
     }
     if shared {
-        manifest.push_str("serde=\"1\"\n");
+        manifest.push_str("serde={version=\"1\", features=[\"derive\"]}\n");
     }
     if shared || offline || engine != "native" {
         manifest.push_str("serde_json=\"1\"\n")

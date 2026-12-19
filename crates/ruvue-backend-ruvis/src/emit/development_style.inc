@@ -70,6 +70,7 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
         }
     };
     let effects = Effects {
+        plan: (!fx["motion"].is_null()).then(||std::sync::Arc::new(read_wire(&fx["motion"]))),
         animation: read_wire(&fx["animation"]),
         overlay: read_wire(&fx["overlay"]),
         mask: read_wire(&fx["mask"]),

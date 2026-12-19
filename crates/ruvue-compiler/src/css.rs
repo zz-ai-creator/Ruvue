@@ -31,7 +31,7 @@ impl Recovery {
 struct Sheet<'a> {
     recovery: Option<&'a mut Recovery>,
     source: &'a str,
-    animations: std::collections::HashMap<String, Vec<(u8, String, String)>>,
+    animations: Vec<Keyframes>,
     base: usize,
     allow_media: bool,
     depth: usize,
@@ -62,6 +62,7 @@ struct Cached {
     source: String,
     base: usize,
     rules: Vec<StyleRule>,
+    frames: Vec<Keyframes>,
     declarations: usize,
 }
 #[derive(Default)]
@@ -75,8 +76,13 @@ pub fn cache_stats() -> CacheStats {
     CACHE.with_borrow(|c| c.stats)
 }
 pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
+    let (mut rules, frames) = cached(css, base)?;
+    bind_frames(&mut rules, &frames)?;
+    Ok(rules)
+}
+fn cached(css: &str, base: usize) -> Result<(Vec<StyleRule>, Vec<Keyframes>)> {
     if css.trim().is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     }
     CACHE.with_borrow_mut(|cache| {
         if let Some(i) = cache
@@ -85,13 +91,13 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
             .position(|e| e.base == base && e.source == css)
         {
             let entry = cache.recent.remove(i).unwrap();
-            let rules = entry.rules.clone();
+            let rules = (entry.rules.clone(), entry.frames.clone());
             cache.recent.push_front(entry);
             cache.stats.hits += 1;
             return Ok(rules);
         }
         cache.stats.parses += 1;
-        let rules = parse_rules(css, base, None)?;
+        let (rules, frames) = collect_rules(css, base, None)?;
         let declarations = rules.iter().map(|r| 1 + r.values.len()).sum::<usize>();
         const MAX_BYTES: usize = 1024 * 1024;
         const MAX_ITEMS: usize = 8192;
@@ -108,24 +114,31 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
                 source: css.to_string(),
                 base,
                 rules: rules.clone(),
+                frames: frames.clone(),
                 declarations,
             });
             cache.declarations += declarations;
             cache.stats.source_bytes += css.len();
             cache.stats.entries = cache.recent.len();
         }
-        Ok(rules)
+        Ok((rules, frames))
     })
 }
-pub(super) fn external(css: &str, base: usize, file: &std::path::Path) -> Result<Vec<StyleRule>> {
-    if let Ok(rules) = parse(css, base) {
-        return Ok(rules);
+pub(super) fn sheet(
+    css: &str,
+    base: usize,
+    file: Option<&std::path::Path>,
+) -> Result<(Vec<StyleRule>, Vec<Keyframes>)> {
+    let result = cached(css, base);
+    let Some(file) = file else { return result };
+    if result.is_ok() {
+        return result;
     }
     let mut report = Recovery {
         trace: std::env::var_os("RUVUE_CSS_TRACE").is_some(),
         ..Default::default()
     };
-    let rules = parse_rules(css, base, Some(&mut report))?;
+    let rules = collect_rules(css, base, Some(&mut report))?;
     if let Some(first) = report.first {
         eprintln!(
             "warning: {}:{}: CSS recovery skipped {} rules/selector branches and {} declarations. First issue: {}",
@@ -139,7 +152,21 @@ pub(super) fn external(css: &str, base: usize, file: &std::path::Path) -> Result
     Ok(rules)
 }
 
-fn parse_rules(css: &str, base: usize, recovery: Option<&mut Recovery>) -> Result<Vec<StyleRule>> {
+#[cfg(test)]
+fn parse_rules(
+    css: &str,
+    base: usize,
+    mut recovery: Option<&mut Recovery>,
+) -> Result<Vec<StyleRule>> {
+    let (mut rules, frames) = collect_rules(css, base, recovery.as_deref_mut())?;
+    bind_frames_with(&mut rules, &frames, recovery)?;
+    Ok(rules)
+}
+fn collect_rules(
+    css: &str,
+    base: usize,
+    recovery: Option<&mut Recovery>,
+) -> Result<(Vec<StyleRule>, Vec<Keyframes>)> {
     let mut parser = Parser::new(css);
     let mut rules = vec![];
     let mut sheet = Sheet {
@@ -164,20 +191,49 @@ fn parse_rules(css: &str, base: usize, recovery: Option<&mut Recovery>) -> Resul
             }
         }
     }
-    for rule in &mut rules {
+    Ok((rules, sheet.animations))
+}
+pub(super) fn bind_frames(rules: &mut [StyleRule], frames: &[Keyframes]) -> Result<()> {
+    bind_frames_with(rules, frames, None)
+}
+fn bind_frames_with(
+    rules: &mut [StyleRule],
+    frames: &[Keyframes],
+    mut recovery: Option<&mut Recovery>,
+) -> Result<()> {
+    for rule in rules {
         let mut invalid = None;
         rule.values.retain_mut(|d| {
-            if d.name != "animation" || d.source == "none" {
+            if !matches!(d.name.as_str(), "animation" | "animation-name") || d.source == "none" {
                 return true;
             }
-            let name = d.source.split_whitespace().next().unwrap_or_default();
-            d.keyframes = sheet.animations.get(name).cloned();
-            if d.keyframes.is_some() {
+            let dynamic = d.source.contains("var(");
+            let names: Vec<_> = d
+                .source
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .collect();
+            let sets: Vec<_> = frames
+                .iter()
+                .filter(|set| dynamic || names.contains(&set.name.as_str()))
+                .cloned()
+                .collect();
+            if !sets.is_empty() || dynamic {
+                d.keyframes = Some(sets);
                 return true;
             }
-            let error = Error::new(d.byte, "Expected a keyframes name in the same stylesheet");
-            if let Some(report) = sheet.recovery.as_deref_mut() {
+            let error = Error::new(d.byte, "Expected a keyframes name in the same style scope");
+            if let Some(report) = recovery.as_deref_mut() {
                 report.record(error, "animation");
+            } else if rule.css_warnings.is_some() {
+                eprintln!(
+                    "warning: {}:{}: {}",
+                    rule.origin
+                        .as_deref()
+                        .unwrap_or(std::path::Path::new("<style>"))
+                        .display(),
+                    error.offset,
+                    error.message
+                );
             } else {
                 invalid.get_or_insert(error);
             }
@@ -187,7 +243,7 @@ fn parse_rules(css: &str, base: usize, recovery: Option<&mut Recovery>) -> Resul
             return Err(err);
         }
     }
-    Ok(rules)
+    Ok(())
 }
 impl Sheet<'_> {
     fn selector(&self, p: &mut Parser<'_>, escapes: bool) -> Parsed<(String, Option<usize>)> {
@@ -656,7 +712,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             let names = p.parse_comma_separated(layer_name)?;
             return Ok(Group::Layers(names));
         }
-        if self.depth == 0 && name.eq_ignore_ascii_case("keyframes") {
+        if name.eq_ignore_ascii_case("keyframes") {
             return Ok(Group::Keyframes(p.expect_ident_cloned()?.to_string()));
         }
         if !self.allow_media || name != "media" {
@@ -687,34 +743,60 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         if let Group::Keyframes(name) = &media {
             let mut frames = vec![];
             while !p.is_exhausted() {
-                let at = match p.next()? {
-                    Token::Ident(s) if *s == "from" => 0,
-                    Token::Ident(s) if *s == "to" => 100,
-                    Token::Percentage { unit_value, .. } if [0., 0.5, 1.].contains(unit_value) => {
-                        (*unit_value * 100.) as u8
+                let mut offsets = vec![];
+                loop {
+                    p.skip_whitespace();
+                    let pos = p.position();
+                    offsets.push(match p.next()? {
+                        Token::Ident(s) if s.eq_ignore_ascii_case("from") => 0.,
+                        Token::Ident(s) if s.eq_ignore_ascii_case("to") => 1.,
+                        Token::Percentage { .. } => p
+                            .slice_from(pos)
+                            .strip_suffix('%')
+                            .and_then(|n| n.parse::<f64>().ok())
+                            .filter(|n| (0.0..=100.).contains(n))
+                            .map(|n| n / 100.)
+                            .ok_or_else(ParseError::unexpected_token)?,
+                        _ => return Err(ParseError::unexpected_token()),
+                    });
+                    if p.try_parse(|p| p.expect_comma()).is_err() {
+                        break;
                     }
-                    _ => return Err(ParseError::unexpected_token()),
-                };
+                }
                 p.expect_curly_bracket_block()?;
-                let d = p.parse_nested_block(|q| {
+                p.parse_nested_block(|q| {
                     let mut props = Properties {
                         base: self.base,
                         parent: None,
                         nested: vec![],
                     };
-                    let mut body = RuleBodyParser::new(q, &mut props);
-                    let Some(Ok(mut values)) = body.next() else {
-                        return Err(ParseError::unexpected_token());
-                    };
-                    if body.next().is_some() || values.len() != 1 || values[0].important {
-                        return Err(ParseError::unexpected_token());
+                    for item in RuleBodyParser::new(q, &mut props) {
+                        for d in item.map_err(|(err, _, _)| err)? {
+                            if d.important {
+                                continue;
+                            }
+                            for &offset in &offsets {
+                                frames.push(FrameDeclaration {
+                                    offset,
+                                    byte: d.byte,
+                                    name: d.name.clone(),
+                                    source: d.source.clone(),
+                                });
+                            }
+                        }
                     }
-                    Ok(values.remove(0))
+                    Ok(())
                 })?;
-                frames.push((at, d.name, d.source));
             }
-            frames.sort_by_key(|f| f.0);
-            self.animations.insert(name.clone(), frames);
+            frames.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+            self.animations.push(Keyframes {
+                name: name.clone(),
+                frames,
+                media: None,
+                reduced_motion: None,
+                layer: vec![],
+                byte: self.base + start.position().byte_index(),
+            });
             return Ok(result);
         }
         let mut nested = Sheet {
@@ -761,6 +843,17 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 }
             }
             result.extend(rules);
+        }
+        for mut set in nested.animations {
+            match &media {
+                Group::Motion(reduce) => set.reduced_motion = Some(*reduce),
+                Group::Media(min, n) => set.media = Some((*min, *n)),
+                Group::Layers(names) => {
+                    set.layer.splice(0..0, names[0].clone());
+                }
+                Group::Keyframes(_) => unreachable!(),
+            }
+            self.animations.push(set);
         }
         Ok(result)
     }
@@ -1130,6 +1223,25 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn motion_offsets_keep_order_locations_and_conditions() {
+        let css = ".a { animation: 1s linear spin } @keyframes spin { 12.5%, to {rotate: 1turn; opacity: 1} from {opacity:0} 12.5% {opacity: .5} } @media (prefers-reduced-motion: reduce) { @keyframes spin {to {rotate: 0deg}} }";
+        let rules = parse(css, 9).unwrap();
+        let sets = rules[0].values[0].keyframes.as_ref().unwrap();
+        assert_eq!(sets.len(), 2);
+        assert_eq!(sets[1].reduced_motion, Some(true));
+        let f = &sets[0].frames;
+        assert_eq!(
+            f.iter().map(|d| d.offset).collect::<Vec<_>>(),
+            [0., 0.125, 0.125, 0.125, 1., 1.]
+        );
+        assert_eq!(f[1].byte, 9 + css.find("rotate:").unwrap());
+        assert_eq!(f[3].source, ".5");
+        for bad in ["-1%", "100.01%", "1px", "from,"] {
+            assert!(parse(&format!("@keyframes bad {{ {bad} {{opacity: 1}} }}"), 0).is_err());
+        }
+    }
 
     #[test]
     fn selector_lists_keep_branches_and_declaration_locations() {

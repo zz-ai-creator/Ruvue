@@ -4,7 +4,7 @@ use serde_json::{Value as Json, json};
 
 // v29 moves mixed desktop script contracts and factories into the development plan.
 // v30 adds transient static-select operations to Rust view plans.
-const VERSION: u32 = 30;
+const VERSION: u32 = 31;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;
@@ -519,7 +519,7 @@ impl Program {
                 host=host
                     .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,")
                     .replace("// @revision_init","prior:Default::default(),")
-                    .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0)")
+                    .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0.clone())")
                     .replace("/* @revision_shadow */ !t.inset_shadows[m.variant].is_empty()","self.prior.get(&m.handle).map_or_else(|| !t.inset_shadows[m.variant].is_empty(),|p|p.1)")
                     .replace("// @watch_state","watch:Option<ViewUpdates>,")
                     .replace("// @watch_init","watch:ViewUpdates::new(wake.clone()),")

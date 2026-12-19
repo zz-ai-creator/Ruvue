@@ -1,0 +1,31 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { active: bool }
+impl State {
+    fn toggle(&mut self) { self.active = !self.active; }
+}
+</script>
+<template>
+  <window class="stage" title="Motion" width="320px" height="240px">
+    <div class="rotor" />
+    <div class="pulse" />
+    <div class="fade" />
+    <div class="zoom" />
+    <div class="slide" :class="{ on: active }" />
+    <button @click="toggle" aria-label="Reverse">Reverse</button>
+  </window>
+</template>
+<style scoped>
+.stage { display: flex; flex-direction: column; padding: 16px; gap: 12px; background: white; }
+.rotor, .pulse, .fade, .zoom, .slide { width: 40px; height: 24px; background: #0055ff; }
+.rotor { animation: spin 1s linear infinite; }
+.pulse { animation: pulse 1s linear both; }
+.fade { animation: fade 1s linear both; }
+.zoom { animation: zoom 200ms linear both; }
+.slide { translate: 0px; transition: translate 200ms linear; }
+.slide.on { translate: 20px; }
+@keyframes spin { from { rotate: 0deg; } to { rotate: 1turn; } }
+@keyframes pulse { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zoom { from { scale: 0.8; opacity: 0; } to { scale: 1; opacity: 1; } }
+</style>

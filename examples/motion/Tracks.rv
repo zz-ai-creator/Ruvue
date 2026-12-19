@@ -1,0 +1,32 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { paused: bool }
+impl State {
+    fn toggle(&mut self) { self.paused = !self.paused; }
+}
+</script>
+<template>
+  <window class="stage" title="Tracks" width="320px" height="320px">
+    <div class="box paint" />
+    <div class="box travel" />
+    <div class="box layout" />
+    <div class="box layers" :class="{ paused: paused }" />
+    <div class="morph" />
+    <div class="box gradient" />
+    <div class="caption"><text>Sample</text></div>
+    <button @click="toggle" aria-label="Pause">Pause</button>
+  </window>
+</template>
+<style scoped>
+@import "./tracks.css";
+.stage { display:flex; flex-direction:column; gap:12px; padding:16px; background:#fff; }
+.box { width:64px; height:24px; background:#0055ff; }
+.paint { box-sizing:border-box; border: 2px solid #000; animation: paint 1s linear both; }
+.travel { offset-anchor:0 0; offset-path:path("M0 0 Q50 20 100 0"); offset-rotate:0deg; animation: travel 1s linear both; }
+.layout { animation: grow 1s linear both; }
+.layers { animation: move 1s linear -250ms 1.5 alternate both, dim 500ms linear 100ms both; }
+.layers.paused { animation-play-state: paused; }
+.morph { width:64px; height:24px; color:#0044dd; animation: morph 1s linear both; }
+.gradient { animation: shade 1s linear both; }
+.caption { color:#000; animation: tint 1s linear both; }
+</style>
