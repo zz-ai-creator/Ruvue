@@ -56,7 +56,14 @@ def main():
     counts = {}
     for action in ("test", "build"):
         flags = ["--scenario", steps] if action == "test" else []
-        data = json.loads(run(action, cli, action, entry, *flags, "--engine", "native", "--json"))
+        # Start with no engine override. An explicit native request must select
+        # the very same host, not mask a default path which links an engine.
+        data = json.loads(run(action, cli, action, entry, *flags, "--json"))
+        assert data["engine"] == "native" and data["behavior"] == "rust"
+        explicit = json.loads(run(action + "-native", cli, action, entry, *flags,
+                                  "--engine", "native", "--json"))
+        assert explicit["ok"] and explicit["executable"] == data["executable"]
+        assert explicit["engine"] == "native" and not explicit["requiresVm"]
         assert data["ok"] and data["execution"] == "rust-view" and not data["requiresVm"]
         binary = Path(data["executable"])
         folder = binary.parent
@@ -64,9 +71,11 @@ def main():
         package = manifest["package"]["name"]
         graph = run(action + "-features", "cargo", "tree", "--locked", "-e", "features", cwd=folder)
         deps = run(action + "-deps", "cargo", "tree", "--locked", "-e", "normal", cwd=folder)
+        build_deps = run(action + "-build-deps", "cargo", "tree", "--locked",
+                         "-e", "normal,build", cwd=folder)
         link = run(action + "-link", "cargo", "rustc", "--locked", "-vv",
                    "--target-dir", cache / "ruvis/cargo", "--", "--print", "link-args", cwd=folder)
-        for log in (graph, deps, link):
+        for log in (graph, deps, build_deps, link):
             assert not ENGINES.search(log), ENGINES.search(log)
         assert "ruvue-runtime" in deps and "libruvue_runtime-" in link and "libruvis-" in link
         # Launch the freshly linked executable, with its paired view for desktop.
