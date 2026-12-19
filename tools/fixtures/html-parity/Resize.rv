@@ -14,7 +14,7 @@ const vertical = ref("")
 </template>
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
-.box { width: 164px; height: 48px; padding: 4px; border: 1px solid #465464; border-radius: 0; background: #ffffff; }
+.box { box-sizing: border-box; width: 164px; height: 48px; padding: 4px; border: 1px solid #465464; border-radius: 0; background: #ffffff; }
 .fixed { resize: none; }
 .horizontal { resize: horizontal; }
 .vertical { resize: vertical; }

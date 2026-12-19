@@ -1,0 +1,12 @@
+<template>
+  <window width="320px" height="160px">
+    <div class="stage">
+      <div class="target"></div>
+    </div>
+  </window>
+</template>
+<style src="./library.css"></style>
+<style>
+.stage { display: flex; width: 320px; height: 160px; align-items: center; justify-content: center; background-color: #fff; }
+.target { width: 120px; height: 48px; }
+</style>

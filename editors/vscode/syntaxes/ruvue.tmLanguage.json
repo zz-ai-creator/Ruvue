@@ -1,0 +1,349 @@
+{
+  "scopeName": "text.html.ruvue",
+  "patterns": [
+    {
+      "begin": "<!--",
+      "end": "-->",
+      "name": "comment.block.html.ruvue"
+    },
+    {
+      "name": "meta.block.script.ruvue",
+      "begin": "(<)(script)\\b(?=[^>]*\\slang\\s*=\\s*[\"']rust[\"'])",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        }
+      },
+      "end": "(</)(script)\\s*(>)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.ruvue"
+        }
+      },
+      "patterns": [
+        {
+          "match": "(>)(.*?)(?=</script\\s*>)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.tag.ruvue"
+            },
+            "2": {
+              "name": "meta.embedded.block.rust source.rust",
+              "patterns": [
+                {
+                  "include": "source.rust"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "begin": ">",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.ruvue"
+            }
+          },
+          "end": "(?=</script\\s*>)",
+          "contentName": "meta.embedded.block.rust source.rust",
+          "patterns": [
+            {
+              "include": "source.rust"
+            }
+          ]
+        },
+        {
+          "include": "#attributes"
+        }
+      ]
+    },
+    {
+      "name": "meta.block.script.ruvue",
+      "begin": "(<)(script)\\b(?=[^>]*\\slang\\s*=\\s*[\"']ts[\"'])",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        }
+      },
+      "end": "(</)(script)\\s*(>)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.ruvue"
+        }
+      },
+      "patterns": [
+        {
+          "match": "(>)(.*?)(?=</script\\s*>)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.tag.ruvue"
+            },
+            "2": {
+              "name": "meta.embedded.block.ts source.ts",
+              "patterns": [
+                {
+                  "include": "source.ts"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "begin": ">",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.ruvue"
+            }
+          },
+          "end": "(?=</script\\s*>)",
+          "contentName": "meta.embedded.block.ts source.ts",
+          "patterns": [
+            {
+              "include": "source.ts"
+            }
+          ]
+        },
+        {
+          "include": "#attributes"
+        }
+      ]
+    },
+    {
+      "name": "meta.block.script.ruvue",
+      "begin": "(<)(script)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        }
+      },
+      "end": "(</)(script)\\s*(>)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.ruvue"
+        }
+      },
+      "patterns": [
+        {
+          "match": "(>)(.*?)(?=</script\\s*>)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.tag.ruvue"
+            },
+            "2": {
+              "name": "meta.embedded.block.js source.js",
+              "patterns": [
+                {
+                  "include": "source.js"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "begin": ">",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.ruvue"
+            }
+          },
+          "end": "(?=</script\\s*>)",
+          "contentName": "meta.embedded.block.js source.js",
+          "patterns": [
+            {
+              "include": "source.js"
+            }
+          ]
+        },
+        {
+          "include": "#attributes"
+        }
+      ]
+    },
+    {
+      "name": "meta.block.style.ruvue",
+      "begin": "(<)(style)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        }
+      },
+      "end": "(</)(style)\\s*(>)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.ruvue"
+        }
+      },
+      "patterns": [
+        {
+          "begin": ">",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.ruvue"
+            }
+          },
+          "end": "(?=</style\\s*>)",
+          "contentName": "meta.embedded.block.css source.css",
+          "patterns": [
+            {
+              "include": "source.css"
+            }
+          ]
+        },
+        {
+          "include": "#attributes"
+        }
+      ]
+    },
+    {
+      "begin": "\\{\\{",
+      "end": "\\}\\}",
+      "captures": {
+        "0": {
+          "name": "punctuation.section.embedded.ruvue"
+        }
+      },
+      "contentName": "meta.embedded.inline.ruvue source.js",
+      "patterns": [
+        {
+          "include": "source.js"
+        }
+      ]
+    },
+    {
+      "name": "meta.tag.ruvue",
+      "begin": "(</?)([A-Z][\\w.:-]*|[a-z][\\w.:-]*)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.ruvue"
+        },
+        "2": {
+          "name": "entity.name.tag.ruvue"
+        }
+      },
+      "end": "/?>",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.tag.ruvue"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#attributes"
+        }
+      ]
+    },
+    {
+      "include": "text.html.basic"
+    }
+  ],
+  "repository": {
+    "attributes": {
+      "patterns": [
+        {
+          "match": "((?:v-[\\w-]+|[@:#])[\\w:.-]*)\\s*(=)\\s*(\")([^\"]*)(\")",
+          "captures": {
+            "1": {
+              "name": "keyword.control.directive.ruvue"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.ruvue"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.ruvue"
+            },
+            "4": {
+              "name": "meta.embedded.inline.ruvue source.js",
+              "patterns": [
+                {
+                  "include": "source.js"
+                }
+              ]
+            },
+            "5": {
+              "name": "punctuation.definition.string.end.ruvue"
+            }
+          }
+        },
+        {
+          "match": "((?:v-[\\w-]+|[@:#])[\\w:.-]*)\\s*(=)\\s*(')([^']*)(')",
+          "captures": {
+            "1": {
+              "name": "keyword.control.directive.ruvue"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.ruvue"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.ruvue"
+            },
+            "4": {
+              "name": "meta.embedded.inline.ruvue source.js",
+              "patterns": [
+                {
+                  "include": "source.js"
+                }
+              ]
+            },
+            "5": {
+              "name": "punctuation.definition.string.end.ruvue"
+            }
+          }
+        },
+        {
+          "match": "(?:v-[\\w-]+|[@:#])[\\w:.-]*",
+          "name": "keyword.control.directive.ruvue"
+        },
+        {
+          "begin": "\"",
+          "end": "\"",
+          "name": "string.quoted.double.ruvue"
+        },
+        {
+          "begin": "'",
+          "end": "'",
+          "name": "string.quoted.single.ruvue"
+        },
+        {
+          "match": "[\\w:.-]+",
+          "name": "entity.other.attribute-name.ruvue"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+<template>
+  <window width="840px" height="480px">
+    <div class="exhibit" data-theme="light">
+      <div class="exhibit-head">
+        <div class="exhibit-mark"></div>
+        <text class="exhibit-name">Pico CSS</text>
+        <text class="exhibit-version">v2.1.1</text>
+        <div class="exhibit-space"></div>
+        <text class="exhibit-index">CSS GALLERY   05 / 06</text>
+      </div>
+      <div class="exhibit-body">
+        <div class="exhibit-row">
+          <text class="exhibit-label">Actions</text>
+          <button>Save changes</button>
+          <button class="secondary">Cancel</button>
+          <button disabled>Disabled</button>
+        </div>
+        <div class="exhibit-row">
+          <text class="exhibit-label">Outline</text>
+          <button class="outline">Default</button>
+          <button class="secondary outline">Secondary</button>
+          <button class="contrast outline">Contrast</button>
+        </div>
+        <div class="exhibit-row">
+          <text class="exhibit-label">Contrast</text>
+          <button class="contrast">Continue</button>
+          <button class="contrast" disabled>Disabled</button>
+        </div>
+      </div>
+    </div>
+  </window>
+</template>
+<style src="./vendor/Pico.css"></style>
+<style src="./exhibit.css"></style>

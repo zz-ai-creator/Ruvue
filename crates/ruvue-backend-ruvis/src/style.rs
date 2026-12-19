@@ -22,12 +22,14 @@ pub(crate) struct Style {
     content: [Option<Length>; 2],
     effects: effects::Effects,
     background: Option<u32>,
+    themed_button: bool,
     pub(crate) transition: u64,
     pub(crate) hide_outline: bool,
     pub(crate) inset_outline: Option<(f32, String)>,
     pub(crate) outer_outline: Option<(f32, String)>,
     pub(crate) inset_shadows: Vec<(f32, String)>,
-    outline_offset: Option<f32>,
+    pub(crate) outline_offset: Option<f32>,
+    pub(crate) typography: typography::Typography,
     radii: [f32; 4],
     image_radius: Option<f32>,
     object_fit: Option<String>,
@@ -40,6 +42,8 @@ pub(crate) struct Style {
     families: Vec<String>,
     pub language: Option<String>,
     line: Option<f32>,
+    #[serde(skip)]
+    line_factor: Option<f32>,
     align: Option<String>,
     pub(crate) resize: u8,
     wrap: bool,
@@ -70,8 +74,38 @@ fn direction(v: &str) -> Option<String> {
         _ => None,
     }
 }
+// Split only top-level CSS values. Spaces inside calc() belong to the same edge.
+fn logical_pair(value: &str) -> Option<(&str, &str)> {
+    let mut parser = cssparser::Parser::new(value);
+    let mut parts = [""; 2];
+    for (i, part) in parts.iter_mut().enumerate() {
+        parser.skip_whitespace();
+        if parser.is_exhausted() {
+            return (i == 1).then_some((value.trim(), value.trim()));
+        }
+        let start = parser.position();
+        if matches!(parser.next().ok()?, cssparser::Token::Function(_)) {
+            parser
+                .parse_nested_block(|q| {
+                    while q.next().is_ok() {}
+                    Ok::<_, cssparser::ParseError<()>>(())
+                })
+                .ok()?;
+        }
+        *part = parser.slice_from(start);
+    }
+    parser.is_exhausted().then_some((parts[0], parts[1]))
+}
+
 fn number(s: &str) -> Option<f32> {
     s.parse::<f32>().ok().filter(|v| v.is_finite() && *v >= 0.)
+}
+fn signed_px(s: &str) -> Option<f32> {
+    if let Some(n) = s.strip_prefix('-') {
+        Some(-px(n)?)
+    } else {
+        px(s)
+    }
 }
 fn px(s: &str) -> Option<f32> {
     if s == "0" {
@@ -155,12 +189,16 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                     }
                     color_after_lengths = !lengths.is_empty();
                     color = Some(pair[usize::from(dark)].clone());
-                } else if layer.try_parse(cssparser_color::Color::parse).is_ok() {
+                } else if let Ok((rgb, alpha)) = layer.try_parse(perceptual::parse_component) {
                     if color.is_some() {
                         return Err(error());
                     }
                     color_after_lengths = !lengths.is_empty();
-                    color = Some(ink(layer.slice_from(start).trim()).ok_or_else(error)?);
+                    color = Some(if alpha == 255 {
+                        format!("ui::Ink::Rgb({rgb})")
+                    } else {
+                        format!("ui::Ink::Rgba({})", (rgb << 8) | u32::from(alpha))
+                    });
                 } else {
                     if color_after_lengths {
                         return Err(error());
@@ -210,14 +248,7 @@ fn ink(s: &str) -> Option<String> {
     Some(format!("ui::Ink::Rgb({})", rgb(s)?))
 }
 fn color(s: &str) -> Option<(u32, u8)> {
-    let mut parser = cssparser::Parser::new(s);
-    let cssparser_color::Color::Rgba(color) =
-        parser.parse_entirely(cssparser_color::Color::parse).ok()?
-    else {
-        return None;
-    };
-    let rgb = u32::from_be_bytes([0, color.red, color.green, color.blue]);
-    Some((rgb, (color.alpha * 255.).round() as u8))
+    perceptual::parse(s)
 }
 fn rgba(s: &str) -> Option<u32> {
     let (rgb, a) = color(s)?;
@@ -227,8 +258,13 @@ fn rgb(s: &str) -> Option<u32> {
     let (rgb, a) = color(s)?;
     (a == 255).then_some(rgb)
 }
+mod defaults;
 mod effects;
 mod inline;
+mod perceptual;
+mod typography;
+// Quantize the 40/3 px UA control font to the 1/64 px layout grid.
+const CONTROL_SIZE: f32 = 853. / 64.;
 type RunPaint = (f32, u16, u32, bool, bool, bool);
 mod values;
 use values::Length;
@@ -270,6 +306,9 @@ pub(super) fn prepare(rules: &mut Vec<StyleRule>) {
             seen.insert((
                 file.clone(),
                 r.byte,
+                // Nested rules split one selector into distinct declaration runs.
+                // Repeated imports of the same run still share this location.
+                r.values.first().map(|d| d.byte),
                 r.scope,
                 r.class.clone(),
                 r.local_prefix,
@@ -350,7 +389,6 @@ fn candidate_property(tag: &str, name: &str) -> bool {
             ) && ![
                 "background",
                 "border",
-                "overflow",
                 "outline",
                 "grid-template",
                 "grid-auto",
@@ -453,9 +491,16 @@ pub(super) fn inherited_ids(
             key.retain_tokens(reads);
             key.paths.retain(|p| paths.contains(p.as_str()));
             // A block parent changes the formatting context of wrapping text.
-            let line_context =
-                (node.tag == "text").then(|| (style.block_container(), style.visible_overflow));
-            let key = (key, line_context);
+            let line_context = (node.tag == "text" || node.source_tag == "button")
+                .then(|| (style.block_container(), style.visible_overflow));
+            let editor_context = matches!(node.source_tag.as_str(), "input" | "textarea")
+                .then(|| style.column_alignment());
+            let key = (
+                key,
+                line_context,
+                editor_context,
+                style.layout.get("box_sizing"),
+            );
             let representatives = buckets.entry(key.0.bucket()).or_insert_with(Vec::new);
             if let Some((first, _)) = representatives.iter().find(|(_, k)| k == &key) {
                 return *first;
@@ -530,6 +575,23 @@ impl Style {
             .is_some_and(|d| d == "Display::Block")
     }
 
+    fn column_alignment(&self) -> Option<bool> {
+        let column = self
+            .layout
+            .get("flex_direction")?
+            .starts_with("FlexDirection::Column");
+        (column
+            && self
+                .layout
+                .get("display")
+                .is_none_or(|d| d == "Display::Flex"))
+        .then(|| {
+            self.layout
+                .get("align_items")
+                .is_none_or(|a| a == "AlignItems::STRETCH")
+        })
+    }
+
     fn inherited(parent: Option<&Self>) -> Self {
         let mut style = Style::default();
         if let Some(p) = parent {
@@ -545,7 +607,9 @@ impl Style {
             style.color = p.color;
             style.text_alpha = p.text_alpha;
             style.families.clone_from(&p.families);
+            style.typography.clone_from(&p.typography);
             style.line = p.line;
+            style.line_factor = p.line_factor;
             style.align.clone_from(&p.align);
             if let Some(legacy) = p.layout.get("text_align") {
                 style.layout.insert("text_align".into(), legacy.clone());
@@ -568,10 +632,41 @@ impl Style {
         state: usize,
         viewport: f32,
     ) -> Result<Self, Error> {
+        // The web document contributes two cascade contexts, not two
+        // rendered boxes. Keep host attributes and state on window alone.
+        let document;
+        let parent = if node.root && node.source_tag == "window" && parent.is_none() {
+            let mut ancestor = UiNode {
+                source_tag: "html".into(),
+                tag: "div".into(),
+                scopes: node.scopes.clone(),
+                flow: ruvue_compiler::Flow::Always,
+                byte: node.byte,
+                root: true,
+                attributes: vec![],
+                children: vec![],
+                inline_children: vec![],
+                content: None,
+                conditional: false,
+                raw_text: None,
+                origin: None,
+            };
+            // Only environment flags apply to the document ancestors.
+            let environment = state & (8192 | 16384);
+            let html = Self::lower(&ancestor, rules, None, &[], environment, viewport)?;
+            ancestor.source_tag = "body".into();
+            ancestor.root = false;
+            document = Self::lower(&ancestor, rules, Some(&html), &[], environment, viewport)?;
+            Some(&document)
+        } else {
+            parent
+        };
+        let font_root = node.root && node.source_tag != "window";
         let mut style = Self::inherited(parent);
         // A child edge can still match against parent.paths below. Do not
         // forward it to grandchildren unless this node starts a new match.
         style.paths.retain(|path| !path.ends_with('>'));
+        style.browser_defaults(node, state);
         style.element_defaults(node);
         // Text ink may extend past the glyph advance inside a visible line box.
         if node.tag == "text"
@@ -607,7 +702,7 @@ impl Style {
                     .insert(format!("margin.{start}"), "length(4.0)".into());
                 style
                     .layout
-                    .insert(format!("margin.{end}"), "length(16.0)".into());
+                    .insert(format!("margin.{end}"), "length(17.0)".into());
                 for edge in ["top", "bottom"] {
                     style
                         .layout
@@ -618,6 +713,7 @@ impl Style {
                     .insert("align_self".into(), "Some(AlignSelf::SAFE_CENTER)".into());
                 style.wrap = false;
                 style.line = None;
+                style.line_factor = None;
             }
             "button" => {
                 style
@@ -691,18 +787,22 @@ impl Style {
             let local = rule.scope.is_none_or(|id| node.scopes.contains(&id));
             let mut prefix = String::new();
             for (index, part) in rule.class.split_whitespace().enumerate() {
+                // A direct-child edge expires after one level. Its longer
+                // matched prefix may still be present on the parent.
+                let eligible = prefix.is_empty()
+                    || parent.is_some_and(|p| p.paths.contains(&path_key(rule, &prefix)));
                 if !prefix.is_empty() {
-                    if !parent.is_some_and(|p| p.paths.contains(&path_key(rule, &prefix))) {
-                        break;
-                    }
                     prefix.push(' ');
                 }
                 prefix.push_str(part);
+                if !eligible {
+                    continue;
+                }
                 let (class, flag) = selector(part);
                 if (local || rule.local_prefix.is_some_and(|count| index >= count))
-                    && class
-                        .split('.')
-                        .all(|atom| matches_atom(node, atom, |v| classes.contains(&v)))
+                    && class.split('.').all(|atom| {
+                        matches_at_state(node, atom, Some(state), |v| classes.contains(&v))
+                    })
                     && (state & flag == flag)
                 {
                     if prefix == rule.class {
@@ -718,10 +818,19 @@ impl Style {
             let mut classes = 0;
             let mut tags = 0;
             for part in r.class.split_whitespace() {
-                if part == "@scope" {
+                if matches!(part, "@scope" | "@*") {
                     continue;
                 }
-                if part.starts_with('@') && !part.starts_with("@root") {
+                if part.starts_with("@where(") {
+                    // Zero specificity, including its arguments.
+                } else if part.starts_with("@is(")
+                    && (part.contains("@[") || part.contains("@root"))
+                {
+                    classes += 1;
+                } else if part.starts_with('@')
+                    && !part.starts_with("@root")
+                    && !part.starts_with("@[")
+                {
                     tags += 1
                 } else {
                     classes += 1
@@ -748,24 +857,40 @@ impl Style {
                     classes,
                     tags,
                 );
-                cascade.push((priority, d, r.class.ends_with("::placeholder")));
+                cascade.push((
+                    priority,
+                    d,
+                    r.class.ends_with("::placeholder"),
+                    r.origin
+                        .as_deref()
+                        .zip(r.css_warnings.as_ref())
+                        .map(|(file, warnings)| (file, warnings, r.declaration_base)),
+                ));
             }
         }
         cascade.sort_by_key(|item| item.0);
         let declarations: Vec<_> = cascade.iter().filter(|v| !v.2).map(|v| v.1).collect();
-        let placeholder = cascade.iter().filter(|v| v.2).map(|v| v.1);
+
         for d in &declarations {
-            if d.important && !d.name.starts_with("--") {
-                let key = match d.name.as_str() {
-                    "background-color" => "background",
-                    key => key,
-                };
-                if !style.important.iter().any(|s| s == key) {
-                    style.important.push(key.into());
-                }
-            }
             if d.name.starts_with("--") {
-                Arc::make_mut(&mut style.tokens).insert(d.name.clone(), d.source.clone());
+                // CSS-wide keywords on custom properties act at declaration
+                // time. A later inherit must restore the parent's computed
+                // token, not substitute the word "inherit" at the use site.
+                let value = d.source.trim();
+                let tokens = Arc::make_mut(&mut style.tokens);
+                if value.eq_ignore_ascii_case("initial") {
+                    tokens.remove(&d.name);
+                } else if value.eq_ignore_ascii_case("inherit")
+                    || value.eq_ignore_ascii_case("unset")
+                {
+                    if let Some(inherited) = parent.and_then(|p| p.tokens.get(&d.name)) {
+                        tokens.insert(d.name.clone(), inherited.clone());
+                    } else {
+                        tokens.remove(&d.name);
+                    }
+                } else {
+                    tokens.insert(d.name.clone(), d.source.clone());
+                }
             }
         }
         let locals: Vec<_> = declarations
@@ -795,161 +920,406 @@ impl Style {
                 style.scheme = Some(scheme);
             }
         }
-        // Root font-size resolves its own rem against the initial size.
-        if node.root
-            && let Some(d) = declarations.iter().rev().find(|d| d.name == "font-size")
-        {
-            style.rem = values::resolve(&d.source, &style.tokens, Some(16.))
-                .as_deref()
-                .and_then(px);
+        // Font size depends on the parent. Other em lengths depend on the
+        // winning local size, even when their declarations occur first.
+        let inherited_size = parent.and_then(|p| p.size).unwrap_or(16.);
+        let font_units = values::FontUnits {
+            rem: if font_root {
+                16.
+            } else {
+                style.rem.unwrap_or(16.)
+            },
+            em: inherited_size,
+            font_percentage: true,
+        };
+        let computed_size = declarations
+            .iter()
+            .rev()
+            .find_map(|d| {
+                if !matches!(d.name.as_str(), "font" | "font-size") {
+                    return None;
+                }
+                let raw = values::resolve(&d.source, &style.tokens, Some(font_units))?;
+                if raw.eq_ignore_ascii_case("initial") {
+                    return Some(16.);
+                }
+                if raw.eq_ignore_ascii_case("inherit") || raw.eq_ignore_ascii_case("unset") {
+                    return Some(inherited_size);
+                }
+                if d.name != "font-size" {
+                    return None;
+                }
+                px(&raw).filter(|n| *n > 0. && *n <= 512.)
+            })
+            .or(style.size)
+            .unwrap_or(16.);
+        if font_root {
+            style.rem = Some(computed_size);
         }
-        for (d, hint) in declarations
-            .into_iter()
-            .map(|d| (d, false))
-            .chain(placeholder.map(|d| (d, true)))
+        let mut native_appearance = true;
+        let mut translation = [0.; 2];
+        let mut outline_width = None;
+        let mut outline_color = None;
+        let mut solid_outline = false;
+        for &(_, d, hint, origin) in cascade
+            .iter()
+            // Direction is a computed input to logical properties regardless of source order.
+            .filter(|v| !v.2 && v.1.name == "direction")
+            .chain(cascade.iter().filter(|v| !v.2 && v.1.name != "direction"))
+            .chain(cascade.iter().filter(|v| v.2))
         {
-            if matches!(
-                d.name.as_str(),
-                "flex-direction" | "flex-wrap" | "flex-flow" | "flex-line-count"
-            ) {
-                style.flex_declaration = Some(d.byte);
-            }
-            if node.tag == "span"
-                && !matches!(
-                    d.name.as_str(),
-                    "color"
-                        | "font-size"
-                        | "font-weight"
-                        | "font-style"
-                        | "text-decoration"
-                        | "text-decoration-line"
-                )
-                && !d.name.starts_with("--")
-            {
-                return Err((d.byte, format!("Inline span does not support {}", d.name)));
-            }
-            if hint && d.name != "color" {
-                return Err((d.byte, "Only color is supported on ::placeholder".into()));
-            }
             if d.name.starts_with("--") {
                 continue;
             }
-            let v = values::resolve(
-                &d.source,
-                &style.tokens,
-                Some(if node.root && d.name == "font-size" {
-                    16.
-                } else {
-                    style.rem.unwrap_or(16.)
-                }),
-            )
-            .ok_or_else(|| {
-                (
-                    d.byte,
-                    format!(
-                        "Unknown or cyclic CSS variable or invalid expression {}",
-                        d.source
-                    ),
+            let previous = origin.map(|_| style.clone());
+            let result = (|| -> Result<(), Error> {
+                if matches!(
+                    d.name.as_str(),
+                    "flex-direction" | "flex-wrap" | "flex-flow" | "flex-line-count"
+                ) {
+                    style.flex_declaration = Some(d.byte);
+                }
+                if node.tag == "span"
+                    && !matches!(
+                        d.name.as_str(),
+                        "color"
+                            | "font-size"
+                            | "font-weight"
+                            | "font-style"
+                            | "text-decoration"
+                            | "text-decoration-line"
+                    )
+                    && !d.name.starts_with("--")
+                {
+                    return Err((d.byte, format!("Inline span does not support {}", d.name)));
+                }
+                if hint && d.name != "color" {
+                    return Err((d.byte, "Only color is supported on ::placeholder".into()));
+                }
+
+                let v = values::resolve(
+                    &d.source,
+                    &style.tokens,
+                    Some(if d.name == "font-size" {
+                        font_units
+                    } else {
+                        values::FontUnits {
+                            rem: style.rem.unwrap_or(16.),
+                            em: computed_size,
+                            font_percentage: d.name == "line-height",
+                        }
+                    }),
                 )
-            })?
-            .to_owned();
-            let use_dark = match style.scheme.as_deref() {
-                Some("dark") => true,
-                Some("light") => false,
-                _ => state & 8192 != 0,
-            };
-            let mut v = v.as_str();
-            if d.name == "outline" && node.tag != "text" && !matches!(v, "none" | "auto") {
+                .ok_or_else(|| {
+                    (
+                        d.byte,
+                        format!(
+                            "Unknown or cyclic CSS variable or invalid expression {}",
+                            d.source
+                        ),
+                    )
+                })?
+                .to_owned();
+                let use_dark = match style.scheme.as_deref() {
+                    Some("dark") => true,
+                    Some("light") => false,
+                    _ => state & 8192 != 0,
+                };
+                let mut v = v.as_str();
+                if !hint && d.name == "box-sizing" && v.eq_ignore_ascii_case("inherit") {
+                    let sizing = parent.map_or("BoxSizing::ContentBox", |p| {
+                        p.layout
+                            .get("box_sizing")
+                            .map_or("BoxSizing::BorderBox", String::as_str)
+                    });
+                    style.layout.insert("box_sizing".into(), sizing.into());
+                    return Ok(());
+                }
+                if !hint
+                    && (v.eq_ignore_ascii_case("initial")
+                        || v.eq_ignore_ascii_case("inherit")
+                        || v.eq_ignore_ascii_case("unset")
+                        || (d.name == "color" && v.eq_ignore_ascii_case("currentcolor")))
+                {
+                    let initial = Self::default();
+                    let src = if v.eq_ignore_ascii_case("initial") {
+                        &initial
+                    } else {
+                        parent.unwrap_or(&initial)
+                    };
+                    match d.name.as_str() {
+                        "color" => {
+                            style.color = src.color;
+                            style.text_alpha = src.text_alpha;
+                            style.local_color = true;
+                            return Ok(());
+                        }
+                        "letter-spacing" => {
+                            style.typography.spacing = src.typography.spacing;
+                            return Ok(());
+                        }
+                        "font-feature-settings" => {
+                            style
+                                .typography
+                                .features
+                                .clone_from(&src.typography.features);
+                            return Ok(());
+                        }
+                        "font-variation-settings" => {
+                            style
+                                .typography
+                                .variations
+                                .clone_from(&src.typography.variations);
+                            return Ok(());
+                        }
+                        "font" => {
+                            style
+                                .typography
+                                .features
+                                .clone_from(&src.typography.features);
+                            style
+                                .typography
+                                .variations
+                                .clone_from(&src.typography.variations);
+                            style.size = src.size;
+                            style.weight = src.weight;
+                            style.italic = src.italic;
+                            style.families.clone_from(&src.families);
+                            style.line = src.line;
+                            style.line_factor = src.line_factor;
+                            return Ok(());
+                        }
+                        "font-size" => {
+                            style.size = src.size;
+                            return Ok(());
+                        }
+                        "font-family" => {
+                            style.families.clone_from(&src.families);
+                            return Ok(());
+                        }
+                        "font-weight" => {
+                            style.weight = src.weight;
+                            return Ok(());
+                        }
+                        "font-style" => {
+                            style.italic = src.italic;
+                            return Ok(());
+                        }
+                        "line-height" => {
+                            style.line = src.line;
+                            style.line_factor = src.line_factor;
+                            return Ok(());
+                        }
+                        _ => {}
+                    }
+                }
+                if d.name == "appearance"
+                    && node.source_tag == "button"
+                    && matches!(v, "button" | "auto" | "none")
+                {
+                    native_appearance = v != "none";
+                    return Ok(());
+                }
+                if d.name == "translate"
+                    && node.tag != "text"
+                    && let Some(delta) = effects::translation(v)
+                {
+                    translation = delta;
+                    return Ok(());
+                }
+                if node.tag != "text" {
+                    match d.name.as_str() {
+                        "outline-width" if px(v).is_some_and(|n| n > 0.) => {
+                            outline_width = px(v);
+                            return Ok(());
+                        }
+                        "outline-color" if ink(v).is_some() => {
+                            outline_color = ink(v);
+                            return Ok(());
+                        }
+                        "outline-style" if matches!(v, "solid" | "none") => {
+                            solid_outline = v == "solid";
+                            return Ok(());
+                        }
+                        "outline" if matches!(v, "none" | "auto") => {
+                            outline_width = None;
+                            outline_color = None;
+                            solid_outline = false;
+                        }
+                        _ => {}
+                    }
+                }
+                if d.name == "outline" && node.tag != "text" && !matches!(v, "none" | "auto") {
+                    let bad = || {
+                        (
+                            d.byte,
+                            "Expected a solid outline with a positive pixel width and color"
+                                .to_string(),
+                        )
+                    };
+                    let (width, tail) = v.split_once(char::is_whitespace).ok_or_else(bad)?;
+                    let width = px(width).filter(|n| *n > 0.).ok_or_else(bad)?;
+                    let color = tail
+                        .trim()
+                        .strip_prefix("solid")
+                        .filter(|s| s.starts_with(char::is_whitespace))
+                        .ok_or_else(bad)?
+                        .trim();
+                    let value = if let Some(pair) = color
+                        .strip_prefix("light-dark(")
+                        .and_then(|v| v.strip_suffix(')'))
+                    {
+                        let (a, b) = pair.split_once(',').ok_or_else(bad)?;
+                        let a = ink(a.trim()).ok_or_else(bad)?;
+                        let b = ink(b.trim()).ok_or_else(bad)?;
+                        if use_dark { b } else { a }
+                    } else {
+                        ink(color).ok_or_else(bad)?
+                    };
+                    outline_width = Some(width);
+                    outline_color = Some(value);
+                    solid_outline = true;
+                    style.hide_outline = true;
+                    return Ok(());
+                }
+                if d.name != "box-shadow"
+                    && let Some(pair) = v
+                        .strip_prefix("light-dark(")
+                        .and_then(|s| s.strip_suffix(')'))
+                {
+                    let (light, dark) = pair
+                        .split_once(',')
+                        .ok_or((d.byte, "Expected two colors".to_string()))?;
+                    if ink(light.trim()).is_none()
+                        || ink(dark.trim()).is_none()
+                        || !matches!(
+                            d.name.as_str(),
+                            "color"
+                                | "background"
+                                | "background-color"
+                                | "border-color"
+                                | "border-top-color"
+                                | "border-right-color"
+                                | "border-bottom-color"
+                                | "border-left-color"
+                        )
+                    {
+                        return Err((d.byte, "Expected two literal colors".into()));
+                    }
+                    v = if use_dark { dark.trim() } else { light.trim() };
+                }
+                if hint {
+                    style.placeholder =
+                        Some(ink(v).ok_or((d.byte, "Expected a placeholder color".to_owned()))?);
+                    return Ok(());
+                }
+                // Inline flex containers are blockified when they are flex/grid items.
+                let v = if d.name == "display"
+                    && v == "inline-flex"
+                    && parent.is_some_and(|p| {
+                        p.layout.get("display").is_some_and(|mode| {
+                            matches!(mode.as_str(), "Display::Flex" | "Display::Grid")
+                        })
+                    }) {
+                    "flex"
+                } else {
+                    v
+                };
                 let bad = || {
                     (
                         d.byte,
-                        "Expected a solid outline with a positive pixel width and color"
-                            .to_string(),
+                        format!(
+                            "Unsupported Ruvis CSS declaration on {}: {}: {}",
+                            node.tag, d.name, d.source
+                        ),
                     )
                 };
-                let (width, tail) = v.split_once(char::is_whitespace).ok_or_else(bad)?;
-                let width = px(width).filter(|n| *n > 0.).ok_or_else(bad)?;
-                let color = tail
-                    .trim()
-                    .strip_prefix("solid")
-                    .filter(|s| s.starts_with(char::is_whitespace))
-                    .ok_or_else(bad)?
-                    .trim();
-                let value = if let Some(pair) = color
-                    .strip_prefix("light-dark(")
-                    .and_then(|v| v.strip_suffix(')'))
-                {
-                    let (a, b) = pair.split_once(',').ok_or_else(bad)?;
-                    let a = ink(a.trim()).ok_or_else(bad)?;
-                    let b = ink(b.trim()).ok_or_else(bad)?;
-                    if use_dark { b } else { a }
+                let (first, second) = style.physical_edges(&d.name);
+                if let Some(end) = second {
+                    let (a, b) = logical_pair(v).ok_or_else(bad)?;
+                    style.set(d, first, a, node, use_dark).ok_or_else(bad)?;
+                    style.set(d, end, b, node, use_dark).ok_or_else(bad)?;
                 } else {
-                    ink(color).ok_or_else(bad)?
-                };
-                style.inset_outline = Some((width, value));
-                style.hide_outline = true;
-                continue;
-            }
-            if d.name != "box-shadow"
-                && let Some(pair) = v
-                    .strip_prefix("light-dark(")
-                    .and_then(|s| s.strip_suffix(')'))
-            {
-                let (light, dark) = pair
-                    .split_once(',')
-                    .ok_or((d.byte, "Expected two colors".to_string()))?;
-                if ink(light.trim()).is_none()
-                    || ink(dark.trim()).is_none()
-                    || !matches!(
-                        d.name.as_str(),
-                        "color"
-                            | "background"
-                            | "background-color"
-                            | "border-color"
-                            | "border-top-color"
-                            | "border-right-color"
-                            | "border-bottom-color"
-                            | "border-left-color"
-                    )
-                {
-                    return Err((d.byte, "Expected two literal colors".into()));
+                    style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
                 }
-                v = if use_dark { dark.trim() } else { light.trim() };
+                Ok(())
+            })();
+            if let Err((at, message)) = result {
+                if let (Some((file, warnings, base)), Some(before)) = (origin, previous) {
+                    style = before;
+                    let at = at - base;
+                    if warnings.lock().unwrap().insert((at, message.clone())) {
+                        eprintln!(
+                            "warning: {}:{at}: skipped declaration: {message}",
+                            file.display()
+                        );
+                    }
+                    continue;
+                }
+                return Err((at, message));
             }
-            if hint {
-                style.placeholder =
-                    Some(ink(v).ok_or((d.byte, "Expected a placeholder color".to_owned()))?);
-                continue;
+            if d.important && !d.name.starts_with("--") {
+                let (first, second) = style.physical_edges(&d.name);
+                for key in std::iter::once(first).chain(second) {
+                    let key = if key == "background-color" {
+                        "background"
+                    } else {
+                        key
+                    };
+                    if !style.important.iter().any(|s| s == key) {
+                        style.important.push(key.into());
+                    }
+                }
             }
-            style.set(d, v, node, use_dark).ok_or_else(|| {
-                (
-                    d.byte,
-                    format!(
-                        "Unsupported Ruvis CSS declaration on {}: {}: {}",
-                        node.tag, d.name, d.source
-                    ),
-                )
-            })?;
+        }
+        // Unitless line height inherits as a multiplier of each element's own font.
+        if let Some(factor) = style.line_factor {
+            style.line = Some(factor * style.size.unwrap_or(16.));
         }
         // Empty editors have no text child to measure. Reserve one line for
         // inputs and two for textareas, with a nominal twenty-column width.
-        if matches!(node.source_tag.as_str(), "input" | "textarea") {
-            let em = style.size.unwrap_or(16.);
-            let rows = if node.source_tag == "textarea" {
-                2.
-            } else {
-                1.
-            };
-            let height = rows * style.line.unwrap_or(em * 1.25);
-            for (axis, value) in [("width", 10. * em), ("height", height)] {
+        if defaults::is_editor(node) {
+            let em = style.size.unwrap_or(CONTROL_SIZE);
+            let multiline = node.source_tag == "textarea";
+            let rows = if multiline { 2. } else { 1. };
+            // Chromium's 20-column intrinsic sizes include the editor gutter.
+            // These are content dimensions, before CSS padding and border.
+            let advance = if multiline { 7. } else { 7.7 };
+            let width = (20_f32 * advance * em / CONTROL_SIZE).round() + 15.;
+            let height = rows * style.line.unwrap_or((em * 1.125).round());
+            // A fallback intrinsic width must not turn an auto cross size into
+            // a definite width. Leave explicit widths and non-stretch items alone.
+            let stretch = parent
+                .and_then(Self::column_alignment)
+                .is_some_and(|default| {
+                    style
+                        .layout
+                        .get("align_self")
+                        .map_or(default, |a| a == "Some(AlignSelf::STRETCH)")
+                })
+                && !style
+                    .layout
+                    .get("position")
+                    .is_some_and(|p| p == "Position::Absolute");
+            for (axis, value) in [("width", width), ("height", height)] {
+                if axis == "width" && stretch {
+                    continue;
+                }
                 style
                     .layout
                     .entry(format!("size.{axis}"))
                     .or_insert_with(|| format!("length({value:?})"));
             }
         }
+        // text-overflow only replaces ink when this box clips its inline axis.
+        if node.tag == "text" && style.ellipsis && !style.layout.contains_key("overflow.x") {
+            style.visible_overflow[0] = true;
+        }
+        style.resolve_overflow_axes();
+        if style.visible_overflow[0] {
+            style.ellipsis = false;
+        }
         if node.root {
-            style.rem = Some(style.size.unwrap_or(16.));
             style.content = [
                 Some(Length {
                     vw: 1.,
@@ -989,19 +1359,15 @@ impl Style {
                 }
             }
         }
-        if let Some((width, _)) = &style.inset_outline
-            && style.outline_offset.unwrap_or_default() != 0.0
-            && style.outline_offset != Some(-width)
-        {
-            return Err((
-                node.byte,
-                "A solid outline requires outline-offset equal to zero or its negative width"
-                    .into(),
-            ));
+        style.themed_button &= native_appearance;
+        if translation != [0.; 2] {
+            style.effects.prepend_translation(translation);
         }
-        if style.outline_offset.unwrap_or_default() == 0.0 {
-            style.outer_outline = style.inset_outline.take();
+        if solid_outline && let (Some(width), Some(color)) = (outline_width, outline_color) {
+            style.inset_outline = Some((width, color));
+            style.hide_outline = true;
         }
+        style.outer_outline = style.inset_outline.take();
         // A flex leaf would avoid the entire float. Let Taffy share the parent
         // block context and leave explicit formatting contexts untouched.
         if node.tag == "text"
@@ -1026,11 +1392,30 @@ impl Style {
                 .layout
                 .insert("display".into(), "Display::Block".into());
         }
+        if node.source_tag == "button"
+            && let Some(parent) = parent
+        {
+            style.button_strut(parent);
+        }
         style.finish_document_style(node);
+        // Chrome's Chinese Windows profile applies a minimum to the default
+        // heading font after resolving em margins. Keep explicit sizes intact.
+        if node.source_tag == "h6" && !cascade.iter().any(|v| v.1.name == "font-size") {
+            style.size = style.size.map(|size| size.max(12.));
+        }
         if !node.inline_children.is_empty() {
             let mut paints = Vec::new();
             style.run_paints(&node.inline_children, rules, state, viewport, &mut paints)?;
             style.runs = paints;
+        } else if node.tag == "text" && (style.italic || style.underline) {
+            style.runs.push((
+                style.size.unwrap_or(16.),
+                style.weight.unwrap_or(400),
+                style.text_alpha.or(style.color).unwrap_or(0),
+                style.text_alpha.is_some(),
+                style.italic,
+                style.underline,
+            ));
         }
         if style.wrap && style.ellipsis {
             return Err((node.byte, "Ellipsis requires white-space: nowrap".into()));
@@ -1038,17 +1423,65 @@ impl Style {
         Ok(style)
     }
 
-    fn set(&mut self, d: &Declaration, v: &str, node: &UiNode, dark: bool) -> Option<()> {
-        let key = d.name.as_str();
+    fn physical_edges<'a>(&self, key: &'a str) -> (&'a str, Option<&'a str>) {
+        let rtl = self
+            .layout
+            .get("direction")
+            .is_some_and(|v| v.ends_with("::Rtl"));
+        let (start, end) = match key {
+            "padding-inline" | "padding-inline-start" | "padding-inline-end" => {
+                if rtl {
+                    ("padding-right", "padding-left")
+                } else {
+                    ("padding-left", "padding-right")
+                }
+            }
+            "margin-inline" | "margin-inline-start" | "margin-inline-end" => {
+                if rtl {
+                    ("margin-right", "margin-left")
+                } else {
+                    ("margin-left", "margin-right")
+                }
+            }
+            "padding-block" | "padding-block-start" | "padding-block-end" => {
+                ("padding-top", "padding-bottom")
+            }
+            "margin-block" | "margin-block-start" | "margin-block-end" => {
+                ("margin-top", "margin-bottom")
+            }
+            _ => return (key, None),
+        };
+        if key.ends_with("-start") {
+            (start, None)
+        } else if key.ends_with("-end") {
+            (end, None)
+        } else {
+            (start, Some(end))
+        }
+    }
+
+    fn set(
+        &mut self,
+        d: &Declaration,
+        key: &str,
+        v: &str,
+        node: &UiNode,
+        dark: bool,
+    ) -> Option<()> {
         let panel = node.tag != "text";
+        if key.starts_with("background") || key.starts_with("border") {
+            self.themed_button = false;
+        }
         let field = key.replace('-', "_");
         let value = match key {
+            "letter-spacing" | "font-feature-settings" | "font-variation-settings"
+                if !matches!(node.source_tag.as_str(), "input" | "textarea") =>
+            {
+                return self.typography.apply(key, v);
+            }
             "direction" => direction(v)?,
             "outline-offset" if panel => {
-                self.outline_offset = Some(match v {
-                    "0" | "0px" => 0.0,
-                    _ => -px(v.strip_prefix('-')?)?,
-                });
+                self.outline_offset = Some(signed_px(v)?);
                 return Some(());
             }
             "outline" if panel => {
@@ -1223,7 +1656,7 @@ impl Style {
                     _ => px(v)?,
                 }
             ),
-            "overflow" | "overflow-x" | "overflow-y" if panel => {
+            "overflow" | "overflow-x" | "overflow-y" => {
                 let mut parts = v.split_whitespace();
                 let first = parts.next()?;
                 let second = if key == "overflow" {
@@ -1257,16 +1690,19 @@ impl Style {
             "border-top-width"
             | "border-right-width"
             | "border-bottom-width"
-            | "border-left-width"
-                if panel =>
-            {
+            | "border-left-width" => {
                 self.layout.insert(
                     format!("border.{}", key.split('-').nth(1)?),
                     format!("length({:?})", px(v)?),
                 );
                 return Some(());
             }
-            "border" if panel && matches!(v, "0" | "none") => {
+            "border"
+                if matches!(v, "0" | "none" | "0 solid" | "0px solid")
+                    || v.strip_prefix("none ")
+                        .and_then(|color| ink(color.trim()))
+                        .is_some() =>
+            {
                 self.border = None;
                 self.sides = Default::default();
                 for side in ["top", "right", "bottom", "left"] {
@@ -1275,12 +1711,13 @@ impl Style {
                 }
                 return Some(());
             }
-            "border" if panel => {
-                let parts = v.split_whitespace().collect::<Vec<_>>();
-                let [width, "solid", color] = parts.as_slice() else {
+            "border" => {
+                let (width, tail) = v.split_once(char::is_whitespace)?;
+                let (kind, color) = tail.trim_start().split_once(char::is_whitespace)?;
+                if kind != "solid" {
                     return None;
-                };
-                self.border = Some(ink(color)?);
+                }
+                self.border = Some(ink(color.trim())?);
                 self.sides = Default::default();
                 for side in ["top", "right", "bottom", "left"] {
                     self.layout.insert(
@@ -1290,7 +1727,12 @@ impl Style {
                 }
                 return Some(());
             }
-            "border-color" if panel => {
+            "border-color" => {
+                if let Some(color) = ink(v) {
+                    self.border = Some(color);
+                    self.sides = Default::default();
+                    return Some(());
+                }
                 let colors = v.split_whitespace().map(ink).collect::<Option<Vec<_>>>()?;
                 let sides = match colors.as_slice() {
                     [a] => [a, a, a, a],
@@ -1306,9 +1748,7 @@ impl Style {
             "border-top-color"
             | "border-right-color"
             | "border-bottom-color"
-            | "border-left-color"
-                if panel =>
-            {
+            | "border-left-color" => {
                 let i = match key {
                     "border-top-color" => 0,
                     "border-right-color" => 1,
@@ -1316,6 +1756,25 @@ impl Style {
                     _ => 3,
                 };
                 self.sides[i] = Some(ink(v)?);
+                return Some(());
+            }
+            "border-start-start-radius"
+            | "border-start-end-radius"
+            | "border-end-start-radius"
+            | "border-end-end-radius"
+                if panel =>
+            {
+                let rtl = self
+                    .layout
+                    .get("direction")
+                    .is_some_and(|v| v.ends_with("::Rtl"));
+                let right = key.ends_with("-end-radius") ^ rtl;
+                let bottom = key.starts_with("border-end-");
+                self.radii[if bottom {
+                    3 - usize::from(right)
+                } else {
+                    usize::from(right)
+                }] = px(v)?;
                 return Some(());
             }
             "border-top-left-radius"
@@ -1346,7 +1805,18 @@ impl Style {
                 return (!self.families.iter().any(String::is_empty)).then_some(());
             }
             "line-height" => {
-                self.line = Some(px(v).filter(|v| *v > 0.)?);
+                let (line, factor) = if v == "normal" {
+                    (None, None)
+                } else if let Ok(n) = v.parse::<f32>() {
+                    if !n.is_finite() || n <= 0. {
+                        return None;
+                    }
+                    (None, Some(n))
+                } else {
+                    (Some(px(v).filter(|v| *v > 0.)?), None)
+                };
+                self.line = line;
+                self.line_factor = factor;
                 return Some(());
             }
             "float" => format!(
@@ -1548,7 +2018,6 @@ impl Style {
             | "grid-row-start" | "grid-row-end" => {
                 return grid::place(&mut self.layout, key, v, &d.value);
             }
-            "border-width" if !panel => return None,
             "padding" | "margin" | "inset" | "border-width" => {
                 let parts: Vec<_> = v.split_whitespace().collect();
                 let sides = match parts.as_slice() {
@@ -1649,14 +2118,7 @@ impl Style {
             value["align"] = serde_json::json!(self.resolved_align());
         }
         let map = value.as_object_mut()?;
-        for key in [
-            "basis",
-            "content",
-            "tokens",
-            "rem",
-            "outline_offset",
-            "scheme",
-        ] {
+        for key in ["basis", "content", "tokens", "rem", "scheme"] {
             map.remove(key);
         }
         for (key, formula) in &self.viewport {
@@ -1761,13 +2223,13 @@ impl Style {
     }
     pub(crate) fn svg_color(&self) -> String {
         self.text_alpha.map_or_else(
-            || format!("#{:06x}", self.color.unwrap_or(0x213452)),
+            || format!("#{:06x}", self.color.unwrap_or(0x000000)),
             |v| format!("#{v:08x}"),
         )
     }
     pub fn text_ink(&self) -> String {
         self.text_alpha.map_or_else(
-            || format!("ui::Ink::Rgb({})", self.color.unwrap_or(0x213452)),
+            || format!("ui::Ink::Rgb({})", self.color.unwrap_or(0x000000)),
             |c| format!("ui::Ink::Rgba({c})"),
         )
     }
@@ -1775,7 +2237,7 @@ impl Style {
         let ink = self.text_ink();
         format!(
             "ui::Visual::Text(STRINGS[{id}].into(), {:?}, {}, {ink})",
-            self.size.unwrap_or(22.),
+            self.size.unwrap_or(16.),
             self.weight.unwrap_or(400)
         )
     }
@@ -1785,7 +2247,6 @@ impl Style {
     pub fn needs_scene_style(&self) -> bool {
         self.effects != effects::Effects::default()
             || self.layout.values().any(|v| v.contains("vp["))
-            || self.visible_overflow.contains(&true)
             || self.scroll.iter().any(|v| *v)
             || self.inset_outline.is_some()
             || self.outer_outline.is_some()
@@ -1794,6 +2255,7 @@ impl Style {
             || self.has_side_colors()
             || !self.shadows.is_empty()
             || self.radii.iter().any(|x| *x != self.radii[0])
+            || self.typography != typography::Typography::default()
             || !self.families.is_empty()
             || self.line.is_some()
             || self.align.is_some()
@@ -1853,48 +2315,118 @@ impl Style {
         self.sides.iter().any(Option::is_some)
     }
     pub fn extra(&self, text: bool) -> String {
+        let opt = |s: &Option<String>| {
+            s.as_ref()
+                .map_or_else(|| "None".into(), |s| format!("Some({s})"))
+        };
+        let mut border = self.border.clone();
+        let colors = if self.has_side_colors() {
+            let fallback = border.get_or_insert_with(|| self.text_ink());
+            let inks = self
+                .sides
+                .iter()
+                .map(|side| side.as_ref().unwrap_or(fallback).as_str())
+                .collect::<Vec<_>>();
+            format!("Some([{}])", inks.join(","))
+        } else {
+            "None".into()
+        };
         if text {
             format!(
-                "Extras::Text({}, {:?})",
+                "Extras::Text({}, {:?}, {}, {colors})",
                 self.text_style(),
-                self.visible_overflow
+                self.visible_overflow,
+                opt(&border)
             )
         } else {
-            let opt = |s: &Option<String>| {
-                s.as_ref()
-                    .map_or_else(|| "None".into(), |s| format!("Some({s})"))
-            };
-            let mut border = self.border.clone();
-            let colors = if self.has_side_colors() {
-                let fallback = border.get_or_insert_with(|| self.text_ink());
-                let inks = self
-                    .sides
-                    .iter()
-                    .map(|side| side.as_ref().unwrap_or(fallback).as_str())
-                    .collect::<Vec<_>>();
-                format!("Some([{}])", inks.join(","))
-            } else {
-                "None".into()
-            };
             let (single, layers) = match self.shadows.as_slice() {
                 [only] => (format!("Some({only})"), String::new()),
                 layers => ("None".to_string(), layers.join(",")),
             };
             format!(
-                "Extras::Panel(ui::Decoration{{radii:{:?},border:{},shadow:{single}}},{:?},{:?},{colors},&[{layers}])",
+                "Extras::Panel(ui::Decoration{{radii:{:?},border:{},shadow:{single}}},{:?},{:?},{colors},&[{layers}],{})",
                 self.radii,
                 opt(&border),
                 self.scroll,
-                self.visible_overflow
+                self.visible_overflow,
+                self.themed_button
             )
         }
     }
 }
-pub fn matches_atom<'a>(node: &UiNode, atom: &'a str, has: impl FnOnce(&'a str) -> bool) -> bool {
+pub fn matches_atom(node: &UiNode, atom: &str, has: impl FnMut(&str) -> bool) -> bool {
+    matches_at_state(node, atom, None, has)
+}
+
+fn matches_at_state(
+    node: &UiNode,
+    atom: &str,
+    state: Option<usize>,
+    mut has: impl FnMut(&str) -> bool,
+) -> bool {
+    if let Some(options) = atom
+        .strip_prefix("@is(")
+        .or_else(|| atom.strip_prefix("@where("))
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        return options
+            .split(',')
+            .any(|item| matches_simple(node, item, state, &mut has));
+    }
+    matches_simple(node, atom, state, &mut has)
+}
+
+fn matches_simple(
+    node: &UiNode,
+    atom: &str,
+    state: Option<usize>,
+    has: &mut dyn FnMut(&str) -> bool,
+) -> bool {
     match atom.strip_prefix('@') {
+        // Candidate filtering runs before the two document contexts exist.
+        // During the cascade only their own element selectors may match.
+        Some("html" | "body" | "root") if node.root && node.source_tag == "window" => {
+            state.is_none()
+        }
         Some("root") => node.root,
-        Some("scope") => true,
+        Some("scope" | "*") => true,
+        // The live host moves the disabled attribute into its state table.
+        // Keep candidates during filtering, then test the actual variant.
+        Some("[disabled]")
+            if matches!(
+                node.source_tag.as_str(),
+                "button" | "input" | "textarea" | "select"
+            ) =>
+        {
+            state.is_none_or(|s| s & 8 != 0)
+        }
+        Some(attr) if attr.starts_with('[') && attr.ends_with(']') => {
+            let attr = &attr[1..attr.len() - 1];
+            let (key, value) = attr
+                .split_once('=')
+                .map_or((attr, None), |(k, v)| (k, Some(v)));
+            node.attributes.iter().any(|a| {
+                a.role == Role::Literal && a.name == key && value.is_none_or(|v| a.value == v)
+            }) || (key.starts_with("data-") && has(atom))
+        }
+        Some(exclude) if exclude.starts_with('!') => !exclude[1..].split(',').any(|part| {
+            let Some(attr) = part.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
+                return has(part);
+            };
+            node.attributes.iter().any(|a| {
+                if let Some((key, exclusions)) = attr.split_once("!=") {
+                    return a.name == key
+                        && (a.role != Role::Literal
+                            || !exclusions.split('|').any(|v| v == a.value));
+                }
+                match attr.split_once('=') {
+                    Some((key, v)) => a.name == key && (a.role != Role::Literal || a.value == v),
+                    None => a.name == attr,
+                }
+            })
+        }),
         Some(tag) => tag == node.source_tag,
+        None if atom.contains('\u{1f}') => has(&atom.replace('\u{1f}', ":")),
         None => has(atom),
     }
 }
@@ -1928,6 +2460,282 @@ pub fn selector(s: &str) -> (&str, usize) {
 #[cfg(test)]
 mod selector_list_tests {
     use super::*;
+
+    #[test]
+    fn duplicate_imports_keep_every_run_around_conditional_rules() {
+        let c = ruvue_compiler::compile(
+            r#"<template><div class="box"/></template>
+               <style>.box { display:flex; color:blue;
+                   @media(width >= 40rem) {color:red}
+                   padding:2px; }</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let mut rules = c.styles.clone();
+        for r in &mut rules {
+            r.origin = Some("sheet.css".into());
+        }
+        rules.extend_from_within(..);
+        prepare(&mut rules);
+        assert_eq!(rules.len(), 3);
+        let refs = rules.iter().collect::<Vec<_>>();
+        for (width, color) in [(639., 0x0000ff), (640., 0xff0000)] {
+            let style = Style::lower(&c.root, &refs, None, &[], 0, width).unwrap();
+            assert_eq!(style.layout["display"], "Display::Flex");
+            assert_eq!(style.layout["padding.left"], "length(2.0)");
+            assert_eq!(style.color, Some(color));
+        }
+    }
+
+    #[test]
+    fn document_ancestors_cascade_independently_of_source_order() {
+        for css in [
+            "html{font-size:125%;color:red!important;--tone:red} body{font-size:75%;color:blue;--tone:blue}",
+            "body{font-size:75%;color:blue;--tone:blue} html{font-size:125%;color:red!important;--tone:red}",
+        ] {
+            let src = format!(
+                r#"<template><window><div/></window></template>
+                <style>{css} div {{width:6rem; height:2em; background-color:var(--tone)}}</style>"#
+            );
+            let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            let refs = c.styles.iter().collect::<Vec<_>>();
+            let host = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
+            assert_eq!(
+                (host.rem, host.size, host.color),
+                (Some(20.), Some(15.), Some(255))
+            );
+            let child =
+                Style::lower(&c.root.children[0], &refs, Some(&host), &[], 0, 800.).unwrap();
+            assert_eq!(child.layout["size.width"], "length(120.0)");
+            assert_eq!(child.layout["size.height"], "length(30.0)");
+            assert_eq!(child.background, Some(255));
+        }
+    }
+
+    #[test]
+    fn document_keywords_restore_parent_tokens_and_reset_font_size() {
+        let c = ruvue_compiler::compile(
+            r#"<template><window><div/></window></template>
+            <style>html {font-size:20px;--a:red;--b:red}
+            body {font-size:initial;--a:blue;--a:inherit;--b:initial}
+            div {padding:1em 1rem; color:var(--a); background-color:var(--b,blue)}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let host = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
+        let child = Style::lower(&c.root.children[0], &refs, Some(&host), &[], 0, 800.).unwrap();
+        assert_eq!(child.layout["padding.top"], "length(16.0)");
+        assert_eq!(child.layout["padding.left"], "length(20.0)");
+        assert_eq!(child.background, Some(255));
+        assert_eq!(child.color, Some(0xff0000));
+    }
+
+    #[test]
+    fn window_override_preserves_document_rem_and_ancestor_edges() {
+        let c = ruvue_compiler::compile(
+            r#"<template><window><div/></window></template>
+            <style>:root {font-size:1.25rem;--src:red;--snapshot:var(--src)}
+            body {font-size:inherit;--src:blue} window {font-size:1.5rem}
+            html > body > window > div {padding:1rem 1em;background-color:var(--snapshot)}
+            body > div {background-color:blue}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let host = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
+        assert_eq!((host.rem, host.size), (Some(20.), Some(30.)));
+        let child = Style::lower(&c.root.children[0], &refs, Some(&host), &[], 0, 800.).unwrap();
+        assert_eq!(child.layout["padding.top"], "length(20.0)");
+        assert_eq!(child.layout["padding.left"], "length(30.0)");
+        assert_eq!(child.background, Some(0xff0000));
+    }
+
+    #[test]
+    fn document_font_is_inherited_through_a_control_reset() {
+        let c = ruvue_compiler::compile(
+            r#"<template><window><div><button>Text</button></div></window></template>
+            <style>:root {--family: Verdana} body {font-family:var(--family); font-weight:500}
+            div {font-weight:600} button {font:inherit}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let root = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
+        let panel = &c.root.children[0];
+        let container = Style::lower(panel, &refs, Some(&root), &[], 0, 800.).unwrap();
+        let control =
+            Style::lower(&panel.children[0], &refs, Some(&container), &[], 0, 800.).unwrap();
+        assert_eq!(control.families, ["Verdana"]);
+        assert_eq!(control.weight, Some(600));
+        assert!(!matches_atom(panel, "@body", |_| false));
+    }
+
+    #[test]
+    fn selector_lists_keep_function_specificity_and_attributes() {
+        let c=ruvue_compiler::compile(r#"<template><window><button class="sample" disabled>OK</button></window></template>
+            <style>:where(:root) {font-size:18px} :is(button,[role=button]).sample { color:red }
+            button.sample {color:blue} .sample[disabled] {opacity:.5}
+            button {background-color:blue} :where(button,[role=button]) {background-color:red}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let root = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
+        let child = Style::lower(&c.root.children[0], &refs, Some(&root), &[], 8, 800.).unwrap();
+        assert_eq!(root.size, Some(18.));
+        assert_eq!(child.color, Some(0xff0000));
+        assert_eq!(child.background, Some(0x0000ff));
+        assert_eq!(child.effects.opacity, Some(0.5));
+        let mut live = c.root.children[0].clone();
+        live.attributes.retain(|a| a.name != "disabled");
+        for (state, expected) in [(0, None), (8, Some(0.5))] {
+            let variant = Style::lower(&live, &refs, Some(&root), &[], state, 800.).unwrap();
+            assert_eq!(variant.effects.opacity, expected);
+        }
+    }
+
+    #[test]
+    fn document_font_and_relative_lengths_follow_computed_sizes() {
+        let c=ruvue_compiler::compile(r#"<template><window><div/></window></template>
+            <style>html {font-family: Verdana; font-size:125%; --space:.75em}
+            div {padding:calc(var(--space) - 1px) 1rem; line-height:150%; font-size:1.2em}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let root = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
+        let child = Style::lower(&c.root.children[0], &refs, Some(&root), &[], 0, 800.).unwrap();
+        assert_eq!(child.families, ["Verdana"]);
+        assert_eq!(child.size, Some(24.));
+        assert_eq!(child.line, Some(36.));
+        assert_eq!(child.layout["padding.top"], "length(17.0)");
+        assert_eq!(child.layout["padding.left"], "length(20.0)");
+    }
+
+    #[test]
+    fn nested_paths_apply_only_at_matching_depth_and_state() {
+        let c=ruvue_compiler::compile(r#"<template><div class="outer"><div><div/></div></div></template>
+            <style>.outer { & > * {background-color:red} & div {color:blue} &:focus-within {color:red} }</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let outer = Style::lower(&c.root, &refs, None, &[], 16, 800.).unwrap();
+        assert_eq!(outer.color, Some(0xff0000));
+        let child = &c.root.children[0];
+        let direct = Style::lower(child, &refs, Some(&outer), &[], 0, 800.).unwrap();
+        assert_eq!(direct.background, Some(0xff0000));
+        assert_eq!(direct.color, Some(0x0000ff));
+        let nested = Style::lower(&child.children[0], &refs, Some(&direct), &[], 0, 800.).unwrap();
+        assert_eq!(nested.background, None);
+    }
+
+    #[test]
+    fn explicit_inheritance_and_independent_translation() {
+        let c=ruvue_compiler::compile(r#"<template><div class="sample"/></template><style>.sample {color:red; font-size:11px; font:inherit; color:inherit; translate:0 .5px; transform:translateX(3px)}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let parent = Style {
+            color: Some(0x123456),
+            italic: true,
+            ..Default::default()
+        };
+        let style = Style::lower(&c.root, &refs, Some(&parent), &[], 0, 800.).unwrap();
+        assert_eq!(style.color, parent.color);
+        assert_eq!(style.size, parent.size);
+        assert!(style.italic);
+        assert!(style.effects.emit("ink").contains("translate:[3.0, 0.5]"));
+        assert!(effects::translation("10%").is_none());
+    }
+
+    #[test]
+    fn logical_pairs_follow_computed_direction_and_preserve_physical_order() {
+        let component = ruvue_compiler::compile(
+            r#"<template><div class="box"/></template>
+               <style>.box { --edges: 7px 19px; padding-inline: var(--edges);
+                 margin-inline-start: 11px; padding-left: 23px;
+                 border-start-start-radius: 5px; direction: rtl; }</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let rules = component.styles.iter().collect::<Vec<_>>();
+        let style = Style::lower(&component.root, &rules, None, &[], 0, 800.).unwrap();
+        assert_eq!(style.layout["padding.left"], "length(23.0)");
+        assert_eq!(style.layout["padding.right"], "length(7.0)");
+        assert_eq!(style.layout["margin.right"], "length(11.0)");
+        assert_eq!(style.radii, [0., 5., 0., 0.]);
+    }
+
+    #[test]
+    fn signed_offset_never_creates_shadows_and_diagnostics_are_local() {
+        let mut component = ruvue_compiler::compile(
+            r#"<template><div class="box"/></template>
+               <style>.box { outline: 3px solid red; outline-offset: 5px; unsupported-probe: 7px }</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let parent = Style {
+            background: Some(0x123456),
+            ..Default::default()
+        };
+        let lower = |component: &ruvue_compiler::Component| {
+            let rules = component.styles.iter().collect::<Vec<_>>();
+            Style::lower(&component.root, &rules, Some(&parent), &[], 0, 800.)
+        };
+        assert!(
+            lower(&component)
+                .unwrap_err()
+                .1
+                .contains("unsupported-probe")
+        );
+        let rule = &mut component.styles[0];
+        let local = rule
+            .values
+            .iter()
+            .find(|d| d.name == "unsupported-probe")
+            .unwrap()
+            .byte;
+        rule.declaration_base = 1000;
+        for d in &mut rule.values {
+            d.byte += rule.declaration_base;
+        }
+        rule.origin = Some("external.css".into());
+        rule.css_warnings = Some(Default::default());
+        let style = lower(&component).unwrap();
+        assert_eq!(style.outline_offset, Some(5.));
+        assert!(style.shadows.is_empty());
+        assert_eq!(
+            component.styles[0]
+                .css_warnings
+                .as_ref()
+                .unwrap()
+                .lock()
+                .unwrap()
+                .first()
+                .unwrap()
+                .0,
+            local
+        );
+        assert_eq!(
+            style.outer_outline,
+            Some((3., "ui::Ink::Rgb(16711680)".into()))
+        );
+        assert_eq!(
+            component.styles[0]
+                .css_warnings
+                .as_ref()
+                .unwrap()
+                .lock()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn normal_restores_font_metrics_and_default_text_uses_sixteen_pixels() {
+        let component = ruvue_compiler::compile(
+            r#"<template><text>Ticket</text></template>
+            <style>text { line-height: 32px; } text { line-height: normal; }</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let rules = component.styles.iter().collect::<Vec<_>>();
+        let style = Style::lower(&component.root, &rules, None, &[], 0, 800.).unwrap();
+        assert_eq!(style.line, None);
+        assert!(style.text(0).contains(", 16.0, 400,"));
+    }
 
     #[test]
     fn only_matching_branches_contribute_specificity_in_their_scope() {

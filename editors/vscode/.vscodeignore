@@ -1,0 +1,6 @@
+node_modules/**
+test.cjs
+.gitignore
+*.vsix
+*.cjs
+package-lock.json

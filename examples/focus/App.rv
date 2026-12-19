@@ -82,7 +82,7 @@ impl State {
 .sun { position: absolute; top: 49px; left: 60px; }
 .brand { font-size: 30px; font-weight: 700; line-height: 42px; margin-left: 43px; }
 .modes { margin-top: 54px; padding: 4px; background: #282945; border-radius: 26px; }
-button { color: #eee9ff; background: transparent; padding: 10px 19px; border-radius: 24px; font-size: 15px; font-weight: 600; }
+button { border: 0; font-family: "Segoe UI"; line-height: 20px; color: #eee9ff; background: transparent; padding: 10px 19px; border-radius: 24px; font-size: 15px; font-weight: 600; }
 button:hover { background: #474667; }
 .active { color: #161932; background: #ffdfbe; }
 .clock { font-size: 116px; font-weight: 600; line-height: 154px; }

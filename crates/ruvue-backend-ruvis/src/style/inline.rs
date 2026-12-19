@@ -33,7 +33,10 @@ impl Style {
             }
             "hr" => {
                 self.block_defaults();
-                self.border = Some("ui::Ink::Rgb(8421504)".into());
+                // The user-agent inset rule has dark top/left and light bottom/right edges.
+                self.border = Some("ui::Ink::Rgb(10132122)".into());
+                let light = Some("ui::Ink::Rgb(15658734)".into());
+                self.sides = [None, light.clone(), light, None];
                 for side in ["top", "right", "bottom", "left"] {
                     self.layout
                         .insert(format!("border.{side}"), "length(1.0)".into());
@@ -57,7 +60,7 @@ impl Style {
             _ => return,
         };
         self.block_defaults();
-        self.size = Some(self.size.unwrap_or(22.) * scale);
+        self.size = Some(self.size.unwrap_or(16.) * scale);
         self.weight = Some(700);
     }
     pub(super) fn finish_document_style(&mut self, n: &UiNode) {
@@ -71,7 +74,7 @@ impl Style {
             "h6" => 2.33,
             _ => return,
         };
-        let margin = em * self.size.unwrap_or(22.);
+        let margin = em * self.size.unwrap_or(16.);
         for side in ["top", "bottom"] {
             self.layout
                 .entry(format!("margin.{side}"))
@@ -92,9 +95,9 @@ impl Style {
                 span.run_paints(&n.children, rules, state, viewport, paints)?;
             } else {
                 paints.push((
-                    self.size.unwrap_or(22.),
+                    self.size.unwrap_or(16.),
                     self.weight.unwrap_or(400),
-                    self.text_alpha.or(self.color).unwrap_or(0x213452),
+                    self.text_alpha.or(self.color).unwrap_or(0x000000),
                     self.text_alpha.is_some(),
                     self.italic,
                     self.underline,

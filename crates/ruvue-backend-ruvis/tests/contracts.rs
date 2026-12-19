@@ -391,7 +391,7 @@ fn grid_lines_and_scroll_axes_follow_the_cascade() {
         "GridPlacement::NamedLine(\"slot\".into(),2)",
         "GridPlacement::NamedSpan(\"end\".into(),0)",
         "line(-2)",
-        "overflow.y = ui::taffy::Overflow::Clip",
+        "overflow.y = ui::taffy::Overflow::Hidden",
         "scrollbar_width = 8.0",
         "AlignSelf::BASELINE",
         "[true, false]",
@@ -606,9 +606,16 @@ fn style_profile_expands_shorthands_and_validates_states() {
     for alpha in [31, 61, 36, 71] {
         assert!(themed.contains(&format!("ui::Ink::Rgba({alpha})")));
     }
+    project.write("App.rv", &view("inset: 1em; font-size: 13px"));
+    assert!(
+        ruvue_backend_ruvis::compile_program(&path)
+            .unwrap()
+            .rust
+            .contains("inset.top = length(13.0)")
+    );
     for decl in [
         "padding: -2px",
-        "inset: 1em",
+        "inset: 1unknown",
         "grid-template-areas: \"a a\" \"a b\"",
         "grid-template-areas: \"a a\" \"b\"",
         "grid-auto-columns: [line] 20px",
@@ -1335,7 +1342,7 @@ function changed(value: boolean) {}
 }
 
 #[test]
-fn inset_outline_requires_matching_offset_and_preserves_layout() {
+fn signed_outline_offsets_preserve_layout() {
     let project = Project::new("outline");
     let path = project.0.join("App.rv");
     let src = r#"<template><window><div class="target"/></window></template>
@@ -1352,9 +1359,15 @@ fn inset_outline_requires_matching_offset_and_preserves_layout() {
         let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
         assert!(code.contains("outer_outlines:&[None,Some((2.0,"));
     }
+    for offset in ["1.5", "-1.5", "-4.0"] {
+        project.write("App.rv", &src.replace("-2px", &format!("{offset}px")));
+        let code = ruvue_backend_ruvis::compile_program(&path).unwrap().rust;
+        assert!(code.contains(&format!("outline_offsets:&[0.0,{offset},")));
+        assert!(code.contains("set_outline_offset(h, offset)"));
+    }
     for bad in [
-        src.replace("-2px", "1px"),
-        src.replace("-2px", "-1px"),
+        src.replace("-2px", "1%"),
+        src.replace("-2px", "invalid"),
         src.replace("solid", "double"),
     ] {
         project.write("App.rv", &bad);
@@ -2258,7 +2271,7 @@ const open=ref(false)
 </script>
 <template><window><div class="line" :class="{open:open}"><text>Ink</text></div></window></template>
 <style scoped>
-.line { overflow: hidden }
+.line { overflow: clip }
 .open { overflow-x: visible }
 </style>"#,
     );

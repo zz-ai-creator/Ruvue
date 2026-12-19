@@ -1,0 +1,11 @@
+<template>
+  <window width="640px" height="160px">
+    <div class="stage">
+      <button class="text-white text-sm rounded-lg bg-blue-600 px-4 py-2 sm:bg-green-600 sm:px-8 md:bg-purple-600 md:px-12 lg:bg-orange-600 lg:px-16">Action</button>
+    </div>
+  </window>
+</template>
+<style src="./library.css"></style>
+<style>
+.stage { display: flex; width: 100%; height: 160px; align-items: center; justify-content: center; background-color: #fff; }
+</style>

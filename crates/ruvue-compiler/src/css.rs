@@ -7,13 +7,41 @@ use cssparser::{
 
 type Parsed<T> = std::result::Result<T, ParseError<Error>>;
 
-struct Sheet {
+#[derive(Default)]
+struct Recovery {
+    rules: usize,
+    declarations: usize,
+    first: Option<Error>,
+    trace: bool,
+}
+impl Recovery {
+    fn record(&mut self, error: Error, stage: &'static str) {
+        if self.trace {
+            eprintln!("css-recovery {stage} {}", error.offset);
+        }
+        if matches!(stage, "declaration" | "animation") {
+            self.declarations += 1
+        } else {
+            self.rules += 1
+        }
+        self.first.get_or_insert(error);
+    }
+}
+
+struct Sheet<'a> {
+    recovery: Option<&'a mut Recovery>,
+    source: &'a str,
     animations: std::collections::HashMap<String, Vec<(u8, String, String)>>,
     base: usize,
     allow_media: bool,
     depth: usize,
 }
-struct Properties(usize);
+type Selectors = Vec<(String, Option<usize>)>;
+struct Properties<'a, 's> {
+    base: usize,
+    parent: Option<(&'a mut Sheet<'s>, &'a Selectors)>,
+    nested: Vec<StyleRule>,
+}
 
 fn fail(error: ParseError<Error>, at: usize) -> Error {
     match error.kind {
@@ -63,7 +91,7 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
             return Ok(rules);
         }
         cache.stats.parses += 1;
-        let rules = parse_rules(css, base)?;
+        let rules = parse_rules(css, base, None)?;
         let declarations = rules.iter().map(|r| 1 + r.values.len()).sum::<usize>();
         const MAX_BYTES: usize = 1024 * 1024;
         const MAX_ITEMS: usize = 8192;
@@ -89,37 +117,79 @@ pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
         Ok(rules)
     })
 }
-fn parse_rules(css: &str, base: usize) -> Result<Vec<StyleRule>> {
+pub(super) fn external(css: &str, base: usize, file: &std::path::Path) -> Result<Vec<StyleRule>> {
+    if let Ok(rules) = parse(css, base) {
+        return Ok(rules);
+    }
+    let mut report = Recovery {
+        trace: std::env::var_os("RUVUE_CSS_TRACE").is_some(),
+        ..Default::default()
+    };
+    let rules = parse_rules(css, base, Some(&mut report))?;
+    if let Some(first) = report.first {
+        eprintln!(
+            "warning: {}:{}: CSS recovery skipped {} rules/selector branches and {} declarations. First issue: {}",
+            file.display(),
+            first.offset,
+            report.rules,
+            report.declarations,
+            first.message
+        );
+    }
+    Ok(rules)
+}
+
+fn parse_rules(css: &str, base: usize, recovery: Option<&mut Recovery>) -> Result<Vec<StyleRule>> {
     let mut parser = Parser::new(css);
     let mut rules = vec![];
     let mut sheet = Sheet {
+        recovery,
+        source: css,
         animations: Default::default(),
         base,
         allow_media: true,
         depth: 0,
     };
-    for rule in StyleSheetParser::new(&mut parser, &mut sheet) {
-        rules.extend(rule.map_err(|(err, text, _)| {
-            fail(err, base + (text.as_ptr() as usize - css.as_ptr() as usize))
-        })?);
+    let mut iter = StyleSheetParser::new(&mut parser, &mut sheet);
+    while let Some(rule) = iter.next() {
+        match rule {
+            Ok(items) => rules.extend(items),
+            Err((err, text, _)) => {
+                let error = fail(err, base + (text.as_ptr() as usize - css.as_ptr() as usize));
+                if let Some(report) = iter.parser.recovery.as_deref_mut() {
+                    report.record(error, "rule");
+                } else {
+                    return Err(error);
+                }
+            }
+        }
     }
-    for d in rules.iter_mut().flat_map(|r| &mut r.values) {
-        if d.name == "animation" && d.source != "none" {
+    for rule in &mut rules {
+        let mut invalid = None;
+        rule.values.retain_mut(|d| {
+            if d.name != "animation" || d.source == "none" {
+                return true;
+            }
             let name = d.source.split_whitespace().next().unwrap_or_default();
-            d.keyframes = Some(
-                sheet
-                    .animations
-                    .get(name)
-                    .ok_or_else(|| {
-                        Error::new(d.byte, "Expected a keyframes name in the same stylesheet")
-                    })?
-                    .clone(),
-            );
+            d.keyframes = sheet.animations.get(name).cloned();
+            if d.keyframes.is_some() {
+                return true;
+            }
+            let error = Error::new(d.byte, "Expected a keyframes name in the same stylesheet");
+            if let Some(report) = sheet.recovery.as_deref_mut() {
+                report.record(error, "animation");
+            } else {
+                invalid.get_or_insert(error);
+            }
+            false
+        });
+        if let Some(err) = invalid {
+            return Err(err);
         }
     }
     Ok(rules)
 }
-impl Sheet {
+impl Sheet<'_> {
     fn selector(&self, p: &mut Parser<'_>, escapes: bool) -> Parsed<(String, Option<usize>)> {
         let mut class = String::new();
         loop {
@@ -146,28 +216,49 @@ impl Sheet {
                     return Ok((class, Some(count)));
                 }
             }
-            if p.try_parse(|p| p.expect_colon()).is_ok() {
-                p.expect_ident_matching("root")?;
-                class.push_str("@root");
-                if p.is_exhausted() {
-                    break;
-                }
-                if self.allow_media && p.try_parse(|p| p.expect_delim('>')).is_ok() {
-                    class.push('>');
+            if p.try_parse(|p| p.expect_delim('*')).is_ok() {
+                class.push_str("@*");
+                p.expect_exhausted()?;
+                break;
+            }
+            if p.try_parse(|q| q.expect_square_bracket_block()).is_ok() {
+                class.push_str(&p.parse_nested_block(attribute_atom)?);
+            } else if p.try_parse(|q| q.expect_colon()).is_ok() {
+                if p.try_parse(|q| q.expect_ident_matching("root")).is_ok() {
+                    class.push_str("@root");
                 } else {
-                    p.expect_whitespace()?;
+                    let func = p.expect_function()?.to_ascii_lowercase();
+                    if !matches!(&*func, "is" | "where") {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    // Keep the alternatives together. :is uses the maximum
+                    // specificity, including branches that did not match.
+                    let choices = p.parse_nested_block(|args| {
+                        args.parse_comma_separated(|arg| {
+                            if arg.try_parse(|q| q.expect_square_bracket_block()).is_ok() {
+                                arg.parse_nested_block(attribute_atom)
+                            } else if arg.try_parse(|q| q.expect_colon()).is_ok() {
+                                arg.expect_ident_matching("root")?;
+                                Ok("@root".to_string())
+                            } else {
+                                Ok(format!("@{}", simple_name(arg)?))
+                            }
+                        })
+                    })?;
+                    class.push_str(&format!("@{func}({})", choices.join(",")));
                 }
-                class.push(' ');
-                continue;
+            } else {
+                let is_class = p.try_parse(|p| p.expect_delim('.')).is_ok();
+                if !is_class {
+                    class.push('@');
+                }
+                let ident = p.expect_ident_cloned()?;
+                if ident.contains([' ', '>', '\u{1f}']) || (!is_class && ident.contains(':')) {
+                    return Err(ParseError::unexpected_token());
+                }
+                // Keep escaped class colons distinct from pseudo-class separators in the IR.
+                class.push_str(&ident.replace(':', "\u{1f}"));
             }
-            if p.try_parse(|p| p.expect_delim('.')).is_err() {
-                class.push('@');
-            }
-            let ident = p.expect_ident_cloned()?;
-            if ident.contains([' ', ':', '>']) {
-                return Err(ParseError::unexpected_token());
-            }
-            class.push_str(&ident);
             while p
                 .try_parse(|p| {
                     let t = p.next_including_whitespace_and_comments()?;
@@ -181,10 +272,20 @@ impl Sheet {
             {
                 class.push('.');
                 let atom = p.expect_ident_cloned()?;
-                if atom.contains('>') {
+                if atom.contains(['>', ' ', '\u{1f}']) {
                     return Err(ParseError::unexpected_token());
                 }
-                class.push_str(&atom);
+                class.push_str(&atom.replace(':', "\u{1f}"));
+            }
+            while p
+                .try_parse(|q| match q.next_including_whitespace_and_comments()? {
+                    Token::SquareBracketBlock => Ok(()),
+                    _ => Err(ParseError::<Error>::unexpected_token()),
+                })
+                .is_ok()
+            {
+                class.push('.');
+                class.push_str(&p.parse_nested_block(attribute_atom)?);
             }
             if let Ok(state) = p.try_parse(|p| {
                 p.expect_colon()?;
@@ -262,12 +363,99 @@ impl Sheet {
         Ok((class, None))
     }
 }
-impl<'i> QualifiedRuleParser<'i> for Sheet {
-    type Prelude = Vec<(String, Option<usize>)>;
+fn attribute_atom(p: &mut Parser<'_>) -> Parsed<String> {
+    let name = simple_name(p)?;
+    if p.is_exhausted() {
+        return Ok(format!("@[{name}]"));
+    }
+    p.expect_delim('=')?;
+    let value = p.expect_ident_or_string()?;
+    if value.is_empty()
+        || !value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(format!("@[{name}={value}]"))
+}
+fn simple_name(p: &mut Parser<'_>) -> Parsed<String> {
+    let name = p.expect_ident_cloned()?;
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(name.to_string())
+}
+
+fn state_name(p: &mut Parser<'_>) -> Parsed<String> {
+    p.expect_colon()?;
+    let name = simple_name(p)?;
+    if !matches!(
+        name.as_str(),
+        "hover" | "active" | "disabled" | "focus" | "focus-visible" | "focus-within"
+    ) {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(name)
+}
+
+impl<'i> QualifiedRuleParser<'i> for Sheet<'_> {
+    type Prelude = Selectors;
     type QualifiedRule = Vec<StyleRule>;
     type Error = Error;
     fn parse_prelude(&mut self, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
-        p.parse_comma_separated(|selector| self.selector(selector, true))
+        // A terminal :is() after a single class. Only alternatives with equal
+        // specificity are expanded, so branch order cannot change the cascade.
+        if let Ok(branches) = p.try_parse(|q| -> Parsed<Selectors> {
+            q.expect_delim('.')?;
+            let base = simple_name(q)?;
+            q.expect_colon()?;
+            q.expect_function_matching("is")?;
+            let items = q.parse_nested_block(|args| {
+                args.parse_comma_separated(|item| {
+                    let suffix = if item.try_parse(|v| v.expect_delim('.')).is_ok() {
+                        format!(".{}", simple_name(item)?)
+                    } else if item.try_parse(|v| v.expect_square_bracket_block()).is_ok() {
+                        item.parse_nested_block(|v| {
+                            let attr = simple_name(v)?;
+                            if v.is_exhausted() {
+                                return Ok(format!(".@[{attr}]"));
+                            }
+                            v.expect_delim('=')?;
+                            Ok(format!(".@[{attr}={}]", simple_name(v)?))
+                        })?
+                    } else {
+                        format!(":{}", state_name(item)?)
+                    };
+                    Ok((format!("{base}{suffix}"), None))
+                })
+            })?;
+            q.expect_exhausted()?;
+            Ok(items)
+        }) {
+            return Ok(branches);
+        }
+        if self.recovery.is_none() {
+            return p.parse_comma_separated(|selector| self.selector(selector, true));
+        }
+        let branches = p.parse_comma_separated(|selector| {
+            let at = self.base + selector.position().byte_index();
+            match selector.parse_entirely(|q| self.selector(q, true)) {
+                Ok(branch) => Ok(Some(branch)),
+                Err(err) => {
+                    self.recovery
+                        .as_deref_mut()
+                        .unwrap()
+                        .record(fail(err, at), "selector");
+                    while selector.next().is_ok() {}
+                    Ok(None)
+                }
+            }
+        })?;
+        Ok(branches.into_iter().flatten().collect())
     }
     fn parse_block(
         &mut self,
@@ -275,36 +463,95 @@ impl<'i> QualifiedRuleParser<'i> for Sheet {
         start: &ParserState,
         p: &mut Parser<'i>,
     ) -> Parsed<Vec<StyleRule>> {
+        // All selector branches were already diagnosed. Nested declarations
+        // without an applicable parent cannot contribute to the cascade.
+        if selectors.is_empty() {
+            while p.next().is_ok() {}
+            return Ok(vec![]);
+        }
         let mut values = vec![];
         let byte = self.base + start.position().byte_index();
-        let mut declarations = Properties(self.base);
-        for decl in RuleBodyParser::new(p, &mut declarations) {
-            values.extend(decl.map_err(|(err, _, _)| ParseError::custom(fail(err, byte)))?);
+        let base = self.base;
+        let source = self.source;
+        let mut declarations = Properties {
+            base,
+            parent: Some((self, &selectors)),
+            nested: vec![],
+        };
+        let mut rules = vec![];
+        let mut iter = RuleBodyParser::new(p, &mut declarations);
+        while let Some(decl) = iter.next() {
+            // Nested rules participate at their own source position. Do not
+            // move earlier outer declarations past a conditional block.
+            if !iter.parser.nested.is_empty() {
+                if !values.is_empty() {
+                    append_rules(
+                        &mut rules,
+                        selectors.clone(),
+                        std::mem::take(&mut values),
+                        byte,
+                    );
+                }
+                rules.append(&mut iter.parser.nested);
+            }
+            match decl {
+                Ok(items) => values.extend(items),
+                Err((err, text, _)) => {
+                    let error = fail(
+                        err,
+                        base + (text.as_ptr() as usize - source.as_ptr() as usize),
+                    );
+                    if let Some(report) = iter
+                        .parser
+                        .parent
+                        .as_mut()
+                        .unwrap()
+                        .0
+                        .recovery
+                        .as_deref_mut()
+                    {
+                        report.record(error, "declaration");
+                    } else {
+                        return Err(ParseError::custom(error));
+                    }
+                }
+            }
         }
-        // Preserve the source position while matching and ranking each branch
-        // independently. A non-matching branch cannot raise specificity.
-        let mut rules = Vec::with_capacity(selectors.len());
-        let mut selectors = selectors.into_iter().peekable();
-        while let Some((class, local_prefix)) = selectors.next() {
-            rules.push(StyleRule {
-                class,
-                local_prefix,
-                layer: vec![],
-                layer_rank: 0,
-                default_rule: false,
-                byte,
-                values: if selectors.peek().is_some() {
-                    values.clone()
-                } else {
-                    std::mem::take(&mut values)
-                },
-                media: None,
-                reduced_motion: None,
-                scope: Some(0),
-                origin: None,
-            });
+        if !values.is_empty() || rules.is_empty() {
+            append_rules(&mut rules, selectors, values, byte);
         }
         Ok(rules)
+    }
+}
+
+fn append_rules(
+    rules: &mut Vec<StyleRule>,
+    selectors: Selectors,
+    mut values: Vec<Declaration>,
+    byte: usize,
+) {
+    rules.reserve(selectors.len());
+    let mut selectors = selectors.into_iter().peekable();
+    while let Some((class, local_prefix)) = selectors.next() {
+        rules.push(StyleRule {
+            class,
+            local_prefix,
+            layer: vec![],
+            layer_rank: 0,
+            default_rule: false,
+            css_warnings: None,
+            declaration_base: 0,
+            byte,
+            values: if selectors.peek().is_some() {
+                values.clone()
+            } else {
+                std::mem::take(&mut values)
+            },
+            media: None,
+            reduced_motion: None,
+            scope: Some(0),
+            origin: None,
+        });
     }
 }
 enum Group {
@@ -346,10 +593,58 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         media: None,
         reduced_motion: None,
         default_rule: false,
+        css_warnings: None,
+        declaration_base: 0,
         values: vec![],
     }
 }
-impl<'i> AtRuleParser<'i> for Sheet {
+fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
+    p.expect_parenthesis_block()?;
+    p.parse_nested_block(|q| {
+        let min = match &**q.expect_ident()? {
+            "prefers-reduced-motion" => {
+                q.expect_colon()?;
+                return match &**q.expect_ident()? {
+                    "reduce" => Ok(Group::Motion(true)),
+                    "no-preference" => Ok(Group::Motion(false)),
+                    _ => Err(ParseError::unexpected_token()),
+                };
+            }
+            "width" => {
+                let min = q.try_parse(|q| q.expect_delim('>')).is_ok();
+                if !min {
+                    q.expect_delim('<')?;
+                }
+                q.expect_delim('=')?;
+                return media_width(q, min);
+            }
+            "min-width" => true,
+            "max-width" => false,
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        q.expect_colon()?;
+        media_width(q, min)
+    })
+}
+fn media_width(q: &mut Parser<'_>, min: bool) -> Parsed<Group> {
+    let Token::Dimension { value, unit, .. } = q.next()? else {
+        return Err(ParseError::unexpected_token());
+    };
+    // Media queries use the initial font size, independent of the root cascade.
+    let px = if unit.eq_ignore_ascii_case("px") {
+        *value
+    } else if unit.eq_ignore_ascii_case("rem") || unit.eq_ignore_ascii_case("em") {
+        value * 16.
+    } else {
+        return Err(ParseError::unexpected_token());
+    };
+    if !(0.0..u32::MAX as f32).contains(&px) || px.fract() != 0. {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(Group::Media(min, px as u32))
+}
+
+impl<'i> AtRuleParser<'i> for Sheet<'_> {
     type Prelude = Group;
     type AtRule = Vec<StyleRule>;
     type Error = Error;
@@ -367,31 +662,7 @@ impl<'i> AtRuleParser<'i> for Sheet {
         if !self.allow_media || name != "media" {
             return Err(ParseError::unexpected_token());
         }
-        p.expect_parenthesis_block()?;
-        p.parse_nested_block(|q| {
-            let min = match &**q.expect_ident()? {
-                "prefers-reduced-motion" => {
-                    q.expect_colon()?;
-                    return match &**q.expect_ident()? {
-                        "reduce" => Ok(Group::Motion(true)),
-                        "no-preference" => Ok(Group::Motion(false)),
-                        _ => Err(ParseError::unexpected_token()),
-                    };
-                }
-                "min-width" => true,
-                "max-width" => false,
-                _ => return Err(ParseError::unexpected_token()),
-            };
-            q.expect_colon()?;
-            match q.next()? {
-                Token::Dimension {
-                    int_value: Some(n),
-                    unit,
-                    ..
-                } if *n >= 0 && unit.eq_ignore_ascii_case("px") => Ok(Group::Media(min, *n as u32)),
-                _ => Err(ParseError::unexpected_token()),
-            }
-        })
+        media_query(p)
     }
     fn rule_without_block(
         &mut self,
@@ -426,7 +697,11 @@ impl<'i> AtRuleParser<'i> for Sheet {
                 };
                 p.expect_curly_bracket_block()?;
                 let d = p.parse_nested_block(|q| {
-                    let mut props = Properties(self.base);
+                    let mut props = Properties {
+                        base: self.base,
+                        parent: None,
+                        nested: vec![],
+                    };
                     let mut body = RuleBodyParser::new(q, &mut props);
                     let Some(Ok(mut values)) = body.next() else {
                         return Err(ParseError::unexpected_token());
@@ -443,6 +718,8 @@ impl<'i> AtRuleParser<'i> for Sheet {
             return Ok(result);
         }
         let mut nested = Sheet {
+            source: self.source,
+            recovery: self.recovery.as_deref_mut(),
             animations: Default::default(),
             base: self.base,
             allow_media: self.allow_media && matches!(media, Group::Layers(_)),
@@ -457,10 +734,22 @@ impl<'i> AtRuleParser<'i> for Sheet {
                 self.base + start.position().byte_index(),
             ));
         }
-        for item in StyleSheetParser::new(p, &mut nested) {
-            let mut rules = item.map_err(|(e, _, _)| {
-                ParseError::custom(fail(e, self.base + start.position().byte_index()))
-            })?;
+        let mut iter = StyleSheetParser::new(p, &mut nested);
+        while let Some(item) = iter.next() {
+            let mut rules = match item {
+                Ok(items) => items,
+                Err((err, text, _)) => {
+                    let error = fail(
+                        err,
+                        self.base + (text.as_ptr() as usize - self.source.as_ptr() as usize),
+                    );
+                    if let Some(report) = iter.parser.recovery.as_deref_mut() {
+                        report.record(error, "rule");
+                        continue;
+                    }
+                    return Err(ParseError::custom(error));
+                }
+            };
             for r in &mut rules {
                 match &media {
                     Group::Motion(reduce) => r.reduced_motion = Some(*reduce),
@@ -476,25 +765,263 @@ impl<'i> AtRuleParser<'i> for Sheet {
         Ok(result)
     }
 }
-impl<'i> AtRuleParser<'i> for Properties {
-    type Prelude = ();
+impl Properties<'_, '_> {
+    fn nested_rules(
+        &mut self,
+        selectors: Selectors,
+        start: &ParserState,
+        p: &mut Parser<'_>,
+    ) -> Parsed<Vec<StyleRule>> {
+        let (sheet, _) = self
+            .parent
+            .as_mut()
+            .ok_or_else(ParseError::unexpected_token)?;
+        if sheet.depth >= 32 {
+            return Err(ParseError::unexpected_token());
+        }
+        sheet.depth += 1;
+        let result = QualifiedRuleParser::parse_block(*sheet, selectors, start, p);
+        sheet.depth -= 1;
+        result
+    }
+}
+enum NestedGroup {
+    Layer(Vec<String>),
+    Hover,
+    Query(Group),
+}
+
+impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
+    type Prelude = NestedGroup;
     type AtRule = Vec<Declaration>;
     type Error = Error;
+    fn parse_prelude(&mut self, name: CowRcStr<'i>, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        if name.eq_ignore_ascii_case("layer") {
+            return layer_name(p).map(NestedGroup::Layer);
+        }
+        if !name.eq_ignore_ascii_case("media") {
+            return Err(ParseError::unexpected_token());
+        }
+        if p.try_parse(|p| -> Parsed<()> {
+            p.expect_parenthesis_block()?;
+            p.parse_nested_block(|q| {
+                q.expect_ident_matching("hover")?;
+                q.expect_colon()?;
+                q.expect_ident_matching("hover")?;
+                Ok(())
+            })
+        })
+        .is_ok()
+        {
+            return Ok(NestedGroup::Hover);
+        }
+        if !self
+            .parent
+            .as_ref()
+            .is_some_and(|(sheet, _)| sheet.allow_media)
+        {
+            return Err(ParseError::unexpected_token());
+        }
+        media_query(p).map(NestedGroup::Query)
+    }
+    fn parse_block(
+        &mut self,
+        group: Self::Prelude,
+        start: &ParserState,
+        p: &mut Parser<'i>,
+    ) -> Parsed<Self::AtRule> {
+        let selectors = self
+            .parent
+            .as_ref()
+            .ok_or_else(ParseError::unexpected_token)?
+            .1
+            .clone();
+        let mut rules = self.nested_rules(selectors, start, p)?;
+        match group {
+            NestedGroup::Layer(layer) => {
+                self.nested.push(marker(
+                    layer.clone(),
+                    self.base + start.position().byte_index(),
+                ));
+                for rule in &mut rules {
+                    rule.layer.splice(0..0, layer.clone());
+                }
+            }
+            NestedGroup::Hover => {
+                // A hover event itself supplies evidence only for a matching hover
+                // state. Do not activate unrelated declarations on all devices.
+                if rules.iter().any(|rule| !rule.class.ends_with(":hover")) {
+                    return Err(ParseError::unexpected_token());
+                }
+            }
+            NestedGroup::Query(group) => {
+                for rule in &mut rules {
+                    match group {
+                        Group::Media(min, n) if rule.media.is_none() => rule.media = Some((min, n)),
+                        Group::Motion(reduce) if rule.reduced_motion.is_none() => {
+                            rule.reduced_motion = Some(reduce)
+                        }
+                        _ => return Err(ParseError::unexpected_token()),
+                    }
+                }
+            }
+        }
+        self.nested.extend(rules);
+        Ok(vec![])
+    }
 }
-impl<'i> QualifiedRuleParser<'i> for Properties {
-    type Prelude = ();
+// Attribute exclusions use a compact token in the existing compound IR.
+// A presence test may exclude a list of exact values for the same attribute.
+fn exclusion(p: &mut Parser<'_>) -> Parsed<String> {
+    if p.try_parse(|p| p.expect_delim('.')).is_ok() {
+        return simple_name(p);
+    }
+    p.expect_square_bracket_block()?;
+    let (key, value) = p.parse_nested_block(|q| {
+        let key = simple_name(q)?;
+        if q.is_exhausted() {
+            return Ok((key, None));
+        }
+        q.expect_delim('=')?;
+        Ok((key, Some(simple_name(q)?)))
+    })?;
+    if let Some(value) = value {
+        return Ok(format!("[{key}={value}]"));
+    }
+    if p.is_exhausted() {
+        return Ok(format!("[{key}]"));
+    }
+    p.expect_colon()?;
+    p.expect_function_matching("not")?;
+    let values = p.parse_nested_block(|q| {
+        q.parse_comma_separated(|arg| {
+            arg.expect_square_bracket_block()?;
+            arg.parse_nested_block(|v| {
+                v.expect_ident_matching(&key)?;
+                v.expect_delim('=')?;
+                let value = v.expect_ident_or_string()?;
+                if !value
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+                {
+                    return Err(ParseError::unexpected_token());
+                }
+                Ok(value.to_string())
+            })
+        })
+    })?;
+    Ok(format!("[{key}!={}]", values.join("|")))
+}
+
+fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
+    p.expect_delim('&')?;
+    let child = p.try_parse(|q| q.expect_delim('>')).is_ok();
+    if child || p.try_parse(|q| q.expect_whitespace().map(|_| ())).is_ok() {
+        let (tail, _) = sheet.selector(p, false)?;
+        let edge = if child { "> " } else { " " };
+        return parents
+            .iter()
+            .map(|(name, scope)| {
+                if name.contains("::") {
+                    return Err(ParseError::unexpected_token());
+                }
+                Ok((format!("{name}{edge}{tail}"), *scope))
+            })
+            .collect();
+    }
+    let state = p.try_parse(state_name).ok();
+    let guards = if p
+        .try_parse(|q| {
+            q.expect_colon()?;
+            q.expect_function_matching("not")
+        })
+        .is_ok()
+    {
+        let items = p.parse_nested_block(|q| q.parse_comma_separated(exclusion))?;
+        format!(".@!{}", items.join(","))
+    } else {
+        String::new()
+    };
+    if state.is_none() && guards.is_empty() {
+        return Err(ParseError::unexpected_token());
+    }
+    parents
+        .iter()
+        .map(|(name, scope)| {
+            let (base, old) = name.split_at(name.find(':').unwrap_or(name.len()));
+            if name.contains(' ') || (!old.is_empty() && state.is_some()) {
+                return Err(ParseError::unexpected_token());
+            }
+            let suffix = state
+                .as_ref()
+                .map_or_else(|| old.to_string(), |s| format!(":{s}"));
+            Ok((format!("{base}{guards}{suffix}"), *scope))
+        })
+        .collect()
+}
+
+impl<'i> QualifiedRuleParser<'i> for Properties<'_, '_> {
+    type Prelude = (Selectors, Vec<Error>);
     type QualifiedRule = Vec<Declaration>;
     type Error = Error;
+    fn parse_prelude(&mut self, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        let (sheet, parents) = self
+            .parent
+            .as_mut()
+            .ok_or_else(ParseError::unexpected_token)?;
+        // cssparser may try a qualified prelude for a malformed declaration.
+        // Only commit branch diagnostics once a block actually follows it.
+        let mut issues = vec![];
+        let mut total = 0;
+        let groups = p.parse_comma_separated(|branch| {
+            let at = self.base + branch.position().byte_index();
+            if total + parents.len() > 4096 {
+                return Err(ParseError::unexpected_token());
+            }
+            match branch.parse_entirely(|b| nested_branch(b, parents, sheet)) {
+                Ok(items) => {
+                    total += items.len();
+                    Ok(items)
+                }
+                Err(err) => {
+                    if sheet.recovery.is_none() {
+                        return Err(err);
+                    }
+                    issues.push(fail(err, at));
+                    while branch.next().is_ok() {}
+                    Ok(vec![])
+                }
+            }
+        })?;
+        Ok((groups.into_iter().flatten().collect(), issues))
+    }
+    fn parse_block(
+        &mut self,
+        (selectors, issues): Self::Prelude,
+        start: &ParserState,
+        p: &mut Parser<'i>,
+    ) -> Parsed<Vec<Declaration>> {
+        if let Some((sheet, _)) = &mut self.parent
+            && let Some(report) = sheet.recovery.as_deref_mut()
+        {
+            for issue in issues {
+                report.record(issue, "nested-selector");
+            }
+        }
+        let rules = self.nested_rules(selectors, start, p)?;
+        self.nested.extend(rules);
+        Ok(vec![])
+    }
 }
-impl<'i> RuleBodyItemParser<'i, Vec<Declaration>, Error> for Properties {
+impl<'i> RuleBodyItemParser<'i, Vec<Declaration>, Error> for Properties<'_, '_> {
     fn parse_declarations(&self) -> bool {
         true
     }
     fn parse_qualified(&self) -> bool {
-        false
+        self.parent.is_some()
     }
 }
-impl<'i> DeclarationParser<'i> for Properties {
+impl<'i> DeclarationParser<'i> for Properties<'_, '_> {
     type Declaration = Vec<Declaration>;
     type Error = Error;
     fn parse_value(
@@ -503,7 +1030,7 @@ impl<'i> DeclarationParser<'i> for Properties {
         p: &mut Parser<'i>,
         start: &ParserState,
     ) -> Parsed<Vec<Declaration>> {
-        let at = self.0 + start.position().byte_index();
+        let at = self.base + start.position().byte_index();
         let mut parts = vec![];
         let mut important = false;
         while !p.is_exhausted() {
@@ -583,6 +1110,7 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
     }
 
     match (key, parts) {
+        // Logical pairs need the computed direction and substituted var() tokens.
         ("gap", [a, b]) => {
             push("row-gap", a);
             push("column-gap", b);
@@ -642,7 +1170,7 @@ mod tests {
     #[test]
     fn delimiters_inside_tokens_do_not_split_rules_or_declarations() {
         let css =
-            r#"/* α */ .card { font-family: "a; } /* b */"; /* ; */ color: rgb(1 2 3 / 50%); }"#;
+            r#"/* 伪 */ .card { font-family: "a; } /* b */"; /* ; */ color: rgb(1 2 3 / 50%); }"#;
         let rules = parse(css, 11).unwrap();
         assert_eq!(rules.len(), 1);
         let values = &rules[0].values;
@@ -669,7 +1197,11 @@ mod tests {
         );
         let css = "@media (max-width: 480px) { .card { width: 40vw } }";
         assert_eq!(parse(css, 0).unwrap()[0].media, Some((false, 480)));
-        assert!(parse(&css.replace("480px", "30em"), 0).is_err());
+        assert_eq!(
+            parse(&css.replace("480px", "30em"), 0).unwrap()[0].media,
+            Some((false, 480))
+        );
+        assert!(parse(&css.replace("480px", "30vh"), 0).is_err());
         assert!(parse(&format!("@media (min-width: 1px) {{ {css} }}"), 0).is_err());
         assert!(parse(".card + .inner { color: red }", 0).is_err());
         for selector in [
@@ -702,5 +1234,164 @@ mod cache_tests {
             Some(0)
         );
         assert_eq!(parse(".sample {height:10px}", 21).unwrap()[0].byte, 21);
+    }
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+
+    #[test]
+    fn recovery_is_local_and_preserves_offsets() {
+        let css = "@unknown { .wrong { color: red } } @layer a { :host, .ok { broken; color: blue; animation: missing 1s } } .after { width: 8px }";
+        assert!(parse(css, 7).is_err());
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 7, Some(&mut report)).unwrap();
+        assert_eq!((report.rules, report.declarations), (2, 2));
+        let ok = rules.iter().find(|r| r.class == "ok").unwrap();
+        assert_eq!(ok.layer, ["a"]);
+        assert_eq!(ok.values.len(), 1);
+        assert_eq!(ok.values[0].byte, 7 + css.find("color: blue").unwrap());
+        assert_eq!(rules.last().unwrap().class, "after");
+        assert!(parse(css, 7).is_err());
+    }
+
+    #[test]
+    fn nested_named_layers_keep_selector_and_cascade_path() {
+        let rules = parse(
+            "@layer outer { .a,.b { @layer x.y { color: red } width: 8px } }",
+            0,
+        )
+        .unwrap();
+        for class in ["a", "b"] {
+            let mut matching = rules.iter().filter(|r| r.class == class);
+            let inner = matching.next().unwrap();
+            assert_eq!(inner.layer, ["outer", "x", "y"]);
+            assert_eq!(inner.values[0].name, "color");
+            let outer = matching.next().unwrap();
+            assert_eq!(outer.layer, ["outer"]);
+            assert_eq!(outer.values[0].name, "width");
+        }
+    }
+
+    #[test]
+    fn nested_states_preserve_guards_and_specificity() {
+        let rules = parse(
+            r#".button { @media (hover:hover) { &:hover { color: red } } }
+            .button:is(.locked,:disabled,[disabled]) { &:not(.ghost,.link) { color: gray } }
+            [data-theme="dark"] { padding-inline: 1rem; margin-block: 2px 3px }"#,
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules[0].class, "button:hover");
+        assert_eq!(rules[1].class, "button.locked.@!ghost,link");
+        assert_eq!(rules[2].class, "button.@!ghost,link:disabled");
+        assert_eq!(rules[3].class, "button.@[disabled].@!ghost,link");
+        assert_eq!(rules[4].class, "@[data-theme=dark]");
+        assert_eq!(
+            rules[4]
+                .values
+                .iter()
+                .map(|d| d.name.as_str())
+                .collect::<Vec<_>>(),
+            ["padding-inline", "margin-block"]
+        );
+        assert!(parse(".button { @media (hover:hover) { color: red } }", 0).is_err());
+        assert!(
+            parse(
+                ".button { @media (hover:none) { &:hover { color: red } } }",
+                0
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn responsive_escaped_classes_keep_media_and_pseudo_state_separate() {
+        let rules = parse(
+            r"@layer utilities { @media (width >= 40rem) {
+            .sm\:px-8 { padding-inline: 2rem }
+            .sm\:hover\:blue:hover {color: blue}
+        } } @media(width<=48em) { .x { color: red } }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules[1].class, "sm\u{1f}px-8");
+        assert_eq!(rules[1].media, Some((true, 640)));
+        assert_eq!(rules[2].class, "sm\u{1f}hover\u{1f}blue:hover");
+        assert_eq!(rules[3].media, Some((false, 768)));
+        for condition in [
+            "width > 40rem",
+            "width >= -2em",
+            "width >= 1.5px",
+            "width >= 1vw",
+        ] {
+            assert!(parse(&format!("@media ({condition}) {{ .x {{color:red}} }}"), 0).is_err());
+        }
+    }
+
+    #[test]
+    fn nested_edges_preserve_relation_and_focus_state() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            ".container { & > .item, & .deep, &>*, &:focus-within, & + .next {color:red} }",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "container> item",
+                "container deep",
+                "container> @*",
+                "container:focus-within"
+            ]
+        );
+    }
+
+    #[test]
+    fn guarded_active_and_partial_focus_list_keep_their_states() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(r#".btn {
+            &:active:not(.locked,[aria-pressed=true],[aria-current]:not([aria-current=false],[aria-current=""])) { color: blue }
+            &:focus-visible, &:has(:focus-visible) { outline-width: 2px }
+        }"#,0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(rules.len(), 2);
+        assert_eq!(
+            rules[0].class,
+            "btn.@!locked,[aria-pressed=true],[aria-current!=false|]:active"
+        );
+        assert_eq!(rules[1].class, "btn:focus-visible");
+    }
+
+    #[test]
+    fn conditional_declarations_preserve_order_and_scope() {
+        let rules = parse(
+            ".a,.b { padding: 1px; @media(width >= 23rem) {padding: 2px} padding: 3px; }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 6);
+        for name in ["a", "b"] {
+            let list: Vec<_> = rules
+                .iter()
+                .filter(|r| r.class == name)
+                .map(|r| (r.values[0].source.as_str(), r.media))
+                .collect();
+            assert_eq!(
+                list,
+                [("1px", None), ("2px", Some((true, 368))), ("3px", None)]
+            );
+        }
+        assert!(
+            parse(
+                ".a { @media(width >= 20em) { @media(width <= 60em) { padding: 1px; } } }",
+                0
+            )
+            .is_err()
+        );
     }
 }

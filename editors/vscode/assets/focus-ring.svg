@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <style>
+    rect { width: calc(100% - 4px); height: calc(100% - 4px); stroke: #101010 }
+    @media (prefers-color-scheme: dark) { rect { stroke: white } }
+  </style>
+  <rect x="2" y="2" rx="2" fill="none" stroke-width="2"/>
+</svg>

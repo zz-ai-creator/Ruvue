@@ -11,9 +11,9 @@ function toggle() { dark.value = !dark.value }
 </template>
 <style scoped>
 .page { display: flex; flex-direction: column; padding: 12px; background: #e0e0e0; }
-.field { height: 40px; padding: 0 8px; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; line-height: 20px; background: #fff; color: #101010; border: 1px solid #666666; }
+.field { box-sizing: border-box; height: 40px; padding: 0 8px; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; line-height: 20px; background: #fff; color: #101010; border: 1px solid #666666; }
 .dark { background: #121212; color: #fff; }
-.toggle { display: flex; align-items: center; justify-content: center; font-family: "Segoe UI", sans-serif; font-size: 14px; line-height: 20px; color: #222; height: 40px; background: #f7f7f7; border: 1px solid #999; outline: none; }
+.toggle { box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-family: "Segoe UI", sans-serif; font-size: 14px; line-height: 20px; color: #222; height: 40px; background: #f7f7f7; border: 1px solid #999; outline: none; }
 .toggle:hover { background: #eee; }
 .toggle:active { background: #bbb; border-color: #333; }
 .toggle:focus-visible { outline: 2px solid #1256ad; outline-offset: -2px; }

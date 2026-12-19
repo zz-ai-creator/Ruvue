@@ -342,6 +342,7 @@ impl Graph {
                     g.style_sources.insert(base, (file.clone(), src));
                     base
                 });
+                rule.declaration_base = base;
                 for decl in &mut rule.values {
                     decl.byte += base;
                 }

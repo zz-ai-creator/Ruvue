@@ -1,0 +1,1 @@
+{"name":"css-audit","private":true,"dependencies":{"@picocss/pico":"2.1.1","@tailwindcss/cli":"4.3.5","bootstrap":"5.3.9","bulma":"1.0.4","daisyui":"5.8.3","postcss":"8.5.35","purecss":"3.1.0","tailwindcss":"4.3.5"}}

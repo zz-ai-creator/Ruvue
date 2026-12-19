@@ -12,9 +12,15 @@
 
 - animations · `translateX(%)` `opacity`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
+- documentCascade · `{"independentLayout": false, "order": ["html", "body", "window"], "remRoot": "html"}`
+- fontPercentages · `font-size` `line-height`
+- fontRelativeLengths · `em` `rem`
+- logicalSelectorAtoms · `type` `static-attribute` `:root`
 - media · `min-width` `max-width` `prefers-reduced-motion`
+- outlineOffset · `signed-px`
 - parser · `cssparser`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
+- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
@@ -29,7 +35,7 @@
 | div | `align-content` | `center` | 接受  |
 | div | `align-items` | `center` | 接受  |
 | div | `align-self` | `stretch` | 接受  |
-| button | `appearance` | `none` | 拒绝 RV9001 |
+| button | `appearance` | `none` | 接受  |
 | div | `aspect-ratio` | `2 / 1` | 接受  |
 | div | `background` | `#123456` | 接受  |
 | div | `background-color` | `rgba(0,0,0,0.5)` | 接受  |
@@ -81,7 +87,7 @@
 | div | `justify-items` | `center` | 接受  |
 | div | `justify-self` | `center` | 接受  |
 | div | `left` | `0` | 接受  |
-| text | `letter-spacing` | `1px` | 拒绝 RV9001 |
+| text | `letter-spacing` | `1px` | 接受  |
 | text | `line-height` | `20px` | 接受  |
 | div | `margin` | `-2px` | 接受  |
 | div | `margin-bottom` | `2px` | 接受  |
@@ -96,7 +102,7 @@
 | div | `opacity` | `0.5` | 接受  |
 | div | `order` | `1` | 拒绝 RV9001 |
 | div | `outline` | `2px solid #000` | 接受  |
-| div | `outline-offset` | `2px` | 拒绝 RV9001 |
+| div | `outline-offset` | `2px` | 接受  |
 | button | `outline-offset` | `0px` | 接受  |
 | div | `overflow` | `hidden` | 接受  |
 | text | `overflow-wrap` | `anywhere` | 拒绝 RV9001 |
@@ -120,11 +126,11 @@
 | div | `transform` | `translateX(4px)` | 接受  |
 | div | `transition` | `opacity 200ms` | 接受  |
 | div | `transition-property` | `opacity` | 拒绝 RV9001 |
-| div | `translate` | `0 0.5px` | 拒绝 RV9001 |
+| div | `translate` | `0 0.5px` | 接受  |
 | div | `visibility` | `hidden` | 拒绝 RV9001 |
 | text | `white-space` | `nowrap` | 接受  |
 | div | `width` | `50%` | 接受  |
 | div | `width` | `calc(100% - 4px)` | 接受  |
-| div | `width` | `2em` | 拒绝 RV9001 |
+| div | `width` | `2em` | 接受  |
 | text | `word-spacing` | `1px` | 拒绝 RV9001 |
 | div | `z-index` | `2` | 接受  |

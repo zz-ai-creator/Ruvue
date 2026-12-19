@@ -297,7 +297,9 @@ impl StaticUi {
                 continue;
             }
             let key = attr.name.as_str();
-            if attr.role == Role::Literal && matches!(key, "class" | "lang" | "dir") {
+            if attr.role == Role::Literal
+                && (matches!(key, "class" | "lang" | "dir") || key.starts_with("data-"))
+            {
                 continue;
             }
             if attr.role != Role::Literal {
@@ -353,7 +355,15 @@ impl StaticUi {
             .chain(bindings.iter().map(|(name, _)| *name))
             .chain(local.iter().map(|(name, _)| *name))
             .collect::<std::collections::BTreeSet<_>>();
-        let mut state_mask = 0;
+        // Built-in form styles also react to a bound disabled attribute.
+        let mut state_mask = if matches!(
+            node.source_tag.as_str(),
+            "button" | "input" | "textarea" | "select"
+        ) {
+            8
+        } else {
+            0
+        };
         let applicable: Vec<_> = rules
             .iter()
             .filter(|rule| {
@@ -625,7 +635,9 @@ impl StaticUi {
             || self.nodes.iter().any(|n| {
                 n.state_mask != 0
                     || n.lookup.keys().any(|(g, _, _)| g % 2 == 1)
-                    || n.live_styles.iter().any(|s| s.needs_scene_style())
+                    || n.live_styles.iter().any(|s| {
+                        s.needs_scene_style() || s.visible_overflow != n.styles[0].visible_overflow
+                    })
             })
         {
             return live::standalone(self);
@@ -657,6 +669,14 @@ fn build() -> (Scene, Vec<ui::Handle>) {{
                 "    let _n{id} = scene.append(_n{parent}, {layout}, {visual}).unwrap();"
             )
             .unwrap();
+            let [x, y] = n.styles[0].visible_overflow;
+            if x || y {
+                writeln!(
+                    out,
+                    "    scene.set_overflow_visible(_n{id}, {x}, {y}).unwrap();"
+                )
+                .unwrap();
+            }
         }
         let handles = (0..self.nodes.len())
             .map(|id| format!("_n{id}"))

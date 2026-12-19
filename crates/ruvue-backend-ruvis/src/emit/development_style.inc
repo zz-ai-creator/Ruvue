@@ -10,7 +10,7 @@ fn ink(v: &Wire) -> Option<ui::Ink> {
 fn text_ink(v: Data) -> ui::Ink {
     read_wire::<Option<_>>(&v["text_alpha"])
         .map(ui::Ink::Rgba)
-        .unwrap_or_else(|| ui::Ink::Rgb(read_wire::<Option<_>>(&v["color"]).unwrap_or(0x213452)))
+        .unwrap_or_else(|| ui::Ink::Rgb(read_wire::<Option<_>>(&v["color"]).unwrap_or(0x000000)))
 }
 fn background(v: Data) -> Option<ui::Ink> {
     read_wire::<Option<_>>(&v["background"])
@@ -91,19 +91,6 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
         }),
     };
     let style = decode_layout(&v["layout"], [0., 0.]);
-    if let Some(i) = literal {
-        return (
-            style,
-            Visual::Text(
-                document().strings[i].clone().into(),
-                read_wire::<Option<_>>(&v["size"]).unwrap_or(22.),
-                read_wire::<Option<_>>(&v["weight"]).unwrap_or(400),
-                text_ink(v),
-            ),
-            Extras::Text(text_style(v), read_wire(&v["visible_overflow"])),
-            effects,
-        );
-    }
     let mut border = ink(&v["border"]);
     let sides = items(&v["sides"]);
     let colors = if sides.clone().any(|x| !x.is_null()) {
@@ -114,6 +101,19 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
     } else {
         None
     };
+    if let Some(i) = literal {
+        return (
+            style,
+            Visual::Text(
+                document().strings[i].clone().into(),
+                read_wire::<Option<_>>(&v["size"]).unwrap_or(16.),
+                read_wire::<Option<_>>(&v["weight"]).unwrap_or(400),
+                text_ink(v),
+            ),
+            Extras::Text(text_style(v), read_wire(&v["visible_overflow"]), border, colors),
+            effects,
+        );
+    }
     let shadows = table(items(&v["shadows"]).map(|x| {
         let n = |i: usize| x[i].as_str().unwrap().parse::<f32>().unwrap();
         ui::Shadow {
@@ -163,6 +163,7 @@ fn decode_style(v: Data, literal: Option<usize>) -> (Style, Visual, Extras, Effe
             read_wire(&v["visible_overflow"]),
             colors,
             layers,
+            v["themed_button"].as_bool().unwrap_or(false),
         ),
         effects,
     )

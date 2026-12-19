@@ -1,0 +1,80 @@
+{
+  "name": "ruvue-syntax",
+  "displayName": "Ruvue",
+  "description": "Ruvue syntax highlighting and live HTML design preview for templates and CSS.",
+  "version": "0.3.4",
+  "publisher": "ruvue",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zz-ai-creator/Ruvue.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "ruvue",
+        "aliases": [
+          "Ruvue",
+          "RV"
+        ],
+        "extensions": [
+          ".rv",
+          ".ruvue"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ruvue",
+        "scopeName": "text.html.ruvue",
+        "path": "./syntaxes/ruvue.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.rust": "rust",
+          "meta.embedded.block.ts": "typescript",
+          "meta.embedded.block.js": "javascript",
+          "meta.embedded.block.css": "css",
+          "meta.embedded.inline.ruvue": "javascript"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "ruvue.openPreview",
+        "title": "Ruvue: Open Design Preview to the Side",
+        "icon": "$(open-preview)",
+        "enablement": "editorLangId == ruvue"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "ruvue.openPreview",
+          "when": "editorLangId == ruvue",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "main": "./dist/extension.cjs",
+  "scripts": {
+    "build": "esbuild extension.cjs --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.cjs",
+    "vscode:prepublish": "npm run build",
+    "test": "node --test preview.test.cjs"
+  },
+  "dependencies": {
+    "htmlparser2": "10.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "vscode-textmate": "9.4.1",
+    "vscode-oniguruma": "2.0.1"
+  }
+}

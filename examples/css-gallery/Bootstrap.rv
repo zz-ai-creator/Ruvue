@@ -1,0 +1,35 @@
+<template>
+  <window width="840px" height="480px">
+    <div class="exhibit">
+      <div class="exhibit-head">
+        <div class="exhibit-mark"></div>
+        <text class="exhibit-name">Bootstrap</text>
+        <text class="exhibit-version">v5.3.9</text>
+        <div class="exhibit-space"></div>
+        <text class="exhibit-index">CSS GALLERY   04 / 06</text>
+      </div>
+      <div class="exhibit-body">
+        <div class="exhibit-row">
+          <text class="exhibit-label">Actions</text>
+          <button class="btn btn-primary">Save changes</button>
+          <button class="btn btn-secondary">Cancel</button>
+          <button class="btn btn-primary" disabled>Disabled</button>
+        </div>
+        <div class="exhibit-row">
+          <text class="exhibit-label">Variants</text>
+          <button class="btn btn-success">Approve</button>
+          <button class="btn btn-warning">Review</button>
+          <button class="btn btn-danger">Delete</button>
+        </div>
+        <div class="exhibit-row">
+          <text class="exhibit-label">Status</text>
+          <div class="badge text-bg-success">Ready</div>
+          <div class="badge text-bg-warning">In review</div>
+          <div class="badge text-bg-danger">Blocked</div>
+        </div>
+      </div>
+    </div>
+  </window>
+</template>
+<style src="./vendor/Bootstrap.css"></style>
+<style src="./exhibit.css"></style>

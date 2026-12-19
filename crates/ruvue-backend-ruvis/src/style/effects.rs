@@ -314,6 +314,33 @@ fn scalar(p: &mut Parser<'_>, unit: &str) -> Result<f32, ParseError<()>> {
         _ => Err(ParseError::unexpected_token()),
     }
 }
+pub(super) fn translation(v: &str) -> Option<[f32; 2]> {
+    if v.eq_ignore_ascii_case("none") {
+        return Some([0.; 2]);
+    }
+    let mut p = Parser::new(v);
+    let x = scalar(&mut p, "px").ok()?;
+    let y = if p.is_exhausted() {
+        0.
+    } else {
+        scalar(&mut p, "px").ok()?
+    };
+    p.expect_exhausted().ok()?;
+    Some([x, y])
+}
+
+impl Effects {
+    pub(super) fn prepend_translation(&mut self, delta: [f32; 2]) {
+        let t = self.transform.get_or_insert(Transform {
+            translate: [0.; 2],
+            degrees: 0.,
+            scale: [1.; 2],
+        });
+        t.translate[0] += delta[0];
+        t.translate[1] += delta[1];
+    }
+}
+
 pub(super) fn transform(v: &str) -> Option<Transform> {
     let mut p = Parser::new(v);
     let mut order = 0;

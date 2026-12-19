@@ -12,9 +12,15 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 
 - animations · `translateX(%)` `opacity`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
+- documentCascade · `{"independentLayout": false, "order": ["html", "body", "window"], "remRoot": "html"}`
+- fontPercentages · `font-size` `line-height`
+- fontRelativeLengths · `em` `rem`
+- logicalSelectorAtoms · `type` `static-attribute` `:root`
 - media · `min-width` `max-width` `prefers-reduced-motion`
+- outlineOffset · `signed-px`
 - parser · `cssparser`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
+- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
@@ -29,7 +35,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `align-content` | `center` | accepted  |
 | div | `align-items` | `center` | accepted  |
 | div | `align-self` | `stretch` | accepted  |
-| button | `appearance` | `none` | rejected RV9001 |
+| button | `appearance` | `none` | accepted  |
 | div | `aspect-ratio` | `2 / 1` | accepted  |
 | div | `background` | `#123456` | accepted  |
 | div | `background-color` | `rgba(0,0,0,0.5)` | accepted  |
@@ -81,7 +87,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `justify-items` | `center` | accepted  |
 | div | `justify-self` | `center` | accepted  |
 | div | `left` | `0` | accepted  |
-| text | `letter-spacing` | `1px` | rejected RV9001 |
+| text | `letter-spacing` | `1px` | accepted  |
 | text | `line-height` | `20px` | accepted  |
 | div | `margin` | `-2px` | accepted  |
 | div | `margin-bottom` | `2px` | accepted  |
@@ -96,7 +102,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `opacity` | `0.5` | accepted  |
 | div | `order` | `1` | rejected RV9001 |
 | div | `outline` | `2px solid #000` | accepted  |
-| div | `outline-offset` | `2px` | rejected RV9001 |
+| div | `outline-offset` | `2px` | accepted  |
 | button | `outline-offset` | `0px` | accepted  |
 | div | `overflow` | `hidden` | accepted  |
 | text | `overflow-wrap` | `anywhere` | rejected RV9001 |
@@ -120,11 +126,11 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `transform` | `translateX(4px)` | accepted  |
 | div | `transition` | `opacity 200ms` | accepted  |
 | div | `transition-property` | `opacity` | rejected RV9001 |
-| div | `translate` | `0 0.5px` | rejected RV9001 |
+| div | `translate` | `0 0.5px` | accepted  |
 | div | `visibility` | `hidden` | rejected RV9001 |
 | text | `white-space` | `nowrap` | accepted  |
 | div | `width` | `50%` | accepted  |
 | div | `width` | `calc(100% - 4px)` | accepted  |
-| div | `width` | `2em` | rejected RV9001 |
+| div | `width` | `2em` | accepted  |
 | text | `word-spacing` | `1px` | rejected RV9001 |
 | div | `z-index` | `2` | accepted  |

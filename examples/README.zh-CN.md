@@ -2,6 +2,8 @@
 
 [English](README.md) · [安装](../docs/guide/start.zh-CN.md) · [语法对照](../docs/reference/syntax.zh-CN.md)
 
+[六库样式展示](css-gallery/README.md)提供独立运行的原生示例和 Chrome 视觉对照。
+
 在仓库根目录运行。优先从 Rust 开始。对照脚本时复用同一个场景，显式选择 QuickJS 或 V8。
 
 ```sh

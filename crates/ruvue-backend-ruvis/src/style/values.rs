@@ -139,11 +139,18 @@ pub fn measure(s: &str) -> Option<Length> {
 
 // Preserve each token's original spelling except the functions and dimensions
 // that Ruvue can evaluate before the native scene exists.
+#[derive(Clone, Copy)]
+pub(super) struct FontUnits {
+    pub rem: f32,
+    pub em: f32,
+    pub font_percentage: bool,
+}
+
 fn expand(
     p: &mut Parser,
     tokens: &BTreeMap<String, String>,
     stack: &mut Vec<String>,
-    rem: Option<f32>,
+    units: Option<FontUnits>,
     depth: u8,
 ) -> Parsed<String> {
     if depth > 32 {
@@ -165,9 +172,19 @@ fn expand(
             }
             Token::Comment(_) => out.push(' '),
             Token::Dimension { value, unit, .. }
-                if unit.eq_ignore_ascii_case("rem") && rem.is_some() =>
+                if units.is_some()
+                    && (unit.eq_ignore_ascii_case("rem") || unit.eq_ignore_ascii_case("em")) =>
             {
-                out.push_str(&format!("{}px", value * rem.unwrap_or_default()))
+                let font = units.unwrap();
+                let basis = if unit.eq_ignore_ascii_case("em") {
+                    font.em
+                } else {
+                    font.rem
+                };
+                out.push_str(&format!("{}px", value * basis))
+            }
+            Token::Percentage { unit_value, .. } if units.is_some_and(|f| f.font_percentage) => {
+                out.push_str(&format!("{}px", unit_value * units.unwrap().em))
             }
             Token::Function(name) if name.eq_ignore_ascii_case("var") => {
                 let value = p.parse_nested_block(|q| {
@@ -181,12 +198,12 @@ fn expand(
                             while q.next().is_ok() {}
                         }
                         stack.push(key);
-                        let r = expand(&mut Parser::new(raw), tokens, stack, rem, depth + 1);
+                        let r = expand(&mut Parser::new(raw), tokens, stack, units, depth + 1);
                         stack.pop();
                         r
                     } else {
                         q.expect_comma()?;
-                        expand(q, tokens, stack, rem, depth + 1)
+                        expand(q, tokens, stack, units, depth + 1)
                     }
                 })?;
                 out.push_str(value.trim());
@@ -196,9 +213,9 @@ fn expand(
                     Token::Function(n) => n.to_string(),
                     _ => String::new(),
                 };
-                let inner = p.parse_nested_block(|q| expand(q, tokens, stack, rem, depth + 1))?;
+                let inner = p.parse_nested_block(|q| expand(q, tokens, stack, units, depth + 1))?;
                 let raw = format!("{name}({inner})");
-                if rem.is_some() && name.eq_ignore_ascii_case("calc") {
+                if units.is_some() && name.eq_ignore_ascii_case("calc") {
                     match numeric(&raw).ok_or_else(ParseError::unexpected_token)? {
                         Term::Number(n) => out.push_str(&n.to_string()),
                         Term::Length(l) if l.percent == 0. && l.vw == 0. && l.vh == 0. => {
@@ -209,7 +226,7 @@ fn expand(
                         }
                         _ => out.push_str(&raw),
                     }
-                } else if rem.is_some() && matches!(name.as_str(), "rgb" | "rgba") {
+                } else if units.is_some() && matches!(name.as_str(), "rgb" | "rgba") {
                     let (rgb, a) = color(&raw).ok_or_else(ParseError::unexpected_token)?;
                     out.push_str(&format!("#{rgb:06x}{a:02x}"))
                 } else {
@@ -299,6 +316,10 @@ pub(super) fn compute_tokens(tokens: &mut BTreeMap<String, String>, locals: &[&s
     }
 }
 
-pub fn resolve(raw: &str, tokens: &BTreeMap<String, String>, rem: Option<f32>) -> Option<String> {
-    expand(&mut Parser::new(raw), tokens, &mut vec![], rem, 0).ok()
+pub fn resolve(
+    raw: &str,
+    tokens: &BTreeMap<String, String>,
+    units: Option<FontUnits>,
+) -> Option<String> {
+    expand(&mut Parser::new(raw), tokens, &mut vec![], units, 0).ok()
 }

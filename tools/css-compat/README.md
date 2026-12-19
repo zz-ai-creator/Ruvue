@@ -1,0 +1,98 @@
+# External CSS regression suite
+
+[CSS Gallery](../../examples/css-gallery/README.md) adds six independent showcase pages and twelve comparison frames outside the focused regression suite.
+
+Run from the repository root with Cargo, Python 3, Node.js and npm. Use the executable Cargo just built. Adjust its suffix and target directory for your platform.
+
+```sh
+cargo test -p ruvue-compiler -p ruvue-backend-ruvis
+cargo build -p ruvue-cli
+cd tools/css-compat
+npm ci
+npx --no-install @tailwindcss/cli -i tw.css -o output.css
+npx --no-install @tailwindcss/cli -i tw.css -o output.min.css --minify
+npx --no-install @tailwindcss/cli -i responsive.css -o output-responsive.css
+python run.py ../../target/debug/ruvue
+```
+
+On Windows use `../../target/debug/ruvue.exe`. Run the Cargo tests on parser and backend changes. Run the full npm suite when changing CSS handling or updating the fixture versions. Generated assets and logs are ignored.
+
+## Inputs and checks
+
+The lockfile pins Pure.css 3.1.0, Pico 2.1.1, Bulma 1.0.4, Bootstrap 5.3.9, Tailwind CSS and its official CLI 4.3.5, and daisyUI 5.8.3. The original Tailwind build scans only App.rv. An independent official CLI build scans Responsive.rv for the breakpoint probes, with its SHA-256 pinned in visual.py. Keep its template tags unchanged. The runner verifies each SHA-256 from samples.json before copying the exact bytes to library.css. For an intentional upgrade review both the lockfile and hashes, then review the expected effects before accepting the new baseline.
+
+- Cases 1–6 cover the main distributions. Cases 7–11 repeat the first five with uncompressed inputs. Each must pass check and emit and add a specific generated style absent with empty CSS.
+- Cases 12–95 cover separate modules and variants. Six additional runs append the original audit's matching class to the existing div. These test import and compilation. A difference in generated output alone does not prove a particular property applied.
+- A separate malformed sheet exercises recovery, warnings and preservation of a valid background after an unsupported override.
+- See [warning categories and case counts](WARNINGS.md). The runner verifies both diagnostic streams and expands the parser totals. Reprocess an existing traced run with `python tools/css-compat/audit_warnings.py` from the repository root.
+- Inspect results/summary.json and each case's check.out, emit.out and stderr logs. The CLI writes recovery warnings to stderr separately from check JSON. Counts include grouped parser warnings and deduplicated backend warnings. Do not interpret them as the number of unsupported declarations.
+
+## Coverage and priorities
+
+The original 4bf8c16 working tree failed check and emit on all eleven distributions. The first recovery pass passes 101 compilation cases and the following eleven style checks across the six libraries and their controls.
+
+| Library | Added generated style |
+| --- | --- |
+| Pure | #0078e7 |
+| Pico | Centered text |
+| Bulma | Flex grow 1 |
+| Bootstrap | #0d6efd |
+| Tailwind | White text, #155dfc background, 16px horizontal and 8px vertical padding, 20px line height |
+| daisyUI | Column flex direction, 40px size, #422ad5 base and #3b25c1 hover colors |
+
+Direct style src files recover at selector branches, rules and declarations. Inline styles and nested imports retain strict diagnostics. Named layers inside qualified rules keep their cascade paths. Unsupported conditions are skipped as a unit. A skipped selector never becomes an unconditional match.
+
+## Long-term targets
+
+Priority sets the compatibility goal. Shared parser work can use smaller Pure and Bulma fixtures first. Keep all six libraries in every full run, preserve raw stylesheets, and do not transform template tags.
+
+| Priority | Library | Acceptance focus |
+| --- | --- | --- |
+| P0 | Tailwind CSS | Official CLI output, utility layouts, spacing, typography, colors and responsive variants |
+| P0 | daisyUI | Semantic components for AI-assisted development, themes, hover, focus and disabled states |
+| P1 | Bulma | Pure CSS component layouts and modifiers |
+| P1 | Bootstrap | Common web styles, forms, buttons, grids and theme variables |
+| P2 | Pico CSS | Semantic element selectors and classless defaults |
+| P2 | Pure.css | Basic resets, grid, menu and button regressions |
+
+## P0 browser comparisons
+
+After the six-library setup above, run the following from tools/css-compat in a virtual environment. Use a Ruvis checkout compatible with the CLI for native scenarios. If needed, set RUVIS_PATH to that checkout. Use the same CLI for both suites.
+
+```sh
+python -m pip install -r ../visual-requirements.txt
+python -m playwright install chromium
+python visual.py ../../target/debug/ruvue
+```
+
+Pass `--browser` with the path to an installed Chrome executable to skip the Chromium download. On Windows append .exe to the CLI path. The visual suite runs separately from Cargo tests because it needs the native host, a browser and fonts.
+
+The browser reads the same unchanged template nodes as the native scenario. Only the document wrapper, zero body margin and block display for the window host are supplied by the browser harness. The CSS link points at the same hash-checked bytes as the style src. The small inline layout rules center the controls. The daisyUI button and badge fixtures fix widths for repeatability. The Tailwind fixture measures intrinsic width. The official Tailwind CLI scans the original App.rv, which includes all utilities used in Tailwind.rv.
+
+The 50 frames use scale 1 and a height of 160 pixels. Each test captures native and browser frames from a shared event sequence. Inspect results/visual/comparison.png, summary.json, raw frames, native.json and native.log when a check fails.
+
+| Fixture | Frames | Checks |
+| --- | ---: | --- |
+| Document | 6 | Root and body source order, inherit, window override, initial, unset and inherited custom properties. Require exact box sizes, expected ink, glyph bounds and full-frame comparison. |
+| Font | 4 | System UI at weights 400 and 600, explicit Arial before system-ui, and ui-sans-serif fallback. Check glyph bounds alongside whole-frame error. |
+| Typography | 2 | Text border bounds, inherited spacing and glyph bounds. Arial does not establish variable-axis support. |
+| Tailwind | 1 | Typography, padding and background |
+| Responsive | 6 | 639/640, 767/768 and 1023/1024px. Each breakpoint changes the fill and adds 32px total horizontal padding. Each width launches a separate viewport. |
+| Daisy | 16 | Light and dark default, Tab focus, click outside, hover, pointer down and release. Disabled controls retain their fill on pointer input. |
+| Badge | 2 | Light and dark info badges |
+| Keyboard | 3 | Initial state and two Tab presses. The ring must move to the second control and disappear from the first. |
+| Boundary | 3 | One control, two consecutive Tab presses. Check focus entry and traversal out of the page separately from pointer blur. |
+| Mix | 4 | Independent OKLab, linear sRGB, OKLCH hue wrap and nested two-stop interpolation probes. |
+| Theme | 3 | One native Rust instance changes light to dark and back with two clicks. The browser mirrors the action with a dataset update. Both the parent background and inherited button color are sampled. |
+
+Each frame compares the exact sampled fill and background. The solid-fill edges may differ by at most two pixels, with three levels of per-channel tolerance for locating the edges. Whole-frame mean absolute RGB error must stay at or below 1.5 on a 0–255 scale. Focus comparisons additionally sample the two-pixel ring and two-pixel gap outside the control. Report crops are for review only. The checks use the original full frames.
+
+## Scope and next work
+
+- Width queries accept inclusive min-width, max-width, width >= and width <= in px, rem or em if the threshold resolves to whole pixels. The initial font size is 16px. Escaped colons in static utility classes are distinct from pseudo-classes.
+- Bound data attributes are projected into equality tests from the local stylesheet. The existing limit of eight local boolean conditions per node applies. The native Rust fixture uses a conditional string expression. This does not implement arbitrary DOM attribute mutation.
+- Supported nested selectors include guarded active states, simple attribute exclusions and recoverable focus lists. Signed outline offsets use native geometry and clear on state changes.
+- Ruvue selects exit at nonmodal Tab boundaries. The single-control blur probe clicks the stage. The two-control probe checks actual keyboard navigation. Animation timing, resizing a running window and arbitrary theme sets remain outside this gate.
+- Logical spacing resolves after variable substitution using the computed direction. Nested width and reduced-motion queries preserve the position of each declaration run, including across repeated imports.
+- CSS color interpolation supports two weighted stops in srgb, srgb-linear, oklab and oklch. Other interpolation methods remain unsupported. Conversion to the 8-bit target clips extended RGB channels.
+- See [observed differences](DIFFERENCES.md). The visual command exits unsuccessfully on any mismatch, including known ones. Keep all six distributions in the regression run.

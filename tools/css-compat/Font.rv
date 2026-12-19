@@ -1,0 +1,13 @@
+<template>
+  <window width="320px" height="160px">
+    <div class="stage">
+      <div class="target"><text class="sample">Save changes</text></div>
+    </div>
+  </window>
+</template>
+<style src="./library.css"></style>
+<style>
+.stage { display: flex; width: 320px; height: 160px; align-items: center; justify-content: center; background-color: #fff; }
+.target { display: flex; align-items: center; justify-content: center; width: 180px; height: 56px; background-color: #dbeafe; }
+.sample { display: block; box-sizing: border-box; width: 140px; height: 36px; line-height: 32px; color: #111111; }
+</style>

@@ -1,0 +1,10 @@
+.exhibit { display: flex; flex-direction: column; width: 840px; height: 480px; background-color: #f2f5fa; }
+.exhibit-head { display: flex; align-items: center; height: 112px; padding: 0 36px; background-color: #152337; gap: 16px; }
+.exhibit-mark { width: 6px; height: 44px; background-color: #55dfc3; border-radius: 3px; }
+.exhibit-name { font-family: Arial; font-size: 30px; font-weight: 700; color: #ffffff; }
+.exhibit-version { font-family: Arial; font-size: 16px; color: #c0ccdb; }
+.exhibit-index { font-family: Arial; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #55dfc3; }
+.exhibit-space { flex-grow: 1; }
+.exhibit-body { display: flex; flex-direction: column; padding: 24px 32px; gap: 12px; }
+.exhibit-row { display: flex; align-items: center; height: 98px; gap: 16px; padding: 0 24px; background-color: #ffffff; border: 1px solid #dce3ed; border-radius: 12px; }
+.exhibit-label { width: 152px; font-family: Arial; font-size: 15px; font-weight: 700; color: #47576c; }

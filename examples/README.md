@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md) · [Setup](../docs/guide/start.md) · [Syntax pairs](../docs/reference/syntax.md)
 
+[CSS Gallery](css-gallery/README.md) compares six separate native style examples with Chrome.
+
 Run from the repository root. Start with Rust. For a script comparison use the same scenario and specify QuickJS or V8.
 
 ```sh

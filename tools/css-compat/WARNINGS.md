@@ -1,0 +1,102 @@
+# Six-library warning audit
+
+The latest six-library run has 90 warning cases, 60 categories and 13,378 expanded events. Earlier runs had 14,417 events after the first Ruvis integration and 15,080 before the parser work. Tailwind 5 and 11 each have 34 parser recoveries. Document font rules now reach the native viewport. Three previously unmatched declarations per sheet are now reported (text size adjustment, tab size and tap highlight). The daisyUI distribution has 31 backend warnings. Expanded counts change as nested rules become reachable.
+
+## Earlier parser and inheritance snapshot
+
+This snapshot compares the same 101 imports before and after nested child and descendant matching, nested focus-within, explicit font and color inheritance and independent pixel translation. The input hashes are in samples.json. Case IDs are one-based, with matched templates counted separately. The [case index](warning-cases.json) maps each category to two dictionaries of case ID to event count, before then after. Missing keys mean zero. It is evidence, never an allowlist.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Cases with warnings | 91 | 90 |
+| Nonempty categories | 67 | 66 |
+| Distinct case and category pairs | 651 | 637 |
+| Expanded diagnostic events | 15080 | 14447 |
+| Tailwind 5 and 11, backend warnings per case | 7 | 5 |
+| daisyUI 6, skipped rules and branches | 4492 | 4116 |
+| daisyUI 6, declaration recoveries | 836 | 901 |
+| daisyUI 6, backend warnings | 43 | 40 |
+
+Only case 58 (hero.css) left the warning set. Passing import does not establish style application. Newly visited nested bodies expose more unsupported declarations and pseudo-elements. The totals count repeated source occurrences and variants. The same cause counts once per affected case in the case columns. A case may have several causes.
+
+## P0 findings
+
+- Tailwind 5 and 11 each retained 33 rejected selector branches and one feature query. Font features, variation settings, letter spacing, button appearance and text box borders remain visible in backend diagnostics.
+- daisyUI 6 now emits the press translation through the ordinary transform path. The 540 color-mix feature queries require correct feature evaluation. Pseudo-elements, relational and logical selectors, state combinations and conditional declarations still limit theme and interaction coverage.
+- At this snapshot the visual suite failed five focus outlines and one keyboard exit. See [the visual record](DIFFERENCES.md). Keep the original comparison thresholds.
+
+## Reading the diagnostics
+
+run.py opts into RUVUE_CSS_TRACE for both commands. audit_warnings.py checks identical check and emit diagnostics, summary totals and byte bounds, then counts emit once. results/warning-detail.json lists category, diagnostic stage, zero-based UTF-8 byte offset and an excerpt for each event. results/warning-groups.json contains the current case index. The legacy option is only for the original single-component logs with a virtual source base.
+
+Parser categories are syntax-based triage. A compound branch with multiple unsupported constructs gets one label according to the ordered patterns in audit_warnings.py. This cannot identify every blocker or count errors inside skipped bodies. Backend categories group rejected declarations by capability. Variable failures can include missing tokens, cycles and invalid expressions. These groups are not independently confirmed bug counts.
+
+| Category | Cases before | Cases after | Events before | Events after | Tailwind 5 after | daisyUI 6 after |
+|---|---:|---:|---:|---:|---:|---:|
+| `selector/pseudo-class` | 48 | 52 | 1517 | 1543 | 3 | 657 |
+| `selector/logical` | 47 | 49 | 2421 | 2591 | 6 | 755 |
+| `selector/pseudo-element` | 46 | 51 | 2195 | 2811 | 24 | 979 |
+| `selector/nested-combinator` | 38 | 2 | 1886 | 10 | 0 | 5 |
+| `selector/attribute` | 34 | 35 | 1911 | 1987 | 0 | 383 |
+| `selector/relational` | 33 | 36 | 1587 | 1755 | 0 | 869 |
+| `parse/@media-prefers-reduced-motion` | 18 | 23 | 200 | 260 | 0 | 125 |
+| `style/vendor` | 17 | 17 | 47 | 47 | 0 | 1 |
+| `parse/@keyframes` | 15 | 15 | 39 | 39 | 0 | 13 |
+| `parse/@media-forced-colors` | 15 | 17 | 154 | 182 | 0 | 91 |
+| `style/cursor` | 15 | 15 | 18 | 18 | 0 | 1 |
+| `style/user-select` | 15 | 15 | 15 | 15 | 0 | 1 |
+| `selector/sibling` | 14 | 14 | 264 | 312 | 0 | 43 |
+| `style/outline` | 14 | 14 | 15 | 15 | 0 | 2 |
+| `style/vertical-align` | 14 | 14 | 17 | 17 | 0 | 2 |
+| `style/display` | 13 | 13 | 18 | 18 | 0 | 0 |
+| `parse/@supports` | 12 | 13 | 141 | 165 | 1 | 80 |
+| `value/variable-or-expression` | 12 | 12 | 58 | 58 | 0 | 2 |
+| `style/background` | 11 | 11 | 17 | 17 | 0 | 4 |
+| `style/text-box` | 11 | 11 | 19 | 19 | 1 | 6 |
+| `style/transition` | 11 | 11 | 26 | 26 | 0 | 5 |
+| `style/font` | 10 | 10 | 13 | 13 | 0 | 0 |
+| `style/text-transform` | 10 | 10 | 10 | 10 | 0 | 0 |
+| `parse/@media-print` | 9 | 10 | 85 | 97 | 0 | 18 |
+| `parse/@media-width` | 9 | 9 | 624 | 624 | 0 | 0 |
+| `selector/nested-compound` | 9 | 11 | 252 | 266 | 0 | 133 |
+| `selector/other` | 9 | 9 | 64 | 64 | 0 | 12 |
+| `style/border` | 9 | 9 | 12 | 12 | 0 | 1 |
+| `style/box-shadow` | 9 | 9 | 15 | 15 | 0 | 1 |
+| `style/inherit` | 9 | 3 | 24 | 9 | 0 | 0 |
+| `style/padding-left` | 9 | 9 | 9 | 9 | 0 | 0 |
+| `style/padding-right` | 9 | 9 | 9 | 9 | 0 | 0 |
+| `selector/nesting-only` | 8 | 9 | 516 | 528 | 0 | 264 |
+| `parse/@media-prefers-color-scheme` | 6 | 6 | 9 | 9 | 0 | 0 |
+| `style/appearance` | 6 | 6 | 9 | 9 | 1 | 1 |
+| `style/padding-bottom` | 6 | 6 | 6 | 6 | 0 | 0 |
+| `style/padding-top` | 6 | 6 | 6 | 6 | 0 | 0 |
+| `parse/animation-reference` | 5 | 8 | 35 | 41 | 0 | 17 |
+| `parse/@media-hover` | 4 | 4 | 4 | 4 | 0 | 1 |
+| `style/pointer-events` | 4 | 4 | 4 | 4 | 0 | 1 |
+| `parse/@-moz-document` | 3 | 3 | 3 | 3 | 0 | 0 |
+| `parse/@container` | 3 | 3 | 30 | 30 | 0 | 0 |
+| `parse/@media-pointer` | 3 | 3 | 24 | 24 | 0 | 12 |
+| `parse/@starting-style` | 3 | 3 | 24 | 24 | 0 | 12 |
+| `selector/universal` | 3 | 3 | 105 | 105 | 0 | 0 |
+| `style/font-features-or-spacing` | 3 | 3 | 9 | 9 | 3 | 3 |
+| `style/height` | 3 | 3 | 6 | 6 | 0 | 0 |
+| `style/scroll-behavior` | 3 | 3 | 3 | 3 | 0 | 0 |
+| `parse/declaration-or-nested-rule` | 2 | 2 | 34 | 34 | 0 | 0 |
+| `style/currentcolor` | 2 | 2 | 2 | 2 | 0 | 1 |
+| `style/flex-flow` | 2 | 2 | 2 | 2 | 0 | 0 |
+| `style/gap` | 2 | 2 | 2 | 2 | 0 | 1 |
+| `style/isolation` | 2 | 2 | 2 | 2 | 0 | 1 |
+| `style/touch-action` | 2 | 2 | 2 | 2 | 0 | 1 |
+| `style/translate` | 2 | 0 | 2 | 0 | 0 | 0 |
+| `style/width` | 2 | 2 | 2 | 2 | 0 | 1 |
+| `style/word-wrap` | 2 | 2 | 2 | 2 | 0 | 0 |
+| `parse/@property` | 1 | 1 | 2 | 2 | 0 | 2 |
+| `parse/@scope` | 1 | 1 | 6 | 6 | 0 | 6 |
+| `parse/@supports-color-mix` | 1 | 1 | 540 | 540 | 0 | 540 |
+| `style/animation` | 1 | 1 | 1 | 1 | 0 | 1 |
+| `style/letter-spacing` | 1 | 1 | 1 | 1 | 0 | 0 |
+| `style/scrollbar-color` | 1 | 1 | 1 | 1 | 0 | 1 |
+| `style/scrollbar-gutter` | 1 | 1 | 1 | 1 | 0 | 1 |
+| `style/text-rendering` | 1 | 1 | 1 | 1 | 0 | 0 |
+| `style/text-shadow` | 1 | 1 | 1 | 1 | 0 | 1 |
+| `style/word-spacing` | 1 | 1 | 1 | 1 | 0 | 0 |

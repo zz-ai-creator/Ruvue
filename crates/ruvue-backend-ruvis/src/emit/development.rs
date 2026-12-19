@@ -460,6 +460,7 @@ impl Program {
                 "                file,\n",
                 "                file:file.clone(),\n",
             )
+            .replace("STRINGS[i].to_owned()", "document().strings[i].to_string()")
             .replace("STRINGS[i]", "strings_doc.strings[i].as_str()")
             .replace("fn main() {", "fn run_document() {");
         for (name, expr) in [

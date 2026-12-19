@@ -38,11 +38,34 @@
         "null"
       ]
     },
+    "documentCascade": {
+      "independentLayout": false,
+      "order": [
+        "html",
+        "body",
+        "window"
+      ],
+      "remRoot": "html"
+    },
+    "fontPercentages": [
+      "font-size",
+      "line-height"
+    ],
+    "fontRelativeLengths": [
+      "em",
+      "rem"
+    ],
+    "logicalSelectorAtoms": [
+      "type",
+      "static-attribute",
+      ":root"
+    ],
     "media": [
       "min-width",
       "max-width",
       "prefers-reduced-motion"
     ],
+    "outlineOffset": "signed-px",
     "parser": "cssparser",
     "pseudoClasses": [
       "hover",
@@ -51,6 +74,11 @@
       "focus-visible",
       "focus-within",
       "disabled"
+    ],
+    "sceneTypography": [
+      "letter-spacing",
+      "font-feature-settings",
+      "font-variation-settings"
     ],
     "selectorLists": true,
     "selectors": [
@@ -272,11 +300,9 @@
       "value": "calc(100% - 4px)"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "width",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "2em"
     },
@@ -552,11 +578,9 @@
       "value": "2px solid #000"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "outline-offset",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "2px"
     },
@@ -617,11 +641,9 @@
       "value": "20px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "letter-spacing",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "text",
       "value": "1px"
     },
@@ -688,11 +710,9 @@
       "value": "translateX(4px)"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "translate",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "0 0.5px"
     },
@@ -747,11 +767,9 @@
       "value": "radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "appearance",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "button",
       "value": "none"
     },

@@ -153,7 +153,7 @@ pub(super) fn emit_runs(out: &mut String, node: &StaticNode, link: &Link) {
         link.runs, link.href
     )
     .unwrap();
-    if !link.runs.is_empty() {
+    if !link.runs.is_empty() || node.live_styles.iter().any(|s| !s.runs.is_empty()) {
         for style in node.live_styles.iter() {
             write!(out, "&{:?},", style.runs).unwrap();
         }
@@ -161,7 +161,7 @@ pub(super) fn emit_runs(out: &mut String, node: &StaticNode, link: &Link) {
     out.push_str("],");
 }
 
-pub(super) fn install(out: &mut String, links: &[Link], shared: bool) {
+pub(super) fn install(out: &mut String, links: &[Link], shared: bool, styled: bool) {
     if shared
         || links
             .iter()
@@ -180,7 +180,7 @@ pub(super) fn install(out: &mut String, links: &[Link], shared: bool) {
         "#,
         );
     }
-    if shared || links.iter().any(|l| !l.runs.is_empty()) {
+    if shared || styled || links.iter().any(|l| !l.runs.is_empty()) {
         *out = out.replace("// @set_text_runs", include_str!("inline.inc"));
     }
 }

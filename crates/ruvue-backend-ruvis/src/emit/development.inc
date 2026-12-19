@@ -281,6 +281,12 @@ fn template(node: Data) -> Template {
                 .as_array()
                 .map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap()))
         })),
+        outline_offsets: table(variants.clone().map(|v| v["outline_offset"].as_f64().unwrap_or_default() as f32)),
+        typography: table(variants.clone().map(|v| {
+            let t = &v["typography"];
+            if t.is_null() { return (0., table(std::iter::empty()), table(std::iter::empty())); }
+            (read_wire(&t["spacing"]), table(items(&t["features"]).map(read_wire)), table(items(&t["variations"]).map(read_wire)))
+        })),
         inset_shadows: table(variants.clone().map(|v| {
             table(items(&v["inset_shadows"]).map(|a| (read_wire(&a[0]), ink(&a[1]).unwrap())))
         })),

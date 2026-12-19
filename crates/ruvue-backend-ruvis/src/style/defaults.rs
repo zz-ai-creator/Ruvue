@@ -1,0 +1,245 @@
+use super::*;
+
+// User-agent defaults precede all author declarations. Keep internal panels,
+// overlays, choice indicators and the window on their native sizing model.
+pub(super) fn is_editor(node: &UiNode) -> bool {
+    matches!(node.source_tag.as_str(), "input" | "textarea")
+        && !node.attributes.iter().any(|a| {
+            a.name == "class"
+                && a.value
+                    .split_whitespace()
+                    .any(|c| matches!(c, "rvCheckboxDefault" | "rvRadioDefault"))
+        })
+}
+
+impl Style {
+    pub(super) fn browser_defaults(&mut self, node: &UiNode, state: usize) {
+        let tag = node.source_tag.as_str();
+        let editor = is_editor(node);
+        let ordinary = matches!(
+            tag,
+            "div"
+                | "form"
+                | "label"
+                | "text"
+                | "a"
+                | "span"
+                | "p"
+                | "h1"
+                | "h2"
+                | "h3"
+                | "h4"
+                | "h5"
+                | "h6"
+                | "hr"
+        );
+        if !node.root && (ordinary || editor || matches!(tag, "img" | "svg")) {
+            self.layout
+                .insert("box_sizing".into(), "BoxSizing::ContentBox".into());
+        }
+        if (ordinary && tag != "text") || tag == "button" {
+            self.visible_overflow = [true; 2];
+        }
+        if !(editor || matches!(tag, "button" | "select")) {
+            return;
+        }
+        let disabled = state & 8 != 0;
+        self.size = Some(CONTROL_SIZE);
+        self.line = None;
+        self.weight = Some(400);
+        self.italic = false;
+        self.align = None;
+        self.color = Some(0);
+        self.text_alpha = None;
+        self.white_space = None;
+        self.wrap = false;
+        self.families = if tag == "textarea" {
+            vec!["NSimSun".into(), "monospace".into()]
+        } else {
+            vec!["Arial".into(), "sans-serif".into()]
+        };
+        if disabled {
+            self.text_alpha = Some(0x1010104d);
+        }
+        if tag == "select" {
+            return;
+        }
+        let button = tag == "button";
+        self.themed_button = button;
+        self.background = Some(if button { 0xefefef } else { 0xffffff });
+        if disabled {
+            if button {
+                // Windows Chrome paints a solid disabled button face even though
+                // its computed CSS background color is translucent.
+                self.background = Some(0xeeeeee);
+            } else {
+                self.background = None;
+                self.alpha = Some(0xefefef4d);
+            }
+        }
+        self.border = ink(if disabled { "#d0d0d0" } else { "#767676" });
+        // The native Chrome theme paints one border pixel and an inner inset.
+        let horizontal = match tag {
+            "button" => 7,
+            "textarea" => 2,
+            _ => 3,
+        };
+        for (side, padding) in [
+            ("left", horizontal),
+            ("right", horizontal),
+            ("top", 2),
+            ("bottom", 2),
+        ] {
+            self.layout
+                .insert(format!("padding.{side}"), format!("length({padding}.0)"));
+            self.layout
+                .insert(format!("border.{side}"), "length(1.0)".into());
+        }
+        self.radii = [if button { 2. } else { 1. }; 4];
+    }
+
+    // Resolve the pair after longhands and shorthands have cascaded. With a
+    // scrollable opposite axis CSS computes visible to auto, clip to hidden.
+    pub(super) fn resolve_overflow_axes(&mut self) {
+        let axes = ["overflow.x", "overflow.y"];
+        for (i, name) in axes.into_iter().enumerate() {
+            if !matches!(
+                self.layout.get(axes[1 - i]).map(String::as_str),
+                Some("ui::taffy::Overflow::Scroll" | "ui::taffy::Overflow::Hidden")
+            ) {
+                continue;
+            }
+            if self.visible_overflow[i] {
+                self.visible_overflow[i] = false;
+                self.scroll[i] = true;
+                self.layout
+                    .insert(name.into(), "ui::taffy::Overflow::Scroll".into());
+            } else if self.layout.get(name).is_some_and(|v| v.ends_with("::Clip")) {
+                self.layout
+                    .insert(name.into(), "ui::taffy::Overflow::Hidden".into());
+            }
+        }
+    }
+
+    // A button in normal block flow participates in an inline line box. Ruvis
+    // lays it out as a panel, so reserve the surrounding font's baseline strut
+    // for the default Windows font pair. Flex and grid align their own items.
+    pub(super) fn button_strut(&mut self, parent: &Style) {
+        if !parent.block_container()
+            || !parent.families.is_empty()
+            || self.size != Some(CONTROL_SIZE)
+            || self.line.is_some()
+            || self.layout.contains_key("display")
+            || self.layout.contains_key("position")
+            || self.layout.contains_key("size.height")
+            || self.layout.contains_key("margin.top")
+        {
+            return;
+        }
+        let em = parent.size.unwrap_or(16.);
+        // Microsoft YaHei hhea ascent/descent and the Arial control baseline.
+        let ascent = (em * 2167. / 2048.).round();
+        let descent = (em * 536. / 2048.).round();
+        let leading = parent
+            .line
+            .map_or(0., |h| ((h - ascent - descent) / 2.).floor());
+        for (side, space) in [
+            ("top", ascent + leading - 15.),
+            ("bottom", descent + leading - 6.),
+        ] {
+            if space > 0. {
+                self.layout
+                    .entry(format!("margin.{side}"))
+                    .or_insert_with(|| format!("length({space:?})"));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn style(tag: &str, css: &str, state: usize) -> Style {
+        let component = ruvue_compiler::compile(
+            &format!(r#"<template><window><{tag} class="item"/></window></template><style>.item {{ {css} }}</style>"#),
+            std::path::Path::new("."),
+        ).unwrap();
+        let rules = component.styles.iter().collect::<Vec<_>>();
+        Style::lower(&component.root.children[0], &rules, None, &[], state, 800.).unwrap()
+    }
+
+    #[test]
+    fn box_and_overflow_follow_the_cascade() {
+        let div = style("div", "", 0);
+        assert_eq!(div.layout["box_sizing"], "BoxSizing::ContentBox");
+        assert_eq!(div.visible_overflow, [true, true]);
+        let div = style(
+            "div",
+            "box-sizing:border-box; overflow:clip; overflow-x:visible",
+            0,
+        );
+        assert_eq!(div.layout["box_sizing"], "BoxSizing::BorderBox");
+        assert_eq!(div.visible_overflow, [true, false]);
+        let div = style("div", "overflow:hidden; overflow-x:visible", 0);
+        assert_eq!(div.visible_overflow, [false, false]);
+        assert_eq!(div.scroll, [true, false]);
+        let div = style("div", "overflow-x:auto; overflow-y:clip", 0);
+        assert_eq!(div.layout["overflow.y"], "ui::taffy::Overflow::Hidden");
+    }
+
+    #[test]
+    fn ellipsis_requires_clipping_on_the_inline_axis() {
+        let visible = style("text", "white-space:nowrap; text-overflow:ellipsis", 0);
+        assert!(visible.visible_overflow[0] && !visible.ellipsis);
+        let hidden = style(
+            "text",
+            "white-space:nowrap; overflow:hidden; text-overflow:ellipsis",
+            0,
+        );
+        assert!(!hidden.visible_overflow[0] && hidden.ellipsis);
+        let overridden = style(
+            "text",
+            "white-space:nowrap; overflow:clip; overflow-x:visible; text-overflow:ellipsis",
+            0,
+        );
+        assert!(!overridden.ellipsis);
+    }
+
+    #[test]
+    fn default_heading_floor_preserves_explicit_sizes() {
+        assert_eq!(style("h6", "", 0).size, Some(12.));
+        assert_eq!(style("h6", "font-size:10px", 0).size, Some(10.));
+    }
+
+    #[test]
+    fn simple_text_retains_italic_and_underline() {
+        let text = style("text", "font-style:italic; text-decoration:underline", 0);
+        assert_eq!(text.runs.len(), 1);
+        assert!(text.runs[0].4 && text.runs[0].5);
+    }
+
+    #[test]
+    fn controls_keep_author_overrides_when_disabled() {
+        let normal = style("button", "", 0);
+        assert_eq!(normal.size, Some(CONTROL_SIZE));
+        assert!(normal.themed_button);
+        assert!(style("button", "width:120px", 8).themed_button);
+        assert!(!style("button", "background:#eeeeee", 8).themed_button);
+        assert!(!style("button", "border:1px solid #d0d0d0", 8).themed_button);
+        assert_eq!(style("button", "", 8).text_alpha, Some(0x1010104d));
+        assert_ne!(normal.background, style("button", "", 8).background);
+        for state in [0, 8] {
+            let button = style(
+                "button",
+                "border:0; padding:0; font-size:18px; color:#223344; background:#123456",
+                state,
+            );
+            assert_eq!(button.size, Some(18.));
+            assert_eq!(button.color, Some(0x223344));
+            assert_eq!(button.background, Some(0x123456));
+            assert_eq!(button.border, None);
+            assert_eq!(button.layout["padding.left"], "length(0.0)");
+        }
+    }
+}

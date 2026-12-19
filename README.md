@@ -2,9 +2,11 @@
 
 # Ruvue
 
-**Build native apps with Vue-style templates, CSS and Rust.**
+**Ruvue is a Rust-first, reactive UI framework for native apps.**
 
 <sub>Implemented by OpenAI Codex.</sub>
+
+Describe the UI with Vue-style templates and CSS. When state changes, Ruvue updates the bindings for you. In the [focus timer](examples/focus/App.rv), a Rust task changes `seconds` each second. The template displays the new countdown through `{{ display }}` without any manual text updates.
 
 An `.rv` file brings a template, styles and script together. Write components in [Rust](examples/languages/Rust.rv) by default, or use [TypeScript](examples/languages/TypeScript.rv) or JavaScript. In **mixed mode**, a [TypeScript parent](apps/cli/tests/fixtures/rust/mixed/App.rv) can import a [Rust child](apps/cli/tests/fixtures/rust/mixed/ClearField.rv) and exchange data through typed props and events.
 

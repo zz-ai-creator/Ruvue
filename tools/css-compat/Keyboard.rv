@@ -1,0 +1,13 @@
+<template>
+  <window width="320px" height="160px">
+    <div class="stage" data-theme="light">
+      <button class="target btn btn-primary">First</button>
+      <button class="next btn btn-primary">Next</button>
+    </div>
+  </window>
+</template>
+<style src="./library.css"></style>
+<style>
+.stage { display: flex; width: 320px; height: 160px; align-items: center; justify-content: center; gap: 24px; background-color: var(--color-base-100, #fff); }
+.target, .next { width: 112px; }
+</style>

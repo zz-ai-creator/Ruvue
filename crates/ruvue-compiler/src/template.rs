@@ -1042,6 +1042,35 @@ impl Pass<'_> {
                 return Err(Error::new(a.byte, format!("Duplicate attribute {id}")));
             }
             match a.role {
+                Role::Binding if a.name.starts_with("data-") => {
+                    // Project only equality selectors that occur in this component.
+                    // Reuse the existing live boolean variants and their inherited tokens.
+                    let prefix = format!("@[{}=", a.name);
+                    let candidates: BTreeSet<String> = self
+                        .styles
+                        .iter()
+                        .filter(|r| r.scope.is_none_or(|id| n.scopes.contains(&id)))
+                        .flat_map(|r| r.class.split_whitespace())
+                        .filter(|atom| atom.starts_with(&prefix) && atom.ends_with(']'))
+                        .map(str::to_owned)
+                        .collect();
+                    if candidates.is_empty() {
+                        return Err(Error::new(
+                            a.byte,
+                            "Bound data attribute needs a matching CSS equality selector",
+                        ));
+                    }
+                    let mut fields = vec![];
+                    for atom in candidates {
+                        let value = &atom[prefix.len()..atom.len() - 1];
+                        let field =
+                            self.condition(&format!("({}) === {value:?}", a.value), a.byte)?;
+                        fields.push(format!("{atom}:{field}"));
+                    }
+                    a.role = Role::Class;
+                    a.name = "class".into();
+                    a.value = format!("{{{}}}", fields.join(","));
+                }
                 Role::Class | Role::Style => {
                     let class = a.role == Role::Class;
                     let mut entries = BTreeMap::new();

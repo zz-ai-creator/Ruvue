@@ -1,0 +1,24 @@
+<template>
+  <window width="320px" height="160px">
+    <div class="stage" :data-theme="dark ? 'dark' : 'light'">
+      <button class="target btn btn-primary" @click="toggle">Theme</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    dark: bool,
+}
+
+impl State {
+    fn toggle(&mut self) {
+        self.dark = !self.dark;
+    }
+}
+</script>
+<style src="./library.css"></style>
+<style>
+.stage { display: flex; width: 320px; height: 160px; align-items: center; justify-content: center; background-color: var(--color-base-100, #fff); }
+.target { width: 160px; }
+</style>

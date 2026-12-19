@@ -2,9 +2,11 @@
 
 # Ruvue
 
-**用 Vue 风格的模板、CSS 和 Rust 构建原生应用。**
+**Ruvue 是以 Rust 为首选开发语言的响应式原生 UI 框架。**
 
 <sub>由 OpenAI Codex 实现。</sub>
+
+用 Vue 风格的模板和 CSS 描述界面，状态变化时，Ruvue 自动更新绑定的内容。例如在[专注计时器](examples/focus/App.rv)中，Rust 定时任务每秒更新 `seconds`，模板里的 `{{ display }}` 就会显示新的倒计时，无需手动设置文本。
 
 一个 `.rv` 文件可以把模板、样式和脚本写在一起。默认用 [Rust](examples/languages/Rust.rv) 编写组件，也可以用 [TypeScript](examples/languages/TypeScript.rv) 或 JavaScript。**混合模式**下，[TypeScript 父组件](apps/cli/tests/fixtures/rust/mixed/App.rv)可以导入 [Rust 子组件](apps/cli/tests/fixtures/rust/mixed/ClearField.rv)，通过带类型的属性和事件传递数据。
 

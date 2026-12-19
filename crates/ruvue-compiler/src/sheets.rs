@@ -10,7 +10,14 @@ struct Loader<'a> {
     visits: usize,
 }
 impl Loader<'_> {
-    fn import(&mut self, dir: &Path, name: &str, at: usize, scope: Option<usize>) -> Result<()> {
+    fn import(
+        &mut self,
+        dir: &Path,
+        name: &str,
+        at: usize,
+        scope: Option<usize>,
+        direct: bool,
+    ) -> Result<()> {
         // CSS permits an adjacent filename without an explicit "./".
         let adjacent;
         let name = if name.contains('/') {
@@ -37,7 +44,7 @@ impl Loader<'_> {
             .map_err(|e| Error::new(at, format!("{}: {e}", file.display())))?;
         self.files.insert(file.clone());
         self.stack.push(file.clone());
-        let result = self.sheet(file.parent().unwrap(), &text, 0, scope);
+        let result = self.sheet(file.parent().unwrap(), &text, 0, scope, direct);
         self.stack.pop();
         result.map_err(|e| {
             Error::new(
@@ -46,7 +53,14 @@ impl Loader<'_> {
             )
         })
     }
-    fn sheet(&mut self, dir: &Path, text: &str, base: usize, scope: Option<usize>) -> Result<()> {
+    fn sheet(
+        &mut self,
+        dir: &Path,
+        text: &str,
+        base: usize,
+        scope: Option<usize>,
+        direct: bool,
+    ) -> Result<()> {
         let mut p = Parser::new(text);
         loop {
             let pos = p.position().byte_index();
@@ -68,8 +82,13 @@ impl Loader<'_> {
                 }
             }
             if !is_import {
-                let mut rules = css::parse(&text[pos..], base + pos)?;
+                let mut rules = match self.stack.last().filter(|_| direct) {
+                    Some(file) => css::external(&text[pos..], base + pos, file)?,
+                    None => css::parse(&text[pos..], base + pos)?,
+                };
+                let warnings = direct.then(Default::default);
                 for rule in &mut rules {
+                    rule.css_warnings = warnings.clone();
                     if rule.local_prefix.is_some() && scope.is_none() {
                         return Err(Error::new(
                             rule.byte,
@@ -100,7 +119,7 @@ impl Loader<'_> {
             };
             p.expect_semicolon().map_err(|_| bad())?;
             let first = self.rules.len();
-            self.import(dir, &path, base + pos, scope)?;
+            self.import(dir, &path, base + pos, scope, false)?;
             if let Some(name) = layer {
                 for rule in &mut self.rules[first..] {
                     rule.layer.splice(0..0, name.clone());
@@ -123,7 +142,7 @@ pub fn dependencies(file: &Path, resolve: &Resolver) -> Result<BTreeSet<PathBuf>
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| Error::new(0, "Expected UTF-8 stylesheet name"))?;
-    loader.import(file.parent().unwrap(), name, 0, None)?;
+    loader.import(file.parent().unwrap(), name, 0, None, true)?;
     Ok(loader.files)
 }
 
@@ -143,7 +162,7 @@ pub fn load(
         visits: 0,
     };
     for (name, at) in imports {
-        loader.import(dir, name, *at, None)?;
+        loader.import(dir, name, *at, None, false)?;
     }
     for block in blocks {
         let at = block.body.as_ptr() as usize - src.as_ptr() as usize;
@@ -181,9 +200,9 @@ pub fn load(
             if !block.body.trim().is_empty() {
                 return Err(Error::new(at, "style src cannot have a body"));
             }
-            loader.import(dir, file, at, scoped.then_some(0))?
+            loader.import(dir, file, at, scoped.then_some(0), true)?
         } else {
-            loader.sheet(dir, block.body, at, scoped.then_some(0))?
+            loader.sheet(dir, block.body, at, scoped.then_some(0), false)?
         }
     }
     files.extend(loader.files);

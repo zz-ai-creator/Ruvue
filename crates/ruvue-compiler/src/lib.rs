@@ -261,6 +261,9 @@ impl Declaration {
         self.domain == Domain::Grid
     }
 }
+pub type CssWarnings =
+    std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<(usize, String)>>>;
+
 #[derive(Debug, Clone, Serialize)]
 pub struct StyleRule {
     /// Number of local selector compounds before an explicit scope escape.
@@ -270,6 +273,12 @@ pub struct StyleRule {
     pub layer_rank: usize,
     #[serde(skip)]
     pub default_rule: bool,
+    /// Shared by rules from one direct style src. Report each failed value once across UI states.
+    #[serde(skip)]
+    pub css_warnings: Option<CssWarnings>,
+    /// Virtual source base added to declaration bytes during backend linking.
+    #[serde(skip)]
+    pub declaration_base: usize,
     pub scope: Option<usize>,
     pub origin: Option<std::path::PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]

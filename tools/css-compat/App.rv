@@ -1,0 +1,10 @@
+<template>
+  <window width="640px" height="360px">
+    <div class="container card">
+      <button class="sample pure-button pure-button-primary button is-primary btn btn-primary bg-blue-600 text-white px-4 py-2 rounded-lg">Confirm</button>
+      <button class="sample pure-button button btn btn-secondary" disabled>Cancel</button>
+      <text class="badge tag is-info text-sm">Ready</text>
+    </div>
+  </window>
+</template>
+<style src="./library.css"></style>

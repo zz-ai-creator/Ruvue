@@ -27,8 +27,8 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - `gap` 双值按行、列排列。`inset`、`margin`、`padding` 按 CSS 顺序支持一至四值。负像素和负百分比仅适用于外边距与偏移。后写的长属性覆盖已展开的简写。
 - `flex` 支持 `none`、`initial`、`auto` 和一至三个分量。网格支持带命名线的 `repeat(n, tracks)`，每轴最多展开 256 条。区域由等宽的引号行组成，用空格分隔单元格，点表示空位。每个区域必须是矩形。
 - `display: none` 隐藏非根子树并保留实例状态。`v-if` 移除实例。容器支持 `display: block`。项目和自身对齐支持 `baseline`。Ruvis 使用排版后的文字基线。`window` 显式设置 `display: flex` 时默认横排，未声明时默认纵排。
-- `box-sizing` 默认使用 Taffy 的 `border-box`，可显式切换到 `content-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，用 `border-color` 的一至四个颜色值按上右下左分配，或使用 `border-left-color` 等长属性。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
-- `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，显式 visible 允许子节点在对应轴越界绘制并接受命中。未声明时保留原生裁剪，显式圆角裁剪仍约束两个轴。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
+- `box-sizing` 在普通内容、文本输入框和多行文本框中默认为 `content-box`。窗口、按钮、下拉框和选择指示器保留 `border-box`。旧版固定尺寸面板若要将内边距和边框计入指定尺寸，请显式设置 `box-sizing: border-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，用 `border-color` 的一至四个颜色值按上右下左分配，或使用 `border-left-color` 等长属性。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
+- `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，显式 visible 允许子节点在对应轴越界绘制并接受命中。普通容器默认可见。另一轴为 hidden、auto 或 scroll 时，visible 计算为 auto，clip 计算为 hidden。需要裁剪时显式使用 hidden 或 clip。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
 - [Tracks.rv](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.rv) 的原生几何测试覆盖跨列区域、命名线、隐式轨道、非对称边框与双轴预留。
 - 块布局的 `float` 支持 none、left、right，`clear` 另支持 both。在声明 `display: block` 的容器中，普通 `text` 设置 `white-space: normal` 后按同级浮动的边缘逐行绕排。显式布局、独立格式化上下文和绝对定位保留自身规则。
 - 普通 `text-align: start | end | left | center | right` 仅对齐文字并取消继承的块对齐。`-webkit-left`、`-webkit-center`、`-webkit-right` 及对应的 `-moz-` 值还启用传统块对齐。`auto` 恢复默认。
@@ -46,7 +46,9 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 ## P1 · 绘制、文本与交互
 
 - `outline: auto` 保留原生键盘焦点环。提供可见的 `:focus-visible` 替代样式后可用 `outline: none`。已获键盘焦点的控件在同目标按压时保留焦点样式。
-- 内描边使用 `outline: 2px solid var(--focusStroke); outline-offset: -2px`，负偏移量的绝对值必须与宽度相等。描边向内绘制，不改变盒子尺寸或标签位置。 实线外描边可省略偏移或指定 `outline-offset: 0px`，不改变布局和命中范围。
+- 面板实线轮廓支持带符号的逻辑像素偏移。正值留出间距，负值向内绘制，省略或设为零时紧贴边缘。不改变布局或命中范围。
+- 普通文本支持实线边框、带符号的像素字距、四字节 OpenType 特性和可变字体轴。字距和字体设置可继承，使用 `normal` 重置。编辑器不支持这些排版扩展。按钮的 `appearance: button` 使用按钮主题，显式背景和边框仍由作者控制。
+- 非模态文档的 Tab 导航到达边界时移出焦点，模态范围内保持循环。
 - 使用 `.field::placeholder { color: var(--hint); }` 单独设置输入提示的颜色。伪元素前可带状态，如 `.field:disabled::placeholder`。目前只支持 color。
 - 单行 input 使用 CSS 字体、字重、颜色、行高、方向、边框和布局内边距。未指定内边距时为零。参见[同源 CSS 对照](css-parity.zh-CN.md)。
 
@@ -66,9 +68,11 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 [响应式示例](../crates/ruvue-backend-ruvis/examples/Responsive.rv) 使用编译期的 [cssparser](https://docs.rs/cssparser/) 读取样式表、规则和声明，[cssparser-color](https://docs.rs/cssparser-color/) 处理颜色。Ruvue 校验支持范围并生成 Ruvis 参数。运行时选择预编译样式，计算尺寸，动态 `:style` 仍限于上文列出的值。
 
-- `window` 默认纵向排列，普通 Flex 容器默认横排。`flex: 1` 展开为 `1 1 0%`。默认文本大小为 22 逻辑像素，`rem` 使用根字号，初始基准为 16 像素。自定义属性在声明层解析引用后继承。
+- `window` 默认纵向排列，普通 Flex 容器默认横排。`flex: 1` 展开为 `1 1 0%`。默认文本大小为 16 逻辑像素，`rem` 使用根字号，初始基准为 16 像素。自定义属性在声明层解析引用后继承。
+- 独立窗口按 html（也匹配 :root）、body、window 的顺序分别计算层叠与继承。根元素初始字号为 16px，rem 始终以 html 的计算字号为准，body 或 window 的字号覆盖不会改变该基准。html 和 body 暂无独立布局盒，外边距、滚动和画布背景传播仍待实现。字号中的 em 和百分比以父字号为基准。其他 em 长度和百分比行高按元素最终字号计算，包括变量替换和支持的 calc 表达式。
+- 选择器开头的 :is()、:where() 可接收类型、静态属性测试和 :root 的列表。前者采用参数的最高优先级，后者不增加优先级。原生控件的 disabled 存在性测试跟随运行时禁用状态。尚不支持任意绑定属性和通用复合参数。
 - `calc()` 支持同类量加减、标量乘除和括号。宽高、上下限和偏移支持 `vw`、`vh`。百分比与其他长度混算要求可推导父内容尺寸，基于声明值和固定内边距计算，无法跟踪后续 Flex 分配或动态绑定的尺寸变化。
-- 支持最多 32 个不同的整数像素断点，如 `@media (min-width: 600px)` 和 `max-width`，包含边界，不嵌套。
+- 支持最多 32 个不同的整数像素断点，如 `@media (min-width: 600px)` 和 `max-width`，也支持 `(width >= 40rem)`、`(width <= 768px)`。媒体查询中的 em、rem 按初始字号 16px 换算。宽度查询包含边界，不嵌套。
 - 使用 `mask-image: radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)` 遮罩合成后的整个子树。圆心默认为边框盒中心，可指定 `at center` 或按任意顺序指定两条垂直的边及其像素偏移。两个颜色停点的半径须为递增的非负像素值，仅使用颜色的透明度。使用 `none` 清除遮罩。命中测试保持不变。原生子窗口不支持遮罩。
 - 支持分组 `opacity`、兄弟间整数 `z-index`、水平或垂直双色 `linear-gradient()`。变换按 `translateX(8px) rotate(5deg) scale(0.9)` 顺序书写，各项可省略。平移也可用 translate 或 translateY。以中心为原点，命中采用逆变换。
 - 过渡时长保留亚毫秒精度。在起始时刻，`0.01ms` 显示初始值，`0ms` 立即采用目标值。
@@ -81,3 +85,10 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 ### 键盘导航
 
 使用 `.action:focus:input-modality(keyboard)` 在窗口处于键盘导航模式时设置焦点元素的样式。Ruvue 扩展选择器 `.action:focus-visible:input-modality(keyboard)` 还要求匹配 `:focus-visible`。按下指针会退出键盘模式，即使同一元素仍匹配 `:focus-visible`。悬停和显式聚焦本身不改变导航模式。导航键可在焦点不变时恢复样式。请保留清晰可见的键盘焦点提示。
+
+
+直接通过 `<style src="...">` 引入的 CSS 遇到不支持的选择器分支、规则或声明时可局部恢复，警告输出到标准错误。内联样式和嵌套 `@import` 保持严格检查。参见[六库兼容目标、回归步骤与验收范围](../tools/css-compat/README.md)。
+
+静态工具类 `sm:px-8` 可匹配 CSS 转义选择器 `.sm\:px-8`。通过 `:data-theme="dark ? 'dark' : 'light'"` 可在运行时切换样式表中的属性等值规则。Ruvis 的实线外描边紧贴边框，尚不支持正偏移。直接引入外部 CSS 时会警告并跳过正偏移声明，严格模式会报错。两种路径均不生成补偿阴影。
+
+水平书写模式下，逻辑内外边距在变量替换后按计算出的方向映射到物理边。双颜色 `color-mix()` 支持 sRGB、线性 sRGB、OKLab 和默认短色相路径的 OKLCH。详见[已知差异和复现步骤](../tools/css-compat/DIFFERENCES.md)。

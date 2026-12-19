@@ -1,7 +1,7 @@
 .rvCheckboxDefault { width: 13px; height: 13px; margin: 3px 3px 3px 4px; }
 .rvRadioDefault { width: 13px; height: 13px; margin: 3px 3px 0 5px; }
 .rvProgressDefault { width: 160px; height: 16px; }
-.rvSelectDefault { display: flex; align-items: center; padding: 2px; border: 1px solid #767676; background: #ffffff; }
+.rvSelectDefault { display: flex; align-items: center; padding: 0; border: 1px solid #767676; border-radius: 1px; background: #ffffff; }
 .rvOptionListDefault { display: flex; flex-direction: column; background: #ffffff; }
 .rvOptionDefault { display: flex; height: 28px; align-items: center; padding: 0 4px; }
 .rvOptionDefault:hover { background: #e0e0e0; }

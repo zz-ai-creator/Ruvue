@@ -2466,6 +2466,20 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
                 out.push_str("None,");
             }
         }
+        out.push_str("],outline_offsets:&[");
+        for style in node.live_styles.iter() {
+            write!(out, "{:?},", style.outline_offset.unwrap_or_default()).unwrap();
+        }
+        out.push_str("],typography:&[");
+        for style in node.live_styles.iter() {
+            let t = &style.typography;
+            write!(
+                out,
+                "({:?},&{:?},&{:?}),",
+                t.spacing, t.features, t.variations
+            )
+            .unwrap();
+        }
         out.push_str("],inset_shadows:&[");
         for style in node.live_styles.iter() {
             out.push_str("&[");
@@ -2811,6 +2825,9 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
                 scene
                     .set_outer_outline(h, t.outer_outlines[variant])
                     .map_err(|e| format!("Outer outline: {e:?}"))?;
+                let offset = if t.outer_outlines[variant].is_some() { t.outline_offsets[variant] } else { 0. };
+                scene.set_outline_offset(h, offset)
+                    .map_err(|e| format!("Outline offset: {e:?}"))?;
             }
 "#
         } else {
@@ -2818,7 +2835,11 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
         },
     );
     out = out.replace("// @paint_clock", include_str!("paint_clock.inc"));
-    inline::install(&mut out, links, shared);
+    let styled = ui
+        .nodes
+        .iter()
+        .any(|n| n.live_styles.iter().any(|s| !s.runs.is_empty()));
+    inline::install(&mut out, links, shared, styled);
     if shared || links.iter().any(|l| l.password) {
         out = out.replace(
             "// @password",

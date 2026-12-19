@@ -32,8 +32,9 @@ enum Extras {
         [bool; 2],
         Option<[ui::Ink; 4]>,
         ViewTable<ui::Shadow>,
+        bool,
     ),
-    Text(ui::TextStyle, [bool; 2]),
+    Text(ui::TextStyle, [bool; 2], Option<ui::Ink>, Option<[ui::Ink; 4]>),
 }
 #[derive(Clone, Debug, PartialEq)]
 enum Inline {
@@ -306,9 +307,12 @@ fn shape_content(
 fn names_from_content(role: Option<&str>) -> bool {
     matches!(role, Some("alert" | "tooltip" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
+type TypographySpec = (f32, ViewTable<([u8;4],u16)>, ViewTable<([u8;4],f32)>);
 struct Template {
     pick: Option<(&'static str,&'static str)>,
     graphics: Option<(bool, &'static str)>,
+    outline_offsets: ViewTable<f32>,
+    typography: ViewTable<TypographySpec>,
     source_tag: &'static str,
     choice_model: Option<&'static str>,
     radio_group: Option<&'static str>,
@@ -1603,7 +1607,7 @@ impl Live {
                     Visual::Empty if t.transition[variant]>0 => Some(ui::Ink::Rgba(0)),
                     _ => None,
                 },
-                match &extra { Extras::Panel(dec,_,_,None,_) => dec.border, _=>None },
+                match &extra { Extras::Panel(dec,_,_,None,_,_) => dec.border, _=>None },
             ];
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
             let hidden = layout.display == ui::taffy::Display::None;
@@ -1899,9 +1903,13 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            extras.push((h, extra, d.disabled, clip_children));
+            extras.push((h, extra, d.disabled, clip_children, &t.typography[variant]));
             if !d.sections.is_empty() {
                 styled_text.push((h, d.sections.clone(), t.run_styles[variant].as_ref()));
+            } else if t.run_styles.iter().any(|runs| !runs.is_empty())
+                && let Some(text) = d.text.clone().or_else(|| t.literal_text.map(|i| STRINGS[i].to_owned()))
+            {
+                styled_text.push((h, vec![text], t.run_styles[variant].as_ref()));
             }
             if t.editor.is_some() {
                 let value = d.text.as_deref().unwrap();
@@ -2154,11 +2162,12 @@ impl Live {
         if !changes.is_empty() {
             scene.apply(changes).map_err(|e| format!("{e:?}"))?
         }
-        for (h, extra, disabled, clip_children) in extras {
+        for (h, extra, disabled, clip_children, typography) in extras {
             let err = |e| format!("Native style error: {e:?}");
             scene.set_disabled(h, disabled).map_err(err)?;
             match extra {
-                Extras::Panel(dec, scroll, _visible, _colors, _layers) => {
+                Extras::Panel(dec, scroll, _visible, _colors, _layers, themed_button) => {
+                    scene.set_button_theme(h, themed_button).map_err(err)?;
                     let rounded = dec.radii.iter().any(|radius| *radius > 0.);
                     scene.set_decoration(h, dec).map_err(err)?;
                     scene.set_clip_children(h, clip_children && rounded).map_err(err)?;
@@ -2169,8 +2178,14 @@ impl Live {
                         .set_scroll_axes(h, scroll[0], scroll[1], false)
                         .map_err(err)?
                 }
-                Extras::Text(text, _visible) => {
+                Extras::Text(text, _visible, border, _colors) => {
+                    scene.set_decoration(h, ui::Decoration { border, radii: [0.; 4], shadow: None }).map_err(err)?;
+                    // @apply_border_colors
                     scene.set_text_style(h, text).map_err(err)?;
+                    let (letter_spacing, features, variations) = typography;
+                    scene.set_typography(h, ui::Typography {
+                        letter_spacing: *letter_spacing, features: features.to_vec(), variations: variations.to_vec(),
+                    }).map_err(err)?;
                     // @apply_overflow_visible
                 }
             }
@@ -2227,6 +2242,7 @@ impl Live {
     }
 
     fn configure_navigation(&self, scene: &mut Scene, mut opening: Option<usize>) -> Result<(), String> {
+        scene.set_tab_boundary(ui::TabBoundary::Exit);
         let mut nav = self.navigation.borrow_mut();
         nav.routes.clear();
         nav.horizontal.clear();

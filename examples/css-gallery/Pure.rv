@@ -1,0 +1,32 @@
+<template>
+  <window width="840px" height="480px">
+    <div class="exhibit">
+      <div class="exhibit-head">
+        <div class="exhibit-mark"></div>
+        <text class="exhibit-name">Pure.css</text>
+        <text class="exhibit-version">v3.1.0</text>
+        <div class="exhibit-space"></div>
+        <text class="exhibit-index">CSS GALLERY   06 / 06</text>
+      </div>
+      <div class="exhibit-body">
+        <div class="exhibit-row">
+          <text class="exhibit-label">Actions</text>
+          <button class="pure-button pure-button-primary">Save changes</button>
+          <button class="pure-button">Cancel</button>
+          <button class="pure-button pure-button-primary" disabled>Disabled</button>
+        </div>
+        <div class="exhibit-row">
+          <text class="exhibit-label">States</text>
+          <button class="pure-button pure-button-active">Active</button>
+          <button class="pure-button pure-button-disabled">Disabled</button>
+        </div>
+        <div class="exhibit-row">
+          <text class="exhibit-label">Button group</text>
+          <div class="pure-button-group"><button class="pure-button">Day</button><button class="pure-button">Week</button><button class="pure-button">Month</button></div>
+        </div>
+      </div>
+    </div>
+  </window>
+</template>
+<style src="./vendor/Pure.css"></style>
+<style src="./exhibit.css"></style>

@@ -1,0 +1,35 @@
+<template>
+  <window width="840px" height="480px">
+    <div class="exhibit">
+      <div class="exhibit-head">
+        <div class="exhibit-mark"></div>
+        <text class="exhibit-name">Bulma</text>
+        <text class="exhibit-version">v1.0.4</text>
+        <div class="exhibit-space"></div>
+        <text class="exhibit-index">CSS GALLERY   03 / 06</text>
+      </div>
+      <div class="exhibit-body">
+        <div class="exhibit-row">
+          <text class="exhibit-label">Actions</text>
+          <button class="button is-primary">Save changes</button>
+          <button class="button">Cancel</button>
+          <button class="button is-primary" disabled>Disabled</button>
+        </div>
+        <div class="exhibit-row">
+          <text class="exhibit-label">Variants</text>
+          <button class="button is-success">Approve</button>
+          <button class="button is-warning">Review</button>
+          <button class="button is-danger">Delete</button>
+        </div>
+        <div class="exhibit-row">
+          <text class="exhibit-label">Status</text>
+          <div class="tag is-success">Ready</div>
+          <div class="tag is-warning">In review</div>
+          <div class="tag is-danger">Blocked</div>
+        </div>
+      </div>
+    </div>
+  </window>
+</template>
+<style src="./vendor/Bulma.css"></style>
+<style src="./exhibit.css"></style>
