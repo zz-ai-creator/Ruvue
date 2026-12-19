@@ -146,6 +146,19 @@ scenario="test.json"
                 result = run(app, "test", "--engine", engine)
                 assert result["requiresVm"] and len(result["steps"]) == 15
                 print("Rust parent", lang, engine, len(result["steps"]), flush=True)
+        defaults = mixed / "defaults"
+        write(entry, (defaults / "App.rv").read_text())
+        write(app / "test.json", (defaults / "test.json").read_text())
+        for file in ("Caption.rv", "CaptionJs.rv"):
+            write(app / "src/Caption.rv", (defaults / file).read_text())
+            for engine in ("quickjs", "v8"):
+                result = run(app, "test", "--engine", engine)
+                assert result["behavior"] == "mixed" and len(result["steps"]) == 8
+                print("optional props", file, engine, len(result["steps"]), flush=True)
+            write(entry, (defaults / "App.rv").read_text().replace(' :label="label"', ''))
+            failure = run(app, "check", "--engine", "quickjs", ok=False)
+            assert "Missing prop label" in str(failure["diagnostics"]), failure["diagnostics"]
+            write(entry, (defaults / "App.rv").read_text())
         models = mixed / "models"
         write(app / "test.json", (models / "test.json").read_text())
         for lang in ("ts", "js"):

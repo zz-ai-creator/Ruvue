@@ -77,6 +77,7 @@ use syn::{FnArg, Item, ReturnType, Signature};
 pub struct Module {
     pub adapter: Option<String>,
     pub script_props: Option<String>,
+    pub script_defaults: BTreeMap<String, String>,
     pub script_ports: BTreeMap<String, String>,
     pub script_timers: BTreeSet<String>,
     pub script_args: BTreeMap<String, Vec<String>>,

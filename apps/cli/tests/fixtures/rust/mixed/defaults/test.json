@@ -1,0 +1,10 @@
+[
+ {"assertVisible":"First|Default|2.5|true|absent|none|false"},
+ {"assertVisible":"First direct Default / true / 2.5"},
+ {"assertVisible":"Override||0|false|false|ok|false"},
+ {"click":"Change"},
+ {"assertVisible":"Second|Default|2.5|true|absent|none|false"},
+ {"assertVisible":"Override||0|true|true|ok|false"},
+ {"click":"Change"},
+ {"assertVisible":"Override||0|false|false|ok|false"}
+]

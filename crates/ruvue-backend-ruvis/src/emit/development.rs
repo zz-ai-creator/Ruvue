@@ -19,12 +19,24 @@ pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String>
 fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
     let setup = m.adapter.as_ref()?;
     let mut props = String::new();
+    let mut updates = String::new();
     for (i, (key, name)) in m.script_ports.iter().enumerate() {
         if m.models.contains(key) {
             let event = format!("update-{}", key.replace('_', "-"));
             writeln!(props, "__rvmodels.set({name:?}, [{i},{event:?}]);").unwrap();
+            writeln!(updates, "__rvraw({name:?}).value=__rvnext[{i}];").unwrap();
         } else {
-            writeln!(props, "const {name}=__rv.ref({name:?},__rvinitial[{i}]);").unwrap();
+            let value = |arg: &str| match m.script_defaults.get(name) {
+                Some(default) => format!("{arg}[{i}] === undefined ? {default} : {arg}[{i}]"),
+                None => format!("{arg}[{i}]"),
+            };
+            writeln!(
+                props,
+                "const {name}=__rv.input({name:?},{});",
+                value("__rvinitial")
+            )
+            .unwrap();
+            writeln!(updates, "__rvraw({name:?}).value={};", value("__rvnext")).unwrap();
         }
     }
     if let Some(alias) = &m.script_props {
@@ -37,12 +49,6 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
             .join(",");
         writeln!(props, "const {alias}=Object.freeze({{{getters}}});").unwrap();
     }
-    let updates = m
-        .script_ports
-        .values()
-        .enumerate()
-        .map(|(i, name)| format!("__rvraw({name:?}).value=__rvnext[{i}];"))
-        .collect::<String>();
     writeln!(props, "const __rvupdate=__rvnext=>{{{updates}}};").unwrap();
     let fields = m
         .reads
@@ -50,6 +56,19 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
         .map(|name| {
             if m.writes.contains(name) {
                 format!("__rvraw({name:?})")
+            } else if m
+                .script_defaults
+                .get(name)
+                .is_some_and(|v| v == "undefined")
+            {
+                // Match the native Option<T> projection, retaining undefined inside script.
+                use ruvue_compiler::rust::Type;
+                let empty = match m.reads[name].0 {
+                    Type::Bool => "false",
+                    Type::String => "\"\"",
+                    _ => "0",
+                };
+                format!("{{get value(){{return {name}.value ?? {empty}}}}}")
             } else {
                 name.clone()
             }
@@ -68,7 +87,18 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
                 Type::F64 => "float",
                 _ => "string",
             };
-            (name, kind)
+            let optional = m
+                .script_defaults
+                .get(name)
+                .is_some_and(|v| v == "undefined");
+            (
+                name,
+                if optional {
+                    format!("{kind}?")
+                } else {
+                    kind.to_string()
+                },
+            )
         })
         .collect::<BTreeMap<_, _>>();
     let timers = if m.script_timers.is_empty() {

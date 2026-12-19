@@ -89,16 +89,12 @@ pub(super) fn adapt(
     if !setup.native.is_empty()
         || !setup.template_refs.is_empty()
         || (!child && setup.props_object)
-        || setup
-            .defaults
-            .keys()
-            .any(|k| !setup.models.values().any(|m| m == k))
         || (!child && setup.emitter.is_some())
         || (!child && !setup.models.is_empty())
     {
         return Err(Error::new(
             offset,
-            "Mixed scripts support local scalar state and required child props",
+            "Mixed scripts support local scalar state and scalar child props",
         ));
     }
     let mut m = Module {
@@ -157,13 +153,29 @@ pub(super) fn adapt(
                 .find_map(|(external, local)| (local == name).then_some(external))
                 .unwrap_or(name);
             let key = kebab(public).replace('-', "_");
-            if !child || (!model && !p.required) || m.props.insert(key.clone(), ty).is_some() {
+            if !child || m.props.insert(key.clone(), ty).is_some() {
                 return Err(Error::new(
                     offset,
-                    "Expected a unique required prop or scalar child model",
+                    "Expected a unique scalar child prop or model",
                 ));
             }
             m.script_ports.insert(key.clone(), name.clone());
+            if !model && !p.required {
+                m.optional.insert(key.clone());
+                let fallback = if ty == Type::Bool {
+                    "false"
+                } else {
+                    "undefined"
+                };
+                m.script_defaults.insert(
+                    name.clone(),
+                    setup
+                        .defaults
+                        .get(name)
+                        .map_or(fallback, String::as_str)
+                        .into(),
+                );
+            }
             if model {
                 m.writes.insert(name.clone());
                 if !p.required && setup.defaults.contains_key(name) {

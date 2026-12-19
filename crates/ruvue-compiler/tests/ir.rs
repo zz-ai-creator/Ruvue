@@ -16,6 +16,39 @@ impl Backend for Count {
 }
 
 #[test]
+fn script_prop_descriptors_validate_scalar_defaults() {
+    let parse = |field: &str| {
+        compile(
+            &format!(
+                r#"<template><div/></template>
+<script setup lang="js">const props=defineProps({{field:{{{field}}}}})</script>"#
+            ),
+            Path::new("."),
+        )
+    };
+    let ir = parse("type: Boolean, default: undefined").unwrap();
+    assert!(!ir.interface.properties["field"].required);
+    assert_eq!(ir.setup.defaults["field"], "undefined");
+    assert!(
+        parse("type: String, required: true")
+            .unwrap()
+            .interface
+            .properties["field"]
+            .required
+    );
+    for bad in [
+        "type: Boolean, default: 1",
+        "type: String, default: undefined",
+        "type: Number, default: '2'",
+        "type: Boolean, required: 'true'",
+        "type: Number, validator: check",
+        "default: 1",
+    ] {
+        assert!(parse(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn portable_component() {
     let src = r#"<script setup>
 defineProps({ label: String })

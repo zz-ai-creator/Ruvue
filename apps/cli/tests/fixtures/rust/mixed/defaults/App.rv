@@ -1,0 +1,17 @@
+<template>
+  <window width="500px" height="360px">
+    <div>
+      <Caption :label="label"/>
+      <Caption label="Override" title-text="" :enabled="enabled" score="0" hint="ok" :flag="enabled"/>
+      <button @click="change">Change</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Caption;
+struct State { label: String, enabled: bool }
+fn init() -> State { State { label:"First".into(),enabled:false } }
+impl State {
+    fn change(&mut self) { self.label="Second".into(); self.enabled=!self.enabled; }
+}
+</script>

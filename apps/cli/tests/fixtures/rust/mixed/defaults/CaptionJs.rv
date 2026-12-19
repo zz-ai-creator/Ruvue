@@ -1,0 +1,22 @@
+<template>
+  <div>
+    <text>{{ summary }}</text>
+    <text>{{ label }} direct {{ titleText }} / {{ enabled }} / {{ score }}</text>
+  </div>
+</template>
+<script setup lang="js">
+const props = defineProps({
+  label: {type:String, required:true},
+  titleText: {type:String, default:"Default"},
+  score: {type:Number, default:2.5},
+  enabled: {type:Boolean, default:true},
+  flag: {type:Boolean, default:undefined},
+  hint: {type:String},
+  plain: {type:Boolean}
+})
+const summary = computed(() => [
+  props.label, props.titleText, props.score, props.enabled,
+  props.flag === undefined ? "absent" : props.flag,
+  props.hint ?? "none", props.plain
+].join("|"))
+</script>

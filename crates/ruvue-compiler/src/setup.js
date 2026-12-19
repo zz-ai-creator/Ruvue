@@ -12,6 +12,10 @@ function __track(cell, value) {
     return value;
 }
 function __checkValue(type, value) {
+    if (type.endsWith("?")) {
+        if (value === undefined) return value;
+        type = type.slice(0, -1);
+    }
     if (type.endsWith("[]")) {
         if (!Array.isArray(value)) throw TypeError("Expected " + type + " component value");
         const item = type.slice(0, -2);

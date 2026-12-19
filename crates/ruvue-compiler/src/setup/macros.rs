@@ -98,6 +98,26 @@ fn assignable(expected: &ValueType, actual: &ValueType) -> bool {
         || matches!((expected, actual), (ValueType::List(_), ValueType::List(t)) if **t==ValueType::Inferred)
         || (*expected == ValueType::Float && *actual == ValueType::Int)
 }
+fn prop_default(
+    ty: &ValueType,
+    required: bool,
+    value: &Expression<'_>,
+    body: &str,
+    name: &str,
+    at: usize,
+) -> Result<String> {
+    // Explicit undefined disables implicit false for an omitted Boolean.
+    if !required
+        && *ty == ValueType::Bool
+        && matches!(value,Expression::Identifier(id) if id.name=="undefined")
+    {
+        return Ok("undefined".into());
+    }
+    if !assignable(ty, &default_type(value, body, at)?) {
+        return Err(Error::new(at, format!("Default type mismatch for {name}")));
+    }
+    Ok(value.span().source_text(body).into())
+}
 impl Setup {
     pub(super) fn input_call(
         &mut self,
@@ -191,7 +211,36 @@ impl Setup {
             }
         } else {
             for (k, v) in members(object(&call.arguments, at)?, at)? {
-                add(&k, scalar(v.span().source_text(body), at)?, true)?;
+                let Expression::ObjectExpression(options) = v else {
+                    // Preserve the existing required shorthand contract.
+                    add(&k, scalar(v.span().source_text(body), at)?, true)?;
+                    continue;
+                };
+                let mut options = members(options, at)?;
+                let ty = scalar(
+                    options
+                        .remove("type")
+                        .ok_or_else(invalid)?
+                        .span()
+                        .source_text(body),
+                    at,
+                )?;
+                let required = match options.remove("required") {
+                    None => false,
+                    Some(Expression::BooleanLiteral(v)) => v.value,
+                    _ => return Err(Error::new(at, "Expected Boolean required option")),
+                };
+                if let Some(value) = options.remove("default") {
+                    let init = prop_default(&ty, required, value, body, &k, at)?;
+                    self.defaults.insert(k.clone(), init);
+                }
+                if let Some(name) = options.keys().next() {
+                    return Err(Error::new(
+                        at,
+                        format!("Unsupported property option {name} on {k}"),
+                    ));
+                }
+                add(&k, ty, required)?;
             }
         }
         Ok(())
@@ -248,20 +297,9 @@ impl Setup {
                         .ok_or_else(|| {
                             Error::new(at, format!("Unknown default property {name}"))
                         })?;
-                    // Opt out of the implicit false for an absent Boolean prop.
-                    if !p.required
-                        && p.ty == ValueType::Bool
-                        && matches!(value, Expression::Identifier(id) if id.name == "undefined")
-                    {
-                        self.defaults.insert(name, "undefined".into());
-                        continue;
-                    }
-                    if !assignable(&p.ty, &default_type(value, body, at)?) {
-                        return Err(Error::new(at, format!("Default type mismatch for {name}")));
-                    }
+                    let init = prop_default(&p.ty, p.required, value, body, &name, at)?;
                     p.required = false;
-                    self.defaults
-                        .insert(name, value.span().source_text(body).into());
+                    self.defaults.insert(name, init);
                 }
                 Ok(None)
             }

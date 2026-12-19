@@ -13,6 +13,12 @@ struct Packet(
 );
 pub type ScriptEvents = &'static [(&'static str, &'static [Type])];
 
+fn prop(v: Scalar) -> Result<Value> {
+    match v {
+        Scalar::Absent(_) => Ok(Value::Undefined),
+        other => output(other),
+    }
+}
 fn scalar(v: serde_json::Value, ty: &Type) -> Result<Scalar> {
     match ty {
         Type::Bool => v.as_bool().map(Scalar::Bool),
@@ -318,11 +324,7 @@ impl Component for ScriptRoot {
             parent.map_or(Value::Null, |id| Value::Number(id as f64)),
         ];
         for p in self.props.drain(..) {
-            args.push(if matches!(p, Scalar::Absent(_)) {
-                Value::Undefined
-            } else {
-                output(p)?
-            });
+            args.push(prop(p)?);
         }
         let initial = session.call("__rvMount", &args)?;
         self.session = Some(session.clone());
@@ -334,7 +336,7 @@ impl Component for ScriptRoot {
     fn update(&mut self, props: &[Scalar]) -> Result<()> {
         let mut args = vec![Value::Bool(false)];
         for p in props {
-            args.push(output(p.clone())?);
+            args.push(prop(p.clone())?);
         }
         self.dispatch(&args)
     }
