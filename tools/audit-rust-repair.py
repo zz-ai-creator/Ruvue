@@ -23,7 +23,10 @@ def audit(root):
     require(trial["passed"] is True and trial["repairs"] == len(attempts)-1 > 0, "incomplete trial")
     require({p.name for p in root.iterdir() if p.is_dir() and p.name.isdigit()}
             == {str(i) for i in range(len(attempts))}, "unrecorded attempt")
+    protocol = env.get("protocol", 1)
+    require(protocol in (1, 2), "unknown trial protocol")
     previous = trial["start"]
+    start = cursor = trial["startTick"] if protocol == 2 else previous
     readings = []
     for index, record in enumerate(attempts):
         folder = root / str(index)
@@ -33,6 +36,9 @@ def audit(root):
         require(snapshot.replace(b"\r\n", b"\n").startswith(initial.split(b"fn add(")[0]), "changed template")
         require(record["submitted"] >= previous, "clock moved backwards")
         previous = record["submitted"]
+        submitted = record["submittedTick"] if protocol == 2 else previous
+        require(submitted >= cursor, "overlapping attempts")
+        cursor = submitted
         times = {}
         errors = []
         ok = True
@@ -42,10 +48,14 @@ def audit(root):
                 require(command not in record and not evidence.exists(), "test after failed check")
                 break
             require((folder / (command + ".log")).is_file(), "missing stderr")
-            raw = json.loads(evidence.read_bytes())
+            stdout = evidence.read_bytes()
+            raw = json.loads(stdout)
             ok = raw["ok"] is True
             if ok or command == "test":
-                require(raw.get("engine") == "native" and raw.get("requiresVm") is False, evidence)
+                require(raw.get("engine") == "native" and raw.get("requiresVm") is False
+                        and raw.get("entry") == "App.rv" and raw.get("behavior") == "rust", evidence)
+            if command == "check" and ok:
+                require(raw.get("nativeChecked") is True, "expected a complete Rust check")
             if command == "test":
                 require(raw["execution"] == "rust-view", evidence)
                 actual = raw.get("steps", [])
@@ -54,7 +64,17 @@ def audit(root):
             entry = record[command]
             require(ok == entry["passed"] and raw.get("diagnostics") == entry["diagnostics"], evidence)
             ms = times[command] = entry["ms"]
-            require(math.isfinite(ms) and ms >= 0, "invalid duration")
+            require(type(ms) in (int, float) and math.isfinite(ms) and ms > 0, "invalid duration")
+            if protocol == 2:
+                require(entry["stdout"] == digest(stdout) and
+                        entry["stderr"] == digest((folder / (command + ".log")).read_bytes()),
+                        "changed command output")
+                require((entry["exitCode"] == 0) == (raw["ok"] is True), "inconsistent exit code")
+                require(cursor <= entry["startTick"] < entry["endTick"] and
+                        ms == (entry["endTick"] - entry["startTick"]) / 1e6, "invalid command timing")
+                cursor = entry["endTick"]
+            else:
+                cursor += round(ms * 1e6)
             errors.extend({key: d.get(key) for key in ("code", "line", "column")}
                           for d in raw.get("diagnostics", []))
         if not index:
@@ -64,7 +84,9 @@ def audit(root):
         require(ok == (index == len(attempts)-1), "incorrect completion point")
         readings.append(dict(ms=times, diagnostics=errors, source=record["source"]))
     require((root / "App.rv").read_bytes() == snapshot, "changed final source")
-    require(math.isfinite(trial["elapsedMs"]) and trial["elapsedMs"] >= (previous-trial["start"])/1e6,
+    if protocol == 2:
+        require(trial["elapsedMs"] == (trial["endTick"] - start) / 1e6, "changed elapsed time")
+    require(math.isfinite(trial["elapsedMs"]) and trial["elapsedMs"] >= (cursor-start)/1e6,
             "invalid elapsed time")
     return dict(operator=trial["operator"], environment=env, attempts=readings,
                 firstCheckMs=readings[0]["ms"]["check"], repairs=trial["repairs"], elapsedMs=trial["elapsedMs"])

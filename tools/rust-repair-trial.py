@@ -43,13 +43,14 @@ def main():
     cli, folder = args.cli.resolve(), args.folder.resolve()
     report = folder / "trial.json"
     source = folder / "App.rv"
-    fingerprint = dict(cli=digest(cli.read_bytes()), task=digest(START.encode()),
+    fingerprint = dict(protocol=2, cli=digest(cli.read_bytes()), task=digest(START.encode()),
                        scenario=digest(json.dumps(STEPS).encode()),
                        rustc=subprocess.check_output(["rustc", "-Vv"], text=True))
     if args.start:
         folder.mkdir(parents=True)
         source.write_bytes(START.encode())
-        trial = dict(operator=args.start, environment=fingerprint, attempts=[], start=time_ns())
+        trial = dict(operator=args.start, environment=fingerprint, attempts=[], start=time_ns(),
+                     startTick=perf_counter_ns())
     else:
         trial = json.loads(report.read_text(encoding="utf-8"))
         if trial["environment"] != fingerprint or trial.get("passed"):
@@ -64,7 +65,7 @@ def main():
         parser.error("Only the Rust function bodies may change")
     attempt.mkdir()
     (attempt / "App.rv").write_bytes(snapshot)
-    record = dict(submitted=time_ns(), source=digest(snapshot))
+    record = dict(submitted=time_ns(), submittedTick=perf_counter_ns(), source=digest(snapshot))
     trial["attempts"].append(record)
     for command in ("check", "test"):
         cmd = [cli, command, "App.rv", "--engine", "native", "--json"]
@@ -72,7 +73,8 @@ def main():
             cmd += ["--scenario", "steps.json"]
         start = perf_counter_ns()
         p = subprocess.run(cmd, capture_output=True, cwd=folder, timeout=600)
-        duration = (perf_counter_ns() - start) / 1e6
+        end = perf_counter_ns()
+        duration = (end - start) / 1e6
         (attempt / (command + ".json")).write_bytes(p.stdout)
         (attempt / (command + ".log")).write_bytes(p.stderr)
         result = json.loads(p.stdout)
@@ -80,7 +82,9 @@ def main():
         if command == "test":
             steps = result.get("steps", [])
             ok = ok and len(steps) == len(STEPS) and all(s["ok"] for s in steps)
-        record[command] = dict(ms=duration, passed=ok, diagnostics=result.get("diagnostics"))
+        record[command] = dict(ms=duration, passed=ok, diagnostics=result.get("diagnostics"),
+                               startTick=start, endTick=end, exitCode=p.returncode,
+                               stdout=digest(p.stdout), stderr=digest(p.stderr))
         if not ok:
             for item in result.get("diagnostics", []):
                 print(item.get("code"), item.get("file", ""), item.get("line", ""),
@@ -88,8 +92,9 @@ def main():
             break
     if source.read_bytes() != snapshot:
         raise SystemExit("Source changed during measurement. Discard this trial.")
-    trial.update(passed=ok, repairs=len(trial["attempts"]) - 1,
-                 elapsedMs=(time_ns() - trial["start"]) / 1e6)
+    end_tick = perf_counter_ns()
+    trial.update(passed=ok, repairs=len(trial["attempts"]) - 1, endTick=end_tick,
+                 elapsedMs=(end_tick - trial["startTick"]) / 1e6)
     save(report, trial)
     print("passed", ok, "repairs", trial["repairs"], "elapsedMs", trial["elapsedMs"])
     return 0 if ok else 1
