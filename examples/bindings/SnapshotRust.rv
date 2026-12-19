@@ -1,0 +1,15 @@
+<script lang="rust">
+struct Props {
+    title: String,
+    level: i32,
+    copies: i32,
+}
+
+#[derive(Default)]
+struct State {}
+
+fn summary(p: &Props) -> String {
+    format!("{} · {}% · {} copies", p.title, p.level, p.copies)
+}
+</script>
+<template><text>{{ summary }}</text></template>

@@ -1,0 +1,134 @@
+[
+  {
+    "library": "Tailwind",
+    "state": "base",
+    "mae": 0.15,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.043,
+      "Variants": 0.002,
+      "Status": 0.001
+    }
+  },
+  {
+    "library": "Tailwind",
+    "state": "focus",
+    "mae": 0.394,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 1.333,
+      "Variants": 0.002,
+      "Status": 0.001
+    }
+  },
+  {
+    "library": "Daisy",
+    "state": "base",
+    "mae": 0.307,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.416,
+      "Variants": 0.445,
+      "Status": 0.018
+    }
+  },
+  {
+    "library": "Daisy",
+    "state": "focus",
+    "mae": 0.299,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.373,
+      "Variants": 0.445,
+      "Status": 0.018
+    }
+  },
+  {
+    "library": "Bulma",
+    "state": "base",
+    "mae": 0.149,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.036,
+      "Variants": 0.001,
+      "Status": 0.001
+    }
+  },
+  {
+    "library": "Bulma",
+    "state": "focus",
+    "mae": 0.15,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.041,
+      "Variants": 0.001,
+      "Status": 0.001
+    }
+  },
+  {
+    "library": "Bootstrap",
+    "state": "base",
+    "mae": 0.162,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.081,
+      "Variants": 0.01,
+      "Status": 0.015
+    }
+  },
+  {
+    "library": "Bootstrap",
+    "state": "focus",
+    "mae": 0.24,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.498,
+      "Variants": 0.01,
+      "Status": 0.015
+    }
+  },
+  {
+    "library": "Pico",
+    "state": "base",
+    "mae": 0.62,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.753,
+      "Outline": 1.096,
+      "Contrast": 0.688
+    }
+  },
+  {
+    "library": "Pico",
+    "state": "focus",
+    "mae": 0.879,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 2.123,
+      "Outline": 1.096,
+      "Contrast": 0.688
+    }
+  },
+  {
+    "library": "Pure",
+    "state": "base",
+    "mae": 1.281,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.05,
+      "States": 0.306,
+      "Button group": 5.38
+    }
+  },
+  {
+    "library": "Pure",
+    "state": "focus",
+    "mae": 1.434,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.847,
+      "States": 0.306,
+      "Button group": 5.38
+    }
+  }
+]

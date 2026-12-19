@@ -1,0 +1,67 @@
+<script lang="rust">
+use crate::views::Frame;
+
+struct User {
+    id: String,
+    name: String,
+    online: bool,
+}
+
+struct State {
+    users: Vec<User>,
+    query: String,
+}
+
+fn init() -> State {
+    State {
+        users: vec![
+            User { id: "a".into(), name: "Ada".into(), online: true },
+            User { id: "b".into(), name: "Lin".into(), online: false },
+        ],
+        query: String::new(),
+    }
+}
+
+impl State {
+    fn search(&mut self) {
+        let term = self.query.to_lowercase();
+        self.users = init().users.into_iter()
+            .filter(|user| user.name.to_lowercase().contains(&term))
+            .collect();
+    }
+
+    fn update(&mut self) {
+        self.users = vec![User { id: "k".into(), name: "Kai".into(), online: true }];
+    }
+
+    fn clear(&mut self) { self.users.clear(); }
+}
+</script>
+<template>
+  <window title="People" width="520px" height="400px" class="app">
+    <div class="page">
+      <text class="title">People</text>
+      <Frame>
+        <input class="field" aria-label="Search" v-model="query" placeholder="Search and press Enter" @keydown.enter="search"/>
+        <div class="row" v-for="user in users" :key="user.id">
+          <text>{{ user.name }}</text>
+          <text v-if="user.online">Online</text>
+        </div>
+      </Frame>
+      <div class="row">
+        <div class="action" aria-label="Update" @click="update"><text>Update</text></div>
+        <div class="action" aria-label="Clear" @click="clear"><text>Clear</text></div>
+      </div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { display: flex; gap: 12px; align-items: center; }
+.action { display: flex; background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
+</style>

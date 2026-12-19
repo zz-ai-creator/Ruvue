@@ -6,6 +6,50 @@
 
 [M20 行为接口](m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](m21.zh-CN.md) · [架构复审](m21-review.zh-CN.md)
 
+## 组件语法
+
+从相同的计数器开始。以下两个完整组件共用一份[操作测试](../examples/languages/test.json)。更多模型、属性和事件写法见 [Rust 与 TS 语法对照](reference/syntax.zh-CN.md)。
+
+### Rust
+
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    count: i32,
+}
+
+impl State {
+    fn add(&mut self) {
+        self.count += 1;
+    }
+}
+</script>
+```
+
+### TypeScript
+
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script setup lang="ts">
+const count = ref(0)
+function add(): void {
+    count.value++
+}
+</script>
+```
+
+## TypeScript 组件接口详解
+
 组件使用 .rv 或 .vue 文件。库、组件、脚本和样式共用[统一资源解析](m16.zh-CN.md#统一资源解析)。模板和 CSS Lite 静态编译。TS/JS 脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
 
 ```vue

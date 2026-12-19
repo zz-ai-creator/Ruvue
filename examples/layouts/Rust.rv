@@ -1,0 +1,155 @@
+<script lang="rust">
+use crate::views::PersonRust;
+
+struct Person {
+    id: String,
+    name: String,
+}
+
+struct State {
+    dark: bool,
+    compact: bool,
+    details: bool,
+    count: i32,
+    people: Vec<Person>,
+    serial: i32,
+}
+
+fn init() -> State {
+    let mut state = State {
+        dark: false, compact: false, details: true, count: 0,
+        people: Vec::new(), serial: 0,
+    };
+    state.add();
+    state.add();
+    state
+}
+
+impl State {
+    fn summary(&self) -> String {
+        format!("Count {}     /     People {} of 4", self.count, self.people.len())
+    }
+
+    fn increment(&mut self) { self.count += 1; }
+    fn toggle(&mut self) { self.details = !self.details; }
+    fn reverse(&mut self) { self.people.reverse(); }
+    fn remove(&mut self, id: String) { self.people.retain(|p| p.id != id); }
+
+    fn add(&mut self) {
+        if self.people.len() >= 4 { return; }
+        let names = ["Ada", "Lin", "Kai", "Mira", "Noah", "Yuki"];
+        let id = self.serial.to_string();
+        let name = format!("{}   ·   #{id}", names[self.serial as usize % names.len()]);
+        self.people.push(Person { id, name });
+        self.serial += 1;
+    }
+}
+</script>
+<template>
+  <window title="Ruvue Layout" width="740px" height="460px" class="theme" :class="{ dark: dark, compact: compact }">
+    <div class="grid">
+      <div class="sidebar">
+        <text class="brand">Ruvue</text>
+        <switch aria-label="Dark mode" v-model="dark" class="switch" :class="{ enabled: dark }"><text>Dark mode</text></switch>
+        <switch aria-label="Compact" v-model="compact" class="switch" :class="{ enabled: compact }"><text>Compact</text></switch>
+      </div>
+      <div class="main">
+        <text class="title">Native layout</text>
+        <text :text="summary"/>
+        <div class="accent flexLayout"/>
+        <div class="toolbar">
+          <div class="action flexLayout" aria-label="Count +1" @click="increment"><text>Count +1</text></div>
+          <div class="action flexLayout" aria-label="Add" @click="add"><text>Add</text></div>
+          <div class="action flexLayout" aria-label="Reverse" @click="reverse"><text>Reverse</text></div>
+          <div class="action flexLayout" aria-label="Details" @click="toggle"><text>Details</text></div>
+        </div>
+        <text v-if="details" class="hint">Select a person to remove them.</text>
+        <PersonRust v-for="person in people" :key="person.id" :label="person.name" @click="remove(person.id)"/>
+      </div>
+    </div>
+  </window>
+</template>
+
+<style scoped>
+.flexLayout { display: flex; }
+.theme {
+    --accent: #5346bd;
+    --paper: #ffffff;
+    --canvas: #eef0f7;
+    --ink: #252746;
+    --tile: #edf0fc;
+    --rail: #42379c;
+    --button: #594eba;
+    --space: 24px;
+    --gap: 12px;
+    --headline: 26px;
+    --bar: 60%;
+    background: var(--canvas);
+    font-size: 16px;
+    color: var(--ink);
+}
+.dark {
+    --accent: #9aebcb;
+    --paper: #242942;
+    --canvas: #101427;
+    --ink: #e5e8ff;
+    --tile: #353e60;
+    --rail: #313852;
+    --button: #414966;
+}
+.compact {
+    --space: 14px;
+    --gap: 6px;
+    --headline: 21px;
+    --bar: 38%;
+}
+.switch {
+    padding: 10px;
+    width: 100%;
+    background: var(--button);
+    border-radius: 7px;
+    color: #ffffff;
+    font-size: 15px;
+}
+.enabled {
+    background: #baf4df;
+    color: #16392f;
+    font-weight: 700;
+}
+.grid {
+    display: grid;
+    grid-template-columns: 160px minmax(0px, 1fr);
+    grid-template-rows: 1fr;
+    gap: 16px;
+    padding: 20px;
+    height: 100%;
+}
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 18px;
+    border-radius: 12px;
+    background: var(--rail);
+    color: #ffffff;
+}
+.brand { font-size: 22px; font-weight: 700; }
+.main {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    padding: var(--space);
+    gap: var(--gap);
+    background: var(--paper);
+    border-radius: 12px;
+}
+.title { font-size: var(--headline); font-weight: 700; color: var(--accent); }
+.accent { width: var(--bar); height: 6px; background: var(--accent); border-radius: 3px; }
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+.action { background: var(--rail); color: #fff; padding: 8px 10px; border-radius: 7px; font-size: 14px; }
+.hint { font-size: 14px; color: var(--accent); }
+</style>

@@ -1,0 +1,313 @@
+"""Generate bilingual reference pages from the built CLI. Python 3.10+."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+from urllib.parse import unquote
+
+ROOT = Path(__file__).resolve().parents[1]
+DOC = ROOT / "docs"
+REF = DOC / "reference"
+counter = (ROOT / "examples/rust-counter/Counter.rv").read_text(encoding="utf8").strip()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("cli", type=Path)
+parser.add_argument("--check", action="store_true")
+parser.add_argument("--smoke", action="store_true")
+args = parser.parse_args()
+errors = []
+
+
+def output(path, text):
+    text = text.strip() + "\n"
+    if args.check:
+        if not path.exists() or path.read_text(encoding="utf8") != text:
+            errors.append(f"Stale reference: {path}")
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf8", newline="\n")
+
+
+def cli(*command, diagnostic=False):
+    result = subprocess.run([args.cli.resolve(), *command, "--json"], cwd=ROOT,
+                            capture_output=True, timeout=600)
+    if result.returncode and not diagnostic:
+        raise RuntimeError(result.stderr, result.stdout[:900])
+    data = json.loads(result.stdout)
+    if result.returncode and not data.get("diagnostics"):
+        raise RuntimeError(command, data)
+    return data
+
+
+def dump(data):
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2)
+
+
+cap = cli("capabilities")
+contracts = cap["elementContracts"]
+if set(cap["elements"]) != set(contracts) or cli("list")["registered"] != cap["elements"]:
+    raise SystemExit("Inconsistent element registry")
+for tag, contract in contracts.items():
+    info = cli("inspect", tag)
+    for key in ("ok", "schemaVersion"):
+        del info[key]
+    if info != contract:
+        raise SystemExit(f"Inconsistent inspect {tag}")
+
+# Each declaration runs in isolation. Values are samples, not a grammar.
+samples = """
+div|display:flex;display:grid;display:block;display:inline-block;display:none;position:relative;top:2px;bottom:0;left:0;right:0;inset:2px;z-index:2;box-sizing:border-box;direction:rtl;float:left;clear:both
+div|width:50%;height:20px;min-width:2rem;min-height:10vh;max-width:90vw;max-height:100%;aspect-ratio:2 / 1;width:calc(100% - 4px);width:2em
+div|padding:4px 8px;margin:-2px;gap:4px;row-gap:4px;column-gap:4px;overflow:hidden;overflow-x:scroll;overflow-y:auto;visibility:hidden
+div|flex:1;flex-direction:column;flex-wrap:wrap;flex-grow:1;flex-shrink:0;flex-basis:12px;order:1;align-items:center;align-self:stretch;align-content:center;justify-items:center;justify-content:space-between;justify-self:center
+div|grid-template-columns:1fr 1fr;grid-template-rows:20px 30px;grid-auto-flow:row;grid-column:1 / 2;grid-row:1;grid-area:1 / 1 / 2 / 2
+div|background:#123456;background-color:rgba(0,0,0,0.5);background-image:linear-gradient(to right, red, transparent, blue);border:1px solid #000;border-width:1px;border-style:solid;border-color:#123456;border-radius:6px;outline:2px solid #000;outline-offset:2px;box-shadow:0 2px 4px #000;opacity:0.5
+text|color:#123456;font-size:16px;font-family:Arial;font-weight:600;font-style:italic;line-height:20px;letter-spacing:1px;word-spacing:1px;text-align:center;text-decoration:underline;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px black;overflow-wrap:anywhere
+div|transform:translateX(4px);translate:0 0.5px;transition:opacity 200ms;transition-property:opacity;cursor:pointer;pointer-events:none;filter:blur(1px);mask-image:radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)
+button|appearance:none;outline-offset:0px
+textarea|resize:none
+"""
+for side in ("top", "left", "right", "bottom"):
+    samples += f"div|padding-{side}:2px;margin-{side}:2px;border-{side}:1px solid #000\n"
+
+probes = []
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "App.rv"
+    for line in samples.strip().splitlines():
+        node, declarations = line.split("|")
+        for pair in declarations.split(";"):
+            key, value = pair.split(":", 1)
+            content = {"button": "<button>Test</button>", "text": "<text>Test</text>",
+                       "textarea": '<textarea aria-label="Edit" v-model="state"/>'}.get(node, "<div/>")
+            path.write_text(f'<template><window>{content}</window></template>\n'
+                            '<script lang="rust">type State=String;</script>\n'
+                            f'<style>{node} {{ {key}: {value}; }}</style>', encoding="utf8")
+            result = cli("context", path, diagnostic=True)
+            codes = sorted({d["code"] for d in result["diagnostics"]})
+            status = ("warning" if codes else "accepted") if result["ok"] else "rejected"
+            probes.append(dict(tag=node, property=key, value=value, status=status, codes=codes))
+if not any(p["status"] == "rejected" for p in probes) or not any(
+        p["property"] == "width" and p["status"] == "accepted" for p in probes):
+    raise SystemExit("CSS probe controls failed")
+
+keys = "schemaVersion contract elements elementContracts directives cssLite dynamicStyles commands rustView".split()
+data = {k: cap[k] for k in keys}
+data["cssProbes"] = probes
+output(REF / "capabilities.json", dump(data))
+print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p in probes)
+      for s in ("accepted", "warning", "rejected")})
+
+groups = [
+    ("Window and layout", "窗口与布局", "window div section article header footer main aside"),
+    ("Text and navigation", "文字与导航", "nav a text span strong b p br hr h1 h2 h3 h4 h5 h6"),
+    ("Forms and state", "表单与状态", "form label input textarea button switch select option progress"),
+    ("Overlays and graphics", "浮层与图形", "dialog img svg canvas drawing surface"),
+]
+if sorted(t for _, _, tags in groups for t in tags.split()) != sorted(contracts):
+    raise SystemExit("Update the tag groups")
+notes = {
+    "window": "单个根窗口，宽高使用整数像素。",
+    "div": "默认块布局。弹性布局需声明 display:flex，控件旁的独立文字用 text。",
+    "nav": "默认 Navigation，禁止重复指定角色和直接激活。",
+    "a": "href 使用静态值，应用负责导航。",
+    "text": "内容或 text 属性提供一个文字值。",
+    "br": "空节点，在行内换行。", "hr": "空节点，表示分隔线。",
+    "label": "用 for 指向控件 id，检查点击后焦点。",
+    "form": "命名处理器处理本地提交，不支持嵌套或网络提交。",
+    "button": "用内容或无障碍标签提供名称。禁止嵌套交互控件。提交、重置按钮需在表单内。",
+    "input": "按类型选择模型。使用关联标签或无障碍名称。",
+    "textarea": "不指定 type，使用纯文本初值或可写字符串，提供无障碍名称。",
+    "switch": "绑定可写布尔模型，由开关处理激活。",
+    "select": "Rust 需要可写字符串模型。仅静态单选，change 可接收提交值。",
+    "option": "只在 select 内使用静态文字。受控值由模型决定。",
+    "progress": "提供名称。省略 value 表示进度未知。",
+    "dialog": "布尔模型。全屏模态宽高均设 100%，锚定弹层可使用自动尺寸。",
+    "img": "提供替代文本。网络图片须显式启用。",
+    "svg": "仅单条静态 path，使用 d 和 fill=currentColor。",
+    "surface": "外部帧。纹理需兼容的 Windows ANGLE 宿主，离线只验证几何。",
+}
+for tag in "canvas drawing".split():
+    notes[tag] = "绑定 Rust 图形字段，用 CSS 设置视口，暂不支持图形子标签。"
+for tag in "section article header footer main aside".split():
+    notes[tag] = "提供块布局和类型选择器，无隐式地标角色。"
+for tag in "b strong span".split():
+    notes[tag] = "行内文字使用静态类，混排时没有独立布局盒。"
+for tag in "p h1 h2 h3 h4 h5 h6".split():
+    notes[tag] = "支持文本、嵌套行内强调与 br。"
+
+
+def code(value):
+    return "`" + (value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)) + "`"
+
+
+def codes(values):
+    return " ".join(map(code, values)) or "—"
+
+
+def page(name, title):
+    other = f"{name}.md" if zh else f"{name}.zh-CN.md"
+    return [f"# {title}", f"[{tr('简体中文', 'English')}]({other}) · "
+            f"[{tr('Docs','文档')}](../README{suffix}.md) · [JSON](capabilities.json)"]
+
+
+def tr(en, cn):
+    return cn if zh else en
+
+
+for zh in (False, True):
+    suffix = ".zh-CN" if zh else ""
+    lines = page("elements", tr("Element reference", "标签参考"))
+    lines.append(tr("Generated from `ruvue inspect`. Content flags describe the grammar. "
+                    "See each restriction before combining children. The CLI examples are fragments.",
+                    "由 `ruvue inspect` 生成。内容标志描述语法入口，组合子节点还须遵循各项限制。示例为片段，英文限制原文与 CLI 一致。"))
+    for en, cn, tags in groups:
+        lines.append(tr(en, cn) + " · " + " ".join(f"[{t}](#{t})" for t in tags.split()))
+    for en, cn, tags in groups:
+        lines.append("## " + tr(en, cn))
+        for tag in tags.split():
+            c = contracts[tag]
+            lines.extend(["### " + tag, tr("Attributes", "属性") + " · " + codes(c["attributes"])])
+            if zh:
+                lines.append(notes[tag])
+            rows = []
+            for key, label in [("defaults", "默认值"), ("content", "内容"), ("types", "类型"),
+                               ("models", "模型"), ("events", "事件"), ("requiredAttributes", "必需属性"),
+                               ("activation", "激活"), ("sourceType", "来源")]:
+                if c.get(key):
+                    rows.append("- " + tr(key, label) + " · " + code(c[key]))
+            lines.append("\n".join(rows))
+            lines.extend(x.replace("<text>", "`<text>`") for x in c.get("limitations", []))
+            if "example" in c and c["example"].startswith("<" + tag):
+                lines.append("```vue\n" + c["example"] + "\n```")
+    output(REF / f"elements{suffix}.md", "\n\n".join(filter(None, lines)))
+
+    lines = page("css", tr("CSS reference", "CSS 支持参考"))
+    lines.append(tr("Each row is one isolated Rust component checked with `ruvue context`. "
+                    "Accepted means no diagnostic for this combination. A warning needs inspection. "
+                    "Rejection applies to this sample. No row certifies painting or browser parity.",
+                    "每行是一份 Rust 组件的 `ruvue context` 独立探测。接受仅表示该组合无诊断，警告需核查，拒绝仅针对所列样例。绘制效果和浏览器一致性另验。"))
+    lines.append(tr("For example, flex-direction alone warns on a block. Set display:flex on the container.",
+                    "例如块容器单设 flex-direction 会有警告，同时声明 display:flex 可启用弹性布局。"))
+    lines.append(f"[{tr('Values and limits','取值和限制')}](../css-scope{suffix}.md) · "
+                 f"[{tr('Library comparisons','六库对照')}](../compatibility/libraries{suffix}.md)")
+    lines.append("## " + tr("CLI declarations", "CLI 声明的能力"))
+    lines.append("\n".join("- " + k + " · " + (codes(v) if isinstance(v, list) else code(v))
+                           for k, v in {**cap["cssLite"], "dynamicStyles": cap["dynamicStyles"]}.items()))
+    rows = [tr("| Element | Property | Value | Result |", "| 元素 | 属性 | 取值 | 结果 |"), "|---|---|---|---|"]
+    for p in sorted(probes, key=lambda p: p["property"]):
+        status = tr(p["status"], {"accepted":"接受", "warning":"警告", "rejected":"拒绝"}[p["status"]])
+        rows.append(f'| {p["tag"]} | `{p["property"]}` | `{p["value"]}` | {status} {" ".join(p["codes"])} |')
+    lines.extend(["## " + tr("Declaration probes", "声明探测"), "\n".join(rows)])
+    output(REF / f"css{suffix}.md", "\n\n".join(lines))
+
+    pairs = [
+        ("State and click", "状态与点击", "languages/Rust", "languages/TypeScript"),
+        ("Text editing and getters", "输入和计算值", "hello-world/Rust", "hello-world/App"),
+        ("Boolean models and classes", "布尔模型和动态类", "counter/Rust", "counter/Counter"),
+        ("Parent state and child inputs", "父状态和子组件输入", "bindings/Rust", "bindings/Bindings"),
+        ("Props", "属性", "bindings/SnapshotRust", "bindings/Snapshot"),
+        ("Emit an event", "发送事件", "events/DraftRust", "events/Draft"),
+        ("Receive an event", "接收事件", "events/Rust", "events/Events"),
+        ("Import and slots", "导入与插槽", "registry/Rust", "registry/RegistryDemo"),
+    ]
+    syntax = page("syntax", tr("Rust and TypeScript syntax", "Rust 与 TypeScript 语法对照"))
+    syntax.append(tr("Each pair comes from real source files. The template is shown once using the Rust import names. "
+                     "Follow each link for that version’s imports, styles and parent.",
+                     "以下写法从实际工程提取。每组只展示一次模板，沿用 Rust 版本的组件名。点击源码链接查看对应的导入、样式和父组件。"))
+    for en, cn, left, right in pairs:
+        syntax.append("## " + tr(en, cn))
+        for lang, rel in [("Rust", left), ("TypeScript", right)]:
+            src = (ROOT / "examples" / (rel + ".rv")).read_text(encoding="utf8")
+            if lang == "Rust":
+                template = re.search(r"<template>.*?</template>", src, re.S)[0]
+                syntax.append("```vue\n" + template + "\n```")
+            script_block = re.search(r"<script[^>]*>.*?</script>", src, re.S)[0]
+            expected = "rust" if lang == "Rust" else "ts"
+            if f'lang="{expected}"' not in script_block:
+                raise SystemExit(f"Wrong language {rel}")
+            syntax.append(f"**[{lang}](../../examples/{rel}.rv)**\n\n```vue\n{script_block}\n```")
+    output(REF / f"syntax{suffix}.md", "\n\n".join(syntax))
+
+    archive = [tr("# Document inventory", "# 文档清单"), tr(
+        "Start with [current guides](README.md). Historical milestones describe the revision tested then. "
+        "Some records only exist in Chinese. The installed CLI and the current reference take precedence.",
+        "先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。")]
+    files = {}
+    for path in sorted(DOC.rglob("*"), key=lambda p: p.as_posix()):
+        if not path.is_file() or path.suffix not in (".md", ".csv", ".json"):
+            continue
+        rel = path.relative_to(DOC).as_posix()
+        if rel in ("archive.md", "archive.zh-CN.md"):
+            continue
+        category = (tr("Evidence and data", "数据和证据") if path.suffix != ".md"
+                    else tr("Historical records and plans", "历史记录和计划")
+                    if re.match(r"m\d|superpowers/|rust-.*review|.*audit", rel)
+                    else tr("Documentation", "使用与工程文档"))
+        title = path.name
+        if path.suffix == ".md":
+            heading = re.search(r"^# (.+)$", path.read_text(encoding="utf8"), re.M)
+            if heading:
+                title = heading[1].replace("[", "").replace("]", "")
+        files.setdefault(category, []).append(f"- [{title}]({rel}) · `{rel}`")
+    for section, entries in sorted(files.items()):
+        archive.append(f"## {section} ({len(entries)})\n\n" + "\n".join(entries))
+    output(DOC / f"archive{suffix}.md", "\n\n".join(archive))
+
+# Resolve local paths relative to each document, skipping code samples.
+docs = [*ROOT.glob("README*.md"), *(ROOT / "examples").glob("README*.md"), *DOC.rglob("*.md")]
+for path in docs:
+    text = path.read_text(encoding="utf8")
+    if path.parent == ROOT and "```vue\n" + counter + "\n```" not in text:
+        errors.append(f"Counter example out of sync: {path}")
+    if path.parent == ROOT:
+        targets = re.findall(r"docs/reference/elements(?:\.zh-CN)?\.md#([a-z0-9]+)", text)
+        if sorted(targets) != sorted(contracts):
+            errors.append(f"Element navigation out of sync: {path}")
+    if (path.parent == DOC / "guide" and path.name.startswith("scripts.")) or (
+            path.parent == DOC and path.name.startswith("language.")):
+        for lang in ("Rust", "TypeScript"):
+            if (ROOT / f"examples/languages/{lang}.rv").read_text(encoding="utf8").strip() not in text:
+                errors.append(f"{lang} example out of sync: {path}")
+    clean = re.sub(r"```.*?```", "", text, flags=re.S)
+    clean = re.sub(r"`[^`\n]*`", "inline", clean)
+    links = re.findall(r"\]\(([^)\s]+)\)", clean) + re.findall(r'<img [^>]*src="([^"]+)"', clean)
+    for url in links:
+        if re.match(r"^[a-z]+:", url):
+            continue
+        loc, _, anchor = unquote(url).partition("#")
+        target = (path.parent / loc).resolve() if loc else path
+        if not target.exists():
+            errors.append(f"{path.relative_to(ROOT)} -> {url}")
+        elif anchor and target.suffix == ".md":
+            headings = re.findall(r"^#+ (.+)$",target.read_text(encoding="utf8"),re.M)
+            ids = [re.sub(r"[^\w -]", "", h.lower()).strip().replace(" ", "-") for h in headings]
+            if anchor not in ids:
+                errors.append(f"{path.relative_to(ROOT)} -> {url} (anchor)")
+print(len(docs), "documents checked")
+if errors:
+    raise SystemExit("\n".join(errors))
+
+if args.smoke:
+    examples = {
+        "hello-world": "App", "counter": "Counter", "bindings": "Bindings",
+        "events": "Events", "registry": "RegistryDemo", "people": "People",
+        "layouts": "LayoutDemo", "images": "App", "languages": "TypeScript",
+        "rust-counter": None, "rust-tasks": None,
+    }
+    runs = actions = 0
+    for folder, alt in examples.items():
+        base = ROOT / "examples" / folder
+        scenario = base / ("test.json" if folder in ("languages", "rust-counter", "rust-tasks") else "smoke.json")
+        for engine in (("native", "quickjs", "v8") if alt else ("native",)):
+            stem = ({"rust-counter":"Counter", "rust-tasks":"App"}.get(folder, "Rust")
+                    if engine == "native" else alt)
+            result = cli("test", base / f"{stem}.rv", "--engine", engine, "--scenario", scenario)
+            if (not result["ok"] or result["engine"] != engine
+                    or len(result["steps"]) != len(json.loads(scenario.read_text(encoding="utf8")))
+                    or not all(step["ok"] for step in result["steps"])):
+                raise SystemExit(f"Smoke failed: {folder}/{stem} {engine}")
+            runs += 1
+            actions += len(result["steps"])
+            print(folder, engine, len(result["steps"]), flush=True)
+    print(runs, "runs", actions, "steps")

@@ -1,0 +1,21 @@
+<script lang="rust">
+struct Props { label: String }
+
+#[derive(Default)]
+struct State {}
+</script>
+<template>
+  <div class="person">
+    <text>{{ label }}</text>
+  </div>
+</template>
+<style scoped>
+.person {
+    display: flex;
+    background: var(--tile);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+</style>

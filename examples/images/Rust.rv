@@ -1,0 +1,37 @@
+<template>
+  <window title="Images" width="320px" height="300px" class="page">
+    <img class="photo" src="./mark.svg" alt="Mark" width="80px" />
+    <img class="photo" :src="source" alt="Preview" @load="loaded" @error="failed" />
+    <div class="flexLayout" @click="change" aria-label="Switch"><text>Switch</text></div>
+    <div class="flexLayout" @click="missing" aria-label="Missing"><text>Missing</text></div>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script lang="rust">
+struct State {
+    source: String,
+    status: String,
+}
+
+fn init() -> State {
+    State { source: "@assets/card.svg".into(), status: "Pending".into() }
+}
+
+impl State {
+    fn loaded(&mut self) { self.status = "Loaded".into(); }
+    fn failed(&mut self) { self.status = "Failed".into(); }
+    fn missing(&mut self) { self.source = "@assets/missing.png".into(); }
+    fn change(&mut self) {
+        self.source = if self.source == "@assets/card.svg" {
+            "./mark.svg"
+        } else {
+            "@assets/card.svg"
+        }.into();
+    }
+}
+</script>
+<style scoped>
+.flexLayout { display: flex; }
+.page { flex-direction: column; align-items: flex-start; }
+.photo { object-fit: contain; object-position: left center; }
+</style>

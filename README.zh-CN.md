@@ -1,45 +1,105 @@
+<p align="center"><img src="docs/media/icon.svg" width="80" height="80" alt="Ruvue"></p>
+
 # Ruvue
 
-新组件使用 `.rv`，兼容 `.vue` 与旧版 `.ruvue`。参阅[原生 Rust 视图、组件与热更新](docs/native-views.zh-CN.md)，或运行 `ruvue run examples/rust-tasks/App.rv --watch`。
+**用 Vue 风格的模板、CSS 和 Rust 构建原生应用。**
 
-[English](README.md) · 简体中文
+在一个 `.rv` 文件中编写界面与行为。[Ruvis](https://github.com/zz-ai-creator/Ruvis) 直接负责布局、文字、绘制和输入。桌面应用无需 WebView，纯 Rust 应用无需携带 JavaScript 引擎。
 
-[M20 行为接口](docs/m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](docs/m21.zh-CN.md) · [架构复审](docs/m21-review.zh-CN.md)
+**应用运行时即可修改模板和样式。** 保存后窗口原地更新，保留兼容的 Rust 状态，无需重新编译 Rust、链接或重启进程。
 
-[M8 编译器与后端](docs/m8.zh-CN.md) · [M9 接入 Ruvis](docs/m9.zh-CN.md) · [M10 组件架构与后端采用](docs/m10.zh-CN.md) · [M11 Cargo 源码包](docs/m11.zh-CN.md) · [M12 Cargo 原生编译](docs/m12.zh-CN.md) · [M13 图片与资源加载](docs/m13.zh-CN.md) · [M14 构建缓存](docs/m14.zh-CN.md) · [M15 基础元素语义](docs/m15.zh-CN.md) · [M16 样式共享与层叠](docs/m16.zh-CN.md) · [M17 统一模块](docs/m17.zh-CN.md) · [M18 原生桥接](docs/m18.zh-CN.md) · [M19 原生渲染区域](docs/m19.zh-CN.md)
+[English](README.md) · [快速开始](#快速开始) · [技术文档](docs/README.zh-CN.md) · [标签参考](docs/reference/elements.zh-CN.md) · [CSS 参考](docs/reference/css.zh-CN.md) · [示例](examples/README.md)
 
-[工程目录与构建](docs/workspace.zh-CN.md) · [异步运行时](docs/m6.zh-CN.md)
+## 在 VS Code 直接预览 .rv 文件
 
-[Ruvue 语言与组件](docs/language.zh-CN.md) · [CLI](docs/cli.zh-CN.md) · [CSS Lite](docs/css-lite.zh-CN.md) · [Design](docs/design.zh-CN.md)
+Ruvue 提供 **VS Code 插件**，支持语法高亮和并排设计预览。[从 VSIX 安装](docs/guide/vscode.zh-CN.md)后打开 `.rv`，点击编辑器右上角的预览图标，或运行 **Ruvue: Open Design Preview to the Side**。编辑模板和 CSS 时，未保存的修改也能实时预览。执行 Rust 和验证原生渲染请用 `ruvue run --watch`。
 
-使用 Cargo 直接运行[三层组件示例](docs/m12.zh-CN.md)。Cargo 自动解析 Ruvis 和默认脚本引擎 QuickJS。
+## 实际效果
+
+[![任务列表中两项任务的第一项已经完成](docs/media/tasks.png)](examples/rust-tasks/App.rv)
+
+[任务列表源码](examples/rust-tasks/App.rv) · [输入组件](examples/rust-tasks/Entry.rv) · [截图复现步骤](examples/rust-tasks/showcase.json)
+
+输入两项任务，然后反转列表。每行通过稳定的键保留身份。输入组件使用带类型的 Rust 事件把任务标题交给父组件。
+
+## 快速开始
+
+准备稳定版 Rust、Cargo 和桌面链接器，在仓库根目录运行以下命令。首次启动可能需要下载依赖并构建原生宿主。详见[安装与排错](docs/guide/start.zh-CN.md)。
 
 ```sh
-cargo run --locked --manifest-path examples/source-packages/Cargo.toml -p sample-reader
+cargo build --locked -p ruvue-cli
+target/debug/ruvue run examples/rust-counter/Counter.rv --watch
 ```
 
-可选 CLI 提供单文件预览。其独立宿主构建仍需相邻的 Ruvis 源码或 `RUVIS_PATH`。
+点击两次 Increment，将 `gap: 8px` 改为 `gap: 16px` 并保存。控件间距会增大，计数仍为 2。
 
-```sh
-cargo run --locked -p ruvue-cli --bin ruvue -- check crates/ruvue-backend-ruvis/examples/Components.rv
-cargo run --locked -p ruvue-cli --bin ruvue -- run crates/ruvue-backend-ruvis/examples/Components.rv
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <div class="stack">
+      <text>Count {{ state }}</text>
+      <text>Double {{ doubled }}</text>
+      <button @click="increment">Increment</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+type State = i32;
+
+fn increment(n: &mut State) {
+    *n = n.saturating_add(1);
+}
+
+fn doubled(n: &State) -> i32 {
+    n.saturating_mul(2)
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+</style>
 ```
 
-## 解析器 API
+[完整源码](examples/rust-counter/Counter.rv) · [测试场景](examples/rust-counter/test.json)
 
-直接使用 `ruvue-parser`。解析器借用原始文本，提取必需的 template 和可选的 script、style，顺序不限。
+## 核心特性
 
-```rust
-use ruvue_parser::parse;
-let file = parse(r#"<template><window><text>Hello</text></window></template>
-<style scoped>.title { color: red; }</style>"#).unwrap();
-assert_eq!(file.template.body, "<window><text>Hello</text></window>");
-assert_eq!(file.style.unwrap().attributes, "scoped");
-assert!(file.script.is_none());
-```
+| 需求 | Ruvue 提供的能力 |
+|---|---|
+| 复用界面 | [组件](docs/guide/components.zh-CN.md)支持类型化属性、模型、插槽、事件和生命周期 |
+| 响应数据变化 | [模板表达式](docs/guide/templates.zh-CN.md)、条件分支与带键列表 |
+| 表单 | 原生编辑、焦点、标签、选择及[无障碍测试](docs/guide/testing.zh-CN.md) |
+| 自定义图形 | [Canvas、Drawing 和 Surface](docs/guide/graphics.zh-CN.md) 分别承载即时绘图、保留式对象和外部帧 |
+| 自动化 | [CLI 与 AI 工具](docs/guide/tooling.zh-CN.md)提供结构化诊断、能力查询和场景测试 |
 
-外层块使用小写成对标签，块之间只能出现空白字符。在唯一的外层模板内，Rust 组件可嵌套 `<template v-if>`、`<template v-for>` 和静态插槽模板。脚本和样式块遇到第一个匹配的结束标签即结束，包括字符串中的标签。错误位置使用 UTF-8 字节偏移。参阅 [Rust 组件模板复评](docs/rust-template-review.zh-CN.md)。
+## 脚本与热更新
 
-## 许可
+默认使用 Rust。也可以选 JavaScript 或类型可擦除的 TypeScript，搭配 QuickJS 或 V8。[脚本指南](docs/guide/scripts.zh-CN.md)
 
-Ruvue 采用 [MIT 许可证](LICENSE)。分发时保留版权和许可声明，无需在应用界面展示品牌标签。参阅[分发说明](docs/licensing.zh-CN.md)和[示例](examples/README.zh-CN.md)。
+| 兼容的监听会话中保存的内容 | 更新方式 |
+|---|---|
+| 模板或 CSS | 原地更新视图，保留兼容状态 |
+| TS 或 JS 的 setup | 重新挂载受影响的脚本实例，无需重新编译、链接或重启原生宿主 |
+| Rust 代码、引擎或原生依赖 | 重启会话，按需重新构建受影响的原生代码 |
+
+`run --watch` 和 `preview --watch` 都支持热更新。详见[状态保留与错误恢复](docs/guide/reload.zh-CN.md)。
+
+## 标签与 CSS
+
+查阅 [38 个标签契约](docs/reference/elements.zh-CN.md)，包括 `input`、`select`、`progress`、`nav` 和 `strong`。[CSS 矩阵](docs/reference/css.zh-CN.md)按元素和具体取值列出测试结果。Ruvue 支持 HTML 和 CSS 的一部分。[六库展示](docs/compatibility/libraries.zh-CN.md)并排展示 Chrome、原生输出和局部差异。
+
+| 分类 | 标签 |
+|---|---|
+| 窗口与布局 | [`window`](docs/reference/elements.zh-CN.md#window) [`div`](docs/reference/elements.zh-CN.md#div) [`section`](docs/reference/elements.zh-CN.md#section) [`article`](docs/reference/elements.zh-CN.md#article) [`header`](docs/reference/elements.zh-CN.md#header) [`footer`](docs/reference/elements.zh-CN.md#footer) [`main`](docs/reference/elements.zh-CN.md#main) [`aside`](docs/reference/elements.zh-CN.md#aside) |
+| 文字与导航 | [`nav`](docs/reference/elements.zh-CN.md#nav) [`a`](docs/reference/elements.zh-CN.md#a) [`text`](docs/reference/elements.zh-CN.md#text) [`span`](docs/reference/elements.zh-CN.md#span) [`strong`](docs/reference/elements.zh-CN.md#strong) [`b`](docs/reference/elements.zh-CN.md#b) [`p`](docs/reference/elements.zh-CN.md#p) [`br`](docs/reference/elements.zh-CN.md#br) [`hr`](docs/reference/elements.zh-CN.md#hr) [`h1`](docs/reference/elements.zh-CN.md#h1) [`h2`](docs/reference/elements.zh-CN.md#h2) [`h3`](docs/reference/elements.zh-CN.md#h3) [`h4`](docs/reference/elements.zh-CN.md#h4) [`h5`](docs/reference/elements.zh-CN.md#h5) [`h6`](docs/reference/elements.zh-CN.md#h6) |
+| 表单与状态 | [`form`](docs/reference/elements.zh-CN.md#form) [`label`](docs/reference/elements.zh-CN.md#label) [`input`](docs/reference/elements.zh-CN.md#input) [`textarea`](docs/reference/elements.zh-CN.md#textarea) [`button`](docs/reference/elements.zh-CN.md#button) [`switch`](docs/reference/elements.zh-CN.md#switch) [`select`](docs/reference/elements.zh-CN.md#select) [`option`](docs/reference/elements.zh-CN.md#option) [`progress`](docs/reference/elements.zh-CN.md#progress) |
+| 浮层与图形 | [`dialog`](docs/reference/elements.zh-CN.md#dialog) [`img`](docs/reference/elements.zh-CN.md#img) [`svg`](docs/reference/elements.zh-CN.md#svg) [`canvas`](docs/reference/elements.zh-CN.md#canvas) [`drawing`](docs/reference/elements.zh-CN.md#drawing) [`surface`](docs/reference/elements.zh-CN.md#surface) |
+
+## 平台与性能
+
+本次实测环境为 Windows 桌面，CLI 列出软件和 GLES 渲染器。[平台验证](docs/guide/platforms.zh-CN.md)区分实窗和离线渲染。
+
+在 Windows 上对[原生控件示例](examples/rust-counter/Tags.rv)连续修改模板和 CSS，30 次实测从保存到自动化检测到变化的**中位数为 225 毫秒，P95 为 243 毫秒**，含文件监听和轮询。[测量方法与长会话结果](docs/guide/platforms.zh-CN.md)
+
+## 生态与许可
+
+[Ruvis](https://github.com/zz-ai-creator/Ruvis) 提供渲染引擎。[Rufluent](https://github.com/zz-ai-creator/Rufluent) 是独立组件库。[贡献指南](AGENTS.md) · [历史文档](docs/archive.zh-CN.md) · [MIT 许可](LICENSE) · [分发说明](docs/licensing.zh-CN.md)。

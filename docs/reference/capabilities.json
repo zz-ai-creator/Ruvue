@@ -1,0 +1,2716 @@
+{
+  "commands": [
+    "new",
+    "context",
+    "editor",
+    "capabilities",
+    "list",
+    "inspect",
+    "themes",
+    "ir",
+    "check",
+    "emit",
+    "prepare",
+    "build",
+    "run",
+    "preview",
+    "tree",
+    "render",
+    "test"
+  ],
+  "contract": 1,
+  "cssLite": {
+    "animations": [
+      "translateX(%)",
+      "opacity"
+    ],
+    "bindings": {
+      "class": [
+        "string",
+        "object",
+        "array"
+      ],
+      "style": [
+        "literal",
+        "string",
+        "object",
+        "array",
+        "null"
+      ]
+    },
+    "media": [
+      "min-width",
+      "max-width",
+      "prefers-reduced-motion"
+    ],
+    "parser": "cssparser",
+    "pseudoClasses": [
+      "hover",
+      "active",
+      "focus",
+      "focus-visible",
+      "focus-within",
+      "disabled"
+    ],
+    "selectorLists": true,
+    "selectors": [
+      "element",
+      "class",
+      "compound",
+      "descendant",
+      ":root"
+    ],
+    "stylesheets": {
+      "blocks": [
+        "global",
+        "scoped"
+      ],
+      "exports": "package.metadata.ruvue.styles",
+      "important": true,
+      "imports": [
+        "relative",
+        "package"
+      ],
+      "layers": true,
+      "multiple": true,
+      "priority": [
+        "specificity",
+        "source-order",
+        "inline"
+      ],
+      "scopeEscapes": [
+        ":deep()",
+        ":global()"
+      ],
+      "src": true
+    },
+    "transitions": [
+      "color",
+      "background-color",
+      "opacity",
+      "transform",
+      "height",
+      "width"
+    ],
+    "units": [
+      "px",
+      "%",
+      "rem",
+      "vw",
+      "vh"
+    ]
+  },
+  "cssProbes": [
+    {
+      "codes": [],
+      "property": "display",
+      "status": "accepted",
+      "tag": "div",
+      "value": "flex"
+    },
+    {
+      "codes": [],
+      "property": "display",
+      "status": "accepted",
+      "tag": "div",
+      "value": "grid"
+    },
+    {
+      "codes": [],
+      "property": "display",
+      "status": "accepted",
+      "tag": "div",
+      "value": "block"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "display",
+      "status": "rejected",
+      "tag": "div",
+      "value": "inline-block"
+    },
+    {
+      "codes": [],
+      "property": "display",
+      "status": "accepted",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "codes": [],
+      "property": "position",
+      "status": "accepted",
+      "tag": "div",
+      "value": "relative"
+    },
+    {
+      "codes": [],
+      "property": "top",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [],
+      "property": "bottom",
+      "status": "accepted",
+      "tag": "div",
+      "value": "0"
+    },
+    {
+      "codes": [],
+      "property": "left",
+      "status": "accepted",
+      "tag": "div",
+      "value": "0"
+    },
+    {
+      "codes": [],
+      "property": "right",
+      "status": "accepted",
+      "tag": "div",
+      "value": "0"
+    },
+    {
+      "codes": [],
+      "property": "inset",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [],
+      "property": "z-index",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "codes": [],
+      "property": "box-sizing",
+      "status": "accepted",
+      "tag": "div",
+      "value": "border-box"
+    },
+    {
+      "codes": [],
+      "property": "direction",
+      "status": "accepted",
+      "tag": "div",
+      "value": "rtl"
+    },
+    {
+      "codes": [],
+      "property": "float",
+      "status": "accepted",
+      "tag": "div",
+      "value": "left"
+    },
+    {
+      "codes": [],
+      "property": "clear",
+      "status": "accepted",
+      "tag": "div",
+      "value": "both"
+    },
+    {
+      "codes": [],
+      "property": "width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "50%"
+    },
+    {
+      "codes": [],
+      "property": "height",
+      "status": "accepted",
+      "tag": "div",
+      "value": "20px"
+    },
+    {
+      "codes": [],
+      "property": "min-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2rem"
+    },
+    {
+      "codes": [],
+      "property": "min-height",
+      "status": "accepted",
+      "tag": "div",
+      "value": "10vh"
+    },
+    {
+      "codes": [],
+      "property": "max-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "90vw"
+    },
+    {
+      "codes": [],
+      "property": "max-height",
+      "status": "accepted",
+      "tag": "div",
+      "value": "100%"
+    },
+    {
+      "codes": [],
+      "property": "aspect-ratio",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2 / 1"
+    },
+    {
+      "codes": [],
+      "property": "width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "calc(100% - 4px)"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "width",
+      "status": "rejected",
+      "tag": "div",
+      "value": "2em"
+    },
+    {
+      "codes": [],
+      "property": "padding",
+      "status": "accepted",
+      "tag": "div",
+      "value": "4px 8px"
+    },
+    {
+      "codes": [],
+      "property": "margin",
+      "status": "accepted",
+      "tag": "div",
+      "value": "-2px"
+    },
+    {
+      "codes": [],
+      "property": "gap",
+      "status": "accepted",
+      "tag": "div",
+      "value": "4px"
+    },
+    {
+      "codes": [],
+      "property": "row-gap",
+      "status": "accepted",
+      "tag": "div",
+      "value": "4px"
+    },
+    {
+      "codes": [],
+      "property": "column-gap",
+      "status": "accepted",
+      "tag": "div",
+      "value": "4px"
+    },
+    {
+      "codes": [],
+      "property": "overflow",
+      "status": "accepted",
+      "tag": "div",
+      "value": "hidden"
+    },
+    {
+      "codes": [],
+      "property": "overflow-x",
+      "status": "accepted",
+      "tag": "div",
+      "value": "scroll"
+    },
+    {
+      "codes": [],
+      "property": "overflow-y",
+      "status": "accepted",
+      "tag": "div",
+      "value": "auto"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "visibility",
+      "status": "rejected",
+      "tag": "div",
+      "value": "hidden"
+    },
+    {
+      "codes": [],
+      "property": "flex",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1"
+    },
+    {
+      "codes": [
+        "RV9101"
+      ],
+      "property": "flex-direction",
+      "status": "warning",
+      "tag": "div",
+      "value": "column"
+    },
+    {
+      "codes": [
+        "RV9101"
+      ],
+      "property": "flex-wrap",
+      "status": "warning",
+      "tag": "div",
+      "value": "wrap"
+    },
+    {
+      "codes": [],
+      "property": "flex-grow",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1"
+    },
+    {
+      "codes": [],
+      "property": "flex-shrink",
+      "status": "accepted",
+      "tag": "div",
+      "value": "0"
+    },
+    {
+      "codes": [],
+      "property": "flex-basis",
+      "status": "accepted",
+      "tag": "div",
+      "value": "12px"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "order",
+      "status": "rejected",
+      "tag": "div",
+      "value": "1"
+    },
+    {
+      "codes": [],
+      "property": "align-items",
+      "status": "accepted",
+      "tag": "div",
+      "value": "center"
+    },
+    {
+      "codes": [],
+      "property": "align-self",
+      "status": "accepted",
+      "tag": "div",
+      "value": "stretch"
+    },
+    {
+      "codes": [],
+      "property": "align-content",
+      "status": "accepted",
+      "tag": "div",
+      "value": "center"
+    },
+    {
+      "codes": [],
+      "property": "justify-items",
+      "status": "accepted",
+      "tag": "div",
+      "value": "center"
+    },
+    {
+      "codes": [],
+      "property": "justify-content",
+      "status": "accepted",
+      "tag": "div",
+      "value": "space-between"
+    },
+    {
+      "codes": [],
+      "property": "justify-self",
+      "status": "accepted",
+      "tag": "div",
+      "value": "center"
+    },
+    {
+      "codes": [],
+      "property": "grid-template-columns",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1fr 1fr"
+    },
+    {
+      "codes": [],
+      "property": "grid-template-rows",
+      "status": "accepted",
+      "tag": "div",
+      "value": "20px 30px"
+    },
+    {
+      "codes": [],
+      "property": "grid-auto-flow",
+      "status": "accepted",
+      "tag": "div",
+      "value": "row"
+    },
+    {
+      "codes": [],
+      "property": "grid-column",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1 / 2"
+    },
+    {
+      "codes": [],
+      "property": "grid-row",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1"
+    },
+    {
+      "codes": [],
+      "property": "grid-area",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1 / 1 / 2 / 2"
+    },
+    {
+      "codes": [],
+      "property": "background",
+      "status": "accepted",
+      "tag": "div",
+      "value": "#123456"
+    },
+    {
+      "codes": [],
+      "property": "background-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "rgba(0,0,0,0.5)"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "background-image",
+      "status": "rejected",
+      "tag": "div",
+      "value": "linear-gradient(to right, red, transparent, blue)"
+    },
+    {
+      "codes": [],
+      "property": "border",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1px solid #000"
+    },
+    {
+      "codes": [],
+      "property": "border-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "1px"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "border-style",
+      "status": "rejected",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "#123456"
+    },
+    {
+      "codes": [],
+      "property": "border-radius",
+      "status": "accepted",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "codes": [],
+      "property": "outline",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid #000"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "outline-offset",
+      "status": "rejected",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [],
+      "property": "box-shadow",
+      "status": "accepted",
+      "tag": "div",
+      "value": "0 2px 4px #000"
+    },
+    {
+      "codes": [],
+      "property": "opacity",
+      "status": "accepted",
+      "tag": "div",
+      "value": "0.5"
+    },
+    {
+      "codes": [],
+      "property": "color",
+      "status": "accepted",
+      "tag": "text",
+      "value": "#123456"
+    },
+    {
+      "codes": [],
+      "property": "font-size",
+      "status": "accepted",
+      "tag": "text",
+      "value": "16px"
+    },
+    {
+      "codes": [],
+      "property": "font-family",
+      "status": "accepted",
+      "tag": "text",
+      "value": "Arial"
+    },
+    {
+      "codes": [],
+      "property": "font-weight",
+      "status": "accepted",
+      "tag": "text",
+      "value": "600"
+    },
+    {
+      "codes": [],
+      "property": "font-style",
+      "status": "accepted",
+      "tag": "text",
+      "value": "italic"
+    },
+    {
+      "codes": [],
+      "property": "line-height",
+      "status": "accepted",
+      "tag": "text",
+      "value": "20px"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "letter-spacing",
+      "status": "rejected",
+      "tag": "text",
+      "value": "1px"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "word-spacing",
+      "status": "rejected",
+      "tag": "text",
+      "value": "1px"
+    },
+    {
+      "codes": [],
+      "property": "text-align",
+      "status": "accepted",
+      "tag": "text",
+      "value": "center"
+    },
+    {
+      "codes": [],
+      "property": "text-decoration",
+      "status": "accepted",
+      "tag": "text",
+      "value": "underline"
+    },
+    {
+      "codes": [],
+      "property": "text-overflow",
+      "status": "accepted",
+      "tag": "text",
+      "value": "ellipsis"
+    },
+    {
+      "codes": [],
+      "property": "white-space",
+      "status": "accepted",
+      "tag": "text",
+      "value": "nowrap"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "text-shadow",
+      "status": "rejected",
+      "tag": "text",
+      "value": "0 1px 2px black"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "overflow-wrap",
+      "status": "rejected",
+      "tag": "text",
+      "value": "anywhere"
+    },
+    {
+      "codes": [],
+      "property": "transform",
+      "status": "accepted",
+      "tag": "div",
+      "value": "translateX(4px)"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "translate",
+      "status": "rejected",
+      "tag": "div",
+      "value": "0 0.5px"
+    },
+    {
+      "codes": [],
+      "property": "transition",
+      "status": "accepted",
+      "tag": "div",
+      "value": "opacity 200ms"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "transition-property",
+      "status": "rejected",
+      "tag": "div",
+      "value": "opacity"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "cursor",
+      "status": "rejected",
+      "tag": "div",
+      "value": "pointer"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "pointer-events",
+      "status": "rejected",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "filter",
+      "status": "rejected",
+      "tag": "div",
+      "value": "blur(1px)"
+    },
+    {
+      "codes": [],
+      "property": "mask-image",
+      "status": "accepted",
+      "tag": "div",
+      "value": "radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "appearance",
+      "status": "rejected",
+      "tag": "button",
+      "value": "none"
+    },
+    {
+      "codes": [],
+      "property": "outline-offset",
+      "status": "accepted",
+      "tag": "button",
+      "value": "0px"
+    },
+    {
+      "codes": [],
+      "property": "resize",
+      "status": "accepted",
+      "tag": "textarea",
+      "value": "none"
+    },
+    {
+      "codes": [],
+      "property": "padding-top",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [],
+      "property": "margin-top",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "border-top",
+      "status": "rejected",
+      "tag": "div",
+      "value": "1px solid #000"
+    },
+    {
+      "codes": [],
+      "property": "padding-left",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [],
+      "property": "margin-left",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "border-left",
+      "status": "rejected",
+      "tag": "div",
+      "value": "1px solid #000"
+    },
+    {
+      "codes": [],
+      "property": "padding-right",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [],
+      "property": "margin-right",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "border-right",
+      "status": "rejected",
+      "tag": "div",
+      "value": "1px solid #000"
+    },
+    {
+      "codes": [],
+      "property": "padding-bottom",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [],
+      "property": "margin-bottom",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "codes": [
+        "RV9001"
+      ],
+      "property": "border-bottom",
+      "status": "rejected",
+      "tag": "div",
+      "value": "1px solid #000"
+    }
+  ],
+  "directives": [
+    "v-bind",
+    "v-on",
+    "v-model",
+    "v-if",
+    "v-for",
+    "v-show"
+  ],
+  "dynamicStyles": {
+    "arrays": true,
+    "keys": [
+      "camelCase",
+      "kebab-case"
+    ],
+    "lengthUnits": [
+      "px",
+      "%"
+    ],
+    "numericLength": "logical-px",
+    "paint": [
+      "color",
+      "background",
+      "background-color"
+    ]
+  },
+  "elementContracts": {
+    "a": {
+      "activation": [
+        "click",
+        "Enter"
+      ],
+      "attributes": [
+        "href",
+        "@click",
+        "aria-label",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "role": "link"
+      },
+      "example": "<a href=\"help\" @click=\"openHelp\">Help</a>",
+      "limitations": [
+        "Standalone anchor with literal href. Handle navigation explicitly in the application."
+      ],
+      "name": "a",
+      "requiredAttributes": [
+        "href"
+      ],
+      "semantics": "html-subset"
+    },
+    "article": {
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role."
+      ],
+      "name": "article",
+      "semantics": "html-subset"
+    },
+    "aside": {
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role."
+      ],
+      "name": "aside",
+      "semantics": "html-subset"
+    },
+    "b": {
+      "attributes": [
+        "class"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "fontWeight": 700
+      },
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "b",
+      "semantics": "html-subset"
+    },
+    "br": {
+      "attributes": [],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {},
+      "limitations": [
+        "Empty line break within text."
+      ],
+      "name": "br",
+      "semantics": "html-subset"
+    },
+    "button": {
+      "activation": [
+        "click",
+        "Enter",
+        "Space"
+      ],
+      "attributes": [
+        "type",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "alignItems": "center",
+        "disabled": false,
+        "display": "flex",
+        "flexDirection": "row",
+        "justifyContent": "center",
+        "role": "button",
+        "type": "submit"
+      },
+      "example": "<button @click=\"save\">Save</button>",
+      "limitations": [
+        "Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.",
+        "Do not nest interactive controls. Use aria-label or aria-labelledby without a single text label.",
+        "Separate text from child elements using <text>."
+      ],
+      "name": "button",
+      "semantics": "html-subset"
+    },
+    "canvas": {
+      "attributes": [
+        ":source",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {},
+      "events": [],
+      "limitations": [
+        "Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported."
+      ],
+      "name": "canvas",
+      "requiredAttributes": [
+        ":source"
+      ],
+      "semantics": "native",
+      "sourceType": "CanvasSource"
+    },
+    "dialog": {
+      "attributes": [
+        "v-model",
+        "width",
+        "height",
+        "popover",
+        "gap",
+        "autofocus",
+        "placement",
+        "@close",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {},
+      "limitations": [
+        "Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width."
+      ],
+      "name": "dialog",
+      "requiredAttributes": [
+        "v-model",
+        "width",
+        "height"
+      ],
+      "semantics": "html-subset"
+    },
+    "div": {
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "limitations": [
+        "Use display: flex for flex layout. Inline content supports text, span and br.",
+        "Use separate text nodes when combining text with child elements."
+      ],
+      "name": "div",
+      "semantics": "html-subset"
+    },
+    "drawing": {
+      "attributes": [
+        ":source",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {},
+      "events": [
+        "dblclick"
+      ],
+      "limitations": [
+        "Bind a Rust graphics field and size the viewport with CSS. Shape child elements are unsupported."
+      ],
+      "name": "drawing",
+      "requiredAttributes": [
+        ":source"
+      ],
+      "semantics": "native",
+      "sourceType": "DrawingSource"
+    },
+    "footer": {
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role."
+      ],
+      "name": "footer",
+      "semantics": "html-subset"
+    },
+    "form": {
+      "attributes": [
+        "aria-label",
+        "aria-labelledby",
+        "@submit",
+        "@submit.prevent",
+        "@reset",
+        "@reset.prevent",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "display": "block",
+        "role": "form"
+      },
+      "example": "<form aria-label=\"Search\" @submit.prevent=\"search\"><button>Search</button></form>",
+      "limitations": [
+        "Local actions only. Use a named submit handler. Nested forms and network submission are unavailable."
+      ],
+      "name": "form",
+      "semantics": "html-subset"
+    },
+    "h1": {
+      "attributes": [
+        "aria-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "level": 1,
+        "role": "heading"
+      },
+      "limitations": [
+        "Use text, static span classes and br for inline content."
+      ],
+      "name": "h1",
+      "semantics": "html-subset"
+    },
+    "h2": {
+      "attributes": [
+        "aria-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "level": 2,
+        "role": "heading"
+      },
+      "limitations": [
+        "Use text, static span classes and br for inline content."
+      ],
+      "name": "h2",
+      "semantics": "html-subset"
+    },
+    "h3": {
+      "attributes": [
+        "aria-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "level": 3,
+        "role": "heading"
+      },
+      "limitations": [
+        "Use text, static span classes and br for inline content."
+      ],
+      "name": "h3",
+      "semantics": "html-subset"
+    },
+    "h4": {
+      "attributes": [
+        "aria-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "level": 4,
+        "role": "heading"
+      },
+      "limitations": [
+        "Use text, static span classes and br for inline content."
+      ],
+      "name": "h4",
+      "semantics": "html-subset"
+    },
+    "h5": {
+      "attributes": [
+        "aria-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "level": 5,
+        "role": "heading"
+      },
+      "limitations": [
+        "Use text, static span classes and br for inline content."
+      ],
+      "name": "h5",
+      "semantics": "html-subset"
+    },
+    "h6": {
+      "attributes": [
+        "aria-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "level": 6,
+        "role": "heading"
+      },
+      "limitations": [
+        "Use text, static span classes and br for inline content."
+      ],
+      "name": "h6",
+      "semantics": "html-subset"
+    },
+    "header": {
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role."
+      ],
+      "name": "header",
+      "semantics": "html-subset"
+    },
+    "hr": {
+      "attributes": [
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "display": "block",
+        "role": "separator"
+      },
+      "limitations": [
+        "Empty separator."
+      ],
+      "name": "hr",
+      "semantics": "html-subset"
+    },
+    "img": {
+      "attributes": [
+        "src",
+        ":src",
+        "alt",
+        ":alt",
+        "width",
+        "height",
+        "@load",
+        "@error",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "objectFit": "fill",
+        "objectPosition": "50% 50%"
+      },
+      "limitations": [
+        "The default loader resolves local assets. Enable network-images for HTTP/HTTPS or register an ImageLoader. Custom loaders have priority."
+      ],
+      "name": "img",
+      "requiredAttributes": [
+        "src"
+      ],
+      "semantics": "html-subset"
+    },
+    "input": {
+      "attributes": [
+        "name",
+        "v-model",
+        "aria-label",
+        "accessible-label",
+        "required",
+        "readonly",
+        "disabled",
+        ":disabled",
+        "placeholder",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "@keydown",
+        "@keyup",
+        "type",
+        "checked",
+        "value",
+        "@change",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "disabled": false,
+        "multiline": false,
+        "readonly": false,
+        "required": false,
+        "type": "text"
+      },
+      "example": "<input type=\"text\" v-model=\"query\" aria-label=\"Search\" />",
+      "limitations": [
+        "Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.",
+        "Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Use textarea for multiple lines."
+      ],
+      "models": {
+        "checkbox": "boolean",
+        "password": "string",
+        "radio": "string",
+        "text": "string"
+      },
+      "name": "input",
+      "requiredAttributes": [],
+      "semantics": "html-subset",
+      "types": [
+        "text",
+        "password",
+        "checkbox",
+        "radio"
+      ]
+    },
+    "label": {
+      "attributes": [
+        "for",
+        "aria-label",
+        "accessible-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {},
+      "example": "<label for=\"query\">Search</label>",
+      "limitations": [
+        "Use for with a target id. Activation is delegated to that control.",
+        "Use separate text nodes when combining text with child elements."
+      ],
+      "name": "label",
+      "requiredAttributes": [
+        "for"
+      ],
+      "semantics": "html-subset"
+    },
+    "main": {
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role."
+      ],
+      "name": "main",
+      "semantics": "html-subset"
+    },
+    "nav": {
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static",
+        "role": "navigation"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "limitations": [
+        "Use display: flex for flex layout. Inline content supports text, span and br.",
+        "Use separate text nodes when combining text with child elements."
+      ],
+      "name": "nav",
+      "semantics": "html-subset"
+    },
+    "option": {
+      "attributes": [
+        "value",
+        "selected",
+        "disabled",
+        "class",
+        "id"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": true
+      },
+      "defaults": {
+        "disabled": false,
+        "role": "option"
+      },
+      "limitations": [
+        "Only static text inside select. Set selected only for uncontrolled selection."
+      ],
+      "name": "option",
+      "semantics": "html-subset"
+    },
+    "p": {
+      "attributes": [
+        "aria-label",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block"
+      },
+      "limitations": [
+        "Use text, static span classes and br for inline content."
+      ],
+      "name": "p",
+      "semantics": "html-subset"
+    },
+    "progress": {
+      "attributes": [
+        "value",
+        ":value",
+        "max",
+        ":max",
+        "aria-label",
+        "aria-labelledby",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "max": 1,
+        "role": "progressbar"
+      },
+      "example": "<progress aria-label=\"Download\" value=\"3\" max=\"10\"/>",
+      "limitations": [
+        "Omit value for indeterminate progress. Supply an accessible name."
+      ],
+      "name": "progress",
+      "semantics": "html-subset"
+    },
+    "section": {
+      "attributes": [
+        "@layout",
+        "@click",
+        "@keydown",
+        "@keyup",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "accessible-label",
+        "role",
+        "aria-modal",
+        "dismiss-focus",
+        "aria-pressed",
+        "aria-expanded",
+        "aria-selected",
+        "aria-controls",
+        "aria-haspopup",
+        "aria-disabled",
+        "aria-checked",
+        "aria-orientation",
+        "aria-valuemin",
+        "aria-valuemax",
+        "aria-valuenow",
+        "aria-valuetext",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "block",
+        "position": "static"
+      },
+      "example": "<div><div>First</div><div>Second</div></div>",
+      "limitations": [
+        "Block layout and type selector only. No implicit landmark role."
+      ],
+      "name": "section",
+      "semantics": "html-subset"
+    },
+    "select": {
+      "attributes": [
+        "name",
+        "v-model",
+        "required",
+        "disabled",
+        ":disabled",
+        "aria-label",
+        "aria-labelledby",
+        "@change",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "multiple": false,
+        "role": "combobox"
+      },
+      "example": "<select v-model=\"kind\" aria-label=\"Format\"><option value=\"txt\">Plain</option></select>",
+      "limitations": [
+        "Rust requires a writable string v-model and supports @change with the committed value. Provide static option children and a single string selection. Use a label or accessible name."
+      ],
+      "name": "select",
+      "semantics": "html-subset"
+    },
+    "span": {
+      "attributes": [
+        "class"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline"
+      },
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "span",
+      "semantics": "html-subset"
+    },
+    "strong": {
+      "attributes": [
+        "class"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "inlineTags": [
+          "span",
+          "strong",
+          "b",
+          "br"
+        ],
+        "mixed": true,
+        "text": true
+      },
+      "defaults": {
+        "display": "inline",
+        "fontWeight": 700
+      },
+      "limitations": [
+        "Text run in a paragraph. Style with a static class. No independent layout box."
+      ],
+      "name": "strong",
+      "semantics": "html-subset"
+    },
+    "surface": {
+      "attributes": [
+        ":source",
+        "width",
+        "height",
+        ":width",
+        ":height",
+        "@layout",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "objectFit": "fill",
+        "objectPosition": "50% 50%"
+      },
+      "limitations": [
+        "Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. D3D11 texture import requires a compatible Windows ANGLE host with --renderer gles --texture-d3d11. Offline texture trees report geometry only. No Canvas JS context."
+      ],
+      "name": "surface",
+      "requiredAttributes": [
+        ":source"
+      ],
+      "semantics": "native"
+    },
+    "svg": {
+      "attributes": [
+        "viewBox",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {},
+      "limitations": [
+        "Provide exactly one static path with d and fill=currentColor."
+      ],
+      "name": "svg",
+      "requiredAttributes": [
+        "viewBox"
+      ],
+      "semantics": "svg-subset"
+    },
+    "switch": {
+      "attributes": [
+        "v-model",
+        "aria-label",
+        "accessible-label",
+        "disabled",
+        ":disabled",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "role": "switch"
+      },
+      "limitations": [
+        "Use a writable boolean model. The switch owns activation."
+      ],
+      "name": "switch",
+      "requiredAttributes": [
+        "v-model"
+      ],
+      "semantics": "native"
+    },
+    "text": {
+      "attributes": [
+        "text",
+        ":text",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": true
+      },
+      "defaults": {},
+      "limitations": [
+        "Provide one text value through content or the text attribute."
+      ],
+      "name": "text",
+      "semantics": "native"
+    },
+    "textarea": {
+      "attributes": [
+        "name",
+        "v-model",
+        "aria-label",
+        "accessible-label",
+        "required",
+        "readonly",
+        "disabled",
+        ":disabled",
+        "placeholder",
+        "aria-invalid",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-required",
+        "tabindex",
+        "@keydown",
+        "@keyup",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": false,
+        "mixed": false,
+        "text": true
+      },
+      "defaults": {
+        "disabled": false,
+        "multiline": true,
+        "readonly": false,
+        "required": false,
+        "resize": "both"
+      },
+      "example": "<textarea v-model=\"notes\" aria-label=\"Notes\" />",
+      "limitations": [
+        "Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.",
+        "CSS resize accepts both, none, horizontal and vertical.",
+        "Omit type. Use plain initial text or a string v-model."
+      ],
+      "name": "textarea",
+      "semantics": "html-subset"
+    },
+    "window": {
+      "attributes": [
+        "title",
+        "width",
+        "height",
+        "id",
+        "class",
+        "style",
+        ":class",
+        ":style",
+        "lang",
+        "dir",
+        "v-show"
+      ],
+      "backend": "ruvis",
+      "content": {
+        "elements": true,
+        "mixed": false,
+        "text": false
+      },
+      "defaults": {
+        "display": "flex",
+        "flexDirection": "column"
+      },
+      "limitations": [
+        "Use one application root. Set window dimensions in integer pixels."
+      ],
+      "name": "window",
+      "semantics": "native"
+    }
+  },
+  "elements": [
+    "window",
+    "switch",
+    "div",
+    "button",
+    "text",
+    "input",
+    "textarea",
+    "label",
+    "dialog",
+    "svg",
+    "surface",
+    "img",
+    "span",
+    "p",
+    "br",
+    "hr",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "a",
+    "form",
+    "select",
+    "option",
+    "progress",
+    "canvas",
+    "drawing",
+    "nav",
+    "strong",
+    "b",
+    "section",
+    "article",
+    "main",
+    "aside",
+    "header",
+    "footer"
+  ],
+  "rustView": {
+    "bindingShorthand": true,
+    "buttonDrag": {
+      "events": [
+        "drag",
+        "dragend",
+        "dragcancel"
+      ],
+      "offsets": "logical-pixels-from-press"
+    },
+    "classBindings": {
+      "forms": [
+        "string",
+        "object",
+        "array",
+        "conditional"
+      ],
+      "localConditionLimit": 8,
+      "scopedStringTokens": true
+    },
+    "componentContracts": {
+      "finiteFloats": true,
+      "names": "lowerCamelCase",
+      "optionalInputs": "Option<T>",
+      "templateAliases": [
+        "kebab-case",
+        "lowerCamelCase"
+      ],
+      "version": 1
+    },
+    "componentRoot": {
+      "attributes": [
+        "id",
+        "lang",
+        "dir",
+        "role",
+        "tabindex",
+        "for",
+        "accessible-label",
+        "aria-*",
+        "disabled",
+        "readonly",
+        "required",
+        "placeholder"
+      ],
+      "class": true,
+      "declaredPropsAndEventsFirst": true,
+      "duplicateRootListeners": false,
+      "listeners": [
+        "click",
+        "focus",
+        "blur",
+        "pointerenter",
+        "pointerleave",
+        "keydown.*",
+        "keyup.*"
+      ],
+      "style": true,
+      "vShow": true
+    },
+    "components": [
+      "Props",
+      "Models",
+      "Emit",
+      "slot"
+    ],
+    "controlledModels": {
+      "actions": [
+        "Emit",
+        "Vec<Emit>"
+      ],
+      "bindings": [
+        "v-model",
+        "v-model:name",
+        ":model-value + @update:modelValue",
+        ":name + @update:name"
+      ],
+      "directBindingObserver": "afterWrite",
+      "editorHistory": "reconcile",
+      "seedOnly": true,
+      "values": [
+        "String",
+        "bool",
+        "i32",
+        "f32",
+        "f64"
+      ]
+    },
+    "directives": [
+      "v-if",
+      "v-else-if",
+      "v-else",
+      "v-show",
+      "v-text",
+      "v-bind",
+      "v-on",
+      "v-model",
+      "v-for",
+      "v-slot"
+    ],
+    "eventArguments": true,
+    "fragments": [
+      "v-if",
+      "v-else-if",
+      "v-else",
+      "v-for"
+    ],
+    "graphics": {
+      "canvas": "CanvasSource",
+      "canvas2d": 2,
+      "drawing": "DrawingSource",
+      "drawingApi": 2,
+      "drawingHit": "dblclick",
+      "pathSubmission": 1
+    },
+    "lang": "rust",
+    "lifecycle": {
+      "commitLimit": 64,
+      "hooks": [
+        "mounted",
+        "props_changed",
+        "unmounted"
+      ],
+      "mountOrder": "childrenFirst"
+    },
+    "limits": {
+      "automaticUpdateEvents": true,
+      "componentRefs": true,
+      "crossPackageRust": true,
+      "dynamicSlotNames": false,
+      "mixedScripts": true,
+      "modelModifiers": false,
+      "slotProps": false
+    },
+    "listSources": [
+      "Vec<scalar>",
+      "Vec<record>",
+      "row.vector",
+      "i32 range"
+    ],
+    "loop": true,
+    "loopSeparators": [
+      "in",
+      "of"
+    ],
+    "mixedWatch": {
+      "changedScriptState": "remount",
+      "engines": [
+        "quickjs",
+        "v8"
+      ],
+      "languages": [
+        "ts",
+        "js"
+      ],
+      "preserveRustState": true,
+      "requiresStableNativeHost": true
+    },
+    "model": true,
+    "nestedLoops": true,
+    "radio": {
+      "binding": [
+        "String",
+        "i32"
+      ],
+      "groupBy": "model owner",
+      "literal": "String"
+    },
+    "rangeRowLimit": 65536,
+    "scalars": [
+      "i32",
+      "bool",
+      "String",
+      "f32",
+      "f64"
+    ],
+    "scriptAdapter": {
+      "componentRefs": "scalarSnapshots",
+      "directions": [
+        "rustToScript",
+        "scriptToRust"
+      ],
+      "engines": [
+        "quickjs",
+        "v8"
+      ],
+      "languages": [
+        "ts",
+        "js"
+      ],
+      "mixedPrepare": true,
+      "nativeExports": true,
+      "pureRustRequiresVm": false,
+      "scriptRefCollections": false,
+      "synchronousActions": [
+        "directEmit",
+        "declaredAlias",
+        "modelWrite",
+        "localHelper"
+      ]
+    },
+    "scriptWatch": {
+      "engines": [
+        "quickjs",
+        "v8"
+      ],
+      "entry": [
+        "ts",
+        "js"
+      ],
+      "optIn": "--watch",
+      "scriptState": "remount"
+    },
+    "slotPresence": true,
+    "stableKeysRequired": true,
+    "state": [
+      "alias",
+      "struct",
+      "enum"
+    ],
+    "staticObjectBindings": [
+      "v-bind",
+      "v-on"
+    ],
+    "tasks": {
+      "checkpoint": "awaitTasks",
+      "methods": [
+        "after",
+        "every",
+        "ordered",
+        "latest",
+        "cancel"
+      ],
+      "parameter": "&mut Tasks<State>"
+    },
+    "templateLiterals": true,
+    "viewDocument": true,
+    "viewEdits": {
+      "linking": false,
+      "requiresRegisteredBehavior": true,
+      "requiresSameBuildConfiguration": true,
+      "rustCompilation": false
+    },
+    "watch": true
+  },
+  "schemaVersion": 1
+}

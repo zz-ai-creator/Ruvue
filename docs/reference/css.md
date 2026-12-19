@@ -1,0 +1,130 @@
+# CSS reference
+
+[简体中文](css.zh-CN.md) · [Docs](../README.md) · [JSON](capabilities.json)
+
+Each row is one isolated Rust component checked with `ruvue context`. Accepted means no diagnostic for this combination. A warning needs inspection. Rejection applies to this sample. No row certifies painting or browser parity.
+
+For example, flex-direction alone warns on a block. Set display:flex on the container.
+
+[Values and limits](../css-scope.md) · [Library comparisons](../compatibility/libraries.md)
+
+## CLI declarations
+
+- animations · `translateX(%)` `opacity`
+- bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
+- media · `min-width` `max-width` `prefers-reduced-motion`
+- parser · `cssparser`
+- pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
+- selectorLists · `true`
+- selectors · `element` `class` `compound` `descendant` `:root`
+- stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
+- transitions · `color` `background-color` `opacity` `transform` `height` `width`
+- units · `px` `%` `rem` `vw` `vh`
+- dynamicStyles · `{"arrays": true, "keys": ["camelCase", "kebab-case"], "lengthUnits": ["px", "%"], "numericLength": "logical-px", "paint": ["color", "background", "background-color"]}`
+
+## Declaration probes
+
+| Element | Property | Value | Result |
+|---|---|---|---|
+| div | `align-content` | `center` | accepted  |
+| div | `align-items` | `center` | accepted  |
+| div | `align-self` | `stretch` | accepted  |
+| button | `appearance` | `none` | rejected RV9001 |
+| div | `aspect-ratio` | `2 / 1` | accepted  |
+| div | `background` | `#123456` | accepted  |
+| div | `background-color` | `rgba(0,0,0,0.5)` | accepted  |
+| div | `background-image` | `linear-gradient(to right, red, transparent, blue)` | rejected RV9001 |
+| div | `border` | `1px solid #000` | accepted  |
+| div | `border-bottom` | `1px solid #000` | rejected RV9001 |
+| div | `border-color` | `#123456` | accepted  |
+| div | `border-left` | `1px solid #000` | rejected RV9001 |
+| div | `border-radius` | `6px` | accepted  |
+| div | `border-right` | `1px solid #000` | rejected RV9001 |
+| div | `border-style` | `solid` | rejected RV9001 |
+| div | `border-top` | `1px solid #000` | rejected RV9001 |
+| div | `border-width` | `1px` | accepted  |
+| div | `bottom` | `0` | accepted  |
+| div | `box-shadow` | `0 2px 4px #000` | accepted  |
+| div | `box-sizing` | `border-box` | accepted  |
+| div | `clear` | `both` | accepted  |
+| text | `color` | `#123456` | accepted  |
+| div | `column-gap` | `4px` | accepted  |
+| div | `cursor` | `pointer` | rejected RV9001 |
+| div | `direction` | `rtl` | accepted  |
+| div | `display` | `flex` | accepted  |
+| div | `display` | `grid` | accepted  |
+| div | `display` | `block` | accepted  |
+| div | `display` | `inline-block` | rejected RV9001 |
+| div | `display` | `none` | accepted  |
+| div | `filter` | `blur(1px)` | rejected RV9001 |
+| div | `flex` | `1` | accepted  |
+| div | `flex-basis` | `12px` | accepted  |
+| div | `flex-direction` | `column` | warning RV9101 |
+| div | `flex-grow` | `1` | accepted  |
+| div | `flex-shrink` | `0` | accepted  |
+| div | `flex-wrap` | `wrap` | warning RV9101 |
+| div | `float` | `left` | accepted  |
+| text | `font-family` | `Arial` | accepted  |
+| text | `font-size` | `16px` | accepted  |
+| text | `font-style` | `italic` | accepted  |
+| text | `font-weight` | `600` | accepted  |
+| div | `gap` | `4px` | accepted  |
+| div | `grid-area` | `1 / 1 / 2 / 2` | accepted  |
+| div | `grid-auto-flow` | `row` | accepted  |
+| div | `grid-column` | `1 / 2` | accepted  |
+| div | `grid-row` | `1` | accepted  |
+| div | `grid-template-columns` | `1fr 1fr` | accepted  |
+| div | `grid-template-rows` | `20px 30px` | accepted  |
+| div | `height` | `20px` | accepted  |
+| div | `inset` | `2px` | accepted  |
+| div | `justify-content` | `space-between` | accepted  |
+| div | `justify-items` | `center` | accepted  |
+| div | `justify-self` | `center` | accepted  |
+| div | `left` | `0` | accepted  |
+| text | `letter-spacing` | `1px` | rejected RV9001 |
+| text | `line-height` | `20px` | accepted  |
+| div | `margin` | `-2px` | accepted  |
+| div | `margin-bottom` | `2px` | accepted  |
+| div | `margin-left` | `2px` | accepted  |
+| div | `margin-right` | `2px` | accepted  |
+| div | `margin-top` | `2px` | accepted  |
+| div | `mask-image` | `radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)` | accepted  |
+| div | `max-height` | `100%` | accepted  |
+| div | `max-width` | `90vw` | accepted  |
+| div | `min-height` | `10vh` | accepted  |
+| div | `min-width` | `2rem` | accepted  |
+| div | `opacity` | `0.5` | accepted  |
+| div | `order` | `1` | rejected RV9001 |
+| div | `outline` | `2px solid #000` | accepted  |
+| div | `outline-offset` | `2px` | rejected RV9001 |
+| button | `outline-offset` | `0px` | accepted  |
+| div | `overflow` | `hidden` | accepted  |
+| text | `overflow-wrap` | `anywhere` | rejected RV9001 |
+| div | `overflow-x` | `scroll` | accepted  |
+| div | `overflow-y` | `auto` | accepted  |
+| div | `padding` | `4px 8px` | accepted  |
+| div | `padding-bottom` | `2px` | accepted  |
+| div | `padding-left` | `2px` | accepted  |
+| div | `padding-right` | `2px` | accepted  |
+| div | `padding-top` | `2px` | accepted  |
+| div | `pointer-events` | `none` | rejected RV9001 |
+| div | `position` | `relative` | accepted  |
+| textarea | `resize` | `none` | accepted  |
+| div | `right` | `0` | accepted  |
+| div | `row-gap` | `4px` | accepted  |
+| text | `text-align` | `center` | accepted  |
+| text | `text-decoration` | `underline` | accepted  |
+| text | `text-overflow` | `ellipsis` | accepted  |
+| text | `text-shadow` | `0 1px 2px black` | rejected RV9001 |
+| div | `top` | `2px` | accepted  |
+| div | `transform` | `translateX(4px)` | accepted  |
+| div | `transition` | `opacity 200ms` | accepted  |
+| div | `transition-property` | `opacity` | rejected RV9001 |
+| div | `translate` | `0 0.5px` | rejected RV9001 |
+| div | `visibility` | `hidden` | rejected RV9001 |
+| text | `white-space` | `nowrap` | accepted  |
+| div | `width` | `50%` | accepted  |
+| div | `width` | `calc(100% - 4px)` | accepted  |
+| div | `width` | `2em` | rejected RV9001 |
+| text | `word-spacing` | `1px` | rejected RV9001 |
+| div | `z-index` | `2` | accepted  |

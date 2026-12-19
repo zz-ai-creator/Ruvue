@@ -1,0 +1,36 @@
+<script lang="rust">
+struct State {
+    title: String,
+    copies: i32,
+}
+
+fn init() -> State {
+    State { title: "Ruvue".into(), copies: 2 }
+}
+
+enum Emit {
+    Confirmed(String),
+    Submitted(String, i32),
+}
+
+impl State {
+    fn confirm(&mut self) -> Emit { Emit::Confirmed(self.title.clone()) }
+    fn submit(&mut self) -> Emit { Emit::Submitted(self.title.clone(), self.copies) }
+    fn add(&mut self) { self.copies += 1; }
+}
+</script>
+<template>
+  <div class="draft">
+    <input class="field" v-model="title" aria-label="Name" @keydown.enter="confirm"/>
+    <div class="buttons">
+      <div class="button" aria-label="Add copy" @click="add"><text>Add copy</text></div>
+      <div class="button" aria-label="Submit" @click="submit"><text>Submit</text></div>
+    </div>
+  </div>
+</template>
+<style scoped>
+.draft { display: flex; flex-direction: column; gap: 10px; }
+.buttons { display: flex; gap: 10px; }
+.field { height: 40px; background: #edf1f8; }
+.button { display: flex; background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+</style>

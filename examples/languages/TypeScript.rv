@@ -1,0 +1,11 @@
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script setup lang="ts">
+const count = ref(0)
+function add(): void {
+    count.value++
+}
+</script>

@@ -1,0 +1,56 @@
+# Choosing Rust, TS or JS
+
+[简体中文](scripts.zh-CN.md) · [Docs](../README.md)
+
+`ruvue new Desk` starts in Rust. A [scalar State](../../examples/rust-counter/Counter.rv) needs only an alias and functions. A [struct](../../examples/rust-counter/Struct.rv) exposes fields and methods. Read through `&self` and update through `&mut self`. Supported scalar projections include i32, bool, String, f32 and f64. Cargo checks the Rust implementation.
+
+These complete components share a template and [one scenario](../../examples/languages/test.json). Click the button and press Space to go from 0 to 2.
+
+## Rust
+
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    count: i32,
+}
+
+impl State {
+    fn add(&mut self) {
+        self.count += 1;
+    }
+}
+</script>
+```
+
+## TypeScript
+
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script setup lang="ts">
+const count = ref(0)
+function add(): void {
+    count.value++
+}
+</script>
+```
+
+## Run both
+
+Sources for [Rust](../../examples/languages/Rust.rv) and [TypeScript](../../examples/languages/TypeScript.rv). Rust is the default. Use `ruvue new DeskTS --lang ts` to create a script project. For JS choose `--lang js`, change the TS language attribute to `js` and omit `: void`.
+
+```sh
+ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json
+ruvue test examples/languages/TypeScript.rv --scenario examples/languages/test.json --engine quickjs
+```
+
+QuickJS and V8 run script behavior on a worker. Pure Rust creates neither VM. In mixed projects use typed component boundaries and check `rustView.scriptAdapter` for supported operations. Keep platform work in Rust. [Native bridge](../m18.md) · [Reload boundaries](reload.md)

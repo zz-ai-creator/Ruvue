@@ -6,6 +6,50 @@ English · [简体中文](language.zh-CN.md) · [Element semantics](m15.md)
 
 [M20 Behavior API](m20.md) · [M21 Rust scripts and Vue templates](m21.md) · [Architecture review](m21-review.md)
 
+## Component syntax
+
+Start with the same counter in both languages. Both files use [the same scenario](../examples/languages/test.json). See [paired Rust and TS syntax](reference/syntax.md) for models, props and events.
+
+### Rust
+
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    count: i32,
+}
+
+impl State {
+    fn add(&mut self) {
+        self.count += 1;
+    }
+}
+</script>
+```
+
+### TypeScript
+
+```vue
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script setup lang="ts">
+const count = ref(0)
+function add(): void {
+    count.value++
+}
+</script>
+```
+
+## TypeScript component interface in detail
+
 Import .rv or .vue components using the [shared resolver for libraries, components, scripts and styles](m16.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs TS/JS scripts. This example defines an editor for a parent to import.
 
 ```vue

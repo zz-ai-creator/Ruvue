@@ -1,0 +1,34 @@
+<script lang="rust">
+use crate::views::Panel;
+
+struct State {
+    name: String,
+    save: bool,
+}
+
+fn init() -> State {
+    State { name: "Hello Ruvue".into(), save: false }
+}
+</script>
+<template>
+  <window title="Component imports" width="520px" height="350px" class="app">
+    <div class="page">
+      <text class="title">Component imports</text>
+      <Panel>
+        <text>Project name</text>
+        <input class="field" v-model="name" aria-label="Project name"/>
+        <switch v-model="save" aria-label="Autosave" class="action" :class="{ on: save }"><text>Autosave</text></switch>
+      </Panel>
+    </div>
+  </window>
+</template>
+<style scoped>
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { gap: 12px; align-items: center; }
+.action { background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
+</style>

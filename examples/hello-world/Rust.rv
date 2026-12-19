@@ -1,0 +1,38 @@
+<script lang="rust">
+struct State { name: String }
+
+fn init() -> State {
+    State { name: "Ruvue".into() }
+}
+
+impl State {
+    fn greeting(&self) -> String {
+        format!("Hello, {}!", self.name)
+    }
+
+    fn reset(&mut self) {
+        self.name = "Ruvue".into();
+    }
+}
+</script>
+<template>
+  <window title="Hello, Ruvue!" width="520px" height="350px" class="app">
+    <div class="page">
+      <text class="title">Hello, Ruvue!</text>
+      <text>Project name</text>
+      <input class="field" aria-label="Project name" v-model="name"/>
+      <text>{{ greeting }}</text>
+      <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { gap: 12px; align-items: center; }
+.action { display: flex; background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
+</style>

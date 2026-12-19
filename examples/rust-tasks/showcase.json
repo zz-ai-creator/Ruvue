@@ -1,0 +1,6 @@
+[
+  {"key":"Tab"}, {"type":"Build"}, {"click":"Add"},
+  {"click":"Tasks"}, {"type":"Test"}, {"click":"Add"},
+  {"click":"Finish Build"}, {"assertVisible":"Undo Build"},
+  {"screenshot":"tasks.png"}
+]

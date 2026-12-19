@@ -1,0 +1,17 @@
+<template>
+  <window title="Counter" width="320px" height="180px">
+    <button @click="add">Count {{ count }}</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    count: i32,
+}
+
+impl State {
+    fn add(&mut self) {
+        self.count += 1;
+    }
+}
+</script>

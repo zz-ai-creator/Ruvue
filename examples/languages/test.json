@@ -1,0 +1,4 @@
+[
+  {"click":"Count 0"}, {"assertVisible":"Count 1"},
+  {"key":"Space"}, {"assertVisible":"Count 2"}
+]

@@ -1,0 +1,52 @@
+<script lang="rust">
+use crate::views::DraftRust;
+
+struct State {
+    name: String,
+    amount: i32,
+    total: i32,
+    preview: String,
+}
+
+fn init() -> State {
+    State {
+        name: "No submission yet".into(),
+        amount: 0,
+        total: 0,
+        preview: "Press Enter in the name field or click Submit".into(),
+    }
+}
+
+impl State {
+    fn show(&mut self, text: String) {
+        self.preview = format!("Confirmed · {text}");
+    }
+
+    fn save(&mut self, label: String, quantity: i32) {
+        self.name = label;
+        self.amount = quantity;
+        self.total += 1;
+    }
+}
+</script>
+<template>
+  <window title="Print preset" width="520px" height="410px" class="app">
+    <div class="page">
+      <text class="title">Print preset</text>
+      <DraftRust @confirmed="show" @submitted="save"/>
+      <text>{{ preview }}</text>
+      <text>{{ name }}</text>
+      <div class="row"><text>Copies</text><text>{{ amount }}</text><text>Submissions</text><text>{{ total }}</text></div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
+.page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }
+.title { font-size: 24px; font-weight: 700; color: #343887; }
+.row { display: flex; gap: 12px; align-items: center; }
+.action { background: #4741a2; color: #fff; padding: 9px 14px; border-radius: 8px; }
+.action:hover { background: #373387; }
+.field { height: 38px; background: #edf1f8; padding: 6px; border-radius: 6px; }
+.on { background: #087862; }
+</style>
