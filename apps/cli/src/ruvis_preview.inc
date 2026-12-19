@@ -56,6 +56,15 @@ struct Preview {
     due: BTreeMap<usize, u64>,
 }
 
+#[cfg(feature = "script")]
+impl Drop for Preview {
+    fn drop(&mut self) {
+        if let Err(error) = self.bridge.session.worker.shutdown(std::time::Duration::from_secs(2)) {
+            eprintln!("Preview shutdown: {error:?}");
+        }
+    }
+}
+
 impl Preview {
     fn new(opts: &Json) -> Check<Self> {
         let scale = opts["scale"].as_f64().unwrap_or(1.) as f32;

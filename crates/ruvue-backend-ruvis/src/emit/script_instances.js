@@ -75,6 +75,7 @@
     globalThis.__rvBridgeDirty = () => JSON.stringify(__rvchanged(-1));
     const create = [/* @factories */];
     const live = new Map();
+    globalThis.__rvLiveInstances = () => JSON.stringify([...live.keys()]);
     globalThis.__rvMount = (id, module, parent, count, eager, ...props) => {
         let inherited = parent === null ? null : live.get(parent).context;
         let update;

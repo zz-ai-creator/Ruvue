@@ -90,6 +90,9 @@ impl Component for State {
     }
     fn unmounted(&mut self) -> Result<()> {
         self.log("unmounted");
+        if self.trace_name == Some("failing") {
+            return Err(Error::Script("intentional unload failure".into()));
+        }
         Ok(())
     }
     fn attach_tasks(&mut self, port: &TaskPort, owner: &(String, String)) {
@@ -211,6 +214,46 @@ fn lifecycle_waits_for_commit_and_preserves_the_live_tree_on_rollback() {
             ("child", "unmounted"),
             ("root", "detach"),
             ("root", "unmounted")
+        ]
+    );
+}
+#[test]
+fn failing_child_cleanup_does_not_skip_parent_teardown() {
+    use ruvue_runtime::Behavior;
+    let mut p = plan();
+    p.sites.truncate(2);
+    p.slots.truncate(3);
+    p.events.clear();
+    TRACE.with_borrow_mut(Vec::clear);
+    let (mut view, _) = NativeView::mount(
+        Box::leak(Box::new(p)),
+        &[
+            |_| {
+                Ok(Box::new(State {
+                    trace_name: Some("root"),
+                    ..State::default()
+                }))
+            },
+            |_| {
+                Ok(Box::new(State {
+                    trace_name: Some("failing"),
+                    ..State::default()
+                }))
+            },
+        ],
+    )
+    .unwrap();
+    view.after_commit().unwrap();
+    TRACE.with_borrow_mut(Vec::clear);
+    view.unmount();
+    view.unmount();
+    assert_eq!(
+        TRACE.with_borrow_mut(std::mem::take),
+        [
+            ("failing", "detach"),
+            ("failing", "unmounted"),
+            ("root", "detach"),
+            ("root", "unmounted"),
         ]
     );
 }

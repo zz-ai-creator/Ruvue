@@ -141,6 +141,12 @@ pub struct ScriptSession {
     profile: Profiler,
 }
 impl ScriptSession {
+    pub(super) fn live_ids(&self) -> Result<Vec<u64>> {
+        let Value::String(ids) = self.call("__rvLiveInstances", &[])? else {
+            return Err(error("Missing script instance audit"));
+        };
+        serde_json::from_str(&ids).map_err(|_| error("Invalid script instance audit"))
+    }
     fn cancelled(&self) -> bool {
         self.worker
             .as_ref()

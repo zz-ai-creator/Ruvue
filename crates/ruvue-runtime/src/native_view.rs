@@ -338,6 +338,7 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
 type ReferenceKey = (Key, u64, String);
 type Snapshots = BTreeMap<ReferenceKey, (usize, Vec<Scalar>)>;
 pub struct NativeView {
+    audit_instances: bool,
     cancellation: Option<crate::ScriptCancellation>,
     scripts: Option<Rc<ScriptSession>>,
     script_factory: Option<BoundEngine>,
@@ -443,6 +444,7 @@ impl NativeView {
         let mut view = Self {
             cancellation,
             scripts: None,
+            audit_instances: std::env::var("RUVUE_INSTANCE_AUDIT").as_deref() == Ok("1"),
             script_factory,
             projections: Default::default(),
             event_depth: 0,
@@ -478,6 +480,36 @@ impl NativeView {
             // A native view shares at most one lazy session across all its sites.
             eprintln!("ruvue-vm {phase} {}", usize::from(self.scripts.is_some()));
         }
+    }
+    // Explicit diagnostics only. Query the VM's actual live map, independently
+    // of the host owner table. The extra observation must not enter benchmarks.
+    fn trace_instances(&self, phase: &str, target: Option<Key>) -> Result<()> {
+        let mut owners = Vec::new();
+        let mut live = Vec::new();
+        if let Some(session) = &self.scripts {
+            owners.extend(
+                session
+                    .owners
+                    .borrow()
+                    .iter()
+                    .map(|(id, (_, key))| (*id, key.clone())),
+            );
+            live = session.live_ids()?;
+        }
+        let instances = self
+            .instances
+            .iter()
+            .map(|((site, row), instance)| {
+                (site, row, instance.born, instance.component.script_id())
+            })
+            .collect::<Vec<_>>();
+        eprintln!(
+            "ruvue-instances {}",
+            serde_json::json!({
+                "phase": phase, "target": target, "instances": instances, "owners": owners, "live": live
+            })
+        );
+        Ok(())
     }
     fn script_updates(&self) -> bool {
         self.scripts
@@ -797,6 +829,9 @@ impl NativeView {
         };
         let mut locals = row.locals[..count].to_vec();
         locals.extend_from_slice(params);
+        if self.audit_instances {
+            self.trace_instances("action", Some(self.key(event.site, row)?))?;
+        }
         let instance = self.instance(event.site, row)?;
         let args = event
             .args
@@ -1146,7 +1181,14 @@ impl Behavior for NativeView {
             self.instances.extend(previous.detached);
         }
         self.active.clear();
-        let _ = self.retire();
+        if let Err(err) = self.retire() {
+            eprintln!("Component unmount failed: {err:?}");
+        }
+        if self.audit_instances
+            && let Err(err) = self.trace_instances("unmount", None)
+        {
+            eprintln!("Instance audit failed: {err:?}");
+        }
         self.audit_sessions("unmount");
     }
     fn publication(&self) -> u64 {
@@ -1232,8 +1274,8 @@ impl Behavior for NativeView {
             self.hooks = previous.hooks;
         } else {
             self.hooks.extend(previous.hooks);
-            Self::dispose(previous.detached.into_values().rev())?;
-            self.retire()?;
+            let detached = Self::dispose(previous.detached.into_values().rev());
+            detached.and(self.retire())?;
         }
         Ok(())
     }
@@ -1337,13 +1379,15 @@ impl Behavior for NativeView {
 }
 impl NativeView {
     fn dispose(instances: impl Iterator<Item = Instance>) -> Result<()> {
+        let mut result = Ok(());
         for mut instance in instances {
             instance.component.detach_tasks();
             if instance.committed_inputs.is_some() {
-                instance.component.unmounted()?;
+                // Finish every cleanup in child-first order, retaining the first error.
+                result = result.and(instance.component.unmounted());
             }
         }
-        Ok(())
+        result
     }
     fn retire(&mut self) -> Result<()> {
         // Child identities extend their parent's path. Reverse order disposes children first.
@@ -1438,6 +1482,9 @@ impl NativeView {
         }
         if self.previous.is_none() {
             self.retire()?;
+            if self.audit_instances {
+                self.trace_instances("projection", None)?;
+            }
         }
         let mut patch = Patch::default();
         for (i, v) in values.iter().enumerate() {
