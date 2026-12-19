@@ -15,7 +15,7 @@ gles = ["ruvis/gles"]
 texture-d3d11 = ["gles", "ruvue-runtime/texture"]
 
 [dependencies]
-ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "208a6ae96d1891e59c77d37dfde36f86ae43c081", features = ["desktop"] }
+ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "d0f28da5bc7b10fe8174342415968c5700be4d2b", features = ["desktop"] }
 ruvue-runtime.workspace = true
 ruvue-quickjs = { path = "../ruvue-quickjs", optional = true }
 ruvue-v8 = { path = "../ruvue-v8", optional = true }

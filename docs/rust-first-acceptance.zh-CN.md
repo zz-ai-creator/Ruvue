@@ -60,3 +60,20 @@
 | `tools/check-rust-editor.py` | 内联与外部源码的补全、跳转、三处重命名、格式化和 Cargo 检查通过。保留 rust-analyzer 临时路径监听警告 |
 
 混合组件矩阵、应用工作台、计数器与时间轴性能仍按各自上述版本记录。尚无独立人工与 AI 配对数据或真实屏幕阅读器播报结果。
+
+### M26 Windows 外部 UI Automation
+
+Windows 上使用 PowerShell 7 在仓库根运行。CLI 开发宿主使用源码目录，以下命令从 Cargo 锁中定位本轮 Ruvis，避免使用相邻仓库的其他版本。输出目录必须不存在。
+
+```powershell
+cargo build --locked -p ruvue-cli
+$metadata = cargo metadata --locked --format-version 1 | ConvertFrom-Json
+$renderer = ($metadata.packages | Where-Object name -eq ruvis).manifest_path
+python tools/check-workbench-uia.py $cli $out --ruvis-path (Split-Path $renderer)
+```
+
+测试仅查询本次启动的进程。纯 Rust 及 TS、JS 分别使用 QuickJS、V8 的四种组合均检查 Add A、标签、只读与禁用状态、两层模态窗口、作用域内可见节点、关闭后焦点、接受 Alpha 并连续拒绝 Beta 和 Gamma。拒绝必须更新两次计数并保持 Alpha。每种配置保存构建信息及 `uia.json`。
+
+- 原 Ruvis `208a6ae` 在输入框已聚焦时五组均失败，每组 31 条记录中 3 次 SetValue 未送达。选区动作不能替代编辑器写入。
+- 独立分支 `codex/uia-value` 的 `d0f28da` 在 AccessKit 路由完整文本替换，使用受控编辑器检查点。Ruvis desktop、gles 测试 289 项通过、24 项默认忽略，严格全目标 Clippy 通过。拒绝密码、只读、禁用、隐藏及组字中的请求。覆盖单步撤销、多行换行归一化和失焦目标写入。
+- 远端检出与隔离副本分别完成 5 × 31 条记录，无失败。工作区与三个示例锁均指向同一提交。Ruvue 格式、严格 Clippy 通过，工作区 202 项通过、39 项默认忽略。该测试没有录制屏幕阅读器语音。
