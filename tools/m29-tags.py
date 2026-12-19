@@ -25,6 +25,7 @@ impl State {
         assert_eq!(self.mode, value);
         self.count += 1;
     }
+    fn tick(&mut self) { self.count += 1; }
     fn limit(&self) -> i32 { 10 }
 }
 </script>"""
@@ -33,6 +34,7 @@ script = """
 const mode = ref("")
 const count = ref(0)
 const limit = ref(10)
+function tick() { count.value++ }
 function changed() { count.value++ }
 </script>"""
 
@@ -65,7 +67,8 @@ def run(name, lang, engine, content, scenario):
     prefix = root / f"{name}-{lang}-{engine}"
     source = prefix.with_suffix(".rv")
     code = rust if lang == "rust" else script.replace("LANG", lang)
-    source.write_text(f"<template><window>{content}</window></template>{code}", encoding="utf8")
+    styles = "<style scoped>b { font-weight: 500 }</style>" if name == "blocks" else ""
+    source.write_text(f"<template><window>{content}</window></template>{code}{styles}", encoding="utf8")
     path = prefix.with_suffix(".json")
     path.write_text(json.dumps(scenario), encoding="utf8")
     cmd = [cli, "test", source, "--scenario", path, "--engine", engine, "--json"]
@@ -81,3 +84,17 @@ def run(name, lang, engine, content, scenario):
 for lang, engine in [("rust", "native"), ("ts", "quickjs"), ("js", "quickjs"),
                      ("ts", "v8"), ("js", "v8")]:
     run("choices", lang, engine, body, steps)
+    blocks = """
+<nav aria-label="Routes"><button @click="tick">Go</button></nav>
+<strong>Bold</strong><b>Heavy</b>
+<main><section><article><header><p>Page <strong>Code <b>{{ count }}</b></strong></p></header>
+<aside><text>Notes</text></aside><footer><text>End</text></footer></article></section></main>
+"""
+    run("blocks", lang, engine, blocks, [
+        check("Routes", "Navigation"),
+        {"assertStyle": {"label": "Bold", "fontWeight": 700}},
+        {"assertStyle": {"label": "Heavy", "fontWeight": 500}},
+        {"assertVisible": "Page Code 0"}, {"assertVisible": "Notes"},
+        {"assertVisible": "End"}, key("Tab"), {"assertFocused": "Go"},
+        key("Enter"), {"assertVisible": "Page Code 1"},
+    ])

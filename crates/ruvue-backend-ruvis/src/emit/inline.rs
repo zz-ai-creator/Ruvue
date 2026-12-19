@@ -52,9 +52,23 @@ pub(super) fn prepare(
         link.href = Some(href.value.clone());
         n.attributes.retain(|a| a.name != "href");
     }
+    // With block siblings, explicit runs can be independent text leaves.
+    // Never silently split a raw sentence around a control.
+    let separate = tag == "div" && n.children.iter().any(|c| !phrasing(c));
+    if separate {
+        n.children
+            .retain(|c| !matches!(&c.content,Some(Content::Literal(v)) if v.trim().is_empty()));
+        if let Some(run) = n.children.iter().find(|c| c.content.is_some()) {
+            return Err(error(
+                run.byte,
+                "Mixed inline content with controls requires explicit text children".into(),
+            ));
+        }
+    }
     if paragraph
         || anchor
-        || matches!(tag, "div" | "button" | "label")
+        || !separate
+            && matches!(tag, "div" | "button" | "label")
             && n.children
                 .iter()
                 .any(|c| matches!(c.tag.as_str(), "span" | "br"))
@@ -81,7 +95,7 @@ pub(super) fn prepare(
         n.inline_children.push(br);
         n.tag = "text".into();
     }
-    if !n.inline_children.is_empty() || n.source_tag == "span" {
+    if !n.inline_children.is_empty() || ruvue_compiler::layout_tag(&n.source_tag) == "span" {
         for c in n.inline_children.iter().flat_map(UiNode::descendants) {
             if !phrasing(c)
                 || c.attributes
@@ -119,6 +133,7 @@ pub(super) fn prepare(
 
 pub(super) fn semantics(n: &UiNode, link: &mut Link) -> Result<bool, String> {
     let role = match n.source_tag.as_str() {
+        "nav" => "navigation",
         "hr" => "separator",
         "a" => "link",
         tag if HEADINGS.contains(&tag) => tag,

@@ -16,7 +16,15 @@ impl Style {
         {
             self.visible_overflow = [true; 2];
         }
+        if n.source_tag != "div" && ruvue_compiler::layout_tag(&n.source_tag) == "div" {
+            self.block_defaults();
+            return;
+        }
         let scale = match n.source_tag.as_str() {
+            "strong" | "b" => {
+                self.weight = Some(700);
+                return;
+            }
             "a" => {
                 self.color = Some(0x0000ee);
                 self.text_alpha = None;

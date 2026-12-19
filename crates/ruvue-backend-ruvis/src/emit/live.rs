@@ -286,6 +286,17 @@ fn read_source(
     })
     .map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+    // Classify all projected children before inspecting mixed inline content.
+    fn classify(n: &mut UiNode) {
+        let layout = ruvue_compiler::layout_tag(&n.tag);
+        if layout != n.tag {
+            n.tag = layout.to_owned();
+        }
+        for child in &mut n.children {
+            classify(child);
+        }
+    }
+    classify(&mut c.root);
     // A single text run becomes an anonymous text leaf. Preserve the
     // original interpolation and source location through component expansion.
     fn text_runs(n: &mut UiNode) -> Result<(), (usize, &'static str)> {
@@ -1524,7 +1535,7 @@ impl Pass<'_> {
                 ));
             }
         } else if matches!(role, Some("navigation" | "list" | "listitem" | "dialog")) {
-            if n.source_tag != "div"
+            if ruvue_compiler::layout_tag(&n.source_tag) != "div"
                 || link.click.is_some()
                 || !link.keys.is_empty()
                 || link.tab_index.is_some()

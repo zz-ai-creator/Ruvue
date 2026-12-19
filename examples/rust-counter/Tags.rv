@@ -1,0 +1,30 @@
+<template>
+  <window title="Native tags" width="360px" height="320px">
+    <section class="stack">
+      <strong>Count {{ state }}</strong>
+      <progress aria-label="Completed" :value="state" max="10"/>
+      <select aria-label="Mode" v-model="mode">
+        <option value="">Normal</option>
+        <option disabled>Locked</option>
+        <option value="fast">Fast</option>
+      </select>
+      <nav aria-label="Actions"><button @click="increment">Increment</button></nav>
+    </section>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    state: i32,
+    mode: String,
+}
+
+impl State {
+    fn increment(&mut self) {
+        self.state = (self.state + 1).min(10);
+    }
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+</style>

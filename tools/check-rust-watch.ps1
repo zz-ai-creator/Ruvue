@@ -1,6 +1,7 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Pure, [switch]$RootScript, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$Modules, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Pure, [switch]$RootScript, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$Modules, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0, [switch]$Tags)
 $ErrorActionPreference = 'Stop'
+if ($Tags -and ($Mixed -or $Saves -lt 1)) { throw "Use -Tags with native -Saves" }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 
@@ -220,6 +221,7 @@ public static class ViewportEvents {
 } else {
     $source = Join-Path $folder 'Counter.rv'
     $init = Get-Content -LiteralPath (Join-Path $root 'examples/rust-counter/Counter.rv') -Raw -Encoding utf8
+    if ($Tags) { $init = Get-Content -LiteralPath (Join-Path $root 'examples/rust-counter/Tags.rv') -Raw -Encoding utf8 }
     [IO.File]::WriteAllText($source, $init)
 }
 

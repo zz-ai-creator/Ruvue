@@ -58,6 +58,11 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
         data.as_object_mut().unwrap().remove("schemaVersion");
         assert_eq!(data, contracts[tag]);
     }
+    for tag in ["strong", "b"] {
+        assert_eq!(contracts[tag]["defaults"]["fontWeight"], 700);
+    }
+    assert_eq!(contracts["nav"]["defaults"]["role"], "navigation");
+    assert_eq!(contracts["section"]["defaults"]["display"], "block");
     assert_eq!(contracts["div"]["defaults"]["display"], "block");
     assert_eq!(contracts["div"]["content"]["text"], true);
     assert_eq!(contracts["div"]["content"]["mixed"], true);
@@ -430,4 +435,55 @@ function flip(){big.value=!big.value}
         );
     }
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rust_tag_boundaries_are_checked_before_host_compilation() {
+    let dir = std::env::temp_dir().join(format!("ruvue-native-tags-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let probe = |body: &str, ok| {
+        fs::write(dir.join("App.rv"),format!(r#"<template><window>{body}</window></template><script lang="rust">type State=String;</script>"#)).unwrap();
+        invoke(&dir, &["context", "App.rv"], "auto", ok)
+    };
+    probe(
+        r#"<nav aria-label="Map"><section><p><strong>Title <b>{{ state }}</b></strong></p></section></nav><progress aria-label="Load"/><select aria-label="Mode" v-model="state"><option>First</option></select>"#,
+        true,
+    );
+    probe(
+        "<section>\n<strong>First</strong>\n<button>Go</button></section>",
+        true,
+    );
+    for (body, reason) in [
+        (
+            "<div>Raw <strong>word</strong><button>Go</button></div>",
+            "Mixed inline",
+        ),
+        (r#"<option>First</option>"#, "inside select"),
+        (
+            r#"<select multiple v-model="state"><option>First</option></select>"#,
+            "single-choice",
+        ),
+        (
+            r#"<select v-model="state"><option>First</option><option>First</option></select>"#,
+            "Duplicate option",
+        ),
+        (
+            r#"<select v-model="state"><option>{{ state }}</option></select>"#,
+            "plain option",
+        ),
+        (
+            r#"<p><strong><button>Go</button></strong></p>"#,
+            "Inline runs",
+        ),
+        (r#"<nav role="button"/>"#, "Unexpected role"),
+    ] {
+        let result = probe(body, false);
+        assert!(
+            result["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains(reason),
+            "{result}"
+        );
+    }
 }

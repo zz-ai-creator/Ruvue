@@ -4,8 +4,18 @@ pub const SETUP_RUNTIME: &str = concat!(include_str!("setup.js"), "\n", include_
 pub const TAGS: &[&str] = &[
     "window", "switch", "div", "button", "text", "input", "textarea", "label", "dialog", "svg",
     "surface", "img", "span", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "a", "form",
-    "select", "option", "progress", "canvas", "drawing",
+    "select", "option", "progress", "canvas", "drawing", "nav", "strong", "b", "section",
+    "article", "main", "aside", "header", "footer",
 ];
+
+/// Keep source identity for CSS. This maps only the layout primitive.
+pub fn layout_tag(tag: &str) -> &str {
+    match tag {
+        "strong" | "b" => "span",
+        "nav" | "section" | "article" | "main" | "aside" | "header" | "footer" => "div",
+        _ => tag,
+    }
+}
 
 mod flow;
 pub use flow::Flow;

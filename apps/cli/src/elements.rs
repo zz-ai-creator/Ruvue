@@ -12,7 +12,8 @@ pub(crate) fn contracts() -> Value {
 }
 
 pub(crate) fn inspect(tag: &str) -> Option<Value> {
-    let (fields, text, elements, mut data) = match tag {
+    let layout = ruvue_compiler::layout_tag(tag);
+    let (fields, text, elements, mut data) = match layout {
         "window" => (
             "title width height",
             false,
@@ -48,7 +49,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             true,
             json!({
                 "defaults":{"role":"combobox","multiple":false},
-                "limitations":["Provide static option children and a single string selection. Use a label or accessible name."],
+                "limitations":["Rust requires a writable string v-model and supports @change with the committed value. Provide static option children and a single string selection. Use a label or accessible name."],
                 "example":r#"<select v-model="kind" aria-label="Format"><option value="txt">Plain</option></select>"#
             }),
         ),
@@ -238,6 +239,15 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         _ => "html-subset",
     }
     .into();
+    match tag {
+        "strong" | "b" => data["defaults"]["fontWeight"] = json!(700),
+        "nav" => data["defaults"]["role"] = json!("navigation"),
+        _ if layout == "div" && tag != "div" => {
+            data["limitations"] =
+                json!(["Block layout and type selector only. No implicit landmark role."])
+        }
+        _ => {}
+    }
     data["attributes"] = json!(
         fields
             .split_whitespace()
@@ -252,20 +262,20 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             ])
             .collect::<Vec<_>>()
     );
-    if matches!(tag, "span" | "br" | "option") {
-        data["attributes"] = match tag {
+    if matches!(layout, "span" | "br" | "option") {
+        data["attributes"] = match layout {
             "span" => json!(["class"]),
             "br" => json!([]),
             _ => json!(["value", "selected", "disabled", "class", "id"]),
         };
     }
     let inline = matches!(
-        tag,
+        layout,
         "p" | "div" | "span" | "button" | "label" | "a" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
     );
     data["content"] = json!({"text":text,"elements":elements,"mixed":inline});
     if inline {
-        data["content"]["inlineTags"] = json!(["span", "br"]);
+        data["content"]["inlineTags"] = json!(["span", "strong", "b", "br"]);
     }
     Some(data)
 }
