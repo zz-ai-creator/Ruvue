@@ -59,7 +59,7 @@ function __derivedCell(key, fn, history) {
     const cell = Object.freeze({ get value() { return __track(cell, evaluate()); } });
     return cell;
 }
-function __scope(ids, arrays, supplied, vectors = {}) {
+function __scope(ids, arrays, supplied, vectors = {}, autoDerive = true) {
     const locals = new Map();
     const has = key => Object.prototype.hasOwnProperty.call(vectors, key) ? locals.has(key) : __slots.has(ids[key]);
     function slot(key) {
@@ -130,7 +130,7 @@ function __scope(ids, arrays, supplied, vectors = {}) {
             const output = slot(key);
             const cell = __derivedCell(key, fn, history);
             let last;
-            __derivations.push(() => {
+            if (autoDerive) __derivations.push(() => {
                 const next = cell.value;
                 if (next === undefined || !Object.is(last, next) ||
                     (editor && !Object.is(output.value, next))) output.value = next;

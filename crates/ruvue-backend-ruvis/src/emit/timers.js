@@ -2,16 +2,17 @@
 function __newTimers(observe) {
     const tasks = new Map();
     let serial = 0;
-    globalThis.__rvClockTick = id => {
+    const tick = id => {
         const task = tasks.get(id);
         if (!task) return;
         if (!task.repeat) task.clear(id);
         const result = task.fn();
         if (observe) observe(result);
     };
+    if (!observe) globalThis.__rvClockTick = tick;
     const entries = () => Array.from(tasks, ([id, t]) => [id, t.ms, t.repeat]);
     return {
-        entries,
+        tick, entries,
         snapshot: () => JSON.stringify(entries()),
         scope(dispose) {
             const owned = new Set();

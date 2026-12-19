@@ -126,6 +126,21 @@ scenario="test.json"
                 for engine in engines:
                     failure = run(app, "test", "--engine", engine, ok=False)
                     assert "Script action rejected: denied" in str(failure["diagnostics"]), failure["diagnostics"]
+        reverse = mixed / "reverse"
+        write(entry, (reverse / "App.rv").read_text())
+        write(app / "test.json", (reverse / "test.json").read_text())
+        counter = (reverse / "Counter.rv").read_text()
+        for lang in ("ts", "js"):
+            if lang == "js":
+                counter = counter.replace('lang="ts"', 'lang="js"').replace(
+                    "defineProps<{label:string}>()", "defineProps({label:String})")
+            write(app / "src/Counter.rv", counter)
+            failure = run(app, "check", "--engine", "native", ok=False)
+            assert "Counter.rv requires quickjs or v8" in str(failure["diagnostics"])
+            for engine in ("quickjs", "v8"):
+                result = run(app, "test", "--engine", engine)
+                assert result["requiresVm"] and len(result["steps"]) == 15
+                print("Rust parent", lang, engine, len(result["steps"]), flush=True)
         raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>

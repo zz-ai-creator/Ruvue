@@ -1,5 +1,4 @@
-// One setup closure, owned by the native root component.
-((__rv) => {
+(__rvinitial) => {
     "use strict";
     let __rvpending = 0;
     let __rvfailure;
@@ -15,6 +14,8 @@
         );
     }
     /* @timers */
+    const __rv = __scope({}, [], [], /* @types */, false);
+    /* @props */
     /* @setup */
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});
@@ -32,10 +33,11 @@
         for (const [index, value] of changes) __rvlast[index] = value;
         return packet;
     };
-    globalThis.__rvSnapshot = __rvsnapshot;
-    globalThis.__rvDispatch = (target, ...args) => {
+    const __rvdispatch = (target, ...args) => {
         if (target === null) {
-            globalThis.__rvClockTick(args[0]);
+            __rvclock.tick(args[0]);
+        } else if (target === false) {
+            __rvupdate(args);
         } else if (typeof target === "number") {
             __rvfields[target].value = args[0];
         } else {
@@ -44,5 +46,5 @@
         }
         return __rvpending ? null : __rvsnapshot();
     };
-    return __rvsnapshot();
-})(__scope({}, [], [], /* @types */))
+    return {snapshot: __rvsnapshot, dispatch: __rvdispatch};
+}

@@ -4,7 +4,40 @@ use serde_json::{Value as Json, json};
 
 const VERSION: u32 = 22;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
+    if !m.declarations().any(|d| d.adapter.is_some()) {
+        return None;
+    }
+    let factories = m
+        .declarations()
+        .map(|d| script_factory(d).unwrap_or_else(|| "null".into()))
+        .collect::<Vec<_>>()
+        .join(",\n");
+    let registry = include_str!("script_instances.js").replace("/* @factories */", &factories);
+    Some(format!("{}\n{registry}", ruvue_compiler::SETUP_RUNTIME))
+}
+
+fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
     let setup = m.adapter.as_ref()?;
+    let mut props = String::new();
+    for (i, name) in m.props.keys().enumerate() {
+        writeln!(props, "const {name}=__rv.ref({name:?},__rvinitial[{i}]);").unwrap();
+    }
+    if let Some(alias) = &m.script_props {
+        let getters = m
+            .props
+            .keys()
+            .map(|name| format!("get {name}(){{return {name}.value}}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        writeln!(props, "const {alias}=Object.freeze({{{getters}}});").unwrap();
+    }
+    let updates = m
+        .props
+        .keys()
+        .enumerate()
+        .map(|(i, name)| format!("{name}.value=__rvnext[{i}];"))
+        .collect::<String>();
+    writeln!(props, "const __rvupdate=__rvnext=>{{{updates}}};").unwrap();
     let fields = m.reads.keys().cloned().collect::<Vec<_>>().join(",");
     let actions = m.script_args.keys().cloned().collect::<Vec<_>>().join(",");
     let types = m
@@ -37,11 +70,12 @@ pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String>
     };
     let adapter = include_str!("script_root.js")
         .replace("/* @timers */", &timers)
+        .replace("/* @props */", &props)
         .replace("/* @fields */", &fields)
         .replace("/* @actions */", &actions)
         .replace("/* @types */", &json!(types).to_string())
         .replace("/* @setup */", setup);
-    Some(format!("{}\n{adapter}", ruvue_compiler::SETUP_RUNTIME))
+    Some(adapter)
 }
 impl Program {
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
@@ -300,10 +334,10 @@ impl Program {
                 host.push_str(include_str!("watch.inc"));
             }
             host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
-            if module.adapter.is_some() {
+            if module.declarations().any(|m| m.adapter.is_some()) {
                 host.push_str("use ruvue_runtime::ScriptEngine;\n");
                 host.push_str(include_str!("engine.inc"));
-                host.push_str("fn script_root(_: &[ruvue_runtime::view::Scalar])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::mount(engine()?,document().adapter.ok_or(ScriptError::Closed)?,FIELDS[0])}");
+                host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create(engine,document().adapter.ok_or(ScriptError::Closed)?,I,FIELDS[I],props)}");
             }
             host.push_str(&rust_module(module));
         }
@@ -455,7 +489,7 @@ fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
             .join(",");
         fields.push(format!("&[{types}]"));
         if m.adapter.is_some() {
-            factories.push("script_root".to_string());
+            factories.push(format!("script_root::<{i}>"));
             continue;
         }
         if !m.library.is_empty() {

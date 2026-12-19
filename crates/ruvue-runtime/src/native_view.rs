@@ -58,13 +58,13 @@ impl Profiler {
 
 mod dependencies;
 mod script;
-pub use script::ScriptRoot;
+pub use script::{ScriptRoot, ScriptSession};
 pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
 pub trait Component {
-    fn take_script_stats(&mut self) -> (usize, usize, usize) {
-        (0, 0, 0)
+    fn bind_script(&mut self, _session: &mut Option<Rc<ScriptSession>>) -> Result<()> {
+        Ok(())
     }
     fn expose(&self) -> Result<Vec<Scalar>> {
         Err(Error::Closed)
@@ -247,6 +247,7 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
 type ReferenceKey = (Key, u64, String);
 type Snapshots = BTreeMap<ReferenceKey, Vec<Scalar>>;
 pub struct NativeView {
+    scripts: Option<Rc<ScriptSession>>,
     refs: Snapshots,
     staged_refs: Option<Snapshots>,
     has_refs: bool,
@@ -299,6 +300,7 @@ impl NativeView {
         tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
+            scripts: None,
             refs: Snapshots::new(),
             staged_refs: None,
             has_refs: plan.sites.iter().any(|s| s.reference.is_some()),
@@ -371,6 +373,7 @@ impl NativeView {
                 .ok_or_else(|| error("Missing component factory"))?;
             self.dirty.mark(site, key.clone(), None);
             let mut component = create(props)?;
+            component.bind_script(&mut self.scripts)?;
             component.bind_tasks(&self.tasks, &key)?;
             if component.has_hooks() {
                 self.hooks.insert(key.clone());
@@ -883,9 +886,9 @@ impl Behavior for NativeView {
         self.origin = origin;
     }
     fn begin_profile(&mut self) -> Result<()> {
-        self.instance(0, &Row::default())?
-            .component
-            .take_script_stats();
+        if let Some(session) = &self.scripts {
+            session.stats.take();
+        }
         self.profile.0.set(Some(NativeProfile::default()));
         Ok(())
     }
@@ -895,9 +898,8 @@ impl Behavior for NativeView {
     }
     fn native_profile(&mut self) -> NativeProfile {
         let mut stats = self.profile.0.take().unwrap_or_default();
-        if let Ok(root) = self.instance(0, &Row::default()) {
-            (stats.vm_calls, stats.vm_response_bytes, stats.vm_packets) =
-                root.component.take_script_stats();
+        if let Some(session) = &self.scripts {
+            stats += session.stats.take();
         }
         stats
     }

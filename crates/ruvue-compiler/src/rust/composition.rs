@@ -831,6 +831,16 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
             }
             e
         })?;
+        if component.rust.is_none()
+            && (!component.setup.code.trim().is_empty()
+                || !component.setup.component_imports.is_empty()
+                || !component.setup.interface.properties.is_empty())
+        {
+            super::adapter::adapt(&mut component, dir, resolver, true).map_err(|mut e| {
+                e.file = Some(file.clone());
+                e
+            })?;
+        }
         let mut m = match component.rust.take() {
             Some(m) => m,
             None if component.setup.code.trim().is_empty()

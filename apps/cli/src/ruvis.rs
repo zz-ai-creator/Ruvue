@@ -194,15 +194,16 @@ pub fn execute(o: &Options) -> Result<Value> {
         return Err("Rust modules require a compiled host".into());
     }
     let eligible = eligible && !has_rs;
-    let mixed = program
+    let script_component = program
         .behavior
         .as_ref()
-        .is_some_and(|m| m.adapter.is_some());
-    let engine = if mixed {
+        .and_then(|m| m.declarations().find(|d| d.adapter.is_some()));
+    let mixed = script_component.is_some();
+    let engine = if let Some(component) = script_component {
         if !matches!(o.engine.as_str(), "quickjs" | "v8") {
             return Err(format!(
-                "Mixed script root {} requires quickjs or v8",
-                o.entry.display()
+                "Mixed component {} requires quickjs or v8",
+                component.path.display()
             )
             .into());
         }

@@ -46,34 +46,62 @@ impl Drop for Timers {
         }
     }
 }
-pub struct ScriptRoot {
-    timers: Timers,
-    engine: Box<dyn ScriptEngine>,
-    types: &'static [Type],
-    values: Vec<Scalar>,
-    calls: usize,
-    packets: usize,
-    bytes: usize,
+type EngineFactory = fn() -> Result<Box<dyn ScriptEngine>>;
+pub struct ScriptSession {
+    engine: std::cell::RefCell<Box<dyn ScriptEngine>>,
+    serial: Cell<u64>,
+    pub(super) stats: Cell<NativeProfile>,
+}
+impl ScriptSession {
+    fn call(&self, name: &str, args: &[Value]) -> Result<Value> {
+        let mut stats = self.stats.get();
+        stats.vm_calls += 1;
+        self.stats.set(stats);
+        self.engine
+            .try_borrow_mut()
+            .map_err(|_| Error::Busy)?
+            .call(name, args)
+    }
 }
 
+pub struct ScriptRoot {
+    timers: Timers,
+    engine: EngineFactory,
+    script: &'static str,
+    module: usize,
+    id: u64,
+    session: Option<Rc<ScriptSession>>,
+    props: Vec<Scalar>,
+    types: &'static [Type],
+    values: Vec<Scalar>,
+}
+
+impl Drop for ScriptRoot {
+    fn drop(&mut self) {
+        if let Some(session) = &self.session {
+            let _ = session.call("__rvRelease", &[Value::Number(self.id as f64)]);
+        }
+    }
+}
 impl ScriptRoot {
-    pub fn mount(
-        engine: Box<dyn ScriptEngine>,
-        script: &str,
+    pub fn create(
+        engine: EngineFactory,
+        script: &'static str,
+        module: usize,
         types: &'static [Type],
+        props: &[Scalar],
     ) -> Result<Box<dyn Component>> {
-        let mut root = Self {
+        Ok(Box::new(Self {
             timers: Timers::default(),
             engine,
+            script,
+            module,
+            id: 0,
+            session: None,
+            props: props.to_vec(),
             types,
             values: vec![],
-            calls: 0,
-            packets: 0,
-            bytes: 0,
-        };
-        let initial = root.engine.eval(script)?;
-        root.accept(initial, true)?;
-        Ok(Box::new(root))
+        }))
     }
     fn accept(&mut self, value: Value, initial: bool) -> Result<()> {
         let Value::String(packet) = value else {
@@ -112,19 +140,27 @@ impl ScriptRoot {
                 self.values[index] = value;
             }
         }
-        self.calls += 1;
-        self.bytes += packet.len();
-        self.packets += 1;
+        let session = self.session.as_ref().ok_or(Error::Closed)?;
+        let mut stats = session.stats.get();
+        stats.vm_response_bytes += packet.len();
+        stats.vm_packets += 1;
+        session.stats.set(stats);
         Ok(())
     }
     fn dispatch(&mut self, args: &[Value]) -> Result<()> {
-        let result = self.engine.call("__rvDispatch", args)?;
+        let session = self.session.as_ref().ok_or(Error::Closed)?;
+        let mut input = vec![Value::Number(self.id as f64)];
+        input.extend_from_slice(args);
+        let result = session.call("__rvDispatch", &input)?;
         let packet = if matches!(result, Value::Null) {
             // A pending promise may have resumed from this timer or action.
             // Keep the synchronous path at one boundary call.
-            self.calls += 1;
-            self.engine.jobs()?;
-            self.engine.call("__rvSnapshot", &[])?
+            session
+                .engine
+                .try_borrow_mut()
+                .map_err(|_| Error::Busy)?
+                .jobs()?;
+            session.call("__rvSnapshot", &input[..1])?
         } else {
             result
         };
@@ -149,22 +185,42 @@ impl Component for ScriptRoot {
         }
         Ok(false)
     }
-    fn take_script_stats(&mut self) -> (usize, usize, usize) {
-        (
-            std::mem::take(&mut self.calls),
-            std::mem::take(&mut self.bytes),
-            std::mem::take(&mut self.packets),
-        )
+    fn bind_script(&mut self, slot: &mut Option<Rc<ScriptSession>>) -> Result<()> {
+        if slot.is_none() {
+            let mut engine = (self.engine)()?;
+            engine.eval(self.script)?;
+            *slot = Some(Rc::new(ScriptSession {
+                engine: std::cell::RefCell::new(engine),
+                serial: Cell::new(0),
+                stats: Cell::default(),
+            }));
+        }
+        let session = slot.as_ref().ok_or(Error::Closed)?;
+        self.id = session.serial.get() + 1;
+        if self.id >= 1 << 53 {
+            return Err(Error::Busy);
+        }
+        session.serial.set(self.id);
+        let mut args = vec![
+            Value::Number(self.id as f64),
+            Value::Number(self.module as f64),
+        ];
+        for p in self.props.drain(..) {
+            args.push(output(p)?);
+        }
+        let initial = session.call("__rvMount", &args)?;
+        self.session = Some(session.clone());
+        self.accept(initial, true)
     }
     fn read(&self, index: usize) -> Result<Scalar> {
         self.values.get(index).cloned().ok_or(Error::Closed)
     }
     fn update(&mut self, props: &[Scalar]) -> Result<()> {
-        if props.is_empty() {
-            Ok(())
-        } else {
-            Err(Error::Closed)
+        let mut args = vec![Value::Bool(false)];
+        for p in props {
+            args.push(output(p.clone())?);
         }
+        self.dispatch(&args)
     }
     fn write(&mut self, index: usize, value: Scalar) -> Result<()> {
         if self.types.get(index) != Some(&value.ty()) {

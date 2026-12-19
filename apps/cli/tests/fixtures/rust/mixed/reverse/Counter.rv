@@ -1,0 +1,8 @@
+<template>
+  <button @click="advance">{{ label }} {{ count }}</button>
+</template>
+<script setup lang="ts">
+const props = defineProps<{label:string}>()
+const count = ref(0)
+function advance() { if (props.label) count.value++ }
+</script>

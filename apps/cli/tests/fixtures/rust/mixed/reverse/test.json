@@ -1,0 +1,8 @@
+[
+ {"assertVisible":"First 0"},{"assertVisible":"Second 0"},
+ {"click":"First 0"},{"assertVisible":"First 1"},{"assertVisible":"Second 0"},
+ {"click":"Second 0"},{"click":"Second 1"},{"assertVisible":"Second 2"},
+ {"click":"Rename"},{"assertVisible":"Changed 1"},{"click":"Toggle"},
+ {"assertHidden":"Changed 1"},{"click":"Toggle"},{"assertVisible":"Changed 0"},
+ {"assertVisible":"Second 2"}
+]

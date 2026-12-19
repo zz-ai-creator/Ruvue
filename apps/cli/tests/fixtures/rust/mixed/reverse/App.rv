@@ -1,0 +1,19 @@
+<template>
+  <window width="360px" height="360px">
+    <div>
+      <Counter v-if="visible" :label="label"/>
+      <Counter label="Second"/>
+      <button @click="rename">Rename</button>
+      <button @click="toggle">Toggle</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Counter;
+struct State { label:String, visible:bool }
+fn init() -> State {State{label:"First".into(),visible:true}}
+impl State {
+ fn rename(&mut self){self.label="Changed".into();}
+ fn toggle(&mut self){self.visible=!self.visible;}
+}
+</script>

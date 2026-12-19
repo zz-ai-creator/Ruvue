@@ -2,12 +2,21 @@
 use super::*;
 
 pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) -> Result<()> {
-    if component.rust.is_some() || component.setup.component_imports.is_empty() {
+    adapt(component, dir, resolver, false)
+}
+
+pub(super) fn adapt(
+    component: &mut Component,
+    dir: &Path,
+    resolver: &Resolver,
+    child: bool,
+) -> Result<()> {
+    if component.rust.is_some() || (!child && component.setup.component_imports.is_empty()) {
         return Ok(());
     }
     let setup = &component.setup;
     let mut imports = BTreeMap::new();
-    let mut found = false;
+    let mut found = child;
     for site in &setup.component_imports {
         let path = resolver
             .component(dir, site)
@@ -42,18 +51,21 @@ pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) 
     let offset = component.setup_byte;
     if !setup.native.is_empty()
         || !setup.template_refs.is_empty()
-        || setup.props_object
+        || (!child && setup.props_object)
+        || !setup.defaults.is_empty()
+        || setup.emitter.is_some()
         || !setup.models.is_empty()
     {
         return Err(Error::new(
             offset,
-            "Mixed script root requires scalar local state without native imports, template refs, props or models",
+            "Mixed scripts support local scalar state and required child props",
         ));
     }
     let mut m = Module {
         offset,
         imports,
         adapter: Some(setup.code.clone()),
+        script_props: setup.props_name.clone(),
         script_timers: setup.timers.clone(),
         ..Module::default()
     };
@@ -77,7 +89,12 @@ pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) 
             }
         };
         m.read(name.clone(), ty, String::new())?;
-        if p.access == Access::Private {
+        if p.access == Access::Input {
+            if !child || !p.required {
+                return Err(Error::new(offset, "Expected a required child script prop"));
+            }
+            m.props.insert(name.clone(), ty);
+        } else if p.access == Access::Private {
             m.writes.insert(name.clone());
         } else if p.access == Access::Computed {
             m.getters.insert(name.clone());
