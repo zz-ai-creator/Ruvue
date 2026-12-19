@@ -124,3 +124,11 @@ Windows 上使用 Ruvis Git 检出 `d0f28da`。CLI 的源码与 1540f10 相同�
 ### 固定源码的 M24 全量混合组件复验
 
 在 `9ac913d` 的干净工作树执行 `cargo build --locked -p ruvue-cli` 和 `python tools/check-rust-library.py <CLI> --mixed`，运行时代码与 `589b38f` 相同。CLI SHA256 为 `CB45D17B20A999EF4FC93CAD66196D703DA20D1762E7864CC850EF9AA2131177`。本轮 post589.log 与前次 budget24.log 各 113 行，按序核对仅 8 行 Bridge timing 的末两列计时不同。QuickJS 和 V8 的嵌套事件 1024/1025 边界以及四组脚本桥接均通过。本次完整运行期间没有改动运行时代码。
+
+## M26 中文 Windows 讲述人复测
+
+[逐项听测记录和产物哈希](m26-reader-results.json)覆盖纯 Rust、TypeScript 和 JavaScript 各自配 QuickJS 或 V8 共五种配置。讲述人 10.0.19041.4522，中文默认设置。每组 8 项，共 40 项通过，未测、部分和失败均为 0。听测者先报告纯 Rust 输入回声与按钮名称，再分组确认具体播报。其余四组由听测者逐组确认与纯 Rust 一致。记录为听测摘要，未录音。早期反馈中的待确认内容由后续复听补齐。
+
+测试由 UIA 定位起点，随后按键间隔约 5 秒。首次纯 Rust 输入重放因前台保护未发键，恢复前台后完成。JavaScript + QuickJS 首次按名称定位到非编辑节点，改为按 Edit 角色定位。该组和 TypeScript + V8 在 Done 处丢失前台，停止按键，重新聚焦 Done 后继续 Tab 和两次 Escape，听测者确认两段。两组均不计作无中断连续运行。其余配置未发现该中断。仅覆盖本次工作台、语音环境和操作序列。
+
+可用 `python tools/workbench-reader.py <原工作台构建目录> docs/m26-reader-results.json` 核对五份程序及视图指纹与记录完整性。该命令不重现语音。

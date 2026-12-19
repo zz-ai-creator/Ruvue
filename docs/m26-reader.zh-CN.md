@@ -52,3 +52,11 @@ python tools/workbench-reader.py $out $sheet
 复用上述五份工作台，外部 UIA 客户端沿 ControlViewWalker 从焦点按钮和标题文字分别向上查找最近的 Window，按 UIA 元素身份与命名模态窗口比较。五种配置各 31 条既有记录通过。新增 dialogPaths 共 15 组，依次为 Review tasks 内的 Confirm、Confirm review 内的 Done、返回 Review tasks 内的 Confirm。该路径使用 InvokePattern 打开与关闭，未模拟 Esc 或 Tab。
 
 纯 Rust 中文 Windows 讲述人默认设置的人工反馈已确认输入回声、按钮角色和按钮名称，另反馈只读不可写、禁用不可选。对话框标题是否播报及拒绝输入后的实际读值尚未确认。UIA 归属检查不作为语音证据。
+
+## M26 中文 Windows 讲述人复测
+
+[逐项听测记录和产物哈希](m26-reader-results.json)覆盖纯 Rust、TypeScript 和 JavaScript 各自配 QuickJS 或 V8 共五种配置。讲述人 10.0.19041.4522，中文默认设置。每组 8 项，共 40 项通过，未测、部分和失败均为 0。听测者先报告纯 Rust 输入回声与按钮名称，再分组确认具体播报。其余四组由听测者逐组确认与纯 Rust 一致。记录为听测摘要，未录音。早期反馈中的待确认内容由后续复听补齐。
+
+测试由 UIA 定位起点，随后按键间隔约 5 秒。首次纯 Rust 输入重放因前台保护未发键，恢复前台后完成。JavaScript + QuickJS 首次按名称定位到非编辑节点，改为按 Edit 角色定位。该组和 TypeScript + V8 在 Done 处丢失前台，停止按键，重新聚焦 Done 后继续 Tab 和两次 Escape，听测者确认两段。两组均不计作无中断连续运行。其余配置未发现该中断。仅覆盖本次工作台、语音环境和操作序列。
+
+可用 `python tools/workbench-reader.py <原工作台构建目录> docs/m26-reader-results.json` 核对五份程序及视图指纹与记录完整性。该命令不重现语音。
