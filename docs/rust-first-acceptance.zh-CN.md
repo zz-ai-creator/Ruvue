@@ -100,3 +100,12 @@ Windows 上使用 Ruvis Git 检出 `d0f28da`。CLI 的源码与 1540f10 相同�
 | `check-rust-graphics.py --gles` | 离线 96 个精确裁区、12 个动画宽度通过。Intel UHD Graphics，ANGLE D3D11，实窗 paths=2、readback=0、uploads=29192，Drawing bitmap=0，Canvas 直接路径。硬件调用记录未做屏幕像素比较 |
 
 没有把以前的独立宿主 34 项和实窗大样本分位数计入本版本复测。实际读屏与独立人工、AI 配对修复仍缺数据。M22.13～18 和 Rufluent 联调保持暂停。
+
+### 589b38f 事件调用链边界和架构复审
+
+见[架构与性能复审](rust-first-architecture-review.zh-CN.md)和[嵌套额度专项](m24-mixed.zh-CN.md#嵌套事件的预算边界)。Ruvis 固定为 `d0f28da`，M22.13～18 与 Rufluent 联调未恢复。
+
+- `cargo fmt --all --check`、严格工作区 Clippy 和锁定工作区测试通过，204 项通过，39 项默认忽略。关闭默认特性的运行时共 35 项通过。复现旧逻辑允许一次输入发出 1026 项。新逻辑保留 1024 项边界，并核对耗尽后独立模型编辑可以触发监听器。
+- 完整 `tools/check-rust-library.py CLI --mixed` 通过，包含双引擎各自对照 1024 和 1025 项、同步可见性、超时、取消、模型、上下文、动态订阅及桥接。运行前段与独立模型编辑重置修正有时间重叠。修正后另用相同嵌套用例独立重跑两个引擎，四项符合期望。
+- `cargo test -p ruvue-cli --locked --no-fail-fast --tests -- --ignored --test-threads=1 --skip native_list_` 在本轮修改期间运行，34 项通过，逐项比对上一轮名称一致。五个跳过项仍在暂停范围。本次记录不将跨修改期间的运行当作固定发布二进制结果。
+- 固定修正后的源码重建 Windows UI Automation 五份工作台。每份 31 条，逐条比较与修正前 `1540f10` 对应记录完全一致，包括焦点、写入结果和两次拒绝计数。没有真实读屏结论。

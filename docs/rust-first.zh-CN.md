@@ -445,7 +445,7 @@ Cargo 先解析特性，构建脚本不能事后取消已启用的 VM 依赖。�
 
 ## 8. 验收与证据
 
-参见 [Rust-first 阶段验收台账](rust-first-acceptance.zh-CN.md)，其中区分各版本实测、历史样本和待验证项。
+参见 [Rust-first 阶段验收台账](rust-first-acceptance.zh-CN.md)和 [M23～M26 架构与性能复审](rust-first-architecture-review.zh-CN.md)，其中区分各版本实测、历史样本和待验证项。
 
 ### 8.1 行为与失败场景
 
