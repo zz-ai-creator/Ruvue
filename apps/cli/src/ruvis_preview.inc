@@ -483,7 +483,18 @@ impl Preview {
             return Ok(json!({"action":op,"ok":true}));
         }
         // @await_tasks
-        if op == "advanceMs" {
+        if op == "setMotion" {
+            let reduce = match arg.as_str() {
+                Some("reduce") => true,
+                Some("no-preference") => false,
+                _ => return Err("Expected reduce or no-preference".into()),
+            };
+            if self.live.reduce_motion != reduce {
+                self.live.reduce_motion = reduce;
+                self.last_view = None;
+                self.flush()?;
+            }
+        } else if op == "advanceMs" {
             self.advance(
                 arg.as_u64()
                     .filter(|n| *n <= 3600000)

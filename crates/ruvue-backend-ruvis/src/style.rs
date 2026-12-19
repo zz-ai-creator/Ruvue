@@ -666,6 +666,7 @@ impl Style {
             style.alpha = None;
             style.effects.gradient = None;
             style.effects.overlay = None;
+            motion::partition_canvas(&mut style.effects.motion, false);
         }
         Ok(style)
     }
@@ -709,6 +710,8 @@ impl Style {
             };
             canvas.effects.gradient = paint.effects.gradient;
             canvas.effects.overlay = paint.effects.overlay;
+            canvas.effects.motion = paint.effects.motion;
+            motion::partition_canvas(&mut canvas.effects.motion, true);
             return Ok(canvas);
         }
         let document;

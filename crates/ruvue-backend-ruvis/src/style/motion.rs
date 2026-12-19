@@ -8,6 +8,23 @@ use data::*;
 use ruvue_compiler::{Declaration, Keyframes};
 use std::collections::BTreeMap;
 
+// The CSS document background is painted on the viewport. Keep its
+// channels there exactly once, leaving layout and other paint on the source.
+pub(super) fn partition_canvas(motion: &mut Option<Box<CssPlan>>, viewport: bool) {
+    let Some(plan) = motion else { return };
+    let keep = |key: &str| matches!(key, "background-color" | "background-image") == viewport;
+    plan.base.retain(|(key, _)| keep(key));
+    plan.transitions
+        .retain(|t| t.name == "all" || keep(&t.name));
+    for player in &mut plan.animations {
+        player.tracks.retain(|(key, _)| keep(key));
+    }
+    plan.animations.retain(|a| !a.tracks.is_empty());
+    if plan.animations.is_empty() && plan.base.is_empty() && plan.transitions.is_empty() {
+        *motion = None;
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Cascade<'a> {
     animation: timing::List,

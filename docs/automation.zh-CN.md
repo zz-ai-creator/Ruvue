@@ -30,6 +30,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Automation.rv --backend ruvis --e
 
 - key 表示一次完整按键。keyDown 与 keyUp 使用相同字符串配对。Shift、Control、Meta、Alt 可跨步骤按住。Tab 与 Shift+Tab 正反向切换焦点。focus 接受控件名称，blur 接受 true。Escape 取消预编辑或关闭原生弹层。方向键交由原生处理器、滚动区域、编辑器和已打开的弹层处理。闭合控件未绑定方向键时，值可以保持不变。未绑定的 Alt 组合键报错。
 - click、hover、press、release 使用标签。pointerMove、pointerDown、pointerUp、clickAt、doubleClick 接受逻辑坐标 [x,y]。drag 接受点数组。wheel 使用 at、deltaY 和可选的 deltaX。advanceMs 用于推进模拟时间。计时器与高度过渡共享累积预览时钟。可推进到中间时刻检查移动边缘，或推进到动画结束再比较最终布局。
+- 在运行中的测试里用 `{"setMotion":"reduce"}` 或 `{"setMotion":"no-preference"}` 更改动态偏好。该操作在当前虚拟时刻刷新相关样式。另用 `advanceMs` 采样后续帧。
 - type 模拟键入一段文本，连续键入可合并为一次撤销。剪切、粘贴及每次 IME 提交各自独立。select 接受 [start,end]，位置按 Unicode 标量计数，范围 0 至 10000，不能拆分字素。Control 或 Meta 配合 A/C/X/V/Z/Y 可全选、复制、剪切、粘贴、撤销或重做。Shift+Control+Z 也可重做。场景独享剪贴板，clipboard 设置文本，assertClipboard 比较文本。
 - ime 每次传入 `{"preedit":"ni"}`、`{"cancel":true}` 或 `{"commit":"你"}` 之一。assertComposition 比较预编辑时完整显示的文字，未组合时使用 null。真实候选窗位置和系统剪贴板集成需要桌面测试。
 

@@ -263,6 +263,7 @@ impl CssClocks {
         plan: Option<&CssPlan>,
         _: Option<(u32, bool, [f32; 3])>,
         _: f32,
+        paint: Option<ui::Ink>,
     ) -> Result<(), ui::Error> {
         if self.previous.as_ref() == plan {
             return Ok(());
@@ -322,7 +323,15 @@ impl CssClocks {
                 continue;
             }
             let from = base(old, p);
-            let to = base(next, p);
+            // A static variant may no longer need a plan. Restore its
+            // computed paint when the preceding animation is retired.
+            let to = if matches!(p, CssProp::Background | CssProp::Color)
+                && !next.base.iter().any(|(key, _)| css_property(key) == p)
+            {
+                paint.map(CssNative::Ink).or_else(|| css_default(p))
+            } else {
+                base(next, p)
+            };
             let timing = next
                 .transitions
                 .iter()
@@ -491,4 +500,17 @@ impl CssClocks {
         self.previous = plan.cloned();
         Ok(())
     }
+}
+
+fn css_batch<T>(scene: &mut Scene, update: impl FnOnce(&mut Scene) -> T) -> T {
+    // Do not override the test runner's absolute time. Bind all updates
+    // including any second focus pass to the same desktop instant.
+    #[cfg(not(target_arch = "wasm32"))]
+    if scene.clock_time().is_none() {
+        scene.set_clock_time(Some(std::time::Instant::now()));
+        let result = update(scene);
+        scene.set_clock_time(None);
+        return result;
+    }
+    update(scene)
 }

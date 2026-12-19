@@ -1113,6 +1113,10 @@ impl Live {
     }
 
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+        css_batch(scene, |scene| self.sync_batch(scene, model))
+    }
+
+    fn sync_batch(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
         let focus = scene.focused();
         self.sync_view(scene, model)?;
         // Mounting or dismissing an overlay can transfer focus after style selection.
@@ -1856,7 +1860,7 @@ impl Live {
                 })).map_err(|e| format!("Background gradient: {e:?}"))?;
             }
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
-                css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity));
+                css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity,paint_targets[0]));
             }
             if t.drag[0].is_some() {
                 let handlers = t.drag;
@@ -2253,9 +2257,9 @@ impl Live {
                 }
             }
         }
-        for (h,plan,hidden,legacy,opacity) in css_updates {
+        for (h,plan,hidden,legacy,opacity,paint) in css_updates {
             let mut state=self.css_clocks.remove(&h).unwrap_or_default();
-            state.apply(scene,h,if hidden {None} else {plan.as_deref()},legacy,opacity).map_err(|e|if CSS_TRACKS{format!("CSS motion: {e:?}")}else{"CSS motion requires Ruvis motion-tracks revision 1. Use --ruvis-path with a compatible renderer.".into()})?;
+            state.apply(scene,h,if hidden {None} else {plan.as_deref()},legacy,opacity,paint).map_err(|e|if CSS_TRACKS{format!("CSS motion: {e:?}")}else{"CSS motion requires Ruvis motion-tracks revision 1. Use --ruvis-path with a compatible renderer.".into()})?;
             if !hidden && plan.is_some(){self.css_clocks.insert(h,state);}
         }
         // Measure intrinsic targets after all children and text styles are in place.

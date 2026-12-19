@@ -66,6 +66,7 @@ impl CssClocks {
         plan: Option<&CssPlan>,
         legacy: Option<(u32, bool, [f32; 3])>,
         opacity: f32,
+        _: Option<ui::Ink>,
     ) -> Result<(), ui::Error> {
         let next = plan.and(legacy);
         if plan.is_some_and(|p| {
@@ -98,4 +99,8 @@ impl CssClocks {
         }
         Ok(())
     }
+}
+
+fn css_batch<T>(scene: &mut Scene, update: impl FnOnce(&mut Scene) -> T) -> T {
+    update(scene)
 }
