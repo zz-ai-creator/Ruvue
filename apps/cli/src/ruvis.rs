@@ -239,6 +239,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             return Err(format!("A Ruvis script requires quickjs or v8: {chain}").into());
         }
         if !eligible
+            && !o.fast
             && !has_rs
             && matches!(
                 cmd,
@@ -306,16 +307,10 @@ pub fn execute(o: &Options) -> Result<Value> {
         "check" => {
             if rust {
                 program.development_ir(engine, "software", "inspect")?;
-                let mut code = source(&program, true, false, "software", engine);
-                ruvue_build::bindings::install(
-                    o.project.as_ref(),
-                    &program.native,
-                    &mut code,
-                    true,
-                )?;
-                build(o, engine, &code, true, false, &[], Some(&program))?;
-                result["nativeChecked"] = json!(true);
-            } else if has_rs {
+            }
+            result["checkMode"] = json!(if o.fast { "contracts" } else { "full" });
+            result["nativeChecked"] = json!(false);
+            if !o.fast && (rust || has_rs) {
                 let mut code = source(&program, true, false, "software", engine);
                 ruvue_build::bindings::install(
                     o.project.as_ref(),
@@ -443,7 +438,8 @@ pub fn execute(o: &Options) -> Result<Value> {
                 probe,
                 if shared { &[] } else { &assets },
                 (rust || !shared).then_some(&program),
-            )?;
+            )?
+            .ok_or("Missing build artifact")?;
             if rust && cmd == "build" {
                 let view = binary.with_extension("rvui");
                 builder::update(&view, std::str::from_utf8(document.as_ref().unwrap())?)?;
@@ -765,18 +761,35 @@ struct Built {
     _lock: Option<fs::File>,
 }
 
+#[derive(Debug)]
+pub(crate) struct RustFailure {
+    pub diagnostics: Vec<Value>,
+}
+impl std::fmt::Display for RustFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for diagnostic in &self.diagnostics {
+            writeln!(f, "{}", diagnostic["rendered"].as_str().unwrap_or_default())?;
+            if let Some(raw) = diagnostic["rustc"]["rendered"].as_str() {
+                write!(f, "{raw}")?;
+            }
+        }
+        Ok(())
+    }
+}
+impl std::error::Error for RustFailure {}
+
 fn rust_diagnostic(
     o: &Options,
     module: &ruvue_compiler::rust::Module,
     host: &str,
-    msg: &Value,
-) -> Option<ruvue_backend_ruvis::Diagnostic> {
-    let span = msg["spans"]
-        .as_array()?
-        .iter()
-        .find(|s| s["is_primary"] == true && s["file_name"] == "main.rs")?;
+    span: &Value,
+) -> Option<Value> {
+    if span["file_name"] != "main.rs" {
+        return None;
+    }
     let start = span["byte_start"].as_u64()? as usize;
-    let (module, relative) = module.declarations().enumerate().find_map(|(i, m)| {
+    let length = (span["byte_end"].as_u64()? as usize).checked_sub(start)?;
+    let (module, relative, end) = module.declarations().enumerate().find_map(|(i, m)| {
         let suffix = if i == 0 {
             String::new()
         } else {
@@ -795,7 +808,16 @@ fn rust_diagnostic(
             .take(lines)
             .filter(|line| line.ends_with("\r\n"))
             .count();
-        Some((m, relative + extra))
+        let selected = normalized.get(relative..relative.checked_add(length)?)?;
+        let begin = relative + extra;
+        let mut end = begin;
+        for c in selected.chars() {
+            if c == '\n' && m.source.as_bytes().get(end) == Some(&b'\r') {
+                end += 1;
+            }
+            end += c.len_utf8();
+        }
+        Some((m, begin, end))
     })?;
     let (path, byte) = match &module.external {
         Some(path) => (path, relative),
@@ -810,14 +832,17 @@ fn rust_diagnostic(
     };
     let input = fs::read_to_string(path).ok()?;
     let before = input.get(..byte)?;
-    let code = msg["code"]["code"].as_str().unwrap_or("rustc");
-    Some(ruvue_backend_ruvis::Diagnostic {
-        file: path.clone(),
-        byte,
-        line: before.lines().count() + usize::from(before.ends_with('\n') || before.is_empty()),
-        column: before.rsplit('\n').next()?.chars().count() + 1,
-        message: format!("{code} {}", msg["message"].as_str()?),
-    })
+    let end_byte = byte + (end - relative);
+    let position = |s: &str| {
+        let line = s.bytes().filter(|&c| c == b'\n').count();
+        let prefix = s.rsplit('\n').next().unwrap_or_default();
+        json!({"line":line, "character":prefix.encode_utf16().count()})
+    };
+    Some(json!({"file":path,"byte":byte,"endByte":end_byte,
+        "line":before.bytes().filter(|&c|c==b'\n').count()+1,
+        "column":before.rsplit('\n').next()?.chars().count()+1,
+        "range":{"start":position(before),"end":position(input.get(..end_byte)?)},
+        "label":span["label"],"primary":span["is_primary"]}))
 }
 
 fn build(
@@ -828,7 +853,8 @@ fn build(
     probe: bool,
     assets: &[packages::Asset],
     program: Option<&Program>,
-) -> Result<Built> {
+) -> Result<Option<Built>> {
+    let checking = o.command == "check";
     let rust = program.and_then(|p| p.behavior.as_ref());
     let shared = program.is_none() || rust.is_some();
     let imports = program.map(|p| &p.native);
@@ -1011,7 +1037,7 @@ ruvis={{path={},features=["{api}"]}}
     builder::update(&path, &manifest)?;
     builder::update(&host.join("main.rs"), &format!("{source}{aliases}"))?;
     let mut cmd = Command::new("cargo");
-    cmd.args(["rustc", "--manifest-path"])
+    cmd.args([if checking { "check" } else { "rustc" }, "--manifest-path"])
         .arg(path)
         .arg("--target-dir")
         .arg(&target)
@@ -1033,7 +1059,7 @@ ruvis={{path={},features=["{api}"]}}
     if o.release {
         cmd.arg("--release");
     }
-    if cfg!(target_env = "msvc") && !o.release {
+    if !checking && cfg!(target_env = "msvc") && !o.release {
         cmd.args([
             "--",
             "-C",
@@ -1054,18 +1080,49 @@ ruvis={{path={},features=["{api}"]}}
             .filter_map(|s| serde_json::from_str::<Value>(s).ok())
     };
     if !out.status.success() {
-        let mut err = String::from_utf8_lossy(&out.stderr).into_owned();
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
         if let Some(m) = rust {
+            let mut diagnostics = vec![];
             for diag in messages().filter(|v| v["message"]["level"] == "error") {
-                if diag["target"]["name"] == name
-                    && let Some(e) = rust_diagnostic(o, m, source, &diag["message"])
-                {
-                    return Err(e.into());
-                }
-                err.push_str(diag["message"]["rendered"].as_str().unwrap_or(""));
+                let msg = &diag["message"];
+                let mut spans = msg["spans"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|_| diag["target"]["name"] == name)
+                    .filter_map(|s| rust_diagnostic(o, m, source, s))
+                    .collect::<Vec<_>>();
+                let code = msg["code"]["code"].as_str().unwrap_or("rustc");
+                let text = format!("{code} {}", msg["message"].as_str().unwrap_or_default());
+                let mut d = if let Some(i) = spans.iter().position(|s| s["primary"] == true) {
+                    let mut d = spans.remove(i);
+                    d["rendered"] = json!(format!(
+                        "{}:{}:{} {text}",
+                        d["file"].as_str().unwrap_or_default(),
+                        d["line"],
+                        d["column"]
+                    ));
+                    d
+                } else {
+                    json!({"rendered":text})
+                };
+                d["code"] = json!("RV9002");
+                d["severity"] = json!("error");
+                d["rustcCode"] = json!(code);
+                d["message"] = json!(text);
+                d["related"] = json!(spans);
+                d["rustc"] = msg.clone();
+                diagnostics.push(d);
+            }
+            if !diagnostics.is_empty() {
+                diagnostics.sort_by_key(|d| d["file"].is_null());
+                return Err(RustFailure { diagnostics }.into());
             }
         }
         return Err(err.trim().to_owned().into());
+    }
+    if checking {
+        return Ok(None);
     }
     let rebuilt = messages()
         .filter(|v| v["reason"] == "compiler-artifact" && v["fresh"] == false)
@@ -1135,13 +1192,13 @@ ruvis={{path={},features=["{api}"]}}
     } else {
         binary
     };
-    Ok(Built {
+    Ok(Some(Built {
         binary,
         cached: fresh && assets_fresh,
         rebuilt,
         _lease: lease,
         _lock: rust.is_some().then_some(lock),
-    })
+    }))
 }
 
 #[cfg(test)]

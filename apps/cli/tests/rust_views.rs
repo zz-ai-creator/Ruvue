@@ -52,6 +52,80 @@ fn invoke(dir: &Path, args: &[&str], success: bool) -> Value {
     value
 }
 
+const TYPE_ERROR: &str = r#"#[derive(Default)] struct State { n: i32 }
+impl State {
+    fn go(&mut self) { /* 文案🖌 */ self.n = "错误"; }
+    fn other(&mut self) { self.n = missing_value; }
+}"#;
+const UI: &str =
+    r#"<template><window><button @click="go">你好 {{ n }}</button></window></template>"#;
+
+#[test]
+fn fast_check_reports_scope_and_rejects_unknown_bindings() {
+    let f = Fixture::new();
+    let app = format!("{UI}<script lang=\"rust\">{TYPE_ERROR}</script>");
+    fs::write(f.0.join("App.rv"), &app).unwrap();
+    let data = invoke(&f.0, &["check", "--fast", "App.rv"], true);
+    assert_eq!(data["nativeChecked"], false);
+    assert_eq!(data["checkMode"], "contracts");
+    fs::write(f.0.join("App.rv"), app.replace("{{ n }}", "{{ unknown }}")).unwrap();
+    let err = invoke(&f.0, &["check", "--fast", "App.rv"], false);
+    assert_eq!(err["diagnostics"][0]["code"], "RV9001");
+}
+
+#[test]
+#[ignore = "Requires Ruvis and Cargo type checking"]
+fn full_check_maps_rustc_ranges_and_related_spans() {
+    let f = Fixture::new();
+    for external in [false, true] {
+        let script = TYPE_ERROR.replace('\n', "\r\n");
+        let (path, src) = if external {
+            fs::write(
+                f.0.join("App.rv"),
+                format!("{UI}\r\n<script lang=\"rust\" src=\"./logic.rs\"></script>"),
+            )
+            .unwrap();
+            ("logic.rs", script)
+        } else {
+            (
+                "App.rv",
+                format!("{UI}\r\n<script lang=\"rust\">\r\n{script}\r\n</script>"),
+            )
+        };
+        fs::write(f.0.join(path), &src).unwrap();
+        let data = invoke(&f.0, &["check", "App.rv"], false);
+        let ds = data["diagnostics"].as_array().unwrap();
+        for (code, needle) in [("E0308", "\"错误\""), ("E0425", "missing_value")] {
+            let d = ds.iter().find(|d| d["rustcCode"] == code).unwrap();
+            assert_eq!(d["code"], "RV9002");
+            assert!(d["file"].as_str().unwrap().ends_with(path));
+            let start = src.find(needle).unwrap();
+            assert_eq!(d["byte"], start);
+            assert_eq!(d["endByte"], start + needle.len());
+            let before = &src[..start];
+            let col = before.rsplit('\n').next().unwrap().encode_utf16().count();
+            assert_eq!(d["range"]["start"]["character"], col);
+            assert_eq!(
+                d["range"]["end"]["character"],
+                col + needle.encode_utf16().count()
+            );
+            assert_eq!(d["range"]["start"]["line"], before.lines().count() - 1);
+            assert!(d["rustc"]["rendered"].as_str().unwrap().contains(code));
+            if code == "E0308" {
+                assert_eq!(d["related"][0]["byte"], src.find("self.n").unwrap());
+            }
+        }
+        fs::write(
+            f.0.join(path),
+            src.replace("\"错误\"", "4").replace("missing_value", "2"),
+        )
+        .unwrap();
+        let valid = invoke(&f.0, &["check", "App.rv"], true);
+        assert_eq!(valid["nativeChecked"], true);
+        assert_eq!(valid["checkMode"], "full");
+    }
+}
+
 fn measure_native(dir: &Path, steps: Value) -> Vec<Value> {
     measure_collection(dir, steps, true)
 }

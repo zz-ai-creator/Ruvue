@@ -18,6 +18,7 @@ pub struct Options {
     pub tag: Option<String>,
     pub release: bool,
     pub watch: bool,
+    pub fast: bool,
     pub json: bool,
     pub manifest: Option<PathBuf>,
     pub preview: Value,
@@ -39,6 +40,7 @@ impl Options {
         while let Some(arg) = args.next() {
             let mut value = || args.next().ok_or(USAGE);
             match arg.as_str() {
+                "--fast" if command == "check" && !opts.fast => opts.fast = true,
                 "--manifest-path" => opts.manifest = Some(value()?.into()),
                 "--package" | "-p" => opts.package = Some(value()?),
                 "--workspace" => opts.workspace = true,

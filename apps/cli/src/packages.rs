@@ -356,7 +356,7 @@ impl Commands for Project {
                 let file = ruvue_build::prepare_library(self)?;
                 return Ok(json!({"library":true,"generated":file}));
             }
-            if matches!(o.command.as_str(), "build" | "check" | "test") {
+            if !o.fast && matches!(o.command.as_str(), "build" | "check" | "test") {
                 let result = Command::new("cargo")
                     .current_dir(&p.root)
                     .arg(&o.command)
@@ -366,10 +366,14 @@ impl Commands for Project {
                 if !result.status.success() {
                     return Err(String::from_utf8_lossy(&result.stderr).to_string().into());
                 }
-            } else if o.command != "context" {
+            } else if !o.fast && o.command != "context" {
                 return Err("Library has no application entry".into());
             }
             let mut data = json!({"project":self.info()?,"library":true});
+            if o.command == "check" {
+                data["checkMode"] = json!(if o.fast { "contracts" } else { "full" });
+                data["nativeChecked"] = json!(!o.fast);
+            }
             if o.command == "context" {
                 data["files"] = json!(seen);
                 data["capabilities"] = ruvis::capabilities();

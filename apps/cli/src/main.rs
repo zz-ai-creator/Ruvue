@@ -18,6 +18,7 @@ const USAGE: &str =
 ruvue exports [PACKAGE] [--json]\nruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
 Use inspect TAG --json for defaults, content rules, attributes and limitations.\nExample: ruvue inspect textarea --json. Use input for single-line text and textarea for multiline text.
 ruvue ir|check|emit|prepare|build|run|preview|tree|render|test [FILE] [--json]
+check --fast validates structure and contracts only. Plain check also type-checks Rust with Cargo.
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run and Ruvis tree accept --release.
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE). Add --texture-d3d11 for shared textures.
 Use --network-images for HTTP/HTTPS images in build, run, preview, tree, render or test.
@@ -40,6 +41,10 @@ fn main() -> ExitCode {
     };
     let mut data = match result {
         Ok(v) => v,
+        Err(e) if json && e.is::<ruvis::RustFailure>() => {
+            let report = e.downcast_ref::<ruvis::RustFailure>().unwrap();
+            json!({"ok":false,"diagnostics":report.diagnostics})
+        }
         Err(e) if json && e.is::<ruvue_backend_ruvis::Diagnostic>() => {
             let d = e.downcast_ref::<ruvue_backend_ruvis::Diagnostic>().unwrap();
             json!({"ok":false,"diagnostics":[{"code":"RV9002","severity":"error","file":d.file,"line":d.line,"column":d.column,"byte":d.byte,"message":d.message,"rendered":d.to_string()}]})

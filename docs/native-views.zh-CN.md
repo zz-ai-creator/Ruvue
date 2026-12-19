@@ -215,3 +215,9 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 - `python tools/check-rust-view.py <CLI> --cargo` 记录实际编译单元、链接、宿主哈希和修改时间，比较换色前、换色后与恢复后的渲染结果，另经 `prepare` 检查 Cargo 工程。
 - Windows 上执行 `powershell -NoProfile -File tools/check-rust-watch.ps1 <CLI>`，用 UI Automation 验证窗口、状态、错误恢复与 CSS 布局。追加 `-Components` 可核验在同一窗口增删嵌套循环、保留键控 `.vue` 子组件的状态及修改脚本时的重启提示。
 - `node tools/check-vue-templates.cjs <Vue 安装目录>` 用 Vue 3.5.22 编译固定模板，并用等价数据检查嵌套循环顺序和点击参数。Vue 仅用于兼容性测试。
+
+## 编辑时检查与错误定位
+
+- `ruvue check App.rv --fast --json` 检查结构、模板和组件契约。返回 `checkMode: "contracts"`、`nativeChecked: false`。项目发现仍可能读取 Cargo 元数据。快速检查可以接受函数体内的类型错误。
+- `ruvue check App.rv --json` 默认使用完整检查。Rust 应用对生成的检查宿主执行 `cargo check`，成功后报告 `checkMode: "full"`、`nativeChecked: true`。该命令不会链接最终应用，发布前仍应运行 build 和 test。纯脚本应用没有原生模块时，nativeChecked 为 false。库项目先运行 prepare 保持生成模块与来源同步。
+- Rust 应用中可映射的 RV9002 错误优先返回用户脚本位置。file 指向 .rv 或外部 .rs，byte 至 endByte 为从零开始、右端不含的 UTF-8 字节范围。line 与 column 从 1 开始，列按 Unicode 标量计数。编辑器使用 range，行和 UTF-16 列从 0 开始。rustcCode 保存错误编号，related 列出可映射的其他位置，rustc 保存原始诊断对象及展开信息。依赖和生成代码中的位置可能仅有原始诊断。
