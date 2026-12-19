@@ -120,3 +120,7 @@ Windows 上使用 Ruvis Git 检出 `d0f28da`。CLI 的源码与 1540f10 相同�
 ### M26 编辑中刷新与磁盘监听
 
 用 `python tools/check-rust-editor.py <CLI>` 对内联和外部 Rust 各启动一个 rust-analyzer 1.100.1。每个会话在保存前用 didChange 应用三处 count → total，补全中只保留新字段，定义位置映射回两种原文均为 total。随后引入同目录 disk.rs，将其定义从第 1 行移至第 3 行，仅写磁盘，不发送文件变动通知。两个会话的定义跳转均更新至第 3 行，格式化幂等和 CLI 检查通过。两次初始化仍各有一条 notify 路径警告，预生成 Cargo.lock 也可复现。证据仅覆盖已存在的同目录模块，不推断所有路径都能被监听。
+
+### 固定源码的 M24 全量混合组件复验
+
+在 `9ac913d` 的干净工作树执行 `cargo build --locked -p ruvue-cli` 和 `python tools/check-rust-library.py <CLI> --mixed`，运行时代码与 `589b38f` 相同。CLI SHA256 为 `CB45D17B20A999EF4FC93CAD66196D703DA20D1762E7864CC850EF9AA2131177`。本轮 post589.log 与前次 budget24.log 各 113 行，按序核对仅 8 行 Bridge timing 的末两列计时不同。QuickJS 和 V8 的嵌套事件 1024/1025 边界以及四组脚本桥接均通过。本次完整运行期间没有改动运行时代码。
