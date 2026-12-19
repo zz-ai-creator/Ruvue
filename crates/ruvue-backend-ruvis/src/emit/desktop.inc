@@ -48,6 +48,16 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     if !view.bridge.mounted || view.failure.is_some() {
         return;
     }
+    // Native workers wake this loop on reply. Submit input on this pass and
+    // drain ready replies on wake. Keep arm() as the deadline watchdog.
+    if false /* @native_frame */ && (view.bridge.session.worker.queued() != 0 || view.bridge.session.worker.busy()) {
+        match view.bridge.frame() {
+            Ok(true) => view.sync(scene),
+            Ok(false) => {}
+            Err(e) => view.fail(e),
+        }
+        if view.failure.is_some() { return; }
+    }
     // @watch_update
     if view.live.needs_refresh(scene, &view.bridge.model) {
         view.sync(scene);
