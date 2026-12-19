@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (69)
+## 使用与工程文档 (70)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -15,6 +15,7 @@
 - [CSS 通用能力问题记录](css-compat-issues.zh-CN.md) · `css-compat-issues.zh-CN.md`
 - [CSS Lite](css-lite.md) · `css-lite.md`
 - [CSS Lite](css-lite.zh-CN.md) · `css-lite.zh-CN.md`
+- [CSS 动画与过渡实施计划](css-motion-plan.zh-CN.md) · `css-motion-plan.zh-CN.md`
 - [CSS Lite box comparison](css-parity.md) · `css-parity.md`
 - [CSS Lite 盒模型对照](css-parity.zh-CN.md) · `css-parity.zh-CN.md`
 - [CSS Lite scope for Ruvis](css-scope.md) · `css-scope.md`
