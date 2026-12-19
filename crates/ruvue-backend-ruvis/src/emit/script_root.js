@@ -28,7 +28,22 @@
         if (!__rvmodels.has(name)) return __rvraw(name, ...init);
         const [index, event] = __rvmodels.get(name);
         const source = __rvraw(name, __rvinitial[index] ?? init[0]);
+        let bound = __rvinitial[index] !== undefined;
+        const tracker = __rvtrack(__rvid);
+        const cell = Object.freeze({get value() { return __track(cell, bound); }});
+        tracker.register(cell);
+        __rvmodels.set(name, {
+            update(next) {
+                const supplied = next !== undefined;
+                if (supplied || bound) source.value = supplied ? next : init[0];
+                if (bound !== supplied) {
+                    bound = supplied;
+                    tracker.write(cell);
+                }
+            }
+        });
         return Object.freeze({
+            get isBound() { return cell.value; },
             get value() { return source.value; },
             set value(next) { __rvemit(event, next); }
         });
@@ -39,6 +54,12 @@
         const index = __rvevents.indexOf(name);
         if (index < 0) throw TypeError("Unknown component event " + name);
         __rvqueue.push([index, args]);
+    }
+    function* __rvmodelResult(value) {
+        // Preserve assignment and postfix results. Short-circuiting writes
+        // and shadowed local bindings need no trip to the native owner.
+        if (__rvqueue.length) yield;
+        return value;
     }
     const __rvsync = new Map();
     const __rvtargets = new Map();
@@ -88,6 +109,13 @@
             __rvupdate(args);
         } else if (typeof target === "number") {
             __rvfields[target].value = args[0];
+            if (__rvframe) {
+                // A native model write resumes the same action. Publish just
+                // this cell so unread computed(previous) keeps its history.
+                const value = __rvfields[target].value;
+                __rvlast[target] = value;
+                return JSON.stringify([[[target, value]], __rvclock?.entries() ?? [], []]);
+            }
         } else {
             if (!Object.hasOwn(__rvactions, target)) throw TypeError("Unknown script action");
             if (__rvsync.has(target)) {

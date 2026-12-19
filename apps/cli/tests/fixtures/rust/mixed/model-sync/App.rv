@@ -1,0 +1,23 @@
+<template>
+  <window width="450px" height="480px">
+    <div>
+      <Field label="Accept" v-model="current" @update:modelValue="accept"/>
+      <Field label="Reject" :model-value="fixed" @update:modelValue="reject"/>
+      <Field label="Seed" :model-value="fixed"/>
+      <Field label="Local"/>
+      <text>Parent {{ current }}</text>
+      <text>Trace {{ trace }}</text>
+      <button @click="replace">Replace</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Field;
+struct State { current:String, fixed:String, trace:String }
+fn init()->State {State {current:"A".into(),fixed:"B".into(),trace:String::new()}}
+impl State {
+    fn accept(&mut self,v:String){ self.trace.push_str(&format!("{v}={};",self.current)); }
+    fn reject(&mut self,v:String){ self.trace.push_str(&format!("{v};")); }
+    fn replace(&mut self){ self.fixed="C".into(); }
+}
+</script>

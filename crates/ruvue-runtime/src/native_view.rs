@@ -432,6 +432,12 @@ impl NativeView {
             instance.cache.clear();
             let mut effective = std::borrow::Cow::Borrowed(props);
             for (&field, &port) in &self.plan.sites[site].local_models {
+                // Script models track presence independently of their local value.
+                if instance.component.script_id().is_some()
+                    && matches!(props.get(port), Some(Scalar::Absent(_)))
+                {
+                    continue;
+                }
                 if instance.props.get(port) == props.get(port) {
                     *effective
                         .to_mut()

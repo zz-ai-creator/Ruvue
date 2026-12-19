@@ -1,0 +1,16 @@
+<template>
+  <button @click="start">{{ label }} {{ runs }}</button>
+</template>
+<script setup lang="ts">
+import { setTimeout } from "ruvue/timers"
+const props = defineProps<{label:string}>()
+const emit = defineEmits<{done:[label:string]}>()
+const runs = ref(0)
+const register = inject("register")
+const release = register(props.label)
+onUnmounted(() => release())
+function start() {
+    runs.value++
+    setTimeout(() => emit("done", props.label), 50)
+}
+</script>

@@ -119,12 +119,15 @@ pub(super) fn adapt(
             .collect::<Result<Vec<_>>>()?;
         m.emits.insert(name.clone(), (name.clone(), args));
     }
-    if let Some(emitter) = &setup.emitter {
-        let actions = synchronous::actions(&setup.code, emitter);
-        m.adapter = Some(format!(
-            "const {emitter}=__rvemit;\n{}{actions}",
-            setup.code
-        ));
+    if setup.emitter.is_some() || !setup.models.is_empty() {
+        let emitter = setup.emitter.as_deref().unwrap_or_default();
+        let actions = synchronous::actions(&setup.code, emitter, &setup.models);
+        let prefix = setup
+            .emitter
+            .as_ref()
+            .map(|name| format!("const {name}=__rvemit;\n"))
+            .unwrap_or_default();
+        m.adapter = Some(format!("{prefix}{}{actions}", setup.code));
     }
     m.root_site();
     for (name, p) in &setup.interface.properties {

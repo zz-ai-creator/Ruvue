@@ -1,0 +1,34 @@
+<template>
+  <window width="420px" height="420px">
+    <div>
+      <button @click="reverse">Reverse</button>
+      <button @click="remove">Remove A</button>
+      <button @click="restore">Restore A</button>
+      <button @click="clear">Clear</button>
+      <Ledger>
+        <div v-for="row in rows" :key="row.id">
+          <Job :label="row.label" @done="record"/>
+        </div>
+      </Ledger>
+      <text>Results {{ trace }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Job;
+use crate::views::Ledger;
+struct Row { id:i32, label:String }
+struct State { rows:Vec<Row>, trace:String }
+fn init()->State {
+    State { rows:vec![Row{id:1,label:"A".into()},Row{id:2,label:"B".into()}], trace:String::new() }
+}
+impl State {
+    fn reverse(&mut self) { self.rows.reverse(); }
+    fn clear(&mut self) { self.rows.clear(); }
+    fn remove(&mut self) { self.rows.retain(|row|row.id!=1); }
+    fn restore(&mut self) {
+        if self.rows.len()==1 { self.rows.push(Row{id:1,label:"A".into()}); }
+    }
+    fn record(&mut self, label:String) { self.trace.push_str(&label); }
+}
+</script>

@@ -1,0 +1,21 @@
+<template>
+  <div>
+    <button @click="run">{{ label }} {{ draft }}</button>
+    <text>{{ label }} {{ mode }} {{ observed }}</text>
+    <text>History {{ history }}</text>
+  </div>
+</template>
+<script setup lang="ts">
+const props = defineProps<{label:string}>()
+const draft = defineModel<string>({default:"Z"})
+const observed = ref("ready")
+const history = computed<string>((previous = "") => [previous, draft.value].join("/"))
+const mode = computed(() => [draft.isBound ? "bound" : "absent"].join(""))
+const append = () => draft.value += "x"
+function run() {
+  const first = append()
+  const read = draft.value
+  const second = (draft.value += "y")
+  observed.value = [first, read, second, draft.value].join("/")
+}
+</script>

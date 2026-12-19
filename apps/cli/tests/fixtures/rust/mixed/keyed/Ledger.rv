@@ -1,0 +1,22 @@
+<template>
+  <div>
+    <slot/>
+    <button @click="inspect">Inspect</button>
+    <text>Instances {{ summary }}</text>
+  </div>
+</template>
+<script setup lang="ts">
+const summary = ref("pending")
+let serial = 0
+const active = new Map()
+provide("register", label => {
+    const id = ++serial
+    active.set(id, label + id)
+    return () => {
+        if (!active.delete(id)) throw Error("Double disposal")
+    }
+})
+function inspect() {
+    summary.value = serial + ":" + Array.from(active.values()).join(",")
+}
+</script>

@@ -25,7 +25,7 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
         if m.models.contains(key) {
             let event = format!("update-{}", key.replace('_', "-"));
             writeln!(props, "__rvmodels.set({name:?}, [{i},{event:?}]);").unwrap();
-            writeln!(updates, "__rvraw({name:?}).value=__rvnext[{i}];").unwrap();
+            writeln!(updates, "__rvmodels.get({name:?}).update(__rvnext[{i}]);").unwrap();
         } else {
             let value = |arg: &str| match m.script_defaults.get(name) {
                 Some(default) => format!("{arg}[{i}] === undefined ? {default} : {arg}[{i}]"),

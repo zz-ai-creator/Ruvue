@@ -1,0 +1,18 @@
+[
+  {"click":"Inspect"}, {"assertVisible":"Instances 2:A1,B2"},
+  {"click":"A 0"}, {"click":"B 0"}, {"click":"B 1"},
+  {"advanceMs":25}, {"click":"Reverse"},
+  {"assertVisible":"A 1"}, {"assertVisible":"B 2"},
+  {"key":"Tab"}, {"assertFocused":"Remove A"},
+  {"key":"Tab"}, {"key":"Tab"}, {"key":"Tab"}, {"assertFocused":"B 2"},
+  {"click":"Inspect"}, {"assertVisible":"Instances 2:A1,B2"},
+  {"click":"Remove A"}, {"assertHidden":"A 1"},
+  {"click":"Inspect"}, {"assertVisible":"Instances 2:B2"},
+  {"click":"Restore A"}, {"assertVisible":"A 0"},
+  {"click":"A 0"}, {"advanceMs":25}, {"assertVisible":"Results BB"},
+  {"advanceMs":24}, {"assertVisible":"Results BB"},
+  {"advanceMs":1}, {"assertVisible":"Results BBA"},
+  {"assertVisible":"A 1"}, {"assertVisible":"B 2"},
+  {"click":"Inspect"}, {"assertVisible":"Instances 3:B2,A3"},
+  {"click":"Clear"}, {"click":"Inspect"}, {"assertVisible":"Instances 3:"}
+]

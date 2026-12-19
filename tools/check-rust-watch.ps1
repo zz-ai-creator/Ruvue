@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -9,7 +9,22 @@ $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
 $extra = ''
-if ($EventBinding) {
+if ($ModelBinding) {
+    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
+    $extra = ' --engine ' + $Mixed
+    $source = Join-Path $folder 'App.rv'
+    $init = @'
+<template><window width="360px" height="260px"><Field label="Seed" :model-value="fixed"/></window></template>
+<script lang="rust">
+use crate::views::Field;
+struct State { fixed:String }
+fn init()->State { State { fixed:"B".into() } }
+</script>
+'@
+    [IO.File]::WriteAllText($source, $init)
+    $field = [IO.File]::ReadAllText((Join-Path $root 'apps/cli/tests/fixtures/rust/mixed/model-sync/Field.rv'))
+    [IO.File]::WriteAllText((Join-Path $folder 'Field.rv'), $field.Replace('{{ label }} {{ draft }}', '{{ label }} {{ mode }} {{ draft }}'))
+} elseif ($EventBinding) {
     if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
     $extra = ' --engine ' + $Mixed
     $source = Join-Path $folder 'App.rv'
@@ -181,7 +196,22 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($EventBinding) {
+    if ($ModelBinding) {
+        $null = Wait-WatchControl 'Seed bound B'
+        $before = $process.MainWindowHandle
+        $local = $init.Replace(' :model-value="fixed"', '')
+        [IO.File]::WriteAllText($source, $local)
+        Wait-WatchMessage 'applied view revision 1'
+        Invoke-WatchAction (Wait-WatchControl 'Seed absent Z')
+        $null = Wait-WatchControl 'Seed absent Zxy'
+        [IO.File]::WriteAllText($source, $local.Replace('Seed','Local'))
+        Wait-WatchMessage 'applied view revision 2'
+        $null = Wait-WatchControl 'Local absent Zxy'
+        [IO.File]::WriteAllText($source, $init)
+        Wait-WatchMessage 'applied view revision 3'
+        $final = 'Seed bound B'
+        $null = Wait-WatchControl $final
+    } elseif ($EventBinding) {
         Invoke-WatchAction (Wait-WatchControl 'Send 0')
         $null = Wait-WatchControl 'Received 1'
         $before = $process.MainWindowHandle

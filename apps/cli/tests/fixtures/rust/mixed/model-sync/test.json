@@ -1,0 +1,23 @@
+[
+  {"click":"Accept A"},
+  {"assertVisible":"Accept Axy"},
+  {"assertVisible":"Parent Axy"},
+  {"assertVisible":"History /A/Axy"},
+  {"assertVisible":"Trace Ax=Ax;Axy=Axy;"},
+  {"assertVisible":"Accept bound Ax/Ax/Axy/Axy"},
+  {"click":"Reject B"},
+  {"assertVisible":"Reject B"},
+  {"assertVisible":"Reject bound Bx/B/By/B"},
+  {"assertVisible":"Trace Ax=Ax;Axy=Axy;Bx;By;"},
+  {"click":"Seed B"},
+  {"assertVisible":"Seed Bxy"},
+  {"assertVisible":"Seed bound Bx/Bx/Bxy/Bxy"},
+  {"click":"Local Z"},
+  {"assertVisible":"Local Zxy"},
+  {"assertVisible":"Local absent Zx/Zx/Zxy/Zxy"},
+  {"click":"Replace"},
+  {"assertVisible":"Seed C"},
+  {"assertVisible":"Reject C"},
+  {"assertVisible":"Local Zxy"},
+  {"assertVisible":"Local absent Zx/Zx/Zxy/Zxy"}
+]

@@ -1,8 +1,9 @@
 //! Compile synchronous setup actions and their emitting helpers as resumable
 //! checkpoints. Keep the originals for ordinary calls outside the dispatcher.
 use oxc_ast::ast::{
-    ArrowFunctionBody, ArrowFunctionExpression, BindingPattern, CallExpression, Class, Expression,
-    ExpressionStatement, FormalParameters, FunctionBody, Statement,
+    ArrowFunctionBody, ArrowFunctionExpression, AssignmentExpression, AssignmentTarget,
+    BindingPattern, CallExpression, Class, Expression, ExpressionStatement, FormalParameters,
+    FunctionBody, SimpleAssignmentTarget, Statement, StaticMemberExpression, UpdateExpression,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, SourceType, Span};
@@ -11,14 +12,39 @@ use std::collections::{BTreeMap, BTreeSet};
 struct Call<'a> {
     name: &'a str,
     span: Span,
-    callee: Span,
+    callee: Option<Span>,
 }
 #[derive(Default)]
 struct Frame<'a> {
     calls: Vec<Call<'a>>,
     statements: BTreeMap<u32, u32>,
 }
+impl<'a> Frame<'a> {
+    fn write(&mut self, field: &StaticMemberExpression<'a>, span: Span) {
+        if field.property.name == "value"
+            && let Expression::Identifier(id) = &field.object
+        {
+            self.calls.push(Call {
+                name: id.name.as_str(),
+                span,
+                callee: None,
+            });
+        }
+    }
+}
 impl<'a> Visit<'a> for Frame<'a> {
+    fn visit_assignment_expression(&mut self, expr: &AssignmentExpression<'a>) {
+        if let AssignmentTarget::StaticMemberExpression(field) = &expr.left {
+            self.write(field, expr.span);
+        }
+        walk::walk_assignment_expression(self, expr);
+    }
+    fn visit_update_expression(&mut self, expr: &UpdateExpression<'a>) {
+        if let SimpleAssignmentTarget::StaticMemberExpression(field) = &expr.argument {
+            self.write(field, expr.span);
+        }
+        walk::walk_update_expression(self, expr);
+    }
     // Nested callbacks have their own frame. Yield is also illegal in defaults.
     fn visit_formal_parameters(&mut self, _: &FormalParameters<'a>) {}
     fn visit_function_body(&mut self, _: &FunctionBody<'a>) {}
@@ -36,7 +62,7 @@ impl<'a> Visit<'a> for Frame<'a> {
             self.calls.push(Call {
                 name: id.name.as_str(),
                 span: call.span,
-                callee: id.span,
+                callee: Some(id.span),
             });
         }
         walk::walk_call_expression(self, call);
@@ -53,7 +79,7 @@ impl Frame<'_> {
     ) -> String {
         let mut insertions = Vec::new();
         for call in &self.calls {
-            let direct = call.name == emitter;
+            let direct = call.callee.is_none() || call.name == emitter;
             if !direct && !resumable.contains(call.name) {
                 continue;
             }
@@ -73,8 +99,13 @@ impl Frame<'_> {
                 insertions.push((start, "("));
                 insertions.push((end, ")"));
             }
-            insertions.push((start, "yield* __rvresolve("));
-            insertions.push((call.callee.end, ")"));
+            if let Some(callee) = call.callee {
+                insertions.push((start, "yield* __rvresolve("));
+                insertions.push((callee.end, ")"));
+            } else {
+                insertions.push((start, "yield* __rvmodelResult("));
+                insertions.push((end, ")"));
+            }
         }
         insertions.sort_by_key(|(pos, _)| *pos);
         let mut out = String::new();
@@ -144,7 +175,7 @@ impl<'a> Action<'a> {
     }
 }
 
-pub(super) fn actions(source: &str, emitter: &str) -> String {
+pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, String>) -> String {
     let arena = oxc_allocator::Allocator::default();
     let parsed = oxc_parser::Parser::new(&arena, source, SourceType::mjs()).parse();
     let mut frames = BTreeMap::new();
@@ -179,13 +210,21 @@ pub(super) fn actions(source: &str, emitter: &str) -> String {
             _ => {}
         }
     }
-    for (&key, action) in &frames {
-        for call in &action.frame.calls {
-            callers.entry(call.name).or_default().push(key);
-        }
-    }
     let mut pending = vec![emitter];
     let mut resumable = BTreeSet::new();
+    for (&key, action) in &mut frames {
+        action
+            .frame
+            .calls
+            .retain(|call| call.callee.is_some() || models.values().any(|v| v == call.name));
+        for call in &action.frame.calls {
+            if call.callee.is_some() {
+                callers.entry(call.name).or_default().push(key);
+            } else if resumable.insert(key) {
+                pending.push(key);
+            }
+        }
+    }
     while let Some(target) = pending.pop() {
         for &caller in callers.get(target).into_iter().flatten() {
             if resumable.insert(caller) {
@@ -204,6 +243,31 @@ pub(super) fn actions(source: &str, emitter: &str) -> String {
 }
 
 #[test]
+fn checkpoints_only_for_model_writes_in_the_current_frame() {
+    let js = actions(
+        r#"
+        const step = () => draft.value++
+        function apply() {
+            const old = step()
+            ++draft.value
+            draft.value += old
+            other.value++
+            later(() => draft.value++)
+        }
+        function unrelated() { other.value = draft.value }
+        "#,
+        "",
+        &BTreeMap::from([("modelValue".into(), "draft".into())]),
+    );
+    assert_eq!(js.matches("__rvsync.set(").count(), 2);
+    assert_eq!(js.matches("yield* __rvmodelResult(").count(), 3);
+    assert!(js.contains("__rvmodelResult(draft.value++)"));
+    assert!(js.contains("__rvmodelResult(++draft.value)"));
+    assert!(js.contains("yield* __rvresolve(step)"));
+    assert!(js.contains("later(() => draft.value++)"));
+}
+
+#[test]
 fn delegates_only_reachable_synchronous_helpers() {
     let js = actions(
         r#"
@@ -214,6 +278,7 @@ fn delegates_only_reachable_synchronous_helpers() {
         async function deferred() { via(1) }
     "#,
         "notify",
+        &BTreeMap::new(),
     );
     assert_eq!(js.matches("__rvsync.set(").count(), 3);
     assert_eq!(js.matches("yield* __rvresolve(via)").count(), 2);
@@ -244,6 +309,7 @@ fn checkpoints_belong_to_the_dispatch_frame() {
        async function load() { notify("async") }
     "#,
         "notify",
+        &BTreeMap::new(),
     );
     assert_eq!(js.matches("yield* __rvresolve(notify)").count(), 5);
     assert!(js.contains(r#"void ((yield* __rvresolve(notify)("start")) || observe(previous))"#));

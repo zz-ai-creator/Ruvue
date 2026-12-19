@@ -188,21 +188,23 @@ scenario="test.json"
             failure = run(app, "check", "--engine", "quickjs", ok=False)
             assert "Missing prop label" in str(failure["diagnostics"]), failure["diagnostics"]
             write(entry, (defaults / "App.rv").read_text())
-        models = mixed / "models"
-        write(app / "test.json", (models / "test.json").read_text())
-        for lang in ("ts", "js"):
-            for file in models.glob("*.rv"):
-                source = file.read_text()
-                if lang == "js":
-                    source = (source.replace('lang="ts"', 'lang="js"')
-                              .replace("defineProps<{label:string}>()", "defineProps({label:String})")
-                              .replace("defineModel<string>", "defineModel")
-                              .replace("defineModel<boolean>", "defineModel"))
-                write(app / "src" / file.name, source)
-            for engine in ("quickjs", "v8"):
-                result = run(app, "test", "--engine", engine)
-                assert result["requiresVm"] and len(result["steps"]) == 31
-                print("Rust model", lang, engine, len(result["steps"]), flush=True)
+        for suite, count in (("models", 31), ("model-sync", 21)):
+            models = mixed / suite
+            write(app / "test.json", (models / "test.json").read_text())
+            for lang in ("ts", "js"):
+                for file in models.glob("*.rv"):
+                    source = file.read_text()
+                    if lang == "js":
+                        source = (source.replace('lang="ts"', 'lang="js"')
+                                  .replace("defineProps<{label:string}>()", "defineProps({label:String})")
+                                  .replace("defineModel<string>", "defineModel")
+                                  .replace("computed<string>", "computed")
+                                  .replace("defineModel<boolean>", "defineModel"))
+                    write(app / "src" / file.name, source)
+                for engine in ("quickjs", "v8"):
+                    result = run(app, "test", "--engine", engine)
+                    assert result["requiresVm"] and len(result["steps"]) == count
+                    print(suite, lang, engine, len(result["steps"]), flush=True)
         context = mixed / "context"
         for file in context.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())
@@ -231,14 +233,15 @@ scenario="test.json"
             failure = run(app, "check", "--engine", "quickjs", ok=False)
             assert message in str(failure["diagnostics"]), failure["diagnostics"]
         write(app / "src/Panel.rv", panel)
-        lifetime = mixed / "lifetime"
-        for file in lifetime.glob("*.rv"):
-            write(app / "src" / file.name, file.read_text())
-        write(app / "test.json", (lifetime / "test.json").read_text())
-        for engine in ("quickjs", "v8"):
-            result = run(app, "test", "--engine", engine)
-            assert result["requiresVm"] and len(result["steps"]) == 20
-            print("async remount", engine, len(result["steps"]), flush=True)
+        for suite, count in (("lifetime", 20), ("keyed", 37)):
+            lifetime = mixed / suite
+            for file in lifetime.glob("*.rv"):
+                write(app / "src" / file.name, file.read_text())
+            write(app / "test.json", (lifetime / "test.json").read_text())
+            for engine in ("quickjs", "v8"):
+                result = run(app, "test", "--engine", engine)
+                assert result["requiresVm"] and len(result["steps"]) == count
+                print(suite, engine, len(result["steps"]), flush=True)
         sync = mixed / "sync"
         for file in sync.glob("*.rv"):
             write(app / "src" / file.name, file.read_text())
