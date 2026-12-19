@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("--mixed", action="store_true")
+parser.add_argument("--parity", type=Path, help="Capture the three ClearField consumers in a fresh directory")
 args = parser.parse_args()
 cli = args.cli.resolve()
 
@@ -25,6 +26,58 @@ def run(path, *cmd, ok=True):
                             encoding="utf-8", errors="replace")
     assert (result.returncode == 0) == ok, (cmd, result.stderr[-1500:], result.stdout[-1500:])
     return json.loads(result.stdout)
+
+
+def clear_field_parity(app, entry, mixed, output):
+    from PIL import Image, ImageChops
+    output.mkdir(parents=True)
+    original = json.loads((mixed / "test.json").read_text())
+    report = []
+    for theme in ("light", "dark"):
+        for scale in (1, 2):
+            baseline = None
+            for parent, engines in [("Native", ["native"]), ("App", ["quickjs", "v8"]),
+                                    ("Plain", ["quickjs", "v8"])]:
+                write(entry, (mixed / f"{parent}.rv").read_text()
+                      .replace("crate::views", "kit::views")
+                      .replace('ClearField from "./ClearField.rv"', '{ ClearField } from "kit"'))
+                for engine in engines:
+                    key = f"{theme}-{scale}-{parent}-{engine}"
+                    folder = output / key
+                    folder.mkdir()
+                    opts = ("--theme", theme, "--scale", str(scale), "--engine", engine)
+                    tree = run(app, "tree", *opts)
+                    write(folder / "tree.json", json.dumps(tree))
+                    steps, frames = [], []
+                    for i, step in enumerate(original):
+                        steps.append(step)
+                        if i in (1, 4, 8, 12, 14):
+                            path = folder / f"{i}.png"
+                            steps.extend([{"inspect":"Name"}, {"inspect":"Clear"}, {"screenshot":str(path)}])
+                            frames.append(path)
+                    write(app / "test.json", json.dumps(steps))
+                    result = run(app, "test", *opts)
+                    write(folder / "result.json", json.dumps(result))
+                    assert result["engine"] == tree["engine"] == engine
+                    assert result["requiresVm"] == tree["requiresVm"] == (engine != "native")
+                    assert len(result["steps"]) == len(steps)
+                    trace = [s for s in result["steps"] if s["action"] != "screenshot"]
+                    current = tree["elements"], trace, result["events"], frames
+                    if baseline is None:
+                        baseline = current
+                    checks = dict(zip(("tree", "trace", "events"),
+                                      (a == b for a, b in zip(current[:3], baseline[:3]))))
+                    for path, ref in zip(frames, baseline[3], strict=True):
+                        with Image.open(path) as a, Image.open(ref) as b:
+                            equal = a.size == b.size and a.convert("RGBA").tobytes() == b.convert("RGBA").tobytes()
+                            if not equal and a.size == b.size:
+                                ImageChops.difference(a.convert("RGB"), b.convert("RGB")).save(
+                                    path.with_suffix(".diff.png"))
+                            checks[path.stem] = equal
+                    report.append({"case":key, "checks":checks})
+                    write(output / "report.json", json.dumps(report, indent=2))
+                    print(key, [k for k, passed in checks.items() if not passed], flush=True)
+    assert len(report) == 20 and all(all(row["checks"].values()) for row in report)
 
 
 with tempfile.TemporaryDirectory(prefix="ruvue-library-") as tmp:
@@ -82,12 +135,15 @@ scenario="test.json"
 ''')
     write(app / "src/main.rs", 'fn main() {}')
     entry = app / "src/App.rv"
-    if args.mixed:
+    if args.mixed or args.parity:
         mixed = fixtures / "mixed"
         with (kit / "Cargo.toml").open("a", encoding="utf-8") as out:
             out.write('ClearField="src/ClearField.rv"\n')
         write(kit / "src/ClearField.rv", (mixed / "ClearField.rv").read_text())
         run(kit, "prepare")
+        if args.parity:
+            clear_field_parity(app, entry, mixed, args.parity.resolve())
+            raise SystemExit(0)
         def measure(test, scenario, engine, *, checkpoints=(), callbacks=None):
             wire = run(app, "emit", "--engine", engine)["view"]
             wire["mode"] = "inspect"

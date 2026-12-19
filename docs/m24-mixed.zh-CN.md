@@ -147,6 +147,14 @@ Rust 父组件的 `Refs` 可以声明 `counter: Option<Snapshot>`，其中 `Snap
 
 在两个引擎各用 TS、JS 执行 21 步模型测试，复用原有接受、拒绝、外部替换、本地默认值与计算历史断言。另在 JS → Rust → TS 链上分别给发射器和中间函数声明局部别名，连续两轮各三次调用，每次检查父状态立即可见。原 1024 次事件上限和 QuickJS 200ms 跨段中断测试保留。
 
+## 公开组件跨语言画面对照
+
+运行 `python tools/check-rust-library.py <CLI> --parity <新输出目录>`，需要 Pillow。临时工作区中的 kit 仅准备一次，三个调用方都从该包导入同一个 Rust ClearField。Rust 父级使用 native，TS 和 JS 父级各使用 QuickJS、V8。明暗主题和 1×、2× 各取纯 Rust 作为同档基准。
+
+3ea38cd 的 CLI 完成 20 组各 30 步。每组保留 tree、test 结果，并在首次聚焦、输入 Ada、键盘清除、输入 Ben、指针清除后检查输入框和按钮并截屏。16 组脚本消费者的初始树、非截图步骤、焦点、选区、样式及语义均与对应 Rust 组一致。100 张 PNG 按主题、倍率和状态分为 20 组，每组五张 SHA256 相同，RGBA 零差。仅比较同档消费者，不代表浏览器对照或实际读屏验收。
+
+此场景的 CLI 外部事件列表均为空。组件通知另由 `--mixed` 检查两次 Clear 各产生一个组件事件、一个监听器调用，并由父级显示接收的旧值。
+
 ## 旧应用与中断恢复
 
 用 `python tools/check-script-compat.py <CLI> <输出目录>` 对未经修改的脚本示例执行原场景。每个引擎单独保留完整 JSON 和标准错误，逐步检查退出状态、诊断、引擎、断言数量及结果，并对照两端的 steps 和 events。用 `--case reader` 可单独重放指定场景。
