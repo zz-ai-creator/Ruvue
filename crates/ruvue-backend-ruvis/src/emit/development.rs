@@ -405,7 +405,7 @@ impl Program {
             if module.declarations().any(|m| m.adapter.is_some()) {
                 host.push_str("use ruvue_runtime::ScriptEngine;\n");
                 host.push_str(include_str!("engine.inc"));
-                host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents)->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create(engine,document().adapter.ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events)}");
+                host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents,exposed:&'static [usize])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create_with_exposed(engine,document().adapter.ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events,exposed)}");
             }
             host.push_str(&rust_module(module));
         }
@@ -580,7 +580,19 @@ fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
                 })
                 .collect::<Vec<_>>()
                 .join(",");
-            factories.push(format!("|props|script_root::<{i}>(props,&[{events}])"));
+            let exposed = m
+                .script_exposed
+                .values()
+                .map(|local| {
+                    m.reads
+                        .keys()
+                        .position(|name| name == local)
+                        .expect("checked script exposure")
+                })
+                .collect::<Vec<_>>();
+            factories.push(format!(
+                "|props|script_root::<{i}>(props,&[{events}],&{exposed:?})"
+            ));
             continue;
         }
         if !m.library.is_empty() {

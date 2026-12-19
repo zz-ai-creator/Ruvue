@@ -195,6 +195,16 @@ pub(super) fn adapt(
             m.getters.insert(name.clone());
         }
     }
+    for (public, local) in &setup.exposed {
+        let (ty, _) = m.reads.get(local).ok_or_else(|| {
+            Error::new(
+                offset,
+                format!("Expected a scalar exposed field for {public}"),
+            )
+        })?;
+        m.exposed.insert(public.clone(), *ty);
+        m.script_exposed.insert(public.clone(), local.clone());
+    }
     // The ordinary script provide() call still runs. Export only direct,
     // statically named scalar cells to typed Rust descendants.
     let arena = oxc_allocator::Allocator::default();

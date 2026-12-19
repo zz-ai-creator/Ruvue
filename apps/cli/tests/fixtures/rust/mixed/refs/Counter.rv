@@ -1,0 +1,7 @@
+<template><button @click="add">Increase</button></template>
+<script setup lang="ts">
+const privateCount = ref(0)
+function add() { privateCount.value++ }
+defineExpose({ total: privateCount })
+</script>
+<style scoped>button { height:32px; }</style>

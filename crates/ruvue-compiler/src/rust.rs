@@ -82,6 +82,7 @@ pub struct Module {
     /// Static provide(key, ref) declarations. None shadows a non-scalar provider.
     pub script_providers: BTreeMap<String, Option<String>>,
     pub script_ports: BTreeMap<String, String>,
+    pub script_exposed: BTreeMap<String, String>,
     pub script_timers: BTreeSet<String>,
     pub script_untyped_events: BTreeSet<String>,
     pub script_args: BTreeMap<String, Vec<String>>,
@@ -1183,7 +1184,9 @@ impl Module {
                     .map(|_| {
                         format!(
                             "/script:{:?}/{:?}/{:?}",
-                            m.script_args, m.script_ports, m.script_untyped_events
+                            m.script_args,
+                            (&m.script_ports, &m.script_exposed),
+                            m.script_untyped_events
                         )
                     })
                     .unwrap_or_default();

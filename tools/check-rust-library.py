@@ -361,6 +361,20 @@ scenario="test.json"
                     first = failure["diagnostics"][0]
                     assert first["step"] == 4 and "bad branch" in first["message"], first
                 print(suite, engine, len(result["steps"]), flush=True)
+        write(entry, (fixtures / "refs/App.rv").read_text())
+        write(app / "test.json", (fixtures / "refs/test.json").read_text())
+        exposed = (mixed / "refs/Counter.rv").read_text()
+        for lang in ("ts", "js"):
+            counter = app / "src/Counter.rv"
+            code = exposed.replace('lang="ts"', f'lang="{lang}"')
+            write(counter, code.replace("total: privateCount", "privateCount"))
+            failure = run(app, "check", "--engine", "quickjs", ok=False)
+            assert "Reference snapshot must match" in str(failure["diagnostics"])
+            write(counter, code)
+            for engine in ("quickjs", "v8"):
+                result = run(app, "test", "--engine", engine)
+                assert result["requiresVm"] and len(result["steps"]) == 12
+                print("Script snapshot", lang, engine, len(result["steps"]), flush=True)
         bridge = mixed / "bridge"
         for file in ("App.rv", "adapter.rs"):
             write(app / "src" / file, (bridge / file).read_text())

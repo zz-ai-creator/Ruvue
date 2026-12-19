@@ -214,6 +214,7 @@ pub struct ScriptRoot {
     pending: Emissions,
     suspended: bool,
     types: &'static [Type],
+    exposed: &'static [usize],
     values: Vec<Option<Scalar>>,
     eager: String,
 }
@@ -235,6 +236,17 @@ impl ScriptRoot {
         props: &[Scalar],
         events: ScriptEvents,
     ) -> Result<Box<dyn Component>> {
+        Self::create_with_exposed(engine, script, module, types, props, events, &[])
+    }
+    pub fn create_with_exposed(
+        engine: EngineFactory,
+        script: &'static str,
+        module: usize,
+        types: &'static [Type],
+        props: &[Scalar],
+        events: ScriptEvents,
+        exposed: &'static [usize],
+    ) -> Result<Box<dyn Component>> {
         Ok(Box::new(Self {
             timers: Timers::default(),
             engine,
@@ -248,6 +260,7 @@ impl ScriptRoot {
             pending: vec![],
             suspended: false,
             types,
+            exposed,
             values: vec![],
             eager: "[]".into(),
         }))
@@ -471,6 +484,9 @@ impl Component for ScriptRoot {
         let initial = session.call("__rvMount", &args)?;
         self.session = Some(session.clone());
         self.accept(initial, true)
+    }
+    fn expose(&self) -> Result<Vec<Scalar>> {
+        self.exposed.iter().map(|&field| self.read(field)).collect()
     }
     fn read(&self, index: usize) -> Result<Scalar> {
         if let Some(value) = self.values.get(index).ok_or(Error::Closed)? {
