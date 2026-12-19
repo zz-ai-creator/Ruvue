@@ -570,7 +570,8 @@ struct Live {
     animations: HashMap<(Handle,u8), PaintClock>,
 }
 impl Live {
-    fn present_bitmaps(&self, _scene: &mut Scene) -> Result<(), String> {
+    fn present_bitmaps(&mut self, _scene: &mut Scene) -> Result<(), String> {
+        // @graphics_present
         // @surface_bitmaps
         Ok(())
     }

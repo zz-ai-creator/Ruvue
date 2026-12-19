@@ -6,7 +6,7 @@ struct NativeGraphic {
     frame: ruvue_runtime::graphics::Frame,
     world: Option<ui::Drawing>,
     camera: ui::Camera,
-    submitted: Option<([u32; 2], f32)>,
+    submitted: Option<([f32; 2], f32)>,
 }
 
 fn graphic_error(e: ui::Error) -> String { format!("Native graphics: {e:?}") }
@@ -108,17 +108,22 @@ impl Live {
         if self.graphics.is_empty() { return Ok(()); }
         let scale = scene.physical_size()[0] as f32 / scene.logical_size()[0];
         for g in self.graphics.values_mut() {
-            if let Some(world) = &mut g.world {
-                let frame = world.sync_viewport(scene, g.host, g.camera).map_err(graphic_error)?;
-                if let Some(f) = frame && f.frame.tiles != 0 && std::env::var_os("RUVUE_GRAPHICS_TRACE").is_some() {
-                    eprintln!("drawing paths={} bitmap={}",f.vector_tiles,f.bitmap_tiles);
-                }
-                continue;
-            }
+            // Layout can advance independently of model patches (CSS transitions,
+            // native resize or a scale change at constant logical size).
             scene.resolved_width(g.host).map_err(graphic_error)?;
             let Some([_,_,w,h]) = scene.layout_bounds(g.host).map_err(graphic_error)? else {continue};
+            let viewport = ([w,h],scale);
+            if w <= 0. || h <= 0. || g.submitted == Some(viewport) { continue; }
+            if let Some(world) = &mut g.world {
+                let frame = world.sync_viewport(scene, g.host, g.camera).map_err(graphic_error)?;
+                if let Some(f) = &frame && f.frame.tiles != 0 && std::env::var_os("RUVUE_GRAPHICS_TRACE").is_some() {
+                    eprintln!("drawing paths={} bitmap={}",f.vector_tiles,f.bitmap_tiles);
+                }
+                if frame.is_some() { g.submitted = Some(viewport); }
+                continue;
+            }
             let size = [w,h].map(|s| (s * scale).ceil() as u32);
-            if size.contains(&0) || g.submitted == Some((size,scale)) { continue; }
+            if size.contains(&0) { continue; }
             let Frame::Canvas(paths) = &g.frame else { unreachable!() };
             let mut c = ui::Canvas2D::recording(size[0],size[1]).map_err(graphic_error)?;
             c.scale(scale, scale);
@@ -136,7 +141,7 @@ impl Live {
             if std::env::var_os("RUVUE_GRAPHICS_TRACE").is_some() {
                 eprintln!("canvas {submission:?}");
             }
-            g.submitted = Some((size,scale));
+            g.submitted = Some(viewport);
         }
         Ok(())
     }

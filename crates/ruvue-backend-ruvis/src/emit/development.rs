@@ -306,6 +306,7 @@ impl Program {
                     continue;
                 }"#)
                 .replace("// @graphics_init","graphics:BTreeMap::new(),")
+                .replace("// @graphics_present","self.sync_graphics(_scene)?;")
                 .replace("// @graphics_sync","self.sync_graphics(scene)?;")
                 .replace("// @graphics_remove","self.remove_graphics(scene, |k| positions.contains_key(k) && !keep.contains(k))?;")
                 .replace("// @graphics_bind","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, h, *drawing, token)?; }")

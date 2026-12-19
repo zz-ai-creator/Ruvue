@@ -52,6 +52,8 @@ def main():
         ("template", 3, initial.replace('title="Graphics"', 'title="Artwork"').replace(
             'alternate ? blue : red', '!alternate ? red : blue')),
         ("css", 7, initial.replace('padding:3px', 'padding:7px')),
+        ("resize", 3, initial.replace('class="box"', 'class="box" :class="{ wide: alternate }"')
+         .replace('.box { width:180px;', '.box.wide { width:180px; } .box { width:18px; transition:width 200ms linear;')),
     ]:
         entry.write_text(source, encoding="utf-8")
         for scale in (1, 2):
@@ -77,6 +79,12 @@ def main():
             steps.extend([{"click": "Swap"}, {"click": "Zoom"},
                           {"doubleClick": [74 + pad, 74 + pad]},
                           {"assertVisible": f"Hit {2**64 - 1} at 16.0,16.0"}])
+            if name == "resize":
+                steps = [{"click": "Swap"}]
+                for index in range(3):
+                    if index:
+                        steps.append({"advanceMs": 100})
+                    steps.append({"screenshot": str(case / f"{index}.png")})
             scenario.write_text(json.dumps(steps))
             result = subprocess.run([args.cli.resolve(), "test", entry, "--engine", "native", "--scale",
                                      str(scale), "--scenario", scenario, "--json"],
@@ -92,6 +100,16 @@ def main():
             else:
                 assert not data["rebuilt"] and baseline == fingerprint, data["rebuilt"]
                 assert not [line for line in log.read_text().splitlines() if line.endswith(" false")]
+            if name == "resize":
+                for i, width in enumerate((18, 99, 180)):
+                    with Image.open(case / f"{i}.png") as image:
+                        rgb = image.convert("RGB")
+                    for y in (61, 157):
+                        line = [rgb.getpixel((x * scale, y * scale)) for x in range(180)]
+                        assert line[width-1] == (22, 22, 22), (case, i, y, "edge")
+                        assert [x for x, c in enumerate(line) if c == (18, 120, 203)] == list(range(13, min(37, width-5))), (case, i, y, "content")
+                print(name, scale, "6 animated widths", flush=True)
+                continue
             for i in range(8):
                 verify(case / f"{i}.png", i, scale, pad)
             print(name, scale, "16 exact crops", flush=True)
