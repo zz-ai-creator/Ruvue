@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$Modules, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Pure, [switch]$RootScript, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$Modules, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -11,7 +11,12 @@ $log = Join-Path $folder 'watch.log'
 $extra = ''
 $env:RUVUE_WATCH_AUDIT='1'
 $env:RUVUE_VM_AUDIT='1'
-if ($Modules) {
+if ($Pure -or $RootScript) { $env:RUVUE_INSTANCE_AUDIT='1' }
+if ($RootScript) {
+    if (!$Mixed -or $Saves -lt 1) {throw 'Specify an engine with -Mixed and a positive -Saves count'}
+    . (Join-Path $PSScriptRoot 'watch-root.ps1')
+    . New-RootFixture
+} elseif ($Modules) {
     . (Join-Path $PSScriptRoot 'watch-modules.ps1')
     . New-ModuleFixture
 } elseif ($Projection) {
@@ -107,6 +112,20 @@ function send() { count.value++; emit("sent", count.value) }
     $source = Join-Path $folder 'App.rv'
     $component = Join-Path $folder 'Counter.rv'
     $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('<Counter label="Second"/>','')
+    if ($Pure) {
+        $init = $init -replace '(?s)<script lang="rust">.*', @"
+<script setup lang="$Language">
+import Counter from './Counter.rv'
+const label = ref("First")
+const visible = ref(true)
+function rename(){label.value="Changed"}
+function toggle(){visible.value=!visible.value}
+</script>
+"@
+    }
+    if ($Pure -and $Payload) {
+        $init=$init.Replace('</window>',('<text v-show="false">'+('z' * $Payload)+'</text></window>'))
+    }
     $counter = [IO.File]::ReadAllText((Join-Path $fixture 'Counter.rv')).Replace('label:string','label?:string').Replace('defineProps<{label?:string}>()', 'withDefaults(defineProps<{label?:string}>(), {label:"Fallback"})')
     [IO.File]::WriteAllText($source, $init)
     if ($Language -eq 'js') {
@@ -249,7 +268,7 @@ function Wait-WatchMessage([string]$Pattern) {
 }
 
 $action=if ($Preview) { 'preview' } else { 'run' }
-$entry=if ($Modules){' --manifest-path "'+(Join-Path $folder 'Cargo.toml')+'"'}else{' "'+$source+'"'}
+$entry=if ($Modules -or $RootScript){' --manifest-path "'+(Join-Path $folder 'Cargo.toml')+'"'}else{' "'+$source+'"'}
 $cliProcess = Start-Process -FilePath (Resolve-Path -LiteralPath $Binary).Path -WindowStyle Hidden `
     -ArgumentList ($action + $entry + ' --watch' + $extra) -PassThru -RedirectStandardError $log
 $process = $null
@@ -273,7 +292,11 @@ try {
     $job.Attach($cliProcess)
     $job.Attach($process)
     $identity = Get-WatchIdentity
-    if ($Modules) {
+    if ($RootScript) {
+        $before=$process.MainWindowHandle
+        Test-RootRevision
+        $final='Pure script root, external CSS and rollback'
+    } elseif ($Modules) {
         $before=$process.MainWindowHandle
         Test-ModuleRevision
         $final='Updated modules and recovered'
@@ -655,18 +678,26 @@ try {
         $null = Wait-WatchControl 'Double 4'
         $final = 'Current 2, Double 4'
     }
-    if ($Mixed -and $Saves -gt 0) {
+    if ($Mixed -and !$RootScript -and $Saves -gt 0) {
         $baseText,$file,$prefix=if($ScriptParent){$init,$source,'Previous /'}else{$styled,$component,'Changed '}
         $measurements=foreach ($i in 2..($Saves+1)) {
-            $next=$baseText.Replace('count.value++',"count.value += $i")
+            $delta=if ($Pure) {2+(($i-2)%10)} else {$i}
+            $next=$baseText.Replace('count.value++',"count.value += $delta")
             $timer.Restart()
             [IO.File]::WriteAllText($file,$next)
             Invoke-WatchAction (Wait-WatchControl "${prefix}0")
-            $null=Wait-WatchControl "$prefix$i"
+            $null=Wait-WatchControl "$prefix$delta"
             $process.Refresh()
-            [pscustomobject]@{ revision=$i;ms=$timer.ElapsedMilliseconds;private=$process.PrivateMemorySize64;handles=$process.HandleCount }
+            $cliProcess.Refresh()
+            [pscustomobject]@{ revision=$i;ms=$timer.ElapsedMilliseconds;private=$process.PrivateMemorySize64;handles=$process.HandleCount;cli=$cliProcess.PrivateMemorySize64;rss=$process.WorkingSet64 }
         }
         $measurements | Export-Csv (Join-Path $folder 'samples.csv')
+        if ($Pure) {
+            Start-Sleep -Seconds 3
+            $process.Refresh()
+            $cliProcess.Refresh()
+            [pscustomobject]@{private=$process.PrivateMemorySize64;cli=$cliProcess.PrivateMemorySize64;handles=$process.HandleCount} | ConvertTo-Json | Set-Content (Join-Path $folder 'idle.json')
+        }
         if (Select-String -LiteralPath $log -Pattern 'Restart|rejected|error|Expected|prior_refs=[1-9]' -Quiet) {throw "Rejected script or retained document in $log"}
     }
     if ($Mixed -and @(Select-String -LiteralPath $log -Pattern '^ruvue-vm create$').Count -ne 1) {throw "Unexpected VM creation count in $log"}

@@ -4,7 +4,8 @@ mod style;
 pub mod watch_wire;
 pub use emit::{
     Program, StaticNode, StaticProperty, StaticUi, compile_development, compile_live,
-    compile_program, compile_project, compile_static, compile_test_program, compile_with_switches,
+    compile_program, compile_project, compile_static, compile_test_program, compile_watch,
+    compile_with_switches,
 };
 mod validate;
 use ruvue_compiler::{Access, Backend, Component, Contract, ValueType};

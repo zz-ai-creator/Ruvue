@@ -178,6 +178,11 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
         .replace("/* @setup */", setup);
     Some(adapter)
 }
+enum HostKind {
+    Development,
+    Release,
+    Prepared,
+}
 impl Program {
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
 
@@ -301,7 +306,10 @@ impl Program {
     }
 
     pub fn development_host(&self, engine: &str, renderer: &str, mode: &str, tail: &str) -> String {
-        self.view_host(engine, renderer, mode, tail, false)
+        self.view_host(engine, renderer, mode, tail, HostKind::Development)
+    }
+    pub fn release_host(&self, engine: &str, renderer: &str, mode: &str, tail: &str) -> String {
+        self.view_host(engine, renderer, mode, tail, HostKind::Release)
     }
 
     /// Cargo includes this module from a prepared source tree. Only the
@@ -312,7 +320,7 @@ impl Program {
 
     /// Specialize the adapter before inserting application modules.
     pub fn prepared_host_with_engine(&self, engine: &str, renderer: &str, tail: &str) -> String {
-        self.view_host(engine, renderer, "desktop", tail, true)
+        self.view_host(engine, renderer, "desktop", tail, HostKind::Prepared)
     }
 
     fn view_host(
@@ -321,8 +329,9 @@ impl Program {
         renderer: &str,
         mode: &str,
         tail: &str,
-        prepared: bool,
+        kind: HostKind,
     ) -> String {
+        let prepared = matches!(kind, HostKind::Prepared);
         let mut code = runtime(&self.ui, &self.links, true);
         let rust = self.behavior.is_some();
         if self.script.is_some() || rust {
@@ -473,7 +482,7 @@ impl Program {
             "const HOST:(u32,&str,&str,&str)=({VERSION},{engine:?},{renderer:?},{mode:?});"
         )
         .unwrap();
-        let can_watch = rust && mode == "desktop" && !prepared;
+        let can_watch = rust && mode == "desktop" && matches!(kind, HostKind::Development);
         host.push_str(&loader(rust, prepared, can_watch));
         host.push_str(include_str!("development_style.inc"));
         if prepared {

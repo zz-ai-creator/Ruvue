@@ -48,6 +48,10 @@ fn reaches_native(setup: &Setup, dir: &Path, resolver: &Resolver) -> Result<bool
     Ok(false)
 }
 
+pub fn adapt_watch_root(component: &mut Component, dir: &Path, resolver: &Resolver) -> Result<()> {
+    adapt(component, dir, resolver, false)
+}
+
 pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) -> Result<()> {
     if component.rust.is_none() && reaches_native(&component.setup, dir, resolver)? {
         adapt(component, dir, resolver, false)?;
@@ -61,7 +65,7 @@ pub(super) fn adapt(
     resolver: &Resolver,
     child: bool,
 ) -> Result<()> {
-    if component.rust.is_some() || (!child && component.setup.component_imports.is_empty()) {
+    if component.rust.is_some() {
         return Ok(());
     }
     let setup = &component.setup;

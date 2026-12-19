@@ -4,7 +4,7 @@ pub use ruvue_view::Type;
 use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot};
 mod adapter;
 mod composition;
-pub use adapter::adapt_parent;
+pub use adapter::{adapt_parent, adapt_watch_root};
 pub use composition::{load_children, load_library};
 pub fn has_views_module(source: &str) -> bool {
     syn::parse_file(source).is_ok_and(|file| {

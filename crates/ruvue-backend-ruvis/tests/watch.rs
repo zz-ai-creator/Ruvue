@@ -1,5 +1,54 @@
 use ruvue_backend_ruvis::{compile_development, watch_wire::header};
 #[test]
+fn pure_script_root_watch_is_explicit_and_release_has_no_receiver() {
+    use ruvue_backend_ruvis::compile_watch;
+    let root = std::env::temp_dir().join(format!("rv-script-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let entry = root.join("App.rv");
+    for lang in ["ts", "js"] {
+        let compile = |body: &str| {
+            let src = format!(
+                r#"<template><window><button @click="add">{{{{ count }}}}</button></window></template>
+<script setup lang="{lang}">
+const count=ref(0)
+function add() {{ {body} }}
+</script>"#
+            );
+            std::fs::write(&entry, src).unwrap();
+            assert!(
+                compile_development(&entry, false, None)
+                    .unwrap()
+                    .behavior
+                    .is_none()
+            );
+            let p = compile_watch(&entry, None).unwrap();
+            let host = p.development_host("quickjs", "software", "desktop", "");
+            assert!(host.contains("mod watch_wire"));
+            assert!(
+                !p.release_host("quickjs", "software", "desktop", "")
+                    .contains("mod watch_wire")
+            );
+            assert!(
+                !p.prepared_host_with_engine("quickjs", "software", "")
+                    .contains("mod watch_wire")
+            );
+            let ir = p.development_ir("quickjs", "software", "desktop").unwrap();
+            let rev = ir["bridge"]["plan"]["script_factories"][0]["revision"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            (host, rev)
+        };
+        let a = compile("count.value++");
+        let b = compile("count.value+=2");
+        assert_eq!(a.0, b.0);
+        assert_ne!(a.1, b.1);
+    }
+    std::fs::remove_file(entry).unwrap();
+    std::fs::remove_dir(root).unwrap();
+}
+
+#[test]
 fn revisions_include_session_base_target_and_bytes() {
     let value = header("a", 0, 1, b"view");
     for other in [

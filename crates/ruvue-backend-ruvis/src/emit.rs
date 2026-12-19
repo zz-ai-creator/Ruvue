@@ -2,7 +2,7 @@ use super::*;
 mod live;
 pub use live::{
     Program, compile_development, compile_live, compile_program, compile_project,
-    compile_test_program,
+    compile_test_program, compile_watch,
 };
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;

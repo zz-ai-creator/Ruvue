@@ -174,12 +174,17 @@ pub(super) fn read(path: &Path) -> Result<(String, Component), Diagnostic> {
     )
 }
 fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Diagnostic> {
-    read_source(path, resolver, true)
+    read_source(path, resolver, SourceKind::Entry)
+}
+enum SourceKind {
+    Child,
+    Entry,
+    Watch,
 }
 fn read_source(
     path: &Path,
     resolver: &Resolver,
-    entry: bool,
+    entry: SourceKind,
 ) -> Result<(String, Component), Diagnostic> {
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
     let dir = path.parent().unwrap_or(Path::new("."));
@@ -202,8 +207,14 @@ fn read_source(
         }
     }
     mark(&mut c.root, path);
-    if entry {
-        ruvue_compiler::rust::adapt_parent(&mut c, dir, resolver).map_err(diagnostic)?;
+    match entry {
+        SourceKind::Child => (),
+        SourceKind::Entry => {
+            ruvue_compiler::rust::adapt_parent(&mut c, dir, resolver).map_err(diagnostic)?
+        }
+        SourceKind::Watch => {
+            ruvue_compiler::rust::adapt_watch_root(&mut c, dir, resolver).map_err(diagnostic)?
+        }
     }
     for node in c.root.descendants() {
         if matches!(node.tag.as_str(), "Window" | "Text")
@@ -1842,6 +1853,9 @@ pub fn compile_development(
 ) -> Result<Program, Diagnostic> {
     compile_module(path, None, trace, resolver, true)
 }
+pub fn compile_watch(path: &Path, resolver: Option<Resolver>) -> Result<Program, Diagnostic> {
+    compile_inner(path, None, false, resolver, true, true)
+}
 fn compile_module(
     path: &Path,
     explicit: Option<&[&str]>,
@@ -1849,9 +1863,23 @@ fn compile_module(
     resolver: Option<Resolver>,
     deferred: bool,
 ) -> Result<Program, Diagnostic> {
+    compile_inner(path, explicit, trace, resolver, deferred, false)
+}
+fn compile_inner(
+    path: &Path,
+    explicit: Option<&[&str]>,
+    trace: bool,
+    resolver: Option<Resolver>,
+    deferred: bool,
+    watch: bool,
+) -> Result<Program, Diagnostic> {
     let resolver =
         resolver.unwrap_or_else(|| Resolver::standalone(path.parent().unwrap_or(Path::new("."))));
-    let (src, mut c) = read_with(path, &resolver)?;
+    let (src, mut c) = if watch {
+        read_source(path, &resolver, SourceKind::Watch)?
+    } else {
+        read_with(path, &resolver)?
+    };
     if explicit.is_some() && c.rust.is_some() {
         return Err(Diagnostic::new(
             path,

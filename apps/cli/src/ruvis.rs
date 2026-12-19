@@ -61,6 +61,7 @@ pub(super) fn capabilities() -> Value {
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"dblclick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["after","every","ordered","latest","cancel"],"checkpoint":"awaitTasks"},
         "watch": true,
+        "scriptWatch":{"entry":["ts","js"],"engines":["quickjs","v8"],"optIn":"--watch","scriptState":"remount"},
         "mixedWatch":{"languages":["ts","js"],"engines":["quickjs","v8"],"preserveRustState":true,"changedScriptState":"remount","requiresStableNativeHost":true},
         "components": ["Props", "Models", "Emit", "slot"],
         "scriptAdapter": {
@@ -214,7 +215,12 @@ pub fn execute(o: &Options) -> Result<Value> {
         && !o.release
         && env::var_os("RUVUE_OUTPUT_DIR").is_none()
         && selection != "off";
-    let compiled = if eligible {
+    if o.watch && !eligible {
+        return Err("--watch requires the development host".into());
+    }
+    let compiled = if o.watch {
+        ruvue_backend_ruvis::compile_watch(&o.entry, o.project.as_ref().map(|p| p.resolver()))
+    } else if eligible {
         ruvue_backend_ruvis::compile_development(
             &o.entry,
             cmd == "test",
@@ -247,9 +253,7 @@ pub fn execute(o: &Options) -> Result<Value> {
         Err(e) => return Err(e.to_string().into()),
     };
     let rust = program.behavior.is_some();
-    if o.watch && (!rust || o.release) {
-        return Err("--watch requires a development Rust view".into());
-    }
+
     let has_rs = !program.native.is_empty();
     if has_rs && eligible && selection == "required" {
         return Err("Rust modules require a compiled host".into());
@@ -363,7 +367,7 @@ pub fn execute(o: &Options) -> Result<Value> {
         vec![]
     };
     let generate = |probe: bool| -> Result<String> {
-        let mut code = source(&program, offline, probe, &o.renderer, engine);
+        let mut code = source(&program, offline, probe, &o.renderer, engine, o.release);
         ruvue_build::bindings::install(o.project.as_ref(), &program.native, &mut code, true)?;
         if rust {
             return Ok(code);
@@ -388,7 +392,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             result["checkMode"] = json!(if o.fast { "contracts" } else { "full" });
             result["nativeChecked"] = json!(false);
             if !o.fast && (rust || has_rs) {
-                let mut code = source(&program, true, false, "software", engine);
+                let mut code = source(&program, true, false, "software", engine, o.release);
                 ruvue_build::bindings::install(
                     o.project.as_ref(),
                     &program.native,
@@ -613,13 +617,26 @@ pub fn execute(o: &Options) -> Result<Value> {
     Ok(result)
 }
 
-fn source(p: &Program, offline: bool, probe: bool, renderer: &str, engine: &str) -> String {
+fn source(
+    p: &Program,
+    offline: bool,
+    probe: bool,
+    renderer: &str,
+    engine: &str,
+    release: bool,
+) -> String {
     let mut out = String::from("#![allow(dead_code, unused_imports)]\n");
     if let Some(module) = &p.behavior {
         let tail = host_tail(p, offline, probe, true);
         out.push_str("use ::ruvue_runtime;\n");
         out.push_str(&module.marker(&p.sources[0]));
-        out.push_str(&p.development_host(
+        let host = if release {
+            Program::release_host
+        } else {
+            Program::development_host
+        };
+        out.push_str(&host(
+            p,
             engine,
             if offline { "software" } else { renderer },
             if offline { "inspect" } else { "desktop" },
@@ -733,9 +750,8 @@ fn watch(
                     }
                 }
             }
-            let p = match ruvue_backend_ruvis::compile_development(
+            let p = match ruvue_backend_ruvis::compile_watch(
                 &o.entry,
-                false,
                 project.as_ref().map(|p| p.resolver()),
             ) {
                 Ok(program) => program,
@@ -754,7 +770,7 @@ fn watch(
                 paths = p.sources.clone();
                 previous.clear();
             }
-            let mut candidate = source(&p, false, false, &o.renderer, engine);
+            let mut candidate = source(&p, false, false, &o.renderer, engine, false);
             if let Err(e) =
                 ruvue_build::bindings::install(o.project.as_ref(), &p.native, &mut candidate, true)
             {
