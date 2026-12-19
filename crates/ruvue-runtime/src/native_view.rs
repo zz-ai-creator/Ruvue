@@ -83,6 +83,13 @@ pub trait Component {
         Ok(())
     }
     fn detach_tasks(&mut self) {}
+    fn bind_tasks(&mut self, port: &TaskPort, key: &(String, String)) -> Result<()> {
+        self.attach_tasks(port, key);
+        Ok(())
+    }
+    fn handle_task(&mut self, id: usize, clock: bool) -> Result<bool> {
+        Ok(self.deliver_task(id, clock))
+    }
     fn attach_tasks(&mut self, _port: &TaskPort, _key: &(String, String)) {}
     fn deliver_task(&mut self, _id: usize, _clock: bool) -> bool {
         false
@@ -362,7 +369,7 @@ impl NativeView {
                 .ok_or_else(|| error("Missing component factory"))?;
             self.dirty.mark(site, key.clone(), None);
             let mut component = create(props)?;
-            component.attach_tasks(&self.tasks, &key);
+            component.bind_tasks(&self.tasks, &key)?;
             if component.has_hooks() {
                 self.hooks.insert(key.clone());
             }
@@ -963,7 +970,7 @@ impl Behavior for NativeView {
             // mounted scope owns distinct IDs until the view actually commits.
             if let Some(key) = self.tasks.owner(id, clock)
                 && let Some(instance) = self.instances.get_mut(key.as_ref())
-                && instance.component.deliver_task(id, clock)
+                && instance.component.handle_task(id, clock)?
             {
                 instance.cache.clear();
                 for (site, spec) in self.plan.sites.iter().enumerate() {

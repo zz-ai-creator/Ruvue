@@ -21,7 +21,22 @@ pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String>
             (name, kind)
         })
         .collect::<BTreeMap<_, _>>();
+    let timers = if m.script_timers.is_empty() {
+        "const __rvclock = null;".to_string()
+    } else {
+        let imports = m
+            .script_timers
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(",");
+        format!(
+            "{}\nconst __rvclock = __newTimers(); const {{{imports}}} = __rvclock.scope();",
+            include_str!("timers.js")
+        )
+    };
     let adapter = include_str!("script_root.js")
+        .replace("/* @timers */", &timers)
         .replace("/* @fields */", &fields)
         .replace("/* @actions */", &actions)
         .replace("/* @types */", &json!(types).to_string())

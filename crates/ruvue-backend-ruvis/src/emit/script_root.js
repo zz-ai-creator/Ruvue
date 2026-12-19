@@ -1,6 +1,7 @@
 // One setup closure, owned by the native root component.
 ((__rv) => {
     "use strict";
+    /* @timers */
     /* @setup */
     const __rvfields = [/* @fields */];
     const __rvactions = Object.freeze({/* @actions */});
@@ -13,12 +14,14 @@
                 changes.push([index, value]);
             }
         }
-        const packet = JSON.stringify(changes);
+        const packet = JSON.stringify([changes, __rvclock?.entries() ?? []]);
         for (const [index, value] of changes) __rvlast[index] = value;
         return packet;
     };
     globalThis.__rvDispatch = (target, ...args) => {
-        if (typeof target === "number") {
+        if (target === null) {
+            globalThis.__rvClockTick(args[0]);
+        } else if (typeof target === "number") {
             __rvfields[target].value = args[0];
         } else {
             if (!Object.hasOwn(__rvactions, target)) throw TypeError("Unknown script action");

@@ -88,16 +88,18 @@ scenario="test.json"
             out.write('ClearField="src/ClearField.rv"\n')
         write(kit / "src/ClearField.rv", (mixed / "ClearField.rv").read_text())
         run(kit, "prepare")
-        scenario = (mixed / "test.json").read_text()
-        write(app / "test.json", scenario)
         for parent, engines in [("Native", ["native"]), ("App", ["quickjs", "v8"]),
-                                ("Plain", ["quickjs", "v8"])]:
+                                ("Plain", ["quickjs", "v8"]), ("Timer", ["quickjs", "v8"])]:
+            timed = parent == "Timer"
+            scenario = (mixed / ("timer.json" if timed else "test.json")).read_text()
+            write(app / "test.json", scenario)
+            expected = (3, 8, 12, 14, 16) if timed else (7, 13)
             write(entry, (mixed / f"{parent}.rv").read_text()
                   .replace("crate::views", "kit::views")
                   .replace('ClearField from "./ClearField.rv"', '{ ClearField } from "kit"'))
             for engine in engines:
                 test = run(app, "test", "--engine", engine)
-                assert len(test["steps"]) == 15
+                assert len(test["steps"]) == len(json.loads(scenario))
                 wire = run(app, "emit", "--engine", engine)["view"]
                 wire["mode"] = "inspect"
                 result = subprocess.run([test["executable"], '{"command":"measure","theme":"light","scale":1}'],
@@ -110,8 +112,8 @@ scenario="test.json"
                 sizes = [row["trace"]["worker"]["native"]["vmResponseBytes"] for row in rows]
                 print(parent, engine, calls, max(sizes), flush=True)
                 assert max(sizes) < 128, "Unchanged state crossed the VM boundary"
-                assert done["done"] and calls == [int(engine != "native" and i in (7, 13))
-                                                  for i in range(15)]
+                assert done["done"] and calls == [int(engine != "native" and i in expected)
+                                                  for i in range(len(test['steps']))]
         raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>

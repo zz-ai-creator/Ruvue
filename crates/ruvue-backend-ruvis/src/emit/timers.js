@@ -8,8 +8,10 @@ function __newTimers() {
         if (!task.repeat) task.clear(id);
         task.fn();
     };
+    const entries = () => Array.from(tasks, ([id, t]) => [id, t.ms, t.repeat]);
     return {
-        snapshot: () => JSON.stringify(Array.from(tasks, ([id, t]) => [id, t.ms, t.repeat])),
+        entries,
+        snapshot: () => JSON.stringify(entries()),
         scope(dispose) {
             const owned = new Set();
             let live = true;

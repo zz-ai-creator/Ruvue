@@ -2,7 +2,52 @@
 use super::*;
 use crate::ScriptEngine;
 
+type Timer = (u64, u64, bool);
+#[derive(serde::Deserialize)]
+struct Packet(Vec<(usize, serde_json::Value)>, Vec<Timer>);
+
+#[derive(Default)]
+struct Timers {
+    owner: Option<(TaskPort, Arc<(String, String)>)>,
+    initial: Vec<Timer>,
+    routes: BTreeMap<u64, usize>,
+}
+impl Timers {
+    fn sync(&mut self, timers: Vec<Timer>) -> Result<()> {
+        let Some((port, key)) = &self.owner else {
+            self.initial = timers;
+            return Ok(());
+        };
+        let live = timers.iter().map(|t| t.0).collect::<BTreeSet<_>>();
+        self.routes.retain(|local, id| {
+            if live.contains(local) {
+                return true;
+            }
+            port.remove(*id);
+            false
+        });
+        for (local, ms, repeat) in timers {
+            if let std::collections::btree_map::Entry::Vacant(entry) = self.routes.entry(local) {
+                entry.insert(
+                    port.register_clock(key, ms, repeat)
+                        .map_err(|_| error("Cannot schedule script timer"))?,
+                );
+            }
+        }
+        Ok(())
+    }
+}
+impl Drop for Timers {
+    fn drop(&mut self) {
+        if let Some((port, _)) = &self.owner {
+            for id in self.routes.values() {
+                port.remove(*id);
+            }
+        }
+    }
+}
 pub struct ScriptRoot {
+    timers: Timers,
     engine: Box<dyn ScriptEngine>,
     types: &'static [Type],
     values: Vec<Scalar>,
@@ -17,6 +62,7 @@ impl ScriptRoot {
         types: &'static [Type],
     ) -> Result<Box<dyn Component>> {
         let mut root = Self {
+            timers: Timers::default(),
             engine,
             types,
             values: vec![],
@@ -31,7 +77,7 @@ impl ScriptRoot {
         let Value::String(packet) = value else {
             return Err(error("Missing script state packet"));
         };
-        let values: Vec<(usize, serde_json::Value)> =
+        let Packet(values, timers) =
             serde_json::from_str(&packet).map_err(|_| error("Invalid script state packet"))?;
         if (initial && values.len() != self.types.len())
             || values.windows(2).any(|w| w[0].0 >= w[1].0)
@@ -56,6 +102,7 @@ impl ScriptRoot {
                 Ok((index, value))
             })
             .collect::<Result<Vec<_>>>()?;
+        self.timers.sync(timers)?;
         for (index, value) in next {
             if initial {
                 self.values.push(value);
@@ -73,6 +120,23 @@ impl ScriptRoot {
     }
 }
 impl Component for ScriptRoot {
+    fn bind_tasks(&mut self, port: &TaskPort, key: &(String, String)) -> Result<()> {
+        self.timers.owner = Some((port.clone(), Arc::new(key.clone())));
+        let timers = std::mem::take(&mut self.timers.initial);
+        self.timers.sync(timers)
+    }
+    fn detach_tasks(&mut self) {
+        self.timers = Timers::default();
+    }
+    fn handle_task(&mut self, id: usize, clock: bool) -> Result<bool> {
+        if clock
+            && let Some((&local, _)) = self.timers.routes.iter().find(|(_, route)| **route == id)
+        {
+            self.dispatch(&[Value::Null, Value::Number(local as f64)])?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
     fn take_script_stats(&mut self) -> (usize, usize) {
         (
             std::mem::take(&mut self.calls),

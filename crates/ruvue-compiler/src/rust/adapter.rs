@@ -40,8 +40,7 @@ pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) 
         return Ok(());
     }
     let offset = component.setup_byte;
-    if !setup.timers.is_empty()
-        || !setup.native.is_empty()
+    if !setup.native.is_empty()
         || !setup.template_refs.is_empty()
         || setup.props_object
         || !setup.models.is_empty()
@@ -55,6 +54,7 @@ pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) 
         offset,
         imports,
         adapter: Some(setup.code.clone()),
+        script_timers: setup.timers.clone(),
         ..Module::default()
     };
     m.root_site();

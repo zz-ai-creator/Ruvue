@@ -1,0 +1,9 @@
+[
+ {"assertVisible":"Status start"},{"advanceMs":9},{"assertVisible":"Status start"},
+ {"advanceMs":1},{"assertVisible":"Status ready"},
+ {"key":"Tab"},{"type":"Ada"},{"key":"Tab"},{"key":"Enter"},
+ {"assertVisible":"Status Ada"},{"advanceMs":19},{"assertVisible":"Status Ada"},
+ {"advanceMs":1},{"assertVisible":"Status Ada!"},{"advanceMs":20},
+ {"assertVisible":"Status Ada!!"},{"advanceMs":5},{"advanceMs":100},
+ {"assertVisible":"Status Ada!!"}
+]

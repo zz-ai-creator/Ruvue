@@ -1,0 +1,20 @@
+<template>
+  <window width="340px" height="260px">
+    <div>
+      <ClearField label="Name" @cleared="remember"/>
+      <text>Status {{ status }}</text>
+    </div>
+  </window>
+</template>
+<script setup lang="ts">
+import ClearField from "./ClearField.rv"
+import { setInterval, clearInterval, setTimeout, clearTimeout } from "ruvue/timers"
+const status = ref("start")
+const initial = setTimeout(() => { status.value = "ready" }, 10)
+function remember(value: string) {
+    clearTimeout(initial)
+    status.value = value
+    const ticker = setInterval(() => { status.value += "!" }, 20)
+    setTimeout(() => { clearInterval(ticker) }, 45)
+}
+</script>

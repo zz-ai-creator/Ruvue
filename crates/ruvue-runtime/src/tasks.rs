@@ -110,7 +110,10 @@ impl TaskPort {
         }
         Ok(id)
     }
-    fn remove(&self, id: usize) {
+    pub(crate) fn register_clock(&self, owner: &Arc<Key>, ms: u64, repeat: bool) -> Outcome<usize> {
+        self.register(owner, Some((delay(ms)?, repeat)), false)
+    }
+    pub(crate) fn remove(&self, id: usize) {
         let mut r = self.0.registry.lock().unwrap();
         if let Some(route) = r.slots.remove(&id) {
             if route.clock.is_some() {
