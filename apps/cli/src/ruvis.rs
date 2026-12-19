@@ -366,8 +366,11 @@ pub fn execute(o: &Options) -> Result<Value> {
         _ => {
             let probe = !offline
                 && cmd == "build"
-                && program.script.is_some()
-                && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("1");
+                && match env::var("RUVUE_DESKTOP_PROBE").as_deref() {
+                    Ok("timeline") => program.behavior.is_some(),
+                    Ok("1") => program.script.is_some() && program.behavior.is_none(),
+                    _ => false,
+                };
             let mode = if offline { "inspect" } else { "desktop" };
             let mut document = None;
             if rust {
@@ -696,7 +699,11 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
         out.push_str(&ruvue_build::desktop(
             p.script.is_some() || p.behavior.is_some(),
             probe.then_some((
-                include_str!("ruvis_probe.inc"),
+                if p.behavior.is_some() {
+                    include_str!("ruvis_timeline.inc")
+                } else {
+                    include_str!("ruvis_probe.inc")
+                },
                 include_str!("ruvis_probe_main.inc"),
             )),
         ));
