@@ -2,8 +2,8 @@
 use super::*;
 use serde_json::{Value as Json, json};
 
-// v23 carries named Rust context inputs in mixed component mounts.
-const VERSION: u32 = 23;
+// v24 includes per-site payload types for script events bound to Rust.
+const VERSION: u32 = 24;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;
@@ -555,7 +555,11 @@ fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
                         .map(|ty| format!("ruvue_runtime::view::Type::{ty:?}"))
                         .collect::<Vec<_>>()
                         .join(",");
-                    format!("({name:?},&[{args}])")
+                    if m.script_untyped_events.contains(name) {
+                        format!("({name:?},None)")
+                    } else {
+                        format!("({name:?},Some(&[{args}]))")
+                    }
                 })
                 .collect::<Vec<_>>()
                 .join(",");

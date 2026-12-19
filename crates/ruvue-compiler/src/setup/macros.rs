@@ -407,6 +407,7 @@ impl Setup {
                             return Err(bad());
                         };
                         let name = s.value.as_str().ok_or_else(bad)?;
+                        self.untyped_events.insert(name.into());
                         if !valid(name)
                             || self.interface.events.insert(name.into(), vec![]).is_some()
                         {

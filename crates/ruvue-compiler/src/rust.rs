@@ -82,6 +82,7 @@ pub struct Module {
     pub script_providers: BTreeMap<String, Option<String>>,
     pub script_ports: BTreeMap<String, String>,
     pub script_timers: BTreeSet<String>,
+    pub script_untyped_events: BTreeSet<String>,
     pub script_args: BTreeMap<String, Vec<String>>,
     pub exposed: BTreeMap<String, Type>,
     pub expose: Option<String>,
@@ -147,6 +148,7 @@ impl Module {
             props: vec![],
             context: vec![],
             script_context: vec![],
+            script_payloads: Default::default(),
             script_parent: None,
             reference: None,
             listeners: Default::default(),
@@ -1177,7 +1179,12 @@ impl Module {
                 let adapter = m
                     .adapter
                     .as_ref()
-                    .map(|_| format!("/script:{:?}/{:?}", m.script_args, m.script_ports))
+                    .map(|_| {
+                        format!(
+                            "/script:{:?}/{:?}/{:?}",
+                            m.script_args, m.script_ports, m.script_untyped_events
+                        )
+                    })
                     .unwrap_or_default();
                 format!(
                     "{fields:?}/{actions:?}{adapter}/{:?}/{:?}/{:?}/{:?}/{:?}",

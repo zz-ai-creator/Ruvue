@@ -102,6 +102,7 @@ pub(super) fn adapt(
         imports,
         adapter: Some(setup.code.clone()),
         script_props: setup.props_name.clone(),
+        script_untyped_events: setup.untyped_events.clone(),
         script_timers: setup.timers.clone(),
         ..Module::default()
     };

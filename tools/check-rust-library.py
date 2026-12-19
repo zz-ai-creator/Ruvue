@@ -280,6 +280,47 @@ scenario="test.json"
             result = run(app, "test", "--engine", engine)
             assert result["requiresVm"] and len(result["steps"]) == 9
             print("Synchronous helper chain", engine, len(result["steps"]), flush=True)
+        plain = (helpers.replace('lang="ts"', 'lang="js"')
+                 .replace('defineProps<{label:string}>()', 'defineProps({label:String})')
+                 .replace('defineEmits<{sent:[value:string]}>()', 'defineEmits(["sent"])')
+                 .replace(': string', '').replace(': number', ''))
+        write(sender, plain)
+        for engine in ("quickjs", "v8"):
+            result = run(app, "test", "--engine", engine)
+            assert result["requiresVm"] and len(result["steps"]) == 9
+            print("JS helper with typed Rust listener", engine, flush=True)
+        payloads = mixed / "event-types"
+        write(entry, (payloads / "App.rv").read_text())
+        write(app / "test.json", (payloads / "test.json").read_text())
+        original = (payloads / "Sender.rv").read_text()
+        for engine in ("quickjs", "v8"):
+            write(sender, original)
+            result = run(app, "test", "--engine", engine)
+            assert result["requiresVm"] and len(result["steps"]) == 6
+            # Removing the typed receiver must neither recompile the host nor
+            # make a previously valid, now unobserved JS emission fail.
+            host = Path(result["executable"])
+            stable = trace["fingerprint"](host)
+            write(entry, (payloads / "App.rv").read_text().replace(' @sent="text"', ''))
+            scenario = json.loads((payloads / "test.json").read_text())
+            write(app / "test.json", json.dumps(scenario[:1] + scenario[2:]))
+            log.write_bytes(b"")
+            detached = run(app, "test", "--engine", engine)
+            assert detached["cached"] and Path(detached["executable"]) == host
+            assert len(detached["steps"]) == 5 and stable == trace["fingerprint"](host)
+            assert not [s for s in log.read_text().splitlines() if s.endswith(" false")]
+            write(entry, (payloads / "App.rv").read_text())
+            write(app / "test.json", (payloads / "test.json").read_text())
+            for value, message in [('"wrong"', "Script scalar type mismatch"),
+                                   ("42, true", "Script event arity mismatch")]:
+                write(sender, original.replace('emit("sent", 42)', f'emit("sent", {value})'))
+                failure = run(app, "test", "--engine", engine, ok=False)
+                assert message in str(failure["diagnostics"]), failure["diagnostics"]
+            print("Site-specific event contracts", engine, flush=True)
+        write(sender, original.replace('lang="js"', 'lang="ts"')
+              .replace('defineEmits(["sent"])', 'defineEmits<{sent:[]}>()'))
+        failure = run(app, "check", "--engine", "quickjs", ok=False)
+        assert "text requires 1 arguments" in str(failure["diagnostics"]), failure["diagnostics"]
         raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>

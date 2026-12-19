@@ -75,6 +75,7 @@ fn plan() -> &'static Plan {
                 props: vec![],
                 context: vec![],
                 script_context: vec![],
+                script_payloads: Default::default(),
                 script_parent: None,
                 reference: None,
                 depth: 0,

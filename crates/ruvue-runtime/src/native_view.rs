@@ -85,6 +85,9 @@ pub trait Component {
     fn script_id(&self) -> Option<u64> {
         None
     }
+    fn bind_listeners(&mut self, _payloads: &'static BTreeMap<String, Vec<Type>>) -> Result<()> {
+        Ok(())
+    }
     fn bind_script(
         &mut self,
         _session: &mut Option<Rc<ScriptSession>>,
@@ -416,6 +419,13 @@ impl NativeView {
         let key = self.key(site, row)?;
         self.active.insert(key.clone());
         if let Some(instance) = self.instances.get_mut(&key) {
+            // A new view can replace listeners without changing the component
+            // or any input. Rebind before the fast path, also during rollback.
+            if self.last.is_empty() {
+                instance
+                    .component
+                    .bind_listeners(&self.plan.sites[site].script_payloads)?;
+            }
             if !self.full && !instance.restore_props && instance.props == props {
                 return Ok(());
             }
@@ -455,6 +465,7 @@ impl NativeView {
                         .ok_or_else(|| error("Missing script context parent"))
                 })
                 .transpose()?;
+            component.bind_listeners(&self.plan.sites[site].script_payloads)?;
             component.bind_script(
                 &mut self.scripts,
                 parent,

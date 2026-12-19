@@ -11,7 +11,8 @@ struct Packet(
     #[serde(default)] Vec<u64>,
     #[serde(default)] bool,
 );
-pub type ScriptEvents = &'static [(&'static str, &'static [Type])];
+/// None is a names-only JS declaration. Some(&[]) is a typed zero-argument event.
+pub type ScriptEvents = &'static [(&'static str, Option<&'static [Type]>)];
 
 fn prop(v: Scalar) -> Result<Value> {
     match v {
@@ -25,6 +26,11 @@ fn scalar(v: serde_json::Value, ty: &Type) -> Result<Scalar> {
         Type::String => v.as_str().map(|s| Scalar::String(s.into())),
         Type::Int => v.as_i64().and_then(|i| i.try_into().ok()).map(Scalar::Int),
         Type::F64 => v.as_f64().map(Scalar::F64),
+        Type::F32 => v
+            .as_f64()
+            .map(|n| n as f32)
+            .filter(|n| n.is_finite())
+            .map(Scalar::F32),
         _ => None,
     }
     .ok_or_else(|| error("Script scalar type mismatch"))
@@ -124,6 +130,7 @@ pub struct ScriptRoot {
     session: Option<Rc<ScriptSession>>,
     props: Vec<Scalar>,
     events: ScriptEvents,
+    listener_payloads: Option<&'static BTreeMap<String, Vec<Type>>>,
     pending: Emissions,
     suspended: bool,
     types: &'static [Type],
@@ -156,6 +163,7 @@ impl ScriptRoot {
             session: None,
             props: props.to_vec(),
             events,
+            listener_payloads: None,
             pending: vec![],
             suspended: false,
             types,
@@ -194,6 +202,13 @@ impl ScriptRoot {
                     .events
                     .get(id)
                     .ok_or_else(|| error("Unknown script event"))?;
+                let Some(types) =
+                    types.or_else(|| self.listener_payloads?.get(name).map(Vec::as_slice))
+                else {
+                    // A names-only event with no consuming listener needs no
+                    // conversion. Still route it for ordering and event limits.
+                    return Ok((name, Vec::new()));
+                };
                 if types.len() != args.len() {
                     return Err(error("Script event arity mismatch"));
                 }
@@ -301,6 +316,19 @@ impl Component for ScriptRoot {
                 session.dirty.borrow_mut().extend(ids);
             }
         }
+        Ok(())
+    }
+    fn bind_listeners(&mut self, payloads: &'static BTreeMap<String, Vec<Type>>) -> Result<()> {
+        for name in payloads.keys() {
+            if !self
+                .events
+                .iter()
+                .any(|(event, types)| name == event && types.is_none())
+            {
+                return Err(error("Invalid script listener override"));
+            }
+        }
+        self.listener_payloads = Some(payloads);
         Ok(())
     }
     fn bind_script(

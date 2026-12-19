@@ -37,6 +37,7 @@ pub struct Setup {
     pub models: BTreeMap<String, String>,
     pub exposed: BTreeMap<String, String>,
     pub emitter: Option<String>,
+    pub(crate) untyped_events: BTreeSet<String>,
     pub(crate) style_imports: Vec<(String, usize)>,
 }
 #[derive(Default)]

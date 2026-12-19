@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -9,7 +9,32 @@ $folder = Join-Path $root ("target/watch-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
 $extra = ''
-if ($Context) {
+if ($EventBinding) {
+    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
+    $extra = ' --engine ' + $Mixed
+    $source = Join-Path $folder 'App.rv'
+    $init = @'
+<template><window width="360px" height="260px"><div>
+  <Sender @sent="record"/>
+  <button>Received {{ total }}</button>
+</div></window></template>
+<script lang="rust">
+use crate::views::Sender;
+#[derive(Default)]
+struct State { total: i32 }
+impl State { fn record(&mut self, n: i32) { self.total += n; } }
+</script>
+'@
+    [IO.File]::WriteAllText($source, $init)
+    [IO.File]::WriteAllText((Join-Path $folder 'Sender.rv'), @'
+<template><button @click="send">Send {{ count }}</button></template>
+<script setup lang="js">
+const emit = defineEmits(["sent"])
+const count = ref(0)
+function send() { count.value++; emit("sent", count.value) }
+</script>
+'@)
+} elseif ($Context) {
     if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
     $extra = ' --engine ' + $Mixed
     $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/mixed/native-context'
@@ -156,7 +181,22 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
-    if ($Context) {
+    if ($EventBinding) {
+        Invoke-WatchAction (Wait-WatchControl 'Send 0')
+        $null = Wait-WatchControl 'Received 1'
+        $before = $process.MainWindowHandle
+        [IO.File]::WriteAllText($source, $init.Replace(' @sent="record"', ''))
+        Wait-WatchMessage 'applied view revision 1'
+        Invoke-WatchAction (Wait-WatchControl 'Send 1')
+        $null = Wait-WatchControl 'Send 2'
+        $null = Wait-WatchControl 'Received 1'
+        [IO.File]::WriteAllText($source, $init)
+        Wait-WatchMessage 'applied view revision 2'
+        Invoke-WatchAction (Wait-WatchControl 'Send 2')
+        $null = Wait-WatchControl 'Received 4'
+        $null = Wait-WatchControl 'Send 3'
+        $final = 'Send 3, Received 4'
+    } elseif ($Context) {
         $null = Wait-WatchControl 'Inside normal'
         $before = $process.MainWindowHandle
         Invoke-WatchAction (Wait-WatchControl 'Change')

@@ -477,6 +477,7 @@ impl Module {
             props: vec![],
             context: vec![],
             script_context: vec![],
+            script_payloads: Default::default(),
             script_parent: if child.adapter.is_some() {
                 self.scope
                     .hosts
@@ -613,7 +614,18 @@ impl Module {
                     .emits
                     .get(&event)
                     .ok_or_else(|| Error::new(a.byte, format!("Unknown event {}", a.name)))?;
-                handlers.push((a, event, args.clone()));
+                let mut payload = args.clone();
+                // Array-form defineEmits declares names only. A bare Rust
+                // listener supplies the scalar contract for this site, never
+                // for the compiled module or for an explicitly typed tuple.
+                if child.script_untyped_events.contains(&event)
+                    && let Some(action) = self.current().actions.get(a.value.trim())
+                    && !action.args.is_empty()
+                {
+                    payload.clone_from(&action.args);
+                    site.script_payloads.insert(event.clone(), payload.clone());
+                }
+                handlers.push((a, event, payload));
                 continue;
             }
             let key = if a.role == Role::Model && a.name.is_empty() {

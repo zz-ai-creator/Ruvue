@@ -1,0 +1,10 @@
+<template><button @click="send">{{ label }}</button></template>
+<script setup lang="js">
+const props = defineProps({ label: String })
+const emit = defineEmits(["sent"])
+function send() {
+  if (props.label === "Text") emit("sent", "hello")
+  else if (props.label === "Count") emit("sent", 42)
+  else emit("sent", true, 0.25)
+}
+</script>

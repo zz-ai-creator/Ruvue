@@ -41,10 +41,18 @@ Rust 中声明 `fn provide_title(&self) -> String`，后代脚本用 `const titl
 
 反向调用时，脚本在 setup 顶层使用 `const own = ref("Inside")` 和 `provide("title", own)`。Rust 后代声明 `struct Inject { title: String }`，按类型化字段读取。此路径要求静态字符串键和已注册的标量引用标识符。直接提供对象或类型错误会在编译时报告。动态键、条件提供、运行时改绑和 Symbol 没有跨语言映射，不能依赖它们遮蔽 Rust 祖先。原有脚本间的 Symbol 和对象上下文继续按 JS 语义工作。
 
-开发视图协议升至 23，挂载时新增上下文键。更换脚本祖先或上下文键时重建受影响的脚本闭包。保持同一来源且仅更新值时保留实例。验证命令如下。
+开发视图协议从 23 起支持此能力，挂载时新增上下文键。更换脚本祖先或上下文键时重建受影响的脚本闭包。保持同一来源且仅更新值时保留实例。验证命令如下。
 
 - `python tools/check-rust-library.py <CLI> --mixed` 的 `native-context` 覆盖来自 Rust 的布尔值与字符串、JS 同名覆盖、TS 读取、Rust 读取、插槽、卸载重挂，以及两条编译诊断。
 - `tools/check-rust-watch.ps1 -Binary <CLI> -Mixed quickjs -Context` 在原窗口将插槽内容移出、移回 JS 提供者。另用 `-Mixed v8` 重复。两次移动后文案按当前渲染祖先更新，Rust 根和 JS 提供者的已修改状态均保留。
+
+### 普通 JS 事件与 Rust 监听器
+
+`defineEmits(["sent"])` 只声明名称。模板把 `@sent="record"` 直接绑定到 Rust 方法时，编译器将参数类型写入该调用位置的视图数据。一个 JS 模块在不同位置可以分别连接 `String`、`i32` 或 `bool, f32` 监听器。运行时检查收到的参数数量和标量类型，拒绝不匹配的事件；若没有消费参数的监听器，参数直接丢弃，事件仍计入顺序和数量限制。显式 TS 元组声明仍为固定契约，`defineEmits<{sent:[]}>()` 不允许绑定需要一个参数的处理器。
+
+当前只从直接绑定的 Rust 方法推断，表达式监听器和无参数类型信息的脚本接收方尚不支持此推断。开发视图协议 24 将参数契约放入挂载位置，修改监听器不需要改变宿主代码。重投影及回滚会刷新监听器类型，并保留 JS 私有状态。
+
+`tools/check-rust-watch.ps1 -Binary <CLI> -Mixed quickjs -EventBinding` 在同一窗口连续发出 1、2、3。第二次发出时已移除监听器，第三次发出前恢复，子组件显示 3，父组件累计 4。V8 使用 `-Mixed v8` 重复。另见 `mixed/event-types` 的多位置用例。
 
 ## 同步处理器预算
 

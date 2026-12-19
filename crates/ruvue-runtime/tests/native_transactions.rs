@@ -236,6 +236,7 @@ fn plan() -> Plan {
             props: vec![],
             context: vec![],
             script_context: vec![],
+            script_payloads: Default::default(),
             script_parent: None,
             reference: None,
             models: Default::default(),

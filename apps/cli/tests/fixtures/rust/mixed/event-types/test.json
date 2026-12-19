@@ -1,0 +1,5 @@
+[
+  {"click":"Text"},{"assertVisible":"Result hello"},
+  {"click":"Count"},{"assertVisible":"Result count 42"},
+  {"click":"Pair"},{"assertVisible":"Result true 0.25"}
+]
