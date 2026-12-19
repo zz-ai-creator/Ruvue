@@ -19,6 +19,7 @@ struct Call<'a> {
 #[derive(Default)]
 struct Frame<'a> {
     calls: Vec<Call<'a>>,
+    callbacks: Vec<Frame<'a>>,
     aliases: BTreeMap<&'a str, Vec<&'a str>>,
     members: BTreeMap<&'a str, Vec<&'a str>>,
     statements: BTreeMap<u32, u32>,
@@ -108,6 +109,59 @@ impl<'a> Visit<'a> for Frame<'a> {
         walk::walk_expression_statement(self, stmt);
     }
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        // Built-in synchronous iteration can't yield to a Rust parent.
+        // Keep callback bodies separate from the resumable outer frame.
+        let method = match &call.callee {
+            Expression::StaticMemberExpression(m) => Some(m.property.name.as_str()),
+            Expression::ComputedMemberExpression(m) => match &m.expression {
+                Expression::StringLiteral(s) => s.value.as_str(),
+                _ => None,
+            },
+            _ => None,
+        };
+        if matches!(
+            method,
+            Some(
+                "map"
+                    | "forEach"
+                    | "reduce"
+                    | "reduceRight"
+                    | "filter"
+                    | "flatMap"
+                    | "some"
+                    | "every"
+                    | "find"
+                    | "findIndex"
+                    | "findLast"
+                    | "findLastIndex"
+                    | "sort"
+                    | "toSorted"
+            )
+        ) && let Some(arg) = call.arguments.first().and_then(|arg| arg.as_expression())
+        {
+            match arg {
+                Expression::ArrowFunctionExpression(f) if !f.r#async => {
+                    self.callbacks.push(Action::arrow(f).frame);
+                }
+                Expression::FunctionExpression(f) if !f.r#async && !f.generator => {
+                    if let Some(body) = &f.body {
+                        self.callbacks
+                            .push(Action::block(f.params.span, body).frame);
+                    }
+                }
+                Expression::Identifier(id) => {
+                    let mut frame = Frame::default();
+                    frame.calls.push(Call {
+                        name: id.name.as_str(),
+                        span: id.span,
+                        callee: Some(id.span),
+                        receiver: None,
+                    });
+                    self.callbacks.push(frame);
+                }
+                _ => {}
+            }
+        }
         let receiver = match &call.callee {
             Expression::StaticMemberExpression(m) if !m.optional => Some((&m.object, false)),
             Expression::ComputedMemberExpression(m) if !m.optional => Some((&m.object, true)),
@@ -253,7 +307,16 @@ fn targets<'a>(name: &'a str, local: &Frame<'a>, outer: &Frame<'a>) -> BTreeSet<
     seen
 }
 
-pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, String>) -> String {
+#[cfg(test)]
+fn actions(source: &str, emitter: &str, models: &BTreeMap<String, String>) -> String {
+    checked_actions(source, emitter, models).unwrap()
+}
+
+pub(super) fn checked_actions(
+    source: &str,
+    emitter: &str,
+    models: &BTreeMap<String, String>,
+) -> Result<String, &'static str> {
     let arena = oxc_allocator::Allocator::default();
     let parsed = oxc_parser::Parser::new(&arena, source, SourceType::mjs()).parse();
     let mut frames = BTreeMap::new();
@@ -331,6 +394,31 @@ pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, Str
             sites.insert(pos);
         }
     }
+    for action in frames.values() {
+        let mut nested = action.frame.callbacks.iter().collect::<Vec<_>>();
+        while let Some(callback) = nested.pop() {
+            nested.extend(&callback.callbacks);
+            for call in &callback.calls {
+                if call.receiver.is_some() {
+                    continue;
+                }
+                for local in targets(call.name, callback, &action.frame) {
+                    for name in targets(local, &action.frame, &outer) {
+                        let emitting = if call.callee.is_some() {
+                            name == emitter || checkpoints.contains_key(name)
+                        } else {
+                            models.values().any(|model| model == name)
+                        };
+                        if emitting {
+                            return Err(
+                                "Mixed synchronous iteration callback cannot suspend for a parent event. Move the emit or model write into a for...of loop",
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
     let mut out = String::new();
     for (name, sites) in checkpoints {
         let mut action = frames.remove(name).unwrap();
@@ -343,7 +431,28 @@ pub(super) fn actions(source: &str, emitter: &str, models: &BTreeMap<String, Str
             "\n;__rvsync.set({name:?},{code});__rvtargets.set({name},__rvsync.get({name:?}));"
         ));
     }
-    out
+    Ok(out)
+}
+
+#[test]
+fn reject_unresumable_iteration_callbacks() {
+    let models = BTreeMap::from([("value".into(), "draft".into())]);
+    for body in [
+        "[1].map(() => { notify('tick'); return total.value })",
+        "rows['forEach'](function () { draft.value++ })",
+        "rows.reduce(() => { const send = notify; send('tick') }, 0)",
+        "rows.filter(sendTick)",
+        "rows.some(() => rows.every(() => sendTick()))",
+    ] {
+        let src = format!("function sendTick(){{notify('tick')}} function run(){{{body}}}");
+        assert!(checked_actions(&src, "notify", &models).is_err(), "{body}");
+    }
+    let ok = "function run(){ const values = rows.map(row => row.id); for (const id of values) notify('tick', id) }";
+    assert!(
+        checked_actions(ok, "notify", &models)
+            .unwrap()
+            .contains("yield*")
+    );
 }
 
 #[test]

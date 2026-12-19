@@ -121,7 +121,8 @@ pub(super) fn adapt(
     }
     if setup.emitter.is_some() || !setup.models.is_empty() {
         let emitter = setup.emitter.as_deref().unwrap_or_default();
-        let actions = synchronous::actions(&setup.code, emitter, &setup.models);
+        let actions = synchronous::checked_actions(&setup.code, emitter, &setup.models)
+            .map_err(|message| Error::new(offset, message))?;
         let prefix = setup
             .emitter
             .as_ref()

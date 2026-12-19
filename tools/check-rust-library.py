@@ -371,6 +371,15 @@ scenario="test.json"
             result = run(app, "test", "--engine", engine)
             assert len(result["steps"]) == 5
             print("Member synchronous loop", engine, flush=True)
+        write(pulse, original.replace('notify("tick"); return total.value',
+              'return [1].map(() => { notify("tick"); return total.value })[0]'))
+        for engine in ("quickjs", "v8"):
+            failure = run(app, "test", "--engine", engine, ok=False)
+            assert "iteration callback cannot suspend" in str(failure["diagnostics"]), failure
+        write(pulse, original.replace('notify("tick"); return total.value',
+              'for (const name of ["tick"].map(x => x)) notify(name); return total.value'))
+        for engine in ("quickjs", "v8"):
+            assert len(run(app, "test", "--engine", engine)["steps"]) == 5
         write(pulse, original.replace("i<3", "i<1025"))
         for engine in ("quickjs", "v8"):
             failure = run(app, "test", "--engine", engine, ok=False)
