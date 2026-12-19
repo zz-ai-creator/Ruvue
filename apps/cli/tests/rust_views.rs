@@ -437,7 +437,7 @@ fn nested_templates_validate_lexical_scopes_and_keys() {
 }
 
 #[test]
-fn explicit_rust_models_require_one_matching_update_route() {
+fn rust_model_observers_require_matching_types() {
     let dir = Fixture::new();
     for name in ["Field", "Line", "Stepper", "Flag"] {
         let file = format!("{name}.rv");
@@ -451,9 +451,12 @@ fn explicit_rust_models_require_one_matching_update_route() {
     }
     let app = include_str!("fixtures/rust/controlled/App.rv");
     dir.emit(app, true);
+    dir.emit(
+        &app.replacen(":model-value=\"title\"", "v-model=\"title\"", 1),
+        true,
+    );
+    dir.emit(&app.replacen("@update:modelValue=\"request\"", "", 1), true);
     for (before, after) in [
-        ("@update:modelValue=\"request\"", ""),
-        (":model-value=\"title\"", "v-model=\"title\""),
         (
             "@update:modelValue=\"request\"",
             "@update:other=\"request\"",
@@ -664,7 +667,8 @@ fn native_task_scenarios() {
         ("apps/cli/tests/fixtures/rust/nested", 42),
         ("apps/cli/tests/fixtures/rust/complex", 26),
         ("apps/cli/tests/fixtures/rust/bindings", 48),
-        ("apps/cli/tests/fixtures/rust/controlled", 58),
+        ("apps/cli/tests/fixtures/rust/controlled", 59),
+        ("apps/cli/tests/fixtures/rust/local-model", 9),
     ] {
         let dir = root().join(folder);
         for (theme, scale) in [("light", "1"), ("light", "2"), ("dark", "1"), ("dark", "2")] {

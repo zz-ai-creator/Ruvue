@@ -285,8 +285,10 @@ pub struct Site {
     pub props: Vec<Expr>,
     pub listeners: std::collections::BTreeMap<String, String>,
     pub models: std::collections::BTreeMap<usize, Target>,
-    /// Maps a typed UpdateFoo emission to its Models field. The field has
-    /// either a direct write target or a parent listener, never both.
+    /// Local model field to incoming prop index. Only changed seeds replace local edits.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub local_models: std::collections::BTreeMap<usize, usize>,
+    /// A direct binding may also have a post-assignment observer.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub model_events: std::collections::BTreeMap<String, usize>,
     pub depth: usize,
@@ -352,12 +354,26 @@ impl Plan {
                 expr.ty(field(s.parent)?)?;
             }
             let types = field(i)?;
+            for (id, port) in &s.local_models {
+                if i == 0
+                    || !s.model_events.values().any(|field| field == id)
+                    || s.models.contains_key(id)
+                    || *id >= types.len()
+                    || s.props
+                        .get(*port)
+                        .ok_or("Invalid local model port")?
+                        .ty(field(s.parent)?)?
+                        != types[*id]
+                {
+                    return Err("Invalid local model port");
+                }
+            }
             for (name, id) in &s.model_events {
                 let direct = s.models.contains_key(id);
                 let observer = s.listeners.get(name);
                 if i == 0
                     || *id >= types.len()
-                    || direct == observer.is_some()
+                    || (s.local_models.contains_key(id) == (direct || observer.is_some()))
                     || observer.is_some_and(|event| {
                         self.events.get(event).is_none_or(|e| e.site != s.parent)
                     })

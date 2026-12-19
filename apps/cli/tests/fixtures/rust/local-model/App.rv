@@ -1,0 +1,22 @@
+<template>
+  <window width="320px" height="260px">
+    <div class="stack">
+      <Local :count="seed" :label="label"/>
+      <button @click="rename">Rename</button>
+      <button @click="replace">Replace</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Local;
+#[derive(Default)]
+struct State { seed: i32, label: String }
+impl State {
+    fn rename(&mut self) { self.label = "new".into(); }
+    fn replace(&mut self) { self.seed = 7; }
+}
+</script>
+<style scoped>
+.stack { display: flex; flex-direction: column; gap: 8px; }
+button { height: 32px; }
+</style>

@@ -52,6 +52,7 @@
   {"assertSelection":{"label":"Row1","display":"OK","caret":2}},
   {"click":"Increment"},
   {"assertVisible":"Count 1"},
+  {"assertVisible":"Log OBSERVED"},
   {"click":"Reset"},
   {"assertSemantics":{"label":"Title","value":"New"}},
   {"click":"Title"},

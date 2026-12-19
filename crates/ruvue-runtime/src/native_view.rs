@@ -287,7 +287,17 @@ impl NativeView {
                 return Ok(());
             }
             instance.cache.clear();
-            instance.component.update(props)?;
+            let mut effective = std::borrow::Cow::Borrowed(props);
+            for (&field, &port) in &self.plan.sites[site].local_models {
+                if instance.props.get(port) == props.get(port) {
+                    *effective
+                        .to_mut()
+                        .get_mut(port)
+                        .ok_or_else(|| error("Invalid model port"))? =
+                        instance.component.read(field)?;
+                }
+            }
+            instance.component.update(&effective)?;
             instance.props = props.to_vec();
             instance.restore_props = false;
             self.dirty.mark(site, key, None);
@@ -350,6 +360,15 @@ impl NativeView {
                             .then(|| binding.listeners.get(name))
                             .flatten()
                     }) {
+                        // With v-model the listener observes the new parent value.
+                        // With a bound prop only the listener decides whether to accept.
+                        if let Some(parent) = binding.models.get(&index) {
+                            let instance = self.instance(site, row)?;
+                            instance.component.write(index, value.clone())?;
+                            instance.restore_props = true;
+                            self.invalidate(site, row, Some(index))?;
+                            self.assign(binding.parent, row, *parent, value.clone())?;
+                        }
                         return self.invoke_with(listener, row, &[value]);
                     }
                     let instance = self.instance(site, row)?;

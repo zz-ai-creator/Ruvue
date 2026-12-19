@@ -178,6 +178,7 @@ impl Module {
             listeners: Default::default(),
             models: Default::default(),
             model_events: Default::default(),
+            local_models: Default::default(),
             depth: 0,
         });
         let records: BTreeMap<_, _> = file

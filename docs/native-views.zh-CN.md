@@ -55,7 +55,7 @@ fn edit(value: String) -> Vec<Emit> {
 }
 ```
 
-`request` 可接受、改写或忽略请求。即使父级拒绝，`changed` 仍会收到原请求。同一个字段只能选一种写回方式。命名字段 `checked: bool` 可用 `v-model:checked` 或 `:checked` 加 `@update:checked`。更新事件只接收一个同型的 `String`、`bool` 或 `i32`。
+`request` 可接受、改写或忽略请求。即使父级拒绝，`changed` 仍会收到原请求。直接 `v-model` 先写入父级，再通知可选的更新监听器。只绑定值时本地状态跟随该值的实际变化，修改其他属性保留本地编辑。命名字段 `checked: bool` 可用 `v-model:checked` 或 `:checked` 加 `@update:checked`。更新事件只接收一个同型的 `String`、`bool` 或 `i32`。
 
 运行中的编辑器原位确认或校正输入。接受保留本次历史，改写按字素边界映射选区，拒绝恢复本批输入前的选区和撤销、重做记录。没有待确认编辑时，父级赋予不同的值会开始新历史。预编辑不写入模型。见[完整示例](../apps/cli/tests/fixtures/rust/controlled/App.rv)。
 

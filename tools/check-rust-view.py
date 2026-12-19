@@ -208,7 +208,7 @@ fn doubled(n: &State) -> i32 { n * 2 }
         child = controlled / "Field.rv"
         test = [cli, "test", parent, "--scenario", steps, "--engine", "native", "--json"]
         host = invoke("controlled warm", test)
-        assert host["steps"] == 58
+        assert host["steps"] == 59
         for change, path, old, new in [
             ("model listener", parent, '@update:modelValue="request"', '@update:model-value="request($event)"'),
             ("nested model", parent, ':model-value="entry.value"', ':model-value="entry.value + \'\'"'),
@@ -219,7 +219,7 @@ fn doubled(n: &State) -> i32 { n * 2 }
             assert source.count(old) == 1
             path.write_text(source.replace(old,new),encoding="utf-8")
             row = invoke(change, test)
-            assert row["host"] == host["host"] and row["cached"] and row["steps"] == 58, row
+            assert row["host"] == host["host"] and row["cached"] and row["steps"] == 59, row
             assert not row["units"] and not row["rebuilt"], row
         # Component bindings must remain data even when the edited template
         # introduces a new class candidate, expression or native listener.

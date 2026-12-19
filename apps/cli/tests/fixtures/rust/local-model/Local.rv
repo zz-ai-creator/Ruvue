@@ -1,0 +1,10 @@
+<template>
+  <div><text>Value {{ count }}{{ label }}</text><button @click="add(count)">Add</button></div>
+</template>
+<script lang="rust">
+struct Props { label: String }
+struct Models { count: i32 }
+enum Emit { UpdateCount(i32) }
+fn add(value: i32) -> Emit { Emit::UpdateCount(value + 1) }
+</script>
+<style scoped>button { height: 32px; }</style>

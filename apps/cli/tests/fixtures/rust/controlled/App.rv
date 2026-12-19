@@ -12,7 +12,7 @@
               :model-value="entry.value" @update:modelValue="reject(entry.id,$event)" />
       </div>
       <text>Last {{ last }}</text>
-      <Stepper v-model:count="count" />
+      <Stepper v-model:count="count" @update:count="observe" />
       <text>Count {{ count }}</text>
     </div>
   </window>
@@ -39,6 +39,10 @@ fn init() -> State {
     }
 }
 impl State {
+    fn observe(&mut self, value: i32) {
+        assert_eq!(self.count, value);
+        self.log = "OBSERVED".into();
+    }
     fn request(&mut self, text: String) {
         self.log.push('U');
         if !text.contains('!') { self.title = text.to_uppercase(); }

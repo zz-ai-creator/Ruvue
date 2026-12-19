@@ -1,0 +1,11 @@
+[
+  {"assertVisible":"Value 0"},
+  {"click":"Add"},
+  {"assertVisible":"Value 1"},
+  {"click":"Rename"},
+  {"assertVisible":"Value 1new"},
+  {"click":"Replace"},
+  {"assertVisible":"Value 7new"},
+  {"click":"Add"},
+  {"assertVisible":"Value 8new"}
+]

@@ -106,6 +106,7 @@ fn plan() -> Plan {
             models: Default::default(),
             listeners: Default::default(),
             model_events: Default::default(),
+            local_models: Default::default(),
             depth: usize::from(module == 2),
         });
     }

@@ -454,6 +454,7 @@ impl Module {
             props: vec![],
             models: Default::default(),
             model_events: Default::default(),
+            local_models: Default::default(),
             listeners: Default::default(),
             depth: self.scope.rows.len(),
         };
@@ -556,14 +557,9 @@ impl Module {
                 ));
             }
             let listener = handlers.iter().any(|(_, name, _)| name == &event);
-            if listener == site.models.contains_key(&field) {
-                return Err(Error::new(
-                    n.byte,
-                    format!(
-                        "Use v-model or a bound value with @update:{} for Models",
-                        key.replace('_', "-")
-                    ),
-                ));
+            if !listener && !site.models.contains_key(&field) {
+                let port = child.props.keys().position(|k| k == key).unwrap();
+                site.local_models.insert(field, port);
             }
             site.model_events.insert(event, field);
         }
