@@ -1,16 +1,37 @@
 // One lexical registry per script engine. Native work never touches JS values.
 (() => {
     const tasks = new Map(), listeners = new Map(), objects = new WeakMap();
-    globalThis.__rvListen = (event, fn, cleanup) => {
+    // A mixed instance can leave while the worker and its other components
+    // continue running. Keep only the result mode for cancelled native work.
+    globalThis.__rvBridgeScope = touch => ({
+        live: true, touch, handles: new Set(), listeners: new Set(),
+        close() {
+            this.live = false;
+            for (const off of this.listeners) off();
+            for (const [id, job] of tasks) {
+                if (job.scope === this) tasks.set(id, {cancelled: true, mode: job.mode});
+            }
+            for (const id of this.handles) globalThis.__rvRelease(id);
+            this.handles.clear();
+        }
+    });
+    globalThis.__rvListen = (event, fn, cleanup, scope) => {
         if (typeof event !== "string" || !event || typeof fn !== "function")
             throw new TypeError("Expected event name and listener");
         const set = listeners.get(event) || new Set();
         listeners.set(event, set);
-        const callback = value => fn(value);
+        const callback = value => {
+            if (scope && !scope.live) return;
+            scope?.touch();
+            const result = fn(value);
+            scope?.observe(result);
+        };
         set.add(callback);
         const off = () => {
+            scope?.listeners.delete(off);
             if (set.delete(callback) && !set.size) listeners.delete(event);
         };
+        scope?.listeners.add(off);
         if (cleanup) cleanup(off);
         return off;
     };
@@ -20,15 +41,17 @@
         if (!surfaces.has(value)) throw new TypeError("Expected a live SurfaceSource from a Rust export");
         return surfaces.get(value);
     };
-    function unpack(value, mode) {
+    function unpack(value, mode, scope) {
         if (!mode) return;
         if (mode === 1) return value;
         const handle = Object.freeze({
             dispose() {
+                scope?.handles.delete(value);
                 surfaces.delete(handle);
                 if (objects.delete(handle)) globalThis.__rvRelease(value);
             }
         });
+        scope?.handles.add(value);
         objects.set(handle, value);
         if (mode === 3) surfaces.set(handle, value);
         return handle;
@@ -42,12 +65,18 @@
             const job = tasks.get(key);
             if (!job) return;
             tasks.delete(key);
-            if (ok) job.resolve(unpack(data, job.mode));
+            if (job.cancelled) {
+                if (ok && job.mode >= 2) globalThis.__rvRelease(data);
+                return;
+            }
+            job.scope?.touch();
+            if (ok) job.resolve(unpack(data, job.mode, job.scope));
             else job.reject(new Error(data));
         }
     };
-    globalThis.__rvNativeCall = (call, name, arity, asyncCall, handles, mode) => {
+    globalThis.__rvNativeCall = (call, name, arity, asyncCall, handles, mode, scope) => {
         function invoke(args) {
+            if (scope && !scope.live) throw Error("Native component closed");
             if (args.length !== arity) throw new TypeError("Wrong arity for " + name);
             for (const i of handles) {
                 if (!objects.has(args[i])) throw new TypeError("Invalid or released native handle");
@@ -55,8 +84,8 @@
             }
             const [ok, value] = JSON.parse(call(JSON.stringify(args)));
             if (!ok) throw new Error(value);
-            if (!asyncCall) return unpack(value, mode);
-            return new Promise((resolve, reject) => tasks.set(value, { resolve, reject, mode }));
+            if (!asyncCall) return unpack(value, mode, scope);
+            return new Promise((resolve, reject) => tasks.set(value, { resolve, reject, mode, scope }));
         }
         return asyncCall ? async (...args) => invoke(args) : (...args) => invoke(args);
     };

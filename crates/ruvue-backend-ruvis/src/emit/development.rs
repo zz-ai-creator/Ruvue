@@ -280,7 +280,7 @@ impl Program {
         let mut code = runtime(&self.ui, &self.links, true);
         let rust = self.behavior.is_some();
         if self.script.is_some() || rust {
-            code.push_str(&worker_source(rust));
+            code.push_str(&worker_source(rust, !self.native.is_empty()));
         }
         if rust {
             code = code.replace("// @native_drafts","drafts: HashMap<Handle,String>,")
@@ -413,7 +413,7 @@ impl Program {
     }
 }
 
-pub(super) fn worker_source(rust: bool) -> String {
+pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
     let shared = include_str!("script.inc").replace("\r\n", "\n");
     if rust {
         shared.replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
@@ -460,8 +460,14 @@ pub(super) fn worker_source(rust: bool) -> String {
         let signal=native.port();
         let tasks=ruvue_runtime::tasks::TaskPort::new(move || signal.notify());
         let port=tasks.clone();
-        let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::mount_worker(&document().plan,FACTORIES,native_full(),port,inputs),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
+        // @factory
+        let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
 "#)
+        .replace("// @factory", if bindings {
+            "let _bindings=native.port(); let factory=engine; let create=/*ruvue-native-factory*/factory;"
+        } else { "" })
+        .replace("@constructor", if bindings { "mount_with_engine" } else { "mount_worker" })
+        .replace("@extra", if bindings { ",Box::new(create)" } else { "" })
         + r#"
 impl Bridge {
     fn next_task(&mut self, until:Option<std::time::Instant>)->ScriptResult<bool> {

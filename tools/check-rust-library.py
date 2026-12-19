@@ -350,6 +350,36 @@ scenario="test.json"
                     first = failure["diagnostics"][0]
                     assert first["step"] == 4 and "bad branch" in first["message"], first
                 print(suite, engine, len(result["steps"]), flush=True)
+        bridge = mixed / "bridge"
+        for file in ("App.rv", "adapter.rs"):
+            write(app / "src" / file, (bridge / file).read_text())
+        write(app / "test.json", (bridge / "test.json").read_text())
+        for lang in ("ts", "js"):
+            job = (bridge / "Job.rv").read_text()
+            if lang == "js":
+                job = job.replace('lang="ts"', 'lang="js"').replace(
+                    "defineEmits<{done:[result:string],leave:[]}>()", 'defineEmits(["done","leave"])')
+            write(app / "src/Job.rv", job)
+            failure = run(app, "check", "--engine", "native", ok=False)
+            assert "Job.rv requires quickjs or v8" in str(failure["diagnostics"])
+            for engine in ("quickjs", "v8"):
+                result = run(app, "test", "--engine", engine)
+                assert result["requiresVm"] and len(result["steps"]) == 21
+                print("Native bridge", lang, engine, len(result["steps"]), flush=True)
+        sample = ROOT / "examples/native-bridge"
+        source = (sample / "App.rv").read_text()
+        write(app / "src/adapter.rs", (sample / "adapter.rs").read_text())
+        write(app / "src/Bridge.rv", (mixed / "context/Bridge.rv").read_text())
+        write(app / "test.json", (sample / "smoke.json").read_text())
+        for mixed_parent in (False, True):
+            if mixed_parent:
+                source = source.replace('import { on }', 'import Bridge from "./Bridge.rv"\nimport { on }')
+                source = source.replace('<text>{{ count }}</text>', '<Bridge><text>{{ count }}</text></Bridge>')
+            write(entry, source)
+            for engine in ("quickjs", "v8"):
+                result = run(app, "test", "--engine", engine)
+                assert len(result["steps"]) == 6
+                print("Script bridge", mixed_parent, engine, len(result["steps"]), flush=True)
         raise SystemExit(0)
     source = '''<template><window width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>

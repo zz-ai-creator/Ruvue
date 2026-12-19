@@ -1,0 +1,40 @@
+<template>
+  <div>
+    <button @click="run">Increment</button>
+    <button @click="reject">Reject</button>
+    <button @click="discard">Discard</button>
+    <button @click="inspect">Inspect</button>
+    <text>Status {{ status }}</text>
+    <text>Events {{ received }}</text>
+    <text>Drops {{ count }}</text>
+  </div>
+</template>
+<script setup lang="ts">
+import { on } from "ruvue/bridge"
+import { counter, increment, deferred, release, drops, fail } from "./adapter.rs"
+const emit = defineEmits<{done:[result:string],leave:[]}>()
+const status = ref("ready")
+const received = ref(0)
+const count = ref(0)
+const item = counter()
+on("tick", value => { received.value += value })
+onUnmounted(() => release())
+function inspect() { count.value = drops() }
+async function run() {
+    status.value = "waiting"
+    const n = await increment(item)
+    status.value = String(n)
+    emit("done", String(n))
+}
+async function reject() {
+    try { await fail() }
+    catch (error) { status.value = error.message }
+}
+async function discard() {
+    const pending = deferred()
+    emit("leave")
+    const abandoned = await pending
+    abandoned.dispose()
+    emit("done", "stale")
+}
+</script>

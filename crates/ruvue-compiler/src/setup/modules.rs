@@ -46,7 +46,7 @@ impl Modules {
                 if s.imported.span().source_text(src) != "on" {
                     return Err("ruvue/bridge exports on".into());
                 }
-                writeln!(code,"const {}=(name,fn)=>globalThis.__rvListen(name,fn,typeof onUnmounted==='function'?onUnmounted:null);",s.local.name).unwrap();
+                writeln!(code,"const {}=(name,fn)=>globalThis.__rvListen(name,fn,typeof onUnmounted==='function'?onUnmounted:null,typeof __rvNativeScope==='undefined'?null:__rvNativeScope);",s.local.name).unwrap();
             }
             return Ok(code);
         }
@@ -146,7 +146,7 @@ impl Modules {
             } else {
                 1
             };
-            writeln!(self.prelude,r#"{module}[{key:?}]=globalThis.__rvNativeCall({}_{key},{key:?},{},{},{handles:?},{mode});"#,m.id,f.parameters.len(),f.asynchronous).unwrap();
+            writeln!(self.prelude,r#"{module}[{key:?}]=globalThis.__rvNativeCall({}_{key},{key:?},{},{},{handles:?},{mode},typeof __rvNativeScope==="undefined"?null:__rvNativeScope);"#,m.id,f.parameters.len(),f.asynchronous).unwrap();
         }
         Ok(format!("const {local}={module}[{key:?}];\n"))
     }

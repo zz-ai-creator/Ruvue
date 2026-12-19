@@ -2115,7 +2115,7 @@ fn compile_module(
         script_data = metadata;
         source = Some(js);
         out.push_str(&script);
-        out.push_str(&development::worker_source(false));
+        out.push_str(&development::worker_source(false, false));
         if pass.links.iter().any(|l| l.surface.is_some()) {
             if c.setup.native.is_empty() && graph.native.is_empty() {
                 return Err(Diagnostic::new(
@@ -2160,6 +2160,13 @@ fn compile_module(
             "State bindings and script handlers require a root script".into(),
         ));
     }
+    let mut native: ruvue_compiler::native::Imports =
+        graph.native.union(&c.setup.native).cloned().collect();
+    if let Some(root) = &c.rust {
+        for module in root.declarations() {
+            native.extend(module.script_native.iter().cloned());
+        }
+    }
     Ok(Program {
         layout_warnings,
         rust: out,
@@ -2167,7 +2174,7 @@ fn compile_module(
         script_chain: graph.script_chain,
         ui,
         sources,
-        native: graph.native.union(&c.setup.native).cloned().collect(),
+        native,
         contracts: graph.contracts,
         links: pass.links,
         script: source,

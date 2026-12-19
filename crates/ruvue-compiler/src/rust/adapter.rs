@@ -86,8 +86,7 @@ pub(super) fn adapt(
         imports.insert(alias.clone(), key);
     }
     let offset = component.setup_byte;
-    if !setup.native.is_empty()
-        || !setup.template_refs.is_empty()
+    if !setup.template_refs.is_empty()
         || (!child && setup.props_object)
         || (!child && setup.emitter.is_some())
         || (!child && !setup.models.is_empty())
@@ -101,6 +100,7 @@ pub(super) fn adapt(
         offset,
         imports,
         adapter: Some(setup.code.clone()),
+        script_native: setup.native.clone(),
         script_props: setup.props_name.clone(),
         script_untyped_events: setup.untyped_events.clone(),
         script_timers: setup.timers.clone(),

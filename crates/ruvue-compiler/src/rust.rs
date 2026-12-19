@@ -76,6 +76,7 @@ use syn::{FnArg, Item, ReturnType, Signature};
 #[derive(Clone, Debug, Default)]
 pub struct Module {
     pub adapter: Option<String>,
+    pub script_native: crate::native::Imports,
     pub script_props: Option<String>,
     pub script_defaults: BTreeMap<String, String>,
     /// Static provide(key, ref) declarations. None shadows a non-scalar provider.

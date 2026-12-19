@@ -153,6 +153,31 @@ impl ScriptSession {
             .set_action_start(start);
         Ok(())
     }
+    fn jobs(&self) -> Result<()> {
+        let mut stats = self.stats.get();
+        stats.vm_job_checkpoints += 1;
+        self.stats.set(stats);
+        self.engine
+            .try_borrow_mut()
+            .map_err(|_| Error::Busy)?
+            .jobs()?;
+        Ok(())
+    }
+    pub(super) fn deliver(&self, args: &[Value]) -> Result<()> {
+        self.call("__rvNativeDeliver", args)?;
+        self.jobs()?;
+        let Value::String(packet) = self.call("__rvBridgeDirty", &[])? else {
+            return Err(error("Missing native delivery recipients"));
+        };
+        let ids: Vec<u64> = serde_json::from_str(&packet)
+            .map_err(|_| error("Invalid native delivery recipients"))?;
+        self.dirty.borrow_mut().extend(ids);
+        let mut stats = self.stats.get();
+        stats.vm_response_bytes += packet.len();
+        stats.vm_packets += 1;
+        self.stats.set(stats);
+        Ok(())
+    }
     fn call(&self, name: &str, args: &[Value]) -> Result<Value> {
         if self.cancelled() {
             return Err(Error::Closed);
@@ -308,14 +333,7 @@ impl ScriptRoot {
         let packet = if matches!(result, Value::Null) {
             // A pending promise may have resumed from this timer or action.
             // Keep the synchronous path at one boundary call.
-            let mut stats = session.stats.get();
-            stats.vm_job_checkpoints += 1;
-            session.stats.set(stats);
-            session
-                .engine
-                .try_borrow_mut()
-                .map_err(|_| Error::Busy)?
-                .jobs()?;
+            session.jobs()?;
             session.call("__rvSnapshot", &input[..1])?
         } else {
             result
@@ -409,12 +427,16 @@ impl Component for ScriptRoot {
     fn bind_script(
         &mut self,
         slot: &mut Option<Rc<ScriptSession>>,
+        factory: &mut Option<BoundEngine>,
         parent: Option<u64>,
         context: &[String],
         cancel: Option<&crate::ScriptCancellation>,
     ) -> Result<()> {
         if slot.is_none() {
-            let mut engine = (self.engine)()?;
+            let mut engine = match factory.take() {
+                Some(create) => create()?,
+                None => (self.engine)()?,
+            };
             if let Some(cancel) = cancel {
                 cancel.attach(engine.as_ref())?;
             }

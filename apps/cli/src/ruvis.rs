@@ -273,10 +273,10 @@ pub fn execute(o: &Options) -> Result<Value> {
     };
     let generate = |probe: bool| -> Result<String> {
         let mut code = source(&program, offline, probe, &o.renderer, engine);
+        ruvue_build::bindings::install(o.project.as_ref(), &program.native, &mut code, true)?;
         if rust {
             return Ok(code);
         }
-        ruvue_build::bindings::install(o.project.as_ref(), &program.native, &mut code, true)?;
         if let Some(project) = &o.project {
             project.decorate(&mut code, &assets, !offline)?;
         }
@@ -293,7 +293,13 @@ pub fn execute(o: &Options) -> Result<Value> {
         "check" => {
             if rust {
                 program.development_ir(engine, "software", "inspect")?;
-                let code = source(&program, true, false, "software", engine);
+                let mut code = source(&program, true, false, "software", engine);
+                ruvue_build::bindings::install(
+                    o.project.as_ref(),
+                    &program.native,
+                    &mut code,
+                    true,
+                )?;
                 build(o, engine, &code, true, false, &[], Some(&program))?;
                 result["nativeChecked"] = json!(true);
             } else if has_rs {
@@ -397,7 +403,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 dynamic::check(&o.entry, js, engine)?;
             }
             let code = if rust {
-                source(&program, offline, probe, &o.renderer, engine)
+                generate(probe)?
             } else if shared {
                 let tail = host_tail(&program, offline, false, true);
                 format!(
@@ -589,7 +595,14 @@ fn watch(
                 eprintln!("Component script changed. Restart to load the new script.");
                 continue;
             }
-            if p.behavior.is_none() || source(&p, false, false, &o.renderer, engine) != code {
+            let mut candidate = source(&p, false, false, &o.renderer, engine);
+            if let Err(e) =
+                ruvue_build::bindings::install(o.project.as_ref(), &p.native, &mut candidate, true)
+            {
+                eprintln!("{e}");
+                continue;
+            }
+            if p.behavior.is_none() || candidate != code {
                 eprintln!(
                     "Rust declarations or implementation changed. Restart to rebuild the application."
                 );

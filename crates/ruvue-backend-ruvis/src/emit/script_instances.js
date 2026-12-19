@@ -49,6 +49,7 @@
         dirty.clear();
         return others;
     }
+    globalThis.__rvBridgeDirty = () => JSON.stringify(__rvchanged(-1));
     const create = [/* @factories */];
     const live = new Map();
     globalThis.__rvMount = (id, module, parent, count, eager, ...props) => {
@@ -76,13 +77,15 @@
         }
         const context = __context(inherited);
         links.set(id, new Set());
+        const scope = globalThis.__rvBridgeScope(() => dirty.add(id));
         try {
-            const instance = create[module](props, context, id, update);
+            const instance = create[module](props, context, id, update, scope);
             instance.projection(eager);
             const initial = instance.snapshot();
             live.set(id, instance);
             return initial;
         } catch (error) {
+            scope.close();
             unlink(id);
             throw error;
         }
@@ -93,7 +96,11 @@
         try { instance.unmount(); } finally { unlink(id); }
         return JSON.stringify(__rvchanged(id));
     };
-    globalThis.__rvReleaseInstance = id => { live.delete(id); unlink(id); };
+    globalThis.__rvReleaseInstance = id => {
+        const instance = live.get(id);
+        live.delete(id);
+        try { instance?.release(); } finally { unlink(id); }
+    };
     globalThis.__rvProjection = (id, eager) => live.get(id).projection(eager);
     globalThis.__rvRead = (id, field) => live.get(id).read(field);
     globalThis.__rvResume = id => live.get(id).resume();

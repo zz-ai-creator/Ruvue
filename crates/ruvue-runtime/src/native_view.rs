@@ -72,6 +72,7 @@ pub use script::{ScriptEvents, ScriptRoot, ScriptSession};
 pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
+pub type BoundEngine = Box<dyn FnOnce() -> Result<Box<dyn crate::ScriptEngine>>>;
 pub trait Component {
     fn event_suspended(&self) -> bool {
         false
@@ -94,6 +95,7 @@ pub trait Component {
     fn bind_script(
         &mut self,
         _session: &mut Option<Rc<ScriptSession>>,
+        _factory: &mut Option<BoundEngine>,
         _parent: Option<u64>,
         _context: &[String],
         _cancel: Option<&crate::ScriptCancellation>,
@@ -289,6 +291,7 @@ type Snapshots = BTreeMap<ReferenceKey, Vec<Scalar>>;
 pub struct NativeView {
     cancellation: Option<crate::ScriptCancellation>,
     scripts: Option<Rc<ScriptSession>>,
+    script_factory: Option<BoundEngine>,
     projections: script::Projections,
     event_depth: usize,
     refs: Snapshots,
@@ -329,7 +332,7 @@ impl NativeView {
         full: bool,
         tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, full, !full, tasks, None)
+        Self::with_mode(plan, factories, full, !full, tasks, None, None)
     }
     pub fn mount_worker(
         plan: &'static Plan,
@@ -345,10 +348,38 @@ impl NativeView {
             !full,
             tasks,
             Some(inputs.into_script_cancellation()),
+            None,
+        )
+    }
+    /// Keep native bindings on this worker and create its VM only on demand.
+    pub fn mount_with_engine(
+        plan: &'static Plan,
+        factories: &'static [Factory],
+        full: bool,
+        tasks: TaskPort,
+        inputs: crate::Inputs,
+        factory: BoundEngine,
+    ) -> Result<(Self, Patch)> {
+        Self::with_mode(
+            plan,
+            factories,
+            full,
+            !full,
+            tasks,
+            Some(inputs.into_script_cancellation()),
+            Some(factory),
         )
     }
     pub fn mount(plan: &'static Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, false, false, TaskPort::default(), None)
+        Self::with_mode(
+            plan,
+            factories,
+            false,
+            false,
+            TaskPort::default(),
+            None,
+            None,
+        )
     }
     /// Full mode reevaluates every instance for differential tests.
     fn with_mode(
@@ -358,10 +389,12 @@ impl NativeView {
         deltas: bool,
         tasks: TaskPort,
         cancellation: Option<crate::ScriptCancellation>,
+        script_factory: Option<BoundEngine>,
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
             cancellation,
             scripts: None,
+            script_factory,
             projections: Default::default(),
             event_depth: 0,
             refs: Snapshots::new(),
@@ -396,7 +429,7 @@ impl NativeView {
             .is_some_and(|s| !s.dirty.borrow().is_empty())
     }
     fn refresh_scripts(&mut self) -> Result<()> {
-        let Some(session) = &self.scripts else {
+        let Some(session) = self.scripts.clone() else {
             return Ok(());
         };
         for id in session.dirty.take() {
@@ -406,7 +439,25 @@ impl NativeView {
             if let Some(instance) = self.instances.get_mut(&key) {
                 instance.component.refresh_script()?;
                 instance.cache.clear();
-                self.dirty.mark(site, key, None);
+                let events = instance.component.take_events();
+                self.complete_instance(site, key, events)?;
+            }
+        }
+        Ok(())
+    }
+    fn complete_instance(&mut self, site: usize, key: Key, events: Emissions) -> Result<()> {
+        self.dirty.mark(site, key.clone(), None);
+        if !events.is_empty() {
+            if self.plan.sites[site].depth == 0 {
+                self.route_emissions(site, &Row::default(), events)?;
+            } else if let Some(row) = self
+                .rows
+                .values()
+                .filter_map(|table| table.keyed.get(&key.1))
+                .find(|row| row.mounted.contains(&key))
+                .cloned()
+            {
+                self.route_emissions(site, &row, events)?;
             }
         }
         Ok(())
@@ -486,6 +537,7 @@ impl NativeView {
             component.bind_listeners(&self.plan.sites[site].script_payloads)?;
             component.bind_script(
                 &mut self.scripts,
+                &mut self.script_factory,
                 parent,
                 &self.plan.sites[site].script_context,
                 self.cancellation.as_ref(),
@@ -1142,6 +1194,10 @@ impl Behavior for NativeView {
         Ok(())
     }
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        if name == "__rvNativeDeliver" {
+            self.scripts.as_ref().ok_or(Error::Closed)?.deliver(args)?;
+            return self.refresh_scripts();
+        }
         if matches!(name, "__rvClockTick" | "__rvTaskReady") {
             let [Value::Number(raw)] = args else {
                 return Err(error("Invalid native task id"));
@@ -1165,20 +1221,7 @@ impl Behavior for NativeView {
                     .iter()
                     .position(|spec| spec.identity == key.0)
                 {
-                    self.dirty.mark(site, (*key).clone(), None);
-                    if !events.is_empty() {
-                        if self.plan.sites[site].depth == 0 {
-                            self.route_emissions(site, &Row::default(), events)?;
-                        } else if let Some(row) = self
-                            .rows
-                            .values()
-                            .filter_map(|table| table.keyed.get(&key.1))
-                            .find(|row| row.mounted.contains(key.as_ref()))
-                            .cloned()
-                        {
-                            self.route_emissions(site, &row, events)?;
-                        }
-                    }
+                    self.complete_instance(site, (*key).clone(), events)?;
                 }
             }
             return Ok(());

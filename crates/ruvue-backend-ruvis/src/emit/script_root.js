@@ -1,4 +1,4 @@
-(__rvinitial, __rvcontext, __rvid, __rvcontextUpdate) => {
+(__rvinitial, __rvcontext, __rvid, __rvcontextUpdate, __rvNativeScope) => {
     "use strict";
     let __rvpending = 0;
     let __rvfailure;
@@ -13,6 +13,7 @@
             }
         );
     }
+    __rvNativeScope.observe = __rvobserve;
     const {provide, inject} = __rvcontext;
     const __rvcleanup = [];
     const onUnmounted = fn => {
@@ -141,6 +142,10 @@
         return __rvpending ? null : __rvsnapshot();
     };
     return {projection, read, resume: __rvresume, snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
-        unmount() { for (const fn of __rvcleanup.splice(0)) fn(); }
+        release() { __rvNativeScope.close(); },
+        unmount() {
+            try { for (const fn of __rvcleanup.splice(0)) fn(); }
+            finally { __rvNativeScope.close(); }
+        }
     };
 }

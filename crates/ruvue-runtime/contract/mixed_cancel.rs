@@ -210,7 +210,7 @@ pub fn release(factory: Factory) {
     .unwrap();
     let mut session = None;
     assert!(matches!(
-        invalid.bind_script(&mut session, None, &[], None),
+        invalid.bind_script(&mut session, &mut None, None, &[], None),
         Err(Error::Type(_))
     ));
     drop(invalid);

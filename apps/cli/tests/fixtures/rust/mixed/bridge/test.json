@@ -1,0 +1,9 @@
+[
+  {"assertHidden":"Increment"}, {"click":"Show"}, {"assertVisible":"Status ready"},
+  {"click":"Increment"}, {"assertVisible":"Status 1"}, {"assertVisible":"Events 1"},
+  {"click":"Increment"}, {"assertVisible":"Status 2"}, {"assertVisible":"Results 12"},
+  {"assertVisible":"Events 2"}, {"click":"Reject"}, {"assertVisible":"Status denied"},
+  {"click":"Discard"}, {"assertHidden":"Increment"}, {"click":"Show"},
+  {"click":"Inspect"}, {"assertVisible":"Drops 2"}, {"assertVisible":"Events 0"},
+  {"click":"Increment"}, {"assertVisible":"Events 1"}, {"assertVisible":"Results 121"}
+]

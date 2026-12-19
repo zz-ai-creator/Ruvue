@@ -1,0 +1,19 @@
+<template>
+  <window width="440px" height="480px">
+    <div>
+      <button @click="show">Show</button>
+      <Job v-if="visible" @done="record" @leave="hide"/>
+      <text>Results {{ results }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::Job;
+#[derive(Default)]
+struct State { visible:bool, results:String }
+impl State {
+    fn show(&mut self) { self.visible = true; }
+    fn hide(&mut self) { self.visible = false; }
+    fn record(&mut self, result:String) { self.results.push_str(&result); }
+}
+</script>
