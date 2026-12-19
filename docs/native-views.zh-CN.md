@@ -30,6 +30,8 @@ Cargo 应用可在生效的参数列表中追加 `-Ctarget-feature=+crt-static`�
 cargo build --release --target x86_64-pc-windows-msvc --config 'target.x86_64-pc-windows-msvc.rustflags=["-Ctarget-feature=+crt-static"]'
 ```
 
+参见 [M1 的 CRT 链接、体积及启动对比](static-crt-m1.md)。
+
 将 `RUVUE_STARTUP_TRACE` 设为可写文件路径即可记录一次桌面启动。记录以生成入口为起点的纳秒时间戳、首次回调和已挂载应用状态的首次提交。布局计算为耗时。动态视图另记录文档读取、解析和解码。外部计时和独立的字体探针见 [M1 实测](native-release-m1.md)。
 
 ## 运行示例

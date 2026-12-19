@@ -30,6 +30,8 @@ In a Cargo application append `-Ctarget-feature=+crt-static` to the active flags
 cargo build --release --target x86_64-pc-windows-msvc --config 'target.x86_64-pc-windows-msvc.rustflags=["-Ctarget-feature=+crt-static"]'
 ```
 
+See the [M1 comparison of CRT linkage, file sizes and startup times](static-crt-m1.md).
+
 Set `RUVUE_STARTUP_TRACE` to a writable file path for one desktop launch. The trace records nanoseconds from generated main, the first callback and the first presented frame with mounted state. Layout computation is a duration. Dynamic views also record document read, parse and decode milestones. See [M1 measurements](native-release-m1.md) for external timing and the isolated font probe.
 
 ## Run the example
