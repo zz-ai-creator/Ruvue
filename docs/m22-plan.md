@@ -1,5 +1,7 @@
 # M22 · Reliable updates and incremental execution for Rust components
 
+> **Deferred.** M22.13–18 are paused. The original scope and gates below are preserved. [M23.0 Rust by default with optional TS/JS](rust-first.md) comes first.
+
 [Full plan and measurements in Chinese](m22-plan.zh-CN.md) · [Architecture](rust-first.md) · [Native templates](native-views.md)
 
 Stages 22.0–22.2 were pushed in [b316392](https://github.com/zz-ai-creator/Ruvue/commit/b316392665b5224fc50fc52077c223d16a11ce50) with the [first review](m22-review.zh-CN.md). Stages 22.3–22.4 and the [incremental update review](m22-incremental-review.zh-CN.md) were pushed in [75eb874](https://github.com/zz-ai-creator/Ruvue/commit/75eb874e8ffc128ef1bcfe22aa5b55120e991ffc). Stages 22.5–22.6 and the [final architecture and performance review](m22-final-review.zh-CN.md) were pushed in [d233443](https://github.com/zz-ai-creator/Ruvue/commit/d2334439f7379bbe653203006180bed29a5a273f).

@@ -1,5 +1,7 @@
 # Ruvue M22 实施方案复评
 
+> **排期已调整。** M22.13～M22.18 暂停，保留以下原始计划与验收条件。下一步优先执行 [M23.0 默认 Rust、TS/JS 可选](rust-first.zh-CN.md)。
+
 [English summary](m22-plan.md) · [Rust-first 路线图](rust-first.zh-CN.md) · [模板基线](rust-template-review.zh-CN.md)
 
 M22.0～M22.2 已推送至 [b316392](https://github.com/zz-ai-creator/Ruvue/commit/b316392665b5224fc50fc52077c223d16a11ce50)，详见[第一次架构复审](m22-review.zh-CN.md)。M22.3～M22.4 已推送至 [75eb874](https://github.com/zz-ai-creator/Ruvue/commit/75eb874e8ffc128ef1bcfe22aa5b55120e991ffc)，详见[增量更新复审](m22-incremental-review.zh-CN.md)。M22.5～M22.6 已推送至 [d233443](https://github.com/zz-ai-creator/Ruvue/commit/d2334439f7379bbe653203006180bed29a5a273f)，详见[任务、资源与性能复审](m22-final-review.zh-CN.md)。

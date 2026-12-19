@@ -1,5 +1,7 @@
 # M22.13～M22.18 · Rust 组件窗口化、GPU 实窗与运行时接入方案
 
+> **排期已调整。** M22.13～M22.18 暂停，保留以下原始计划与验收条件。下一步优先执行 [M23.0 默认 Rust、TS/JS 可选](rust-first.zh-CN.md)。
+
 [English](m22-windowing.md) · [实施清单](superpowers/plans/2026-12-19-rust-windowing.md) · [M22.12 复审](m22-scaling-review.zh-CN.md) · [Rust-first 路线图](rust-first.zh-CN.md)
 
 **这是待实施方案。当前停在 M22.12。** 基线为 [Ruvue 58074df](https://github.com/zz-ai-creator/Ruvue/commit/58074df0eacb2ead73bee43f8960fa4e42b8fd32) 与 [Ruvis 3f582b9](https://github.com/zz-ai-creator/Ruvis/commit/3f582b91e00de8793a48dd4ff1ea2ff0d31938e1)。后文的开关、模板标记和新增接口均为提案。先执行 M22.13～M22.14 并复审，再决定是否进入宿主实现。保留 M23 的组件组合和跨包职责，继续暂停 Rufluent 联调。

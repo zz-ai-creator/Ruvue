@@ -1,5 +1,7 @@
 # M22.13–M22.18 · Windowing native Rust components
 
+> **Deferred.** M22.13–18 are paused. The original scope and gates below are preserved. [M23.0 Rust by default with optional TS/JS](rust-first.md) comes first.
+
 [Full design and measurements in Chinese](m22-windowing.zh-CN.md) · [Implementation checklist](superpowers/plans/2026-12-19-rust-windowing.md) · [M22.12 review](m22-scaling-review.zh-CN.md) · [Roadmap](rust-first.md)
 
 **Proposed work only.** The baseline is [Ruvue 58074df](https://github.com/zz-ai-creator/Ruvue/commit/58074df0eacb2ead73bee43f8960fa4e42b8fd32) with [Ruvis 3f582b9](https://github.com/zz-ai-creator/Ruvis/commit/3f582b91e00de8793a48dd4ff1ea2ff0d31938e1). Windowing currently runs only in a test copy of a prepared host. M23 retains responsibility for composition and cross-package components. Rufluent integration remains paused.
