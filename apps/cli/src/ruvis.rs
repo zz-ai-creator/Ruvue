@@ -726,10 +726,6 @@ fn watch(
                 paths = p.sources.clone();
                 previous.clear();
             }
-            if !p.same_script_adapter(program) {
-                eprintln!("Component script changed. Restart to load the new script.");
-                continue;
-            }
             let mut candidate = source(&p, false, false, &o.renderer, engine);
             if let Err(e) =
                 ruvue_build::bindings::install(o.project.as_ref(), &p.native, &mut candidate, true)

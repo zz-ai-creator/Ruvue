@@ -13,14 +13,17 @@ pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String>
         .map(|d| script_factory(d).unwrap_or_else(|| "null".into()))
         .collect::<Vec<_>>()
         .join(",\n");
+    Some(registry(m, &factories))
+}
+fn registry(m: &ruvue_compiler::rust::Module, factories: &str) -> String {
     let exposed = m
         .declarations()
         .map(|module| module.exposed.keys().collect::<Vec<_>>())
         .collect::<Vec<_>>();
     let registry = include_str!("script_instances.js")
         .replace("/* @exposed */", &json!(exposed).to_string())
-        .replace("/* @factories */", &factories);
-    Some(format!("{}\n{registry}", ruvue_compiler::SETUP_RUNTIME))
+        .replace("/* @factories */", factories);
+    format!("{}\n{registry}", ruvue_compiler::SETUP_RUNTIME)
 }
 
 fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
@@ -153,11 +156,6 @@ fn script_factory(m: &ruvue_compiler::rust::Module) -> Option<String> {
     Some(adapter)
 }
 impl Program {
-    /// Existing component instances retain their original script closures.
-    pub fn same_script_adapter(&self, previous: &Self) -> bool {
-        self.script_data.get("adapter") == previous.script_data.get("adapter")
-    }
-
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
 
     pub fn native_source(&self) -> std::borrow::Cow<'_, str> {
@@ -265,6 +263,14 @@ impl Program {
             "strings":ui.resources,"motionMedia":ui.motion_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
             "script":self.script,"bridge":self.script_data
         });
+        if mode == "desktop"
+            && let Some(root) = &self.behavior
+            && document["bridge"]["adapter"].is_string()
+        {
+            document["bridge"]["adapter"] = Json::String(registry(root, ""));
+            let modules = root.declarations().map(|m| script_factory(m).map(|source|json!({"revision":ruvue_compiler::rust::script_revision(&source),"source":source}))).collect::<Vec<_>>();
+            document["bridge"]["plan"]["script_factories"] = json!(modules);
+        }
         // Move the two largest tables instead of serializing their JSON trees again.
         document["styles"] = Json::Array(pool);
         document["nodes"] = Json::Array(nodes);

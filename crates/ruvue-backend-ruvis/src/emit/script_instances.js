@@ -79,6 +79,9 @@
     }
     globalThis.__rvBridgeDirty = () => JSON.stringify(__rvchanged(-1));
     const create = [/* @factories */];
+    globalThis.__rvInstall = (index, build) => {
+        create[index] = build(__rvtrack, __rvReferences, __rvprojectFields, __rvchanged);
+    };
     const live = new Map();
     globalThis.__rvLiveInstances = () => JSON.stringify([...live.keys()]);
     globalThis.__rvMount = (id, module, parent, count, eager, ...props) => {

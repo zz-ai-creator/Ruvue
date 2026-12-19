@@ -177,6 +177,40 @@ pub fn script_source(
     Ok((external, source))
 }
 
+#[test]
+fn revision_keeps_line_breaks_and_literal_spaces() {
+    assert_eq!(
+        script_revision("f(1)"),
+        script_revision("f(  /* type */ 1 )")
+    );
+    assert_ne!(script_revision("f('a b')"), script_revision("f('a  b')"));
+    assert_ne!(
+        script_revision("function f(){return 1}"),
+        script_revision("function f(){return\n1}")
+    );
+}
+
+/// Identify executable tokens after TS lowering. Keep line breaks relevant to
+/// automatic semicolon insertion and exact literal contents, including templates.
+pub fn script_revision(source: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let arena = oxc_allocator::Allocator::default();
+    let output = oxc_parser::Parser::new(&arena, source, oxc_span::SourceType::mjs())
+        .with_config(oxc_parser::config::TokensParserConfig)
+        .parse();
+    let mut hash = Sha256::new();
+    if output.diagnostics.is_empty() {
+        for token in output.tokens {
+            let bytes = &source.as_bytes()[token.start() as usize..token.end() as usize];
+            hash.update([token.is_on_new_line() as u8]);
+            hash.update((bytes.len() as u64).to_le_bytes());
+            hash.update(bytes);
+        }
+    } else {
+        hash.update(source);
+    }
+    format!("{:x}", hash.finalize())
+}
 impl Module {
     fn root_site(&mut self) {
         self.plan.sites.push(Site {

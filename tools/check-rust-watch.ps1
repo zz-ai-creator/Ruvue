@@ -1,5 +1,5 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -10,6 +10,7 @@ New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
 $extra = ''
 $env:RUVUE_WATCH_AUDIT='1'
+$env:RUVUE_VM_AUDIT='1'
 if ($Projection) {
     if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
     $extra = ' --engine ' + $Mixed
@@ -91,6 +92,8 @@ function send() { count.value++; emit("sent", count.value) }
     $source = Join-Path $folder 'App.rv'
     $component = Join-Path $folder 'ClearField.rv'
     $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('<text>{{ caption }}</text>', '<button>{{ caption }}</button>')
+    $init=$init.Replace('<button>{{ caption }}','<button @click="advance">{{ caption }}').Replace('const previous', "const count = ref(0)`nfunction advance() { count.value++ }`nconst previous").Replace(' + previous.value',' + previous.value + "/" + count.value')
+    if ($Language -eq 'js') { $init=$init.Replace('lang="ts"','lang="js"').Replace('<string>','').Replace('value: string','value').Replace('computed(() => "Previous " + previous.value + "/" + count.value)','computed(() => String("Previous " + previous.value + "/" + count.value))').Replace('"x".repeat(4096)','"x"') }
     $field = [IO.File]::ReadAllText((Join-Path $fixture 'ClearField.rv')).Replace('enum Emit', 'fn init() -> State { State { name: "Ada".into() } } enum Emit')
     [IO.File]::WriteAllText($source, $init)
     [IO.File]::WriteAllText($component, $field)
@@ -102,7 +105,10 @@ function send() { count.value++; emit("sent", count.value) }
     $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('<Counter label="Second"/>','')
     $counter = [IO.File]::ReadAllText((Join-Path $fixture 'Counter.rv')).Replace('label:string','label?:string').Replace('defineProps<{label?:string}>()', 'withDefaults(defineProps<{label?:string}>(), {label:"Fallback"})')
     [IO.File]::WriteAllText($source, $init)
-    [IO.File]::WriteAllText($component, $counter)
+    if ($Language -eq 'js') {
+        $counter=$counter.Replace('lang="ts"','lang="js"').Replace('withDefaults(defineProps<{label?:string}>(), {label:"Fallback"})','defineProps({ label: { type:String, default:"Fallback" } })')
+    }
+    [IO.File]::WriteAllText($component,$counter)
 } elseif ($Lifecycle) {
     $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/lifecycle'
     $source = Join-Path $folder 'App.rv'
@@ -262,7 +268,7 @@ try {
     $job.Attach($cliProcess)
     $job.Attach($process)
     $identity = Get-WatchIdentity
-    if ($Saves -gt 0) {
+    if ($Saves -gt 0 -and !$Mixed) {
         $before=$process.MainWindowHandle
         $null=Wait-WatchControl 'Count 0'
         if ($Payload -gt 0) {
@@ -343,18 +349,27 @@ try {
         $final = 'Local bold'
     } elseif ($ScriptParent) {
         Invoke-WatchAction (Wait-WatchControl 'Clear')
-        $button = Wait-WatchControl 'Previous Ada'
+        $button = Wait-WatchControl 'Previous Ada/0'
         $before = $process.MainWindowHandle
         [IO.File]::WriteAllText($source, $init.Replace('{{ caption }}','Saved {{ caption }}'))
-        $null = Wait-WatchControl 'Saved Previous Ada'
+        $null = Wait-WatchControl 'Saved Previous Ada/0'
         $height = (Wait-WatchControl 'Clear').Current.BoundingRectangle.Height
         [IO.File]::WriteAllText($component, $field.Replace('button { height: 32px;', 'button { height: 48px;'))
         Wait-WatchMessage 'applied view revision 2'
         $button = Wait-WatchControl 'Clear'
         if ($button.Current.BoundingRectangle.Height -le $height) { throw 'Rust child CSS not applied' }
         Invoke-WatchAction $button
-        $null = Wait-WatchControl '^Saved Previous\s*$' -Regex
-        $final = 'Saved Previous (empty)'
+        Invoke-WatchAction (Wait-WatchControl 'Saved Previous /0')
+        $null=Wait-WatchControl 'Saved Previous /1'
+        foreach ($step in 5,1) {
+            $next=$init.Replace('count.value++',"count.value += $step")
+            [IO.File]::WriteAllText($source,$next)
+            $null=Wait-WatchControl 'Previous /0'
+            Invoke-WatchAction (Wait-WatchControl 'Clear')
+            Invoke-WatchAction (Wait-WatchControl 'Previous /0')
+            $null=Wait-WatchControl "Previous /$step"
+        }
+        $final = 'Previous /1'
     } elseif ($Mixed) {
         Invoke-WatchAction (Wait-WatchControl 'First 0')
         $null = Wait-WatchControl 'First 1'
@@ -370,13 +385,32 @@ try {
         $button = Wait-WatchControl 'Fallback 1'
         if ($button.Current.BoundingRectangle.Left -le $left) { throw 'Mixed CSS not applied' }
         [IO.File]::WriteAllText($component, $styled.Replace('count.value++','count.value += 5'))
-        Wait-WatchMessage 'script changed'
-        Invoke-WatchAction (Wait-WatchControl 'Fallback 1')
-        $null = Wait-WatchControl 'Fallback 2'
+        Invoke-WatchAction (Wait-WatchControl 'Fallback 0')
+        $null = Wait-WatchControl 'Fallback 5'
         [IO.File]::WriteAllText($component, $styled)
         [IO.File]::WriteAllText($source, $init)
-        $null = Wait-WatchControl 'Changed 2'
-        $final = 'Changed 2'
+        Invoke-WatchAction (Wait-WatchControl 'Changed 0')
+        $null = Wait-WatchControl 'Changed 1'
+        if ($Language -eq 'ts') {
+            [IO.File]::WriteAllText($component,$styled.Replace('advance() {','advance(): void {'))
+            Start-Sleep -Milliseconds 650
+            Invoke-WatchAction (Wait-WatchControl 'Changed 1')
+            $null=Wait-WatchControl 'Changed 2'
+        }
+        if ($Saves -gt 0) {
+            $measurements=foreach ($i in 1..$Saves) {
+                $next=$styled.Replace('count.value++',"count.value += $i")
+                $timer.Restart()
+                [IO.File]::WriteAllText($component,$next)
+                Invoke-WatchAction (Wait-WatchControl 'Changed 0')
+                $null=Wait-WatchControl "Changed $i"
+                $process.Refresh()
+                [pscustomobject]@{ revision=$i;ms=$timer.ElapsedMilliseconds;private=$process.PrivateMemorySize64;handles=$process.HandleCount }
+            }
+            $measurements | Export-Csv (Join-Path $folder 'samples.csv') -NoTypeInformation
+        }
+        if (Select-String -LiteralPath $log -Pattern 'Restart|rejected|error|Expected' -Quiet) {throw "Rejected script edit in $log"}
+        $final = 'script 1-5-1'
     } elseif ($Lifecycle) {
         $null = Wait-WatchControl 'Root ready'
         $before = $process.MainWindowHandle

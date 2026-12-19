@@ -133,6 +133,7 @@ pub trait Component {
     fn bind_listeners(&mut self, _payloads: &BTreeMap<String, Vec<Type>>) -> Result<()> {
         Ok(())
     }
+    fn bind_factory(&mut self, _source: &str) {}
     fn bind_script(
         &mut self,
         _session: &mut Option<Rc<ScriptSession>>,
@@ -642,6 +643,9 @@ impl NativeView {
             self.projections
                 .bind(component.as_mut(), &self.plan, site)?;
             component.bind_listeners(&self.plan.sites[site].script_payloads)?;
+            if let Some(Some(source)) = self.plan.script_factories.get(module) {
+                component.bind_factory(&source.source);
+            }
             component.bind_script(
                 &mut self.scripts,
                 &mut self.script_factory,
@@ -1238,7 +1242,17 @@ impl Behavior for NativeView {
             let parent = site.script_parent.map(|i| plan.sites[i].identity.as_str());
             if parent.is_some_and(|id| unstable.contains(id))
                 || old_sites.get(site.identity.as_str()).is_some_and(|old| {
-                    old.script_context != site.script_context
+                    self.plan
+                        .script_factories
+                        .get(old.module)
+                        .and_then(Option::as_ref)
+                        .map(|m| &m.revision)
+                        != plan
+                            .script_factories
+                            .get(site.module)
+                            .and_then(Option::as_ref)
+                            .map(|m| &m.revision)
+                        || old.script_context != site.script_context
                         || old
                             .script_parent
                             .map(|i| self.plan.sites[i].identity.as_str())

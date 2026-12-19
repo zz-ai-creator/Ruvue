@@ -340,7 +340,15 @@ pub enum Target {
 pub const LOCAL: usize = 1 << 24;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ScriptFactory {
+    pub source: String,
+    pub revision: String,
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Plan {
+    /// Development-only setup expressions, indexed by module (native entries are absent).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub script_factories: Vec<Option<ScriptFactory>>,
     pub slots: Vec<Slot>,
     pub events: std::collections::BTreeMap<String, Event>,
     pub sites: Vec<Site>,

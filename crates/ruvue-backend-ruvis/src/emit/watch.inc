@@ -127,7 +127,7 @@ impl WindowState {
             Ok((doc, live))
         })
         .map_err(|_| "Invalid view data or binding symbol budget exceeded".to_string())??;
-        if doc.adapter != document().adapter {
+        if doc.adapter.is_some() != document().adapter.is_some() || (doc.adapter.is_some() && doc.plan.script_factories.len()!=FIELDS.len()) {
             return Err("Component script changed. Restart the development host.".into());
         }
         // Check the same slots, native bindings and layout in an isolated scene.

@@ -133,6 +133,7 @@ impl Drop for Timers {
 }
 type EngineFactory = fn() -> Result<Box<dyn ScriptEngine>>;
 pub struct ScriptSession {
+    installed: std::cell::RefCell<std::collections::BTreeMap<usize, String>>,
     worker: Option<crate::InstanceId>,
     engine: std::cell::RefCell<Box<dyn ScriptEngine>>,
     serial: Cell<u64>,
@@ -222,6 +223,7 @@ pub struct ScriptRoot {
     types: &'static [Type],
     exposed: &'static [usize],
     values: Vec<Option<Scalar>>,
+    replacement: Option<String>,
     eager: String,
 }
 
@@ -268,6 +270,7 @@ impl ScriptRoot {
             types,
             exposed,
             values: vec![],
+            replacement: None,
             eager: "[]".into(),
         }))
     }
@@ -461,6 +464,9 @@ impl Component for ScriptRoot {
         self.listener_payloads = Some(payloads.clone());
         Ok(())
     }
+    fn bind_factory(&mut self, source: &str) {
+        self.replacement = Some(source.to_owned());
+    }
     fn bind_script(
         &mut self,
         slot: &mut Option<Rc<ScriptSession>>,
@@ -484,6 +490,7 @@ impl Component for ScriptRoot {
             engine.eval(self.script)?;
             *slot = Some(Rc::new(ScriptSession {
                 worker: cancel.map(crate::ScriptCancellation::instance),
+                installed: Default::default(),
                 engine: std::cell::RefCell::new(engine),
                 serial: Cell::new(0),
                 owners: Default::default(),
@@ -492,6 +499,16 @@ impl Component for ScriptRoot {
             }));
         }
         let session = slot.as_ref().ok_or(Error::Closed)?;
+        // Existing instances own their closures. Always reconcile the factory
+        // before mounting, including lazy mounts following a rejected revision.
+        if let Some(source) = self.replacement.take()
+            && session.installed.borrow().get(&self.module) != Some(&source)
+        {
+            session.engine.borrow_mut().eval(&format!(
+                "__rvInstall({}, (__rvtrack,__rvReferences,__rvprojectFields,__rvchanged)=>({source}));", self.module
+            ))?;
+            session.installed.borrow_mut().insert(self.module, source);
+        }
         self.id = session.serial.get() + 1;
         if self.id >= 1 << 53 {
             return Err(Error::Busy);
