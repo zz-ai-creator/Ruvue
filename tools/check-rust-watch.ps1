@@ -209,6 +209,8 @@ function Wait-WatchMessage([string]$Pattern) {
 $cliProcess = Start-Process -FilePath (Resolve-Path -LiteralPath $Binary).Path -WindowStyle Hidden `
     -ArgumentList ('run "' + $source + '" --watch' + $extra) -PassThru -RedirectStandardError $log
 $process = $null
+$job = $null
+. (Join-Path $PSScriptRoot 'watch-job.ps1')
 try {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -218,6 +220,15 @@ try {
     } until ($cliProcess.HasExited -or $child -or $timer.ElapsedMilliseconds -gt 180000)
     if (!$child) { throw "Missing host. See $log" }
     $process = Get-Process -Id $child.ProcessId
+    $limit = [Diagnostics.Stopwatch]::StartNew()
+    while (!$process.MainWindowHandle.ToInt64() -and $limit.ElapsedMilliseconds -lt 15000) {
+        Start-Sleep -Milliseconds 50
+        $process.Refresh()
+    }
+    $job = [WatchJob]::new()
+    $job.Attach($cliProcess)
+    $job.Attach($process)
+    $identity = Get-WatchIdentity
     if ($Projection) {
         $null = Wait-WatchControl 'History /0'
         $before = $process.MainWindowHandle
@@ -476,9 +487,11 @@ try {
     }
     $process.Refresh()
     if ($before -ne $process.MainWindowHandle) { throw 'Window replaced' }
-    [pscustomobject]@{ ok = $true; handle = $before.ToInt64(); final = $final; log = $log } |
+    if ($identity -cne (Get-WatchIdentity)) { throw "Changed process, window, binary or compiler log: $identity -> $(Get-WatchIdentity)" }
+    [pscustomobject]@{ evidence=($identity | ConvertFrom-Json); ok = $true; handle = $before.ToInt64(); final = $final; log = $log } |
         ConvertTo-Json -Compress
 } finally {
+    if ($job) { $job.Dispose() }
     if ($process) {
         if (!$process.HasExited) {
             $null = $process.CloseMainWindow()
