@@ -1,0 +1,34 @@
+# Rust-first 阶段验收台账
+
+对照[路线图第 7、8 节](rust-first.zh-CN.md)。截至 `e21e3bb`，本页汇总分阶段验证记录。工具生成的原始日志留在本机，提交的时间轴统计可在仓库内复核。报告区分历史数据与当前版本重跑结果。未统一复跑的项目不能当作同一候选版本的最终验收。
+
+## P0
+
+| 里程碑 | 实际验证与证据 | 仍需区分的范围 |
+| --- | --- | --- |
+| M23.0 | [新建应用](m23-starter-review.zh-CN.md) 验证 `ruvue new` 默认原生，显式 TS/JS，Cargo 入口与开发宿主。`tools/check-rust-no-vm.py` 核对独立程序依赖、链接与运行 | 旧 crate 默认 feature 仍保留兼容性。不能从 CLI 本身是否链接 QuickJS 推断应用依赖 |
+| M23.1 | [契约](m23-contract-review.zh-CN.md) 与工作台中的独立计数器、模型连续拒绝、撤销和重做 | 跨语言通道按已支持的值类型验收 |
+| M23.2 | [生命周期](m23-lifecycle-review.zh-CN.md)、[引用](m23-reference-review.zh-CN.md)。关闭清理遇错仍完成父级与剩余脚本钩子，保留首错 | 同步回调返回错误的验证不涵盖异步拒绝与析构 panic |
+| M23.3 | [跨包](m23-library-review.zh-CN.md) 及 `tools/check-rust-library.py`，覆盖声明包依赖、公开表、私有导入拒绝、模板与 CSS 修改 | 新增原生声明仍需重新构建 |
+| M24.1～3 | [脚本适配](m24-mixed.zh-CN.md)。双向嵌套、键控重排、跨语言上下文、模板引用、异步恢复与取消使用同一 Rust 实例图。`tools/check-instance-identity.py` 两引擎分别记录 36、32 个快照和 16、14 次动作，两条退出路径最后均为空 | 同步形参转发仅证明调用已登记函数。原生 JS 迭代回调内的发射存在编译诊断，任意动态闭包、跨函数赋值与工厂返回对象还需核验。混合 prepare 未覆盖 |
+
+## P1
+
+| 里程碑 | 实际验证与证据 | 仍需区分的范围 |
+| --- | --- | --- |
+| M25.1～2 | [工作台](m25-workbench.zh-CN.md) 使用公开 Rust 组件。五种消费者各四档检查结构、事件和图像。包含两个计数器、输入、100 行列表及嵌套对话框 | 引擎间一致不证明与浏览器一致，实际读屏未测 |
+| M25.3 | [十配置原始统计](m25-timeline-samples.json) 与 `tools/report-timeline-matrix.py`。300 次进程启动、10,000 次拖动，原生发布版 9.92 MiB，外部首帧中位 583.45 ms，空闲工作集中位 99.60 MiB。混合根未订阅拖动数据时，拖动中 VM 调用与 GPU 回读均为零 | Windows Intel ANGLE D3D11，保留同期负载记录。进程启动不等于清空操作系统磁盘缓存。旧引擎实现同任务对比和预先确定的回归阈值仍需单独核实 |
+| M26 | [迁移与回退](rust-migration.zh-CN.md) 的 64 次记录含 5 个宿主键。视图编辑试验中 CSS、模板文字和改绑已注册方法没有编译或链接。Rust 函数重建组件包与宿主，依赖修改增加依赖包。`tools/check-rust-editor.py` 验证 Rust 源码映射及编辑操作 | [修复试验](m26-repair-trial.zh-CN.md) 只有试跑，缺独立人工和 AI 的配对样本。尚无跨模板重命名或完整 IDE 插件验收 |
+
+## 保留项
+
+[历史差异](rust-first.zh-CN.md#83-必须带入后续验收的已知差异)继续生效。单层对话框与 React 四档分别差 56732、212677、21223、87138 个像素。内层遮罩后原生回焦外层与浏览器落到主体的差异、浅色 2× 五帧不稳 59991 像素峰值 1、QuickJS Gallery 的 200 ms 中断都保留。Tooltip 旧样本重放 20 次各 27 步通过。此次未重启 Rufluent 联调或 M22.13～18，未把旧样本记作本轮复测。
+
+## 本轮复核
+
+- §e21e3bb§ 的 CLI 实际运行 §python tools/check-rust-library.py <cli> --mixed§ 成功。QuickJS 和 V8 均覆盖形参转发后即时读取父状态、普通回调执行一次，以及同步迭代回调的诊断。§2cacdca§ 的旧脚本兼容矩阵共 578 步，不能代替当前版本的全部负例。
+- §e0ca4bd§ 新增默认选择与显式 native 的比较。§python tools/check-rust-no-vm.py <cli> <空目录>§ 通过。test 和 build 各自使用同一路径的宿主，分别检查了 Cargo 的普通依赖、包含构建依赖的树、特性及 rustc 最终链接参数。重链接后运行三步输入和桌面冒烟，各记录 mount 0、unmount 0。强制纯原生加载混合依赖失败，QuickJS、V8 正对照各出现一次 create、mount 1、unmount 1。
+- §cargo fmt --all --check§、§cargo clippy --workspace --all-targets --locked -- -D warnings§ 通过。§cargo test --workspace --locked§ 197 项通过，39 项默认忽略。上轮纯核心 §cargo test --locked -p ruvue-runtime --no-default-features§ 34 项通过，普通依赖无 Ruvis、QuickJS 或 V8。
+- 按 §tools/report-timeline-matrix.py§ 对保留的 10 组样本重新计算，逐配置核对验证文件和仓库统计，300 次启动和 10,000 次拖动结果一致。本次为离线复算，未更换计时对象。
+- §612238d§ 为原生模式新增 §RV9003§，三层混合链与旧脚本链测试通过。使用新 CLI 和上一轮缓存重跑无 VM 审计，实际命中 §Panel.rv§ 第 11 行第 25 列。独立目标目录中的格式检查、严格 Clippy 和工作区测试通过，198 项通过，39 项默认忽略。
+- 诊断改动前的 §e0ca4bd§ 执行 §cargo test -p ruvue-cli --locked --no-fail-fast --tests -- --ignored --test-threads=1 --skip native_list_§。按测试名称与 39 项忽略清单比对，34 项真实宿主测试通过。另 5 项 §native_list_§ 长列表专项未运行，继续保持窗口化路线暂停。
