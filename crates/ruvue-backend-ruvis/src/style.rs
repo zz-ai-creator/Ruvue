@@ -1226,11 +1226,13 @@ impl Style {
             {
                 continue;
             }
+            let mut ids = 0;
             let mut classes = 0;
             let mut tags = 0;
             for part in r.class.split_whitespace() {
                 for atom in selector(part).0.split('.') {
-                    let (class, tag) = specificity(atom);
+                    let (id, class, tag) = specificity(atom);
+                    ids += id;
                     classes += class + usize::from(r.css_scope.is_some() && atom == "@scope");
                     tags += tag;
                 }
@@ -1256,7 +1258,7 @@ impl Style {
                     d.important,
                     r.class.starts_with('!'),
                     layer,
-                    classes,
+                    (ids, classes),
                     tags,
                     proximity,
                 );
@@ -3469,13 +3471,16 @@ pub(crate) fn logical_path(atom: &str) -> Option<String> {
             .join(" "),
     )
 }
-fn specificity(atom: &str) -> (usize, usize) {
+fn specificity(atom: &str) -> (usize, usize, usize) {
+    if atom.starts_with("@[id=") && atom.ends_with(";#]") {
+        return (1, 0, 0);
+    }
     if let Some(path) = logical_path(atom) {
         return path
             .split_whitespace()
             .flat_map(|part| part.trim_end_matches('>').split('.'))
             .map(specificity)
-            .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+            .fold((0, 0, 0), |(i, a, b), (j, c, d)| (i + j, a + c, b + d));
     }
     if let Some(args) = atom
         .strip_prefix("@has(")
@@ -3486,29 +3491,29 @@ fn specificity(atom: &str) -> (usize, usize) {
     {
         return branches(args, '&')
             .map(specificity)
-            .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+            .fold((0, 0, 0), |(i, a, b), (j, c, d)| (i + j, a + c, b + d));
     }
     if let Some(rank) = atom
         .strip_prefix("@rank(")
         .and_then(|s| s.strip_suffix(')'))
         && let Some(filters) = rank.splitn(4, ',').nth(3)
     {
-        let (classes, tags) = branches(filters, ',')
+        let (ids, classes, tags) = branches(filters, ',')
             .map(|f| {
                 branches(f, '&')
                     .map(specificity)
-                    .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+                    .fold((0, 0, 0), |(i, a, b), (j, c, d)| (i + j, a + c, b + d))
             })
             .max()
             .unwrap_or_default();
-        return (classes + 1, tags);
+        return (ids, classes + 1, tags);
     }
     if logical_state(atom).is_some()
         || atom.starts_with("@lang(")
         || atom.starts_with("@dir(")
         || atom.starts_with("@rank(")
     {
-        return (1, 0);
+        return (0, 1, 0);
     }
     if relation_bit(atom).is_some() || atom.starts_with("@absent(") {
         let args = atom.split_once('(').unwrap().1.strip_suffix(')').unwrap();
@@ -3521,17 +3526,17 @@ fn specificity(atom: &str) -> (usize, usize) {
                     let mut fields = step.splitn(4, ',');
                     let ordinal = usize::from(fields.nth(1) != Some("*"));
                     let filters = fields.nth(1).unwrap_or_default();
-                    let (classes, tags) = branches(filters, ',')
+                    let (ids, classes, tags) = branches(filters, ',')
                         .map(|branch| {
                             branches(branch, '&')
                                 .map(specificity)
-                                .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+                                .fold((0, 0, 0), |(i, a, b), (j, c, d)| (i + j, a + c, b + d))
                         })
                         .max()
                         .unwrap_or_default();
-                    (classes + ordinal, tags)
+                    (ids, classes + ordinal, tags)
                 })
-                .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+                .fold((0, 0, 0), |(i, a, b), (j, c, d)| (i + j, a + c, b + d));
         }
         if let Some(filters) = args.splitn(4, ',').nth(3)
             && matches!(
@@ -3539,36 +3544,36 @@ fn specificity(atom: &str) -> (usize, usize) {
                 Some(13 | 14 | 18..=29)
             )
         {
-            let (classes, tags) = branches(filters, ',')
+            let (ids, classes, tags) = branches(filters, ',')
                 .map(|filter| {
                     filter
                         .split('&')
                         .map(specificity)
-                        .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+                        .fold((0, 0, 0), |(i, a, b), (j, c, d)| (i + j, a + c, b + d))
                 })
                 .max()
                 .unwrap_or_default();
-            return (1 + classes, tags);
+            return (ids, 1 + classes, tags);
         }
         return branches(args, '&')
             .map(specificity)
-            .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+            .fold((0, 0, 0), |(i, a, b), (j, c, d)| (i + j, a + c, b + d));
     }
     if let Some((op, args)) = alternatives(atom) {
         if op == "@where" {
-            return (0, 0);
+            return (0, 0, 0);
         }
         return branches(args, ',')
             .map(|branch| {
                 branches(branch, '&')
                     .map(specificity)
-                    .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+                    .fold((0, 0, 0), |(i, a, b), (j, c, d)| (i + j, a + c, b + d))
             })
             .max()
             .unwrap_or_default();
     }
     if matches!(atom, "@scope" | "@scope-self" | "@*") {
-        (0, 0)
+        (0, 0, 0)
     } else if atom.starts_with('@')
         && !atom.starts_with("@[")
         && atom != "@root"
@@ -3587,9 +3592,9 @@ fn specificity(atom: &str) -> (usize, usize) {
         )
         && !atom.starts_with("@!")
     {
-        (0, 1)
+        (0, 0, 1)
     } else {
-        (1, 0)
+        (0, 1, 0)
     }
 }
 fn match_tree(
@@ -4161,11 +4166,11 @@ mod selector_list_tests {
     fn relative_paths_sum_segments_and_keep_where_weightless() {
         assert_eq!(
             specificity("@rel3(@chain(18,*,0,@where(row)/19,0,1,@button,@input&@checked))"),
-            (2, 1)
+            (0, 2, 1)
         );
         assert_eq!(
             specificity("@absent(@chain(18,*,0,wrap/24,*,0,@button))"),
-            (1, 1)
+            (0, 1, 1)
         );
     }
     #[test]
@@ -4183,6 +4188,26 @@ mod selector_list_tests {
             let style = Style::lower(&c.root.children[0], &refs, None, &[], state, 800.).unwrap();
             assert_eq!(style.color, Some(0xff0000));
             assert_eq!(style.background, Some(expected));
+        }
+    }
+    #[test]
+    fn id_selectors_have_a_separate_cascade_component() {
+        for (rule, expected) in [
+            ("#Panel", 0xff0000),
+            ("button#Panel", 0xff0000),
+            (":is(#other,.sample)", 0xff0000),
+            (":where(#Panel)", 0x008000),
+            ("#panel", 0x008000),
+            ("[id=Panel]", 0x008000),
+        ] {
+            let source = format!(
+                r#"<template><window><button id="Panel" class="sample">Test</button></window></template>
+                <style>{rule} {{color:red}} button.sample.sample {{color:green}}</style>"#
+            );
+            let c = ruvue_compiler::compile(&source, std::path::Path::new(".")).unwrap();
+            let refs = c.styles.iter().collect::<Vec<_>>();
+            let style = Style::lower(&c.root.children[0], &refs, None, &[], 0, 800.).unwrap();
+            assert_eq!(style.color, Some(expected), "{rule}");
         }
     }
     #[test]

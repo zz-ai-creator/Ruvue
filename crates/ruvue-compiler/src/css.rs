@@ -336,6 +336,13 @@ impl Sheet<'_> {
             };
             if bare_state || p.try_parse(|p| p.expect_delim('*')).is_ok() {
                 class.push_str("@*");
+            } else if let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
+                match q.next()? {
+                    Token::IDHash(id) => id_atom(id),
+                    _ => Err(ParseError::unexpected_token()),
+                }
+            }) {
+                class.push_str(&atom);
             } else if p.try_parse(|q| q.expect_square_bracket_block()).is_ok() {
                 class.push_str(&p.parse_nested_block(attribute_atom)?);
             } else if p.try_parse(|q| q.expect_colon()).is_ok() {
@@ -450,6 +457,7 @@ fn attached_atom(p: &mut Parser<'_>, parents: Option<&LogicalParents<'_>>) -> Pa
             }
             Ok(atom.replace(':', "\u{1f}"))
         }
+        Token::IDHash(id) => id_atom(id),
         Token::SquareBracketBlock => p.parse_nested_block(attribute_atom),
         Token::Colon => {
             // Keep the terminal state in suffix form (including keyboard
@@ -531,6 +539,7 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
 fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
     match q.next_including_whitespace_and_comments()? {
         Token::Delim('.') => simple_name(q),
+        Token::IDHash(id) => id_atom(id),
         Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
         Token::Colon => {
             let name = simple_name(q)?;
@@ -1276,6 +1285,7 @@ fn logical(
                             }
                             Ok(name.replace(':', "\u{1f}"))
                         }
+                        Token::IDHash(id) => id_atom(&id),
                         Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
                         Token::Colon
                             if q.try_parse(|q| q.expect_ident_matching("root")).is_ok() =>
@@ -1325,6 +1335,18 @@ fn logical(
         })
     })?;
     Ok(format!("@{func}({})", choices.join(",")))
+}
+// Use attribute matching but retain the ID specificity component. The
+// internal flag cannot be authored as an attribute selector modifier.
+fn id_atom(id: &str) -> Parsed<String> {
+    if id.is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+    {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(format!("@[id={id};#]"))
 }
 fn attribute_atom(p: &mut Parser<'_>) -> Parsed<String> {
     let name = simple_name(p)?;
