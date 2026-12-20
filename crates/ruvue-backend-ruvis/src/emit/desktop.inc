@@ -114,6 +114,21 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
         let WindowState {
             bridge, clipboard, live, ..
         } = &mut *view;
+        bridge.app.service_file_clipboard(|op| {
+            use ruvue_runtime::app::FileClipboard as Request;
+            use ui::{Clipboard, Transfer};
+            if clipboard.is_none() {
+                *clipboard = Some(desktop::SystemClipboard::open()?);
+            }
+            let system = clipboard.as_mut().unwrap();
+            match op {
+                Request::Write(paths) => system.write(Transfer::Files(paths)).map(|_| None),
+                Request::Read => match system.read("application/x-file-list")? {
+                    Transfer::Files(paths) => Ok(Some(paths)),
+                    _ => Err("Expected a file list".into()),
+                },
+            }
+        });
         let mut transfer=|op| {
             use ruvue_runtime::app::Clipboard as Request;
             use ui::{Clipboard, Transfer};
