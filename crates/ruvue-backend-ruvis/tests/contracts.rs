@@ -858,6 +858,9 @@ fn event_controls_require_standalone_calls() {
     let p = Project::new("event-controls");
     for expr in [
         "$event.preventDefault(1)",
+        "if (state) $event.preventDefault()",
+        "if ($event.bubbles) { update(); $event.stopPropagation() }",
+        "if ($event.cancelable) $event.preventDefault(); else update()",
         "$event.stopPropagation(); update()",
         "update(); $event.stopImmediatePropagation()",
     ] {

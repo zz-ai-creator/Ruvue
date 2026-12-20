@@ -79,7 +79,19 @@ pub fn dynamic_path(name: &str) -> Option<&str> {
 /// Host operations execute while the router still owns the dispatch context.
 pub fn control_steps(handler: &str) -> Option<&str> {
     let steps = handler.strip_prefix("@control/")?;
-    (!steps.is_empty() && steps.bytes().all(|b| matches!(b, b'p' | b's' | b'i'))).then_some(steps)
+    let mut bytes = steps.bytes();
+    while let Some(mut op) = bytes.next() {
+        if matches!(op, b'?' | b'!') {
+            if !b"bcdotsamkr".contains(&bytes.next()?) {
+                return None;
+            }
+            op = bytes.next()?;
+        }
+        if !matches!(op, b'p' | b's' | b'i') {
+            return None;
+        }
+    }
+    (!steps.is_empty()).then_some(steps)
 }
 pub fn host_action(handler: &str) -> bool {
     control_steps(handler).is_some()

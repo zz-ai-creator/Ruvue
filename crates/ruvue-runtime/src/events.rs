@@ -282,7 +282,28 @@ impl Context<'_> {
         let Some(steps) = event_binding::control_steps(handler) else {
             return false;
         };
-        for step in steps.bytes() {
+        let mut bytes = steps.bytes();
+        while let Some(mut step) = bytes.next() {
+            if matches!(step, b'?' | b'!') {
+                let condition = match bytes.next().unwrap() {
+                    b'b' => self.event.bubbles(),
+                    b'c' => self.event.cancelable(),
+                    b'd' => self.event.default_prevented(),
+                    b'o' => self.event.composed(),
+                    b't' => self.event.is_trusted(),
+                    b's' => modifiers(self.event.data()).shift_key,
+                    b'a' => modifiers(self.event.data()).alt_key,
+                    b'm' => modifiers(self.event.data()).meta_key,
+                    b'k' => modifiers(self.event.data()).ctrl_key,
+                    b'r' => matches!(self.event.data(),Data::Keyboard(k) if k.repeat),
+                    _ => unreachable!(),
+                };
+                let run = condition == (step == b'?');
+                step = bytes.next().unwrap();
+                if !run {
+                    continue;
+                }
+            }
             match step {
                 b'p' => self.prevent_default(),
                 b's' => self.stop_propagation(),
@@ -810,15 +831,18 @@ fn key_matches(filter: &str, key: &str) -> bool {
         _ => filter.replace('-', "").eq_ignore_ascii_case(key) || key == filter,
     }
 }
-fn passes(c: &Context<'_>, b: &Binding) -> bool {
-    let mods = match c.event.data() {
+fn modifiers(data: &Data) -> Modifiers {
+    match data {
         Data::Pointer(p)
         | Data::Mouse(p)
         | Data::Wheel { mouse: p, .. }
         | Data::Drag { mouse: p, .. } => p.modifiers,
         Data::Keyboard(k) => k.modifiers,
         _ => Modifiers::default(),
-    };
+    }
+}
+fn passes(c: &Context<'_>, b: &Binding) -> bool {
+    let mods = modifiers(c.event.data());
     let mut key_filter = false;
     let mut matched = false;
     for guard in &b.guards {

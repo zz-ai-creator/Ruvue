@@ -1,0 +1,31 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, name:String }
+impl State {
+    fn start(&mut self){ self.name="click".into(); }
+    fn here(&mut self){ self.log.push('T'); }
+    fn outer(&mut self){ self.log.push('P'); }
+}
+</script>
+<template>
+  <window width="400px" height="360px">
+    <button @click="start()">Start</button>
+    <div @click="outer()">
+      <button @click.once="if ($event.bubbles) $event.stopPropagation()" @click="here()">Stop</button>
+      <button @click.once="if (!$event.defaultPrevented) { $event.stopImmediatePropagation() }" @click="here()">Immediate</button>
+      <details>
+        <summary @click.once="if ($event.cancelable) $event.preventDefault()" @click="here()">More</summary>
+        <div><text>Body</text></div>
+      </details>
+      <details>
+        <summary @[name].once="if ($event.composed) $event.preventDefault(); if ($event.defaultPrevented) $event.stopPropagation()" @click="here()">Both</summary>
+        <div><text>Other</text></div>
+      </details>
+      <details>
+        <summary @click.passive="$event.preventDefault(); if ($event.defaultPrevented) $event.stopPropagation()">Passive</summary>
+        <div><text>Allowed</text></div>
+      </details>
+    </div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

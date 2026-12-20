@@ -6,8 +6,102 @@ use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType};
 use std::fmt::Write;
 
-// Only lower whole, unconditional event-control statements. Never hoist
-// operations from a conditional, a nested callback or an unrelated call.
+// A host control is a complete, side-effect-free predicate and a single
+// operation. Never move a decision across a worker call or a state mutation.
+fn control_step(stmt: &Statement<'_>, receiver: &str) -> Option<String> {
+    let mut step = String::new();
+    let mut action = stmt;
+    if let Statement::IfStatement(branch) = stmt {
+        if branch.alternate.is_some() {
+            return None;
+        }
+        let mut test = &branch.test;
+        let mut prefix = '?';
+        if let Expression::UnaryExpression(u) = test {
+            if u.operator.as_str() != "!" {
+                return None;
+            }
+            prefix = '!';
+            test = &u.argument;
+        }
+        let Expression::StaticMemberExpression(prop) = test else {
+            return None;
+        };
+        if prop.optional || !matches!(&prop.object,Expression::Identifier(id) if id.name==receiver)
+        {
+            return None;
+        }
+        step.push(prefix);
+        step.push(match prop.property.name.as_str() {
+            "bubbles" => 'b',
+            "cancelable" => 'c',
+            "defaultPrevented" => 'd',
+            "composed" => 'o',
+            "isTrusted" => 't',
+            "shiftKey" => 's',
+            "altKey" => 'a',
+            "metaKey" => 'm',
+            "ctrlKey" => 'k',
+            "repeat" => 'r',
+            _ => return None,
+        });
+        action = &branch.consequent;
+        if let Statement::BlockStatement(block) = action {
+            let [one] = block.body.as_slice() else {
+                return None;
+            };
+            action = one;
+        }
+    }
+    let Statement::ExpressionStatement(stmt) = action else {
+        return None;
+    };
+    let Expression::CallExpression(call) = &stmt.expression else {
+        return None;
+    };
+    let Expression::StaticMemberExpression(member) = &call.callee else {
+        return None;
+    };
+    if call.optional
+        || member.optional
+        || !call.arguments.is_empty()
+        || !matches!(&member.object,Expression::Identifier(id) if id.name==receiver)
+    {
+        return None;
+    }
+    step.push(match member.property.name.as_str() {
+        "preventDefault" => 'p',
+        "stopPropagation" => 's',
+        "stopImmediatePropagation" => 'i',
+        _ => return None,
+    });
+    Some(step)
+}
+
+fn control_program(stmts: &[Statement<'_>], receiver: &str) -> Option<String> {
+    let mut steps = String::new();
+    for stmt in stmts {
+        if !matches!(stmt, Statement::EmptyStatement(_)) {
+            steps.push_str(&control_step(stmt, receiver)?);
+        }
+    }
+    (!steps.is_empty()).then(|| format!("@control/{steps}"))
+}
+pub(super) fn method_controls(
+    params: &FormalParameters<'_>,
+    body: &FunctionBody<'_>,
+) -> Option<String> {
+    let [param] = params.items.as_slice() else {
+        return None;
+    };
+    if params.rest.is_some() || param.initializer.is_some() {
+        return None;
+    }
+    let BindingPattern::BindingIdentifier(id) = &param.pattern else {
+        return None;
+    };
+    control_program(&body.statements, id.name.as_str())
+}
 fn control_action(src: &str, at: usize) -> Result<Option<String>> {
     if !src.contains("$event")
         || ![
@@ -22,50 +116,34 @@ fn control_action(src: &str, at: usize) -> Result<Option<String>> {
     }
     let arena = Allocator::default();
     let parsed = oxc_parser::Parser::new(&arena, src, SourceType::mjs()).parse();
-    let invalid = || {
-        Error::new(
-            at,
-            "Use standalone, zero-argument $event control calls for synchronous dispatch",
-        )
-    };
-    if !parsed.diagnostics.is_empty() {
-        return Err(invalid());
-    }
-    let mut steps = String::new();
-    let mut other = false;
-    for stmt in &parsed.program.body {
-        if matches!(stmt, Statement::EmptyStatement(_)) {
-            continue;
-        }
-        if let Statement::ExpressionStatement(stmt) = stmt
-            && let Expression::CallExpression(call) = &stmt.expression
-            && let Expression::StaticMemberExpression(member) = &call.callee
-            && matches!(&member.object,Expression::Identifier(id) if id.name=="$event")
-        {
-            let op = match member.property.name.as_str() {
-                "preventDefault" => 'p',
-                "stopPropagation" => 's',
-                "stopImmediatePropagation" => 'i',
-                _ => {
-                    other = true;
-                    continue;
-                }
-            };
-            if call.optional || member.optional || !call.arguments.is_empty() {
-                return Err(invalid());
-            }
-            steps.push(op);
-        } else {
-            other = true
+    // Names in string literals or unrelated calls are not event controls.
+    #[derive(Default)]
+    struct UsesControl(bool);
+    impl<'a> Visit<'a> for UsesControl {
+        fn visit_static_member_expression(&mut self, m: &StaticMemberExpression<'a>) {
+            self.0 |= matches!(&m.object,Expression::Identifier(id) if id.name=="$event")
+                && matches!(
+                    m.property.name.as_str(),
+                    "preventDefault" | "stopPropagation" | "stopImmediatePropagation"
+                );
+            oxc_ast_visit::walk::walk_static_member_expression(self, m);
         }
     }
-    if steps.is_empty() {
+    let mut found = UsesControl::default();
+    found.visit_program(&parsed.program);
+    if !found.0 && parsed.diagnostics.is_empty() {
         return Ok(None);
     }
-    if other {
-        return Err(invalid());
+    if parsed.diagnostics.is_empty()
+        && parsed.program.directives.is_empty()
+        && let Some(action) = control_program(&parsed.program.body, "$event")
+    {
+        return Ok(Some(action));
     }
-    Ok(Some(format!("@control/{steps}")))
+    Err(Error::new(
+        at,
+        "Use standalone, zero-argument $event control calls, optionally guarded by an event boolean",
+    ))
 }
 
 fn drag_action(src: &str, at: usize) -> Result<Option<String>> {
@@ -1641,6 +1719,10 @@ impl Pass<'_> {
                                     "Dynamic listeners require a common Event",
                                 ));
                             }
+                            if let Some(control) = self.setup.event_controls.get(&method) {
+                                a.value = control.clone();
+                                continue;
+                            }
                             let symbol =
                                 format!("__rvDynamicListener{}", self.setup.functions.len());
                             dynamic_event_helper(self.setup);
@@ -1775,6 +1857,10 @@ impl Pass<'_> {
                                     a.byte,
                                     format!("Expected {} listener", plan.kind.spec().interface),
                                 ));
+                            }
+                            if let Some(control) = self.setup.event_controls.get(&method) {
+                                a.value = control.clone();
+                                continue;
                             }
                             let symbol =
                                 format!("__rvNativeListener{}", self.setup.functions.len());

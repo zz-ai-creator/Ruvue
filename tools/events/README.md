@@ -596,9 +596,20 @@ types. Consult projectedFields for the runtime binding subset.
 ### Declared component events
 
 Run `python tools/events/component_emit.py --browser <chrome>` with Vue 3.5.22,
-then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit --case ComponentOnce --case ObjectOn --case NamedOn --case DynamicOn --case Middle --case Common --case Controls --case Path`.
+then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit --case ComponentOnce --case ObjectOn --case NamedOn --case DynamicOn --case Middle --case Common --case Controls --case Guard --case Path`.
 Path checks target-first order through an anonymous parent, current index, fresh arrays, object identity within each callback and post-callback cleanup.
 Controls compares the same template and 24 steps against Vue. It checks stopPropagation, stopImmediatePropagation, preventDefault, passive cancellation and a dynamic listener with two synchronous calls.
+Guard repeats those steps with event predicates. [Rust](Guard.rv) uses inline controls and [TypeScript](GuardTS.rv) and [JavaScript](GuardJS.rv) use setup methods. For example:
+
+```ts
+function both(e: Event) {
+    if (e.composed) e.preventDefault()
+    if (e.defaultPrevented) e.stopPropagation()
+}
+```
+
+The compiler recognizes whole sequences of zero-argument control calls in a template, a stable function declaration or a const arrow with a block body. Each call may have one `if` guard using an event boolean or its negation. Guards can read `bubbles`, `cancelable`, `defaultPrevented`, `composed`, `isTrusted`, modifier keys and keyboard `repeat`. The Rust router evaluates each guard immediately before the call. A passive listener cannot change `defaultPrevented`. No worker round trip is needed.
+Methods mixing controls with application state, asynchronous work or arbitrary expressions do not have synchronous cancellation support. Keep the decision in a modifier or a separate control-only listener. Worker snapshots carry no dispatch authority.
 DynamicOn uses pointerDown and pointerUp to exercise switching from an empty string to click, pointerdown and back. The independent capture listener fires once across all changes. The name expression accepts a string field. Rust dynamic calls use the common Event fields and target IDs. JS/TS method listeners accept Event and can narrow with `"clientX" in e` to access the dispatched interface's projected fields. DynamicOn checks coordinates, button and a null relatedTarget on both click and pointerdown.
 Middle verifies that `@click.middle` projects button and clientY from mouseup and ignores a secondary click. The browser probe runs both templates with Vue and real Chromium mouse edges. Common compares capture, target and bubble snapshots with a programmatic Vue click. Component event names are still static. Run `python tools/events/dynamic_error.py <cli> <ruvis>` to check a successful binding followed by an invalid name. Every host must report the original attribute byte after a multibyte comment.
 NamedOn checks TS and JS setup constants with a fixed set of keys. After Clear the next Pick must use the replacement handler and receive both payload values.

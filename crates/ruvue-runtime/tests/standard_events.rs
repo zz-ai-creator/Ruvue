@@ -22,12 +22,73 @@ fn key(k: &str) -> Event {
     .unwrap()
 }
 #[test]
+fn guarded_controls_read_current_flags_and_modifiers() {
+    for (field, modifiers) in [
+        (
+            "s",
+            Modifiers {
+                shift_key: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "k",
+            Modifiers {
+                ctrl_key: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "m",
+            Modifiers {
+                meta_key: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "a",
+            Modifiers {
+                alt_key: true,
+                ..Default::default()
+            },
+        ),
+    ] {
+        let router = Router::default();
+        let el = router.mount(None).unwrap();
+        router
+            .listen(el, Kind::Click, Options::default(), move |_, ctx| {
+                assert!(ctx.apply_controls(&format!("@control/?{field}p?di")));
+            })
+            .unwrap();
+        let event = Event::new(
+            Kind::Click,
+            Data::Pointer(Pointer {
+                modifiers,
+                ..Default::default()
+            }),
+            true,
+            true,
+        )
+        .unwrap();
+        assert!(router.dispatch(el, &event).unwrap().default_prevented);
+        assert!(!router.dispatch(el, &click()).unwrap().default_prevented);
+    }
+}
+#[test]
 fn malformed_control_is_atomic_and_uncancelable_remains_uncanceled() {
     let router = Router::default();
     let el = router.mount(None).unwrap();
     router
         .listen(el, Kind::Resize, Options::default(), |_, ctx| {
-            assert!(!ctx.apply_controls("@control/ipx"));
+            for invalid in [
+                "@control/ipx",
+                "@control/i?",
+                "@control/i!x",
+                "@control/i?zsp",
+                "@control/i?d!cp",
+            ] {
+                assert!(!ctx.apply_controls(invalid));
+            }
             assert!(ctx.apply_controls("@control/p"));
             assert!(!ctx.event.default_prevented());
         })
