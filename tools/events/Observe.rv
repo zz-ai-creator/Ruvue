@@ -1,0 +1,31 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { status:String, wide:bool, hidden:bool }
+impl State {
+    fn start(&mut self,tasks:&mut Tasks<Self>){
+        let node=tasks.host().reference("box").unwrap();
+        let observer=tasks.resize_observer("sizes",|s,entries,_|{
+            let b=entries[0].boxes;
+            s.status.push_str(&format!(" {}:{}:{}",b.content_rect[2],b.border_size[0],b.device_content_size[0]));
+        }).unwrap();
+        assert!(observer.observe(&node,app::ResizeBox::ContentBox));
+    }
+    fn stop(&mut self,tasks:&mut Tasks<Self>){tasks.cancel("sizes");}
+    fn change(&mut self){self.wide=!self.wide;}
+    fn hide(&mut self){self.hidden=!self.hidden;}
+}
+</script>
+<template>
+  <window width="400px" height="300px">
+    <div id="box" class="sample" :class="{ wide: wide }" v-show="!hidden"/>
+    <button @click="start()">Start</button>
+    <button @click="change()">Change</button>
+    <button @click="hide()">Hide</button>
+    <button @click="stop()">Stop</button>
+    <text>Sizes{{ status }}</text>
+  </window>
+</template>
+<style>
+.sample {box-sizing:border-box;width:100px;height:40px;padding:4px;border:1px solid black;}
+.wide {width:120px;}
+</style>

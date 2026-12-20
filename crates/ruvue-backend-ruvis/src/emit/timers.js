@@ -1,5 +1,30 @@
 // Native clocks own deadlines. Only the script worker invokes callbacks.
 function __newTimers(observe) {
+    const observers = new Map();
+    const size = (w,h) => Object.freeze([Object.freeze({inlineSize:w,blockSize:h})]);
+    globalThis.__rvResize = id => {
+        const watcher = observers.get(id);
+        if (!watcher) return;
+        const entries = [];
+        const [samples,removed]=JSON.parse(__rvHost("takeSizes",id));
+        for (const [token,b] of samples) {
+            const target=watcher.targets.get(token);
+            if (!target) continue;
+            const [x,y,width,height]=b.contentRect;
+            entries.push(Object.freeze({
+                target,
+                contentRect:Object.freeze({x,y,width,height,left:x,top:y,right:x+width,bottom:y+height}),
+                contentBoxSize:size(width,height), borderBoxSize:size(...b.borderSize),
+                devicePixelContentBoxSize:size(...b.deviceContentSize)
+            }));
+        }
+        for (const token of removed) watcher.targets.delete(token);
+        if (!watcher.targets.size) watcher.disconnect();
+        if(entries.length){
+            const result=watcher.callback(entries,watcher);
+            if(observe) observe(result);
+        }
+    };
     const tasks = new Map();
     let serial = 0;
     const tick = id => {
@@ -44,6 +69,42 @@ function __newTimers(observe) {
                 keyed.set(key, id);
                 return true;
             }
+            const watchers = new Set();
+            if (dispose) dispose(() => {
+                for (const observer of watchers) observer.disconnect();
+            });
+            class ResizeObserver {
+                constructor(callback) {
+                    if (typeof callback !== "function") throw TypeError("Expected resize callback");
+                    this.callback = callback;
+                    this.targets = new Map();
+                    this.id = "";
+                }
+                observe(target, options = {}) {
+                    const box = options.box ?? "content-box";
+                    if (!live || !target || typeof target.token !== "string" ||
+                        !["content-box","border-box","device-pixel-content-box"].includes(box))
+                        throw TypeError("Expected mounted element and a valid resize box");
+                    const id=call("observeSize", this.id, target.token, box);
+                    if (!id) throw Error("ResizeObserver requires layout-boxes 1 and a mounted element");
+                    this.id=id;
+                    this.targets.set(target.token,target);
+                    watchers.add(this);
+                    observers.set(id,this);
+                }
+                unobserve(target) {
+                    if (!this.targets.delete(target.token)) return;
+                    if (!this.targets.size) this.disconnect();
+                    else call("unobserveSize",this.id,target.token);
+                }
+                disconnect() {
+                    if(this.id) call("disconnectSize",this.id);
+                    observers.delete(this.id);
+                    watchers.delete(this);
+                    this.targets.clear();
+                    this.id="";
+                }
+            }
             const refs = (id, parent="") => live ? call("refs", id, parent).map(token => ({
                 token,
                 snapshot: () => live ? call("snapshot", id, token) : null,
@@ -51,6 +112,7 @@ function __newTimers(observe) {
                 request: op => live ? call("request", id, token, JSON.stringify(op)) : null
             })) : [];
             return {
+                ResizeObserver,
                 get elements(){call("track");return refs},
                 get watchHost(){call("track");return (read,update,ms) => {
                     let previous;

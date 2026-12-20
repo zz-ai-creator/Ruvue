@@ -299,3 +299,51 @@ For a Cargo application containing Rust components and script components, select
 Keep `ruvue::prepared!();` at crate root and call `run()` from `main`. Run `ruvue prepare` before `cargo build`. Engine selection is part of the generated Rust host and the view document. Changing the engine requires preparing and rebuilding the host. Editing a template or CSS within the existing contract updates the view alone. A hidden script component still contributes an engine dependency, but its VM is created only when needed.
 
 Pure Rust continues to use `engine = "native"` with dependency defaults off. Existing script-only projects keep their current entry. This command does not rewrite your manifest or migrate an existing build script.
+
+## Observing mounted element sizes
+
+Use `<window @resize="refresh()">` for logical viewport changes. For a mounted
+`<div id="panel"/>`, call these handlers after the first layout. The Rust
+methods belong to the state implementation with a `width: f64` field.
+
+```rust
+fn start(&mut self, tasks: &mut Tasks<Self>) {
+    let Some(panel) = tasks.host().reference("panel") else { return };
+    let observer = tasks.resize_observer("panel-size", |state, entries, _| {
+        state.width = entries[0].boxes.content_rect[2] as f64;
+    }).expect("layout-boxes 1");
+    observer.observe(&panel, app::ResizeBox::ContentBox);
+}
+fn stop(&mut self, tasks: &mut Tasks<Self>) {
+    tasks.cancel("panel-size");
+}
+```
+
+```ts
+import { elements, ResizeObserver } from "ruvue/host"
+const width = ref(0)
+const observer = new ResizeObserver(([entry]) => {
+  width.value = entry.contentRect.width
+})
+function start() {
+  const panel = elements("panel")[0]
+  if (panel) observer.observe(panel, { box: "content-box" })
+}
+function stop() { observer.disconnect() }
+```
+
+This requires Ruvis `layout-boxes 1` (tested with local d59f243, unavailable
+in registry 0.2.3). Rust registration returns `TaskError::Unavailable` when
+the hook is absent. Script observation throws. A reference identifies one
+mount. Reordering retains the subscription. A replacement needs a fresh
+reference and observation.
+
+Each observer reports changed targets in observation order after layout.
+Content and border dimensions are logical, before transforms and clipping.
+Choose `BorderBox` / `border-box` or `DevicePixelContentBox` /
+`device-pixel-content-box` to track a different size. Only that size
+triggers delivery. A hidden target with a previously nonzero size reports
+zero. Cancellation invalidates pending delivery. Callbacks run on the
+component worker and changes may coalesce. Delivery can follow presentation.
+Browser pre-paint depth iteration and resize loop errors are not implemented.
+See [Rust](../tools/events/Observe.rv) and [TypeScript](../tools/events/ObserveTS.rv).

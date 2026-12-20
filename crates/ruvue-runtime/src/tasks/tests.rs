@@ -302,3 +302,80 @@ fn notifier_coalesces_across_threads_and_invalidates_stale_handles() {
     assert!(port.next(None).unwrap().is_none());
     assert!(port.owner(id, false).is_none());
 }
+
+#[test]
+fn resize_observation_is_ordered_scoped_and_does_not_drain_completions() {
+    use crate::app::*;
+    let port = TaskPort::default();
+    let mut tasks = scope::<Vec<u64>>(&port);
+    let host = port.host();
+    assert!(matches!(
+        tasks.resize_observer("size", |_, _, _| {}),
+        Err(TaskError::Unavailable)
+    ));
+    host.enable_layout_boxes();
+    let node = |instance| MountedElement {
+        id: "row".into(),
+        parents: vec![],
+        node: Element {
+            instance,
+            ..Default::default()
+        },
+    };
+    host.publish_frame(
+        Viewport::default(),
+        Default::default(),
+        vec![node(1), node(2)],
+    );
+    let refs = host.elements("row", None);
+    let ob = tasks
+        .resize_observer("size", |s, entries, _| {
+            s.extend(entries.iter().map(|e| e.target))
+        })
+        .unwrap();
+    assert!(ob.observe(&refs[1], ResizeBox::ContentBox));
+    assert!(ob.observe(&refs[0], ResizeBox::DevicePixelContentBox));
+    let sizes = |w, d| {
+        Some(LayoutBoxes {
+            content_rect: [2., 1., w, 8.],
+            device_content_size: [d, 10],
+            ..Default::default()
+        })
+    };
+    let signal = tasks.on_notify("other", |s| s.push(99)).unwrap();
+    assert!(signal.notify());
+    let mut state = Vec::new();
+    let (ids, js) = host.sample_sizes(|_| sizes(10., 10));
+    assert!(js.is_empty());
+    assert_eq!(ids.len(), 1);
+    assert!(host.sample_sizes(|_| sizes(12., 12)).0.is_empty());
+    assert!(tasks.deliver(&mut state, ids[0], false));
+    assert_eq!(state, [2, 1]);
+    let job = wait(&port);
+    assert!(tasks.deliver(&mut state, job, false));
+    let (ids, _) = host.sample_sizes(|_| sizes(12., 24));
+    assert!(tasks.deliver(&mut state, ids[0], false));
+    assert_eq!(state, [2, 1, 99, 1]);
+    ob.unobserve(&refs[1]);
+    host.publish_frame(Viewport::default(), Default::default(), vec![node(3)]);
+    assert!(!ob.observe(&refs[0], ResizeBox::BorderBox));
+    let (ids, _) = host.sample_sizes(|old| {
+        assert_eq!(old, 1);
+        None
+    });
+    assert!(tasks.deliver(&mut state, ids[0], false));
+    assert_eq!(state, [2, 1, 99, 1, 1]);
+    assert!(!host.observing_size());
+    let new = host.elements("row", None).remove(0);
+    assert!(ob.observe(&new, ResizeBox::BorderBox));
+    let (ids, _) = host.sample_sizes(|_| {
+        Some(LayoutBoxes {
+            border_size: [1., 1.],
+            ..Default::default()
+        })
+    });
+    tasks.cancel("size");
+    assert!(!tasks.deliver(&mut state, ids[0], false));
+    assert!(!ob.observe(&new, ResizeBox::BorderBox));
+    assert!(!host.observing_size());
+}

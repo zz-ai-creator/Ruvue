@@ -1,5 +1,6 @@
         let _bindings=native.port();
         let app=ruvue_runtime::app::Host::default();
+        // @enable_boxes
         let port=app.clone();
         let create=/*ruvue-native-factory*/factory;
         let worker = Worker::spawn(move || {

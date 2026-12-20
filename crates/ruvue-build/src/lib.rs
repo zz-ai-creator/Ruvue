@@ -58,6 +58,9 @@ fn cargo_renderer(mut source: String) -> String {
             })
             .is_some_and(|n| n >= 1)
     };
+    if supports("layout-boxes") {
+        source = ruvue_backend_ruvis::layout_boxes_host(&source);
+    }
     if supports("clip-bounds") {
         source = ruvue_backend_ruvis::clip_bounds_host(&source);
     }

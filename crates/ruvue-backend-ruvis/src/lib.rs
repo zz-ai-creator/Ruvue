@@ -495,3 +495,15 @@ pub fn desktop_events_host(source: &str) -> String {
         include_str!("emit/desktop_events.inc"),
     )
 }
+
+/// Install committed layout measurements only when explicitly available.
+pub fn layout_boxes_host(source: &str) -> String {
+    source
+        .replace(
+            "// @size_index",
+            "size_index:ruvue_runtime::app::SizeIndex<Key>,",
+        )
+        .replace("// @size_init", "size_index:Default::default(),")
+        .replace("// @enable_boxes", "app.enable_layout_boxes();")
+        .replace("// @measure_boxes", include_str!("emit/observe_size.inc"))
+}

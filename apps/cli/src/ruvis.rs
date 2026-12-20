@@ -65,7 +65,7 @@ pub(super) fn capabilities() -> Value {
         "eventArguments": true,
         "dragSource":{"attribute":"draggable","binding":":draggable","auto":["a[href]","img[src]"],"events":["dragstart","drag","dragend"],"requires":"drag-events 1","multiFormat":"drag-effects 1","operations":["copy","move","link","none"],"inlineWrites":["setData","clearData","effectAllowed","dropEffect"],"writes":"literal operands during dispatch","queuedRead":"DataTransfer snapshot, no native paths"},
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"Action::Pick"},
-        "tasks": {"parameter":"&mut Tasks<State>", "methods":["once","delay","debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame"],"checkpoint":"awaitTasks"},
+        "tasks": {"parameter":"&mut Tasks<State>", "methods":["once","delay","debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame","resize_observer"],"checkpoint":"awaitTasks"},
         "watch": true,
         "uiCheck":{"command":"check --ui --json","compare":"--expect-host","field":"hostFingerprint","nativeChecked":false},
         "scriptWatch":{"entry":["ts","js"],"engines":["quickjs","v8"],"optIn":"--watch","scriptState":"remount"},
@@ -240,7 +240,8 @@ pub(super) fn capabilities() -> Value {
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"references":{"scope":"ancestor instance","attribute":"native-ref","identity":"mount","order":"live","results":256,"consumption":"once","subscription":"component clock, latest change only"},"runtime":["native","quickjs","v8"],
-        "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending","after_frame","on_notify"],
+        "resizeObserver":{"requires":"layout-boxes 1","rust":"Tasks::resize_observer","script":"ruvue/host.ResizeObserver","boxes":["content-box","border-box","device-pixel-content-box"],"delivery":"post-layout, ordered mounted instances","scope":"current window"},
+        "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending","after_frame","on_notify","resize_observer"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
         "clipboard":{"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
@@ -748,6 +749,9 @@ pub fn execute(o: &Options) -> Result<Value> {
             let renderer = crate_dir(o)?;
             if supports_renderer_capability(renderer.as_deref(), "desktop-events") {
                 code = ruvue_backend_ruvis::desktop_events_host(&code);
+            }
+            if supports_renderer_capability(renderer.as_deref(), "layout-boxes") {
+                code = ruvue_backend_ruvis::layout_boxes_host(&code);
             }
             if supports_renderer_capability(renderer.as_deref(), "clip-bounds") {
                 code = ruvue_backend_ruvis::clip_bounds_host(&code);
@@ -1482,6 +1486,13 @@ fn build(
         source
     };
     let upgraded;
+    let boxes;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "layout-boxes") {
+        boxes = ruvue_backend_ruvis::layout_boxes_host(source);
+        boxes.as_str()
+    } else {
+        source
+    };
     let clipped;
     let source = if supports_renderer_capability(ruvis.as_deref(), "clip-bounds") {
         clipped = ruvue_backend_ruvis::clip_bounds_host(source);

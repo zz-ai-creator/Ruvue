@@ -9631,6 +9631,7 @@
       "takeClipboard",
       "takeResult",
       "watchHost",
+      "ResizeObserver",
       "revision"
     ],
     "ruvue/timers": [
@@ -9987,7 +9988,8 @@
         "cancel",
         "pending",
         "on_notify",
-        "after_frame"
+        "after_frame",
+        "resize_observer"
       ],
       "parameter": "&mut Tasks<State>"
     },
@@ -10191,6 +10193,18 @@
       "scope": "ancestor instance",
       "subscription": "component clock, latest change only"
     },
+    "resizeObserver": {
+      "boxes": [
+        "content-box",
+        "border-box",
+        "device-pixel-content-box"
+      ],
+      "delivery": "post-layout, ordered mounted instances",
+      "requires": "layout-boxes 1",
+      "rust": "Tasks::resize_observer",
+      "scope": "current window",
+      "script": "ruvue/host.ResizeObserver"
+    },
     "results": [
       "data",
       "applied",
@@ -10219,7 +10233,8 @@
       "cancel",
       "pending",
       "after_frame",
-      "on_notify"
+      "on_notify",
+      "resize_observer"
     ],
     "snapshotClock": "last presented frame",
     "snapshots": [

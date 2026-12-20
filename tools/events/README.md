@@ -450,3 +450,36 @@ same dimensions and finally changes height. It expects two notifications.
 The native source samples logical size after layout, so intermediate
 dimensions within the same frame coalesce. The scenario tests the host
 resize path, not an OS window manager.
+
+### ResizeObserver
+
+Use `python tools/events/observe.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case Observe` with
+`layout-boxes 1` (d59f243). The Chrome probe runs separate processes at
+1× and 2×, including a transform that must not change the observed size.
+The host test changes scale without a logical resize, changes the border
+width from 100 to 120 logical pixels, hides and restores the element and
+disconnects. It checks every accumulated callback. Rust unit tests also
+cover multiple targets, scoped cancellation and stale notifications.
+
+Run `cargo run --release --locked -p ruvue-runtime --example resize_cost`
+to measure the size index and in-thread delivery with synthetic integer keys.
+The benchmark verifies callback counts, discards 20 warmup batches and
+reports 100 batch averages. It excludes cold indexing, renderer geometry,
+worker scheduling, projection and drawing. Windows x64 local P50/P95 in ns:
+
+| Mounts | Observations | Changed | Rebuild each pass | Cached keys |
+| ---: | ---: | :--- | ---: | ---: |
+| 100 | 0 | no | 14/14 | 21/23 |
+| 100 | 1 | no | 1332/1727 | 46/47 |
+| 100 | 100 | yes | 4032/5642 | 4687/4791 |
+| 10000 | 0 | no | 14/14 | 16/16 |
+| 10000 | 1 | no | 120387/122225 | 50/62 |
+| 10000 | 1 | yes | 119112/173375 | 225/300 |
+| 10000 | 100 | yes | 124900/155887 | 4875/5112 |
+
+The first implementation allocated a fresh hash table for every observed
+frame. The retained index stores keys only for observed instances. It
+checks mounted identity before every read and scans the ordered node map
+when a key is absent or stale. Cold registration or churn can still scan
+the whole mount set. The dense 100-of-100 case had a higher median.

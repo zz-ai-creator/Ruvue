@@ -301,3 +301,46 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 在 crate 根保留 `ruvue::prepared!();`，从 `main` 调用 `run()`。每次先执行 `ruvue prepare` 再执行 `cargo build`。引擎选择同时写入宿主与视图文档。切换引擎需要重新准备并构建宿主。已有契约内的模板和 CSS 修改只更新视图文档。隐藏的脚本组件仍然计入引擎依赖，运行时按实际需求创建 VM。
 
 纯 Rust 仍使用 `engine = "native"` 并关闭依赖默认特性。已有纯脚本工程沿用原入口。命令不会自动改写 Cargo 清单或迁移已有构建脚本。
+
+## 观察已挂载元素的尺寸
+
+窗口逻辑尺寸变化使用 `<window @resize="refresh()">`。要观察已挂载的
+`<div id="panel"/>`，在首次布局完成后调用下面的 start。Rust 方法放在
+状态类型的实现中，状态包含 `width: f64` 字段。
+
+```rust
+fn start(&mut self, tasks: &mut Tasks<Self>) {
+    let Some(panel) = tasks.host().reference("panel") else { return };
+    let observer = tasks.resize_observer("panel-size", |state, entries, _| {
+        state.width = entries[0].boxes.content_rect[2] as f64;
+    }).expect("layout-boxes 1");
+    observer.observe(&panel, app::ResizeBox::ContentBox);
+}
+fn stop(&mut self, tasks: &mut Tasks<Self>) {
+    tasks.cancel("panel-size");
+}
+```
+
+```ts
+import { elements, ResizeObserver } from "ruvue/host"
+const width = ref(0)
+const observer = new ResizeObserver(([entry]) => {
+  width.value = entry.contentRect.width
+})
+function start() {
+  const panel = elements("panel")[0]
+  if (panel) observer.observe(panel, { box: "content-box" })
+}
+function stop() { observer.disconnect() }
+```
+
+需要 Ruvis `layout-boxes 1`，已用本地 d59f243 联验。注册表 0.2.3 尚无该能力。
+接口不可用时，Rust 注册返回 `TaskError::Unavailable`，脚本调用 observe 会抛错。
+引用绑定到一次挂载。重排保留订阅，替换元素后需要重新获取引用并订阅。
+
+布局完成后，观察器按订阅顺序交付尺寸发生变化的目标。内容盒与边框盒使用变换和裁剪前的逻辑尺寸。
+可选 `BorderBox` / `border-box` 或 `DevicePixelContentBox` /
+`device-pixel-content-box`，只有所选尺寸改变才触发通知。非零尺寸的目标隐藏后报告零尺寸。
+取消订阅会丢弃待交付结果。组件工作线程执行回调，变化可能合并，也可能在呈现后交付。
+尚未实现浏览器绘制前按深度迭代和尺寸观察循环错误。
+完整示例见 [Rust](../tools/events/Observe.rv) 和 [TypeScript](../tools/events/ObserveTS.rv)。

@@ -23,6 +23,7 @@ pub const HOST_EXPORTS: &[&str] = &[
     "takeClipboard",
     "takeResult",
     "watchHost",
+    "ResizeObserver",
     "revision",
 ];
 pub const SETUP_RUNTIME: &str = concat!(include_str!("setup.js"), "\n", include_str!("bridge.js"));

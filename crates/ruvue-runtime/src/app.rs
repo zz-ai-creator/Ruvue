@@ -165,10 +165,13 @@ mod windows;
 pub use windows::*;
 mod tools;
 pub use tools::*;
+mod resize;
+pub use resize::*;
 mod references;
 pub use references::*;
 #[derive(Default)]
 struct State {
+    resize: resize::Registry,
     desktop: Option<DesktopPort>,
     revision: u64,
     index: Vec<MountedElement>,
@@ -417,6 +420,18 @@ impl Host {
             return Ok(Text(if args.is_empty() { "null" } else { "false" }.into()));
         }
         let value = match (name.as_str(), args) {
+            ("observeSize", [Text(id), Text(target), Text(kind)]) if !trial => {
+                serde_json::json!(self.observe_size(id, target, kind))
+            }
+            ("unobserveSize", [Text(id), Text(target)]) if !trial => {
+                self.release_size(id, Some(target));
+                serde_json::Value::Null
+            }
+            ("disconnectSize", [Text(id)]) if !trial => {
+                self.release_size(id, None);
+                serde_json::Value::Null
+            }
+            ("takeSizes", [Text(id)]) if !trial => serde_json::json!(self.take_sizes(id)),
             ("revision", []) => serde_json::json!(self.revision()),
             ("refs", [Text(id), Text(scope)]) => serde_json::json!(
                 self.elements(id, scope.parse().ok())

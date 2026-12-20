@@ -226,6 +226,19 @@ pub struct Notifier {
     id: usize,
 }
 impl Notifier {
+    // The frame producer already has a worker queue. Reserve only this slot,
+    // without waking the desktop or consuming unrelated offline completions.
+    pub(crate) fn reserve_frame(&self) -> Option<usize> {
+        let shared = self.shared.upgrade()?;
+        let mut registry = shared.registry.lock().unwrap();
+        let pending = registry.slots.get_mut(&self.id)?.notification.as_mut()?;
+        if *pending {
+            return None;
+        }
+        *pending = true;
+        Some(self.id)
+    }
+
     /// True if queued or already pending. This does not acknowledge delivery.
     pub fn notify(&self) -> bool {
         let Some(shared) = self.shared.upgrade() else {

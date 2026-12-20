@@ -25,9 +25,9 @@ pub enum Reply {
 /// A reference pins one mount, never the next occupant of the same ID.
 #[derive(Clone)]
 pub struct ElementRef {
-    host: Host,
+    pub(super) host: Host,
     id: String,
-    instance: u64,
+    pub(super) instance: u64,
 }
 impl ElementRef {
     pub fn instance(&self) -> u64 {
