@@ -243,6 +243,7 @@ enum RoutedCall {
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    draggable: Option<bool>,
     proposal:Option<String>,
     popup_point: Option<[f32;2]>,
     popup_height: Option<f32>,
@@ -484,7 +485,7 @@ struct TemplateBlock {
     popup: Option<(&'static str, u32, u32, bool)>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
-    draggable: Option<bool>,
+    draggable: Option<(bool,&'static str)>,
     scrollbars: bool,
     windowed: bool,
     viewport_event: Option<&'static str>,
@@ -1046,6 +1047,7 @@ impl Live {
                     result.push(Desired {
                         graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
                         semantics: Semantics {
+                            draggable:t.draggable.map(resolve).transpose()?.and_then(|s|match s.to_ascii_lowercase().as_str(){"true"=>Some(true),"false"=>Some(false),_=>None}),
                             proposal:t.selection.map(|s|read(s[0])).transpose()?.filter(|s|!s.is_empty()),
                             popup_placement: match t.popup_placement.map(resolve).transpose()?.as_deref() {
                                 Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
@@ -1513,7 +1515,7 @@ impl Live {
     }
 
     fn needs_standard_input(&self)->bool {
-        self.specs.iter().any(|s|s.draggable==Some(true) || !s.standard.is_empty() /* @default_action_input */)
+        self.specs.iter().any(|s|matches!(s.draggable,Some((true,_)|(false,"true"))) || !s.standard.is_empty() /* @auto_drag */ /* @default_action_input */)
     }
 
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {

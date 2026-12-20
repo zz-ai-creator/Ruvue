@@ -375,6 +375,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             add(":value");
         }
         add("draggable");
+        add(":draggable");
     }
     if matches!(tag, "time" | "ins") {
         add("datetime");

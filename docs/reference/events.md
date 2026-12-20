@@ -53,13 +53,13 @@ Partial integration. projected lists compiler projections, native-click covers o
 | toggle | ToggleEvent | disclosure | No | No | E3 | details-anchored-popup | oldState, newState |
 | cancel | Event | dialog | No | Conditional | E3 | dialog popup-events=1 |  |
 | close | Event | dialog | No | No | E3 | dialog popup-events=1 |  |
-| dragstart | DragEvent | drag-source | Yes | Yes | E3 | drag-events=1 | clientX, clientY |
-| drag | DragEvent | drag-source | Yes | Yes | E3 | drag-events=1 | clientX, clientY |
-| dragend | DragEvent | drag-source | Yes | No | E3 | drag-events=1 | clientX, clientY |
-| dragenter | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |
-| dragover | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |
-| drop | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |
-| dragleave | DragEvent | drop-target | Yes | No | E3 | projected | clientX, clientY |
+| dragstart | DragEvent | drag-source | Yes | Yes | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
+| drag | DragEvent | drag-source | Yes | Yes | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
+| dragend | DragEvent | drag-source | Yes | No | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
+| dragenter | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
+| dragover | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
+| drop | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
+| dragleave | DragEvent | drop-target | Yes | No | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
 | load | Event | resource | No | No | E4 | unverified |  |
 | error | Event | resource | No | No | E4 | unverified |  |
 | abort | Event | resource | No | No | E4 | unverified |  |

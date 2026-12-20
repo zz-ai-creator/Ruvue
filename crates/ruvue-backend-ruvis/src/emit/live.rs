@@ -70,7 +70,7 @@ struct Link {
     text: Option<String>,
     click: Option<String>,
     close: Option<String>,
-    draggable: Option<bool>,
+    draggable: Option<(bool, String)>,
     standard: Vec<(String, String, Option<String>)>,
     scrollbars: bool,
     windowed: bool,
@@ -1067,6 +1067,7 @@ impl Pass<'_> {
                             && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
                 {
                     if !name(&a.value)
+                        && !a.value.starts_with("@drag/")
                         && !matches!(
                             a.value.as_str(),
                             "@setPointerCapture" | "@releasePointerCapture"
@@ -1588,12 +1589,19 @@ impl Pass<'_> {
                     }
                     link.keys.push(b);
                 }
-                Role::Literal if a.name == "draggable" => {
-                    attrs.push(selector_input(&a));
-                    link.draggable = match a.value.to_ascii_lowercase().as_str() {
-                        "true" => Some(true),
-                        "false" => Some(false),
-                        _ => None,
+                Role::Literal | Role::Binding if a.name == "draggable" => {
+                    if link.draggable.is_some() {
+                        return Err(error(a.byte, "Duplicate draggable".into()));
+                    }
+                    link.draggable = if a.role == Role::Binding {
+                        Some((true, binding(&a.value, a.byte)?))
+                    } else {
+                        attrs.push(selector_input(&a));
+                        match a.value.to_ascii_lowercase().as_str() {
+                            "true" => Some((false, "true".into())),
+                            "false" => Some((false, "false".into())),
+                            _ => None,
+                        }
                     };
                 }
                 Role::DefaultAction
@@ -2295,6 +2303,7 @@ fn compile_inner(
                 &link.aria_description,
                 ValueType::String,
             ),
+            ("draggable", &link.draggable, ValueType::String),
             ("indeterminate", &link.indeterminate, ValueType::Bool),
             ("aria-required", &link.aria_required, ValueType::Bool),
             ("aria-labelledby", &link.labelled_by, ValueType::String),
@@ -2317,7 +2326,7 @@ fn compile_inner(
                 && !source.starts_with('.')
                 && !c.setup.interface.properties.get(source).is_some_and(|p| {
                     p.ty == ty
-                        || attr == "aria-current" && p.ty == ValueType::Bool
+                        || matches!(attr, "aria-current" | "draggable") && p.ty == ValueType::Bool
                         || ty == ValueType::Float && p.ty == ValueType::Int
                         || matches!(attr, "aria-valuemin" | "aria-valuemax" | "aria-valuenow")
                             && link.role.as_deref() == Some("spinbutton")
@@ -3123,10 +3132,11 @@ fn script_module(
                 l.standard
                     .iter()
                     .filter(|(_, handler, _)| {
-                        !matches!(
-                            handler.as_str(),
-                            "@setPointerCapture" | "@releasePointerCapture"
-                        )
+                        !handler.starts_with("@drag/")
+                            && !matches!(
+                                handler.as_str(),
+                                "@setPointerCapture" | "@releasePointerCapture"
+                            )
                     })
                     .map(|entry| &entry.1),
             )
@@ -3228,10 +3238,11 @@ fn script_module(
                     l.standard
                         .iter()
                         .filter(|(_, handler, _)| {
-                            !matches!(
-                                handler.as_str(),
-                                "@setPointerCapture" | "@releasePointerCapture"
-                            )
+                            !handler.starts_with("@drag/")
+                                && !matches!(
+                                    handler.as_str(),
+                                    "@setPointerCapture" | "@releasePointerCapture"
+                                )
                         })
                         .map(|entry| entry.1.as_str()),
                 )

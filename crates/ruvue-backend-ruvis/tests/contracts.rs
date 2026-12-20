@@ -160,7 +160,7 @@ impl State {
         .development_ir("native", "software", "inspect")
         .unwrap();
     let bindings = &ir["nodes"][1]["bindings"];
-    assert_eq!(bindings["draggable"], true);
+    assert_eq!(bindings["draggable"], serde_json::json!([false, "true"]));
     assert_eq!(bindings["standard"][1][0], "drag");
     assert!(compile(&src.replace("x: f64", "x: String")).is_err());
     assert!(compile(&src.replace("$event.clientX", "$event.dx")).is_err());

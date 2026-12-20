@@ -381,6 +381,7 @@ Use Ruvis candidate 67bb1e0 with drag-events revision 1 for the combined run.
 ```powershell
 python tools/events/capture.py --browser $browser
 python tools/events/transfer.py --browser $browser
+python tools/events/autodrag.py --browser $browser
 python tools/events/joint.py ../Ruvis/target/drag --drag --selection --clipboard
 python tools/events/matrix.py $cli ../Ruvis/target/drag --case Capture --case Transfer --scale 1.25
 ```
@@ -398,9 +399,25 @@ moves before entry. The native adapter currently emits its first target probe
 at dragstart, then source moves for subsequent positions and release.
 The joint test checks that a canceled start has no end, a rejected drop
 reports failure, Escape has no drop, and a source write only affects one drag.
-The template exposes client coordinates and a literal draggable mode.
-Only explicit true registers a source. Automatic link/image/selection drag,
-dynamic draggable, script DataTransfer methods, effectAllowed/dropEffect
-negotiation and cross-window verification remain open. Transfer.dropped
-records native acceptance only. The Rust router restricts text writes to
-dragstart and reads to dragstart and drop.
+
+### Negotiated transfers
+
+```powershell
+python tools/events/joint.py ../Ruvis/target/effects --drag --effects --selection --clipboard
+python tools/events/matrix.py $cli ../Ruvis/target/effects --case AutoDrag --case Data --case Transfer --scale 1.25
+```
+
+Ruvis d72a5d1 exposes drag-effects revision 1. The effects harness passes the
+same offer between two independent scenes. Ctrl proposes copy, Ctrl+Shift
+cannot request an excluded link and Shift proposes move. Only the final drop
+can read the two payloads. This exercises the scene API independently of
+the desktop window loop. The earlier 67bb1e0 transport can negotiate within
+one InputTree. A boolean cross-window confirmation cannot identify a move.
+
+Data toggles a bound source on and off and tests target protection and a
+confirmed move. AutoDrag tests authored link and image URIs and explicit
+false. The image probe uses a checked-in SVG. Browser HTML, native image
+files and selected text as automatic sources remain separate gaps.
+Queued methods read snapshots. Inline literal setters and synchronous Rust
+listeners can mutate an active drag. Use the typed Rust API for computed
+values. No OS drag protocol or file deletion is performed by these tests.

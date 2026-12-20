@@ -861,3 +861,101 @@ fn formdata_preserves_order_and_shares_mutations_during_bubbling() {
         );
     }
 }
+
+#[test]
+fn drag_data_preserves_order_and_redacts_protected_phases() {
+    let r = Router::default();
+    let el = r.mount(None).unwrap();
+    let d = DragSession::new(Transfer {
+        files: vec!["private/secret.txt".into()],
+        ..Default::default()
+    });
+    r.listen(el, Kind::Dragstart, Options::default(), |_, ctx| {
+        let store = ctx.data_transfer().unwrap();
+        assert_eq!(store.effect_allowed(), "uninitialized");
+        assert!(store.set_data("Text", "A"));
+        assert!(store.set_data("URL", "# link\r\nhttps://example.org/"));
+        assert!(store.set_data("TEXT/PLAIN", "B"));
+        assert_eq!(store.types(), ["text/plain", "text/uri-list", "Files"]);
+        assert_eq!(store.get_data("url"), "https://example.org/");
+        assert!(store.clear_data(Some("uRL")));
+        assert_eq!(store.types(), ["text/plain", "Files"]);
+        assert!(store.clear_data(None));
+        assert_eq!(store.types(), ["Files"]);
+        assert!(store.set_data("text", "sensitive"));
+        assert!(store.set_effect_allowed("linkMove"));
+        assert!(!store.set_effect_allowed("uninitialized"));
+        assert!(!store.set_effect_allowed("invalid"));
+    })
+    .unwrap();
+    for kind in [
+        Kind::Dragstart,
+        Kind::Drag,
+        Kind::Dragenter,
+        Kind::Dragover,
+        Kind::Drop,
+        Kind::Dragend,
+    ] {
+        r.listen(el, kind, Options::default(), move |_, ctx| {
+            let store = ctx.data_transfer().unwrap();
+            let encoded = store.event_json();
+            assert!(!encoded.contains("secret.txt"));
+            let data = DataTransfer::from_event_json(&encoded).unwrap();
+            assert_eq!(data.types().collect::<Vec<_>>(), ["text/plain", "Files"]);
+            assert_eq!(
+                data.get_data("TEXT"),
+                if matches!(kind, Kind::Drop | Kind::Dragstart) {
+                    "sensitive"
+                } else {
+                    ""
+                }
+            );
+            assert_eq!(data.effect_allowed, "linkMove");
+            if kind != Kind::Dragstart {
+                assert!(!store.set_effect_allowed("copy"));
+                assert!(!store.clear_data(None));
+                assert!(!store.set_data("text", "changed"));
+            }
+            if kind == Kind::Dragover {
+                assert!(store.set_drop_effect("move"));
+                assert!(!store.set_drop_effect("all"));
+                ctx.prevent_default();
+            }
+            if kind == Kind::Drop {
+                ctx.prevent_default();
+            }
+            if matches!(kind, Kind::Drop | Kind::Dragend) {
+                assert_eq!(data.drop_effect, "move");
+            }
+        })
+        .unwrap();
+        assert!(d.dispatch(&r, el, kind, Pointer::default()).unwrap());
+    }
+}
+
+#[test]
+fn rejected_dragover_resets_the_previous_operation() {
+    let r = Router::default();
+    let el = r.mount(None).unwrap();
+    let d = DragSession::default();
+    r.listen(
+        el,
+        Kind::Dragover,
+        Options {
+            once: true,
+            ..Default::default()
+        },
+        |_, ctx| ctx.prevent_default(),
+    )
+    .unwrap();
+    assert!(
+        d.dispatch(&r, el, Kind::Dragover, Pointer::default())
+            .unwrap()
+    );
+    assert_eq!(d.operation(), "copy");
+    assert!(
+        !d.dispatch(&r, el, Kind::Dragover, Pointer::default())
+            .unwrap()
+    );
+    assert_eq!(d.operation(), "none");
+}

@@ -57,25 +57,41 @@ fn scoped_drag() {
                         panic!()
                     };
                     assert!(!c.set_clipboard_text("wrong"));
+                    let store = c.data_transfer().unwrap();
                     if kind == Dragstart {
-                        assert_eq!(c.drag_text().as_deref(), Some("base"));
+                        assert_eq!(store.get_data("Text"), "base");
+                        assert!(store.set_effect_allowed("copyMove"));
+                        assert!(store.set_data("text/html", "<b>text</b>"));
                         if n.get() == 0 {
-                            assert!(c.set_drag_text("updated"));
-                            assert_eq!(c.drag_text().unwrap(), "updated");
+                            assert!(store.set_data("TEXT/PLAIN", "updated"));
+                            assert_eq!(store.get_data("text/plain"), "updated");
                         }
                         if n.get() == 2 {
                             c.prevent_default();
                         }
                     } else {
-                        assert!(!c.set_drag_text("wrong"));
+                        assert!(!store.set_data("text", "wrong"));
                         if kind != Drop {
-                            assert!(c.drag_text().is_none());
+                            assert!(store.get_data("text").is_empty());
                         }
                     }
+                    if kind == Dragover {
+                        assert_eq!(store.types(), ["text/plain", "text/html"]);
+                        assert_eq!(store.effect_allowed(), "copyMove");
+                        assert!(store.set_drop_effect(if n.get() == 4 { "link" } else { "move" }));
+                    }
+                    if kind == Dragend {
+                        assert_eq!(
+                            store.drop_effect(),
+                            if n.get() == 0 { "move" } else { "none" }
+                        );
+                    }
                     if kind == Drop {
+                        assert_eq!(store.get_data("text/html"), "<b>text</b>");
+                        assert_eq!(store.drop_effect(), "move");
                         assert_eq!(mouse.client_x, 200.);
                         assert_eq!(
-                            c.drag_text().unwrap(),
+                            store.get_data("text/plain"),
                             if n.get() == 0 { "updated" } else { "base" }
                         );
                     }
@@ -88,7 +104,7 @@ fn scoped_drag() {
             )
             .unwrap();
     }
-    for i in 0..4 {
+    for i in 0..5 {
         round.set(i);
         s.dispatch(ui::Input::Down(10, 10));
         s.pointer_move(250, 12);
@@ -101,7 +117,14 @@ fn scoped_drag() {
         }
         s.dispatch(ui::Input::Up(250, 12));
         let events = log.take();
-        if i == 3 {
+        if i == 4 {
+            assert_eq!(
+                events,
+                [
+                    Dragstart, Dragenter, Dragover, Drag, Dragover, Dragleave, Dragend
+                ]
+            );
+        } else if i == 3 {
             assert_eq!(events, [Dragstart, Dragenter, Dragover, Dragleave, Dragend]);
         } else if i == 2 {
             assert_eq!(events, [Dragstart]);

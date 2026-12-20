@@ -1,7 +1,7 @@
 //! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
 mod clipboard;
 mod drag;
-pub use drag::DragDecision;
+pub use drag::{DataTransfer, DragSession, ScopedTransfer};
 mod form;
 pub use clipboard::{ClipboardAction, ClipboardDecision};
 pub use form::FormData;
@@ -242,6 +242,7 @@ pub struct Context<'a> {
     path: &'a [Element],
     passive: bool,
     transfer_output: Option<&'a RefCell<Option<String>>>,
+    drag_access: Option<&'a drag::DragAccess<'a>>,
     stopped: &'a Cell<bool>,
     immediate: &'a Cell<bool>,
 }
@@ -441,13 +442,14 @@ impl Router {
         true
     }
     pub fn dispatch(&self, target: Element, event: &Event) -> Result<Outcome, Error> {
-        self.dispatch_scoped(target, event, None)
+        self.dispatch_scoped(target, event, None, None)
     }
     fn dispatch_scoped(
         &self,
         target: Element,
         event: &Event,
         transfer_output: Option<&RefCell<Option<String>>>,
+        drag_access: Option<&drag::DragAccess>,
     ) -> Result<Outcome, Error> {
         let mut path = vec![];
         let mut next = Some(target);
@@ -519,6 +521,7 @@ impl Router {
                             phase,
                             path: &path,
                             transfer_output,
+                            drag_access,
                             passive: l.options.passive,
                             stopped: &stopped,
                             immediate: &immediate,

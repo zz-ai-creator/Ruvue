@@ -145,7 +145,13 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
         | Kind::Dragover
         | Kind::Dragenter
         | Kind::Dragleave
-        | Kind::Drop => &[("clientX", F64), ("clientY", F64)],
+        | Kind::Drop => &[
+            ("clientX", F64),
+            ("clientY", F64),
+            ("dataTransfer", Text),
+            ("dataTransfer.effectAllowed", Text),
+            ("dataTransfer.dropEffect", Text),
+        ],
         _ => return None,
     })
 }

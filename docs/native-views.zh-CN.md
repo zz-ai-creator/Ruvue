@@ -235,7 +235,22 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 修饰符 `.capture` 选择事件捕获阶段。内联调用 `setPointerCapture` 同步捕获指针，移出控件后仍可收到移动事件。释放或取消会结束捕获。使用客户区逻辑坐标计算位移。捕获本身不会阻止点击。见 [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv)。
 
-数据拖放在源元素声明 `draggable="true"`，在目标声明 `@dragover.prevent`。目标在 `@drop.prevent` 执行操作，源端在 `@dragend` 清理。需要具备 `drag-events=1` 的 Ruvis 候选。当前模板投影提供客户区坐标，Rust 路由器支持同步写入文本。
+### 数据拖放
+
+以下示例需要同时提供 `drag-events=1` 和 `drag-effects=1` 的 Ruvis 工作树。源端限定允许的操作，目标端在 dragover 中接收拖动，在 drop 中处理数据。源端通过 dragend 获取最终结果。取消 dragstart 后不会收到 dragend。
+
+```html
+<div :draggable="enabled"
+     @dragstart.capture="$event.dataTransfer.effectAllowed = 'copyMove'"
+     @dragstart="$event.dataTransfer.setData('text/plain', 'Parcel')"
+     @dragend="finish($event.dataTransfer.dropEffect)">Source</div>
+<div @dragover.prevent="$event.dataTransfer.dropEffect = 'move'"
+     @drop.prevent="receive($event.dataTransfer)">Target</div>
+```
+
+内联写入在事件派发期间执行，支持以字符串字面量调用 `setData`、`clearData`，或设置 `effectAllowed`、`dropEffect`。需要动态写入时，同步 Rust 路由监听器可使用 `ctx.data_transfer()`。排队执行的 Rust 处理器以 `fn receive(&mut self, data: DataTransfer)` 获取快照，读取 `data.get_data("text/plain")` 和 `data.drop_effect`。JS 或 TS 使用 `data.getData("text/plain")` 和 `data.dropEffect`。仅 dragstart 和 drop 可以读取文本，快照不包含原生文件路径。
+
+`draggable` 可使用字面量或动态绑定，取值为 true、false 或自动模式。自动模式下链接提供模板声明的 URI 和纯文本，图片提供模板声明的 URI。尚未提供 HTML 序列化、图片文件导出和自动拖动选区。参见 [Rust](../tools/events/Data.rv) 和 [TypeScript](../tools/events/DataTS.rv)。
 
 ## 原生绘图
 

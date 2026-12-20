@@ -1,6 +1,14 @@
 impl InputTree {
+    pub fn drag_default(&self, h: Handle, link: bool, url: &str) {
+        let mut defaults = self.drag_defaults.borrow_mut();
+        let seed = defaults.entry(h).or_default();
+        seed.0 = link;
+        if seed.1 != url {
+            url.clone_into(&mut seed.1);
+        }
+    }
     pub fn install_drag(self: &Rc<Self>, scene: &mut ui::Scene) {
-        let scale = f64::from(scene.scale_factor());
+        self.drag_scale.set(scene.scale_factor().into());
         let tree = self.clone();
         scene.on_drag_start(move |h, xy, offer| {
             tree.activations.pending.take();
@@ -8,41 +16,46 @@ impl InputTree {
                 return true;
             };
             let mut transfer = Transfer::default();
-            match offer.data() {
-                ui::Transfer::Text(text) => {
-                    transfer.strings.push(("text/plain".into(), text.clone()))
+            if let Some((link, url)) = tree.drag_defaults.borrow().get(&h) {
+                if !url.is_empty() {
+                    transfer.strings.push(("text/uri-list".into(), url.clone()));
+                    if *link {
+                        transfer.strings.push(("text/plain".into(), url.clone()));
+                    }
                 }
-                ui::Transfer::Files(files) => transfer.files.clone_from(files),
-                _ => return true,
-            }
-            let mouse = point(xy.map(f64::from), scale, Default::default());
-            match tree.router.drag_start(el, mouse, transfer) {
-                Ok(DragDecision::Original) => false,
-                Ok(DragDecision::Text(text)) => {
-                    let Ok(next) =
-                        ui::DragOffer::new(ui::Transfer::Text(text), offer.preview().cloned())
-                    else {
-                        return true;
-                    };
-                    *offer = next;
-                    false
+            } else {
+                match offer.data() {
+                    ui::Transfer::Text(text) => {
+                        transfer.strings.push(("text/plain".into(), text.clone()))
+                    }
+                    ui::Transfer::Files(files) => transfer.files.clone_from(files),
+                    _ => return true,
                 }
-                _ => true,
             }
+            let mouse = point(xy.map(f64::from), tree.drag_scale.get(), Default::default());
+            let session = Rc::new(DragSession::new(transfer));
+            if !session
+                .dispatch(&tree.router, el, Kind::Dragstart, mouse)
+                .unwrap_or(false)
+            {
+                return true;
+            }
+            if configure_offer(&session, offer).is_err() {
+                return true;
+            }
+            tree.drag_source.replace(Some((offer.clone(), session)));
+            false
         });
         let tree = self.clone();
-        let notify = move |h, xy: [i32; 2], kind, dropped| {
-            if let Some(el) = tree.element(h) {
-                let mouse = point(xy.map(f64::from), scale, Default::default());
-                let transfer = Transfer {
-                    dropped,
-                    ..Default::default()
-                };
-                tree.fire(el, kind, Data::Drag { mouse, transfer }, kind == Kind::Drag);
+        scene.on_drag_move(move |h, xy| {
+            let source = tree.drag_source.borrow().clone();
+            if let Some((_, session)) = source
+                && let Some(el) = tree.element(h)
+            {
+                let mouse = point(xy.map(f64::from), tree.drag_scale.get(), Default::default());
+                let _ = session.dispatch(&tree.router, el, Kind::Drag, mouse);
             }
-        };
-        let movement = notify.clone();
-        scene.on_drag_move(move |h, xy| movement(h, xy, Kind::Drag, false));
-        scene.on_drag_end(move |h, xy, accepted| notify(h, xy, Kind::Dragend, accepted));
+        });
+        install_end(scene, self.clone());
     }
 }

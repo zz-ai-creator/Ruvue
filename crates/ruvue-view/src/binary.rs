@@ -75,9 +75,9 @@ pub struct Image {
     pub literal: Option<String>,
     pub paths: BTreeMap<String, (String, String)>,
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
-pub struct DragMode(pub Option<bool>);
+pub struct DragMode(pub Option<(bool, String)>);
 
 #[derive(Serialize, Deserialize)]
 pub struct Bindings {

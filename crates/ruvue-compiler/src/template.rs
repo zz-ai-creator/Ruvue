@@ -6,6 +6,64 @@ use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType};
 use std::fmt::Write;
 
+fn drag_action(src: &str, at: usize) -> Result<Option<String>> {
+    let arena = Allocator::default();
+    let expr = parse(&arena, src.trim().trim_end_matches(';'), at)?;
+    let bad = || {
+        Error::new(
+            at,
+            "Use literal strings for synchronous DataTransfer writes",
+        )
+    };
+    let literal = |arg: &Argument<'_>| match arg.as_expression() {
+        Some(Expression::StringLiteral(s)) => Ok(s.value.as_str().ok_or_else(bad)?.to_owned()),
+        _ => Err(bad()),
+    };
+    let is_store = |obj: &Expression<'_>| matches!(obj,Expression::StaticMemberExpression(m) if !m.optional && m.property.name=="dataTransfer" && matches!(&m.object,Expression::Identifier(id) if id.name=="$event"));
+    match expr {
+        Expression::AssignmentExpression(a) if a.operator.as_str() == "=" => {
+            let AssignmentTarget::StaticMemberExpression(left) = &a.left else {
+                return Ok(None);
+            };
+            if !is_store(&left.object) {
+                return Ok(None);
+            }
+            let Expression::StringLiteral(s) = &a.right else {
+                return Err(bad());
+            };
+            match left.property.name.as_str() {
+                "effectAllowed" | "dropEffect" => Ok(Some(format!(
+                    "@drag/{}:{}",
+                    left.property.name,
+                    s.value.as_str().ok_or_else(bad)?
+                ))),
+                _ => Err(bad()),
+            }
+        }
+        Expression::CallExpression(c) if !c.optional => {
+            let Expression::StaticMemberExpression(m) = &c.callee else {
+                return Ok(None);
+            };
+            if !is_store(&m.object) || m.optional {
+                return Ok(None);
+            }
+            match (m.property.name.as_str(), c.arguments.as_slice()) {
+                ("setData", [ty, value]) => {
+                    let ty = literal(ty)?;
+                    if ty.contains('\0') {
+                        return Err(bad());
+                    }
+                    Ok(Some(format!("@drag/set:{ty}\0{}", literal(value)?)))
+                }
+                ("clearData", []) => Ok(Some("@drag/clear".into())),
+                ("clearData", [ty]) => Ok(Some(format!("@drag/clear:{}", literal(ty)?))),
+                _ => Err(bad()),
+            }
+        }
+        _ => Ok(None),
+    }
+}
+
 pub(super) fn ident(s: &str) -> bool {
     s.starts_with(|c: char| c == '_' || c.is_ascii_alphabetic())
         && s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
@@ -1315,6 +1373,12 @@ impl Pass<'_> {
                         use ruvue_view::event_binding::{Handler, lower};
                         let plan = lower(&format!("@{}", a.name), Handler::Any, a.byte)
                             .map_err(|d| Error::new(d.byte, d.reason))?;
+                        if plan.kind.spec().interface == "DragEvent"
+                            && let Some(action) = drag_action(&a.value, a.byte)?
+                        {
+                            a.value = action;
+                            continue;
+                        }
                         // Pointer capture must happen during dispatch, before the next native edge.
                         if plan.kind.spec().interface == "PointerEvent" {
                             let expr = a.value.trim().trim_end_matches(';').trim();
@@ -1392,7 +1456,9 @@ impl Pass<'_> {
                                 .map(|(i, (field, _))| format!("{field}:args[{i}]"))
                                 .collect::<Vec<_>>()
                                 .join(",");
-                            if kind == "formdata" {
+                            if plan.kind.spec().interface == "DragEvent" {
+                                properties=r#"clientX:args[0],clientY:args[1],dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[2]))"#.into();
+                            } else if kind == "formdata" {
                                 properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
                             } else if kind == "submit" {
                                 properties =
@@ -1615,6 +1681,7 @@ impl Pass<'_> {
                             a.value = format!("({})", a.value);
                             Some(ValueType::String)
                         }
+                        "draggable" => Some(ValueType::String),
                         "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
                             Some(ValueType::Float)
                         }

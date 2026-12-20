@@ -60,12 +60,18 @@ pub struct InputTree {
     selections: RefCell<Selections>,
     selection_observed: std::cell::Cell<bool>,
     activations: Activations,
+    drag_source: RefCell<Option<(ui::DragOffer, Rc<DragSession>)>>,
+    drag_scale: std::cell::Cell<f64>,
+    drag_defaults: RefCell<HashMap<Handle, (bool, String)>>,
     last_release: std::cell::Cell<Option<Pointer>>,
     focus: std::cell::Cell<Option<Element>>,
     elements: RefCell<HashMap<Handle, Element>>,
     reverse: RefCell<HashMap<Element, Handle>>,
 }
 impl InputTree {
+    pub fn drag_defaults_remove(&self, h: Handle) {
+        self.drag_defaults.borrow_mut().remove(&h);
+    }
     pub fn mount(&self, h: Handle, parent: Option<Element>) -> Result<Element, Error> {
         if let Some(prev) = self.element(h) {
             return Ok(prev);
@@ -261,6 +267,7 @@ impl InputTree {
         let mut route = move |scene: &ui::Scene, raw: &RawInput| {
             tree.sync_focus(scene);
             let scale = f64::from(scene.scale_factor());
+            tree.drag_scale.set(scale);
             let mut reply = RawReply::default();
             let lookup = |h: Option<Handle>| {
                 // @node_parent
@@ -698,63 +705,6 @@ impl InputTree {
         });
     }
 }
-impl InputTree {
-    pub fn observe_drop(
-        self: &Rc<Self>,
-        scene: &mut ui::Scene,
-        h: Handle,
-    ) -> Result<ui::ListenerId, ui::Error> {
-        let tree = self.clone();
-        let el = self.element(h).ok_or(ui::Error::Invalid)?;
-        let scale = f64::from(scene.scale_factor());
-        scene.listen_drop(h, move |phase, xy, data| {
-            use ui::DropPhase::*;
-            if !tree.router.mounted(el) {
-                return false;
-            }
-            let mut transfer = Transfer::default();
-            // Before drop, the data store is protected. Never expose native file paths here.
-            match data {
-                ui::Transfer::Text(v) => transfer.strings.push((
-                    "text/plain".into(),
-                    if phase == Drop {
-                        v.clone()
-                    } else {
-                        String::new()
-                    },
-                )),
-                ui::Transfer::Files(v) => {
-                    if phase == Drop {
-                        transfer.files.clone_from(v)
-                    }
-                }
-                _ => return false,
-            }
-            let mouse = point(xy.map(f64::from), scale, Default::default());
-            let send = |kind| {
-                tree.fire(
-                    el,
-                    kind,
-                    Data::Drag {
-                        mouse,
-                        transfer: transfer.clone(),
-                    },
-                    kind != Kind::Dragleave,
-                )
-            };
-            if phase == Enter {
-                send(Kind::Dragenter);
-            }
-            let accepted = match phase {
-                Enter | Over => send(Kind::Dragover),
-                Leave => send(Kind::Dragleave),
-                Drop => send(Kind::Drop),
-            };
-            accepted && tree.router.mounted(el)
-        })
-    }
-}
-
 /// Queue during the native clock callback. A first sample can precede play_motion returning its ID.
 #[derive(Default)]
 pub struct MotionQueue {

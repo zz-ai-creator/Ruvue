@@ -230,7 +230,22 @@ Use pointer events for scrubbing. Save the starting coordinate and value on pres
 
 The capture modifier selects the dispatch phase. The inline method captures the pointer synchronously so moves outside the control still reach it. Release or cancellation ends capture. Use logical client coordinates to compute displacement. Capture alone does not suppress click. See [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv).
 
-For data transfer, use `draggable="true"` on the source and `@dragover.prevent` on the target. Handle the operation on `@drop.prevent` and clean up on `@dragend`. This requires the Ruvis candidate with `drag-events=1`. Current template projections provide client coordinates. Synchronous text writes are available through the Rust router.
+### Transferring data
+
+Use a Ruvis checkout with `drag-events=1` and `drag-effects=1` for this example. The source limits operations, the target accepts a drop during dragover, and the final dragend reports the confirmed result. A canceled start has no end event.
+
+```html
+<div :draggable="enabled"
+     @dragstart.capture="$event.dataTransfer.effectAllowed = 'copyMove'"
+     @dragstart="$event.dataTransfer.setData('text/plain', 'Parcel')"
+     @dragend="finish($event.dataTransfer.dropEffect)">Source</div>
+<div @dragover.prevent="$event.dataTransfer.dropEffect = 'move'"
+     @drop.prevent="receive($event.dataTransfer)">Target</div>
+```
+
+The inline writes above run during dispatch. They support string literals in `setData`, `clearData`, `effectAllowed` and `dropEffect`. For computed values, synchronous Rust router listeners can use `ctx.data_transfer()`. A queued Rust handler receives an owned snapshot in `fn receive(&mut self, data: DataTransfer)`. Read `data.get_data("text/plain")` and `data.drop_effect`. In JS or TS use `data.getData("text/plain")` and `data.dropEffect`. Only dragstart and drop can read text. Native file paths stay out of these snapshots.
+
+A literal or bound draggable value accepts true, false or the automatic default. In automatic mode links provide their authored URI and plain text, and images provide their authored URI. HTML serialization, image file export and automatic selection dragging remain open. See [Rust](../tools/events/Data.rv) and [TypeScript](../tools/events/DataTS.rv).
 
 ## Native graphics
 

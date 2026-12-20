@@ -258,6 +258,10 @@ impl Module {
                 "Pass $event.formData to the FormData argument of a formdata listener",
             ));
         }
+        if let Some(index)=self.current().actions.get(name).and_then(|action|action.drag_data)
+            && !self.scope.native_fields.is_some_and(|fields|fields.iter().enumerate().any(|(slot,(field,_))|*field=="dataTransfer" && matches!(args.get(index),Some(Expr::Local(i,Type::String)) if *i==self.local_count()+slot))){
+            return Err(Error::new(at,"Pass $event.dataTransfer to the DataTransfer parameter of a drag listener"));
+        }
         for (expr, ty) in args.iter().zip(expected) {
             self.check(expr, ty, at)?;
         }

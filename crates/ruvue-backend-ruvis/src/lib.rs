@@ -312,6 +312,7 @@ pub fn standard_input_host(
     parent: bool,
     popup: bool,
     drag: bool,
+    drag_effects: bool,
 ) -> String {
     if !source.contains("// @dom_route_module")
         || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
@@ -328,17 +329,31 @@ pub fn standard_input_host(
     } else {
         ""
     };
-    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,if drag {include_str!("emit/drag.rs")}else{""},include_str!("emit/standard.inc")))
+    let drag_module = if drag && drag_effects {
+        concat!(
+            include_str!("emit/drag.rs"),
+            "\n",
+            include_str!("emit/drag_effects.rs")
+        )
+    } else if drag {
+        concat!(
+            include_str!("emit/drag.rs"),
+            "\n",
+            include_str!("emit/drag_bool.rs"),
+            "\n",
+            include_str!("emit/drag_target.rs")
+        )
+    } else {
+        include_str!("emit/drag_target.rs")
+    };
+    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,drag_module,include_str!("emit/standard.inc")))
     .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
         self.before_toggle(h,false,None);
         self.queue_toggle(h,false,None);
         self.native_events.toggles.flush_target(&self.native_events.tree,h);
     }"#)
-    .replace("// @drag_source", if drag {r#"
-        if spec.draggable==Some(true) {
-            let offer=ui::DragOffer::new(ui::Transfer::Text(String::new()),None).map_err(|e|format!("Drag source: {e:?}"))?;
-            ids.push(scene.listen_drag_source(h,offer).map_err(|e|format!("Drag source: {e:?}"))?);
-        }"#}else{r#"if spec.draggable==Some(true){return Err("draggable requires Ruvis drag-events revision 1".into())}"#})
+    .replace("/* @auto_drag */",if drag {" || s.href.is_some() || s.image.is_some()"}else{""})
+    .replace("// @drag_source", if drag {include_str!("emit/drag_source.inc")}else{r#"if m.semantics.draggable==Some(true){return Err("draggable requires Ruvis drag-events revision 1".into())}"#})
     .replace("// @drag_install",if drag{"tree.install_drag(scene);"}else{""})
     .replace("// @dialog_state",if popup{"dialogs:std::rc::Rc<std::cell::RefCell<std::collections::HashSet<Handle>>>,"}else{""})
     .replace("// @dialog_install",if popup{include_str!("emit/dialog_events.inc")}else{r#"

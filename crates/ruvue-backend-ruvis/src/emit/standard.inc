@@ -1,7 +1,8 @@
 #[derive(Default)]
 struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
-    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>,Option<bool>)>,
+    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
+    sources:std::collections::HashMap<Handle,ui::ListenerId>,
     ready:bool,
     // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
@@ -48,9 +49,10 @@ impl Live {
             // @install_selection
             state.selection_configured=true;
         }
-        state.bound.retain(|key,(h,id,old,versions,tokens,drag_mode)|{
-            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..] && self.specs[key.0].draggable==*drag_mode){return true}
+        state.bound.retain(|key,(h,id,old,versions,tokens)|{
+            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..]){return true}
             for token in tokens.drain(..){scene.unlisten(token);}
+            if let Some(token)=state.sources.remove(h){scene.unlisten(token);tree.drag_defaults_remove(*h);}
             tree.remove(*h);
             false
         });
@@ -85,13 +87,14 @@ impl Live {
                     })
                 }.map_err(|e|format!("Choice state: {e:?}"))
             };
+            // @drag_source
             if state.bound.contains_key(key) && let Some(el)=tree.element(h){
                 tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
                 if checkbox || radio {sync_choice(el)?;}
                 continue
             }
             let fresh=tree.element(h).is_none();
-            if let Some((_,_,_,_,tokens,_))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
+            if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
@@ -125,7 +128,6 @@ impl Live {
             let mut ids=Vec::new();
             let mut scroll=false;
             let mut drop_target=false;
-            // @drag_source
             for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
                 let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
@@ -145,6 +147,16 @@ impl Live {
                             "@releasePointerCapture"=>{let _=router.release_pointer_capture(ctx.current_target,p.pointer_id);return;}
                             _=>{}
                         }
+                    }
+                    if let Some(cmd)=event.strip_prefix("@drag/"){
+                        if let Some(store)=ctx.data_transfer(){
+                            if let Some(v)=cmd.strip_prefix("effectAllowed:"){store.set_effect_allowed(v);}
+                            else if let Some(v)=cmd.strip_prefix("dropEffect:"){store.set_drop_effect(v);}
+                            else if let Some((ty,v))=cmd.strip_prefix("set:").and_then(|s|s.split_once('\0')){store.set_data(ty,v);}
+                            else if cmd=="clear"{store.clear_data(None);}
+                            else if let Some(ty)=cmd.strip_prefix("clear:"){store.clear_data(Some(ty));}
+                        }
+                        return
                     }
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
@@ -180,7 +192,11 @@ impl Live {
                         Data::Base if ctx.event.kind()==Kind::Invalid=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
                         Data::SelectValue(text)|Data::TextCommit(text)=>values.push(V::String(text.clone())),
                         Data::Composition(text)=>values.push(V::String(text.clone())),
-                        Data::Drag{mouse,..}=>values.extend([mouse.client_x,mouse.client_y].map(V::Number)),
+                        Data::Drag{mouse,..}=>{
+                            let Some(store)=ctx.data_transfer() else{return};
+                            values.extend([mouse.client_x,mouse.client_y].map(V::Number));
+                            values.extend([V::String(store.event_json()),V::String(store.effect_allowed().into()),V::String(store.drop_effect().into())]);
+                        }
                         _=>{}
                     }
                     if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) {
@@ -198,7 +214,7 @@ impl Live {
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
                 state.toggles.push(tree,h,true,None);
             }
-            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids,spec.draggable));
+            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids));
         }
         // Finish mounting the path before publishing the two independent events.
         for key in &self.order {

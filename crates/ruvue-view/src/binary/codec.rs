@@ -109,16 +109,26 @@ impl Wire for usize {
 // A leading 2 is invalid for the former optional handler ID.
 impl Wire for DragMode {
     fn put(&self, w: &mut Writer) {
-        match self.0 {
-            None => [0u8; 3],
-            Some(v) => [2, v as u8, 0],
+        match &self.0 {
+            None => [0u8; 3].put(w),
+            Some((false, value)) => [2u8, u8::from(value == "true"), 0].put(w),
+            Some((true, path)) => {
+                [3u8, 0, 0].put(w);
+                path.put(w);
+            }
         }
-        .put(w)
     }
     fn read(r: &mut Reader) -> R<Self> {
         match r.get::<[u8; 3]>()? {
             [0, 0, 0] => Ok(Self(None)),
-            [2, v @ 0..=1, 0] => Ok(Self(Some(v == 1))),
+            [2, v @ 0..=1, 0] => Ok(Self(Some((false, (v == 1).to_string())))),
+            [3, 0, 0] => {
+                let path = r.get::<String>()?;
+                if path.is_empty() {
+                    return Err(BAD);
+                }
+                Ok(Self(Some((true, path))))
+            }
             _ => Err(BAD),
         }
     }

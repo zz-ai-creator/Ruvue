@@ -1,0 +1,14 @@
+<script setup lang="ts">
+const message=ref("Log")
+function begin(d){message.value += " "+d.getData("URL")+"|"+d.getData("text")}
+function stay(){}
+</script>
+<template>
+  <window width="660px" height="260px">
+    <a class="region" href="https://example.org/demo" @click.prevent="stay()" @dragstart="begin($event.dataTransfer)">Link</a>
+    <a class="region" href="https://example.org/off" draggable="false" @click.prevent="stay()" @dragstart="begin($event.dataTransfer)">Disabled drag</a>
+    <img class="region" src="./shape.svg" alt="Icon" @dragstart="begin($event.dataTransfer)" />
+    <text>{{ message }}</text>
+  </window>
+</template>
+<style>.region {width:180px;height:60px;}</style>

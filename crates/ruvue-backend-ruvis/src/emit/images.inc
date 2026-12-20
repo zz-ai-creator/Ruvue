@@ -253,3 +253,7 @@ impl Images {
         Ok(events)
     }
 }
+
+fn drag_image_uri<'a>(spec: &Template, m: &'a Mounted) -> Option<&'a str> {
+    spec.image.as_ref().and_then(|image| image.src.or(m.text.as_deref()))
+}

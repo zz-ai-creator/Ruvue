@@ -22,7 +22,16 @@ ruvue-compiler={path="../../crates/ruvue-compiler"}
 sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
 sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
 tests = ["joint", "toggle"]
+effects = "--effects" in sys.argv
+if effects:
+    sys.argv.remove("--effects")
+    sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_effects.rs");')
+    tests.append("effects")
+else:
+    sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_target.rs");')
 if "--drag" in sys.argv:
+    if not effects:
+        sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_bool.rs");')
     sys.argv.remove("--drag")
     sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag.rs");')
     tests.append("drag")
