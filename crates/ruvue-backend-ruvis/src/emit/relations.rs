@@ -241,7 +241,16 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 let mut dependency = None;
                 let mut own = Vec::new();
                 for part in branches(source, '&') {
-                    if matches!(kind, 3 | 4)
+                    if matches!(kind, 1 | 2)
+                        && let Some((op @ ("@prev" | "@earlier"), arg)) = part.split_once('(')
+                    {
+                        dependency = Some(Query {
+                            kind: if op == "@prev" { 3 } else { 4 },
+                            dependency: 0,
+                            source: arg.trim_end_matches(')').to_owned(),
+                            scope: rule.scope,
+                        });
+                    } else if matches!(kind, 3 | 4)
                         && let Some(rank) = part
                             .strip_prefix("@rank(")
                             .and_then(|s| s.strip_suffix(')'))

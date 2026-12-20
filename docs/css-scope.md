@@ -165,3 +165,5 @@ Solid background and background-color values resolve currentColor from the final
 An adjacent prefix such as `input&` tests the same subject as the parent selector. A space in `input &` changes the relationship to an ancestor. The relation probe checks both direct and nested matches, focus changes and parent-list specificity.
 
 For width, height and their min/max limits, both hosts evaluate a top-level `min()`, `max()` or `clamp()` over linear lengths at the viewport size. Lists allow up to 64 terms. Percentages need a known containing size. A normal auto-width block can pass on a definite width after fixed margins, padding and borders. Intrinsic or constrained bases and a nested comparison that cannot be folded still need a general layout-time evaluator.
+
+Nested `:has(&)` supports a list of parent selectors with the strongest parent specificity. A simple preceding sibling test on the parent can supply the source condition. Sibling sources requiring another dependency stage and recursive `:has()` remain unsupported.

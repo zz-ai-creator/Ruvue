@@ -3152,6 +3152,8 @@ fn specificity(atom: &str) -> (usize, usize) {
     }
     if let Some(args) = atom
         .strip_prefix("@has(")
+        .or_else(|| atom.strip_prefix("@prev("))
+        .or_else(|| atom.strip_prefix("@earlier("))
         .or_else(|| atom.strip_prefix("@child("))
         .and_then(|s| s.strip_suffix(')'))
     {

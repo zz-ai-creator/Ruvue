@@ -1,5 +1,6 @@
 """Verify relation invalidation and fractional media queries in both native hosts."""
 import json
+import hashlib
 from pathlib import Path
 from native_hosts import NativeHosts
 import sys
@@ -19,18 +20,23 @@ def check_hosts(steps, label, *options):
 
 
 # Optional independent browser oracle. Preserve all source nodes and selectors.
-def compare_browser(steps, label, conditional=False, class_binding=False, viewport_width=400):
+def compare_browser(steps, label, conditional=False, class_binding=False, viewport_width=400, sheet=b'', shared_checks=False):
     if "--browser" not in sys.argv:
         return
     from playwright.sync_api import sync_playwright
 
     source = (out / "App.rv").read_text(encoding="utf8")
     markup = source.split("<template>")[1].split("</template>")[0]
-    css = source.split("<style>")[1].split("</style>")[0]
+    css = sheet.decode() + source.split("<style>")[1].split("</style>")[0]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
         page = browser.new_page(viewport={"width":viewport_width, "height":400})
         page.set_content("<!doctype html><style>" + css + "</style>" + markup)
+        if shared_checks:
+            page.evaluate("""() => {
+                const [source, mirror] = document.querySelectorAll('input')
+                source.addEventListener('change', () => { mirror.checked = source.checked })
+            }""")
         if class_binding:
             page.evaluate("""() => {
                 const toggle = document.querySelector('input')
@@ -813,3 +819,51 @@ for event,w in [(None,80),({"click":"Source"},137),({"click":"Insert"},80),
     steps.append({"assertBounds":dict(label="Last",width=w,height=45,tolerance=0)})
 compare_browser(steps,"ranked siblings",conditional=True)
 check_hosts(steps,"ranked siblings with focus and remount")
+
+(out / "App.rv").write_text("""<template><window width="400px" height="400px">
+<input type="checkbox" class="switch" aria-label="Switch" v-model="state.open"/>
+<div class="panel"></div>
+<input type="checkbox" class="alternate" aria-label="Alternate" v-model="state.other"/>
+<button>Probe</button></window></template>
+<script lang="rust">#[derive(Default)] struct State {open:bool,other:bool}</script>
+<style>
+.panel { &.open, &[open], .switch:checked + & {
+    :root:has(&) {--w:132px;}
+} }
+.alternate:checked,.missing.high.rank {
+    :root:has(&) {--h:48px;}
+}
+:root:not(.off):not(.hidden) {--h:32px;}
+button {width:var(--w,80px);height:var(--h);}
+</style>""",encoding="utf8")
+steps = []
+for event,w,h in [(None,80,32),("Switch",132,32),("Alternate",132,48),
+                  ("Switch",80,48),("Alternate",80,32)]:
+    if event:
+        steps.append({"click":event})
+    steps.append({"assertBounds":dict(label="Probe",width=w,height=h,tolerance=0)})
+compare_browser(steps,"nested relative lists")
+check_hosts(steps,"nested relative lists, sibling dependency and specificity")
+
+# An empty token list suppresses var() fallback. Observe the inherited token
+# on a separate element without overriding the original modal's CSS.
+modal_sheet = (Path(__file__).resolve().parent / "node_modules/daisyui/components/modal.css").read_bytes()
+assert hashlib.sha256(modal_sheet).hexdigest() == "d8a95a7092cdc44da009884a87641e323ed317d177a454a0d22defdc5beed135"
+(out / "modal.css").write_bytes(modal_sheet)
+direct_focus = "--modal-focus" in sys.argv
+controller = '' if direct_focus else '<input type="checkbox" aria-label="Controller" v-model="state"/>'
+(out / "App.rv").write_text("""<template><window width="400px" height="400px">""" + controller + """
+<input type="checkbox" class="modal-toggle" aria-label="Toggle" v-model="state"/>
+<div class="modal"></div>
+<button>Probe</button></window></template>
+<script lang="rust">type State=bool;</script>
+<style src="modal.css"></style><style>
+button {width:calc(100px var(--page-scroll-lock, + 20px));height:32px;}
+</style>""", encoding="utf8")
+steps = []
+for event,w in [("Tab",120),("Space",100),("Space",120)]:
+    steps.append({"key":event})
+    steps.append({"assertBounds":dict(label="Probe",width=w,height=32,tolerance=0)})
+compare_browser(steps,"modal root variable",sheet=modal_sheet, shared_checks=not direct_focus)
+check_hosts(steps,"modal root variable")
+assert (out / "modal.css").read_bytes() == modal_sheet

@@ -1985,7 +1985,7 @@ fn placeholder(p: &mut Parser<'_>) -> Parsed<()> {
 // A nesting reference inside :has() describes the source, not the subject.
 // A complex parent is anchored at the document root. For arbitrary subjects
 // the parent's leading ancestor could be outside the relative search tree.
-fn nested_has(p: &mut Parser<'_>, parent: &str, zero: bool) -> Parsed<String> {
+fn nested_has(p: &mut Parser<'_>, parents: &Selectors, zero: bool) -> Parsed<String> {
     let subject = if p
         .try_parse(|q| {
             q.expect_colon()?;
@@ -2006,41 +2006,24 @@ fn nested_has(p: &mut Parser<'_>, parent: &str, zero: bool) -> Parsed<String> {
         while let Ok(atom) = q.try_parse(relative_predicate) {
             suffix.push(atom);
         }
-        let mut path = Vec::new();
-        let mut child = direct;
-        let mut parts = parent.split(' ').peekable();
-        while let Some(part) = parts.next() {
-            let base = part.trim_end_matches('>');
-            let (compound, state) = base.split_once(':').unwrap_or((base, ""));
-            let mut atoms = Vec::new();
-            for atom in compound.split('.') {
-                if atom.is_empty()
-                    || atom.starts_with("@!")
-                    || atom.starts_with("@has(")
-                    || atom.starts_with("@child(")
-                {
-                    return Err(ParseError::unexpected_token());
-                }
-                atoms.push(sibling_source(atom)?);
-            }
-            if !state.is_empty() {
-                atoms.push(sibling_source(&format!("@state({state})"))?);
-            }
-            if parts.peek().is_none() {
-                atoms.append(&mut suffix);
-                if path.is_empty() {
-                    let op = if child { "child" } else { "has" };
-                    return Ok(format!("@{op}({})", atoms.join("&")));
-                }
-            }
-            if direct || subject != "@root" || path.len() >= 10 {
+        let mut choices = Vec::new();
+        let mut bytes = 0;
+        for (parent, scope) in parents {
+            if *scope != parents[0].1 || choices.len() >= 64 {
                 return Err(ParseError::unexpected_token());
             }
-            let kind = if child { 18 } else { 24 };
-            path.push(format!("{kind},*,0,{}", atoms.join("&")));
-            child = part.ends_with('>');
+            let value = nested_has_source(parent, &subject, direct, &suffix)?;
+            bytes += value.len() + 1;
+            if bytes > 4097 {
+                return Err(ParseError::unexpected_token());
+            }
+            choices.push(value);
         }
-        Ok(format!("@chain({})", path.join("/")))
+        match choices.len() {
+            0 => Err(ParseError::unexpected_token()),
+            1 => Ok(choices.pop().unwrap()),
+            _ => Ok(format!("@is({})", choices.join(","))),
+        }
     })?;
     if zero {
         Ok(format!("@where({}&{condition})", subject.replace('.', "&")))
@@ -2049,6 +2032,64 @@ fn nested_has(p: &mut Parser<'_>, parent: &str, zero: bool) -> Parsed<String> {
     }
 }
 
+fn nested_has_source(
+    parent: &str,
+    subject: &str,
+    direct: bool,
+    suffix: &[String],
+) -> Parsed<String> {
+    let mut path = Vec::new();
+    let mut child = direct;
+    let mut parts = parent.split(' ').peekable();
+    while let Some(part) = parts.next() {
+        let base = part.trim_end_matches('>');
+        let (compound, state) = base.split_once(':').unwrap_or((base, ""));
+        let mut atoms = Vec::new();
+        for atom in compound.split('.') {
+            if atom.is_empty()
+                || atom.starts_with("@!")
+                || atom.starts_with("@has(")
+                || atom.starts_with("@child(")
+            {
+                return Err(ParseError::unexpected_token());
+            }
+            if let Some(("@prev" | "@earlier", args)) = atom.split_once('(') {
+                // A plain sibling query is ready before descendant propagation.
+                // More complex sources would need another dependency stage.
+                if parent.contains(' ')
+                    || atoms
+                        .iter()
+                        .any(|a: &String| a.starts_with("@prev(") || a.starts_with("@earlier("))
+                    || args
+                        .strip_suffix(')')
+                        .is_none_or(|s| s.is_empty() || s.contains(['(', ')', ',']))
+                {
+                    return Err(ParseError::unexpected_token());
+                }
+                atoms.push(atom.to_string());
+            } else {
+                atoms.push(sibling_source(atom)?);
+            }
+        }
+        if !state.is_empty() {
+            atoms.push(sibling_source(&format!("@state({state})"))?);
+        }
+        if parts.peek().is_none() {
+            atoms.extend_from_slice(suffix);
+            if path.is_empty() {
+                let op = if child { "child" } else { "has" };
+                return Ok(format!("@{op}({})", atoms.join("&")));
+            }
+        }
+        if direct || subject != "@root" || path.len() >= 10 {
+            return Err(ParseError::unexpected_token());
+        }
+        let kind = if child { 18 } else { 24 };
+        path.push(format!("{kind},*,0,{}", atoms.join("&")));
+        child = part.ends_with('>');
+    }
+    Ok(format!("@chain({})", path.join("/")))
+}
 fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
     // An explicit prefix can constrain the nesting subject by ancestor
     // or sibling. Preserve the parent compound and its pseudo-state suffix.
@@ -2117,14 +2158,14 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             .collect::<Parsed<Selectors>>()?;
         return nested_suffix(p, &prefixed, sheet);
     }
-    if let [(parent, scope)] = parents.as_slice() {
-        if let Ok(subject) = p.try_parse(|q| nested_has(q, parent, false)) {
+    if let Some((_, scope)) = parents.first() {
+        if let Ok(subject) = p.try_parse(|q| nested_has(q, parents, false)) {
             return Ok(vec![(subject, *scope)]);
         }
         if let Ok(subject) = p.try_parse(|q| -> Parsed<_> {
             q.expect_colon()?;
             q.expect_function_matching("where")?;
-            q.parse_nested_block(|v| nested_has(v, parent, true))
+            q.parse_nested_block(|v| nested_has(v, parents, true))
         }) {
             return Ok(vec![(subject, *scope)]);
         }
@@ -2938,6 +2979,23 @@ mod recovery_tests {
                 "group.@child(toggle&@focus)",
                 "@root.@chain(24,*,0,panel/18,*,0,toggle&@checked)"
             ]
+        );
+    }
+    #[test]
+    fn nested_relative_lists_preserve_sibling_edges_and_reject_recursive_dependencies() {
+        let css = ".panel { &.open, .switch:checked ~ & { :root:has(&) {--flag: } } }
+                   .a:has(.b) { :root:has(&) {color:red} }
+                   .a:first-child + .b { :root:has(&) {color:blue} }";
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 2);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            ["@root.@is(@has(panel&open),@has(panel&@earlier(switch&@checked)))"]
         );
     }
     #[test]
