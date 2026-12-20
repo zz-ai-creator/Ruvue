@@ -1052,7 +1052,10 @@ impl Pass<'_> {
                         ));
                     }
                 }
-                Role::Event if ruvue_view::event_binding::native_fields(&a.name).is_some() => {
+                Role::Event | Role::NativeListener
+                    if (a.name != "click" || a.role == Role::NativeListener)
+                        && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
+                {
                     if !name(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));
                     }
@@ -1588,7 +1591,9 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate form event".into()));
                     }
                 }
-                Role::Event if a.name == "click" && name(&a.value) && !n.root && !field => {
+                Role::Event | Role::DefaultAction
+                    if a.name == "click" && name(&a.value) && !n.root && !field =>
+                {
                     if link.click.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate click listener".into()));
                     }

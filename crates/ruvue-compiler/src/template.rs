@@ -1031,6 +1031,8 @@ impl Pass<'_> {
             .any(|a| a.name == "role" && a.value == "checkbox");
         let mut extra = Vec::new();
         let mut attrs = BTreeSet::new();
+        let owns_activation = matches!(n.source_tag.as_str(), "summary" | "select")
+            || n.attributes.iter().any(|a| a.role == Role::DefaultAction);
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
             // lowered host property. It is not a second template binding.
@@ -1045,6 +1047,20 @@ impl Pass<'_> {
                     "accessible-label"
                 }
                 .into();
+            }
+            // Model assignments are synthesized before template validation.
+            // They do not occupy an authored listener's attribute slot.
+            if a.role == Role::DefaultAction
+                || a.role == Role::Event
+                    && a.name == "input"
+                    && self.rust.as_deref().is_some_and(|m| {
+                        m.plan
+                            .events
+                            .get(&a.value)
+                            .is_some_and(|e| e.assign.is_some())
+                    })
+            {
+                continue;
             }
             let id = if a.name == "accessible-label" {
                 "accessible-label"
@@ -1207,7 +1223,13 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
-                    if let Some(fields) = ruvue_view::event_binding::native_fields(&a.name) {
+                    let authored_click = a.name == "click" && owns_activation;
+                    if (a.name != "click" || authored_click)
+                        && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
+                    {
+                        if authored_click {
+                            a.role = Role::NativeListener;
+                        }
                         use ruvue_view::event_binding::{Handler, lower};
                         let plan = lower(&format!("@{}", a.name), Handler::Any, a.byte)
                             .map_err(|d| Error::new(d.byte, d.reason))?;
@@ -1275,14 +1297,6 @@ impl Pass<'_> {
                                 &[ruvue_view::Type::String],
                                 a.byte,
                             )?;
-                            continue;
-                        }
-                        if matches!(a.name.as_str(), "click" | "input")
-                            && m.plan
-                                .events
-                                .get(&a.value)
-                                .is_some_and(|e| e.assign.is_some())
-                        {
                             continue;
                         }
                         if a.name == "click" {

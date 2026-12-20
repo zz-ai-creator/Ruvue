@@ -1,0 +1,14 @@
+<script setup lang="ts">
+const checked = ref(false)
+const message = ref("Log")
+function changed(old, current){message.value += " " + old + "-" + current}
+function blocked(){message.value += " blocked"}
+function unexpected(){message.value += "X"}
+</script>
+<template>
+  <window width="320px" height="180px">
+    <input type="checkbox" aria-label="Accept" v-model="checked" @click="blocked()" @click.prevent.once="blocked()"/>
+    <text v-if="checked">Accepted</text>
+    <text>{{ message }}</text>
+  </window>
+</template>

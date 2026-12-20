@@ -368,7 +368,10 @@ impl Module {
         n.attributes.extend([
             attr("role", &role, n.byte),
             attr(":aria-checked", &expr, n.byte),
-            attr("@click", &handler, n.byte),
+            Attribute {
+                role: Role::DefaultAction,
+                ..attr("@click", &handler, n.byte)
+            },
         ]);
         Ok(())
     }

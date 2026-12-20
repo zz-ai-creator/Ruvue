@@ -39,9 +39,6 @@ pub struct Native {
 pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {
     use crate::Type::{Bool, F64, String as Text};
     let kind = Kind::parse(name.split('.').next()?)?;
-    if kind == Kind::Click && !name.contains('.') {
-        return None;
-    }
     Some(match kind {
         Kind::Focus | Kind::Blur | Kind::Focusin | Kind::Focusout => &[],
         Kind::Keydown | Kind::Keyup => &[

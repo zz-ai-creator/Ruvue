@@ -1,0 +1,6 @@
+[
+  {"assertHidden":"Accepted"},
+  {"click":"Accept"},{"assertHidden":"Accepted"},{"assertVisible":"Log blocked blocked"},
+  {"click":"Accept"},{"assertVisible":"Accepted"},{"assertVisible":"Log blocked blocked blocked"},
+  {"click":"Accept"},{"assertHidden":"Accepted"},{"assertVisible":"Log blocked blocked blocked blocked"}
+]

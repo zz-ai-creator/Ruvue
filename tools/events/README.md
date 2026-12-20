@@ -162,3 +162,14 @@ Ruvis c64fb4d 的选区通知通过 9 项联合测试和 SelectionDrag 十组各
 初测三轮基线的 32 层 64 监听器 P50 为 92980、4686、4685 ns。首轮异常在交替对照中未复现，原因未定。单节点无监听的 P95 从 146 增至 149 ns。数据不能推导端到端延迟、逐次长尾或 JS 性能。测量不含系统输入、生成宿主、业务调用、渲染与呈现。
 
 本轮接入的模板字段和修饰符由 Rust 处理，静态和动态宿主共用派发逻辑。业务方法仍在队列内执行，尚不具备同步改变默认动作的权限。旧模板 click 与 dblclick、表单默认动作、跨宿主拖放和浮层、资源与观察器仍需独立验收。这份记录只覆盖已测路径。
+
+### Control activation and click listeners
+
+Run `python tools/events/matrix.py <cli> <ruvis> --case Choice --case Prevent --case Toggle`
+with a Ruvis checkout that supports activation-preview. Choice and Prevent
+register both `@click` and `@click.prevent.once`. The first activation invokes
+both listeners and leaves the checkbox model or disclosure state unchanged.
+The next two activations each invoke the ordinary listener and toggle the
+control once. Toggle checks the independent state notifications. These cases
+check committed state only. Reading checked during preactivation and plain
+click migration on general elements still need separate verification.

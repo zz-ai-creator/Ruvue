@@ -552,6 +552,10 @@ pub enum Role {
     Binding,
     Model,
     Event,
+    /// Authored listener independent of the control activation action.
+    NativeListener,
+    /// Generated control behavior, never parsed from a template.
+    DefaultAction,
     Condition,
     Repeat,
     Class,
