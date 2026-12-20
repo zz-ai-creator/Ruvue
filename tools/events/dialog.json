@@ -1,0 +1,53 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "More"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Inside"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "Inside"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "More"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "assertVisible": "LogABRARCAO"
+  },
+  {
+    "click": "Open"
+  },
+  {
+    "click": "Done"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "assertVisible": "LogABRARCAOO"
+  }
+]

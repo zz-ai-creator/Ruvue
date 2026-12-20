@@ -36,7 +36,7 @@ Partial integration. projected lists compiler projections, native-click covers o
 | scrollend | Event | scroll | No | No | E1 | projected |  |
 | beforeinput | InputEvent | editing | Yes | Conditional | E2 | projected | inputType, isComposing |
 | input | InputEvent or Event | editing | Yes | No | E2 | controlled-value | target.value |
-| change | Event | control | Yes | No | E2 | checkbox-radio-editor | target.value |
+| change | Event | control | Yes | No | E2 | checkbox-radio-editor-single-select | target.value |
 | select | Event | control | Yes | No | E2 | editor-commands; selection-events=1 for pointer and document |  |
 | selectionchange | Event | selection | Conditional | No | E2 | editor-commands; selection-events=1 for pointer and document |  |
 | compositionstart | CompositionEvent | editing | Yes | Yes | E2 | projected | data |
@@ -48,11 +48,11 @@ Partial integration. projected lists compiler projections, native-click covers o
 | submit | SubmitEvent | form | Yes | Yes | E2 | projected | submitter.id |
 | reset | Event | form | Yes | Yes | E2 | projected |  |
 | invalid | Event | control | No | Yes | E2 | projected | target.id |
-| formdata | FormDataEvent | form | Yes | No | E2 | projected | formData |
+| formdata | FormDataEvent | form | Yes | No | E2 | ordered-string-snapshot | formData |
 | beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | router-only | oldState, newState |
 | toggle | ToggleEvent | disclosure | No | No | E3 | details | oldState, newState |
-| cancel | Event | dialog | No | Conditional | E3 | unverified |  |
-| close | Event | dialog | No | No | E3 | unverified |  |
+| cancel | Event | dialog | No | Conditional | E3 | dialog popup-events=1 |  |
+| close | Event | dialog | No | No | E3 | dialog popup-events=1 |  |
 | dragstart | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |
 | drag | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |
 | dragend | DragEvent | drag-source | Yes | No | E3 | unverified |  |

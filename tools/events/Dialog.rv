@@ -1,0 +1,31 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {opened:bool, inner:bool, log:String}
+impl State {
+    fn show(&mut self){self.opened=true}
+    fn more(&mut self){self.inner=true}
+    fn done(&mut self){self.opened=false}
+    fn block(&mut self){self.log.push('B')}
+    fn request(&mut self){self.log.push('R')}
+    fn closed(&mut self){self.log.push('C')}
+    fn outer(&mut self){self.log.push('O')}
+    fn capture(&mut self){self.log.push('A')}
+    fn unexpected(&mut self){self.log.push('X')}
+}
+</script>
+<template>
+  <window width="420px" height="300px" @cancel.capture="capture()" @close="unexpected()" @cancel="unexpected()">
+    <button @click="show()">Open</button>
+    <text>Log{{ log }}</text>
+    <dialog v-model="opened" width="100%" height="100%" @close="outer()">
+      <div class="stack">
+        <button @click="more()">More</button>
+        <button @click="done()">Done</button>
+        <dialog v-model="inner" width="100%" height="100%" @cancel.prevent.once="block()" @cancel="request()" @close="closed()">
+          <div><button>Inside</button></div>
+        </dialog>
+      </div>
+    </dialog>
+  </window>
+</template>
+<style scoped>.stack {display:flex;flex-direction:column;} button{height:32px;}</style>

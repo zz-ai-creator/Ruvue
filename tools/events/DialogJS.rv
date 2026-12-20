@@ -1,0 +1,30 @@
+<script setup lang="js">
+const opened=ref(false)
+const inner=ref(false)
+const log=ref("")
+function show(){opened.value=true}
+function more(){inner.value=true}
+function done(){opened.value=false}
+function block(){log.value+="B"}
+function request(){log.value+="R"}
+function closed(){log.value+="C"}
+function outer(){log.value+="O"}
+function capture(){log.value+="A"}
+function unexpected(){log.value+="X"}
+</script>
+<template>
+  <window width="420px" height="300px" @cancel.capture="capture()" @close="unexpected()" @cancel="unexpected()">
+    <button @click="show()">Open</button>
+    <text>Log{{ log }}</text>
+    <dialog v-model="opened" width="100%" height="100%" @close="outer()">
+      <div class="stack">
+        <button @click="more()">More</button>
+        <button @click="done()">Done</button>
+        <dialog v-model="inner" width="100%" height="100%" @cancel.prevent.once="block()" @cancel="request()" @close="closed()">
+          <div><button>Inside</button></div>
+        </dialog>
+      </div>
+    </dialog>
+  </window>
+</template>
+<style scoped>.stack {display:flex;flex-direction:column;} button{height:32px;}</style>

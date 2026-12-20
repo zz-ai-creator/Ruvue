@@ -286,11 +286,13 @@ pub(super) fn capabilities() -> Value {
                 "copy" | "cut" | "paste" => "clipboard-preview=1",
                 "selectionchange" | "select" =>
                     "editor-commands; selection-events=1 for pointer and document",
+                "cancel" | "close" => "dialog popup-events=1",
+                "formdata" => "ordered-string-snapshot",
                 "beforetoggle" => "router-only",
                 "toggle" => "details",
                 "click" => "native-click",
                 "input" => "controlled-value",
-                "change" => "checkbox-radio-editor",
+                "change" => "checkbox-radio-editor-single-select",
                 _ if projection.is_some() => "projected",
                 _ => "unverified",
             });
@@ -769,6 +771,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                         supports_renderer_capability(renderer.as_deref(), "clipboard-preview"),
                         supports_renderer_capability(renderer.as_deref(), "selection-events"),
                         supports_renderer_capability(renderer.as_deref(), "node-parent"),
+                        supports_renderer_capability(renderer.as_deref(), "popup-events"),
                     );
                 }
             }
@@ -1509,6 +1512,7 @@ fn build(
             supports_renderer_capability(ruvis.as_deref(), "clipboard-preview"),
             supports_renderer_capability(ruvis.as_deref(), "selection-events"),
             supports_renderer_capability(ruvis.as_deref(), "node-parent"),
+            supports_renderer_capability(ruvis.as_deref(), "popup-events"),
         );
         standard.as_str()
     } else {

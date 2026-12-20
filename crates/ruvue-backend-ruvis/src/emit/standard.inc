@@ -3,6 +3,7 @@ struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
     ready:bool,
+    // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
     selection_configured:bool,
     motions:standard_input::MotionQueue,
@@ -36,6 +37,7 @@ impl Live {
         let tree=&state.tree;
         if !state.ready {
             tree.install(scene);
+            // @dialog_install
             // @observe_default_actions
             tree.install_editor(scene);
             // @install_clipboard
@@ -89,6 +91,7 @@ impl Live {
             }
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
+            // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
             tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
             if checkbox || radio {

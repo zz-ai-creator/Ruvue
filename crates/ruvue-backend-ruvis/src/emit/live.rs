@@ -1598,7 +1598,9 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate drag listener".into()));
                     }
                 }
-                Role::Event if a.name == "close" && link.popup.is_some() && name(&a.value) => {
+                Role::DefaultAction
+                    if a.name == "close" && link.popup.is_some() && name(&a.value) =>
+                {
                     if link.close.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate close listener".into()));
                     }

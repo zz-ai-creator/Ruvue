@@ -305,7 +305,13 @@ pub fn list_navigation_host(source: &str) -> String {
 }
 
 /// Enable input preview only when the selected renderer advertises the complete hook set.
-pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, parent: bool) -> String {
+pub fn standard_input_host(
+    source: &str,
+    clipboard: bool,
+    selection: bool,
+    parent: bool,
+    popup: bool,
+) -> String {
     if !source.contains("// @dom_route_module")
         || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
     {
@@ -322,6 +328,12 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
         ""
     };
     source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,include_str!("emit/standard.inc")))
+    .replace("// @dialog_state",if popup{"dialogs:std::rc::Rc<std::cell::RefCell<std::collections::HashSet<Handle>>>,"}else{""})
+    .replace("// @dialog_install",if popup{include_str!("emit/dialog_events.inc")}else{r#"
+        if self.specs.iter().any(|t|t.standard.iter().any(|(name,..)|matches!(name.split('.').next(),Some("cancel"|"close")))){
+            return Err("Dialog events require Ruvis popup-events revision 1".into());
+        }"#})
+    .replace("// @dialog_register",if popup{r#"if spec.source_tag=="dialog" && spec.popup.is_some_and(|(..,anchored)|!anchored){state.dialogs.borrow_mut().insert(h);}"#}else{""})
     .replace("// @check_node_parent", if parent {""} else {r#"if spec.graphics.is_some() && matches!(plan.kind,Kind::Dblclick|Kind::Click){return Err("Graphics activation requires Ruvis node-parent revision 1".into())}"#})
     .replace("// @node_parent", if parent {r#"
         let mut cursor=h;

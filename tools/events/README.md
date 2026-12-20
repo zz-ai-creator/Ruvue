@@ -249,6 +249,23 @@ The modified click in the host uses the explicit CLI input command, not
 a system keyboard or a screen reader. The earlier 022d2b3 renderer gave
 the unindexed div implicit focus and keyboard activation.
 
+## Modal cancellation and close
+
+Use Ruvis `2a188f07d4061deec4700fa4205fddae04ea1efd` with popup-events
+revision 1. Run `dialog.py --browser <chrome>` and
+`matrix.py <cli> <ruvis> --case Dialog`. The reference uses showModal()
+and close() on HTML dialogs. The native fixture uses the current modal
+projection. Compare each focus target and the final event log.
+
+The ancestor captures cancel (A). The inner target prevents its first
+request once (B) but still runs its other listener (R). A second Escape
+allows close (C) and restores More. A third Escape closes the outer dialog
+(O) and restores Open. Explicit closure adds only O. Neither event bubbles.
+Only modal dialog roots receive these events. Anchored choice popups
+retain a private dismissal action. These probes do not cover a persistent
+closed dialog node, close task ordering relative to unrelated microtasks
+or all cases of removal during dispatch.
+
 ## Form data
 
 Compare `form.py --browser <chrome>` with

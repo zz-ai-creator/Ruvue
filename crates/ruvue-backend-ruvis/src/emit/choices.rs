@@ -231,7 +231,7 @@ fn handler(n: &mut UiNode, setup: &mut Setup, event: &str, body: &str) -> Result
     }
     writeln!(setup.code, "\n;function {id}(){{{body}}}").unwrap();
     let mut action = attr(&format!("@{event}"), id, n.byte);
-    if event == "click" {
+    if matches!(event, "click" | "close") {
         action.role = Role::DefaultAction;
     }
     n.attributes.push(action);
@@ -739,7 +739,9 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                     }
                     child.attributes.push(attr(":aria-expanded", &b.open, at));
                     let mut popup = choice_popup(&mut child, &b.open, &b.shown, rows.len());
-                    popup.attributes.push(attr("@close", b.close, at));
+                    let mut dismiss = attr("@close", b.close, at);
+                    dismiss.role = Role::DefaultAction;
+                    popup.attributes.push(dismiss);
                     for ((mut option, _, label, _), (selected, click)) in
                         rows.into_iter().zip(b.options)
                     {

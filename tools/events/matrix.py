@@ -35,7 +35,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("ruvis", type=Path)
-    parser.add_argument("--case", action="append", choices=("Aria", "Propagation", "Choice", "Commit", "Lazy", "FormData", "FormOwner", "Form", "Reset", "Authored", "SelectParent", "SelectCapture", "SelectEvent", "SelectValidity", "ResetSelect", "ResetChoice", "CheckedDefault", "Radio", "Prevent", "Toggle", "Activation", "SelectionDrag", "Selection", "Clipboard", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"))
+    parser.add_argument("--case", action="append", choices=("Aria", "Propagation", "Choice", "Commit", "Lazy", "Dialog", "FormData", "FormOwner", "Form", "Reset", "Authored", "SelectParent", "SelectCapture", "SelectEvent", "SelectValidity", "ResetSelect", "ResetChoice", "CheckedDefault", "Radio", "Prevent", "Toggle", "Activation", "SelectionDrag", "Selection", "Clipboard", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"))
     parser.add_argument("--scale", default="1", choices=("1", "1.25", "2"))
     args = parser.parse_args()
     out = OUT / f"scale-{args.scale}"

@@ -8169,7 +8169,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "checkbox-radio-editor",
+        "candidateBinding": "checkbox-radio-editor-single-select",
         "choiceFields": [
           "target.checked",
           "target.indeterminate"
@@ -8528,7 +8528,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "ordered-string-snapshot",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FormDataEvent"
@@ -8627,7 +8627,7 @@
       {
         "bubbles": "No",
         "cancelable": "Conditional",
-        "candidateBinding": "unverified",
+        "candidateBinding": "dialog popup-events=1",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8655,7 +8655,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "dialog popup-events=1",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
