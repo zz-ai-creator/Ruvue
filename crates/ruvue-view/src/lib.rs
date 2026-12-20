@@ -142,6 +142,7 @@ pub enum SelectAction {
     First,
     Last,
     Pick(usize),
+    Reset(Option<usize>),
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Expr {
@@ -616,7 +617,8 @@ impl Plan {
                 };
                 if *slot != id
                     || *site != event.site
-                    || matches!(action,SelectAction::Pick(i) if i>=options.len())
+                    || matches!(action,SelectAction::Pick(i)|SelectAction::Reset(Some(i)) if i>=options.len())
+                    || matches!(action, SelectAction::Reset(_)) && event.next.is_some()
                     || event.list.is_some()
                     || !event.args.is_empty()
                     || event.next.as_ref().is_some_and(|key| {

@@ -1,0 +1,59 @@
+[
+  {
+    "assertVisible": "Alpha"
+  },
+  {
+    "assertVisible": "Model:a"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Beta"
+  },
+  {
+    "assertVisible": "Model:a"
+  },
+  {
+    "focus": "Format"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Delta"
+  },
+  {
+    "assertVisible": "Model:d"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Beta"
+  },
+  {
+    "assertVisible": "Model:d"
+  },
+  {
+    "focus": "Format"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Delta"
+  },
+  {
+    "assertVisible": "Model:d"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertVisible": "Alpha"
+  },
+  {
+    "assertVisible": "Model:a"
+  }
+]

@@ -263,5 +263,17 @@ exercise checkbox and radio reset with and without authored checked defaults.
 The first case checks the model after resetting and reselecting the same
 option. The second checks explicit defaults, silent reset and the next change.
 The browser probe also records the corresponding single-select state.
-These checks do not establish native select reset, arbitrary component
-rerenders, array bindings or native undo history.
+These checks do not establish arbitrary component rerenders, array bindings
+or native undo history.
+
+### Single select
+
+Run `single_select.py --browser <chrome>` and replay
+`matrix.py <cli> <ruvis> --case ResetSelect`. The native scenario observes
+both the selected label and the application model. Reset restores Beta from
+the authored selected option. ArrowDown skips the disabled option and selects
+Delta, including when Delta is already in the model. Home returns to Alpha.
+The Chrome/Vue trace additionally checks the input/change order and model
+seen at each event. The 19 native steps do not yet assert these event payloads.
+The reset action uses RVUI Bindings bit 6 and SelectAction tag 7. Rebuild
+hosts for views containing the new action.

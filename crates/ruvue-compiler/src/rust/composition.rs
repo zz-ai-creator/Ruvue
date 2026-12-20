@@ -1021,6 +1021,7 @@ impl Module {
         setup: &mut Setup,
         model: &str,
         data: Vec<(String, String, bool)>,
+        default: Option<usize>,
         change: Option<String>,
         at: usize,
     ) -> Result<SelectBindings> {
@@ -1060,7 +1061,11 @@ impl Module {
                 String::new(),
                 vec![],
                 Some(Target::Select(slot, a)),
-                change.clone(),
+                if matches!(a, Reset(_)) {
+                    None
+                } else {
+                    change.clone()
+                },
             );
             self.plan.events.get_mut(&key).unwrap().site = base.site;
             key
@@ -1084,6 +1089,7 @@ impl Module {
             .map(|(i, s)| (s, action(Pick(i))))
             .collect();
         Ok(SelectBindings {
+            reset: action(Reset(default)),
             open,
             shown,
             events,

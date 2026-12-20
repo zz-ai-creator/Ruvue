@@ -311,7 +311,12 @@ fn progress(n: &mut UiNode) -> ResultAt<()> {
     Ok(())
 }
 type OptionRow = (UiNode, String, String, bool);
-fn option_rows(n: &mut UiNode) -> ResultAt<Vec<OptionRow>> {
+fn reset_action(n: &mut UiNode, id: String) {
+    let mut binding = attr("$reset", id, n.byte);
+    binding.role = Role::DefaultAction;
+    n.attributes.push(binding);
+}
+fn option_rows(n: &mut UiNode) -> ResultAt<(Vec<OptionRow>, Option<usize>)> {
     let at = n.byte;
     let _ = literal(n, "name")?;
     if n.attributes
@@ -321,6 +326,7 @@ fn option_rows(n: &mut UiNode) -> ResultAt<Vec<OptionRow>> {
         return Err((at, "Only single-choice select is supported".into()));
     }
     let mut options = vec![];
+    let mut default = None;
 
     let mut values = BTreeSet::new();
 
@@ -342,7 +348,9 @@ fn option_rows(n: &mut UiNode) -> ResultAt<Vec<OptionRow>> {
         if !values.insert(value.clone()) {
             return Err((option.byte, "Duplicate option value".into()));
         }
-        let _ = literal(&mut option, "selected")?;
+        if literal(&mut option, "selected")?.is_some() {
+            default = Some(options.len());
+        }
         let disabled = option.attribute("disabled").is_some();
         if option
             .attributes
@@ -357,11 +365,12 @@ fn option_rows(n: &mut UiNode) -> ResultAt<Vec<OptionRow>> {
     if options.is_empty() {
         return Err((at, "Expected at least one option".into()));
     }
-    Ok(options)
+    let default = default.or_else(|| options.iter().position(|o| !o.3));
+    Ok((options, default))
 }
 fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
     let at = n.byte;
-    let options = option_rows(n)?;
+    let (options, default) = option_rows(n)?;
     let data = options
         .iter()
         .map(|(_, v, l, d)| json!([v, l, d]))
@@ -380,10 +389,38 @@ fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
     let reference = format!("__rvSelectModel{at}");
     writeln!(setup.code, ";const {reference}={m};").unwrap();
     let m = reference;
+    let reset = format!("__rvResetChoice{at}");
+    let baseline = format!("__rvChoiceBaseline{at}");
+    let active = format!("__rvChoiceReset{at}");
+    let current = format!("__rvSelectedValue{at}");
+    let initial = json!(default.map(|i| &options[i].1));
+    register(setup, &active, ValueType::Bool, json!(false), at)?;
+    if setup.functions.insert(reset.clone(), vec![]).is_some() {
+        return Err((at, "Reserved select reset handler".into()));
+    }
+    reset_action(n, reset.clone());
+    writeln!(
+        setup.code,
+        r#"
+let {baseline};
+function {reset}() {{
+    {baseline}={m}.value;
+    {active}.value=true;
+    {open}.value=false;
+}}
+function {current}() {{
+    if({active}.value && {baseline}==={m}.value)return {initial};
+    if({active}.value){baseline}=undefined;
+    return {m}.value;
+}}"#
+    )
+    .unwrap();
     writeln!(setup.code,r#"
 ;const {list}={table};
 function {commit}(__rvValue{at}) {{
-    const __rvChanged{at} = {m}.value !== __rvValue{at};
+    const __rvChanged{at} = {current}() !== __rvValue{at};
+    if(!__rvChanged{at}){{{open}.value=false;return;}}
+    {active}.value=false;
     {m}.value = __rvValue{at};
     {open}.value = false;
     if(__rvChanged{at}){{{change}}}
@@ -391,14 +428,14 @@ function {commit}(__rvValue{at}) {{
 function {step}(delta,edge) {{
     const values = {list}.filter(o=>!o[2]).map(o=>o[0]);
     if(!values.length) return;
-    const index=values.indexOf({open}.value ? {pending}.value : {m}.value);
+    const index=values.indexOf({open}.value ? {pending}.value : {current}());
     const next=edge ? (delta>0?values.length-1:0) : Math.max(0,Math.min(values.length-1,index+delta));
     if({open}.value) {pending}.value=values[next]; else {commit}(values[next]);
 }}"#).unwrap();
     role(n, "combobox")?;
     class(n, "rvSelectDefault");
     let toggle = format!(
-        "if({open}.value){{{commit}({pending}.value)}}else{{{pending}.value={m}.value;{open}.value=true;}}"
+        "if({open}.value){{{commit}({pending}.value)}}else{{{pending}.value={current}()??'';{open}.value=true;}}"
     );
     handler(n, setup, "click", &toggle)?;
     for (key, code) in [
@@ -444,7 +481,7 @@ function {step}(delta,edge) {{
     setup.derived.insert(shown.clone());
     writeln!(
         setup.code,
-        ";const {shown}=__rv.computed({shown:?},()=>{list}.find(o=>o[0]==={m}.value)?.[1]??'');"
+        ";const {shown}=__rv.computed({shown:?},()=>{list}.find(o=>o[0]==={current}())?.[1]??'');"
     )
     .unwrap();
     let mut popup = choice_popup(n, &open, &shown, options.len());
@@ -579,7 +616,7 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                 "progress" => progress(&mut child)?,
                 "option" => return Err((at, "Place option inside select".into())),
                 "select" => {
-                    let rows = option_rows(&mut child)?;
+                    let (rows, default) = option_rows(&mut child)?;
                     let field = model(&mut child, setup, ValueType::String)?;
                     let change = take(&mut child, "change").map(|a| a.value);
                     let data = rows
@@ -587,8 +624,9 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                         .map(|(_, v, l, d)| (v.clone(), l.clone(), *d))
                         .collect();
                     let b = m
-                        .select_bindings(setup, &field, data, change, at)
+                        .select_bindings(setup, &field, data, default, change, at)
                         .map_err(|e| (e.offset, e.message))?;
+                    reset_action(&mut child, b.reset);
                     role(&mut child, "combobox")?;
                     class(&mut child, "rvSelectDefault");
                     for (key, id) in b.events {
@@ -747,6 +785,26 @@ mod tests {
             Some(field)
         );
         normalize(&mut c).unwrap();
+    }
+
+    #[test]
+    fn select_reset_uses_last_selected_or_first_enabled_option() {
+        for (options, expected) in [
+            ("<option disabled>A</option><option>B</option>", Some(1)),
+            (
+                "<option selected>A</option><option selected disabled>B</option>",
+                Some(1),
+            ),
+            ("<option disabled>A</option>", None),
+            (
+                "<option value=''>Choose</option><option>B</option>",
+                Some(0),
+            ),
+        ] {
+            let mut c = prepared(&format!("<select>{options}</select>"));
+            let (_, default) = option_rows(&mut c.root.children[0]).unwrap();
+            assert_eq!(default, expected, "{options}");
+        }
     }
 
     #[test]

@@ -1356,6 +1356,7 @@ impl Module {
 }
 
 pub struct SelectBindings {
+    pub reset: String,
     pub open: String,
     pub shown: String,
     pub events: Vec<(&'static str, String)>,

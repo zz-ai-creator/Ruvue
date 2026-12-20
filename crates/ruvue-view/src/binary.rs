@@ -164,6 +164,8 @@ pub struct Bindings {
     pub password: bool,
     #[serde(default)]
     pub default_value: Option<String>,
+    #[serde(default)]
+    pub reset_action: Option<String>,
     pub button_action: Option<String>,
     pub popup: Option<(String, u32, u32, bool)>,
 }

@@ -110,7 +110,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
     #[cfg(feature = "script")]
     for n in &data.nodes {
         let b=&n.bindings;
-        for s in [&b.viewport_event,&b.click,&b.close,&b.load,&b.error]
+        for s in [&b.viewport_event,&b.click,&b.close,&b.reset_action,&b.load,&b.error]
             .into_iter().filter_map(Option::as_deref)
             .chain(b.standard.iter().map(|item|item.1.as_str())).chain(b.keys.iter().map(|k|k.handler.as_str())) {
             let name=/* @event_name */;
@@ -335,6 +335,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         multiline: b.multiline.bind(),
         password: b.password.bind(),
         default_value:b.default_value.bind(),
+        reset_action:b.reset_action.bind(),
         button_action: b.button_action.bind(),
         popup: b.popup.bind(),
         fragments: table(b.fragments.iter().map(Bind::bind)),

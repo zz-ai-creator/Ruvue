@@ -238,6 +238,8 @@ fn output(v: Scalar) -> Result<Value> {
 type Key = (String, String);
 struct Instance {
     disclosures: BTreeMap<usize, bool>,
+    // Only reset selections that diverge from the bound component field.
+    reset_choices: BTreeMap<usize, (String, Option<String>)>,
     pending_choice: Option<(usize, String)>,
     committed_inputs: Option<Vec<Scalar>>,
     born: u64,
@@ -265,6 +267,28 @@ impl Instance {
         Ok(v)
     }
     fn eval(&mut self, expr: &Expr, args: &[Scalar]) -> Result<Scalar> {
+        if let Expr::Select {
+            slot,
+            field,
+            read: crate::view::Selection::Label(options),
+        } = expr
+            && self.reset_choices.contains_key(slot)
+        {
+            let Scalar::String(model) = self.get(*field)? else {
+                return Err(error("Expected selection string"));
+            };
+            let (baseline, reset) = &self.reset_choices[slot];
+            if *baseline == model {
+                return Ok(Scalar::String(
+                    options
+                        .iter()
+                        .find(|o| Some(&o.0) == reset.as_ref())
+                        .map(|o| o.1.clone())
+                        .unwrap_or_default(),
+                ));
+            }
+            self.reset_choices.remove(slot);
+        }
         let mut failure = None;
         expr.evaluate(&mut |i| {
             if i >= crate::view::DISCLOSURE {
@@ -700,6 +724,7 @@ impl NativeView {
                 key,
                 Instance {
                     disclosures: Default::default(),
+                    reset_choices: BTreeMap::new(),
                     pending_choice: None,
                     committed_inputs: None,
                     born: self.serial,
@@ -943,9 +968,27 @@ impl NativeView {
                 .filter(|(id, _)| *id == slot)
                 .map(|(_, v)| v.clone());
             use crate::view::SelectAction::*;
+            if let Reset(index) = action {
+                let reset = index.map(|i| options[i].0.clone());
+                if reset.as_ref() == Some(&current) {
+                    instance.reset_choices.remove(&slot);
+                } else {
+                    instance.reset_choices.insert(slot, (current, reset));
+                }
+                if pending.is_some() {
+                    instance.pending_choice = None;
+                }
+                return self.invalidate(*site, row, None);
+            }
+            let live = instance
+                .reset_choices
+                .get(&slot)
+                .filter(|(baseline, _)| *baseline == current)
+                .map_or(Some(&current), |(_, reset)| reset.as_ref());
             let value = match action {
+                Reset(_) => unreachable!(),
                 Toggle if pending.is_none() => {
-                    instance.pending_choice = Some((slot, current));
+                    instance.pending_choice = Some((slot, live.cloned().unwrap_or_default()));
                     return self.invalidate(*site, row, None);
                 }
                 Toggle | Close => {
@@ -969,7 +1012,7 @@ impl NativeView {
                     }
                     let pos = values
                         .iter()
-                        .position(|v| *v == pending.as_ref().unwrap_or(&current));
+                        .position(|v| Some(*v) == pending.as_ref().or(live));
                     let last = values.len() - 1;
                     let i = match action {
                         First => 0,
@@ -985,9 +1028,13 @@ impl NativeView {
                     value
                 }
             };
+            let changed = live != Some(&value);
             instance.pending_choice = None;
+            if changed {
+                instance.reset_choices.remove(&slot);
+            }
             self.invalidate(*site, row, None)?;
-            if current != value {
+            if changed {
                 let value = Scalar::String(value);
                 self.assign(*site, row, Target::Field(*field), value.clone())?;
                 if let Some(next) = &event.next {

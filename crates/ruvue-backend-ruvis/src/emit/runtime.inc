@@ -475,6 +475,7 @@ struct TemplateBlock {
     password: bool,
     button_action: Option<&'static str>,
     default_value: Option<&'static str>,
+    reset_action: Option<&'static str>,
     popup: Option<(&'static str, u32, u32, bool)>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,

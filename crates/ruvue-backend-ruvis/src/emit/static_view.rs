@@ -143,6 +143,7 @@ impl Emit for SelectAction {
             SelectAction::Next => "SelectAction::Next".into(),
             SelectAction::First => "SelectAction::First".into(),
             SelectAction::Last => "SelectAction::Last".into(),
+            SelectAction::Reset(a) => format!("SelectAction::Reset({a:?})"),
             SelectAction::Pick(a) => format!("SelectAction::Pick({})", a.emit()),
         }
     }

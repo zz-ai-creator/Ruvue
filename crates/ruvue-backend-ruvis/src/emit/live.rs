@@ -127,6 +127,7 @@ struct Link {
     multiline: bool,
     password: bool,
     default_value: Option<String>,
+    reset_action: Option<String>,
     button_action: Option<String>,
     popup: Option<(String, u32, u32, bool)>,
 }
@@ -1579,6 +1580,11 @@ impl Pass<'_> {
                     }
                 }
                 Role::DefaultAction
+                    if n.source_tag == "select" && a.name == "$reset" && name(&a.value) =>
+                {
+                    link.reset_action = Some(a.value);
+                }
+                Role::DefaultAction
                     if a.name == "$defaultValue" && (field || n.source_tag == "input") =>
                 {
                     link.default_value = Some(a.value);
@@ -2746,8 +2752,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "default_value:{:?},button_action:{:?},",
-            link.default_value, link.button_action
+            "default_value:{:?},reset_action:{:?},button_action:{:?},",
+            link.default_value, link.reset_action, link.button_action
         )
         .unwrap();
         let next = options.len();
@@ -3088,6 +3094,7 @@ fn script_module(
             .chain(l.viewport_event.iter())
             .chain(l.standard.iter().map(|entry| &entry.1))
             .chain(l.close.iter())
+            .chain(l.reset_action.iter())
             .chain(l.load.iter())
             .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
@@ -3181,6 +3188,7 @@ fn script_module(
                 .chain(l.viewport_event.as_deref())
                 .chain(l.standard.iter().map(|entry| entry.1.as_str()))
                 .chain(l.close.as_deref())
+                .chain(l.reset_action.as_deref())
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))

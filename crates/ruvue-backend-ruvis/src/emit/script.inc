@@ -343,6 +343,14 @@ impl Bridge {
             let mut checked_groups=std::collections::HashSet::new();
             for &k in controls.iter().rev() {
                 let spec=&live.specs[k.0];
+                if let Some(reset)=spec.reset_action {
+                    let node=&live.mounted[k];
+                    let args=if let Some(generation)=&node.generation {
+                        vec![Value::String(k.1.clone()),Value::String(generation.clone())]
+                    } else if !k.1.is_empty() && reset.starts_with("rvOn"){vec![Value::String(k.1.clone())]} else {vec![]};
+                    self.session.worker.push(handler(reset),args,Policy::Ordered)?;
+                    continue;
+                }
                 if spec.native_choice && matches!(spec.role,Some("checkbox"|"radio")) {
                     let node=&live.mounted[k];
                     let mut resets=live.reset_choices.borrow_mut();

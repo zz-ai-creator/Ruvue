@@ -1,0 +1,17 @@
+<script setup lang="js">
+const choice=ref("a")
+</script>
+<template>
+  <window width="400px" height="320px">
+    <form>
+      <select aria-label="Format" v-model="choice">
+        <option value="a">Alpha</option>
+        <option value="b" selected>Beta</option>
+        <option value="c" disabled>Locked</option>
+        <option value="d">Delta</option>
+      </select>
+      <button type="reset">Reset</button>
+    </form>
+    <text>Model:{{ choice }}</text>
+  </window>
+</template>
