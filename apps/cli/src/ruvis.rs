@@ -241,6 +241,11 @@ pub(super) fn capabilities() -> Value {
         "gridTracks":["min-content","max-content","fit-content(px or %)"],
         "minMaxBounds":false
     });
+    capabilities["cssLite"]["progressParts"] = json!({
+        "track":"::-webkit-progress-bar","value":["::-webkit-progress-value","::-moz-progress-bar"],
+        "appearance":"none","range":"HTML value/max, including bindings",
+        "limits":["horizontal","no indeterminate fill animation","no inline-size transition"]
+    });
     capabilities["cssLite"]["gridKeywords"] = json!({
         "values":["initial","inherit","unset"],
         "families":["grid","grid-template","grid-auto-*","grid-area","grid-row","grid-column"],

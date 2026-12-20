@@ -14,7 +14,23 @@ pub(super) fn expand(c: &mut Component) {
         })
     };
     let mut disclosures = Vec::new();
+    let mut progress = false;
     for rule in &mut c.styles {
+        if let Some((base, part)) = rule.class.rsplit_once("::")
+            && matches!(
+                part,
+                "-webkit-progress-bar" | "-webkit-progress-value" | "-moz-progress-bar"
+            )
+        {
+            progress |= possible(base);
+            let side = if part == "-webkit-progress-bar" {
+                "$progress-track"
+            } else {
+                "$progress-value"
+            };
+            rule.class = format!("{base}> @{side}");
+            continue;
+        }
         if let Some(base) = rule.class.strip_suffix("::details-content") {
             let subject = base.split_whitespace().next_back().unwrap_or_default();
             if possible(base) {
@@ -105,6 +121,36 @@ pub(super) fn expand(c: &mut Component) {
     }
     if !disclosures.is_empty() {
         disclosure_boxes(&mut c.root, &disclosures);
+    }
+    fn progress_boxes(n: &mut UiNode) {
+        if n.source_tag == "progress" {
+            let part = |name: &str, children| UiNode {
+                source_tag: name.into(),
+                tag: "div".into(),
+                scopes: n.scopes.clone(),
+                flow: ruvue_compiler::Flow::Always,
+                byte: n.byte,
+                root: false,
+                attributes: vec![],
+                children,
+                inline_children: vec![],
+                content: None,
+                conditional: false,
+                raw_text: None,
+                origin: n.origin.clone(),
+            };
+            n.children.push(part(
+                "$progress-track",
+                vec![part("$progress-value", vec![])],
+            ));
+            return;
+        }
+        for child in &mut n.children {
+            progress_boxes(child);
+        }
+    }
+    if progress {
+        progress_boxes(&mut c.root);
     }
     if generators.is_empty() {
         return;

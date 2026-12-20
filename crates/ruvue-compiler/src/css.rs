@@ -2604,6 +2604,12 @@ fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
         Ok("::after")
     } else if double && side.eq_ignore_ascii_case("details-content") {
         Ok("::details-content")
+    } else if double && side.eq_ignore_ascii_case("-webkit-progress-bar") {
+        Ok("::-webkit-progress-bar")
+    } else if double && side.eq_ignore_ascii_case("-webkit-progress-value") {
+        Ok("::-webkit-progress-value")
+    } else if double && side.eq_ignore_ascii_case("-moz-progress-bar") {
+        Ok("::-moz-progress-bar")
     } else {
         Err(ParseError::unexpected_token())
     }
@@ -4088,6 +4094,23 @@ mod recovery_tests {
                 format!("item:{state}")
             );
         }
+    }
+    #[test]
+    fn progress_parts_keep_the_owner_and_require_double_colons() {
+        let mut report = Recovery::default();
+        let rules=parse_rules("progress:-webkit-progress-value{color:red} progress::-webkit-progress-value{color:green} .bar{&::-webkit-progress-bar{background:blue}&::-moz-progress-bar{background:green}}",0,Some(&mut report)).unwrap();
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@progress::-webkit-progress-value",
+                "bar::-webkit-progress-bar",
+                "bar::-moz-progress-bar"
+            ]
+        );
     }
     #[test]
     fn disclosure_content_requires_double_colon() {

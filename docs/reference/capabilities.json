@@ -483,6 +483,20 @@
     },
     "outlineOffset": "signed-px",
     "parser": "cssparser",
+    "progressParts": {
+      "appearance": "none",
+      "limits": [
+        "horizontal",
+        "no indeterminate fill animation",
+        "no inline-size transition"
+      ],
+      "range": "HTML value/max, including bindings",
+      "track": "::-webkit-progress-bar",
+      "value": [
+        "::-webkit-progress-value",
+        "::-moz-progress-bar"
+      ]
+    },
     "pseudoClasses": [
       "hover",
       "active",

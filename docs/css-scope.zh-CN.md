@@ -153,7 +153,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 相邻或后续兄弟选择器的每个来源分支可依赖一个简单后代或直接子元素条件，例如 `label:has(:checked) + .panel`。来源自身条件和后代条件必须在同一投影节点成立。相邻条件遇到下一元素即重置，后续兄弟范围限定在同一父节点。支持简单静态属性排除和嵌套单分支 :is() 的共享祖先路径。单个来源分支中的多个依赖仍会诊断。读取此类 RVUI v3 视图时，应同时处理兄弟行和祖先行上的类型 30 依赖。
 
-原生 progress 未提供值时匹配 `:indeterminate`，数值零为确定状态。自身、支持的祖先和兄弟条件均可使用。静态 value 和 max 保留作者指定值参与 CSS，宿主生成的范围属性和隐式角色不作为作者属性。尚未支持原生进度填充伪元素。
+原生 progress 未提供值时匹配 `:indeterminate`，数值零为确定状态。自身、支持的祖先和兄弟条件均可使用。静态 value 和 max 保留作者指定值参与 CSS，宿主生成的范围属性和隐式角色不作为作者属性。横向进度条在 `appearance:none` 下支持轨道 `::-webkit-progress-bar` 和填充 `::-webkit-progress-value`、`::-moz-progress-bar`。填充比例为限幅后的值除以 max，缺省或非正的 max 按 1 处理。重要声明可覆盖自动尺寸。未定进度隐藏数值填充。原生外观和未定进度动画需独立验证。
 
 纯色 background 与 background-color 按最终文字颜色解析 currentColor，保留透明度并支持嵌套双端 color-mix()。不扩展插值空间和渐变支持。开启恢复的直引外部样式会单独诊断关键帧中未支持的属性，保留其他有效通道。内联关键帧仍按严格规则处理。
 

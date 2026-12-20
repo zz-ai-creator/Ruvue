@@ -143,7 +143,7 @@ Ruvis CSS-35 / Ruvue CSS-32 普通容器焦点。嵌套的 :focus 和 :focus-wit
 
 [Tabs 联测](../tools/css-compat/tabs.py) 使用原版 tab.css，显式 span 标题用例检查标签内 checkbox 对相邻面板的控制。Chrome 与两种原生宿主三帧 RGB 相同，内容色块像素 0 → 1120 → 0。保留 appearance、order 和变量等未支持项的诊断，未覆盖全部 Tabs 变体。独立参数 `--mixed` 使用控件后直接跟文本的模板，Chrome 三态正常，原生两路径均报 RV9001，混排缺口已通知双方。
 
-[Progress 联测](../tools/css-compat/progress.py) 使用原版 daisyUI 5.8.3 progress.css。修复缓存复用时遗漏 CSS 属性、宿主默认值误命中以及背景 currentColor 混色后，双宿主整帧一致，轨道背景与 Chrome 相同，整图差异由 3840 降到 1920 像素。附加 `--strict` 仍失败，差异范围 [0,24,160,56)。0%、50%、100% 的前景像素分别为 Chrome 0/640/1280，原生 0/0/0。Ruvis 0.2.2 的 set_progress 提供数值及系统外观，appearance:none 后未复现填充伪元素。该缺口已通知双方。不确定进度状态单独验证，外部未支持的 background-position-x 关键帧按本地字节 12739 诊断，不计为支持动画。
+早期 [Progress 联测](../tools/css-compat/progress.py) 使用原版 daisyUI 5.8.3 progress.css。修复缓存复用时遗漏 CSS 属性、宿主默认值误命中以及背景 currentColor 混色后，双宿主整帧一致，轨道背景与 Chrome 相同，整图差异由 3840 降到 1920 像素。附加 `--strict` 仍失败，差异范围 [0,24,160,56)。0%、50%、100% 的前景像素分别为 Chrome 0/640/1280，原生 0/0/0。Ruvis 0.2.2 的 set_progress 提供数值及系统外观，appearance:none 后未复现填充伪元素。该缺口已通知双方。不确定进度状态单独验证，外部未支持的 background-position-x 关键帧按本地字节 12739 诊断，不计为支持动画。
 
 ### 输入框方向与混合尺寸
 
@@ -307,7 +307,11 @@ CSS UI 在原版 daisyUI collapse.css 中观察到 Chrome 首次 Tab 聚焦容�
 
 排入键盘导航阶段。待底层支持后，Ruvue 按能力接入 tabindex。0 允许顺序和程序聚焦，-1 仅允许程序聚焦，省略时保留默认行为。回归正反向 Tab、子控件与 :focus-within、动态属性、隐藏、卸载和模态作用域，检查无障碍角色以及 Enter 和 Space 不产生额外激活动作。保持旧版明确诊断，不伪造按钮或点击。
 
-## CSS-33 自定义进度条缺少填充绘制（P1，开放）
+## CSS-33 自定义进度条填充（P1，横向确定值已验证）
+
+原版 daisyUI 5.8.3 progress.css 在 Chrome、required、off 三条路径的前景像素均为 0、640、1280，整图 RGB 零差。`progress.py` 默认执行整图断言。[动态用例](../tools/css-compat/progress_parts.py) 覆盖 Rust 和脚本两种入口、两种宿主，验证限幅、状态切换和重要声明。恢复原生外观时只断言自定义绘制退出及对照控件，不要求系统外观与 Chrome 同像素。未定进度动画、强制颜色与尺寸过渡仍按独立能力判断。
+
+以下为原始复现和接口核查记录。
 
 CSS UI 报告原版 daisyUI 5.8.3 progress.css 在 appearance:none 下显示轨道，未显示填充。复算 Ruvue 本地 target/css-postmerge-b6/target/css-progress 的三张 320×200 原图。按 y=0、24、48 分取 160×8 区域，0%、50%、100% 的 #be2353 像素数在 Chrome 为 0、640、1280，在 required 和 off 均为 0、0、0。两张原生图 RGB 完全一致，轨道色均为 #f2d3dd。未重跑宿主。
 

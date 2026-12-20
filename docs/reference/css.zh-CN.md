@@ -43,6 +43,7 @@
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
 - outlineOffset · `signed-px`
 - parser · `cssparser`
+- progressParts · `{"appearance": "none", "limits": ["horizontal", "no indeterminate fill animation", "no inline-size transition"], "range": "HTML value/max, including bindings", "track": "::-webkit-progress-bar", "value": ["::-webkit-progress-value", "::-moz-progress-bar"]}`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
 - sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant` `font-variant-alternates` `font-variant-east-asian` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`

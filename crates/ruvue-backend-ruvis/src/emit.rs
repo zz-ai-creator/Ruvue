@@ -632,7 +632,11 @@ impl StaticUi {
             .filter(|rule| {
                 if matches!(
                     node.source_tag.as_str(),
-                    "$before" | "$after" | "$details-content"
+                    "$before"
+                        | "$after"
+                        | "$details-content"
+                        | "$progress-track"
+                        | "$progress-value"
                 ) && !rule.class.ends_with(&format!("@{}", node.source_tag))
                 {
                     return false;
@@ -684,7 +688,10 @@ impl StaticUi {
             .collect();
         // Projected body children remain siblings in the source tree. Their
         // token reads and selector paths must survive this intermediate box.
-        let disclosure = node.source_tag == "$details-content";
+        let disclosure = matches!(
+            node.source_tag.as_str(),
+            "$details-content" | "$progress-track"
+        );
         let reads = if disclosure {
             None
         } else {

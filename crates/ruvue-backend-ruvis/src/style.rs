@@ -1041,8 +1041,10 @@ impl Style {
         }
         // The anonymous box supplies inherited values and layout context, but
         // selectors must continue from the originating details element.
-        if node.source_tag == "$details-content"
-            && let Some(owner) = parent
+        if matches!(
+            node.source_tag.as_str(),
+            "$details-content" | "$progress-track"
+        ) && let Some(owner) = parent
         {
             style.paths.clone_from(&owner.paths);
             style.scope_hops.clone_from(&owner.scope_hops);
@@ -1170,6 +1172,19 @@ impl Style {
         }
         style.browser_defaults(node, state);
         style.element_defaults(node);
+        if matches!(
+            node.source_tag.as_str(),
+            "$progress-track" | "$progress-value"
+        ) {
+            style
+                .layout
+                .insert("size.height".into(), "percent(1.0)".into());
+            if node.source_tag == "$progress-track" {
+                style
+                    .layout
+                    .insert("size.width".into(), "percent(1.0)".into());
+            }
+        }
         if node.attributes.iter().any(|a| {
             a.role == Role::SelectorBool && a.name == "$popover" && a.value == "$popover-open"
         }) {

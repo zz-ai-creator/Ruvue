@@ -2735,3 +2735,31 @@ fn panel_layer_background_accepts_visible_overflow() {
         ruvue_backend_ruvis::compile_program(&path).unwrap();
     }
 }
+
+#[test]
+fn progress_range_normalization_is_specific_to_html_controls() {
+    let project = Project::new("progress-parts");
+    let path = project.0.join("App.rv");
+    for (body, valid) in [
+        (r#"<progress aria-label="A" value="12" max="4"/>"#, true),
+        (r#"<progress aria-label="A" value="-2" max="0"/>"#, true),
+        (
+            r#"<div aria-label="A" role="progressbar" aria-valuenow="12" aria-valuemax="4"/>"#,
+            false,
+        ),
+        (
+            r#"<div aria-label="A" role="progressbar" aria-valuenow="-2" aria-valuemax="0"/>"#,
+            false,
+        ),
+    ] {
+        project.write(
+            "App.rv",
+            &format!(
+                r#"<template><window>{body}</window></template>
+        <style>progress{{appearance:none}}progress::-moz-progress-bar{{background:blue}}</style>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(result.is_ok(), valid, "{body}: {:?}", result.as_ref().err());
+    }
+}
