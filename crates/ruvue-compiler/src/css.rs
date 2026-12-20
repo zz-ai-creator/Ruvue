@@ -533,6 +533,37 @@ fn relative_position(q: &mut Parser<'_>, direct: bool) -> Parsed<String> {
     ))
 }
 
+// Keep the original :where wrapper for specificity. The runtime query
+// only needs its single compound predicate.
+fn sibling_source(atom: &str) -> Parsed<String> {
+    if let Some(name) = atom
+        .strip_prefix("@state(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        if matches!(
+            name,
+            "hover" | "active" | "focus" | "focus-visible" | "focus-within" | "disabled"
+        ) {
+            return Ok(format!("@{name}"));
+        }
+    } else if let Some(name) = atom
+        .strip_prefix("@self(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        return Ok(name.to_owned());
+    } else if let Some(class) = atom
+        .strip_prefix("@where(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        if !class.contains(['@', '&', ',', '\u{1f}']) {
+            return Ok(atom.to_owned());
+        }
+    } else if !atom.contains(['(', '\u{1f}']) && atom != "@root" {
+        return Ok(atom.to_owned());
+    }
+    Err(ParseError::unexpected_token())
+}
+
 fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     if depth >= 16 {
         return Err(ParseError::unexpected_token());
@@ -641,6 +672,7 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
             // A logical branch has its own ancestor chain. It can overlap the
             // outer selector, so concatenating the two paths would be incorrect.
             let mut path = Vec::new();
+            let mut sibling = None;
             loop {
                 arg.skip_whitespace();
                 let mut atoms = Vec::new();
@@ -651,7 +683,16 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
                 }
                 while let Ok(atom) = arg.try_parse(|q| -> Parsed<_> {
                     match q.next_including_whitespace_and_comments()?.clone() {
-                        Token::Delim('.') => simple_name(q),
+                        Token::Delim('.') => {
+                            let name = q.expect_ident_cloned()?;
+                            if !name
+                                .chars()
+                                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':'))
+                            {
+                                return Err(ParseError::unexpected_token());
+                            }
+                            Ok(name.replace(':', "\u{1f}"))
+                        }
                         Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
                         Token::Colon
                             if q.try_parse(|q| q.expect_ident_matching("root")).is_ok() =>
@@ -666,6 +707,26 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
                 }
                 if atoms.is_empty() {
                     return Err(ParseError::unexpected_token());
+                }
+                if let Some(condition) = sibling.take() {
+                    atoms.push(condition);
+                }
+                if path.is_empty()
+                    && let Ok(op) = arg.try_parse(|q| -> Parsed<_> {
+                        match q.next()? {
+                            Token::Delim('+') => Ok("prev"),
+                            Token::Delim('~') => Ok("earlier"),
+                            _ => Err(ParseError::unexpected_token()),
+                        }
+                    })
+                {
+                    let source = atoms
+                        .iter()
+                        .map(|a| sibling_source(a))
+                        .collect::<Parsed<Vec<_>>>()?
+                        .join("&");
+                    sibling = Some(format!("@{op}({source})"));
+                    continue;
                 }
                 if arg.is_exhausted() {
                     if !path.is_empty() {

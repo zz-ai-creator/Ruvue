@@ -141,10 +141,18 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     "@later" => 17,
                     _ => continue,
                 };
-                let source = arg.trim_end_matches(')');
+                let source = arg.strip_suffix(')').unwrap_or(arg);
                 let q = Query {
                     kind,
-                    source: source.to_string(),
+                    source: source
+                        .split('&')
+                        .map(|a| {
+                            a.strip_prefix("@where(")
+                                .and_then(|s| s.strip_suffix(')'))
+                                .unwrap_or(a)
+                        })
+                        .collect::<Vec<_>>()
+                        .join("&"),
                     scope: if (5..=12).contains(&kind) {
                         None
                     } else {

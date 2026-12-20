@@ -22,6 +22,49 @@ def bounds(label, width, height):
     return {"assertBounds": dict(label=label, width=width, height=height, tolerance=0)}
 
 
+def compare_browser(steps, label):
+    if "--browser" not in sys.argv:
+        return
+    from playwright.sync_api import sync_playwright
+
+    source = (out / "App.rv").read_text(encoding="utf8")
+    markup = source.split("<template>")[1].split("</template>")[0]
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
+        page = browser.new_page(viewport={"width": 400, "height": 240})
+        page.set_content("<!doctype html><style>" + sheet.read_text(encoding="utf8") + "</style>" + markup)
+        for step in steps:
+            if "key" in step:
+                page.keyboard.press(step["key"])
+            elif "click" in step:
+                # Named activation uses the keyboard in both native hosts.
+                page.get_by_label(step["click"], exact=True).press("Space")
+            elif "pointerDown" in step:
+                page.mouse.move(*step["pointerDown"])
+                page.mouse.down()
+            elif "pointerUp" in step:
+                page.mouse.up()
+            elif "assertFocused" in step:
+                assert page.locator(":focus").evaluate("e => e.ariaLabel || e.textContent") == step["assertFocused"]
+            else:
+                ref = step["assertBounds"]
+                box = page.get_by_role("button", name=ref["label"], exact=True).bounding_box()
+                assert all(box[k] == ref[k] for k in ("width", "height")), (ref, box)
+        browser.close()
+        print("Chrome", label, "passed")
+
+
+def verify(steps, label):
+    compare_browser(steps, label)
+    (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+    for mode in ("required", "off"):
+        run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
+                             cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+        if run.returncode:
+            raise RuntimeError((run.stdout + run.stderr)[:2200])
+        print(mode, label, "passed")
+
+
 steps = [bounds("Action", 160, 48), {"key": "Tab"}, {"assertFocused": "Ready"},
          bounds("Action", 160, 64), {"key": "Tab"}, {"assertFocused": "Action"},
          bounds("Action", 160, 64), {"key": "Tab"}, {"assertFocused": "Exit"},
@@ -31,10 +74,16 @@ steps = [bounds("Action", 160, 48), {"key": "Tab"}, {"assertFocused": "Ready"},
          {"click": "Ready"}, {"assertFocused":"Ready"}, bounds("Action", 192, 64),
          {"click": "Ready"}, bounds("Action", 160, 64),
          {"pointerDown":[350,200]}, {"pointerUp":[350,200]}, bounds("Action",160,48)]
-(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
-for mode in ("required", "off"):
-    run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
-    if run.returncode:
-        raise RuntimeError((run.stdout + run.stderr)[:2200])
-    print(mode, "Tailwind focus-visible, has-focus-visible, has-checked and rollback passed")
+verify(steps, "Tailwind focus-visible, has-focus-visible, has-checked and rollback")
+subprocess.run(["node", "node_modules/@tailwindcss/cli/dist/index.mjs", "-i", "variants.css",
+                "-o", sheet], cwd=root, check=True)
+assert hashlib.sha256(sheet.read_bytes()).hexdigest() == (
+    "a9204ffc582e82d8c07a5006ff22e9e6718212227ce825a3efd65637a1438871")
+shutil.copyfile(root / "Variants.rv", out / "App.rv")
+verify([bounds("Action", 80, 32), bounds("Group", 80, 32),
+        {"key": "Tab"}, bounds("Action", 80, 56), bounds("Group", 128, 32),
+        {"click": "Ready"}, bounds("Action", 112, 56),
+        {"key": "Tab"}, bounds("Action", 112, 32), bounds("Group", 128, 32),
+        {"key": "Tab"}, {"key": "Tab"}, {"assertFocused": "Exit"},
+        bounds("Group", 80, 32), {"click": "Ready"}, bounds("Action", 80, 56)],
+       "Tailwind peer-checked, peer-focus-visible and group-focus-within")

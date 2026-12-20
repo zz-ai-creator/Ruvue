@@ -2,31 +2,30 @@
 
 ## Selector and state audit after b6dbcfc
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 74. The 47 categories and 9,755 expanded diagnostics became 45 categories and 5,260 diagnostics. The six primary sheets produced 29 (Pure), 107 (Pico), 99 (Bulma), 106 (Bootstrap), 28 (Tailwind) and 2,112 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 72. The 47 categories and 9,755 expanded diagnostics became 44 categories and 4,259 diagnostics. The six primary sheets produced 29 (Pure), 106 (Pico), 99 (Bulma), 106 (Bootstrap), 28 (Tailwind) and 1,612 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
-Filtered ordinals, logical relation branches and nesting prefixes reduced the previous 6,265 diagnostics to 5,260. The remaining 744 distinct category and fragment pairs still include selectors that share an underlying limitation.
+Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 640 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,453), relational selectors (672), logical selectors (514) and forced-color queries (504). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
 
-More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color and feature-query diagnostics also increased. The backend reported 233 events, up from 208. In particular, newly matched Pico rules expose background attachment and scroll behavior resets.
+More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color and feature-query diagnostics also increased. The backend reported 236 events, up from 208. In particular, newly matched Pico rules expose background attachment and scroll behavior resets.
 
 | Diagnostic | b6dbcfc | Current | Change |
 |---|---:|---:|---:|
-| `selector/pseudo-element` | 3513 | 1782 | -1731 |
-| `selector/logical` | 1802 | 1045 | -757 |
-| `selector/relational` | 1539 | 880 | -659 |
-| `selector/pseudo-class` | 1329 | 455 | -874 |
-| `parse/@media-forced-colors` | 328 | 422 | +94 |
-| `selector/sibling` | 186 | 106 | -80 |
-| `selector/attribute` | 454 | 92 | -362 |
+| `selector/pseudo-element` | 3513 | 1453 | -2060 |
+| `selector/relational` | 1539 | 672 | -867 |
+| `selector/logical` | 1802 | 514 | -1288 |
+| `parse/@media-forced-colors` | 328 | 504 | +176 |
+| `selector/pseudo-class` | 1329 | 453 | -876 |
+| `selector/sibling` | 186 | 118 | -68 |
+| `selector/attribute` | 454 | 72 | -382 |
 | `parse/@supports` | 57 | 60 | +3 |
+| `parse/@starting-style` | 36 | 48 | +12 |
 | `style/vendor` | 44 | 44 | +0 |
-| `parse/@starting-style` | 36 | 36 | +0 |
-| `value/variable-or-expression` | 33 | 33 | +0 |
+| `value/variable-or-expression` | 33 | 34 | +1 |
 | `parse/@container` | 30 | 30 | +0 |
 | `parse/@media-hover` | 28 | 28 | +0 |
 | `parse/@media-pointer` | 24 | 24 | +0 |
 | `parse/@media-print` | 121 | 24 | -97 |
 | `value/animation-reference` | 0 | 24 | +24 |
-| `selector/nested-compound` | 20 | 20 | +0 |
 | `style/text-box` | 17 | 18 | +1 |
 | `style/vertical-align` | 17 | 17 | +0 |
 | `style/display` | 14 | 14 | +0 |
@@ -39,6 +38,7 @@ More branches now reach nested conditions and keyframe binding. The 24 newly exp
 | `style/box-shadow` | 6 | 6 | +0 |
 | `style/text-size-adjust` | 6 | 6 | +0 |
 | `style/tab-size` | 5 | 5 | +0 |
+| `style/isolation` | 2 | 4 | +2 |
 | `parse/@-moz-document` | 3 | 3 | +0 |
 | `style/-o-tab-size` | 3 | 3 | +0 |
 | `style/overflow-wrap` | 3 | 3 | +0 |
@@ -47,7 +47,6 @@ More branches now reach nested conditions and keyframe binding. The 24 newly exp
 | `style/font` | 2 | 2 | +0 |
 | `style/gap` | 2 | 2 | +0 |
 | `style/height` | 2 | 2 | +0 |
-| `style/isolation` | 2 | 2 | +0 |
 | `style/touch-action` | 2 | 2 | +0 |
 | `style/transition` | 2 | 2 | +0 |
 | `style/width` | 2 | 2 | +0 |
@@ -57,6 +56,7 @@ More branches now reach nested conditions and keyframe binding. The 24 newly exp
 | `style/word-spacing` | 1 | 1 | +0 |
 | `parse/@media-prefers-color-scheme` | 9 | 0 | -9 |
 | `parse/@media-width` | 36 | 0 | -36 |
+| `selector/nested-compound` | 20 | 0 | -20 |
 | `style/unset` | 2 | 0 | -2 |
 
 ## S0–S5 audit with registry Ruvis 0.2.2

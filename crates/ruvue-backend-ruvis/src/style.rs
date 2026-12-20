@@ -2931,7 +2931,7 @@ fn specificity(atom: &str) -> (usize, usize) {
         return (1, 0);
     }
     if relation_bit(atom).is_some() || atom.starts_with("@absent(") {
-        let args = atom.split_once('(').unwrap().1.trim_end_matches(')');
+        let args = atom.split_once('(').unwrap().1.strip_suffix(')').unwrap();
         if let Some(filters) = args.splitn(4, ',').nth(3)
             && matches!(
                 args.split(',').next().and_then(|v| v.parse::<usize>().ok()),
