@@ -1803,6 +1803,46 @@ impl Conditions {
 }
 mod supports;
 
+/// Parse supported box alignment values. A safety modifier belongs to the
+/// following position, so each axis may consume one or two keywords.
+pub fn parse_alignment(property: &str, value: &str) -> Option<(String, String)> {
+    let (axis, kind) = property.split_once('-')?;
+    if !matches!(axis, "align" | "justify" | "place")
+        || !matches!(kind, "items" | "self" | "content")
+    {
+        return None;
+    }
+    let lower = value.to_ascii_lowercase();
+    let mut words = lower.split_ascii_whitespace().peekable();
+    let position = |words: &mut std::iter::Peekable<std::str::SplitAsciiWhitespace<'_>>| {
+        let first = words.next()?;
+        let modified = matches!(first, "safe" | "unsafe");
+        let word = if modified { words.next()? } else { first };
+        let positional = matches!(word, "start" | "end" | "center" | "flex-start" | "flex-end")
+            || kind != "content" && matches!(word, "self-start" | "self-end");
+        let other = matches!(word, "normal" | "stretch")
+            || kind == "self" && word == "auto"
+            || kind != "content" && word == "baseline"
+            || kind == "content"
+                && matches!(word, "space-between" | "space-around" | "space-evenly");
+        if !positional && (modified || !other) {
+            return None;
+        }
+        Some(if first == "safe" {
+            format!("safe {word}")
+        } else {
+            word.to_owned()
+        })
+    };
+    let first = position(&mut words)?;
+    let second = if axis == "place" && words.peek().is_some() {
+        position(&mut words)?
+    } else {
+        first.clone()
+    };
+    words.next().is_none().then_some((first, second))
+}
+
 /// Expand the two axes for both feature queries and computed declarations.
 pub fn parse_flex_flow(value: &str) -> Option<(&'static str, &'static str)> {
     let (mut direction, mut wrap) = (None, None);

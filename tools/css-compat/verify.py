@@ -76,8 +76,9 @@ def main():
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check")
     run("imports", *python, HERE / "run.py", cli, out / "imports")
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
-    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
+    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "alignment", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
+    run("alignment-script", *python, HERE / "alignment.py", cli, "--browser", browser, "--script")
     run("spacing-keywords-script", *python, HERE / "spacing_keywords.py", cli, "--browser", browser, "--script")
     run("flex-keywords-script", *python, HERE / "flex_keywords.py", cli, "--browser", browser, "--script")
     run("dimension-inherit-script", *python, HERE / "dimension_inherit.py", cli, "--browser", browser, "--script")

@@ -219,6 +219,12 @@ pub(super) fn capabilities() -> Value {
         "renderer":"software","target":"rectangular clipped text boxes",
         "values":"solid colors including alpha","inlineRuns":false,"visibleOverflow":false
     });
+    capabilities["cssLite"]["boxAlignment"] = json!({
+        "families":["align","justify","place"],"axes":["items","self","content"],
+        "positionModifiers":["safe","unsafe"],"independentAxes":true,
+        "keywords":["initial","inherit","unset"],"featureQueries":true,
+        "limits":["no legacy alignment","no first or last baseline pair","no left or right positions"]
+    });
     capabilities["cssLite"]["spacingKeywords"] = json!({
         "families":["margin","padding","inset","gap"],"logicalAliases":true,
         "values":["initial","inherit","unset"],

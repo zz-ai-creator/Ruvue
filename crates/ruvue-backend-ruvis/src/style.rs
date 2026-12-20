@@ -391,6 +391,15 @@ fn dimension_property(key: &str) -> bool {
 
 fn layout_defaults(key: &str) -> (&'static str, &'static [&'static str]) {
     match key {
+        "place-content" => ("normal", &["align_content", "justify_content"]),
+        "place-items" => ("normal", &["align_items", "justify_items"]),
+        "place-self" => ("auto", &["align_self", "justify_self"]),
+        "align-content" => ("normal", &["align_content"]),
+        "justify-content" => ("normal", &["justify_content"]),
+        "align-items" => ("normal", &["align_items"]),
+        "justify-items" => ("normal", &["justify_items"]),
+        "align-self" => ("auto", &["align_self"]),
+        "justify-self" => ("auto", &["justify_self"]),
         "flex" => ("0 1 auto", &["flex_grow", "flex_shrink", "flex_basis"]),
         "flex-flow" => ("row nowrap", &["flex_direction", "flex_wrap"]),
         "flex-direction" => ("row", &["flex_direction"]),
@@ -3181,10 +3190,10 @@ impl Style {
                 return self.set(d, "flex-wrap", wrap, node, dark);
             }
             "place-items" | "place-content" | "place-self" => {
-                let (align, justify) = logical_pair(v)?;
+                let (align, justify) = ruvue_compiler::parse_alignment(key, v)?;
                 let suffix = key.strip_prefix("place-")?;
-                self.set(d, &format!("align-{suffix}"), align, node, dark)?;
-                return self.set(d, &format!("justify-{suffix}"), justify, node, dark);
+                self.set(d, &format!("align-{suffix}"), &align, node, dark)?;
+                return self.set(d, &format!("justify-{suffix}"), &justify, node, dark);
             }
             "flex-direction" if panel => format!(
                 "FlexDirection::{}",
@@ -3250,34 +3259,12 @@ impl Style {
             "justify-items" | "justify-self" | "align-items" | "justify-content"
             | "align-content" | "align-self" => {
                 let content = key.ends_with("content");
-                if key.ends_with("-self") && v == "auto" {
+                let (word, _) = ruvue_compiler::parse_alignment(key, v)?;
+                if word == "auto" {
                     self.layout.remove(&field);
                     return Some(());
                 }
-                let (safe, word) = if let Some(x) = v.strip_prefix("safe ") {
-                    (true, x)
-                } else {
-                    (false, v.strip_prefix("unsafe ").unwrap_or(v))
-                };
-                let position =
-                    matches!(word, "start" | "end" | "center" | "flex-start" | "flex-end")
-                        || !content && matches!(word, "self-start" | "self-end");
-                if !position
-                    && (word != v
-                        || !(matches!(word, "normal" | "stretch")
-                            || !content && word == "baseline"
-                            || content
-                                && matches!(
-                                    word,
-                                    "space-between" | "space-around" | "space-evenly"
-                                )))
-                {
-                    return None;
-                }
-                let mut constant = word.replace('-', "_").to_ascii_uppercase();
-                if safe {
-                    constant.insert_str(0, "SAFE_");
-                }
+                let constant = word.replace(['-', ' '], "_").to_ascii_uppercase();
                 if content {
                     format!("AlignContent::{constant}")
                 } else if key.ends_with("-self") {
@@ -5118,6 +5105,37 @@ mod selector_list_tests {
         assert_eq!(style.layout["inset.left"], "length(-4.0)");
         assert_eq!(style.layout["inset.top"], "length(18.0)");
         assert_eq!(style.layout["inset.bottom"], "auto()");
+    }
+
+    #[test]
+    fn alignment_modifiers_and_wide_keywords_follow_each_axis() {
+        let style=css_box("display:grid;place-items:safe center unsafe end;place-self:auto safe end;place-content:safe start space-around!important;justify-content:center").unwrap();
+        for (field, expected) in [
+            ("align_items", "AlignItems::SAFE_CENTER"),
+            ("justify_items", "AlignItems::END"),
+            ("justify_self", "Some(AlignSelf::SAFE_END)"),
+            ("align_content", "AlignContent::SAFE_START"),
+            ("justify_content", "AlignContent::SPACE_AROUND"),
+        ] {
+            assert_eq!(style.layout[field], expected);
+        }
+        assert!(!style.layout.contains_key("align_self"));
+        let reset = css_box(
+            "display:grid;place-items:end;place-items:initial;place-self:center;place-self:unset",
+        )
+        .unwrap();
+        for axis in ["align", "justify"] {
+            assert_eq!(reset.layout[&format!("{axis}_items")], "AlignItems::NORMAL");
+            assert!(!reset.layout.contains_key(&format!("{axis}_self")));
+        }
+        for bad in [
+            "place-content:safe",
+            "place-items:unsafe stretch",
+            "place-self:auto safe",
+            "place-items:center end start",
+        ] {
+            assert!(css_box(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
