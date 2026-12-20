@@ -197,3 +197,89 @@ fn scroll_and_focus() {
         ]
     );
 }
+
+#[test]
+fn edit_edges() {
+    use ui::Edit::*;
+    let mut s = ui::Scene::new(160, 100, 1.).unwrap();
+    let field = s
+        .append(
+            s.root(),
+            Style {
+                size: Size {
+                    width: length(140.),
+                    height: length(36.),
+                },
+                ..Default::default()
+            },
+            ui::Visual::Empty,
+        )
+        .unwrap();
+    s.text_field(field, "Name", "").unwrap();
+    let t = Rc::new(InputTree::default());
+    let el = t.mount(field, None).unwrap();
+    t.install_editor(&mut s);
+    s.render().unwrap();
+    s.focus_preserving_modality(field).unwrap();
+    let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+    use Kind::{
+        Beforeinput, Compositionend, Compositionstart, Compositionupdate, Input, Selectionchange,
+    };
+    for k in [
+        Compositionstart,
+        Compositionupdate,
+        Compositionend,
+        Beforeinput,
+        Input,
+        Selectionchange,
+    ] {
+        let l = log.clone();
+        t.router
+            .listen(el, k, Options::default(), move |_, c| {
+                l.borrow_mut().push(k);
+                if let Data::Input {
+                    data: Some(text), ..
+                } = c.event.data()
+                {
+                    if text == "x" {
+                        c.prevent_default()
+                    }
+                    assert_ne!(text, "private");
+                }
+            })
+            .unwrap();
+    }
+    s.edit(Type("x".into()));
+    assert_eq!(s.editor(field).unwrap().text(), "");
+    assert_eq!(*log.borrow(), [Beforeinput]);
+    log.borrow_mut().clear();
+    s.edit(Preedit("zh".into(), None));
+    s.edit(Preedit("中".into(), None));
+    s.edit(Commit("中".into()));
+    assert_eq!(
+        *log.borrow(),
+        [
+            Compositionstart,
+            Compositionupdate,
+            Compositionupdate,
+            Beforeinput,
+            Input,
+            Compositionend,
+            Selectionchange
+        ]
+    );
+    s.edit(Type("😀".into()));
+    assert_eq!(InputTree::selection(&s, field), Some((3, 3, false)));
+    s.edit(All);
+    let (start, end, _) = InputTree::selection(&s, field).unwrap();
+    assert_eq!((start, end), (0, 3));
+    s.set_editor_read_only(field, true).unwrap();
+    log.borrow_mut().clear();
+    s.edit(Paste("no".into()));
+    assert!(log.borrow().is_empty());
+    assert_eq!(s.editor(field).unwrap().text(), "中😀");
+    s.set_editor_read_only(field, false).unwrap();
+    s.set_password(field, true).unwrap();
+    s.edit(Type("private".into()));
+    assert!(log.borrow().contains(&Input));
+}

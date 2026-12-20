@@ -244,3 +244,105 @@ fn point([x, y]: [f64; 2], scale: f64, m: ui::ActivationModifiers) -> Pointer {
         ..Default::default()
     }
 }
+impl InputTree {
+    /// DOM selection offsets count UTF-16 code units. Preserve direction independently.
+    pub fn selection(scene: &ui::Scene, h: Handle) -> Option<(usize, usize, bool)> {
+        let editor = scene.editor(h)?;
+        let [a, b] = editor.selection_offsets();
+        let units = |n| editor.text().get(..n).map(|s| s.encode_utf16().count());
+        Some((units(a.min(b))?, units(a.max(b))?, a > b))
+    }
+    fn fire(&self, el: Element, kind: Kind, data: Data, cancelable: bool) -> bool {
+        let event = Event::new(kind, data, true, cancelable).expect("input event contract");
+        self.router
+            .dispatch(el, &event)
+            .is_ok_and(|o| o.default_prevented || !o.target_alive)
+    }
+    pub fn install_editor(self: &Rc<Self>, scene: &mut ui::Scene) {
+        use ui::Edit::*;
+        let tree = self.clone();
+        let pending = Rc::new(RefCell::new(None));
+        let before = pending.clone();
+        scene.on_edit_preview(move |s, h, cmd| {
+            *before.borrow_mut() = None;
+            let (Some(el), Some(editor)) = (tree.element(h), s.editor(h)) else {
+                return false;
+            };
+            let composing = editor.composing();
+            let redacted = editor.is_password();
+            let safe = |v: &String| if redacted { String::new() } else { v.clone() };
+            let selection = editor.selection_offsets();
+            *before.borrow_mut() = Some((el, selection, composing, None));
+            if editor.is_read_only() {
+                return false;
+            }
+            let (input_type, data) = match cmd {
+                Preedit(text, _) => {
+                    if !composing {
+                        tree.fire(
+                            el,
+                            Kind::Compositionstart,
+                            Data::Composition(String::new()),
+                            true,
+                        );
+                    }
+                    tree.fire(
+                        el,
+                        Kind::Compositionupdate,
+                        Data::Composition(safe(text)),
+                        false,
+                    );
+                    return false;
+                }
+                Cancel => return false,
+                Type(s) => ("insertText", Some(safe(s))),
+                Commit(s) if composing => ("insertCompositionText", Some(safe(s))),
+                Commit(s) => ("insertText", Some(safe(s))),
+                Paste(s) => ("insertFromPaste", Some(safe(s))),
+                Cut => ("deleteByCut", None),
+                Backspace => ("deleteContentBackward", None),
+                Delete => ("deleteContentForward", None),
+                Undo => ("historyUndo", None),
+                Redo => ("historyRedo", None),
+                _ => return false,
+            };
+            let payload = Data::Input {
+                data: if redacted { None } else { data },
+                input_type: input_type.to_owned(),
+                is_composing: composing,
+            };
+            *before.borrow_mut() = Some((el, selection, composing, Some(payload.clone())));
+            tree.fire(el, Kind::Beforeinput, payload, !composing)
+        });
+        let tree = self.clone();
+        scene.on_edit_result(move |s, h, cmd, outcome| {
+            let Some((el, prior, composing, data)) = pending.borrow_mut().take() else {
+                return;
+            };
+            if tree.element(h) != Some(el) {
+                return;
+            }
+            let Some(editor) = s.editor(h) else { return };
+            if matches!(outcome, ui::EditOutcome::Changed)
+                && let Some(data) = data
+            {
+                tree.fire(el, Kind::Input, data, false);
+            }
+            if composing && !editor.composing() {
+                let text = match cmd {
+                    Commit(v)
+                        if !editor.is_password()
+                            && !matches!(outcome, ui::EditOutcome::Prevented) =>
+                    {
+                        v.clone()
+                    }
+                    _ => String::new(),
+                };
+                tree.fire(el, Kind::Compositionend, Data::Composition(text), false);
+            }
+            if prior != editor.selection_offsets() {
+                tree.fire(el, Kind::Selectionchange, Data::Base, false);
+            }
+        });
+    }
+}
