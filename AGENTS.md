@@ -4,8 +4,11 @@
 
 1. **Build the UI first.** Start a feature with its smallest usable screen and interaction, using the existing state and action contracts. For UI updates and fixes, prefer template and CSS edits in a running watch session. Aim for zero Rust compilation, linking and host restarts after startup. If a change needs a new native contract, explain why and validate the necessary rebuild.
 2. **Keep `.rv` scripts focused on reactivity.** Bind state, derive presentation and delegate events. Put business decisions, authorization, persistence and network operations behind independently testable Rust APIs. A useful review question is whether a rule would still apply without a screen. If so, move it out of the view. Small presentation helpers can stay local.
+3. **Preserve standard markup and separate responsibilities.** Elements express semantics, attributes control behavior, and CSS defines appearance. Ruvis handles native layout, painting and input. Prefer standard HTML markup and official Vue syntax wherever applicable. Preserve source tags for selector matching and preserve accessible roles, names and states. Implement `popover`, `hidden`, `inert`, `tabindex`, `contenteditable` and `draggable` across their standard sets of eligible elements, respecting element-specific rules. For standardization, follow [the element and event contract](docs/events-standard.zh-CN.md). HTML and related Web standards govern behavior. Vue supplies template syntax. Remove conflicting custom contracts without legacy aliases or compatibility modes. Diagnose unsupported behavior explicitly. Never compensate for a particular library or component.
 
-Review both boundaries for features, fixes, examples and generated projects. Report which checks ran, what was observed in the live UI, and why any rebuild was necessary. Never infer a compiler count from matching fingerprints alone.
+During design and review, check the original markup on representative eligible and ineligible elements. Verify selector matching, keyboard and pointer behavior, accessibility and rejection of retired contracts. Record gaps with a library-independent reproduction. Use the capability reference to determine current support.
+
+Review all three rules for features, fixes, examples and generated projects. Report which checks ran, what was observed in the live UI, and why any rebuild was necessary. Never infer a compiler count from matching fingerprints alone.
 
 ## Development workflow
 
@@ -49,7 +52,7 @@ fn increment(n: &mut State) {
     <window title="Counter" width="320px" height="180px">
         <div class="stack">
             <text>Count {{ state }}</text>
-            <button @click="increment">Increment</button>
+            <button @click="increment()">Increment</button>
         </div>
     </window>
 </template>

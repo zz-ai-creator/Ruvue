@@ -2,7 +2,7 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (80)
+## Documentation (81)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -28,6 +28,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [M30 documentation review](development/m30.md) · `development/m30.md`
 - [M30 文档体系复审](development/m30.zh-CN.md) · `development/m30.zh-CN.md`
 - [Drawing 视口接入计划](drawing-surface-plan.zh-CN.md) · `drawing-surface-plan.zh-CN.md`
+- [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`
 - [Components, events and lifetime](guide/components.md) · `guide/components.md`
 - [组件、事件与生命周期](guide/components.zh-CN.md) · `guide/components.zh-CN.md`
 - [Native graphics](guide/graphics.md) · `guide/graphics.md`
