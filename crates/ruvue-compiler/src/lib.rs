@@ -92,6 +92,8 @@ pub const TAGS: &[&str] = &[
     "ol",
     "li",
     "fieldset",
+    "details",
+    "summary",
     "legend",
     "output",
 ];
@@ -103,6 +105,8 @@ pub fn layout_tag(tag: &str) -> &str {
         | "var" | "cite" | "abbr" | "time" | "data" | "dfn" => "span",
         "figure" | "figcaption" | "blockquote" | "address" | "hgroup" | "dl" | "dt" | "dd"
         | "search" | "ul" | "ol" | "li" | "fieldset" | "legend" | "output" => "div",
+        "summary" => "button",
+        "details" => "div",
         "nav" | "section" | "article" | "main" | "aside" | "header" | "footer" => "div",
         _ => tag,
     }
@@ -424,11 +428,28 @@ pub struct Keyframes {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media_upper: Option<f32>,
     pub reduced_motion: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefers_dark: Option<bool>,
     pub layer: Vec<String>,
     pub byte: usize,
 }
 #[derive(Debug, Clone, Serialize)]
+pub struct PropertyRegistration {
+    pub syntax: String,
+    pub inherits: bool,
+    pub initial: String,
+}
+
+impl PropertyRegistration {
+    pub fn compute(&self, value: &str) -> Option<String> {
+        css::typed_scalar(&self.syntax, value)
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct Declaration {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub registration: Option<PropertyRegistration>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub keyframes: Option<Vec<Keyframes>>,
     pub important: bool,
@@ -467,6 +488,7 @@ impl Declaration {
         };
         Self {
             important: false,
+            registration: None,
             keyframes: None,
             name: name.into(),
             domain,
@@ -482,8 +504,19 @@ impl Declaration {
 pub type CssWarnings =
     std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<(usize, String)>>>;
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CssScope {
+    pub root: String,
+    pub limit: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct StyleRule {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub css_scope: Option<CssScope>,
+    /// Boundary markers enter (true) or leave (false) a CSS scope.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope_boundary: Option<bool>,
     /// Number of local selector compounds before an explicit scope escape.
     pub local_prefix: Option<usize>,
     pub layer: Vec<String>,
@@ -505,6 +538,8 @@ pub struct StyleRule {
     pub media_upper: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reduced_motion: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefers_dark: Option<bool>,
     pub byte: usize,
     pub class: String,
     pub values: Vec<Declaration>,
@@ -521,6 +556,10 @@ pub enum Role {
     Style,
     Reference,
     Translation,
+    /// A validated host literal retained only for CSS matching after lowering.
+    Selector,
+    /// A boolean host binding retained for selector projection only.
+    SelectorBool,
 }
 #[derive(Debug, Serialize, Clone)]
 pub struct Attribute {

@@ -237,6 +237,7 @@ fn output(v: Scalar) -> Result<Value> {
 }
 type Key = (String, String);
 struct Instance {
+    disclosures: BTreeMap<usize, bool>,
     pending_choice: Option<(usize, String)>,
     committed_inputs: Option<Vec<Scalar>>,
     born: u64,
@@ -266,7 +267,13 @@ impl Instance {
     fn eval(&mut self, expr: &Expr, args: &[Scalar]) -> Result<Scalar> {
         let mut failure = None;
         expr.evaluate(&mut |i| {
-            if i >= crate::view::SELECT {
+            if i >= crate::view::DISCLOSURE {
+                Ok(self
+                    .disclosures
+                    .get(&(i - crate::view::DISCLOSURE))
+                    .copied()
+                    .map_or(Scalar::Absent(Type::Bool), Scalar::Bool))
+            } else if i >= crate::view::SELECT {
                 Ok(self
                     .pending_choice
                     .as_ref()
@@ -334,6 +341,7 @@ struct Table {
 type Rows = BTreeMap<usize, Table>;
 struct PreviousView {
     choices: BTreeMap<Key, (usize, String)>,
+    disclosures: BTreeMap<Key, BTreeMap<usize, bool>>,
     hooks: BTreeSet<Key>,
     detached: BTreeMap<Key, Instance>,
     plan: Rc<Plan>,
@@ -691,6 +699,7 @@ impl NativeView {
             self.instances.insert(
                 key,
                 Instance {
+                    disclosures: Default::default(),
                     pending_choice: None,
                     committed_inputs: None,
                     born: self.serial,
@@ -734,7 +743,9 @@ impl NativeView {
             let plan = self.plan.clone();
             let binding = &plan.sites[site];
             match target {
-                Target::Select(..) => return Err(error("Expected select action")),
+                Target::ToggleDisclosure(..) | Target::Select(..) => {
+                    return Err(error("Expected select action"));
+                }
                 Target::Field(index) => {
                     if let Some(listener) = binding.model_events.iter().find_map(|(name, id)| {
                         (*id == index)
@@ -891,7 +902,22 @@ impl NativeView {
             .iter()
             .map(|x| instance.eval(x, &locals))
             .collect::<Result<Vec<_>>>()?;
-        if let Some(Target::Select(slot, action)) = event.assign {
+        if let Some(Target::ToggleDisclosure(id)) = event.assign {
+            let Some(Slot {
+                site,
+                expr: Expr::Disclosure(slot, initial),
+                ..
+            }) = plan.slots.get(id)
+            else {
+                return Err(error("Missing disclosure state"));
+            };
+            if *site != event.site || *slot != id {
+                return Err(error("Invalid disclosure target"));
+            }
+            let open = instance.disclosures.entry(id).or_insert(*initial);
+            *open = !*open;
+            self.invalidate(*site, row, None)?;
+        } else if let Some(Target::Select(slot, action)) = event.assign {
             let Some(Slot {
                 site,
                 expr:
@@ -1333,6 +1359,11 @@ impl Behavior for NativeView {
     fn unmount(&mut self) {
         if let Some(previous) = self.previous.take() {
             self.instances.extend(previous.detached);
+            for (key, disclosures) in previous.disclosures {
+                if let Some(i) = self.instances.get_mut(&key) {
+                    i.disclosures = disclosures;
+                }
+            }
             for (key, choice) in previous.choices {
                 if let Some(i) = self.instances.get_mut(&key) {
                     i.pending_choice = Some(choice);
@@ -1420,7 +1451,15 @@ impl Behavior for NativeView {
             .iter_mut()
             .filter_map(|(k, i)| i.pending_choice.take().map(|p| (k.clone(), p)))
             .collect();
+        // Plan slot identifiers are local to this revision.
+        let disclosures = self
+            .instances
+            .iter_mut()
+            .filter(|(_, i)| !i.disclosures.is_empty())
+            .map(|(k, i)| (k.clone(), std::mem::take(&mut i.disclosures)))
+            .collect();
         self.previous = Some(PreviousView {
+            disclosures,
             choices,
             hooks: std::mem::take(&mut self.hooks),
             detached,
@@ -1447,6 +1486,9 @@ impl Behavior for NativeView {
         };
         if !commit {
             self.instances.extend(previous.detached);
+            for (key, instance) in &mut self.instances {
+                instance.disclosures = previous.disclosures.get(key).cloned().unwrap_or_default();
+            }
             self.plan = previous.plan;
             self.version = previous.version;
             self.rows = previous.rows;

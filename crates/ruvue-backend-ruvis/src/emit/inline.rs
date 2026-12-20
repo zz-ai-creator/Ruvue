@@ -54,7 +54,12 @@ pub(super) fn prepare(
     }
     // With block siblings, explicit runs can be independent text leaves.
     // Never silently split a raw sentence around a control.
-    let separate = tag == "div" && n.children.iter().any(|c| !phrasing(c));
+    let explicit_runs = n
+        .children
+        .iter()
+        .any(|c| matches!(c.tag.as_str(), "span" | "br"));
+    let separate = (tag == "div" || tag == "label" && explicit_runs)
+        && n.children.iter().any(|c| !phrasing(c));
     if separate {
         n.children
             .retain(|c| !matches!(&c.content,Some(Content::Literal(v)) if v.trim().is_empty()));
@@ -67,11 +72,7 @@ pub(super) fn prepare(
     }
     if paragraph
         || anchor
-        || !separate
-            && matches!(tag, "div" | "button" | "label")
-            && n.children
-                .iter()
-                .any(|c| matches!(c.tag.as_str(), "span" | "br"))
+        || !separate && matches!(tag, "div" | "button" | "label") && explicit_runs
     {
         if let Some(c) = n.children.iter().find(|c| !phrasing(c)) {
             return Err(error(c.byte, "Mixed inline content requires text, span or br. Put other controls in a separate block.".into()));

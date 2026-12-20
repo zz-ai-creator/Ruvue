@@ -1,5 +1,14 @@
 //! Compile host data links separately from static UI and styling.
 use super::*;
+
+// Keep validated host literals available to CSS without sending them back
+// through the static property contract or serializing a second host link.
+fn selector_input(a: &ruvue_compiler::Attribute) -> ruvue_compiler::Attribute {
+    let mut input = a.clone();
+    input.role = Role::Selector;
+    input
+}
+
 // A dynamic aria-hidden can expose a second semantic image on a later frame.
 // Even a permanently hidden subtree can still receive ordinary pointer input.
 fn invalid_image_content(node: &UiNode, hidden: bool) -> bool {
@@ -304,6 +313,7 @@ fn read_source(
     })
     .map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+    choices::disclosures(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     // Classify all projected children before inspecting mixed inline content.
     fn classify(n: &mut UiNode) {
         let layout = ruvue_compiler::layout_tag(&n.tag);
@@ -990,6 +1000,10 @@ impl Pass<'_> {
                     .into(),
             ));
         }
+        // Native choice lowering retains authored literals separately.
+        // Its synthesized accessibility attributes are not CSS attributes.
+        let choice = matches!(n.source_tag.as_str(), "progress" | "select" | "option")
+            || n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
         let mut heading_level = None;
         let choice_checkbox = n.source_tag == "input" && n.attribute("role") == Some("checkbox");
         if n.attributes.iter().any(|a| a.name == "hidden")
@@ -1002,6 +1016,16 @@ impl Pass<'_> {
         }
         let mut attrs = vec![];
         for a in std::mem::take(&mut n.attributes) {
+            if n.source_tag == "details" && a.name == "rv-disclosure" && a.role == Role::Binding {
+                attrs.push(ruvue_compiler::Attribute {
+                    name: "open".into(),
+                    role: Role::SelectorBool,
+                    value: binding(&a.value, a.byte)?,
+                    byte: a.byte,
+                    spelling: "@[open]".into(),
+                });
+                continue;
+            }
             // A later literal or conditional inline declaration at a component
             // boundary can mask a live field supplied by the component itself.
             if !link.inline.is_empty() && a.name == "class" {
@@ -1125,6 +1149,11 @@ impl Pass<'_> {
                     ) || label_element && a.name == "for" =>
                 {
                     let dynamic = a.role == Role::Binding;
+                    // Host bindings consume the value, but literal attributes
+                    // remain CSS selector inputs. Never match a binding expression.
+                    if !dynamic && !a.name.starts_with("slot-") {
+                        attrs.push(selector_input(&a));
+                    }
                     let value = if dynamic {
                         binding(&a.value, a.byte)?
                     } else {
@@ -1212,10 +1241,12 @@ impl Pass<'_> {
                         {
                             return Err(bad());
                         }
-                        if key == "border-radius" && !matches!(n.tag.as_str(), "button" | "div") {
+                        if key == "border-radius"
+                            && !matches!(n.tag.as_str(), "button" | "div" | "text")
+                        {
                             return Err(error(
                                 a.byte,
-                                "Bind border-radius on a panel or button".into(),
+                                "Bind border-radius on a panel, button or text box".into(),
                             ));
                         }
                         if key == "background" && n.tag == "text" {
@@ -1225,6 +1256,7 @@ impl Pass<'_> {
                     }
                 }
                 Role::Literal if a.name == "aria-level" => {
+                    attrs.push(selector_input(&a));
                     let level = a
                         .value
                         .parse::<u8>()
@@ -1247,6 +1279,7 @@ impl Pass<'_> {
                     {
                         return Err(error(a.byte,"Use one static autofocus control outside conditional or repeated content".into()));
                     }
+                    attrs.push(selector_input(&a));
                     link.autofocus = true;
                 }
                 Role::Literal | Role::Binding if a.name == "indeterminate" && choice_checkbox => {
@@ -1263,6 +1296,9 @@ impl Pass<'_> {
                     }
                 }
                 Role::Literal | Role::Binding if a.name == "aria-description" => {
+                    if a.role == Role::Literal {
+                        attrs.push(selector_input(&a));
+                    }
                     let value = if a.role == Role::Binding {
                         (true, binding(&a.value, a.byte)?)
                     } else {
@@ -1303,6 +1339,9 @@ impl Pass<'_> {
                                 | "separator"
                         ) =>
                 {
+                    if !choice {
+                        attrs.push(selector_input(&a));
+                    }
                     link.role = Some(a.value)
                 }
                 Role::Binding
@@ -1325,6 +1364,7 @@ impl Pass<'_> {
                     if a.role != Role::Literal || a.value != "menu" {
                         return Err(error(a.byte, "Expected aria-haspopup=\"menu\"".into()));
                     }
+                    attrs.push(selector_input(&a));
                     link.has_popup = true;
                 }
                 Role::Literal | Role::Binding
@@ -1347,9 +1387,20 @@ impl Pass<'_> {
                             | "aria-valuemax"
                             | "aria-valuenow"
                     ) || field
-                        && matches!(a.name.as_str(), "readonly" | "placeholder" | "required") =>
+                        && matches!(a.name.as_str(), "readonly" | "placeholder" | "required")
+                        || choice
+                            && a.name == "required"
+                            && matches!(n.source_tag.as_str(), "input" | "select") =>
                 {
                     let dynamic = a.role == Role::Binding;
+                    // Host bindings consume the value, but literal attributes
+                    // remain CSS selector inputs. Never match a binding expression.
+                    let synthesized = choice && a.name == "aria-required"
+                        || n.source_tag == "progress"
+                            && matches!(a.name.as_str(), "aria-valuemax" | "aria-valuenow");
+                    if !dynamic && !synthesized {
+                        attrs.push(selector_input(&a));
+                    }
                     let value = if dynamic {
                         binding(&a.value, a.byte)?
                     } else {
@@ -1413,6 +1464,27 @@ impl Pass<'_> {
                             _ => return Err(error(a.byte, "Expected true or false".into())),
                         }
                     };
+                    if dynamic
+                        && !synthesized
+                        && matches!(
+                            a.name.as_str(),
+                            "aria-invalid"
+                                | "aria-disabled"
+                                | "aria-expanded"
+                                | "aria-required"
+                                | "aria-hidden"
+                                | "aria-pressed"
+                                | "aria-modal"
+                        )
+                    {
+                        attrs.push(ruvue_compiler::Attribute {
+                            name: a.name.clone(),
+                            role: Role::SelectorBool,
+                            value: value.clone(),
+                            byte: a.byte,
+                            spelling: format!("@[{}]", a.name),
+                        });
+                    }
                     let target = match a.name.as_str() {
                         "aria-current" => &mut link.aria_current,
                         "aria-pressed" => &mut link.aria_pressed,
@@ -1471,6 +1543,9 @@ impl Pass<'_> {
                     link.label_field = Some(binding(&a.value, a.byte)?)
                 }
                 Role::Literal if a.name == "accessible-label" && !a.value.trim().is_empty() => {
+                    let mut input = selector_input(&a);
+                    input.name = "aria-label".into();
+                    attrs.push(input);
                     link.label = Some(a.value)
                 }
                 Role::Binding if a.name == "key" && link.list.is_some() => {

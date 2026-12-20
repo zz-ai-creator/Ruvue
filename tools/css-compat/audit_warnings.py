@@ -7,7 +7,7 @@ import re
 import sys
 
 
-def branch(text):
+def branch(text, *, keep_list=False):
     depth = 0
     quote = None
     escaped = False
@@ -25,7 +25,7 @@ def branch(text):
             depth += 1
         elif char in ")]":
             depth -= 1
-        elif not depth and char in "{},;":
+        elif not depth and (char in "{};" or (char == "," and not keep_list)):
             return text[:i].strip()
     return text.strip()
 
@@ -67,7 +67,7 @@ def syntax(stage, text):
 def backend(message):
     if message == "Expected a keyframes name in the same style scope":
         return "value/animation-reference"
-    if message.startswith("Unknown or cyclic"):
+    if message.startswith(("Unknown or cyclic", "Empty computed value for ")):
         return "value/variable-or-expression"
     if message.startswith("Expected a solid outline"):
         return "style/outline"
@@ -143,7 +143,62 @@ def report(directory, legacy=False):
     return groups
 
 
+def media_conditions(folder):
+    """Recover entire query lists behind the historical first-branch labels."""
+    cases = json.loads((folder / "warning-detail.json").read_bytes())
+    queries = defaultdict(list)
+    for case, row in cases.items():
+        events = [event for event in row["events"] if event[0].startswith("parse/@media")]
+        if not events:
+            continue
+        sheet = (folder / case / "library.css").read_bytes()
+        if sha256(sheet).hexdigest() != row["sha256"]:
+            raise ValueError(f"CSS audit input differs for {case}")
+        for group, stage, offset, _ in events:
+            prelude = branch(sheet[offset:].decode("utf8").lstrip(), keep_list=True)
+            queries[prelude].append([case, offset, stage, group])
+    return [dict(query=query, count=len(locations), locations=locations)
+            for query, locations in sorted(queries.items(), key=lambda item: (-len(item[1]), item[0]))]
+
+
+def compare(baseline, current):
+    """Compare identical inputs without letting removals cancel new diagnostics."""
+    old, new = [json.loads((folder / "warning-detail.json").read_bytes())
+                for folder in (baseline, current)]
+    if old.keys() != new.keys():
+        raise ValueError("CSS audit case IDs differ")
+    changes = {}
+    samples = defaultdict(list)
+    for case, row in new.items():
+        before = old[case]
+        if any(before[k] != row[k] for k in ("file", "sha256")):
+            raise ValueError(f"CSS audit input differs for {case}")
+        apps = [(folder / case / "App.rv").read_bytes() for folder in (baseline, current)]
+        if apps[0] != apps[1]:
+            raise ValueError(f"CSS audit template differs for {case}")
+        left, right = [Counter(map(tuple, data["events"])) for data in (before, row)]
+        for direction, delta in (("added", right - left), ("removed", left - right)):
+            for (group, stage, offset, sample), count in delta.items():
+                samples[direction, group, stage, sample].append([case, offset, count])
+    for direction in ("added", "removed"):
+        rows = [dict(group=g, stage=s, sample=t, locations=locations,
+                     count=sum(item[2] for item in locations))
+                for (kind, g, s, t), locations in samples.items() if kind == direction]
+        changes[direction] = sorted(rows, key=lambda r: (-r["count"], r["group"], r["sample"]))
+    return changes
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--media"]:
+        if len(sys.argv) != 3:
+            raise SystemExit("usage: audit_warnings.py --media DIRECTORY")
+        print(json.dumps(media_conditions(Path(sys.argv[2])), indent=2))
+        raise SystemExit(0)
+    if sys.argv[1:2] == ["--compare"]:
+        if len(sys.argv) != 4:
+            raise SystemExit("usage: audit_warnings.py --compare BASELINE CURRENT")
+        print(json.dumps(compare(Path(sys.argv[2]), Path(sys.argv[3])), indent=2))
+        raise SystemExit(0)
     directory = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "results"
     groups = report(directory, "--legacy" in sys.argv)
     print(len(set().union(*groups.values())), "warning cases")

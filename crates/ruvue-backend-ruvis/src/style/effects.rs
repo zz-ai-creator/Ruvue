@@ -26,6 +26,8 @@ pub(super) struct Effects {
     pub opacity: Option<f32>,
     pub z: i32,
     pub gradient: Option<Gradient>,
+    pub layer_background: Option<ruvue_view::binary::LayerFill>,
+    pub layer_mask: Option<ruvue_view::binary::LayerFill>,
     pub transform: Option<Transform>,
     pub opacity_ns: u64,
     pub transform_ns: u64,
@@ -60,7 +62,9 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{plan:{},ink:{ink},border_ns:{},color_ns:{},animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{layers:css_layers({},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            super::layers::emit(&self.layer_background),
+            super::layers::emit(&self.layer_mask),
             self.motion
                 .as_deref()
                 .map_or_else(|| "None".into(), |p| p.emit()),

@@ -118,7 +118,7 @@ print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p
 groups = [
     ("Window and layout", "窗口与布局", "window div section article header footer main aside figure figcaption blockquote address hgroup dl dt dd search ul ol li"),
     ("Text and navigation", "文字与导航", "nav a text span strong b em i u ins small mark code kbd samp var cite abbr time data dfn p br hr h1 h2 h3 h4 h5 h6"),
-    ("Forms and state", "表单与状态", "form label input textarea button switch select option progress fieldset legend output"),
+    ("Forms and state", "表单与状态", "form label input textarea button switch select option progress fieldset legend output details summary"),
     ("Overlays and graphics", "浮层与图形", "dialog img svg canvas drawing surface"),
 ]
 if sorted(t for _, _, tags in groups for t in tags.split()) != sorted(contracts):
@@ -156,6 +156,7 @@ for tag in "p h1 h2 h3 h4 h5 h6".split():
 
 for tag in "ul ol li".split():
     notes[tag] = "复用列表或列表项角色，暂不生成项目符号和编号。"
+notes.update(details="首个元素须为 summary，内容使用独立元素。支持静态 open，不支持分组或循环行。",summary="折叠触发器，自动管理激活和展开状态，暂无默认标记。")
 notes.update(fieldset="分组角色，名称需显式关联，无禁用传播。",legend="普通块，不自动关联分组。",output="普通块，不自动计算或播报。")
 
 

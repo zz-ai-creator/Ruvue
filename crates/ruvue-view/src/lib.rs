@@ -143,6 +143,7 @@ pub enum SelectAction {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Expr {
+    Disclosure(usize, bool),
     Select {
         field: usize,
         slot: usize,
@@ -179,6 +180,7 @@ impl Expr {
         match self {
             Self::Select { field, .. } => visit(*field),
             Self::Read(i) => visit(*i),
+            Self::Disclosure(slot, _) => visit(DISCLOSURE.saturating_add(*slot)),
             Self::Const(_) => {}
             Self::Local(i, _) => local(*i),
             Self::Length(x) | Self::Not(x) | Self::HasClass(x, _) => x.visit_inputs(visit, local),
@@ -198,6 +200,7 @@ impl Expr {
     pub fn ty(&self, fields: &[Type]) -> Result<Type> {
         use Type::*;
         match self {
+            Self::Disclosure(slot, _) if *slot < LOCAL => Ok(Bool),
             Self::Select { field, read, .. } => {
                 if fields.get(*field) != Some(&Type::String) {
                     return Err("Expected select string");
@@ -246,6 +249,15 @@ impl Expr {
         use Op::*;
         use Scalar::*;
         match self {
+            Self::Disclosure(slot, initial) => match read(
+                DISCLOSURE
+                    .checked_add(*slot)
+                    .ok_or("Invalid disclosure slot")?,
+            )? {
+                Absent(Type::Bool) => Ok(Bool(*initial)),
+                Bool(value) => Ok(Bool(value)),
+                _ => Err("Expected disclosure state"),
+            },
             Self::Select {
                 field,
                 slot,
@@ -399,6 +411,7 @@ mod tests {
 /// Local operands follow the component field address space.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum Target {
+    ToggleDisclosure(usize),
     Select(usize, SelectAction),
     Field(usize),
     Column { list: usize, column: usize },
@@ -406,6 +419,8 @@ pub enum Target {
 pub const LOCAL: usize = 1 << 24;
 /// Disjoint operand namespace for transient picker state.
 pub const SELECT: usize = 1 << 25;
+/// Per-instance native disclosure state, independent of pending selections.
+pub const DISCLOSURE: usize = 1 << 26;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ScriptFactory {
@@ -575,6 +590,14 @@ impl Plan {
             }
         }
         for event in self.events.values() {
+            if let Some(Target::ToggleDisclosure(id)) = event.assign
+                && (!matches!(self.slots.get(id),Some(Slot {site,expr:Expr::Disclosure(slot,_),..}) if *slot==id && *site==event.site)
+                    || event.list.is_some()
+                    || !event.args.is_empty()
+                    || event.next.is_some())
+            {
+                return Err("Invalid disclosure event");
+            }
             if let Some(Target::Select(id, action)) = event.assign {
                 let Some(Slot {
                     site,

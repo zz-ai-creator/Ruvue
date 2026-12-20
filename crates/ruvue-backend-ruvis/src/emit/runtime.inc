@@ -34,7 +34,7 @@ enum Extras {
         ViewTable<ui::Shadow>,
         bool,
     ),
-    Text(ui::TextStyle, [bool; 2], Option<ui::Ink>, Option<[ui::Ink; 4]>),
+    Text(ui::TextStyle, [bool; 2], Option<ui::Ink>, Option<[ui::Ink; 4]>, [f32; 4]),
 }
 #[derive(Clone, Debug, PartialEq)]
 enum Inline {
@@ -177,8 +177,13 @@ impl Inline {
     }
 }
 // @css_motion
+fn css_layers(background:Option<ui::LayerFill>,mask:Option<ui::LayerFill>)->Option<ui::LayerStyle>{
+    if background.is_none() && mask.is_none() {return None;}
+    Some(ui::LayerStyle{backgrounds:background.into_iter().collect(),mask,..Default::default()})
+}
 #[derive(Clone)]
 struct Effects {
+    layers: Option<ui::LayerStyle>,
     plan: Option<std::sync::Arc<CssPlan>>,
     animation: Option<(u32,bool,[f32;3])>,
     overlay: Option<([f32;2],[f32;2],[(f32,u32);3])>,
@@ -530,6 +535,7 @@ struct Desired {
     state: bool,
     value_text: Option<String>,
     readonly: bool,
+    constraint_required: bool,
     invalid: bool,
     placeholder: Option<String>,
     label: Option<String>,
@@ -820,7 +826,7 @@ impl Live {
     }
 
     // Resolve and validate all links before touching the scene.
-    fn plan<'m>(&self, model: &'m Model, changed:Option<&RowChanges>) -> Result<Vec<Desired>, String> {
+    fn plan<'m>(&self, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>) -> Result<Vec<Desired>, String> {
         let mut result = vec![];
         // A multi-root v-for emits siblings in iteration order, even though
         // the binding table visits one physical element at a time.
@@ -1081,6 +1087,7 @@ impl Live {
                         },
                         state: !mixed && !tab_unspecified && boolean(t.state)?,
                         readonly: boolean(t.readonly)?,
+                        constraint_required: boolean(t.required)?,
                         invalid: boolean(t.invalid)?,
                         placeholder: t.placeholder.map(resolve).transpose()?,
                         value_text: t
@@ -1135,6 +1142,7 @@ impl Live {
             let mut edges = BTreeMap::new();
             for (i, d) in result.iter().enumerate() {
                 let tag = self.specs[d.key.0].source_tag;
+                if matches!(tag,"$before"|"$after"){continue;}
                 for kind in [None, Some(tag)] {
                     let entry = edges.entry((d.parent.as_ref(), kind)).or_insert((i, None, i));
                     if entry.0 != i && entry.1.is_none() { entry.1 = Some(i); }
@@ -1159,13 +1167,170 @@ impl Live {
         // Evaluate relations on the projected tree. Template adjacency is not
         // sufficient for repeated rows, slots and conditional siblings.
         if self.specs.iter().any(|t| !t.relations.is_empty()) {
+            let transient = if self.has_transient_relations() {
+                Self::style_states(scene, &self.mounted)
+            } else {BTreeMap::new()};
+            // Only real children affect :empty, including display:none nodes.
+            let needs_empty=result.iter().any(|d|self.specs[d.key.0].relations.iter().any(|&[_,kind,states,_]|
+                kind==11 || (matches!(kind,0..=4|15..=17) && states & (3<<18)!=0)));
+            let parents=if needs_empty {
+                result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"))
+                    .filter_map(|d| d.parent.as_ref()).collect::<std::collections::BTreeSet<_>>()
+            } else {Default::default()};
+            // Single email address syntax. A missing optional value is
+            // handled by the caller before testing type mismatch.
+            fn email_address(value:&str)->bool{
+                let Some((local,domain))=value.split_once('@') else {return false;};
+                !local.is_empty() && local.bytes().all(|b|b.is_ascii_alphanumeric()
+                    || b".!#$%&'*+/=?^_`{|}~-".contains(&b))
+                    && domain.split('.').all(|part| (1..=63).contains(&part.len())
+                        && !part.starts_with('-') && !part.ends_with('-')
+                        && part.bytes().all(|b| b.is_ascii_alphanumeric() || b==b'-'))
+            }
+            let relation_state=|d:&Desired|{
+                let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
+                let flags=if d.disabled {(flags & !3)|8} else {flags};
+                // Read the projected value, including edits and model resets,
+                // before mounting. An empty editor without a hint is distinct.
+                let hint=d.placeholder.is_some() && d.text.as_deref()==Some("") && self.specs[d.key.0].editor.is_some();
+                let leaf=matches!(self.specs[d.key.0].source_tag,"input"|"img"|"br"|"hr");
+                let has_text=!leaf && (d.text.as_ref().is_some_and(|v|!v.is_empty())
+                    || d.sections.iter().any(|v|!v.is_empty()) || !d.inline.is_empty());
+                let empty=needs_empty && !has_text && !parents.contains(&d.key);
+                // A missing progress value is indeterminate. A numeric zero is
+                // determinate. Do not change checkbox or ARIA semantics.
+                let indeterminate=d.semantics.mixed || (self.specs[d.key.0].source_tag=="progress"
+                    && matches!(d.semantics.range,Some((_,_,None))));
+                let spec=&self.specs[d.key.0];
+                let mut validation=if d.constraint_required {1<<21} else {1<<22};
+                if !d.disabled && !d.readonly {
+                    let valid=if spec.role==Some("checkbox") {
+                        !d.constraint_required || d.state
+                    } else {
+                        let text=d.text.as_deref().unwrap_or_default();
+                        let email=spec.relations.iter().any(|row|matches!(row[1],0..=4|15..=17) && row[2]&(1<<29)!=0);
+                        let value=if email {text.trim_matches(|c:char|c.is_ascii_whitespace())} else {text};
+                        if value.is_empty(){ !d.constraint_required } else { !email || email_address(value) }
+                    };
+                    validation |= if valid {1<<23} else {1<<24};
+                }
+                validation | (usize::from(empty)<<18) | (flags<<2) | usize::from(d.state) | (usize::from(indeterminate)<<1) | (usize::from(hint)<<8)
+            };
+            // Rows carry required and forbidden states in two nine-bit
+            // fields. Forbidden local classes occupy bits 0..7 of the last
+            // column, separate from the positive class bits at 13..20.
+            let satisfies=|actual:usize,active:usize,states:usize,classes:usize|{
+                // Preserve both nine-bit fields. Bits 18 and 19 require or forbid :empty.
+                let positive=states & (511 | (1<<18) | (15<<21));
+                let forbidden=((states>>9)&511) | ((states & (1<<19))>>1) | ((states>>4)&(15<<21));
+                let required=classes & (255<<13);
+                actual & positive == positive && actual & forbidden == 0
+                    && active & required == required && active & ((classes & 255)<<13) == 0
+            };
+            // Filter against all projected siblings before applying the subject selector.
+            let mut filtered=BTreeMap::new();
+            let mut filtered_counts=BTreeMap::new();
+            // Count actual element siblings, including hidden nodes, after expansion.
+            let positional = self.specs.iter().any(|t|t.relations.iter().any(|r|matches!(r[1],5..=15|18..=29)));
+            let mut totals = BTreeMap::new();
+            let mut ranks = Vec::new();
+            if positional {
+                for (i,d) in result.iter().enumerate() {
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){ranks.push([0,0]);continue;}
+                    let actual=relation_state(d);
+                    for &[bit,kind,states,classes] in self.specs[d.key.0].relations.iter(){
+                        if kind==15 && satisfies(actual,d.classes,states,classes) {
+                            filtered.entry((i,bit)).or_insert_with(||{
+                                let n=filtered_counts.entry((d.parent.as_ref(),bit)).or_insert(0i64);
+                                *n+=1;
+                                *n
+                            });
+                        }
+                    }
+                    let mut rank=[0i64;2];
+                    for (slot,tag) in [None,Some(self.specs[d.key.0].source_tag)].into_iter().enumerate(){
+                        let n=totals.entry((d.parent.as_ref(),tag)).or_insert(0i64);
+                        *n+=1;
+                        rank[slot]=*n;
+                    }
+                    ranks.push(rank);
+                }
+            }
             let mut inherited = BTreeMap::new();
             let mut siblings = BTreeMap::new();
             let mut bits = vec![0usize; result.len()];
+            let mut pending_paths=Vec::new();
+            let mut pending_siblings=Vec::new();
+            // A following sibling contributes to earlier subjects. Keep a separate
+            // adjacent and cumulative mask per parent, even across nested rows.
+            if self.specs.iter().any(|t|t.relations.iter().any(|r|matches!(r[1],16|17))) {
+                let mut following=BTreeMap::new();
+                for (i,d) in result.iter().enumerate().rev() {
+                    let t=&self.specs[d.key.0];
+                    if matches!(t.source_tag,"$before"|"$after"){continue;}
+                    let pair=following.entry(d.parent.as_ref()).or_insert((0usize,0usize));
+                    bits[i]|=pair.0|pair.1;
+                    pair.0=0;
+                    let actual=relation_state(d);
+                    for &[bit,kind,states,classes] in t.relations.iter(){
+                        if matches!(kind,16|17) && satisfies(actual,d.classes,states,classes) {
+                            if kind==16 {pair.0|=bit;} else {pair.1|=bit;}
+                        }
+                    }
+                }
+            }
             for (i,d) in result.iter().enumerate() {
+                if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
                 let mut sources=[0usize;5];
+                let actual=relation_state(d);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
-                    if (checked==0 || d.state) && d.classes & classes == classes { sources[kind]|=bit; }
+                    if matches!(kind,15..=17|30) {continue;}
+                    if kind>=5 {
+                        if kind==11 {
+                            if actual & (1<<18)!=0 {bits[i]|=bit;}
+                            continue;
+                        }
+                        // Kinds 18..23 test direct children, 24..29 descendants.
+                        // The subject must match, but the rank counts all siblings.
+                        let axis=if kind>=18 {
+                            if !filtered.contains_key(&(i,bit)){continue;}
+                            5+(kind-18)%6
+                        } else {kind};
+                        let typed=matches!(axis,7|8|10);
+                        let tag=typed.then_some(self.specs[d.key.0].source_tag);
+                        let (count,rank)=if matches!(kind,13|14) {
+                            let Some(&rank)=filtered.get(&(i,bit)) else {continue;};
+                            (filtered_counts[&(d.parent.as_ref(),bit)],rank)
+                        } else {(totals[&(d.parent.as_ref(),tag)],ranks[i][typed as usize])};
+                        let position=if matches!(axis,6|8|14){count+1-rank}else{rank};
+                        let step=checked as i32 as i64;
+                        let delta=position-(classes as i32 as i64);
+                        let matched=if matches!(axis,9|10) {count==1} else if step==0 {delta==0}
+                            else {delta%step==0 && delta/step>=0};
+                        if matched {
+                            match kind {
+                                12|18..=23=>sources[2]|=bit,
+                                24..=29=>sources[1]|=bit,
+                                _=>bits[i]|=bit,
+                            }
+                        }
+                        continue;
+                    }
+                    if satisfies(actual,d.classes,checked,classes) { sources[kind]|=bit; }
+                }
+                // A link may only propagate after its suffix has matched
+                // on this exact node. Resolve deepest projected nodes first.
+                for &[bit,kind,dependency,_] in self.specs[d.key.0].relations.iter(){
+                    if kind==30 && (sources[3]|sources[4]) & bit != 0 {
+                        pending_siblings.push((i,bit,dependency,sources[3]&bit!=0));
+                        sources[3]&=!bit;
+                        sources[4]&=!bit;
+                    }
+                    if kind==30 && (sources[1]|sources[2]) & bit != 0 {
+                        pending_paths.push((i,bit,dependency,sources[2]&bit!=0));
+                        sources[1]&=!bit;
+                        sources[2]&=!bit;
+                    }
                 }
                 bits[i]|=sources[0];
                 let previous=siblings.entry(d.parent.as_ref()).or_insert((0usize,0usize));
@@ -1183,6 +1348,32 @@ impl Live {
                     parent=ancestor.parent.as_ref();
                 }
                 inherited.insert(&d.key,i);
+            }
+            for (i,bit,dependency,direct) in pending_paths.into_iter().rev(){
+                if bits[i]&dependency==0 {continue;}
+                let mut parent=result[i].parent.as_ref();
+                while let Some(key)=parent {
+                    let Some(&index)=inherited.get(key) else {return Err("Missing parent for CSS path".into());};
+                    bits[index]|=bit;
+                    if direct {break;}
+                    parent=result[index].parent.as_ref();
+                }
+            }
+            // Descendant evidence is complete now. Distribute only from
+            // siblings whose own tests and relative predicate both matched.
+            if !pending_siblings.is_empty() {
+                siblings.clear();
+                let mut pending=pending_siblings.into_iter().peekable();
+                for (i,d) in result.iter().enumerate() {
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
+                    let previous=siblings.entry(d.parent.as_ref()).or_default();
+                    bits[i]|=previous.0|previous.1;
+                    previous.0=0;
+                    while let Some((_,bit,dependency,adjacent))=pending.next_if(|row|row.0==i) {
+                        if bits[i]&dependency==0 {continue;}
+                        if adjacent {previous.0|=bit;} else {previous.1|=bit;}
+                    }
+                }
             }
             for (d,flags) in result.iter_mut().zip(bits){
                 d.classes|=flags & self.specs[d.key.0].mask;
@@ -1259,6 +1450,9 @@ impl Live {
         (w.first,w.end)=w.range(self.window_offset(scene,parent));
         Ok(w)
     }
+    fn has_transient_relations(&self) -> bool {
+        self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && (r[2] | (r[2]>>9)) & 0xdc != 0))
+    }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
             && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
@@ -1267,7 +1461,9 @@ impl Live {
         }
         // All pseudo-class inputs used by style_states are unchanged. Model
         // updates, appearance and viewport changes take their own paths.
-        if self.watched.is_empty() || self.interaction == Some(Interaction::read(scene)) {
+        if self.interaction == Some(Interaction::read(scene)) {return false;}
+        if self.has_transient_relations() {return true;}
+        if self.watched.is_empty() {
             return false;
         }
         let states = Self::style_states(scene, &self.mounted);
@@ -1420,6 +1616,7 @@ impl Live {
             // Relationships, composite navigation, grouped fragments and ordinal
             // selectors can influence nodes outside a changed row.
             if !t.fragments.is_empty()
+                || !t.relations.is_empty()
                 || t.mask & 0xf80 != 0
                 || t.element_id.is_some()
                 || t.controls.is_some()
@@ -1532,7 +1729,7 @@ impl Live {
             Some(self.fixed_window(scene,model,parent)?)
         } else { None };
         let mut selection = if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
-        let mut desired = self.plan(model, selection.is_ok().then_some(&changes))?;
+        let mut desired = self.plan(scene,model, selection.is_ok().then_some(&changes))?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
         let mut branch = false;
@@ -1557,7 +1754,7 @@ impl Live {
                     selection = Err("condition");
                     extra = desired.len();
                     extra_rows = desired.iter().filter(|d| !d.key.1.is_empty()).count();
-                    desired = self.plan(model, None)?;
+                    desired = self.plan(scene, model, None)?;
                 }
             }
         }
@@ -1822,15 +2019,19 @@ impl Live {
                     binding.apply(&mut layout, &mut visual, important)
                 }
             }
-            if let (Some(radius), Extras::Panel(dec, ..)) = (bound_radius, &mut extra) {
-                for (corner, key) in dec.radii.iter_mut().zip([
+            if let Some(radius) = bound_radius {
+                let radii = match &mut extra {
+                    Extras::Panel(dec, ..) => &mut dec.radii,
+                    Extras::Text(.., radii) => radii,
+                };
+                for (corner, key) in radii.iter_mut().zip([
                     "border-top-left-radius", "border-top-right-radius",
                     "border-bottom-right-radius", "border-bottom-left-radius",
                 ]) {
                     if !important.contains(&key) { *corner = radius; }
                 }
                 if let Visual::Panel(_, uniform) = &mut visual {
-                    *uniform = if dec.radii.iter().all(|r| *r == dec.radii[0]) { dec.radii[0] } else { 0. };
+                    *uniform = if radii.iter().all(|r| *r == radii[0]) { radii[0] } else { 0. };
                 }
             }
             // Static variants already contain the resolved CSS color. Repaint
@@ -1866,6 +2067,13 @@ impl Live {
             let width = layout.size.width;
             let height = layout.size.height;
             let mut fx = (t.effects)(variant);
+            // The compositor draws fields behind the panel. Move the CSS
+            // background color underneath the image, preserving its alpha.
+            if let Some(layers)=fx.layers.as_mut() && !layers.backgrounds.is_empty()
+                && let Visual::Panel(color,_) = &mut visual {
+                layers.backgrounds.insert(0,ui::LayerFill{field:ui::Field::Solid(*color),stops:Vec::new()});
+                *color=ui::Ink::Rgba(0);
+            }
             css_static_transform(&mut fx)?;
             // Image-only keyframes still need a paint surface if the
             // underlying element has neither a background nor a border.
@@ -2067,6 +2275,9 @@ impl Live {
             let mut old = old;
             if let Some(previous)=old.as_mut() {css_static_transform(previous)?;}
             let old = old.as_ref();
+            if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) {
+                scene.set_layer_style(h,fx.layers.clone()).map_err(|e|format!("CSS layer needs the software renderer: {e:?}"))?;
+            }
             if old.and_then(|o| o.mask) != fx.mask {
                 scene.set_radial_mask(h, fx.mask.map(|[center, offset, radii, alpha]| {
                     ui::RadialMask { center, offset, radii, alpha }
@@ -2082,6 +2293,10 @@ impl Live {
                     .set_gradient(h, fx.gradient)
                     .map_err(|e| format!("Gradient: {e:?}"))?;
             }
+            // Hidden boxes have no active CSS plan. On re-entry CssClocks
+            // initializes transform channels but expects static opacity on the scene.
+            let continuous = !hidden && prev.as_ref().is_some_and(|m| !m.hidden && m.handle == h);
+            let reappeared = !hidden && old.is_some() && !continuous;
             for (index, changed, ns, target) in [
                 (
                     0,
@@ -2096,13 +2311,15 @@ impl Live {
                     ui::Transition::Transform(fx.transform),
                 ),
             ] {
-                if !changed || (old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
+                if (!changed && !reappeared) || (continuous && old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
                     continue;
                 }
                 if let Some(id) = self.motion.remove(&(h, index)) {
                     scene.stop(id);
                 }
-                if old.is_some() && ns > 0 {
+                // A display:none interval breaks transition continuity. Without
+                // @starting-style the first rendered frame uses the target.
+                if continuous && ns > 0 {
                     let id = scene
                         .transition_eased(
                             h,
@@ -2528,8 +2745,8 @@ impl Live {
                         scene.set_scroll_chain(h, if contain_scroll { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
                     }
                 }
-                Extras::Text(text, _visible, border, _colors) => {
-                    scene.set_decoration(h, ui::Decoration { border, radii: [0.; 4], shadow: None }).map_err(err)?;
+                Extras::Text(text, _visible, border, _colors, radii) => {
+                    scene.set_decoration(h, ui::Decoration { border, radii, shadow: None }).map_err(err)?;
                     // @apply_border_colors
                     scene.set_text_style(h, text).map_err(err)?;
                     if let Some(enabled) = selectable {

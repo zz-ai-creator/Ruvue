@@ -46,6 +46,76 @@ fn reject_corruption_and_invalid_table_references() {
 }
 
 #[test]
+fn placeholder_visibility_uses_a_checked_relation_flag() {
+    let mut view: View = binary::decode(&example()).unwrap();
+    view.nodes[1].relations = vec![[1 << 21, 0, 256 | 128, 0]];
+    view.validate_tables().unwrap();
+    let mut restored: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(restored.nodes[1].relations, [[1 << 21, 0, 384, 0]]);
+    let row = [1 << 21, 15, 1 | (256 << 9) | (1 << 19), (1 << 13) | 128];
+    restored.nodes[1].relations[0] = row;
+    let mut restored: View = binary::decode(&binary::encode(restored).unwrap()).unwrap();
+    assert_eq!(restored.nodes[1].relations[0], row);
+    restored.nodes[1].relations[0][3] |= 1 << 8;
+    assert!(restored.validate_tables().is_err());
+    restored.nodes[1].relations[0] = row;
+    restored.nodes[1].relations[0][2] = 1 << 20;
+    assert!(restored.validate_tables().is_err());
+}
+
+#[test]
+fn extended_paint_round_trip_and_invalid_stops() {
+    use binary::{LayerField, LayerFill};
+    let mut view: View = binary::decode(&example()).unwrap();
+    let fill = LayerFill {
+        field: LayerField::Conic([0.5; 2], -0.25),
+        stops: vec![(0., 0xff0000ff), (1., 0x0000ffff)],
+    };
+    let mask = LayerFill {
+        field: LayerField::Radial([0.5; 2], [0.25, 0.5]),
+        stops: vec![(0., 255), (1., 0)],
+    };
+    let fx = &mut view.styles[0].effects;
+    fx.layer_background = Some(fill.clone());
+    fx.layer_mask = Some(mask.clone());
+    let mut decoded: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(decoded.styles[0].effects.layer_background, Some(fill));
+    assert_eq!(decoded.styles[0].effects.layer_mask, Some(mask));
+    decoded.styles[0].effects.layer_mask.as_mut().unwrap().stops[1].0 = 0.;
+    assert!(
+        binary::encode(decoded)
+            .and_then(|bytes| binary::decode(&bytes))
+            .is_err()
+    );
+}
+
+#[test]
+fn constraint_flags_preserve_both_polarities_and_reject_stray_metadata() {
+    let mut view: View = binary::decode(&example()).unwrap();
+    let row = [1 << 21, 0, (1 << 21) | (1 << 24) | (1 << 27) | (1 << 29), 0];
+    view.nodes[1].relations = vec![row];
+    let mut restored: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(restored.nodes[1].relations, [row]);
+    for invalid in [1 << 20, 1 << 29, 1 << 30, (1 << 30) | (1 << 23)] {
+        restored.nodes[1].relations[0][2] = invalid;
+        assert!(restored.validate_tables().is_err());
+    }
+}
+
+#[test]
+fn relative_paths_only_depend_on_lower_slots() {
+    let mut view: View = binary::decode(&example()).unwrap();
+    let row = [1 << 23, 30, 1 << 21, 0];
+    view.nodes[1].relations = vec![row];
+    let mut restored: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(restored.nodes[1].relations, [row]);
+    for invalid in [0, 1 << 20, 3 << 21, 1 << 23, 1 << 24] {
+        restored.nodes[1].relations[0][2] = invalid;
+        assert!(restored.validate_tables().is_err());
+    }
+}
+
+#[test]
 fn compact_and_debug_tables_agree() {
     for (path, engine) in [
         ("examples/rust-counter/Counter.rv", "native"),
@@ -151,6 +221,36 @@ fn cargo_renderer_selects_gpu_diagnostics_without_application_feature_flags() {
             let gpu = host.split_once("let gpu=payload!").unwrap().0.trim_end();
             let expected = if renderer == "gles" { "all()" } else { "any()" };
             assert!(gpu.ends_with(&format!("#[cfg({expected})]")));
+        }
+    }
+}
+
+#[test]
+fn dimension_comparison_tables() {
+    use binary::{LayoutValue, Length};
+    let mut view: View = binary::decode(&example()).unwrap();
+    for (op, n, percent, valid) in [
+        (2, 3, 0., true),
+        (0, 1, 0., true),
+        (3, 1, 0., false),
+        (2, 2, 0., false),
+        (0, 0, 0., false),
+        (1, 1, 1., false),
+    ] {
+        let terms = (0..n)
+            .map(|_| Length {
+                px: 1.,
+                vw: 0.,
+                vh: 0.,
+                percent,
+            })
+            .collect();
+        view.styles[0]
+            .layout
+            .insert("size.width".into(), LayoutValue::Comparison(op, terms));
+        assert_eq!(view.validate_tables().is_ok(), valid);
+        if valid {
+            view = binary::decode(&binary::encode(view).unwrap()).unwrap();
         }
     }
 }

@@ -1,0 +1,27 @@
+<template>
+<window width="320px" height="200px">
+  <div class="group">
+    <input type="checkbox" aria-label="Other" v-model="state.other"/>
+    <input type="checkbox" aria-label="Source" class="source" v-model="state.source"/>
+    <div class="title"></div>
+    <div class="content"></div>
+  </div>
+  <div class="swap">
+    <input type="checkbox" aria-label="Swap" v-model="state.source"/>
+    <div class="swap-on" style="background:#be2353;width:32px;height:16px"></div>
+    <div class="swap-off" style="background:#138c4b;width:32px;height:16px"></div>
+  </div>
+</window>
+</template>
+<script lang="rust">#[derive(Default)] struct State { other:bool, source:bool }</script>
+<style src="library.css"></style>
+<style>
+body {margin:0}
+.group {display:flex;align-items:flex-start;gap:16px;height:80px;padding:12px;}
+.title {display:flex;width:32px;height:24px;}
+:where(.content) {width:16px;height:8px;background:#ae46d0;}
+.group {
+  & > input:is(.source,.alternate):checked + .title::after {content:"";width:16px;height:12px;background:#314ac5;}
+  & > :where(input.source:is([type=checkbox],[type=radio]):checked ~ .content) {height:24px;}
+}
+</style>

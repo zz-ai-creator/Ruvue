@@ -17,6 +17,24 @@ python run.py ../../target/debug/ruvue
 
 On Windows use `../../target/debug/ruvue.exe`. Run the Cargo tests on parser and backend changes. Run the full npm suite when changing CSS handling or updating the fixture versions. Generated assets and logs are ignored.
 
+## Combined regression run
+
+After the build and fixture setup above, use a Python environment with Pillow and Playwright. Run this command from the repository root, supplying a Chrome executable.
+
+```sh
+python tools/css-compat/verify.py target/debug/ruvue --browser /path/to/chrome
+```
+
+On Windows use the executable with the .exe suffix. The runner uses one CLI, checks its SHA-256 again at the end and runs the compiler and backend test packages including integration tests. It runs all 101 import cases, the focused Chrome comparisons, Gallery, generated and development host scenarios, native interaction tests and the motion release probe. The test scripts share output directories. Run one suite per worktree.
+
+The focused host-pair probes use [native_hosts.py](native_hosts.py). For fixtures with a Rust model the two executions must report `rust-view` and `static-rust`. The second uses `--release` because setting `RUVUE_DEV_HOST=off` alone still runs a Rust view in development. Script-free fixtures must report `shared` and `compiled`. The runner checks that the executable paths differ for each pair. Expect additional Cargo builds on a cold cache.
+
+The [filter reset probe](filter.py) runs separately because registry Ruvis 0.2.2 crashes on a transformed zero-width button. Use `python tools/css-compat/filter.py <cli> --browser <chrome> --out <directory>`. For candidate runs set `RUVIS_PATH` to the candidate and use a separate `RUVUE_CACHE_DIR` and output directory. The probe checks the original sheet digest, visibility of the author paint and exact agreement between the two native RGB images. It reports the changed-pixel count, largest channel difference and bounding box against Chrome for each frame. These metrics do not certify pixel parity with Chrome.
+
+Logs and a success-only summary go under `target/css-gates`. Use `target/css-gates/imports` for an independent comparison with a preserved import baseline. The visual and Gallery scripts retain their usual result paths. Frame counts and case IDs supplement the original scripts' assertions. Diagnostics remain visible and do not serve as a visual score.
+
+The independent `computed.py` fixture uses a direct external sheet. It checks the missing and cyclic custom-property warnings in check and emit, then compares exact dimensions, inherited color, font size and a valid fallback before activation, after activation and after reset. Invalid inline styles still fail compilation.
+
 ## Inputs and checks
 
 The lockfile pins Pure.css 3.1.0, Pico 2.1.1, Bulma 1.0.4, Bootstrap 5.3.9, Tailwind CSS and its official CLI 4.3.5, and daisyUI 5.8.3. The original Tailwind build scans only App.rv. An independent official CLI build scans Responsive.rv for the breakpoint probes, with its SHA-256 pinned in visual.py. Keep its template tags unchanged. The runner verifies each SHA-256 from samples.json before copying the exact bytes to library.css. For an intentional upgrade review both the lockfile and hashes, then review the expected effects before accepting the new baseline.
@@ -114,3 +132,55 @@ python tools/motion/release.py target/debug/ruvue
 ```
 
 The relation probe toggles a checkbox twice. It checks a non-adjacent control, sibling widths, ancestor and root tokens, and a narrow fractional media interval in both native hosts. The text probe compares rendered Unicode case transformations against literal text and verifies that each reference differs from the unchanged source. The release probe checks immediate and settled transform reset. The Chrome suite retains the original 64 frames and adds five document cases covering conditions, compound matching, live relations and cascade layers. The gallery retains its 12 immediate comparisons and adds six settled comparisons after 1,000 ms of virtual time.
+
+## State and generated box regressions
+
+Run from the repository root after installing the dependencies above. Use the same CLI for each command. On Windows add the executable suffix. The generated box check accepts the same optional `--browser` argument as the visual suite.
+
+```sh
+python tools/css-compat/states.py target/debug/ruvue
+python tools/css-compat/generated.py target/debug/ruvue
+```
+
+The state probe compiles States.rv with the pinned official Tailwind CLI into an isolated directory, verifies the CSS digest and checks computed bounds in both hosts. The generated box probe compares exact red and blue fill masks with Chrome before, during and after keyboard focus. It separately checks element bounds and the presence of both generated text colors. It does not require identical glyph rasterization. The relations probe also exercises ordinal formulas, mixed checkboxes, focus invalidation and host color preference under a local author scheme. Pass `--browser <executable>` to relations.py to check the same filtered sibling fixture against Chrome. The browser and both hosts check twelve exact width and height pairs across initial, checked and restored states. The fixture includes overlapping filters, a nonmember, nested negation and following siblings.
+Run `python states.py <cli> --browser <chrome>` to compare both pinned Tailwind CLI outputs with Chrome and both hosts. The second source pair (`variants.css`, `Variants.rv`) checks peer selection, keyboard focus visibility, group focus and rollback with exact button bounds. The original sample hashes are unchanged. The separate `relations.py` probe also checks mounted child positions and overlapping logical ancestor paths.
+
+The generated box probe also compares a permanent green sibling decoration and a magenta focus decoration. Chrome must produce exactly 256 and 512 colored pixels respectively when present. Both hosts must match the spatial masks during focus and rollback. The relations probe checks six more exact bounds for horizontal logical sizes, physical properties in both declaration orders, conditional sizing and removing a maximum.
+
+The logical child probe checks seven steps with Tab and Space. It verifies that the nested checkbox cannot satisfy a direct-child predicate, that :where() retains zero specificity, and that a checked sibling changes the filtered rank and restores it on release of the checked state.
+
+Keep two separate run.py directories and use `python audit_warnings.py --compare BASELINE CURRENT` from this directory. The JSON separates added and removed events by case and byte offset before grouping identical diagnostic categories, stages and samples. Each location contains the case ID, CSS byte offset and occurrence count. The comparison checks recorded sheet digests, file names and actual template bytes. It does not compare screenshots or infer rendering quality.
+
+Run `python tools/css-compat/placeholder.py <cli> --browser <chrome>` from the repository root with the visual test dependencies installed. The probe uses a hand-written cascade and a separate SHA-256 pinned Tailwind CLI build from Placeholder.rv and placeholder.css. It checks editor and placeholder colors in both hosts, then compares dominant glyph colors in Chrome and both hosts before focus, on focus, after typing, after clearing and after blur. Host text crops must be identical. Browser crop MAE and glyph bounds are reported separately. The original 101 import samples do not exercise these editor states.
+
+Use `python tools/css-compat/audit_warnings.py --media target/css-gates/imports` to list complete media query preludes, including comma-separated alternatives, with case IDs, byte offsets, parser stages and the original first-branch labels. This view reads the original CSS at each offset after verifying its digest.
+
+Run `python tools/css-compat/floating.py <cli> --browser <chrome>` to exercise the pinned daisyUI 5.8.3 components/label.css. The input retains a label, span and input in both renderers. Five frames check empty, focused, filled and blurred, cleared while focused, and empty after blur. Each frame checks the presence of title and placeholder ink separately. Native runs also assert the placeholder color and Chrome checks computed opacity. Frame MAE is reported without alignment or pixel correction. This probe complements the existing Gallery thresholds and the nine-step editor visibility test in relations.py.
+
+### Drawer state and keyboard access
+
+The state suite imports the original pinned daisyUI drawer.css and verifies its digest. Two inputs share one boolean model. The browser mirrors that binding through a change listener. Toggling the model sets and clears the root custom property through the zero-specificity nesting reference. The same inline width expression consumes the property in Chrome and both Rust paths. All three must produce 160, 120 and 160 CSS pixels.
+
+Run `python tools/css-compat/states.py <cli> --browser <chrome> --drawer-focus` to additionally require direct Tab and Space access to the original zero-sized drawer toggle. This independent assertion fails on registry Ruvis 0.2.2. The model test does not establish keyboard access, drawer layout or scroll locking.
+
+The browser-backed state suite also runs `filter.py <cli> --browser <chrome> --drawer` with [DrawerSide.rv](DrawerSide.rv). This checks the full 96 × 64 marker and both hidden frames, requires identical native renders and reports absolute bounds and RGB differences against Chrome in target/css-drawer/comparison.json. The marker has a 22 px vertical offset on registry 0.2.2. No alignment is applied before comparison.
+
+### Shadow color and reset
+
+[shadows.py](shadows.py) checks inherited color, a later local color override, omitted color, explicit currentColor and clearing the inset on a checked-state change. The 104 × 56 region includes the full panel and its shadow, separated from the checkbox focus ring. Every RGB pixel must match Chrome on both native execution paths across all three frames. Add `--spread` to compare a square box with 4 px outer spread instead of horizontal offset. This separate strict probe fails on registry Ruvis 0.2.2 with 32 different pixels per frame.
+
+### Sibling state lists and Swap
+
+[siblings.py](siblings.py) verifies the digest of daisyUI 5.8.3 swap.css and loads it unchanged. The four frames exercise initial state, an unrelated checked input, the actual source and reset. Both native executions must match each other exactly. Chrome and native renders must each contain the expected areas of both swap markers, the generated decoration and the following sibling. The browser mirrors the two inputs sharing a Rust model field.
+
+Run `python tools/css-compat/siblings.py <cli> --browser <chrome> --strict` for the full RGB comparison with the original parent. Registry Ruvis 0.2.2 retains a layout difference because inline-grid in normal flow is unsupported. The separate `--flex --strict` control changes only the parent formatting context and requires exact full-frame parity. Its successful blockification does not establish normal inline layout support.
+
+### Registered values, scopes, controls and software layers
+
+The standard verify.py gate also runs these fixtures. Use the same CLI for all tests.
+
+- computed.py checks registration defaults, inheritance, invalid typed values, scope proximity, exclusion and dynamic roots against browser geometry.
+- open_state.py checks select activation, Escape and option selection. A button with aria-expanded alone must not match :open.
+- disclosure.py checks two independent disclosures against Chrome using both Rust and script hosts, including keyboard traversal, collapse focus and malformed markup.
+- constraints.py checks single email syntax, required checkboxes, independent ARIA values, readonly and disabled fields and :has() rollback.
+- layers.py checks the conic field, ellipse, subtree mask and removal. Its additional --strict option reports non-identical RGB regions even for one-level quantization differences.

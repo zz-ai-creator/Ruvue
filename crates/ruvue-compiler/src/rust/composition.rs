@@ -335,7 +335,7 @@ impl Module {
             // Group by the model owner, not by the individual option's loop.
             let site = self.scope.site;
             let group = match i {
-                Target::Select(..) => unreachable!(),
+                Target::ToggleDisclosure(..) | Target::Select(..) => unreachable!(),
                 Target::Field(field) => format!("{}:{site}:f{field}", self.plan.sites[site].depth),
                 Target::Column { list, column } => {
                     let depth = self
@@ -982,6 +982,31 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
 }
 
 impl Module {
+    pub fn disclosure_bindings(&mut self, setup: &mut Setup, initial: bool) -> (String, String) {
+        let id = self.plan.slots.len();
+        let open = self.push(
+            setup,
+            Slot {
+                site: self.scope.site,
+                guard: self.scope.guard,
+                expr: Expr::Disclosure(id, initial),
+                ty: Type::Bool,
+                write: None,
+                mount: None,
+                each: None,
+            },
+            ValueType::Bool,
+        );
+        setup.interface.properties.get_mut(&open).unwrap().access = Access::Private;
+        let toggle = self.register(
+            setup,
+            String::new(),
+            vec![],
+            Some(Target::ToggleDisclosure(id)),
+            None,
+        );
+        (open, toggle)
+    }
     pub fn select_bindings(
         &mut self,
         setup: &mut Setup,

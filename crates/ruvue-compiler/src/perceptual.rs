@@ -140,9 +140,13 @@ impl Sample {
     }
 }
 
-fn stop(p: &mut Parser<'_>, depth: usize) -> Parsed<(Sample, Option<f64>)> {
+fn stop(
+    p: &mut Parser<'_>,
+    depth: usize,
+    current: Option<Sample>,
+) -> Parsed<(Sample, Option<f64>)> {
     let before = p.try_parse(|q| q.expect_percentage()).ok();
-    let sample = component(p, depth)?;
+    let sample = component(p, depth, current)?;
     let pct = before.or_else(|| p.try_parse(|q| q.expect_percentage()).ok());
     if pct.is_some_and(|v| !(0.0..=1.0).contains(&v)) {
         return Err(ParseError::unexpected_token());
@@ -150,7 +154,7 @@ fn stop(p: &mut Parser<'_>, depth: usize) -> Parsed<(Sample, Option<f64>)> {
     Ok((sample, pct.map(f64::from)))
 }
 
-fn mix(p: &mut Parser<'_>, depth: usize) -> Parsed<Sample> {
+fn mix(p: &mut Parser<'_>, depth: usize, current: Option<Sample>) -> Parsed<Sample> {
     p.expect_ident_matching("in")?;
     let space = match p.expect_ident()?.to_ascii_lowercase().as_str() {
         "oklab" => Space::Lab,
@@ -160,9 +164,9 @@ fn mix(p: &mut Parser<'_>, depth: usize) -> Parsed<Sample> {
         _ => return Err(ParseError::unexpected_token()),
     };
     p.expect_comma()?;
-    let (a, wa) = stop(p, depth)?;
+    let (a, wa) = stop(p, depth, current)?;
     p.expect_comma()?;
-    let (b, wb) = stop(p, depth)?;
+    let (b, wb) = stop(p, depth, current)?;
     let wa = wa.unwrap_or_else(|| 1. - wb.unwrap_or(0.5));
     let wb = wb.unwrap_or(1. - wa);
     let sum = wa + wb;
@@ -206,24 +210,43 @@ fn mix(p: &mut Parser<'_>, depth: usize) -> Parsed<Sample> {
     })
 }
 
-fn component(p: &mut Parser<'_>, depth: usize) -> Parsed<Sample> {
+fn component(p: &mut Parser<'_>, depth: usize, current: Option<Sample>) -> Parsed<Sample> {
     if depth > 32 {
         return Err(ParseError::unexpected_token());
     }
     if p.try_parse(|q| q.expect_function_matching("color-mix"))
         .is_ok()
     {
-        return p.parse_nested_block(|q| mix(q, depth + 1));
+        return p.parse_nested_block(|q| mix(q, depth + 1, current));
+    }
+    if let Some(color) = current
+        && p.try_parse(|q| q.expect_ident_matching("currentcolor"))
+            .is_ok()
+    {
+        return Ok(color);
     }
     Sample::literal(Color::parse(p).map_err(|_| ParseError::unexpected_token())?)
         .ok_or_else(ParseError::unexpected_token)
 }
 
 pub fn parse_component(p: &mut Parser<'_>) -> Parsed<(u32, u8)> {
-    Ok(component(p, 0)?.paint())
+    Ok(component(p, 0, None)?.paint())
 }
 pub fn parse(s: &str) -> Option<(u32, u8)> {
     Parser::new(s).parse_entirely(parse_component).ok()
+}
+
+/// Resolve currentColor at any depth in a two-stop color expression.
+pub fn parse_with_current(s: &str, (rgb, alpha): (u32, u8)) -> Option<(u32, u8)> {
+    let current = Sample {
+        space: Space::Srgb,
+        coords: [rgb >> 16, rgb >> 8, rgb].map(|v| f64::from(v as u8) / 255.),
+        alpha: f64::from(alpha) / 255.,
+    };
+    Parser::new(s)
+        .parse_entirely(|p| component(p, 0, Some(current)))
+        .ok()
+        .map(Sample::paint)
 }
 
 #[cfg(test)]

@@ -40,9 +40,10 @@ struct Assignment {
     revert_origin: bool,
 }
 #[derive(Default)]
-pub(super) struct Cascade {
+pub(super) struct Cascade<'a> {
     history: Vec<Assignment>,
     transition: timing::List,
+    pub(super) external_frames: Option<(&'a std::path::Path, &'a ruvue_compiler::CssWarnings)>,
     properties: BTreeMap<String, String>,
     has_transition: bool,
     ordered_transform: bool,
@@ -113,7 +114,7 @@ fn name(key: &str) -> &str {
         key
     }
 }
-impl Cascade {
+impl<'a> Cascade<'a> {
     fn animation_declaration(
         &mut self,
         d: &Declaration,
@@ -234,6 +235,7 @@ impl Cascade {
         style: &mut Style,
         viewport: f32,
         reduce: bool,
+        system_dark: bool,
         dark: bool,
         at: usize,
     ) -> Result<(), Error> {
@@ -325,7 +327,8 @@ impl Cascade {
                 let mut found = false;
                 for set in animation.sets.iter().filter(|set| set.name == timing.name) {
                     found = true;
-                    if set.reduced_motion.is_some_and(|v| v != reduce)
+                    if set.prefers_dark.is_some_and(|dark| dark != system_dark)
+                        || set.reduced_motion.is_some_and(|v| v != reduce)
                         || set.media_upper.is_some_and(|max| viewport > max)
                         || set.media.is_some_and(
                             |(min, x)| {
@@ -374,6 +377,26 @@ impl Cascade {
                     }
                     for (k, frame) in declarations {
                         if style.important.iter().any(|s| name(s) == k) {
+                            continue;
+                        }
+                        // Only direct external styles opt into recovery. One
+                        // unsupported channel must not discard other tracks.
+                        if !channel(k)
+                            && let Some((file, warnings)) = self.external_frames
+                        {
+                            let message = format!("Unsupported keyframe property {k}");
+                            // Frame bytes are local. Linking offsets declaration bytes only.
+                            if warnings
+                                .lock()
+                                .unwrap()
+                                .insert((frame.byte, message.clone()))
+                            {
+                                eprintln!(
+                                    "warning: {}:{}: skipped declaration: {message}",
+                                    file.display(),
+                                    frame.byte
+                                );
+                            }
                             continue;
                         }
                         let v = resolve(style, frame)?;

@@ -19,6 +19,8 @@ pub(crate) struct Style {
     pub(crate) flex_declaration: Option<usize>,
     #[serde(skip)]
     viewport: BTreeMap<String, (Length, bool)>,
+    #[serde(skip)]
+    comparisons: BTreeMap<String, (u8, Vec<Length>)>,
     rem: Option<f32>,
     basis: [Option<Length>; 2],
     content: [Option<Length>; 2],
@@ -50,6 +52,9 @@ pub(crate) struct Style {
     pub(crate) scroll: [bool; 2],
     families: Vec<String>,
     pub language: Option<String>,
+    // HTML directionality survives independent CSS direction overrides.
+    #[serde(skip)]
+    html_rtl: bool,
     line: Option<f32>,
     #[serde(skip)]
     line_factor: Option<f32>,
@@ -71,6 +76,8 @@ pub(crate) struct Style {
     weight: Option<u16>,
     #[serde(skip)]
     paths: std::collections::BTreeSet<String>,
+    #[serde(skip)]
+    scope_hops: BTreeMap<(Option<usize>, ruvue_compiler::CssScope), usize>,
     #[serde(skip)]
     token_hash: u64,
     tokens: Arc<BTreeMap<String, String>>,
@@ -158,8 +165,9 @@ struct Shadows {
 fn color_for_shadow(s: &str) -> Option<(u32, u8)> {
     color(s)
 }
-fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
-    if s == "none" {
+fn box_shadows(s: &str, dark: bool, current: u32) -> Option<Shadows> {
+    let foreground = (current >> 8, current as u8);
+    if s.eq_ignore_ascii_case("none") {
         return Some(Shadows::default());
     }
     let mut input = cssparser::Parser::new(s);
@@ -180,13 +188,25 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                     .try_parse(|p| p.expect_ident_matching("inset"))
                     .is_ok()
                 {
-                    if inset || !layer.is_exhausted() {
+                    if inset {
                         return Err(error());
                     }
                     inset = true;
-                    break;
+                    // Inset may flank the color or the length group, but
+                    // cannot split the contiguous length sequence.
+                    color_after_lengths = !lengths.is_empty();
+                    continue;
                 }
                 if layer
+                    .try_parse(|p| p.expect_ident_matching("currentcolor"))
+                    .is_ok()
+                {
+                    if color.is_some() {
+                        return Err(error());
+                    }
+                    color_after_lengths = !lengths.is_empty();
+                    color = Some(foreground);
+                } else if layer
                     .try_parse(|p| p.expect_function_matching("light-dark"))
                     .is_ok()
                 {
@@ -229,7 +249,7 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                 return Err(error());
             }
             lengths.resize(4, 0.);
-            let (rgb, alpha) = color.ok_or_else(error)?;
+            let (rgb, alpha) = color.unwrap_or(foreground);
             let rgba = (rgb << 8) | u32::from(alpha);
             let color = if alpha == 255 {
                 format!("ui::Ink::Rgb({rgb})")
@@ -237,7 +257,10 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                 format!("ui::Ink::Rgba({rgba})")
             };
             if inset {
-                if lengths[..3] != [0.; 3] || lengths[3] <= 0. {
+                if lengths[..3] == [0.; 3] && lengths[3] == 0. {
+                    return Ok(());
+                }
+                if lengths[..3] != [0.; 3] || lengths[3] < 0. {
                     return Err(error());
                 }
                 result.inset.push((lengths[3], color));
@@ -254,6 +277,106 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
         })
         .ok()?;
     Some(result)
+}
+
+// Compute the element and pseudo-element custom properties separately.
+// Inherited variables are already computed in the originating scope.
+type Registrations<'a> = BTreeMap<&'a str, &'a ruvue_compiler::PropertyRegistration>;
+
+fn apply_tokens<'a>(
+    tokens: &mut Arc<BTreeMap<String, String>>,
+    inherited: Option<&BTreeMap<String, String>>,
+    declarations: impl Iterator<Item = &'a Declaration>,
+    registrations: &Registrations<'_>,
+) -> bool {
+    let mut defaults = BTreeMap::new();
+    for (&name, reg) in registrations {
+        let default = if reg.inherits {
+            inherited.and_then(|m| m.get(name))
+        } else {
+            None
+        }
+        .unwrap_or(&reg.initial);
+        defaults.insert(name, default);
+        if tokens.get(name) != Some(default) {
+            Arc::make_mut(tokens).insert(name.to_owned(), default.clone());
+        }
+    }
+    let mut locals = Vec::new();
+    for d in declarations.filter(|d| d.name.starts_with("--")) {
+        locals.push(d.name.as_str());
+        let value = d.source.trim();
+        let map = Arc::make_mut(tokens);
+        let registration = registrations.get(d.name.as_str());
+        if value.eq_ignore_ascii_case("initial")
+            || (value.eq_ignore_ascii_case("unset") && registration.is_some_and(|r| !r.inherits))
+        {
+            if let Some(reg) = registration {
+                map.insert(d.name.clone(), reg.initial.clone());
+            } else {
+                map.remove(&d.name);
+            }
+        } else if value.eq_ignore_ascii_case("inherit") || value.eq_ignore_ascii_case("unset") {
+            if let Some(v) = inherited
+                .and_then(|m| m.get(&d.name))
+                .or_else(|| registration.map(|r| &r.initial))
+            {
+                map.insert(d.name.clone(), v.clone());
+            } else {
+                map.remove(&d.name);
+            }
+        } else {
+            map.insert(d.name.clone(), d.source.clone());
+        }
+    }
+    if locals.is_empty() {
+        return !registrations.is_empty();
+    }
+    values::compute_tokens(Arc::make_mut(tokens), &locals, registrations, &defaults);
+    true
+}
+
+// Only reset properties whose unset value is implemented on this node.
+// An unsupported declaration must retain its original recovery diagnostic.
+fn spacing_property(key: &str) -> bool {
+    matches!(key, "gap" | "row-gap" | "column-gap" | "margin" | "padding")
+        || matches!(
+            key.split_once('-'),
+            Some((
+                "margin" | "padding",
+                "left"
+                    | "right"
+                    | "top"
+                    | "bottom"
+                    | "inline"
+                    | "block"
+                    | "inline-start"
+                    | "inline-end"
+                    | "block-start"
+                    | "block-end"
+            ))
+        )
+}
+
+fn has_computed_reset(key: &str, node: &UiNode) -> bool {
+    match key {
+        k if spacing_property(k) => node.tag != "text" || !k.ends_with("gap"),
+        "inset" => true,
+        "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
+        "background" | "background-color" | "background-image" => node.tag != "text",
+        "mask-image" | "mask" => node.tag != "window",
+        "inset-inline" | "inset-inline-start" | "inset-inline-end" | "inset-block"
+        | "inset-block-start" | "inset-block-end" | "left" | "top" | "bottom" | "right"
+        | "color" | "opacity" | "font" | "font-size" | "font-family" | "font-weight"
+        | "font-style" | "line-height" | "text-align" | "letter-spacing" | "text-transform" => true,
+        _ => false,
+    }
+}
+
+fn placeholder_opacity(v: &str) -> Option<f32> {
+    let (raw, scale) = v.strip_suffix('%').map_or((v, 1.), |p| (p, 100.));
+    let value = raw.parse::<f32>().ok()?;
+    value.is_finite().then(|| (value / scale).clamp(0., 1.))
 }
 
 fn ink(s: &str) -> Option<String> {
@@ -279,6 +402,7 @@ pub(crate) fn is_editor_node(node: &UiNode) -> bool {
 }
 mod effects;
 mod inline;
+mod layers;
 mod motion;
 use ruvue_compiler::perceptual;
 mod typography;
@@ -338,7 +462,14 @@ pub(super) fn prepare(rules: &mut Vec<StyleRule>) {
     rules.reverse();
 }
 fn path_key(rule: &StyleRule, prefix: &str) -> String {
-    format!("{:?}/{:?}:{prefix}", rule.scope, rule.local_prefix)
+    if let Some(bounds) = &rule.css_scope {
+        format!(
+            "{:?}/{:?}/{bounds:?}:{prefix}",
+            rule.scope, rule.local_prefix
+        )
+    } else {
+        format!("{:?}/{:?}:{prefix}", rule.scope, rule.local_prefix)
+    }
 }
 
 // A string binding may name any scoped class, including unrelated layout
@@ -512,8 +643,7 @@ pub(super) fn inherited_ids(
             // A block parent changes the formatting context of wrapping text.
             let line_context = (node.tag == "text" || node.source_tag == "button")
                 .then(|| (style.block_container(), style.visible_overflow));
-            let editor_context = matches!(node.source_tag.as_str(), "input" | "textarea")
-                .then(|| style.column_alignment());
+            let editor_context = (style.block_container(), style.column_alignment());
             let key = (
                 key,
                 line_context,
@@ -617,11 +747,16 @@ impl Style {
             style.cursor.clone_from(&p.cursor);
             style.selectable = p.selectable;
             style.paths.clone_from(&p.paths);
+            style.scope_hops.clone_from(&p.scope_hops);
+            for hops in style.scope_hops.values_mut() {
+                *hops += 1;
+            }
             style.rem = p.rem;
             style.basis = p.content;
             style.tokens.clone_from(&p.tokens);
             style.token_hash = p.token_hash;
             style.language.clone_from(&p.language);
+            style.html_rtl = p.html_rtl;
             if let Some(dir) = p.layout.get("direction") {
                 style.layout.insert("direction".into(), dir.clone());
             }
@@ -670,6 +805,7 @@ impl Style {
             style.background = None;
             style.alpha = None;
             style.effects.gradient = None;
+            style.effects.layer_background = None;
             style.effects.overlay = None;
             motion::partition_canvas(&mut style.effects.motion, false);
         }
@@ -680,6 +816,7 @@ impl Style {
         self.background.is_none()
             && self.alpha.is_none_or(|v| v & 255 == 0)
             && self.effects.gradient.is_none()
+            && self.effects.layer_background.is_none()
             && self.effects.overlay.is_none()
     }
 
@@ -748,6 +885,18 @@ impl Style {
         };
         let font_root = node.source_tag == "html" || node.root && node.source_tag != "window";
         let mut style = Self::inherited(parent);
+        if node.source_tag == "html" {
+            style.basis = [
+                Some(Length {
+                    vw: 1.,
+                    ..Default::default()
+                }),
+                Some(Length {
+                    vh: 1.,
+                    ..Default::default()
+                }),
+            ];
+        }
         // A child edge can still match against parent.paths below. Do not
         // forward it to grandchildren unless this node starts a new match.
         style.paths.retain(|path| !path.ends_with('>'));
@@ -842,9 +991,11 @@ impl Style {
                     style.language = Some(attr.value.clone());
                 }
                 "dir" => {
+                    style.html_rtl = attr.value.eq_ignore_ascii_case("rtl");
                     style.layout.insert(
                         "direction".into(),
-                        direction(&attr.value).ok_or((attr.byte, "Expected ltr or rtl".into()))?,
+                        direction(&attr.value.to_ascii_lowercase())
+                            .ok_or((attr.byte, "Expected ltr or rtl".into()))?,
                     );
                 }
                 _ => {}
@@ -864,6 +1015,12 @@ impl Style {
         let mut matched = Vec::new();
         for rule in rules {
             if rule
+                .prefers_dark
+                .is_some_and(|dark| dark != (state & 8192 != 0))
+            {
+                continue;
+            }
+            if rule
                 .reduced_motion
                 .is_some_and(|v| v != (state & 16384 != 0))
             {
@@ -877,6 +1034,20 @@ impl Style {
                 continue;
             }
             let local = rule.scope.is_none_or(|id| node.scopes.contains(&id));
+            let boundary = rule
+                .css_scope
+                .as_ref()
+                .map(|scope| (rule.scope, scope.clone()));
+            let distance = if let Some(key) = &boundary
+                && rule.scope_boundary.is_none()
+            {
+                let Some(hops) = style.scope_hops.get(key) else {
+                    continue;
+                };
+                *hops
+            } else {
+                usize::MAX
+            };
             let mut prefix = String::new();
             for (index, part) in rule.class.split_whitespace().enumerate() {
                 // A direct-child edge expires after one level. Its longer
@@ -893,12 +1064,32 @@ impl Style {
                 let (class, flag) = selector(part);
                 if (local || rule.local_prefix.is_some_and(|count| index >= count))
                     && class.split('.').all(|atom| {
-                        matches_at_state(node, atom, Some(state), |v| classes.contains(&v))
+                        matches_at_state(node, atom, Some(state), |v| {
+                            if matches!(v, "@scope" | "@scope-self") {
+                                distance == 0 || boundary.is_none()
+                            } else if matches!(v, "@dir(rtl)" | "@dir(ltr)") {
+                                style.html_rtl == (v == "@dir(rtl)")
+                            } else if let Some(path) = logical_path(v) {
+                                parent.is_some_and(|p| p.paths.contains(&path_key(rule, &path)))
+                            } else {
+                                classes.contains(&v)
+                            }
+                        })
                     })
                     && (state & flag == flag)
                 {
                     if prefix == rule.class {
-                        matched.push(rule);
+                        if let (Some(key), Some(enter)) = (&boundary, rule.scope_boundary) {
+                            if enter {
+                                style.scope_hops.insert(key.clone(), 0);
+                            } else if style.scope_hops.get(key) != Some(&0) {
+                                style.scope_hops.remove(key);
+                                let key_prefix = path_key(rule, "");
+                                style.paths.retain(|p| !p.starts_with(&key_prefix));
+                            }
+                        } else {
+                            matched.push((rule, usize::MAX - distance));
+                        }
                     } else {
                         style.paths.insert(path_key(rule, &prefix));
                     }
@@ -906,13 +1097,19 @@ impl Style {
             }
         }
         let mut cascade = Vec::new();
-        for r in matched {
+        let mut registrations = Registrations::new();
+        for (r, proximity) in matched {
+            if r.class.ends_with("::placeholder")
+                && !matches!(node.source_tag.as_str(), "input" | "textarea")
+            {
+                continue;
+            }
             let mut classes = 0;
             let mut tags = 0;
             for part in r.class.split_whitespace() {
                 for atom in selector(part).0.split('.') {
                     let (class, tag) = specificity(atom);
-                    classes += class;
+                    classes += class + usize::from(r.css_scope.is_some() && atom == "@scope");
                     tags += tag;
                 }
                 if part.contains("::") {
@@ -923,6 +1120,10 @@ impl Style {
                 }
             }
             for d in &r.values {
+                if let Some(reg) = &d.registration {
+                    registrations.insert(&d.name, reg);
+                    continue;
+                }
                 let layer = if d.important {
                     usize::MAX - r.layer_rank
                 } else {
@@ -935,6 +1136,7 @@ impl Style {
                     layer,
                     classes,
                     tags,
+                    proximity,
                 );
                 cascade.push((
                     priority,
@@ -958,7 +1160,7 @@ impl Style {
             let mut layers = std::collections::BTreeSet::new();
             cascade.reverse();
             cascade.retain(
-                |&((author, important, inline, rank, _, _), d, placeholder, _)| {
+                |&((author, important, inline, rank, _, _, _), d, placeholder, _)| {
                     let property = (author, placeholder, d.name.as_str());
                     let layer = (
                         property,
@@ -983,37 +1185,23 @@ impl Style {
         }
         let declarations: Vec<_> = cascade.iter().filter(|v| !v.2).map(|v| v.1).collect();
 
-        for d in &declarations {
-            if d.name.starts_with("--") {
-                // CSS-wide keywords on custom properties act at declaration
-                // time. A later inherit must restore the parent's computed
-                // token, not substitute the word "inherit" at the use site.
-                let value = d.source.trim();
-                let tokens = Arc::make_mut(&mut style.tokens);
-                if value.eq_ignore_ascii_case("initial") {
-                    tokens.remove(&d.name);
-                } else if value.eq_ignore_ascii_case("inherit")
-                    || value.eq_ignore_ascii_case("unset")
-                {
-                    if let Some(inherited) = parent.and_then(|p| p.tokens.get(&d.name)) {
-                        tokens.insert(d.name.clone(), inherited.clone());
-                    } else {
-                        tokens.remove(&d.name);
-                    }
-                } else {
-                    tokens.insert(d.name.clone(), d.source.clone());
-                }
-            }
-        }
-        let locals: Vec<_> = declarations
-            .iter()
-            .filter(|d| d.name.starts_with("--"))
-            .map(|d| d.name.as_str())
-            .collect();
-        if !locals.is_empty() {
-            values::compute_tokens(Arc::make_mut(&mut style.tokens), &locals);
+        if apply_tokens(
+            &mut style.tokens,
+            parent.map(|p| p.tokens.as_ref()),
+            declarations.iter().copied(),
+            &registrations,
+        ) {
             style.hash_tokens();
         }
+        let mut hint_tokens = style.tokens.clone();
+        apply_tokens(
+            &mut hint_tokens,
+            Some(style.tokens.as_ref()),
+            cascade.iter().filter(|v| v.2).map(|v| v.1),
+            &registrations,
+        );
+        let mut hint_color = None;
+        let mut hint_opacity = None;
         for d in &declarations {
             if d.name == "color-scheme" {
                 let scheme = values::resolve(&d.source, &style.tokens, None)
@@ -1044,14 +1232,25 @@ impl Style {
             em: inherited_size,
             font_percentage: true,
         };
-        let computed_size = declarations
+        let computed_size = cascade
             .iter()
             .rev()
-            .find_map(|d| {
+            .filter(|v| !v.2)
+            .find_map(|&(_, d, _, origin)| {
                 if !matches!(d.name.as_str(), "font" | "font-size") {
                     return None;
                 }
-                let raw = values::resolve(&d.source, &style.tokens, Some(font_units))?;
+                let raw = match values::resolve_checked(&d.source, &style.tokens, Some(font_units))
+                {
+                    Ok(raw) if raw.trim().is_empty() && origin.is_some() => {
+                        return Some(inherited_size);
+                    }
+                    Ok(raw) => raw,
+                    Err(values::ResolutionError::MissingVariable) if origin.is_some() => {
+                        return Some(inherited_size);
+                    }
+                    Err(_) => return None,
+                };
                 if raw.eq_ignore_ascii_case("initial") {
                     return Some(16.);
                 }
@@ -1073,6 +1272,7 @@ impl Style {
         let mut rotation = 0.;
         let mut scaling = [1.; 2];
         let mut scale_source = None;
+        let mut field_sources = [None, None];
         let mut motion = motion::Cascade::default();
         let mut motion_at = None;
         let mut project_transitions = false;
@@ -1090,16 +1290,24 @@ impl Style {
         let mut solid_outline = false;
         let mut solid_border = None;
         let mut border_current = false;
+        let mut generated = false;
         for &(priority, d, hint, origin) in cascade
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
             .filter(|v| !v.2 && v.1.name == "direction")
-            .chain(cascade.iter().filter(|v| !v.2 && v.1.name != "direction"))
+            // Background paints, including nested color-mix(), use the winning ink.
+            .chain(cascade.iter().filter(|v| !v.2 && v.1.name == "color"))
+            .chain(cascade.iter().filter(|v| {
+                !v.2 && !matches!(v.1.name.as_str(), "direction" | "color" | "box-shadow")
+            }))
+            // Omitted shadow colors and currentColor use the winning text ink.
+            .chain(cascade.iter().filter(|v| !v.2 && v.1.name == "box-shadow"))
             .chain(cascade.iter().filter(|v| v.2))
         {
             if d.name.starts_with("--") {
                 continue;
             }
+            let mut reset_warning = None;
             let previous = origin.map(|_| style.clone());
             let result = (|| -> Result<(), Error> {
                 if matches!(
@@ -1122,13 +1330,16 @@ impl Style {
                 {
                     return Err((d.byte, format!("Inline span does not support {}", d.name)));
                 }
-                if hint && d.name != "color" {
-                    return Err((d.byte, "Only color is supported on ::placeholder".into()));
+                if hint && !matches!(d.name.as_str(), "color" | "opacity") {
+                    return Err((
+                        d.byte,
+                        "Only color and opacity are supported on ::placeholder".into(),
+                    ));
                 }
 
-                let v = values::resolve(
+                let v = match values::resolve_checked(
                     &d.source,
-                    &style.tokens,
+                    if hint { &hint_tokens } else { &style.tokens },
                     Some(if d.name == "font-size" {
                         font_units
                     } else {
@@ -1138,23 +1349,84 @@ impl Style {
                             font_percentage: d.name == "line-height",
                         }
                     }),
-                )
-                .ok_or_else(|| {
-                    (
-                        d.byte,
-                        format!(
+                ) {
+                    // An empty custom property is defined: var() must not take
+                    // its fallback. Only the final empty property value is invalid.
+                    Ok(v) if v.trim().is_empty() && has_computed_reset(&d.name, node) => {
+                        let message = format!(
+                            "Empty computed value for {} after substitution: {}",
+                            d.name, d.source
+                        );
+                        if origin.is_none() {
+                            return Err((d.byte, message));
+                        }
+                        reset_warning = Some(message);
+                        "unset".to_string()
+                    }
+                    Ok(v) => v,
+                    Err(reason) => {
+                        let message = format!(
                             "Unknown or cyclic CSS variable or invalid expression {}",
                             d.source
-                        ),
-                    )
-                })?
-                .to_owned();
+                        );
+                        // A missing variable in the winning declaration invalidates
+                        // the computed value. Earlier declarations do not win again.
+                        // Keep strict styles fatal and retain external diagnostics.
+                        if origin.is_some()
+                            && reason == values::ResolutionError::MissingVariable
+                            && has_computed_reset(&d.name, node)
+                        {
+                            reset_warning = Some(message);
+                            "unset".to_owned()
+                        } else {
+                            return Err((d.byte, message));
+                        }
+                    }
+                };
                 let use_dark = match style.scheme.as_deref() {
                     Some("dark") => true,
                     Some("light") => false,
                     _ => state & 8192 != 0,
                 };
+                if d.name == "content" && matches!(node.source_tag.as_str(), "$before" | "$after") {
+                    generated = match v.as_str() {
+                        _ if node.raw_text.as_deref() == Some(d.source.as_str()) => true,
+                        "\"\"" | "''" => true,
+                        "normal" | "none" | "initial" | "unset" => false,
+                        _ => {
+                            return Err((
+                                d.byte,
+                                format!(
+                                    "Unsupported Ruvis CSS declaration on generated-box: content: {v}"
+                                ),
+                            ));
+                        }
+                    };
+                    return Ok(());
+                }
                 let mut v = v.as_str();
+                if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
+                    match d.name.as_str() {
+                        "width" | "height" | "min-width" | "min-height" | "top" | "right"
+                        | "bottom" | "left" | "inset-inline" | "inset-inline-start"
+                        | "inset-inline-end" | "inset-block" | "inset-block-start"
+                        | "inset-block-end" | "inset" => v = "auto",
+                        key if spacing_property(key) => v = "0",
+                        "max-width" | "max-height" => v = "none",
+                        "opacity" => v = "1",
+                        "background" | "background-image" => v = "none",
+                        "background-color" => v = "transparent",
+                        _ => {}
+                    }
+                }
+                // A position-only shorthand resets every paint layer. With no
+                // image, the position has no visible effect on the solid fill.
+                if d.name == "background"
+                    && v.split_whitespace().count() == 2
+                    && v.split_whitespace().all(|x| values::measure(x).is_some())
+                {
+                    v = "none";
+                }
                 if d.name == "outline" && px(v) == Some(0.) {
                     v = "none";
                 }
@@ -1184,6 +1456,15 @@ impl Style {
                             style.color = src.color;
                             style.text_alpha = src.text_alpha;
                             style.local_color = true;
+                            return Ok(());
+                        }
+                        "text-align" => {
+                            style.align.clone_from(&src.align);
+                            if let Some(legacy) = src.layout.get("text_align") {
+                                style.layout.insert("text_align".into(), legacy.clone());
+                            } else {
+                                style.layout.remove("text_align");
+                            }
                             return Ok(());
                         }
                         "text-transform" => {
@@ -1439,8 +1720,24 @@ impl Style {
                     v = if use_dark { dark.trim() } else { light.trim() };
                 }
                 if hint {
-                    style.placeholder =
-                        Some(ink(v).ok_or((d.byte, "Expected a placeholder color".to_owned()))?);
+                    let key = v.to_ascii_lowercase();
+                    if d.name == "opacity" {
+                        hint_opacity = Some(match key.as_str() {
+                            "inherit" => style.effects.opacity.unwrap_or(1.),
+                            "initial" | "unset" => 1.,
+                            _ => placeholder_opacity(v)
+                                .ok_or((d.byte, "Expected a placeholder opacity".to_owned()))?,
+                        });
+                    } else {
+                        hint_color = Some(match key.as_str() {
+                            "inherit" | "currentcolor" | "unset" => style
+                                .text_alpha
+                                .map_or((style.color.unwrap_or(0), 255), |c| (c >> 8, c as u8)),
+                            "initial" => (0, 255),
+                            _ => color(v)
+                                .ok_or((d.byte, "Expected a placeholder color".to_owned()))?,
+                        });
+                    }
                     return Ok(());
                 }
                 // Inline outer display is blockified on flex and grid items.
@@ -1516,6 +1813,9 @@ impl Style {
                     )
                     .ok_or_else(bad)?;
                 if handled {
+                    if matches!(d.name.as_str(), "animation" | "animation-name") {
+                        motion.external_frames = origin.map(|(file, warnings, _)| (file, warnings));
+                    }
                     motion_at = Some(d.byte);
                     motion_dark = use_dark;
                     if d.name == "animation" {
@@ -1569,7 +1869,21 @@ impl Style {
                 }
                 return Err((at, message));
             }
-            if d.important && !d.name.starts_with("--") {
+            if !hint
+                && matches!(
+                    d.name.as_str(),
+                    "background" | "background-image" | "mask-image" | "mask"
+                )
+            {
+                field_sources[usize::from(d.name.starts_with("mask"))] = Some((d.byte, origin));
+            }
+            if let (Some((file, warnings, base)), Some(message)) = (origin, reset_warning) {
+                let at = d.byte - base;
+                if warnings.lock().unwrap().insert((at, message.clone())) {
+                    eprintln!("warning: {}:{at}: {message}", file.display());
+                }
+            }
+            if !hint && d.important && !d.name.starts_with("--") {
                 let (first, second) = match d.name.as_str() {
                     "place-items" => ("align-items", Some("justify-items")),
                     "place-content" => ("align-content", Some("justify-content")),
@@ -1590,12 +1904,26 @@ impl Style {
                 }
             }
         }
+        if hint_color.is_some() || hint_opacity.is_some() {
+            let (rgb, alpha) = hint_color.unwrap_or((0x757575, 255));
+            let alpha = (alpha as f32 * hint_opacity.unwrap_or(1.)).round() as u32;
+            style.placeholder = Some(if alpha == 255 {
+                format!("ui::Ink::Rgb({rgb})")
+            } else {
+                format!("ui::Ink::Rgba({})", (rgb << 8) | alpha)
+            });
+        }
         // Unitless line height inherits as a multiplier of each element's own font.
         if let Some(factor) = style.line_factor {
             style.line = Some(factor * style.size.unwrap_or(16.));
         }
         // Empty editors have no text child to measure. Reserve one line for
         // inputs and two for textareas, with a nominal twenty-column width.
+        if !generated && matches!(node.source_tag.as_str(), "$before" | "$after") {
+            style
+                .layout
+                .insert("display".into(), "Display::None".into());
+        }
         if defaults::is_editor(node) {
             let em = style.size.unwrap_or(CONTROL_SIZE);
             let multiline = node.source_tag == "textarea";
@@ -1666,17 +1994,39 @@ impl Style {
                 }),
             ];
         }
-        for (axis, sides) in [["left", "right"], ["top", "bottom"]].iter().enumerate() {
-            if style
+        style.finish_document_style(node);
+        // A normal-flow auto block fills its containing block after margins.
+        let fills = !node.root
+            && matches!(node.tag.as_str(), "div" | "window" | "form")
+            && (node.source_tag == "html" || parent.is_some_and(Self::block_container))
+            && style.layout.get("size.width").is_none_or(|x| x == "auto()")
+            && !style
                 .layout
-                .get("box_sizing")
-                .is_some_and(|x| x == "BoxSizing::ContentBox")
+                .get("position")
+                .is_some_and(|x| x == "Position::Absolute")
+            && !["min_size.width", "max_size.width", "aspect_ratio"]
+                .iter()
+                .any(|k| style.layout.contains_key(*k));
+        if fills {
+            style.content[0] = style.basis[0];
+        }
+        for (axis, sides) in [["left", "right"], ["top", "bottom"]].iter().enumerate() {
+            let auto_width = fills && axis == 0;
+            if !auto_width
+                && style
+                    .layout
+                    .get("box_sizing")
+                    .is_some_and(|x| x == "BoxSizing::ContentBox")
             {
                 continue;
             }
             for side in sides {
-                for v in ["padding", "border"]
+                for v in ["padding", "border", "margin"]
                     .iter()
+                    .filter(|k| {
+                        (**k != "margin" || auto_width)
+                            && (**k != "border" || solid_border != Some(false))
+                    })
                     .filter_map(|kind| style.layout.get(&format!("{kind}.{side}")))
                 {
                     style.content[axis] = style.content[axis].and_then(|n| {
@@ -1716,7 +2066,14 @@ impl Style {
             }
         }
         if let Some(at) = motion_at {
-            motion.finish(&mut style, viewport, state & 16384 != 0, motion_dark, at)?;
+            motion.finish(
+                &mut style,
+                viewport,
+                state & 16384 != 0,
+                state & 8192 != 0,
+                motion_dark,
+                at,
+            )?;
             if project_transitions {
                 style.transition = style.effects.project_transitions(node.tag != "text");
             }
@@ -1782,7 +2139,7 @@ impl Style {
         {
             style.button_strut(parent);
         }
-        style.finish_document_style(node);
+
         // Chrome's Chinese Windows profile applies a minimum to the default
         // heading font after resolving em margins. Keep explicit sizes intact.
         if node.source_tag == "h6" && !cascade.iter().any(|v| v.1.name == "font-size") {
@@ -1802,6 +2159,43 @@ impl Style {
                 style.underline,
             ));
         }
+        // Ruvis computes the polar angle in normalized coordinates. A
+        // non-square box would change the angle at every off-axis sample.
+        let square = style.layout.get("size.width").is_some_and(|w| {
+            w.starts_with("length(") && style.layout.get("size.height") == Some(w)
+        });
+        for (index, layer) in [
+            &mut style.effects.layer_background,
+            &mut style.effects.layer_mask,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let Some(fill) = layer else { continue };
+            let reason =
+                if !square && matches!(fill.field, ruvue_view::binary::LayerField::Conic(..)) {
+                    "conic-gradient requires equal definite dimensions"
+                } else if index == 0
+                    && (style.radii.iter().any(|v| *v != 0.) || !style.shadows.is_empty())
+                {
+                    "layer backgrounds require rectangular boxes without outer shadows"
+                } else {
+                    continue;
+                };
+            let (at, origin) = field_sources[index].unwrap_or((node.byte, None));
+            if let Some((file, warnings, base)) = origin {
+                let offset = at - base;
+                if warnings.lock().unwrap().insert((offset, reason.into())) {
+                    eprintln!(
+                        "warning: {}:{offset}: skipped declaration: {reason}",
+                        file.display()
+                    );
+                }
+                *layer = None;
+            } else {
+                return Err((at, reason.into()));
+            }
+        }
         if style.wrap && style.ellipsis {
             return Err((node.byte, "Ellipsis requires white-space: nowrap".into()));
         }
@@ -1813,7 +2207,34 @@ impl Style {
             .layout
             .get("direction")
             .is_some_and(|v| v.ends_with("::Rtl"));
+        // Resolve once for both the computed corner and its important key.
+        match key {
+            "border-start-start-radius"
+            | "border-start-end-radius"
+            | "border-end-start-radius"
+            | "border-end-end-radius" => {
+                let right = key.ends_with("-end-radius") ^ rtl;
+                return (
+                    match (key.starts_with("border-end-"), right) {
+                        (false, false) => "border-top-left-radius",
+                        (false, true) => "border-top-right-radius",
+                        (true, true) => "border-bottom-right-radius",
+                        (true, false) => "border-bottom-left-radius",
+                    },
+                    None,
+                );
+            }
+            _ => {}
+        }
         let (start, end) = match key {
+            "inset-inline" | "inset-inline-start" | "inset-inline-end" => {
+                if rtl {
+                    ("right", "left")
+                } else {
+                    ("left", "right")
+                }
+            }
+            "inset-block" | "inset-block-start" | "inset-block-end" => ("top", "bottom"),
             "padding-inline" | "padding-inline-start" | "padding-inline-end" => {
                 if rtl {
                     ("padding-right", "padding-left")
@@ -1894,12 +2315,18 @@ impl Style {
                 };
                 return Some(());
             }
-            "mask-image" if node.tag != "window" => {
-                self.effects.mask = if v == "none" {
-                    None
+            "mask-image" | "mask" if node.tag != "window" => {
+                let current = self
+                    .text_alpha
+                    .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
+                let simple = effects::radial_mask(v);
+                let layer = if simple.is_none() && !matches!(v, "none" | "initial" | "unset") {
+                    Some(layers::parse(v, current)?)
                 } else {
-                    Some(effects::radial_mask(v)?)
+                    None
                 };
+                self.effects.mask = simple;
+                self.effects.layer_mask = layer;
                 return Some(());
             }
             "opacity" => {
@@ -1924,12 +2351,31 @@ impl Style {
                 return Some(());
             }
             "background" | "background-image"
+                if node.tag == "div"
+                    && !matches!(node.source_tag.as_str(), "html" | "body")
+                    && (v.starts_with("conic-gradient(") || v.starts_with("radial-gradient(")) =>
+            {
+                let current = self
+                    .text_alpha
+                    .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
+                let fill = layers::parse(v, current)?;
+                if key == "background" {
+                    self.background = None;
+                    self.alpha = None;
+                }
+                self.effects.gradient = None;
+                self.effects.overlay = None;
+                self.effects.layer_background = Some(fill);
+                return Some(());
+            }
+            "background" | "background-image"
                 if panel && (v == "none" || v.starts_with("linear-gradient(")) =>
             {
                 if key == "background" {
                     self.background = None;
                     self.alpha = None
                 }
+                self.effects.layer_background = None;
                 self.effects.overlay = effects::overlay(v, dark);
                 self.effects.gradient = if v == "none" || self.effects.overlay.is_some() {
                     None
@@ -1941,11 +2387,15 @@ impl Style {
             "background" | "background-color" if panel => {
                 if key == "background" {
                     self.effects.overlay = None;
+                    self.effects.layer_background = None;
                     self.effects.gradient = None
                 }
-                ink(v)?;
-                self.background = rgb(v);
-                self.alpha = rgba(v);
+                let current = self
+                    .text_alpha
+                    .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
+                let (rgb, a) = perceptual::parse_with_current(v, current)?;
+                self.background = (a == 255).then_some(rgb);
+                self.alpha = (a < 255).then_some((rgb << 8) | u32::from(a));
                 return Some(());
             }
             "object-fit" if matches!(node.tag.as_str(), "img" | "surface") => {
@@ -1998,7 +2448,7 @@ impl Style {
                 self.image_radius = Some(number(v.strip_suffix('%')?)? / 100.);
                 return Some(());
             }
-            "border-radius" if panel => {
+            "border-radius" => {
                 self.image_radius = None;
                 let values = v.split_whitespace().map(px).collect::<Option<Vec<_>>>()?;
                 self.radii = match values.as_slice() {
@@ -2147,31 +2597,10 @@ impl Style {
                 self.sides[i] = Some(ink(v)?);
                 return Some(());
             }
-            "border-start-start-radius"
-            | "border-start-end-radius"
-            | "border-end-start-radius"
-            | "border-end-end-radius"
-                if panel =>
-            {
-                let rtl = self
-                    .layout
-                    .get("direction")
-                    .is_some_and(|v| v.ends_with("::Rtl"));
-                let right = key.ends_with("-end-radius") ^ rtl;
-                let bottom = key.starts_with("border-end-");
-                self.radii[if bottom {
-                    3 - usize::from(right)
-                } else {
-                    usize::from(right)
-                }] = px(v)?;
-                return Some(());
-            }
             "border-top-left-radius"
             | "border-top-right-radius"
             | "border-bottom-right-radius"
-            | "border-bottom-left-radius"
-                if panel =>
-            {
+            | "border-bottom-left-radius" => {
                 self.radii[match key {
                     "border-top-left-radius" => 0,
                     "border-top-right-radius" => 1,
@@ -2181,7 +2610,10 @@ impl Style {
                 return Some(());
             }
             "box-shadow" if panel => {
-                let parsed = box_shadows(v, dark)?;
+                let current = self
+                    .text_alpha
+                    .unwrap_or((self.color.unwrap_or_default() << 8) | 255);
+                let parsed = box_shadows(v, dark, current)?;
                 self.shadows = parsed.outer;
                 self.inset_shadows = parsed.inset;
                 return Some(());
@@ -2508,6 +2940,37 @@ impl Style {
                 };
                 let axis = usize::from(key.ends_with("height") || matches!(key, "top" | "bottom"));
                 let measured = values::measure(v);
+                if measured.is_none()
+                    && matches!(
+                        key,
+                        "width"
+                            | "height"
+                            | "min-width"
+                            | "max-width"
+                            | "min-height"
+                            | "max-height"
+                    )
+                    && let Some((op, terms)) = values::comparison(v)
+                {
+                    let terms = terms
+                        .into_iter()
+                        .map(|term| term.definite(self.basis[axis]))
+                        .collect::<Option<Vec<_>>>()?;
+                    if terms
+                        .iter()
+                        .any(|l| ![l.px, l.vw, l.vh].into_iter().all(f32::is_finite))
+                    {
+                        return None;
+                    }
+                    self.viewport.remove(&path);
+                    if matches!(key, "width" | "height") {
+                        self.content[axis] = None;
+                    }
+                    self.layout
+                        .insert(path.clone(), values::comparison_formula(op, &terms));
+                    self.comparisons.insert(path, (op, terms));
+                    return Some(());
+                }
                 if matches!(key, "width" | "height") {
                     self.content[axis] = measured.and_then(|l| l.definite(self.basis[axis]));
                 }
@@ -2516,6 +2979,7 @@ impl Style {
                 {
                     let length = l.definite(self.basis[axis])?;
                     let formula = length.emit();
+                    self.comparisons.remove(&path);
                     self.viewport.insert(
                         path.clone(),
                         (
@@ -2534,16 +2998,21 @@ impl Style {
                     self.layout.insert(path, format!("length({raw})"));
                     return Some(());
                 }
-                self.layout.insert(
-                    path,
-                    if key.starts_with("margin-")
-                        || matches!(key, "top" | "bottom" | "left" | "right")
-                    {
-                        signed(v, true)?
-                    } else {
-                        length(v, auto)?
-                    },
-                );
+                let v = if matches!(key, "max-width" | "max-height") && v == "none" {
+                    "auto"
+                } else {
+                    v
+                };
+                let value = if key.starts_with("margin-")
+                    || matches!(key, "top" | "bottom" | "left" | "right")
+                {
+                    signed(v, true)?
+                } else {
+                    length(v, auto)?
+                };
+                self.viewport.remove(&path);
+                self.comparisons.remove(&path);
+                self.layout.insert(path, value);
                 return Some(());
             }
         };
@@ -2565,6 +3034,11 @@ impl Style {
             map.remove(key);
         }
         for (key, formula) in &self.viewport {
+            if self.layout.get(key).is_some_and(|v| v.contains("_vp[")) {
+                value["layout"][key] = serde_json::json!(formula);
+            }
+        }
+        for (key, formula) in &self.comparisons {
             if self.layout.get(key).is_some_and(|v| v.contains("_vp[")) {
                 value["layout"][key] = serde_json::json!(formula);
             }
@@ -2596,7 +3070,7 @@ impl Style {
         code
     }
     pub fn incompatible_window_effect(&self) -> Option<&'static str> {
-        if self.effects.mask.is_some() {
+        if self.effects.mask.is_some() || self.effects.layer_mask.is_some() {
             Some("mask-image")
         } else if self.effects.opacity.is_some_and(|alpha| alpha != 1.) {
             Some("opacity")
@@ -2643,6 +3117,7 @@ impl Style {
             return format!("ui::Visual::Panel(ui::Ink::Rgb({c}), {radius:?})");
         }
         if self.effects.gradient.is_some()
+            || self.effects.layer_background.is_some()
             || self.effects.overlay.is_some()
             || self.alpha.is_some()
             || self.inset_outline.is_some()
@@ -2784,10 +3259,11 @@ impl Style {
         };
         if text {
             format!(
-                "Extras::Text({}, {:?}, {}, {colors})",
+                "Extras::Text({}, {:?}, {}, {colors}, {:?})",
                 self.text_style(),
                 self.visible_overflow,
-                opt(&border)
+                opt(&border),
+                self.radii
             )
         } else {
             let (single, layers) = match self.shadows.as_slice() {
@@ -2822,14 +3298,14 @@ pub(crate) fn references(name: &str, class: &str) -> bool {
     name.split(['.', ',', '(', ')', '&'])
         .any(|part| part == class)
 }
-fn alternatives(atom: &str) -> Option<(&str, &str)> {
+pub(crate) fn alternatives(atom: &str) -> Option<(&str, &str)> {
     let (op, args) = atom.split_once('(')?;
     if !matches!(op, "@is" | "@where" | "@not") {
         return None;
     }
     Some((op, args.strip_suffix(')')?))
 }
-fn branches(input: &str, delimiter: char) -> impl Iterator<Item = &str> {
+pub(crate) fn branches(input: &str, delimiter: char) -> impl Iterator<Item = &str> {
     let mut depth = 0usize;
     input.split(move |c| {
         match c {
@@ -2849,11 +3325,95 @@ pub(crate) fn relation_bit(atom: &str) -> Option<usize> {
         .ok()?;
     (bit < 10).then(|| 1usize << (21 + bit))
 }
+fn logical_state(atom: &str) -> Option<usize> {
+    let name = atom.strip_prefix("@state(")?.strip_suffix(')')?;
+    Some(selector(&format!(":{name}")).1)
+}
+pub(crate) fn predicate_mask(atom: &str) -> usize {
+    if let Some((_, args)) = alternatives(atom) {
+        return branches(args, ',')
+            .flat_map(|branch| branches(branch, '&'))
+            .map(predicate_mask)
+            .fold(0, |a, b| a | b);
+    }
+    relation_bit(atom)
+        .or_else(|| logical_state(atom))
+        .unwrap_or(0)
+}
+// "/" and "&" separate path segments and atoms only at the current
+// nesting depth. Leave inner predicates intact for their own evaluation.
+pub(crate) fn logical_path(atom: &str) -> Option<String> {
+    let path = atom.strip_prefix("@via(")?.strip_suffix(')')?;
+    Some(
+        branches(path, '/')
+            .map(|part| branches(part, '&').collect::<Vec<_>>().join("."))
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
 fn specificity(atom: &str) -> (usize, usize) {
-    if relation_bit(atom).is_some() {
-        let args = atom.split_once('(').unwrap().1.trim_end_matches(')');
-        return args
-            .split('&')
+    if let Some(path) = logical_path(atom) {
+        return path
+            .split_whitespace()
+            .flat_map(|part| part.trim_end_matches('>').split('.'))
+            .map(specificity)
+            .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+    }
+    if let Some(args) = atom
+        .strip_prefix("@has(")
+        .or_else(|| atom.strip_prefix("@prev("))
+        .or_else(|| atom.strip_prefix("@earlier("))
+        .or_else(|| atom.strip_prefix("@child("))
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        return branches(args, '&')
+            .map(specificity)
+            .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+    }
+    if logical_state(atom).is_some() || atom.starts_with("@dir(") || atom.starts_with("@rank(") {
+        return (1, 0);
+    }
+    if relation_bit(atom).is_some() || atom.starts_with("@absent(") {
+        let args = atom.split_once('(').unwrap().1.strip_suffix(')').unwrap();
+        if let Some(path) = args
+            .strip_prefix("@chain(")
+            .and_then(|v| v.strip_suffix(')'))
+        {
+            return branches(path, '/')
+                .map(|step| {
+                    let mut fields = step.splitn(4, ',');
+                    let ordinal = usize::from(fields.nth(1) != Some("*"));
+                    let filters = fields.nth(1).unwrap_or_default();
+                    let (classes, tags) = branches(filters, ',')
+                        .map(|branch| {
+                            branches(branch, '&')
+                                .map(specificity)
+                                .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+                        })
+                        .max()
+                        .unwrap_or_default();
+                    (classes + ordinal, tags)
+                })
+                .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+        }
+        if let Some(filters) = args.splitn(4, ',').nth(3)
+            && matches!(
+                args.split(',').next().and_then(|v| v.parse::<usize>().ok()),
+                Some(13 | 14 | 18..=29)
+            )
+        {
+            let (classes, tags) = branches(filters, ',')
+                .map(|filter| {
+                    filter
+                        .split('&')
+                        .map(specificity)
+                        .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+                })
+                .max()
+                .unwrap_or_default();
+            return (1 + classes, tags);
+        }
+        return branches(args, '&')
             .map(specificity)
             .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
     }
@@ -2870,12 +3430,24 @@ fn specificity(atom: &str) -> (usize, usize) {
             .max()
             .unwrap_or_default();
     }
-    if matches!(atom, "@scope" | "@*") {
+    if matches!(atom, "@scope" | "@scope-self" | "@*") {
         (0, 0)
     } else if atom.starts_with('@')
         && !atom.starts_with("@[")
         && atom != "@root"
-        && atom != "@checked"
+        && !matches!(
+            atom,
+            "@checked"
+                | "@indeterminate"
+                | "@empty"
+                | "@placeholder-shown"
+                | "@hover"
+                | "@active"
+                | "@focus"
+                | "@focus-visible"
+                | "@focus-within"
+                | "@disabled"
+        )
         && !atom.starts_with("@!")
     {
         (0, 1)
@@ -2889,12 +3461,30 @@ fn match_tree(
     state: Option<usize>,
     has: &mut dyn FnMut(&str) -> bool,
 ) -> bool {
-    if let Some(bit) = relation_bit(atom) {
+    if matches!(atom, "@scope" | "@scope-self")
+        || atom.starts_with("@via(")
+        || atom.starts_with("@dir(")
+    {
+        return state.is_none() || has(atom);
+    }
+    if atom.starts_with("@absent(") {
+        return false;
+    }
+    if let Some(bit) = relation_bit(atom).or_else(|| logical_state(atom)) {
         return state.is_none_or(|v| v & bit != 0);
     }
-    if ["@self(", "@prev(", "@earlier(", "@has(", "@child("]
-        .iter()
-        .any(|prefix| atom.starts_with(prefix))
+    if [
+        "@self(",
+        "@prev(",
+        "@earlier(",
+        "@has(",
+        "@child(",
+        "@chain(",
+        "@next(",
+        "@later(",
+    ]
+    .iter()
+    .any(|prefix| atom.starts_with(prefix))
     {
         return state.is_none();
     }
@@ -2908,6 +3498,32 @@ fn match_tree(
         return matched != (op == "@not");
     }
     matches_simple(node, atom, state, has)
+}
+// Index by the projected boolean. Presence is independent of the value.
+pub(crate) fn boolean_selector<'a>(node: &'a UiNode, attr: &str) -> Option<(&'a str, [bool; 2])> {
+    let attr = match (attr, node.source_tag.as_str()) {
+        ("$open=true", "select") => "aria-expanded=true",
+        ("$open=true" | "open", "details") => "open=true",
+        ("$open=true", _) => return None,
+        _ => attr,
+    };
+    let name = attr.split_once('=').map_or(attr, |(name, _)| {
+        name.trim_end_matches(['~', '|', '^', '$', '*', '!'])
+    });
+    let binding = node
+        .attributes
+        .iter()
+        .find(|a| a.role == Role::SelectorBool && a.name.eq_ignore_ascii_case(name))?;
+    if let Some((_, excluded)) = attr.split_once("!=") {
+        return Some((
+            &binding.spelling,
+            ["false", "true"].map(|v| !excluded.split('|').any(|x| x == v)),
+        ));
+    }
+    Some((
+        &binding.spelling,
+        ["false", "true"].map(|v| attribute_matches(attr, &binding.name, v)),
+    ))
 }
 fn attribute_matches(attr: &str, name: &str, actual: &str) -> bool {
     let Some((key, raw)) = attr.split_once('=') else {
@@ -2959,7 +3575,7 @@ fn matches_simple(
             state.is_none()
         }
         Some("root") => node.root || node.source_tag == "html",
-        Some("scope" | "*") => true,
+        Some("scope" | "scope-self" | "*") => true,
         // The live host moves the disabled attribute into its state table.
         // Keep candidates during filtering, then test the actual variant.
         Some("[disabled]")
@@ -2972,23 +3588,32 @@ fn matches_simple(
         }
         Some(attr) if attr.starts_with('[') && attr.ends_with(']') => {
             let attr = &attr[1..attr.len() - 1];
-            node.attributes
-                .iter()
-                .any(|a| a.role == Role::Literal && attribute_matches(attr, &a.name, &a.value))
-                || (attr.starts_with("data-") && has(atom))
+            if let Some((key, values)) = boolean_selector(node, attr) {
+                return state.map_or(values[0] || values[1], |_| values[usize::from(has(key))]);
+            }
+            node.attributes.iter().any(|a| {
+                matches!(a.role, Role::Literal | Role::Selector)
+                    && attribute_matches(attr, &a.name, &a.value)
+            }) || (attr.starts_with("data-") && has(atom))
         }
         Some(exclude) if exclude.starts_with('!') => !exclude[1..].split(',').any(|part| {
             let Some(attr) = part.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
                 return has(part);
             };
+            if let Some((key, values)) = boolean_selector(node, attr) {
+                return state.is_some() && values[usize::from(has(key))];
+            }
             node.attributes.iter().any(|a| {
                 if let Some((key, exclusions)) = attr.split_once("!=") {
                     return a.name == key
-                        && (a.role != Role::Literal
+                        && (!matches!(a.role, Role::Literal | Role::Selector)
                             || !exclusions.split('|').any(|v| v == a.value));
                 }
                 match attr.split_once('=') {
-                    Some((key, v)) => a.name == key && (a.role != Role::Literal || a.value == v),
+                    Some((key, v)) => {
+                        a.name == key
+                            && (!matches!(a.role, Role::Literal | Role::Selector) || a.value == v)
+                    }
                     None => a.name == attr,
                 }
             })
@@ -3030,6 +3655,35 @@ mod selector_list_tests {
     use super::*;
 
     #[test]
+    fn placeholder_alpha_and_custom_properties_are_scoped() {
+        let c = ruvue_compiler::compile(
+            r#"<template><input class="field" placeholder="Text" v-model="state"/></template>
+        <script lang="rust">type State=String;</script>
+        <style>
+        .field::placeholder {--alpha:50%;color:inherit!important;opacity:var(--alpha);}
+        .field {--alpha:25%;color:#11223380;}
+        .field:focus::placeholder {--alpha:inherit;color:#445566!important;}
+        </style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        for (state, expected) in [(0, 0x11223340u32), (32, 0x44556640)] {
+            let style = Style::lower(&c.root, &refs, None, &[], state, 640.).unwrap();
+            assert_eq!(
+                style.placeholder_ink(),
+                format!("ui::Ink::Rgba({expected})")
+            );
+            assert_eq!(style.text_alpha, Some(0x11223380));
+            assert!(!style.important.iter().any(|k| k == "color"));
+            assert_eq!(style.effects.opacity, None);
+        }
+        assert_eq!(placeholder_opacity("-20%"), Some(0.));
+        assert_eq!(placeholder_opacity("2"), Some(1.));
+        assert_eq!(placeholder_opacity("1px"), None);
+    }
+
+    #[test]
     fn current_outline_uses_final_color_and_empty_tokens_do_not_fall_back() {
         let c = ruvue_compiler::compile(
             r#"<template><div class="box"/></template>
@@ -3042,6 +3696,150 @@ mod selector_list_tests {
         let style = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
         assert_eq!(style.color, Some(0xff0000));
         assert_eq!(style.outer_outline, Some((2., style.text_ink())));
+    }
+
+    #[test]
+    fn scoped_rules_use_proximity_after_specificity_and_exclude_the_limit() {
+        let c=ruvue_compiler::compile(r#"<template><window><div class="outer"><div class="inner"><div class="box"/><div class="stop box"><div class="box"/><div class="inner"><div class="box"/></div></div>
+        </div></div></window></template><style>
+        @scope (.inner) to (.stop) {
+            :scope {padding-top:8px}
+            :where(:scope) {padding-left:11px}
+            :scope > .box {margin:6px}
+            .box {width:96px;height:25px}
+        }
+        @scope (.outer) {.box {width:64px}}
+        .box {width:32px}
+        div.box {height:42px}
+        </style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let lower = |node: &UiNode, parent: Option<&Style>| {
+            Style::lower(node, &refs, parent, &[], 0, 640.).unwrap()
+        };
+        let root = lower(&c.root, None);
+        let outer = &c.root.children[0];
+        let a = lower(outer, Some(&root));
+        let inner = &outer.children[0];
+        let b = lower(inner, Some(&a));
+        assert_eq!(b.layout["padding.top"], "length(8.0)");
+        assert_eq!(b.layout["padding.left"], "length(11.0)");
+        let child = lower(&inner.children[0], Some(&b));
+        assert!(!child.layout.contains_key("padding.left"));
+        assert_eq!(child.layout["size.width"], "length(96.0)");
+        assert_eq!(child.layout["size.height"], "length(42.0)");
+        assert_eq!(child.layout["margin.top"], "length(6.0)");
+        let stop = &inner.children[1];
+        let d = lower(stop, Some(&b));
+        assert_eq!(d.layout["size.width"], "length(64.0)");
+        assert!(!d.layout.contains_key("margin.top"));
+        let e = lower(&stop.children[0], Some(&d));
+        assert_eq!(e.layout["size.width"], "length(64.0)");
+        let f = lower(&stop.children[1], Some(&d));
+        let g = lower(&stop.children[1].children[0], Some(&f));
+        assert_eq!(g.layout["size.width"], "length(96.0)");
+    }
+
+    #[test]
+    fn registered_properties_compute_before_dependents_and_reset_on_descendants() {
+        let c=ruvue_compiler::compile(r#"<template><window><div class="box"><div class="inner"/></div></window></template>
+        <style>
+        window {--angle:.5turn;--amount:75%;--count:6}
+        .box {--amount:bad; --ref:var(--amount,20%); width:var(--ref);--angle:inherit;--count:var(--count)}
+        .inner {--amount:calc(var(--count) * 1%);width:var(--amount);--mixed:calc(5% + 0px)}
+        @property --mixed {syntax:"<percentage>"; inherits:false; initial-value:20%}
+        @property --angle {syntax:"<angle>"; inherits:false; initial-value:1turn}
+        @property --amount {syntax:"<percentage>"; inherits:true; initial-value:10%}
+        @property --count {syntax:"<number>"; inherits:false; initial-value:4}
+        </style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let root = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        let node = &c.root.children[0];
+        let child = Style::lower(node, &refs, Some(&root), &[], 0, 640.).unwrap();
+        assert_eq!(child.tokens["--angle"], "180deg");
+        assert_eq!(child.tokens["--count"], "4");
+        assert_eq!(child.tokens["--ref"], "75%");
+        assert_eq!(child.layout["size.width"], "percent(0.75)");
+        let inner = Style::lower(&node.children[0], &refs, Some(&child), &[], 0, 640.).unwrap();
+        assert_eq!(inner.tokens["--angle"], "360deg");
+        assert_eq!(inner.tokens["--mixed"], "20%");
+        assert_eq!(inner.layout["size.width"], "percent(0.04)");
+    }
+
+    #[test]
+    fn registered_properties_reject_invalid_descriptors() {
+        for invalid in [
+            r#"syntax:"<angle>";inherits:true;initial-value:12px"#,
+            r#"syntax:"<number>";inherits:yes;initial-value:4"#,
+            r#"syntax:"<percentage>";inherits:true;initial-value:var(--n)"#,
+            r#"syntax:"<number>";inherits:false"#,
+        ] {
+            let source = format!(
+                "<template><window/></template><style>@property --value {{{invalid}}}</style>"
+            );
+            assert!(
+                ruvue_compiler::compile(&source, std::path::Path::new(".")).is_err(),
+                "{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn computed_spacing_resets_only_the_affected_axes() {
+        let mut c = ruvue_compiler::compile(
+            r#"<template><window><div class="box"/></window></template>
+            <style>.box {direction:rtl; margin:10px; padding:12px; gap:4px 8px; --blank: ;}
+            .box {margin-inline-start:var(--missing); padding-block:var(--blank); row-gap:unset; padding-left:initial}</style>"#,
+            std::path::Path::new("."),
+        ).unwrap();
+        for rule in &mut c.styles {
+            rule.origin = Some("external.css".into());
+            rule.css_warnings = Some(Default::default());
+        }
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let root = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        let child = Style::lower(&c.root.children[0], &refs, Some(&root), &[], 0, 640.).unwrap();
+        for key in [
+            "margin.right",
+            "padding.top",
+            "padding.bottom",
+            "padding.left",
+            "gap.height",
+        ] {
+            assert_eq!(child.layout[key], "length(0.0)", "{key}");
+        }
+        assert_eq!(child.layout["margin.left"], "length(10.0)");
+        assert_eq!(child.layout["padding.right"], "length(12.0)");
+        assert_eq!(child.layout["gap.width"], "length(8.0)");
+    }
+
+    #[test]
+    fn empty_substitution_resets_external_height_and_inherits_family() {
+        let mut c = ruvue_compiler::compile(
+            r#"<template><window><div class="box"/></window></template>
+            <style>window {font-family:Verdana}
+            .box {--blank: ;font-family:Arial;height:64px}
+            .box {font-family:var(--blank,Times);height:var(--blank,24px)}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        for external in [false, true] {
+            if external {
+                for rule in &mut c.styles {
+                    rule.origin = Some("external.css".into());
+                    rule.css_warnings = Some(Default::default());
+                }
+            }
+            let refs = c.styles.iter().collect::<Vec<_>>();
+            let root = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+            let child = Style::lower(&c.root.children[0], &refs, Some(&root), &[], 0, 640.);
+            if external {
+                let child = child.unwrap();
+                assert_eq!(child.layout["size.height"], "auto()");
+                assert_eq!(child.families, ["Verdana"]);
+            } else {
+                assert!(child.is_err());
+            }
+        }
     }
 
     #[test]
@@ -3201,6 +3999,34 @@ mod selector_list_tests {
         assert!(!attribute_matches("class~=car", "class", "x card"));
     }
     #[test]
+    fn relative_paths_sum_segments_and_keep_where_weightless() {
+        assert_eq!(
+            specificity("@rel3(@chain(18,*,0,@where(row)/19,0,1,@button,@input&@checked))"),
+            (2, 1)
+        );
+        assert_eq!(
+            specificity("@absent(@chain(18,*,0,wrap/24,*,0,@button))"),
+            (1, 1)
+        );
+    }
+    #[test]
+    fn direction_and_concurrent_states_outrank_type_selectors() {
+        let c = ruvue_compiler::compile(
+            r#"<template><window><button class="sample">OK</button></window></template>
+            <style>.sample:dir(ltr){color:red} button.sample {color:blue}
+            .sample:active:focus {background-color:red}
+            button.sample:focus {background-color:blue}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        for (state, expected) in [(32, 0x0000ff), (34, 0xff0000)] {
+            let style = Style::lower(&c.root.children[0], &refs, None, &[], state, 800.).unwrap();
+            assert_eq!(style.color, Some(0xff0000));
+            assert_eq!(style.background, Some(expected));
+        }
+    }
+    #[test]
     fn nested_compound_logic_preserves_specificity() {
         let c = ruvue_compiler::compile(
             r#"<template><window><button class="sample" disabled>OK</button></window></template>
@@ -3289,6 +4115,35 @@ mod selector_list_tests {
     }
 
     #[test]
+    fn unsupported_external_keyframe_channel_keeps_independent_tracks() {
+        let mut c = ruvue_compiler::compile(
+            r#"<template><div class="item"/></template>
+            <style>@keyframes pulse {from {opacity:0; background-position-x:10%} to {opacity:1}}
+            .item {animation:pulse 1s linear}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let lower = |c: &ruvue_compiler::Component| {
+            let rules = c.styles.iter().collect::<Vec<_>>();
+            Style::lower(&c.root, &rules, None, &[], 0, 640.)
+        };
+        assert!(lower(&c).unwrap_err().1.contains("background-position-x"));
+        let warnings = ruvue_compiler::CssWarnings::default();
+        for r in &mut c.styles {
+            r.origin = Some("external.css".into());
+            r.css_warnings = Some(warnings.clone());
+        }
+        for _ in 0..2 {
+            let style = lower(&c).unwrap();
+            let tracks = &style.effects.motion.as_ref().unwrap().animations[0].tracks;
+            assert_eq!(tracks.len(), 1);
+            assert_eq!(tracks[0].0, "opacity");
+            assert_eq!(tracks[0].1.len(), 2);
+        }
+        assert_eq!(warnings.lock().unwrap().len(), 1);
+    }
+
+    #[test]
     fn substituted_animation_name_and_timing_bind_after_cascade() {
         let c = ruvue_compiler::compile(
             r#"<template><div class="item"/></template>
@@ -3345,6 +4200,20 @@ mod selector_list_tests {
         )
     }
     #[test]
+    fn background_mix_reads_winning_color_and_alpha() {
+        let style=css_box("color:blue; background-color:color-mix(in oklab, CurrentColor 20%,transparent); color:#be2353").unwrap();
+        assert_eq!(style.alpha, Some(0xbe235333));
+        let style=css_box("background:color-mix(in srgb,color-mix(in srgb,currentColor 50%,transparent),transparent);color:#12345680").unwrap();
+        assert_eq!(style.alpha, Some(0x12345620));
+        assert_eq!(
+            css_box("background:currentColor;color:red")
+                .unwrap()
+                .background,
+            Some(0xff0000)
+        );
+    }
+
+    #[test]
     fn shorthand_priority_defaults_and_units() {
         let s=css_box("display:flex; --g:normal 6pt; grid-gap:var(--g); grid-row-gap:1pc!important; row-gap:2px; flex-direction:column; flex-flow:wrap; place-content:center end!important; justify-content:start; padding-left:clamp(1px,calc(1in - 6pt),100px); padding-right:max(2px,min(20px,1pc)); outline:2px solid red;outline:-0.0; color:rebeccapurple").unwrap();
         for (key, val) in [
@@ -3391,6 +4260,32 @@ mod selector_list_tests {
         );
     }
     #[test]
+    fn size_and_paint_resets_clear_previous_values() {
+        let child = |css: &str| {
+            let src = format!(
+                r#"<template><div><div class="item"/></div></template><style>.item {{{css}}}</style>"#
+            );
+            let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            Style::lower(
+                &c.root.children[0],
+                &c.styles.iter().collect::<Vec<_>>(),
+                None,
+                &[],
+                0,
+                800.,
+            )
+            .unwrap()
+        };
+        let reset = child(
+            "width:50vw;width:unset;height:33px;height:initial;background:red;background:0 0",
+        );
+        let initial = child("width:auto;height:auto;background:none");
+        assert_eq!(reset.layout, initial.layout);
+        assert_eq!(reset.viewport, initial.viewport);
+        assert_eq!(reset.background, initial.background);
+        assert_eq!(reset.alpha, initial.alpha);
+    }
+    #[test]
     fn interaction_values_inherit_and_reset() {
         let a = css_box(
             "cursor:pointer;-webkit-user-select:none;overscroll-behavior:contain;overflow:auto",
@@ -3418,6 +4313,15 @@ mod selector_list_tests {
     }
 
     #[test]
+    fn logical_insets_use_computed_direction_and_physical_cascade() {
+        let style=css_box("position:absolute;inset-inline:10px 24px;inset-block:18px 40px;inset-inline-start:7px;inset-block-end:unset;direction:rtl;left:-4px").unwrap();
+        assert_eq!(style.layout["inset.right"], "length(7.0)");
+        assert_eq!(style.layout["inset.left"], "length(-4.0)");
+        assert_eq!(style.layout["inset.top"], "length(18.0)");
+        assert_eq!(style.layout["inset.bottom"], "auto()");
+    }
+
+    #[test]
     fn logical_pairs_follow_computed_direction_and_preserve_physical_order() {
         let component = ruvue_compiler::compile(
             r#"<template><div class="box"/></template>
@@ -3435,6 +4339,27 @@ mod selector_list_tests {
         assert_eq!(style.radii, [0., 5., 0., 0.]);
     }
 
+    #[test]
+    fn shadow_uses_computed_foreground_and_contiguous_lengths() {
+        let style =
+            css_box("box-shadow:currentColor inset 0 0 0 2px, 0 0 0 3px; color:#12345680").unwrap();
+        assert_eq!(
+            style.inset_shadows,
+            [(2., format!("ui::Ink::Rgba({})", 0x12345680))]
+        );
+        assert!(style.shadows[0].contains(&format!("ui::Ink::Rgba({})", 0x12345680)));
+        let reset = css_box("box-shadow:0 0 0 1px inset red;box-shadow:0 0 inset").unwrap();
+        assert!(reset.inset_shadows.is_empty());
+        for invalid in [
+            "0 inset 0 0 1px",
+            "red 0 0 currentColor",
+            "inset 0 0 0 1px inset",
+            "0 0 1px inset",
+            "inset 0 1px",
+        ] {
+            assert!(box_shadows(invalid, false, 255).is_none(), "{invalid}");
+        }
+    }
     #[test]
     fn signed_offset_never_creates_shadows_and_diagnostics_are_local() {
         let mut component = ruvue_compiler::compile(

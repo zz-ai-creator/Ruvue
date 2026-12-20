@@ -59,6 +59,14 @@ pub struct StaticNode {
     pub byte: usize,
 }
 
+fn appearance_query(rule: &ruvue_compiler::StyleRule) -> bool {
+    rule.prefers_dark.is_some()
+        || rule
+            .values
+            .iter()
+            .flat_map(|d| d.keyframes.iter().flatten())
+            .any(|set| set.prefers_dark.is_some())
+}
 fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
     rule.reduced_motion.is_some()
         || rule
@@ -157,7 +165,9 @@ pub fn compile_with_switches(path: &Path, switches: &[&str]) -> Result<StaticUi,
 
 // Keep native window metadata on the viewport. The authored window
 // remains the selector and event target inside the document.
+mod generated;
 fn document_boxes(c: &mut Component) {
+    generated::expand(c);
     if c.root.source_tag != "window" {
         return;
     }
@@ -189,7 +199,9 @@ fn document_boxes(c: &mut Component) {
         let Some(subject) = rule.class.split_whitespace().next_back() else {
             return false;
         };
-        rule.scope.is_none_or(|id| root.scopes.contains(&id))
+        rule.values.iter().any(|d| d.registration.is_none())
+            && !subject.ends_with("::placeholder")
+            && rule.scope.is_none_or(|id| root.scopes.contains(&id))
             && [&html, &body].into_iter().any(|node| {
                 crate::style::selector(subject)
                     .0
@@ -262,6 +274,7 @@ fn lower(
         &rules,
         &mut BTreeMap::new(),
         &relations,
+        &template_classes(&component.root),
     )
     .map_err(|(at, m)| error(at, m))?;
     for (index, name) in switches.iter().enumerate() {
@@ -313,6 +326,30 @@ fn validate_switches(switches: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+fn template_classes(root: &UiNode) -> std::collections::BTreeSet<&str> {
+    fn collect<'a>(node: &'a UiNode, names: &mut std::collections::BTreeSet<&'a str>) {
+        for attr in &node.attributes {
+            if attr.role == Role::Literal && attr.name == "class" {
+                names.extend(attr.value.split_whitespace());
+            } else if attr.role == Role::Class {
+                names.extend(
+                    attr.value
+                        .trim()
+                        .trim_matches(['{', '}'])
+                        .split(',')
+                        .filter_map(|pair| pair.split_once(':').map(|(name, _)| name.trim())),
+                );
+            }
+        }
+        for child in node.children.iter().chain(&node.inline_children) {
+            collect(child, names);
+        }
+    }
+    let mut names = std::collections::BTreeSet::new();
+    collect(root, &mut names);
+    names
+}
+
 impl StaticUi {
     fn tab_boundary(&self) -> &'static str {
         match self
@@ -334,6 +371,7 @@ impl StaticUi {
         &self.resources
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn push<'a>(
         &mut self,
         node: &'a UiNode,
@@ -342,6 +380,7 @@ impl StaticUi {
         rules: &[ruvue_compiler::StyleRule],
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
         relations: &[relations::Query],
+        possible: &std::collections::BTreeSet<&str>,
     ) -> Result<(), (usize, String)> {
         let id = self.nodes.len();
         let mut properties = BTreeMap::new();
@@ -408,6 +447,29 @@ impl StaticUi {
                 continue;
             }
             let key = attr.name.as_str();
+            if attr.role == Role::SelectorBool {
+                // Presence alone is constant even when the boolean is false.
+                // All comparisons on the same binding share one variant bit.
+                if rules.iter().any(|r| {
+                    r.class.split('[').skip(1).any(|part| {
+                        part.split_once(']')
+                            .and_then(|(test, _)| crate::style::boolean_selector(node, test))
+                            .is_some_and(|(key, [off, on])| key == attr.spelling && off != on)
+                    })
+                }) {
+                    if local.len() >= 8 {
+                        return Err((
+                            attr.byte,
+                            "At most eight local class and attribute conditions per node".into(),
+                        ));
+                    }
+                    local.push((attr.spelling.as_str(), attr.value.clone()));
+                }
+                continue;
+            }
+            if attr.role == Role::Selector {
+                continue;
+            }
             if attr.role == Role::Literal
                 && (matches!(key, "class" | "lang" | "dir")
                     || (node.source_tag == "input"
@@ -494,6 +556,34 @@ impl StaticUi {
         let applicable: Vec<_> = rules
             .iter()
             .filter(|rule| {
+                if matches!(node.source_tag.as_str(), "$before" | "$after")
+                    && !rule.class.ends_with(&format!("@{}", node.source_tag))
+                {
+                    return false;
+                }
+                // A universal descendant cannot activate a state if a required
+                // class anywhere in its selector is absent from the entire template.
+                // Keep the unfiltered rules for class binding validation.
+                if rule
+                    .class
+                    .split_whitespace()
+                    .chain(
+                        rule.css_scope
+                            .iter()
+                            .flat_map(|bounds| bounds.root.split_whitespace()),
+                    )
+                    .any(|part| {
+                        crate::style::selector(part).0.split('.').any(|atom| {
+                            !atom.is_empty()
+                                && !atom.starts_with('@')
+                                && !crate::style::matches_atom(node, atom, |name| {
+                                    possible.contains(name)
+                                })
+                        })
+                    })
+                {
+                    return false;
+                }
                 let mut matched = false;
                 let local_scope = rule.scope.is_none_or(|id| node.scopes.contains(&id));
                 for (index, part) in rule.class.split_whitespace().enumerate() {
@@ -508,7 +598,7 @@ impl StaticUi {
                         state_mask |= flag
                             | name
                                 .split('.')
-                                .filter_map(crate::style::relation_bit)
+                                .map(crate::style::predicate_mask)
                                 .fold(0, |a, b| a | b);
                         matched = true;
                     }
@@ -536,7 +626,7 @@ impl StaticUi {
                 literals: node
                     .attributes
                     .iter()
-                    .filter(|a| a.role == Role::Literal)
+                    .filter(|a| matches!(a.role, Role::Literal | Role::Selector))
                     .map(|a| (a.name.as_str(), a.value.as_str()))
                     .collect(),
                 switches: bindings.clone(),
@@ -557,14 +647,15 @@ impl StaticUi {
             )
         } else {
             let system = rules.iter().any(|r| {
-                r.values.iter().any(|d| {
-                    d.source.contains("light-dark(")
-                        || d.keyframes
-                            .iter()
-                            .flatten()
-                            .flat_map(|s| &s.frames)
-                            .any(|f| f.source.contains("light-dark("))
-                })
+                appearance_query(r)
+                    || r.values.iter().any(|d| {
+                        d.source.contains("light-dark(")
+                            || d.keyframes
+                                .iter()
+                                .flatten()
+                                .flat_map(|s| &s.frames)
+                                .any(|f| f.source.contains("light-dark("))
+                    })
             });
             let parent_ids = |group: usize| {
                 let Some(i) = parent else {
@@ -601,9 +692,9 @@ impl StaticUi {
             let separate = system
                 && (parent.is_none()
                     || !node.inline_children.is_empty()
-                    || applicable
-                        .iter()
-                        .any(|r| r.values.iter().any(|d| d.name == "color-scheme"))
+                    || applicable.iter().any(|r| {
+                        appearance_query(r) || r.values.iter().any(|d| d.name == "color-scheme")
+                    })
                     || (0..groups).any(|g| parent_ids(g * 2) != parent_ids(g * 2 + 1)));
             for state in 0..(1usize << self.switches.len()) {
                 let active = bindings
@@ -717,7 +808,7 @@ impl StaticUi {
             byte: node.byte,
         });
         for child in node.children.iter().filter(|n| n.content.is_none()) {
-            self.push(child, Some(id), pool, rules, cache, relations)?;
+            self.push(child, Some(id), pool, rules, cache, relations, possible)?;
         }
         Ok(())
     }
@@ -935,6 +1026,36 @@ mod reuse_tests {
             panels(4)
                 .iter()
                 .all(|v| v.contains(&0xfedcba_u32.to_string()))
+        );
+    }
+
+    #[test]
+    fn projected_selector_values_participate_in_style_reuse() {
+        let src = r#"<template><window width="320px" height="200px">
+            <div data-tone="light"/><div data-tone="dark"/><div data-tone="light"/>
+        </window></template>
+        <style>[data-tone=dark] {background-color:#123456}</style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        for node in component
+            .root
+            .children
+            .iter_mut()
+            .filter(|node| node.content.is_none())
+        {
+            node.attributes[0].role = Role::Selector;
+        }
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| {
+            Diagnostic::new(Path::new("Example.rv"), src, at, m)
+        })
+        .unwrap();
+        let nodes = &ui.nodes;
+        assert_ne!(nodes[1].style_owner, nodes[2].style_owner);
+        assert_eq!(nodes[1].style_owner, nodes[3].style_owner);
+        assert!(
+            nodes[2].live_styles[0]
+                .panel()
+                .contains(&0x123456_u32.to_string())
         );
     }
 

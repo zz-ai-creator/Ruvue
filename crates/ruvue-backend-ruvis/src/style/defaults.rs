@@ -16,8 +16,9 @@ impl Style {
     pub(super) fn browser_defaults(&mut self, node: &UiNode, state: usize) {
         let tag = node.source_tag.as_str();
         let editor = is_editor(node);
+        // Semantic aliases share the layout defaults of their box type.
         let ordinary = matches!(
-            tag,
+            ruvue_compiler::layout_tag(tag),
             "div"
                 | "html"
                 | "body"
@@ -169,6 +170,18 @@ mod tests {
         ).unwrap();
         let rules = component.styles.iter().collect::<Vec<_>>();
         Style::lower(&component.root.children[0], &rules, None, &[], state, 800.).unwrap()
+    }
+
+    #[test]
+    fn semantic_boxes_do_not_clip_child_ink_by_default() {
+        for tag in ["ul", "li", "section", "figure", "strong"] {
+            let defaults = style(tag, "", 0);
+            assert_eq!(defaults.visible_overflow, [true; 2], "{tag}");
+            assert_eq!(defaults.layout["box_sizing"], "BoxSizing::ContentBox");
+            let overridden = style(tag, "overflow:hidden;box-sizing:border-box", 0);
+            assert_eq!(overridden.visible_overflow, [false; 2], "{tag}");
+            assert_eq!(overridden.layout["box_sizing"], "BoxSizing::BorderBox");
+        }
     }
 
     #[test]

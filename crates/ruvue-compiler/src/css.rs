@@ -29,6 +29,7 @@ impl Recovery {
 }
 
 struct Sheet<'a> {
+    in_scope: bool,
     recovery: Option<&'a mut Recovery>,
     source: &'a str,
     animations: Vec<Keyframes>,
@@ -170,6 +171,7 @@ fn collect_rules(
     let mut parser = Parser::new(css);
     let mut rules = vec![];
     let mut sheet = Sheet {
+        in_scope: false,
         recovery,
         source: css,
         animations: Default::default(),
@@ -252,36 +254,40 @@ impl Sheet<'_> {
     fn selector(&self, p: &mut Parser<'_>, escapes: bool) -> Parsed<(String, Option<usize>)> {
         let mut class = String::new();
         loop {
-            if self.allow_media
-                && let Ok((source, op)) = p.try_parse(|q| -> Parsed<_> {
-                    let source = relative_atom(q)?;
+            let sibling = if self.allow_media
+                && let Ok((sources, op)) = p.try_parse(|q| -> Parsed<_> {
+                    let sources = if let Ok(exclusion) = q.try_parse(negated_sibling_rank) {
+                        vec![exclusion]
+                    } else {
+                        let RelativeCompound {
+                            position,
+                            mut alternatives,
+                        } = relative_compound(q, true)?;
+                        if let Some((axis, a, b)) = position {
+                            let rank = format!("@rank({},{a},{b})", 5 + axis);
+                            if alternatives.is_empty() {
+                                alternatives.push(rank);
+                            } else {
+                                for source in &mut alternatives {
+                                    source.push('&');
+                                    source.push_str(&rank);
+                                }
+                            }
+                        }
+                        alternatives
+                    };
                     let op = match q.next()? {
                         Token::Delim('+') => "prev",
                         Token::Delim('~') => "earlier",
                         _ => return Err(ParseError::unexpected_token()),
                     };
-                    Ok((source, op))
-                })
-            {
-                let target = relative_atom(p)?;
-                class.push_str(
-                    &target
-                        .replace('&', ".")
-                        .replace("@checked", "@self(@checked)"),
-                );
-                class.push_str(&format!(".@{op}({source})"));
-                if p.is_exhausted() {
-                    break;
-                }
-                if p.try_parse(|q| q.expect_delim('>')).is_ok() {
-                    class.push('>');
-                } else {
-                    p.expect_whitespace()?;
-                }
-                class.push(' ');
-                continue;
-            }
-            if escapes {
+                    Ok((sources, op))
+                }) {
+                Some(format!(".{}", sibling_choices(op, sources)))
+            } else {
+                None
+            };
+            if escapes && sibling.is_none() {
                 for name in ["global", "deep"] {
                     if p.try_parse(|q| {
                         q.expect_colon()?;
@@ -304,18 +310,41 @@ impl Sheet<'_> {
                     return Ok((class, Some(count)));
                 }
             }
-            if p.try_parse(|p| p.expect_delim('*')).is_ok() {
+            if self.allow_media
+                && let Ok(side) = p.try_parse(generated_side)
+            {
                 class.push_str("@*");
-                p.expect_exhausted()?;
+                if let Some(condition) = sibling {
+                    class.push_str(&condition);
+                }
+                class.push_str(side);
                 break;
             }
-            if p.try_parse(|q| q.expect_square_bracket_block()).is_ok() {
+            if self.allow_media && p.try_parse(placeholder).is_ok() {
+                class.push_str("@*");
+                if let Some(condition) = sibling {
+                    class.push_str(&condition);
+                }
+                class.push_str("::placeholder");
+                break;
+            }
+            let bare_state = self.allow_media && {
+                let start = p.state();
+                let found = p.try_parse(state_name).is_ok();
+                p.reset(&start);
+                found
+            };
+            if bare_state || p.try_parse(|p| p.expect_delim('*')).is_ok() {
+                class.push_str("@*");
+            } else if p.try_parse(|q| q.expect_square_bracket_block()).is_ok() {
                 class.push_str(&p.parse_nested_block(attribute_atom)?);
             } else if p.try_parse(|q| q.expect_colon()).is_ok() {
-                if p.try_parse(|q| q.expect_ident_matching("root")).is_ok() {
+                if self.in_scope && p.try_parse(|q| q.expect_ident_matching("scope")).is_ok() {
+                    class.push_str("@scope");
+                } else if p.try_parse(|q| q.expect_ident_matching("root")).is_ok() {
                     class.push_str("@root");
                 } else {
-                    class.push_str(&logical(p, 0)?);
+                    class.push_str(&logical(p, 0, None, self.in_scope)?);
                 }
             } else {
                 let is_class = p.try_parse(|p| p.expect_delim('.')).is_ok();
@@ -329,9 +358,18 @@ impl Sheet<'_> {
                 // Keep escaped class colons distinct from pseudo-class separators in the IR.
                 class.push_str(&ident.replace(':', "\u{1f}"));
             }
-            while let Ok(atom) = p.try_parse(|q| attached_atom(q, 0)) {
+            while let Ok(atom) = p.try_parse(|q| attached_atom(q, None)) {
                 class.push('.');
                 class.push_str(&atom);
+            }
+            if let Some(condition) = sibling {
+                class.push_str(&condition);
+            }
+            if self.allow_media
+                && let Ok(side) = p.try_parse(generated_side)
+            {
+                class.push_str(side);
+                break;
             }
             if let Ok(state) = p.try_parse(|p| {
                 p.expect_colon()?;
@@ -351,6 +389,12 @@ impl Sheet<'_> {
                 {
                     return Err(ParseError::unexpected_token());
                 }
+                // The state suffix is stored after the compound even when
+                // attribute or class tests follow it in the source.
+                while let Ok(atom) = p.try_parse(|q| attached_atom(q, None)) {
+                    class.push('.');
+                    class.push_str(&atom);
+                }
                 class.push(':');
                 class.push_str(&state);
                 if self.allow_media
@@ -367,26 +411,14 @@ impl Sheet<'_> {
                     })?;
                     class.push_str(":input-modality(keyboard)");
                 }
-            } else if self.allow_media
-                && p.try_parse(|p| {
-                    p.expect_colon()?;
-                    p.expect_function_matching("nth-child")
-                })
-                .is_ok()
-            {
-                p.parse_nested_block(|arg| match arg.expect_integer()? {
-                    2 => Ok(()),
-                    _ => Err(ParseError::unexpected_token()),
-                })?;
-                class.push_str(":nth-child(2)");
             }
-            if p.try_parse(|p| {
-                p.expect_colon()?;
-                p.expect_colon()
-            })
-            .is_ok()
+            if self.allow_media
+                && let Ok(side) = p.try_parse(generated_side)
             {
-                p.expect_ident_matching("placeholder")?;
+                class.push_str(side);
+                break;
+            }
+            if p.try_parse(placeholder).is_ok() {
                 class.push_str("::placeholder");
                 break;
             }
@@ -409,7 +441,7 @@ impl Sheet<'_> {
         Ok((class, None))
     }
 }
-fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
+fn attached_atom(p: &mut Parser<'_>, parents: Option<&LogicalParents<'_>>) -> Parsed<String> {
     match p.next_including_whitespace_and_comments()? {
         Token::Delim('.') => {
             let atom = p.expect_ident_cloned()?;
@@ -419,13 +451,67 @@ fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
             Ok(atom.replace(':', "\u{1f}"))
         }
         Token::SquareBracketBlock => p.parse_nested_block(attribute_atom),
-        Token::Colon => logical(p, depth),
+        Token::Colon => {
+            // Keep the terminal state in suffix form (including keyboard
+            // modality). Earlier states are ordinary conjunctive predicates.
+            if let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
+                let name = state_ident(q)?;
+                let end = q.state();
+                match q.next_including_whitespace_and_comments()? {
+                    Token::Colon => {
+                        // Keep existing terminal exclusion guards compact. Other
+                        // nested predicates still belong to this compound.
+                        if parents.is_some()
+                            && q.try_parse(|v| -> Parsed<_> {
+                                v.expect_function_matching("not")?;
+                                v.parse_nested_block(|args| args.parse_comma_separated(exclusion))?;
+                                v.expect_exhausted()?;
+                                Ok(())
+                            })
+                            .is_ok()
+                        {
+                            return Err(ParseError::unexpected_token());
+                        }
+                        if parents.is_none() {
+                            state_ident(q)?;
+                        } else if !matches!(
+                            q.next_including_whitespace_and_comments()?,
+                            Token::Ident(_) | Token::Function(_)
+                        ) {
+                            return Err(ParseError::unexpected_token());
+                        }
+                    }
+                    Token::Delim('.') | Token::SquareBracketBlock if parents.is_some() => {}
+                    _ => return Err(ParseError::unexpected_token()),
+                }
+                q.reset(&end);
+                Ok(format!("@state({name})"))
+            }) {
+                return Ok(atom);
+            }
+            logical(p, 0, parents, false)
+        }
         _ => Err(ParseError::unexpected_token()),
     }
 }
 
 // A compound inside a function uses '&' between atoms so the outer
 // descendant and compound delimiters remain unambiguous.
+fn relative_target(atoms: &str) -> String {
+    atoms
+        .split('&')
+        .map(|atom| match atom {
+            "@empty" => "@position(11,0,0)".to_owned(),
+            "@valid" | "@invalid" | "@required" | "@optional" | "@checked" | "@indeterminate"
+            | "@placeholder-shown" | "@hover" | "@active" | "@focus" | "@focus-visible"
+            | "@focus-within" | "@disabled" => {
+                format!("@self({atom})")
+            }
+            _ => atom.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
 fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
     p.skip_whitespace();
     let mut atoms = vec![];
@@ -434,17 +520,7 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
     } else if p.try_parse(|q| q.expect_delim('*')).is_ok() {
         atoms.push("@*".into());
     }
-    while let Ok(atom) = p.try_parse(|q| -> Parsed<String> {
-        match q.next_including_whitespace_and_comments()? {
-            Token::Delim('.') => simple_name(q),
-            Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
-            Token::Colon => {
-                q.expect_ident_matching("checked")?;
-                Ok("@checked".into())
-            }
-            _ => Err(ParseError::unexpected_token()),
-        }
-    }) {
+    while let Ok(atom) = p.try_parse(relative_predicate) {
         atoms.push(atom);
     }
     if atoms.is_empty() {
@@ -452,19 +528,627 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
     }
     Ok(atoms.join("&"))
 }
-fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
+fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
+    match q.next_including_whitespace_and_comments()? {
+        Token::Delim('.') => simple_name(q),
+        Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
+        Token::Colon => {
+            let name = simple_name(q)?;
+            if !matches!(
+                name.as_str(),
+                "valid"
+                    | "invalid"
+                    | "required"
+                    | "optional"
+                    | "checked"
+                    | "indeterminate"
+                    | "empty"
+                    | "placeholder-shown"
+                    | "hover"
+                    | "active"
+                    | "focus"
+                    | "focus-visible"
+                    | "focus-within"
+                    | "disabled"
+            ) {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(format!("@{name}"))
+        }
+        _ => Err(ParseError::unexpected_token()),
+    }
+}
+// Unlike "of", a compound before or after the ordinal constrains the
+// subject without filtering its siblings.
+fn ordinal(q: &mut Parser<'_>) -> Parsed<(usize, i32, i32)> {
+    if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
+        return Err(ParseError::unexpected_token());
+    }
+    let (axis, a, b) = if let Ok(name) = q.try_parse(|v| v.expect_ident_cloned()) {
+        match name.to_ascii_lowercase().as_ref() {
+            "first-child" => (0, 0, 1),
+            "last-child" => (1, 0, 1),
+            "first-of-type" => (2, 0, 1),
+            "last-of-type" => (3, 0, 1),
+            "only-child" => (4, 0, 0),
+            "only-of-type" => (5, 0, 0),
+            _ => return Err(ParseError::unexpected_token()),
+        }
+    } else {
+        let axis = match q.expect_function()?.to_ascii_lowercase().as_ref() {
+            "nth-child" => 0,
+            "nth-last-child" => 1,
+            "nth-of-type" => 2,
+            "nth-last-of-type" => 3,
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        let (a, b) = q.parse_nested_block(|v| Ok(cssparser::parse_nth(v)?))?;
+        (axis, a, b)
+    };
+    Ok((axis, a, b))
+}
+
+// Keep exclusions separate from positive requirements. Each argument is a
+// single test so its negation can be checked independently on the source.
+fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
+    if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
+        return Err(ParseError::unexpected_token());
+    }
+    q.expect_function_matching("not")?;
+    let excluded = q.parse_nested_block(|args| {
+        args.parse_comma_separated(|p| {
+            if let Ok(tag) = p.try_parse(simple_name) {
+                return Ok(format!("@{tag}"));
+            }
+            if p.try_parse(|q| q.expect_delim('.')).is_ok() {
+                return simple_name(p);
+            }
+            p.skip_whitespace();
+            let start = p.state();
+            if matches!(p.next_including_whitespace_and_comments()?, Token::Colon) {
+                p.reset(&start);
+                let pred = relative_predicate(p)?;
+                return Ok(format!("@state({})", &pred[1..]));
+            }
+            p.reset(&start);
+            p.expect_square_bracket_block()?;
+            p.parse_nested_block(|attr| {
+                let start = attr.state();
+                let name = simple_name(attr)?.to_ascii_lowercase();
+                if !matches!(
+                    name.as_str(),
+                    "type"
+                        | "role"
+                        | "dir"
+                        | "lang"
+                        | "id"
+                        | "name"
+                        | "for"
+                        | "popovertarget"
+                        | "aria-invalid"
+                        | "aria-disabled"
+                        | "aria-expanded"
+                        | "aria-required"
+                        | "aria-hidden"
+                        | "aria-pressed"
+                        | "aria-modal"
+                ) {
+                    return Err(ParseError::unexpected_token());
+                }
+                attr.reset(&start);
+                attribute_atom(attr)
+            })
+        })
+    })?;
+    if excluded.len() > 64 {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(format!("@not({})", excluded.join(",")))
+}
+
+struct RelativeCompound {
+    position: Option<(usize, i32, i32)>,
+    alternatives: Vec<String>,
+}
+
+fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<RelativeCompound> {
+    q.skip_whitespace();
+    let mut common = Vec::new();
+    if let Ok(tag) = q.try_parse(simple_name) {
+        common.push(format!("@{tag}"));
+    } else if q.try_parse(|p| p.expect_delim('*')).is_ok() {
+        common.push("@*".into());
+    }
+    let mut position = None;
+    let mut alternatives = Vec::new();
+    while !q.is_exhausted() {
+        let start = q.state();
+        let boundary = matches!(
+            q.next_including_whitespace_and_comments()?,
+            Token::WhiteSpace(_) | Token::Delim('>' | '+' | '~')
+        );
+        q.reset(&start);
+        if boundary {
+            break;
+        }
+        if let Ok(atom) = q.try_parse(relative_predicate) {
+            common.push(atom);
+            continue;
+        }
+        if position.is_none()
+            && allow_position
+            && let Ok(rank) = q.try_parse(ordinal)
+        {
+            position = Some(rank);
+            continue;
+        }
+        if let Ok(exclusion) = q.try_parse(relative_exclusion) {
+            common.push(exclusion);
+            continue;
+        }
+        // Distribute a single logical list over the compound. A second
+        // list would need a bounded Cartesian product.
+        if !alternatives.is_empty()
+            || !matches!(q.next_including_whitespace_and_comments()?, Token::Colon)
+        {
+            return Err(ParseError::unexpected_token());
+        }
+        let zero = match q.expect_function()?.to_ascii_lowercase().as_ref() {
+            "is" => false,
+            "where" => true,
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        alternatives = q.parse_nested_block(|args| args.parse_comma_separated(relative_atom))?;
+        if alternatives.len() > 64 {
+            return Err(ParseError::unexpected_token());
+        }
+        if zero {
+            for alt in &mut alternatives {
+                *alt = alt
+                    .split('&')
+                    .map(|atom| format!("@where({atom})"))
+                    .collect::<Vec<_>>()
+                    .join("&");
+            }
+        }
+    }
+    if alternatives.is_empty() {
+        if common.is_empty() && position.is_none() {
+            return Err(ParseError::unexpected_token());
+        }
+        if !common.is_empty() {
+            alternatives.push(common.join("&"));
+        }
+    } else if !common.is_empty() {
+        let prefix = common.join("&");
+        if prefix.len().saturating_mul(alternatives.len()) > 65536 {
+            return Err(ParseError::unexpected_token());
+        }
+        for alt in &mut alternatives {
+            *alt = format!("{prefix}&{alt}");
+        }
+    }
+    Ok(RelativeCompound {
+        position,
+        alternatives,
+    })
+}
+
+fn relative_subject(q: &mut Parser<'_>, op: &str) -> Parsed<String> {
+    let path = matches!(op, "child" | "has");
+    let first = relative_compound(q, path)?;
+    if path && !q.is_exhausted() {
+        // Each link gets one predicate slot. An unranked link uses all
+        // sibling positions and contributes no ordinal specificity.
+        let mut steps = vec![];
+        let mut direct = op == "child";
+        let mut current = first;
+        loop {
+            let base = if direct { 18 } else { 24 };
+            let rank = if let Some((axis, a, b)) = current.position {
+                format!("{},{a},{b}", base + axis)
+            } else {
+                format!("{base},*,0")
+            };
+            if current.alternatives.is_empty() {
+                current.alternatives.push("@*".into());
+            }
+            steps.push(format!("{rank},{}", current.alternatives.join(",")));
+            if q.is_exhausted() {
+                break;
+            }
+            if steps.len() >= 10 {
+                return Err(ParseError::unexpected_token());
+            }
+            let spaced = q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok();
+            direct = q.try_parse(|v| v.expect_delim('>')).is_ok();
+            if !direct && !spaced {
+                return Err(ParseError::unexpected_token());
+            }
+            current = relative_compound(q, true)?;
+        }
+        return Ok(format!("@chain({})", steps.join("/")));
+    }
+    let RelativeCompound {
+        position,
+        mut alternatives,
+    } = first;
+    if alternatives.is_empty() {
+        if op == "child"
+            && let Some((0, a, b)) = position
+        {
+            return Ok(format!("@position(12,{a},{b})"));
+        }
+        alternatives.push("@*".into());
+    }
+    if let Some((axis, a, b)) = position {
+        let kind = if op == "child" { 18 } else { 24 } + axis;
+        return Ok(format!(
+            "@position({kind},{a},{b},{})",
+            alternatives.join(",")
+        ));
+    }
+    let branches = alternatives
+        .iter()
+        .map(|source| format!("@{op}({source})"))
+        .collect::<Vec<_>>();
+    if branches.len() == 1 {
+        Ok(branches[0].clone())
+    } else {
+        Ok(format!("@is({})", branches.join(",")))
+    }
+}
+
+// Keep the original :where wrapper for specificity. The runtime query
+// only needs its single compound predicate.
+// A negated compound must test the class and ordinal on one sibling.
+// Keep the conjunction intact until the backend lowers the alternatives.
+fn negated_sibling_rank(p: &mut Parser<'_>) -> Parsed<String> {
+    p.expect_colon()?;
+    p.expect_function_matching("not")?;
+    p.parse_nested_block(|q| {
+        q.skip_whitespace();
+        let class = q
+            .try_parse(|v| -> Parsed<String> {
+                v.expect_delim('.')?;
+                simple_name(v)
+            })
+            .ok();
+        let (axis, a, b) = ordinal(q)?;
+        if axis > 3 || a != 0 || b != 1 {
+            return Err(ParseError::unexpected_token());
+        }
+        let prefix = class.map_or_else(String::new, |s| format!("{s}&"));
+        Ok(format!("@not({prefix}@rank({},0,1))", 5 + axis))
+    })
+}
+
+fn sibling_choices(op: &str, sources: Vec<String>) -> String {
+    let mut branches = sources
+        .into_iter()
+        .map(|source| format!("@{op}({source})"))
+        .collect::<Vec<_>>();
+    if branches.len() == 1 {
+        branches.pop().unwrap()
+    } else {
+        format!("@is({})", branches.join(","))
+    }
+}
+
+// Separators inside a nested predicate belong to that predicate.
+fn selector_parts(input: &str, delimiter: char) -> impl Iterator<Item = &str> {
+    let mut depth = 0usize;
+    input.split(move |c| {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth == 0 && c == delimiter
+    })
+}
+
+// Logical and nested selectors have already encoded the source compound.
+// Distribute one simple list while keeping each alternative on one sibling.
+fn sibling_condition(op: &str, atoms: &[String]) -> Parsed<String> {
+    let mut common = Vec::new();
+    let mut choices = None;
+    for atom in atoms {
+        if let Some((func, args)) = atom.split_once('(')
+            && matches!(func, "@is" | "@where")
+        {
+            if choices.is_some() {
+                return Err(ParseError::unexpected_token());
+            }
+            let args = args
+                .strip_suffix(')')
+                .ok_or_else(ParseError::unexpected_token)?;
+            let mut alternatives = Vec::new();
+            for branch in selector_parts(args, ',') {
+                if alternatives.len() >= 64 {
+                    return Err(ParseError::unexpected_token());
+                }
+                let mut parts = Vec::new();
+                for part in selector_parts(branch, '&') {
+                    let test = sibling_source(part)?;
+                    if func == "@where" && test.contains('(') {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    parts.push(if func == "@where" {
+                        format!("@where({test})")
+                    } else {
+                        test
+                    });
+                }
+                alternatives.push(parts.join("&"));
+            }
+            choices = Some(alternatives);
+        } else {
+            common.push(sibling_source(atom)?);
+        }
+    }
+    let base = common.join("&");
+    let mut choices = choices.unwrap_or_else(|| vec![String::new()]);
+    if base.len().saturating_mul(choices.len()) > 65536 {
+        return Err(ParseError::unexpected_token());
+    }
+    if !base.is_empty() {
+        for choice in &mut choices {
+            *choice = if choice.is_empty() {
+                base.clone()
+            } else {
+                format!("{base}&{choice}")
+            };
+        }
+    }
+    if choices.iter().any(|choice| {
+        selector_parts(choice, '&')
+            .filter(|part| part.starts_with("@has(") || part.starts_with("@child("))
+            .count()
+            > 1
+    }) {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(sibling_choices(op, choices))
+}
+
+fn sibling_source(atom: &str) -> Parsed<String> {
+    if let Some(args) = atom.strip_prefix("@not(").and_then(|s| s.strip_suffix(')'))
+        && args.split(',').all(|v| {
+            v.starts_with("@[")
+                && v.ends_with(']')
+                && !v.contains('&')
+                && !v.starts_with("@[disabled")
+        })
+    {
+        return Ok(atom.to_owned());
+    }
+    if let Some(args) = atom
+        .strip_prefix("@has(")
+        .or_else(|| atom.strip_prefix("@child("))
+        .and_then(|s| s.strip_suffix(')'))
+        && selector_parts(args, ',').count() == 1
+        && selector_parts(args, '&').all(|part| {
+            !part.contains(['(', ')']) || part.starts_with("@not(") && part.ends_with(')')
+        })
+    {
+        return Ok(atom.to_owned());
+    }
+    if atom == "@position(11,0,0)" {
+        return Ok("@empty".into());
+    }
+    if let Some(name) = atom
+        .strip_prefix("@state(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        if matches!(
+            name,
+            "hover" | "active" | "focus" | "focus-visible" | "focus-within" | "disabled"
+        ) {
+            return Ok(format!("@{name}"));
+        }
+    } else if let Some(name) = atom
+        .strip_prefix("@self(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        return Ok(name.to_owned());
+    } else if let Some(class) = atom
+        .strip_prefix("@where(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        if !class.contains(['@', '&', ',', '\u{1f}']) {
+            return Ok(atom.to_owned());
+        }
+    } else if !atom.contains(['(', ')', '&', ',', '/']) && atom != "@root" {
+        return Ok(atom.to_owned());
+    }
+    Err(ParseError::unexpected_token())
+}
+
+fn logical_segment(segment: &str) -> Parsed<(String, &str)> {
+    let edge = if segment.ends_with('>') { ">" } else { "" };
+    let base = segment.trim_end_matches('>');
+    let (compound, state) = base.split_once(':').unwrap_or((base, ""));
+    if state.contains([':', '(']) || compound.is_empty() || compound.contains("@!") {
+        return Err(ParseError::unexpected_token());
+    }
+    let mut atoms = compound.replace('.', "&");
+    if !state.is_empty() {
+        atoms.push_str(&format!("&@state({state})"));
+    }
+    Ok((atoms, edge))
+}
+
+// A nested & inside a logical branch contributes the whole parent's
+// specificity. Keep its ancestry independent of the branch's own path.
+struct LogicalParents<'a> {
+    selectors: &'a Selectors,
+    reference: std::cell::OnceCell<String>,
+}
+impl LogicalParents<'_> {
+    fn reference(&self) -> Parsed<String> {
+        if let Some(value) = self.reference.get() {
+            return Ok(value.clone());
+        }
+        let Some((_, scope)) = self.selectors.first() else {
+            return Err(ParseError::unexpected_token());
+        };
+        let mut size = 0;
+        let mut alternatives = Vec::new();
+        for (name, branch_scope) in self.selectors {
+            size += name.len() + 1;
+            if size > 4097 || branch_scope != scope {
+                return Err(ParseError::unexpected_token());
+            }
+            alternatives.push(logical_parent(name)?);
+        }
+        let value = if alternatives.len() == 1 {
+            alternatives.pop().unwrap()
+        } else {
+            format!("@is({})", alternatives.join(","))
+        };
+        Ok(self.reference.get_or_init(|| value).clone())
+    }
+}
+fn logical_parent(name: &str) -> Parsed<String> {
+    if name.contains("::") {
+        return Err(ParseError::unexpected_token());
+    }
+    let mut path = name
+        .split_whitespace()
+        .map(|segment| {
+            let (atoms, edge) = logical_segment(segment)?;
+            Ok(format!("{atoms}{edge}"))
+        })
+        .collect::<Parsed<Vec<_>>>()?;
+    let mut subject = path.pop().ok_or_else(ParseError::unexpected_token)?;
+    if !path.is_empty() {
+        subject.push_str(&format!("&@via({})", path.join("/")));
+    }
+    Ok(subject)
+}
+fn logical(
+    p: &mut Parser<'_>,
+    depth: usize,
+    parents: Option<&LogicalParents<'_>>,
+    in_scope: bool,
+) -> Parsed<String> {
+    if in_scope && p.try_parse(|q| q.expect_ident_matching("scope")).is_ok() {
+        return Ok("@scope".into());
+    }
     if depth >= 16 {
         return Err(ParseError::unexpected_token());
     }
-    if depth == 0 && p.try_parse(|q| q.expect_ident_matching("checked")).is_ok() {
-        return Ok("@self(@checked)".into());
+    if depth > 0
+        && let Ok(name) = p.try_parse(|q| -> Parsed<String> {
+            let name = simple_name(q)?;
+            if matches!(
+                name.as_str(),
+                "focus-visible"
+                    | "focus"
+                    | "focus-within"
+                    | "hover"
+                    | "active"
+                    | "disabled"
+                    | "first-child"
+                    | "last-child"
+                    | "first-of-type"
+                    | "last-of-type"
+            ) {
+                Ok(name)
+            } else {
+                Err(ParseError::unexpected_token())
+            }
+        })
+    {
+        return Ok(format!("@state({name})"));
+    }
+    if p.try_parse(|q| q.expect_ident_matching("open")).is_ok() {
+        // Internal predicate uses the same variant and relation machinery as
+        // boolean attributes, but is not an author-supplied ARIA attribute.
+        return Ok("@[$open=true]".into());
+    }
+    for name in [
+        "checked",
+        "indeterminate",
+        "placeholder-shown",
+        "valid",
+        "invalid",
+        "required",
+        "optional",
+    ] {
+        if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
+            return Ok(format!("@self(@{name})"));
+        }
+    }
+    for (name, kind) in [("only-child", 9), ("only-of-type", 10), ("empty", 11)] {
+        if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
+            return Ok(format!("@position({kind},0,0)"));
+        }
     }
     let func = p.expect_function()?.to_ascii_lowercase();
-    if depth == 0 && func == "has" {
-        return p.parse_nested_block(|arg| {
-            let direct = arg.try_parse(|q| q.expect_delim('>')).is_ok();
-            let op = if direct { "child" } else { "has" };
-            Ok(format!("@{op}({})", relative_atom(arg)?))
+    if func == "dir" {
+        return p.parse_nested_block(|q| {
+            let value = q.expect_ident()?.to_ascii_lowercase();
+            if !matches!(value.as_str(), "ltr" | "rtl") {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(format!("@dir({value})"))
+        });
+    }
+    if let Some(kind) = [
+        "nth-child",
+        "nth-last-child",
+        "nth-of-type",
+        "nth-last-of-type",
+    ]
+    .iter()
+    .position(|name| func == *name)
+    {
+        return p.parse_nested_block(|q| {
+            let (a, b) = cssparser::parse_nth(q)?;
+            if q.is_exhausted() {
+                return Ok(format!("@position({},{a},{b})", kind + 5));
+            }
+            if kind > 1 {
+                return Err(ParseError::unexpected_token());
+            }
+            q.expect_ident_matching("of")?;
+            let filters = q
+                .parse_comma_separated(|arg| relative_compound(arg, false))?
+                .into_iter()
+                .flat_map(|c| c.alternatives)
+                .collect::<Vec<_>>();
+            if filters.len() > 64 {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(format!(
+                "@position({},{a},{b},{})",
+                13 + kind,
+                filters.join(",")
+            ))
+        });
+    }
+    if func == "has" {
+        let choices = p.parse_nested_block(|args| {
+            args.parse_comma_separated(|arg| {
+                let op = if arg.try_parse(|q| q.expect_delim('>')).is_ok() {
+                    "child"
+                } else if arg.try_parse(|q| q.expect_delim('+')).is_ok() {
+                    "next"
+                } else if arg.try_parse(|q| q.expect_delim('~')).is_ok() {
+                    "later"
+                } else {
+                    "has"
+                };
+                relative_subject(arg, op)
+            })
+        })?;
+        // OR branches share :is() specificity and predicate invalidation.
+        return Ok(if choices.len() == 1 {
+            choices.into_iter().next().unwrap()
+        } else {
+            format!("@is({})", choices.join(","))
         });
     }
     if !matches!(&*func, "is" | "where" | "not") {
@@ -472,29 +1156,82 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     }
     let choices = p.parse_nested_block(|args| {
         args.parse_comma_separated(|arg| {
-            arg.skip_whitespace();
-            let mut atoms = vec![];
-            if let Ok(tag) = arg.try_parse(simple_name) {
-                atoms.push(format!("@{tag}"));
-            } else if arg.try_parse(|q| q.expect_delim('*')).is_ok() {
-                atoms.push("@*".into());
-            }
-            while !arg.is_exhausted() {
-                let atom = match arg.next_including_whitespace_and_comments()?.clone() {
-                    Token::Delim('.') => simple_name(arg)?,
-                    Token::SquareBracketBlock => arg.parse_nested_block(attribute_atom)?,
-                    Token::Colon if arg.try_parse(|q| q.expect_ident_matching("root")).is_ok() => {
-                        "@root".into()
+            // A logical branch has its own ancestor chain. It can overlap the
+            // outer selector, so concatenating the two paths would be incorrect.
+            let mut path = Vec::new();
+            let mut sibling = None;
+            loop {
+                arg.skip_whitespace();
+                let mut atoms = Vec::new();
+                if arg.try_parse(|q| q.expect_delim('&')).is_ok() {
+                    atoms.push(
+                        parents
+                            .ok_or_else(ParseError::unexpected_token)?
+                            .reference()?,
+                    );
+                } else if let Ok(tag) = arg.try_parse(simple_name) {
+                    atoms.push(format!("@{tag}"));
+                } else if arg.try_parse(|q| q.expect_delim('*')).is_ok() {
+                    atoms.push("@*".into());
+                }
+                while let Ok(atom) = arg.try_parse(|q| -> Parsed<_> {
+                    match q.next_including_whitespace_and_comments()?.clone() {
+                        Token::Delim('.') => {
+                            let name = q.expect_ident_cloned()?;
+                            if !name
+                                .chars()
+                                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':'))
+                            {
+                                return Err(ParseError::unexpected_token());
+                            }
+                            Ok(name.replace(':', "\u{1f}"))
+                        }
+                        Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
+                        Token::Colon
+                            if q.try_parse(|q| q.expect_ident_matching("root")).is_ok() =>
+                        {
+                            Ok("@root".into())
+                        }
+                        Token::Colon => logical(q, depth + 1, parents, in_scope),
+                        _ => Err(ParseError::unexpected_token()),
                     }
-                    Token::Colon => logical(arg, depth + 1)?,
-                    _ => return Err(ParseError::unexpected_token()),
-                };
-                atoms.push(atom);
+                }) {
+                    atoms.push(atom);
+                }
+                if atoms.is_empty() {
+                    return Err(ParseError::unexpected_token());
+                }
+                if let Some(condition) = sibling.take() {
+                    atoms.push(condition);
+                }
+                if path.is_empty()
+                    && let Ok(op) = arg.try_parse(|q| -> Parsed<_> {
+                        match q.next()? {
+                            Token::Delim('+') => Ok("prev"),
+                            Token::Delim('~') => Ok("earlier"),
+                            _ => Err(ParseError::unexpected_token()),
+                        }
+                    })
+                {
+                    sibling = Some(sibling_condition(op, &atoms)?);
+                    continue;
+                }
+                if arg.is_exhausted() {
+                    if !path.is_empty() {
+                        atoms.push(format!("@via({})", path.join("/")));
+                    }
+                    return Ok(atoms.join("&"));
+                }
+                let direct = arg.try_parse(|q| q.expect_delim('>')).is_ok();
+                if !direct {
+                    arg.expect_whitespace()?;
+                }
+                let mut part = atoms.join("&");
+                if direct {
+                    part.push('>');
+                }
+                path.push(part);
             }
-            if atoms.is_empty() {
-                return Err(ParseError::unexpected_token());
-            }
-            Ok(atoms.join("&"))
         })
     })?;
     Ok(format!("@{func}({})", choices.join(",")))
@@ -544,10 +1281,22 @@ fn simple_name(p: &mut Parser<'_>) -> Parsed<String> {
 
 fn state_name(p: &mut Parser<'_>) -> Parsed<String> {
     p.expect_colon()?;
+    state_ident(p)
+}
+fn state_ident(p: &mut Parser<'_>) -> Parsed<String> {
     let name = simple_name(p)?;
     if !matches!(
         name.as_str(),
-        "hover" | "active" | "disabled" | "focus" | "focus-visible" | "focus-within"
+        "hover"
+            | "active"
+            | "disabled"
+            | "focus"
+            | "focus-visible"
+            | "focus-within"
+            | "first-child"
+            | "last-child"
+            | "first-of-type"
+            | "last-of-type"
     ) {
         return Err(ParseError::unexpected_token());
     }
@@ -686,6 +1435,8 @@ fn append_rules(
     let mut selectors = selectors.into_iter().peekable();
     while let Some((class, local_prefix)) = selectors.next() {
         rules.push(StyleRule {
+            css_scope: None,
+            scope_boundary: None,
             class,
             local_prefix,
             layer: vec![],
@@ -702,14 +1453,100 @@ fn append_rules(
             media: None,
             media_upper: None,
             reduced_motion: None,
+            prefers_dark: None,
             scope: Some(0),
             origin: None,
         });
     }
 }
+// A typed initial value must be independent of layout and inherited variables.
+// Keep the supported grammar identical for registrations and computed tokens.
+pub(super) fn typed_scalar(syntax: &str, raw: &str) -> Option<String> {
+    let mut p = Parser::new(raw);
+    let value = match (syntax, p.next().ok()?) {
+        ("<number>", Token::Number { value, .. }) if value.is_finite() => value.to_string(),
+        ("<percentage>", Token::Percentage { unit_value, .. }) if unit_value.is_finite() => {
+            raw.trim().to_string()
+        }
+        ("<angle>", Token::Dimension { value, unit, .. }) => {
+            let degrees = match unit.to_ascii_lowercase().as_str() {
+                "deg" => *value,
+                "rad" => value.to_degrees(),
+                "turn" => value * 360.,
+                "grad" => value * 0.9,
+                _ => return None,
+            };
+            if !degrees.is_finite() {
+                return None;
+            }
+            format!("{degrees}deg")
+        }
+        _ => return None,
+    };
+    p.is_exhausted().then_some(value)
+}
+fn property_registration(p: &mut Parser<'_>) -> Parsed<PropertyRegistration> {
+    let (mut syntax, mut inherits, mut initial) = (None, None, None);
+    while !p.is_exhausted() {
+        if p.try_parse(|p| p.expect_semicolon()).is_ok() {
+            continue;
+        }
+        let key = p.expect_ident_cloned()?;
+        p.expect_colon()?;
+        match key.to_ascii_lowercase().as_str() {
+            "syntax" => syntax = Some(p.expect_string_cloned()?.to_string()),
+            "inherits" => {
+                inherits = Some(
+                    match p.expect_ident_cloned()?.to_ascii_lowercase().as_str() {
+                        "true" => true,
+                        "false" => false,
+                        _ => return Err(ParseError::unexpected_token()),
+                    },
+                )
+            }
+            "initial-value" => {
+                p.skip_whitespace();
+                let start = p.position();
+                p.next()?;
+                initial = Some(p.slice_from(start).to_string());
+            }
+            _ => return Err(ParseError::unexpected_token()),
+        }
+        if !p.is_exhausted() {
+            p.expect_semicolon()?;
+        }
+    }
+    let syntax = syntax.ok_or_else(ParseError::unexpected_token)?;
+    let initial = typed_scalar(&syntax, &initial.ok_or_else(ParseError::unexpected_token)?)
+        .ok_or_else(ParseError::unexpected_token)?;
+    Ok(PropertyRegistration {
+        syntax,
+        initial,
+        inherits: inherits.ok_or_else(ParseError::unexpected_token)?,
+    })
+}
+
+// Boundary rules use the normal selector and state machinery. Keeping them
+// ahead of the body makes their state available on the root itself.
+fn scope_boundaries(out: &mut Vec<StyleRule>, bounds: &CssScope, byte: usize) {
+    for (index, class) in std::iter::once(&bounds.root)
+        .chain(bounds.limit.iter())
+        .enumerate()
+    {
+        let mut rule = marker(vec![], byte);
+        rule.scope = Some(0);
+        rule.class = class.clone();
+        rule.scope_boundary = Some(index == 0);
+        rule.css_scope = Some(bounds.clone());
+        out.push(rule);
+    }
+}
+
 enum Group {
-    Query(Conditions),
+    Query(Vec<Conditions>),
     Keyframes(String),
+    Property(String),
+    Scope(CssScope),
 
     Layers(Vec<Vec<String>>),
 }
@@ -736,6 +1573,8 @@ pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
 }
 pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
     StyleRule {
+        css_scope: None,
+        scope_boundary: None,
         layer,
         byte,
         layer_rank: 0,
@@ -746,6 +1585,7 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         media: None,
         media_upper: None,
         reduced_motion: None,
+        prefers_dark: None,
         default_rule: false,
         css_warnings: None,
         declaration_base: 0,
@@ -757,6 +1597,7 @@ struct Conditions {
     lower: Option<f32>,
     upper: Option<f32>,
     reduced: Option<bool>,
+    dark: Option<bool>,
     impossible: bool,
 }
 impl Conditions {
@@ -778,6 +1619,7 @@ impl Conditions {
         media: &mut Option<(bool, f32)>,
         upper: &mut Option<f32>,
         motion: &mut Option<bool>,
+        dark: &mut Option<bool>,
     ) -> bool {
         let mut merged = Self { ..*self };
         if let Some((min, n)) = *media {
@@ -792,6 +1634,10 @@ impl Conditions {
         if merged.impossible || merged.lower.zip(merged.upper).is_some_and(|(l, h)| l > h) {
             return false;
         }
+        if dark.zip(merged.dark).is_some_and(|(a, b)| a != b) {
+            return false;
+        }
+        *dark = merged.dark.or(*dark);
         *motion = merged.reduced;
         *media = merged
             .lower
@@ -802,18 +1648,76 @@ impl Conditions {
     }
 }
 mod supports;
-fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
-    if p.try_parse(|q| q.expect_ident_matching("only")).is_ok() {
-        p.expect_ident_matching("screen")?;
-        p.expect_ident_matching("and")?;
-    } else if p.try_parse(|q| q.expect_ident_matching("screen")).is_ok() {
-        p.expect_ident_matching("and")?;
+fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<()> {
+    if let [query] = queries {
+        rules.retain_mut(|r| {
+            query.apply(
+                &mut r.media,
+                &mut r.media_upper,
+                &mut r.reduced_motion,
+                &mut r.prefers_dark,
+            )
+        });
+        return Ok(());
     }
-    let mut conditions = Conditions::default();
+    if rules.len().saturating_mul(queries.len()) > 65536 {
+        return Err(ParseError::unexpected_token());
+    }
+    let original = std::mem::take(rules);
+    for rule in original {
+        for query in queries {
+            let mut r = rule.clone();
+            if query.apply(
+                &mut r.media,
+                &mut r.media_upper,
+                &mut r.reduced_motion,
+                &mut r.prefers_dark,
+            ) {
+                rules.push(r);
+            }
+        }
+    }
+    Ok(())
+}
+fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
+    let mut queries = p.parse_comma_separated(media_branch)?;
+    queries.retain(|q| !q.impossible);
+    Ok(Group::Query(queries))
+}
+
+fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
+    let only = p.try_parse(|q| q.expect_ident_matching("only")).is_ok();
+    let print = p.try_parse(|q| q.expect_ident_matching("print")).is_ok();
+    let mut conditions = Conditions {
+        impossible: print,
+        ..Default::default()
+    };
+    if print
+        || p.try_parse(|q| q.expect_ident_matching("screen")).is_ok()
+        || p.try_parse(|q| q.expect_ident_matching("all")).is_ok()
+    {
+        if p.is_exhausted() {
+            return Ok(conditions);
+        }
+        p.expect_ident_matching("and")?;
+    } else if only {
+        return Err(ParseError::unexpected_token());
+    }
     loop {
         p.expect_parenthesis_block()?;
         p.parse_nested_block(|q| {
             let name = q.expect_ident_cloned()?;
+            if name.eq_ignore_ascii_case("prefers-color-scheme") {
+                q.expect_colon()?;
+                let value = q.expect_ident_cloned()?;
+                let dark = value.eq_ignore_ascii_case("dark");
+                if !dark && !value.eq_ignore_ascii_case("light") {
+                    return Err(ParseError::unexpected_token());
+                }
+                conditions.impossible |=
+                    conditions.dark.replace(dark).is_some_and(|old| old != dark);
+                return Ok(());
+            }
             if name.eq_ignore_ascii_case("prefers-reduced-motion") {
                 q.expect_colon()?;
                 let v = q.expect_ident_cloned()?;
@@ -851,7 +1755,7 @@ fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
         }
         p.expect_ident_matching("and")?;
     }
-    Ok(Group::Query(conditions))
+    Ok(conditions)
 }
 fn media_width(q: &mut Parser<'_>) -> Parsed<f32> {
     let Token::Dimension { value, unit, .. } = q.next()? else {
@@ -882,6 +1786,33 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         if name.eq_ignore_ascii_case("layer") {
             let names = p.parse_comma_separated(layer_name)?;
             return Ok(Group::Layers(names));
+        }
+        if name.eq_ignore_ascii_case("scope") && !self.in_scope {
+            let boundary = |p: &mut Parser<'_>| -> Parsed<String> {
+                p.expect_parenthesis_block()?;
+                p.parse_nested_block(|q| {
+                    let (class, escape) = self.selector(q, false)?;
+                    if escape.is_some() || class.contains("::") || class.contains(' ') {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    Ok(class)
+                })
+            };
+            let root = boundary(p)?;
+            let limit = if p.is_exhausted() {
+                None
+            } else {
+                p.expect_ident_matching("to")?;
+                Some(boundary(p)?)
+            };
+            return Ok(Group::Scope(CssScope { root, limit }));
+        }
+        if name.eq_ignore_ascii_case("property") {
+            let id = p.expect_ident_cloned()?;
+            if id.starts_with("--") && id.len() > 2 {
+                return Ok(Group::Property(id.to_string()));
+            }
+            return Err(ParseError::unexpected_token());
         }
         if name.eq_ignore_ascii_case("keyframes") {
             return Ok(Group::Keyframes(p.expect_ident_cloned()?.to_string()));
@@ -914,9 +1845,19 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         p: &mut Parser<'i>,
     ) -> Parsed<Vec<StyleRule>> {
         let mut result = vec![];
-        if matches!(&media, Group::Query(query) if query.impossible) {
+        if matches!(&media, Group::Query(query) if query.iter().all(|q|q.impossible)) {
             while p.next().is_ok() {}
             return Ok(result);
+        }
+        if let Group::Property(name) = &media {
+            let byte = self.base + start.position().byte_index();
+            let registration = property_registration(p)?;
+            let mut d = Declaration::new(name, &registration.initial, byte);
+            d.registration = Some(registration);
+            let mut rule = marker(vec![], byte);
+            rule.class = "@*".into();
+            rule.values.push(d);
+            return Ok(vec![rule]);
         }
         if let Group::Keyframes(name) = &media {
             let mut frames = vec![];
@@ -973,12 +1914,14 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 media: None,
                 media_upper: None,
                 reduced_motion: None,
+                prefers_dark: None,
                 layer: vec![],
                 byte: self.base + start.position().byte_index(),
             });
             return Ok(result);
         }
         let mut nested = Sheet {
+            in_scope: self.in_scope || matches!(media, Group::Scope(_)),
             source: self.source,
             recovery: self.recovery.as_deref_mut(),
             animations: Default::default(),
@@ -994,6 +1937,13 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 names[0].clone(),
                 self.base + start.position().byte_index(),
             ));
+        }
+        if let Group::Scope(bounds) = &media {
+            scope_boundaries(
+                &mut result,
+                bounds,
+                self.base + start.position().byte_index(),
+            );
         }
         let mut iter = StyleSheetParser::new(p, &mut nested);
         while let Some(item) = iter.next() {
@@ -1012,14 +1962,20 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 }
             };
             if let Group::Query(query) = &media {
-                rules.retain_mut(|r| {
-                    query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion)
-                });
+                apply_queries(query, &mut rules)?;
             }
             for r in &mut rules {
                 match &media {
                     Group::Query(_) => {}
-                    Group::Keyframes(_) => unreachable!(),
+                    Group::Scope(bounds) => {
+                        if r.css_scope.is_some()
+                            || r.values.iter().any(|d| d.registration.is_some())
+                        {
+                            return Err(ParseError::unexpected_token());
+                        }
+                        r.css_scope = Some(bounds.clone());
+                    }
+                    Group::Keyframes(_) | Group::Property(_) => unreachable!(),
 
                     Group::Layers(names) => {
                         r.layer.splice(0..0, names[0].clone());
@@ -1030,20 +1986,29 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         }
         for mut set in nested.animations {
             match &media {
-                Group::Query(query) => {
-                    if !query.apply(
-                        &mut set.media,
-                        &mut set.media_upper,
-                        &mut set.reduced_motion,
-                    ) {
-                        continue;
+                Group::Query(queries) => {
+                    if queries.len().saturating_add(self.animations.len()) > 65536 {
+                        return Err(ParseError::unexpected_token());
                     }
+                    for query in queries {
+                        let mut copy = set.clone();
+                        if query.apply(
+                            &mut copy.media,
+                            &mut copy.media_upper,
+                            &mut copy.reduced_motion,
+                            &mut copy.prefers_dark,
+                        ) {
+                            self.animations.push(copy);
+                        }
+                    }
+                    continue;
                 }
 
+                Group::Scope(_) => return Err(ParseError::unexpected_token()),
                 Group::Layers(names) => {
                     set.layer.splice(0..0, names[0].clone());
                 }
-                Group::Keyframes(_) => unreachable!(),
+                Group::Keyframes(_) | Group::Property(_) => unreachable!(),
             }
             self.animations.push(set);
         }
@@ -1070,7 +2035,31 @@ impl Properties<'_, '_> {
         result
     }
 }
+// Each alternative must independently require a positive hover state.
+// Functional negation and structural filters cannot prove device capability.
+fn requires_hover(selector: &str) -> bool {
+    fn positive(atom: &str, relative: bool) -> bool {
+        if atom == "@state(hover)" || (relative && atom == "@hover") {
+            return true;
+        }
+        let Some((op, args)) = atom.strip_suffix(')').and_then(|x| x.split_once('(')) else {
+            return false;
+        };
+        let relative = match op {
+            "@where" | "@is" => relative,
+            "@child" | "@has" | "@prev" | "@earlier" | "@next" | "@later" => true,
+            _ => return false,
+        };
+        selector_parts(args, ',')
+            .all(|branch| selector_parts(branch, '&').any(|item| positive(item, relative)))
+    }
+    selector.split_whitespace().any(|part| {
+        let part = part.trim_end_matches('>');
+        part.ends_with(":hover") || selector_parts(part, '.').any(|atom| positive(atom, false))
+    })
+}
 enum NestedGroup {
+    Scope,
     Layer(Vec<String>),
     Hover,
     Query(Group),
@@ -1081,6 +2070,19 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
     type AtRule = Vec<Declaration>;
     type Error = Error;
     fn parse_prelude(&mut self, name: CowRcStr<'i>, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        if name.eq_ignore_ascii_case("scope")
+            && self
+                .parent
+                .as_ref()
+                .is_some_and(|(sheet, _)| !sheet.in_scope)
+        {
+            p.expect_parenthesis_block()?;
+            p.parse_nested_block(|q| -> Parsed<()> {
+                q.expect_delim('&')?;
+                Ok(())
+            })?;
+            return Ok(NestedGroup::Scope);
+        }
         if name.eq_ignore_ascii_case("layer") {
             return layer_name(p).map(NestedGroup::Layer);
         }
@@ -1124,12 +2126,40 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
             .ok_or_else(ParseError::unexpected_token)?
             .1
             .clone();
-        if matches!(&group, NestedGroup::Query(Group::Query(query)) if query.impossible) {
+        if matches!(&group, NestedGroup::Query(Group::Query(query)) if query.iter().all(|q|q.impossible))
+        {
             while p.next().is_ok() {}
+            return Ok(vec![]);
+        }
+        if matches!(group, NestedGroup::Scope) {
+            let [(root, None)] = selectors.as_slice() else {
+                return Err(ParseError::unexpected_token());
+            };
+            if root.contains("::") {
+                return Err(ParseError::unexpected_token());
+            }
+            let bounds = CssScope {
+                root: root.clone(),
+                limit: None,
+            };
+            self.parent.as_mut().unwrap().0.in_scope = true;
+            let result = self.nested_rules(vec![("@scope-self".into(), None)], start, p);
+            self.parent.as_mut().unwrap().0.in_scope = false;
+            let mut scoped = result?;
+            scope_boundaries(
+                &mut self.nested,
+                &bounds,
+                self.base + start.position().byte_index(),
+            );
+            for rule in &mut scoped {
+                rule.css_scope = Some(bounds.clone());
+            }
+            self.nested.extend(scoped);
             return Ok(vec![]);
         }
         let mut rules = self.nested_rules(selectors, start, p)?;
         match group {
+            NestedGroup::Scope => unreachable!(),
             NestedGroup::Layer(layer) => {
                 self.nested.push(marker(
                     layer.clone(),
@@ -1142,14 +2172,12 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
             NestedGroup::Hover => {
                 // A hover event itself supplies evidence only for a matching hover
                 // state. Do not activate unrelated declarations on all devices.
-                if rules.iter().any(|rule| !rule.class.ends_with(":hover")) {
+                if rules.iter().any(|rule| !requires_hover(&rule.class)) {
                     return Err(ParseError::unexpected_token());
                 }
             }
             NestedGroup::Query(Group::Query(query)) => {
-                rules.retain_mut(|r| {
-                    query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion)
-                });
+                apply_queries(&query, &mut rules)?;
             }
             NestedGroup::Query(_) => unreachable!(),
         }
@@ -1200,30 +2228,368 @@ fn exclusion(p: &mut Parser<'_>) -> Parsed<String> {
     Ok(format!("[{key}!={}]", values.join("|")))
 }
 
-fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
-    p.expect_delim('&')?;
-    if p.is_exhausted() {
-        return Ok(parents.clone());
+fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
+    p.expect_colon()?;
+    let _ = p.try_parse(|q| q.expect_colon());
+    let side = p.expect_ident_cloned()?;
+    if side.eq_ignore_ascii_case("before") {
+        Ok("::before")
+    } else if side.eq_ignore_ascii_case("after") {
+        Ok("::after")
+    } else {
+        Err(ParseError::unexpected_token())
     }
-    if let Ok(op) = p.try_parse(|q| -> Parsed<_> {
-        match q.next()? {
-            Token::Delim('+') => Ok("prev"),
-            Token::Delim('~') => Ok("earlier"),
-            _ => Err(ParseError::unexpected_token()),
+}
+
+fn placeholder(p: &mut Parser<'_>) -> Parsed<()> {
+    p.expect_colon()?;
+    p.expect_colon()?;
+    // Only pseudo-elements address the hint ink. Legacy single-colon
+    // selectors match a control state and must not enter this cascade.
+    let name = p.expect_ident_cloned()?;
+    match name.to_ascii_lowercase().as_str() {
+        "placeholder"
+        | "-webkit-input-placeholder"
+        | "-moz-placeholder"
+        | "-ms-input-placeholder" => Ok(()),
+        _ => Err(ParseError::unexpected_token()),
+    }
+}
+
+// A nesting reference inside :has() describes the source, not the subject.
+// A complex parent is anchored at the document root. For arbitrary subjects
+// the parent's leading ancestor could be outside the relative search tree.
+fn nested_has(p: &mut Parser<'_>, parents: &Selectors, zero: bool) -> Parsed<String> {
+    let subject = if p
+        .try_parse(|q| {
+            q.expect_colon()?;
+            q.expect_ident_matching("root")
+        })
+        .is_ok()
+    {
+        "@root".to_owned()
+    } else {
+        relative_target(&relative_atom(p)?)
+    };
+    p.expect_colon()?;
+    p.expect_function_matching("has")?;
+    let condition = p.parse_nested_block(|q| {
+        let direct = q.try_parse(|v| v.expect_delim('>')).is_ok();
+        q.expect_delim('&')?;
+        let mut suffix = Vec::new();
+        while let Ok(atom) = q.try_parse(relative_predicate) {
+            suffix.push(atom);
         }
+        let mut choices = Vec::new();
+        let mut bytes = 0;
+        for (parent, scope) in parents {
+            if *scope != parents[0].1 || choices.len() >= 64 {
+                return Err(ParseError::unexpected_token());
+            }
+            let value = nested_has_source(parent, &subject, direct, &suffix)?;
+            bytes += value.len() + 1;
+            if bytes > 4097 {
+                return Err(ParseError::unexpected_token());
+            }
+            choices.push(value);
+        }
+        match choices.len() {
+            0 => Err(ParseError::unexpected_token()),
+            1 => Ok(choices.pop().unwrap()),
+            _ => Ok(format!("@is({})", choices.join(","))),
+        }
+    })?;
+    if zero {
+        Ok(format!("@where({}&{condition})", subject.replace('.', "&")))
+    } else {
+        Ok(format!("{subject}.{condition}"))
+    }
+}
+
+fn nested_has_source(
+    parent: &str,
+    subject: &str,
+    direct: bool,
+    suffix: &[String],
+) -> Parsed<String> {
+    let mut path = Vec::new();
+    let mut child = direct;
+    let mut parts = parent.split(' ').peekable();
+    while let Some(part) = parts.next() {
+        let base = part.trim_end_matches('>');
+        let (compound, state) = base.split_once(':').unwrap_or((base, ""));
+        let mut atoms = Vec::new();
+        for atom in compound.split('.') {
+            if atom.is_empty()
+                || atom.starts_with("@!")
+                || atom.starts_with("@has(")
+                || atom.starts_with("@child(")
+            {
+                return Err(ParseError::unexpected_token());
+            }
+            if let Some(("@prev" | "@earlier", args)) = atom.split_once('(') {
+                // A plain sibling query is ready before descendant propagation.
+                // More complex sources would need another dependency stage.
+                if parent.contains(' ')
+                    || atoms
+                        .iter()
+                        .any(|a: &String| a.starts_with("@prev(") || a.starts_with("@earlier("))
+                    || args
+                        .strip_suffix(')')
+                        .is_none_or(|s| s.is_empty() || s.contains(['(', ')', ',']))
+                {
+                    return Err(ParseError::unexpected_token());
+                }
+                atoms.push(atom.to_string());
+            } else {
+                atoms.push(sibling_source(atom)?);
+            }
+        }
+        if !state.is_empty() {
+            atoms.push(sibling_source(&format!("@state({state})"))?);
+        }
+        if parts.peek().is_none() {
+            atoms.extend_from_slice(suffix);
+            if path.is_empty() {
+                let op = if child { "child" } else { "has" };
+                return Ok(format!("@{op}({})", atoms.join("&")));
+            }
+        }
+        if direct || subject != "@root" || path.len() >= 10 {
+            return Err(ParseError::unexpected_token());
+        }
+        let kind = if child { 18 } else { 24 };
+        path.push(format!("{kind},*,0,{}", atoms.join("&")));
+        child = part.ends_with('>');
+    }
+    Ok(format!("@chain({})", path.join("/")))
+}
+fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
+    // An explicit prefix can constrain the nesting subject by ancestor
+    // or sibling. Preserve the parent compound and its pseudo-state suffix.
+    if let Ok((source, edge)) = p.try_parse(|q| -> Parsed<_> {
+        let source = relative_atom(q)?;
+        let spaced = q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok();
+        // Without whitespace the prefix constrains the nesting subject
+        // itself. Test before expect_delim can skip any whitespace.
+        if !spaced && q.try_parse(|v| v.expect_delim('&')).is_ok() {
+            return Ok((source, "same"));
+        }
+        let edge = if q.try_parse(|v| v.expect_delim('+')).is_ok() {
+            "prev"
+        } else if q.try_parse(|v| v.expect_delim('~')).is_ok() {
+            "earlier"
+        } else if q.try_parse(|v| v.expect_delim('>')).is_ok() {
+            "> "
+        } else if spaced {
+            " "
+        } else {
+            return Err(ParseError::unexpected_token());
+        };
+        q.expect_delim('&')?;
+        Ok((source, edge))
     }) {
-        let subject = relative_atom(p)?
-            .replace('&', ".")
-            .replace("@checked", "@self(@checked)");
+        if edge == "same" {
+            let test = relative_target(&source);
+            let prefixed = if parents.len() > 1 {
+                let references = LogicalParents {
+                    selectors: parents,
+                    reference: Default::default(),
+                };
+                vec![(format!("{test}.{}", references.reference()?), parents[0].1)]
+            } else {
+                parents
+                    .iter()
+                    .map(|(name, scope)| {
+                        if name.contains("::") {
+                            return Err(ParseError::unexpected_token());
+                        }
+                        let start = name.rfind(' ').map_or(0, |i| i + 1);
+                        let (path, last) = name.split_at(start);
+                        Ok((format!("{path}{test}.{last}"), *scope))
+                    })
+                    .collect::<Parsed<Selectors>>()?
+            };
+            return nested_suffix(p, &prefixed, sheet);
+        }
+        let prefixed = parents
+            .iter()
+            .map(|(name, scope)| {
+                if name.contains("::") {
+                    return Err(ParseError::unexpected_token());
+                }
+                let class = if matches!(edge, "prev" | "earlier") {
+                    if name.contains(' ') {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    let (base, state) = name.split_at(name.find(':').unwrap_or(name.len()));
+                    format!("{base}.@{edge}({source}){state}")
+                } else {
+                    format!("{}{edge}{name}", relative_target(&source))
+                };
+                Ok((class, *scope))
+            })
+            .collect::<Parsed<Selectors>>()?;
+        return nested_suffix(p, &prefixed, sheet);
+    }
+    if let Some((_, scope)) = parents.first() {
+        if let Ok(subject) = p.try_parse(|q| nested_has(q, parents, false)) {
+            return Ok(vec![(subject, *scope)]);
+        }
+        if let Ok(subject) = p.try_parse(|q| -> Parsed<_> {
+            q.expect_colon()?;
+            q.expect_function_matching("where")?;
+            q.parse_nested_block(|v| nested_has(v, parents, true))
+        }) {
+            return Ok(vec![(subject, *scope)]);
+        }
+    }
+    if let Ok(wrapped) = p.try_parse(|q| -> Parsed<Selectors> {
+        q.expect_colon()?;
+        q.expect_function_matching("where")?;
+        q.parse_nested_block(|arg| {
+            arg.expect_delim('&')?;
+            nested_suffix(arg, parents, sheet)?
+                .into_iter()
+                .map(|(name, scope)| {
+                    let path = name
+                        .split(' ')
+                        .map(|part| {
+                            let (atoms, edge) = logical_segment(part)?;
+                            Ok(format!("@where({atoms}){edge}"))
+                        })
+                        .collect::<Parsed<Vec<_>>>()?;
+                    Ok((path.join(" "), scope))
+                })
+                .collect()
+        })
+    }) {
+        return nested_suffix(p, &wrapped, sheet);
+    }
+    // An explicit & inside a leading logical function already supplies
+    // the nesting context. Keep its alternative ancestor paths independent.
+    if let Some((_, scope)) = parents.first()
+        && let Ok(subject) = p.try_parse(|q| -> Parsed<_> {
+            q.expect_colon()?;
+            let refs = LogicalParents {
+                selectors: parents,
+                reference: Default::default(),
+            };
+            let subject = logical(q, 0, Some(&refs), sheet.in_scope)?;
+            if refs.reference.get().is_none()
+                || !subject.starts_with("@is(") && !subject.starts_with("@where(")
+            {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(subject)
+        })
+    {
+        return nested_suffix(p, &vec![(subject, *scope)], sheet);
+    }
+    p.expect_delim('&')?;
+    nested_suffix(p, parents, sheet)
+}
+
+fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
+    if let Ok(side) = p.try_parse(|q| -> Parsed<_> {
+        if q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok() {
+            return Err(ParseError::unexpected_token());
+        }
+        generated_side(q)
+    }) {
         return parents
             .iter()
             .map(|(name, scope)| {
-                let simple = name.replace("@self(@checked)", "@checked");
-                if simple.contains([' ', ':', '(', ')', '>']) {
+                if name.contains("::") {
                     return Err(ParseError::unexpected_token());
                 }
+                Ok((format!("{name}{side}"), *scope))
+            })
+            .collect();
+    }
+    if let Ok(spaced) = p.try_parse(|q| -> Parsed<bool> {
+        let spaced = q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok();
+        placeholder(q)?;
+        Ok(spaced)
+    }) {
+        let suffix = if spaced {
+            " @*::placeholder"
+        } else {
+            "::placeholder"
+        };
+        return parents
+            .iter()
+            .map(|(name, scope)| {
+                if name.contains("::") {
+                    return Err(ParseError::unexpected_token());
+                }
+                Ok((format!("{name}{suffix}"), *scope))
+            })
+            .collect();
+    }
+    if p.is_exhausted() {
+        return Ok(parents.clone());
+    }
+    if let Ok((op, extra)) = p.try_parse(|q| -> Parsed<_> {
+        let extra = if q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok() {
+            None
+        } else {
+            q.try_parse(relative_atom).ok()
+        };
+        let op = match q.next()? {
+            Token::Delim('+') => "prev",
+            Token::Delim('~') => "earlier",
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        Ok((op, extra))
+    }) {
+        let (target, _) = sheet.selector(p, false)?;
+        // A sibling predicate belongs to the first compound, before its
+        // interaction state, generated side, or any descendant edge.
+        let (subject, tail) = target.split_at(target.find([' ', ':', '>']).unwrap_or(target.len()));
+        if subject.contains("@prev(") || subject.contains("@earlier(") {
+            return Err(ParseError::unexpected_token());
+        }
+        return parents
+            .iter()
+            .map(|(name, scope)| {
+                // Siblings have the same ancestors. Move the final compound
+                // into the relation without changing the path to their parent.
+                let (prefix, last) = name.split_at(name.rfind(' ').map_or(0, |i| i + 1));
+                let (base, state) = last.split_once(':').unwrap_or((last, ""));
+                if base.contains("@!") {
+                    return Err(ParseError::unexpected_token());
+                }
+                let mut atoms = base.split('.').map(str::to_owned).collect::<Vec<_>>();
+                if !state.is_empty() {
+                    atoms.push(format!("@state({state})"));
+                }
+                if let Some(extra) = &extra {
+                    atoms.extend(extra.split('&').map(str::to_owned));
+                }
+                // One-branch :is() is a compound. Its ancestor predicates also
+                // hold for the target because both have the same parent.
+                let mut tests = Vec::new();
+                let mut paths = String::new();
+                for atom in &atoms {
+                    if let Some(args) = atom.strip_prefix("@is(").and_then(|v| v.strip_suffix(')'))
+                        && selector_parts(args, ',').count() == 1
+                    {
+                        for part in selector_parts(args, '&') {
+                            if part.starts_with("@via(") {
+                                paths.push('.');
+                                paths.push_str(part);
+                            } else {
+                                tests.push(part.to_string());
+                            }
+                        }
+                    } else {
+                        tests.push(atom.clone());
+                    }
+                }
+                let condition = sibling_condition(op, &tests)?;
                 Ok((
-                    format!("{subject}.@{op}({})", simple.replace('.', "&")),
+                    format!("{prefix}{subject}{paths}.{condition}{tail}"),
                     *scope,
                 ))
             })
@@ -1243,10 +2609,22 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             })
             .collect();
     }
+    let references = LogicalParents {
+        selectors: parents,
+        reference: Default::default(),
+    };
     let mut compound = String::new();
     while let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
-        let atom = attached_atom(q, 0)?;
-        if atom.starts_with("@not(") {
+        let atom = attached_atom(q, Some(&references))?;
+        // Retain the compact terminal class exclusion form. In other
+        // positions :not() is an ordinary compound predicate and can be
+        // followed by another condition or a state on the same element.
+        if q.is_exhausted()
+            && atom
+                .strip_prefix("@not(")
+                .and_then(|a| a.strip_suffix(')'))
+                .is_some_and(|a| !a.contains(['@', '&', '(', ')', '\u{1f}']))
+        {
             return Err(ParseError::unexpected_token());
         }
         Ok(atom)
@@ -1270,19 +2648,60 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     if compound.is_empty() && state.is_none() && guards.is_empty() {
         return Err(ParseError::unexpected_token());
     }
+    let tail = if p.is_exhausted() {
+        String::new()
+    } else if let Ok(side) = p.try_parse(generated_side) {
+        side.to_string()
+    } else if p
+        .try_parse(|q| -> Parsed<()> {
+            if q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok() {
+                return Err(ParseError::unexpected_token());
+            }
+            placeholder(q)
+        })
+        .is_ok()
+    {
+        "::placeholder".into()
+    } else {
+        let direct = p.try_parse(|q| q.expect_delim('>')).is_ok();
+        if !direct {
+            p.expect_whitespace()?;
+        }
+        let (rest, _) = sheet.selector(p, false)?;
+        format!("{}{rest}", if direct { "> " } else { " " })
+    };
+    // Both occurrences of & have the specificity of the strongest parent,
+    // even if only a weaker branch matches this element.
+    let combined;
+    let parents = if parents.len() > 1
+        && let Some(group) = references.reference.get()
+    {
+        combined = vec![(group.clone(), parents[0].1)];
+        &combined
+    } else {
+        parents
+    };
     parents
         .iter()
         .map(|(name, scope)| {
             let last = name.rsplit(' ').next().unwrap_or_default();
             let (base, old) =
                 name.split_at(name.len() - last.len() + last.find(':').unwrap_or(last.len()));
-            if name.contains("::") || (!old.is_empty() && state.is_some()) {
+            if name.contains("::") || (old.contains('(') && state.is_some()) {
                 return Err(ParseError::unexpected_token());
             }
             let suffix = state
                 .as_ref()
                 .map_or_else(|| old.to_string(), |s| format!(":{s}"));
-            Ok((format!("{base}{compound}{guards}{suffix}"), *scope))
+            let prior = if !old.is_empty() && state.is_some() {
+                format!(".@state({})", &old[1..])
+            } else {
+                String::new()
+            };
+            Ok((
+                format!("{base}{prior}{compound}{guards}{suffix}{tail}"),
+                *scope,
+            ))
         })
         .collect()
 }
@@ -1391,13 +2810,26 @@ impl<'i> DeclarationParser<'i> for Properties<'_, '_> {
         Ok(out)
     }
 }
+// The layout backend currently has horizontal writing axes. Canonicalize
+// before cascade so physical and logical constraints compete in source order.
+fn physical_size(key: &str) -> &str {
+    match key {
+        "inline-size" => "width",
+        "block-size" => "height",
+        "min-inline-size" => "min-width",
+        "min-block-size" => "min-height",
+        "max-inline-size" => "max-width",
+        "max-block-size" => "max-height",
+        _ => key,
+    }
+}
 fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>> {
     let canonical;
     let key = if key.starts_with("--") {
         key
     } else {
         canonical = key.to_ascii_lowercase();
-        match canonical.as_str() {
+        match physical_size(&canonical) {
             "grid-gap" => "gap",
             "grid-row-gap" => "row-gap",
             "grid-column-gap" => "column-gap",
@@ -1421,7 +2853,7 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
             | "-webkit-align-self"
             | "-webkit-justify-content"
             | "-webkit-order" => &canonical[8..],
-            _ => &canonical,
+            other => other,
         }
     };
     let joined = parts.join(" ");
@@ -1559,6 +2991,18 @@ mod tests {
     }
 
     #[test]
+    fn media_lists_keep_screen_alternatives() {
+        let rules = parse(
+            "@media print, screen and (min-width:769px), (max-width:400px) {.a{color:red}}",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0].media, Some((true, 769.)));
+        assert_eq!(rules[1].media, Some((false, 400.)));
+        assert!(parse("@media print {.a{color:red}}", 0).unwrap().is_empty());
+    }
+    #[test]
     fn media_accepts_single_width_or_motion_queries() {
         let rule = parse(
             "@media (prefers-reduced-motion: reduce) { .a { opacity: 1 } }",
@@ -1639,6 +3083,310 @@ mod recovery_tests {
     use super::*;
 
     #[test]
+    fn semantic_direction_requires_one_known_identifier() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            ".a:dir(RTL),.b:dir(auto),.c:dir(ltr rtl),.d:dir(),.e:dir('rtl'){color:red}",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(report.rules, 4);
+        assert_eq!(rules[0].class, "a.@dir(rtl)");
+    }
+
+    #[test]
+    fn logical_paths_keep_inner_edges_local() {
+        let mut report = Recovery::default();
+        let css = ".menu :where(li:not(.title) > details > summary:not(.muted)),.menu :is(.a >),.menu :not(> .b),.menu :is(.a .b, .c) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 2);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "menu @where(@summary&@not(muted)&@via(@li&@not(title)>/@details>))",
+                "menu @is(b&@via(a),c)",
+            ]
+        );
+    }
+
+    #[test]
+    fn relative_exclusions_are_one_predicate() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".a:has(input:not([type=submit],[type=button]):focus,select:focus),.b:nth-child(2 of :not(button,input)),.c:has(:not(:checked,.dynamic)),.d:has(:not([disabled])),.e:has(:not(.dynamic:focus)),.f:has(:not(:unknown)) {color:red}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 3);
+        assert_eq!(
+            rules[0].class,
+            "a.@is(@has(@input&@not(@[type=submit],@[type=button])&@focus),@has(@select&@focus))"
+        );
+        assert_eq!(rules[1].class, "b.@position(13,0,2,@not(@button,@input))");
+        assert_eq!(rules[2].class, "c.@has(@not(@state(checked),dynamic))");
+    }
+    #[test]
+    fn relative_compounds_keep_logical_state_and_scope() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".a:has(> :is(.x,.y):focus), .b:has(:last-child:where(.x,.y)), .c:nth-child(2 of input:is(.x,.y):checked), .bad:has(> .x > > :checked), .bad:has(> :is(.x,:unknown)), .bad:nth-child(2 of :first-child) { color:red }",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 3);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "a.@is(@child(@focus&x),@child(@focus&y))",
+                "b.@position(25,0,1,@where(x),@where(y))",
+                "c.@position(13,0,2,@input&@checked&x,@input&@checked&y)"
+            ]
+        );
+    }
+    #[test]
+    fn constraint_states_compose_without_assuming_user_interaction() {
+        let mut report = Recovery::default();
+        let rules=parse_rules("input:required:invalid, textarea:optional, .form:has(>input:valid), .x:has(:not(:invalid)), .bad:user-invalid {color:red}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "@input.@self(@required).@self(@invalid)",
+                "@textarea.@self(@optional)",
+                "form.@child(@input&@valid)",
+                "x.@has(@not(@state(invalid)))"
+            ]
+        );
+    }
+
+    #[test]
+    fn scoped_hover_requires_evidence_in_every_alternative() {
+        let source = ".list{@scope(&){@media (hover:hover){& :where(:scope>.item:hover,:scope>:has(.item:hover)){color:red}}}}";
+        let rules = parse_rules(source, 0, None).unwrap();
+        assert!(
+            rules
+                .iter()
+                .any(|r| r.css_scope.is_some() && !r.values.is_empty())
+        );
+        for branch in [".item", ":not(:hover)", ":has(.item)"] {
+            assert!(parse_rules(&source.replace(":has(.item:hover)", branch), 0, None).is_err());
+        }
+    }
+
+    #[test]
+    fn nested_exclusions_do_not_consume_the_following_predicates() {
+        let css = ".panel { &:not(.closed):has(>input:checked), &:not(input):empty, &:not(.disabled):focus {color:red} }";
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 0);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "panel.@not(closed).@child(@input&@checked)",
+                "panel.@not(@input).@position(11,0,0)",
+                "panel.@not(disabled):focus",
+            ]
+        );
+    }
+    #[test]
+    fn logical_subject_lists_keep_their_paths_and_require_a_nesting_reference() {
+        let css = ".tree {
+            :is(&,& :is(ul,menu)):has(>li>details[open]) { &>li { opacity:0 } }
+            :where(&,& .inner) > button { height:30px }
+            :is(.unrelated,.other) { width:10px }
+        }";
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@is(tree,@is(@ul,@menu)&@via(tree)).@chain(18,*,0,@li/18,*,0,@details&@[open])> @li",
+                "@where(tree,inner&@via(tree))> @button"
+            ]
+        );
+    }
+
+    #[test]
+    fn logical_nesting_groups_both_references_for_maximum_specificity() {
+        let rules = parse_rules(
+            ".low,.high.other { &:not(&:active) {height:50px} }",
+            0,
+            None,
+        )
+        .unwrap();
+        let classes = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            classes,
+            ["@is(low,high&other).@not(@is(low,high&other)&@state(active))"]
+        );
+    }
+
+    #[test]
+    fn logical_nesting_keeps_parent_path_and_rejects_unbound_references() {
+        let mut report = Recovery::default();
+        let css = ".row { & > .item { &:not(&:active,&:last-of-type) {color:red} } } .outside:not(&:hover) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        let matched = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .collect::<Vec<_>>();
+        assert_eq!(matched.len(), 1);
+        assert_eq!(
+            matched[0].class,
+            "row> item.@not(item&@via(row>)&@state(active),item&@via(row>)&@state(last-of-type))"
+        );
+    }
+
+    #[test]
+    fn structural_logical_arguments_keep_their_position_queries() {
+        let mut report = Recovery::default();
+        let css = ".a:not(:empty), .b:where(:only-child), .c:is(:only-of-type), .d:not(:empty()) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "a.@not(@position(11,0,0))",
+                "b.@where(@position(9,0,0))",
+                "c.@is(@position(10,0,0))"
+            ]
+        );
+    }
+
+    #[test]
+    fn projected_empty_conditions_reject_function_syntax() {
+        let mut report = Recovery::default();
+        let css = ".row:has(> .slot:empty), .row:has(.slot:not(:empty)), .row:has(.slot:empty()) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "row.@child(slot&@empty)",
+                "row.@has(slot&@not(@state(empty)))"
+            ]
+        );
+    }
+
+    #[test]
+    fn placeholder_visibility_is_separate_from_hint_paint() {
+        let mut report = Recovery::default();
+        let rules=parse_rules("input:placeholder-shown::placeholder, .group:has(> textarea:placeholder-shown), .field:not(:placeholder-shown), input:placeholder-shown() {color:red}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "@input.@self(@placeholder-shown)::placeholder",
+                "group.@child(@textarea&@placeholder-shown)",
+                "field.@not(@self(@placeholder-shown))",
+            ]
+        );
+    }
+
+    #[test]
+    fn subject_ordinals_do_not_filter_the_counted_siblings() {
+        let mut report = Recovery::default();
+        let css = ".group { &:has(> .child:nth-child(2n+1)) > button, &:has(input:only-of-type), &:has(> .item :nth-child(2)), &:has(> .item >), &:has(>.x:nth-of-type(nope)) {color:red} }";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 2);
+        let classes = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            classes,
+            [
+                "group.@position(18,2,1,child)> @button",
+                "group.@position(29,0,0,@input)",
+                "group.@chain(18,*,0,item/24,0,2,@*)"
+            ]
+        );
+    }
+
+    #[test]
+    fn nested_references_keep_source_state_and_path() {
+        let css = r#".toggle { :where(:root:has(&:checked)) {--lock: } .group:has(> &:focus) {color:red} }
+        .panel > .toggle:checked { :root:has(&) {color:blue} }
+        .toggle { :root:has(&:unknown) {color:green} }"#;
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@where(@root&@has(toggle&@checked))",
+                "group.@child(toggle&@focus)",
+                "@root.@chain(24,*,0,panel/18,*,0,toggle&@checked)"
+            ]
+        );
+    }
+    #[test]
+    fn nested_relative_lists_preserve_sibling_edges_and_reject_recursive_dependencies() {
+        let css = ".panel { &.open, .switch:checked ~ & { :root:has(&) {--flag: } } }
+                   .a:has(.b) { :root:has(&) {color:red} }
+                   .a:first-child + .b { :root:has(&) {color:blue} }";
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 2);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            ["@root.@is(@has(panel&open),@has(panel&@earlier(switch&@checked)))"]
+        );
+    }
+    #[test]
+    fn nested_subjects_preserve_both_edges_and_the_state_target() {
+        let css = ".a { [dir=rtl] &,[title] > &,.flag:checked + &, &:focus-visible ~ .panel .label, & > :first-child, & *:hover {color:red} }";
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 0);
+        let classes = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            classes,
+            [
+                "@[dir=rtl] a",
+                "@[title]> a",
+                "a.@prev(flag&@checked)",
+                "panel.@earlier(a&@focus-visible) label",
+                "a> @*:first-child",
+                "a @*:hover"
+            ]
+        );
+    }
+
+    #[test]
+    fn filtered_indices_and_relations_keep_invalid_branches_local() {
+        let mut report = Recovery::default();
+        let css = ".x:nth-child(2n+1 of [title], input:checked),.x:nth-last-child(-n+2 of .item),.x:nth-child(1 of),.x:nth-of-type(2 of .item),.x:has(~ .next, > .child),.x:has(+ ) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 3);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "x.@position(13,2,1,@[title],@input&@checked)",
+                "x.@position(14,-1,2,item)",
+                "x.@is(@later(next),@child(child))",
+            ]
+        );
+        assert!(parse(css, 0).is_err());
+    }
+
+    #[test]
     fn recovery_is_local_and_preserves_offsets() {
         let css = "@unknown { .wrong { color: red } } @layer a { :host, .ok { broken; color: blue; animation: missing 1s } } .after { width: 8px }";
         assert!(parse(css, 7).is_err());
@@ -1669,6 +3417,21 @@ mod recovery_tests {
             assert_eq!(outer.layer, ["outer"]);
             assert_eq!(outer.values[0].name, "width");
         }
+    }
+
+    #[test]
+    fn consecutive_states_keep_each_condition() {
+        let rules=parse(".a:active:focus,.b:focus:hover:active {color:red} .c:focus { &:hover {color:blue} } .d { & :active:focus {color:red} }",0).unwrap();
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "a.@state(active):focus",
+                "b.@state(focus).@state(hover):active",
+                "c.@state(focus):hover",
+                "d @*.@state(active):focus"
+            ]
+        );
+        assert!(parse(".a:active:unknown{color:red}", 0).is_err());
     }
 
     #[test]
@@ -1741,6 +3504,143 @@ mod recovery_tests {
         );
     }
     #[test]
+    fn placeholder_aliases_keep_state_and_reject_legacy_control_selectors() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            "::-WEBKIT-input-placeholder {color:red}
+             input::-moz-placeholder {color:red}
+             .field:focus::-ms-input-placeholder {color:red}
+             .field {
+                 &:focus::-webkit-input-placeholder {color:red}
+                 & ::-moz-placeholder {color:red}
+             }
+             .field:-moz-placeholder {color:red}
+             .field:-ms-input-placeholder {color:red}
+             .field::-bad-placeholder {color:red}",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(report.rules, 3);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@*::placeholder",
+                "@input::placeholder",
+                "field:focus::placeholder",
+                "field:focus::placeholder",
+                "field @*::placeholder"
+            ]
+        );
+    }
+    #[test]
+    fn placeholder_keeps_descendant_boundary() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            "::placeholder {color:red} .editor { &::placeholder, & ::placeholder {color:blue} }",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(report.rules, 0);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@*::placeholder",
+                "editor::placeholder",
+                "editor @*::placeholder"
+            ]
+        );
+    }
+    #[test]
+    fn nested_positions_match_flat_selectors() {
+        for formula in ["2", "odd", "-n+4", "2n + 1"] {
+            let mut report = Recovery::default();
+            let source = format!(
+                ".item:nth-child({formula}) {{color:blue}} .item {{ &:nth-child({formula}) {{color:red}} }}"
+            );
+            let rules = parse_rules(&source, 0, Some(&mut report)).unwrap();
+            let classes = rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(classes.len(), 2);
+            assert_eq!(classes[0], classes[1]);
+        }
+
+        for state in ["first-child", "last-child", "first-of-type", "last-of-type"] {
+            let nested = format!(".item {{ &:{state} {{color:red}} }}");
+            let mut report = Recovery::default();
+            let rules = parse_rules(&nested, 0, Some(&mut report)).unwrap();
+            assert_eq!(
+                rules.iter().find(|r| !r.values.is_empty()).unwrap().class,
+                format!("item:{state}")
+            );
+        }
+    }
+    #[test]
+    fn prefixes_and_siblings_retain_generated_sides_and_guards() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".box { [dir=rtl] &:before, .flag + &:focus-within::after, & + .item:not(:nth-child(2))::before, & ~ .next:focus > .child {color:red} } .box + .next:focus > .child {color:blue}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 0);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "@[dir=rtl] box::before",
+                "box.@prev(flag):focus-within::after",
+                "item.@not(@position(5,0,2)).@prev(box)::before",
+                "next.@earlier(box):focus> child",
+                "next.@prev(box):focus> child"
+            ]
+        );
+    }
+
+    #[test]
+    fn sibling_lists_preserve_source_conjunction_and_target() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".group { &>input:is([type=checkbox],[type=radio]):checked~.title:after, &:where(input:is(.a,.b):checked~.body) {color:red} & input:is(:checked,:indeterminate) {&~.off {opacity:0}} } .bad:is(.a,:unknown) + .x {color:red}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "group> title.@is(@earlier(@input&@checked&@[type=checkbox]),@earlier(@input&@checked&@[type=radio]))::after",
+                "group.@where(body&@is(@earlier(@input&@checked&a),@earlier(@input&@checked&b)))",
+                "group off.@is(@earlier(@input&@checked),@earlier(@input&@indeterminate))"
+            ]
+        );
+    }
+    #[test]
+    fn nested_sibling_prefix_and_zero_weight_are_independent() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".wrap { & > .toggle { &:checked + .next, :where(&:checked ~ .other) > .child, :where(&) {color:blue} } } .toggle { :where(&::before), :where(&:unknown) {color:red} }",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 2);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "wrap> next.@prev(toggle&@checked)",
+                "@where(wrap)> @where(other&@earlier(toggle&@checked))> child",
+                "@where(wrap)> @where(toggle)"
+            ]
+        );
+    }
+    #[test]
     fn nested_edges_preserve_relation_and_focus_state() {
         let mut report = Recovery::default();
         let rules = parse_rules(
@@ -1763,14 +3663,72 @@ mod recovery_tests {
     }
 
     #[test]
-    fn guarded_active_and_partial_focus_list_keep_their_states() {
+    fn attached_nesting_prefix_keeps_the_subject_and_its_ancestor_edges() {
+        let css = ".box > .item {input& {width:12px} input & {width:13px} & input {width:14px}
+            .active[title]&:focus {height:15px} }
+            .item,.high.other {button& {width:21px}}";
+        let rules = parse_rules(css, 0, None).unwrap();
+        let classes = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            classes,
+            [
+                "box> @input.item",
+                "@input box> item",
+                "box> item @input",
+                "box> active.@[title].item:focus",
+                "@button.@is(item,high&other)"
+            ]
+        );
+    }
+
+    #[test]
+    fn sibling_sources_keep_descendant_evidence_on_one_element() {
+        let mut report = Recovery::default();
+        let css = ".tab { &:is(.tabs > .tab) { &:is(label:has(:checked)) { & + .panel {display:block} } } }
+                   .box:has(.x):has(.y) + .target {width:40px}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        let selectors = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            selectors,
+            ["panel.@via(tabs>).@prev(tab&tab&@label&@has(@checked))"]
+        );
+        assert_eq!(report.rules, 1);
+    }
+
+    #[test]
+    fn nested_focus_accepts_compound_exclusions_and_chained_states() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(".item { &[tabindex]:focus:not(.closed,.item[open]) {width:10px} &:focus-within:not(.closed):hover {height:20px} &:active.foo[data-x] {color:red} &:focus:unknown {color:red} }",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules[0].class,
+            "item.@[tabindex].@state(focus).@not(closed,item&@[open])"
+        );
+        assert_eq!(
+            rules[1].class,
+            "item.@state(focus-within).@not(closed):hover"
+        );
+        assert_eq!(rules[2].class, "item.@state(active).foo.@[data-x]");
+    }
+
+    #[test]
+    fn guarded_active_and_relative_focus_list_keep_their_states() {
         let mut report = Recovery::default();
         let rules = parse_rules(r#".btn {
             &:active:not(.locked,[aria-pressed=true],[aria-current]:not([aria-current=false],[aria-current=""])) { color: blue }
             &:focus-visible, &:has(:focus-visible) { outline-width: 2px }
         }"#,0,Some(&mut report)).unwrap();
-        assert_eq!(report.rules, 1);
-        assert_eq!(rules.len(), 2);
+        assert_eq!(report.rules, 0);
+        assert_eq!(rules.len(), 3);
+        assert_eq!(rules[2].class, "btn.@has(@focus-visible)");
         assert_eq!(
             rules[0].class,
             "btn.@!locked,[aria-pressed=true],[aria-current!=false|]:active"

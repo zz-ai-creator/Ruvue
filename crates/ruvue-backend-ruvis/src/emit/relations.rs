@@ -1,10 +1,12 @@
 //! Resolve relative selectors to template sources and runtime dependency bits.
 //! Bits 0..12 are interaction, 13..20 are local classes in the live lookup.
 use super::*;
+use crate::style::branches;
 use ruvue_compiler::StyleRule;
 #[derive(PartialEq)]
 pub(super) struct Query {
     kind: usize,
+    dependency: usize,
     source: String,
     scope: Option<usize>,
 }
@@ -16,10 +18,70 @@ fn class(node: &UiNode, name: &str) -> bool {
     })
 }
 fn source(node: &UiNode, q: &Query, possible: bool) -> bool {
-    if q.scope.is_some_and(|scope| !node.scopes.contains(&scope)) {
+    if matches!(q.kind, 13 | 14 | 18..=29) {
+        return branches(&q.source, ',')
+            .skip(3)
+            .any(|filter| matches_source(node, filter, q.scope, possible));
+    }
+    if matches!(q.kind,5..=14|18..=29) {
+        return true;
+    }
+    matches_source(node, &q.source, q.scope, possible)
+}
+fn bound_test<'a>(node: &'a UiNode, atom: &str) -> Option<(&'a str, [bool; 2])> {
+    crate::style::boolean_selector(node, atom.strip_prefix("@[")?.strip_suffix(']')?)
+}
+fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: bool) -> bool {
+    if scope.is_some_and(|scope| !node.scopes.contains(&scope)) {
         return false;
     }
-    q.source.split('&').all(|atom| {
+    branches(source, '&').all(|atom| {
+        if let Some(("@not", args)) = crate::style::alternatives(atom) {
+            // Static matches disqualify the source permanently. Dynamic
+            // class and interaction exclusions are checked on projection.
+            return !branches(args, ',').any(|part| {
+                if let Some((_, values)) = bound_test(node, part) {
+                    values == [true, true]
+                } else if !part.starts_with('@') {
+                    class(node, part)
+                } else {
+                    !part.starts_with("@state(")
+                        && crate::style::matches_atom(node, part, |_| false)
+                }
+            });
+        }
+        if matches!(
+            atom,
+            "@hover" | "@active" | "@focus" | "@focus-visible" | "@focus-within" | "@disabled"
+        ) {
+            return true;
+        }
+        if atom == "@empty" {
+            return true;
+        }
+        if matches!(atom, "@valid" | "@invalid" | "@required" | "@optional") {
+            let requirement = matches!(atom, "@required" | "@optional");
+            return match node.source_tag.as_str() {
+                "input" => match node.attribute("role").or_else(|| node.attribute("type")) {
+                    Some("radio" | "url") => requirement,
+                    _ => true,
+                },
+                "textarea" => true,
+                "select" => requirement,
+                _ => false,
+            };
+        }
+        if atom == "@placeholder-shown" {
+            // The placeholder binding has moved to the live link by now.
+            // Only projection knows whether this editor actually has a hint.
+            return crate::style::is_editor_node(node);
+        }
+        if atom == "@indeterminate" {
+            return node.source_tag == "progress" && node.attribute("value").is_none()
+                || node.source_tag == "input"
+                    && (node.attribute("type") == Some("checkbox")
+                        || node.attribute("role") == Some("checkbox"));
+        }
         if atom == "@checked" {
             return node.source_tag == "input"
                 && (matches!(node.attribute("type"), Some("checkbox" | "radio"))
@@ -45,47 +107,311 @@ fn available(node: &UiNode, q: &Query) -> bool {
             .filter(|c| c.content.is_none())
             .any(|c| available(c, q))
 }
+fn collect_atoms<'a>(atom: &'a str, out: &mut Vec<&'a str>) {
+    if let Some(path) = atom.strip_prefix("@via(").and_then(|s| s.strip_suffix(')')) {
+        out.push(atom);
+        for segment in crate::style::branches(path, '/') {
+            for item in crate::style::branches(segment.trim_end_matches('>'), '&') {
+                collect_atoms(item, out);
+            }
+        }
+    } else if let Some((_, args)) = crate::style::alternatives(atom) {
+        for branch in crate::style::branches(args, ',') {
+            for part in crate::style::branches(branch, '&') {
+                collect_atoms(part, out);
+            }
+        }
+    } else {
+        out.push(atom);
+    }
+}
+fn normalize(source: &str) -> String {
+    branches(source, ',')
+        .map(|filter| {
+            filter
+                .split('&')
+                .map(|a| {
+                    a.strip_prefix("@where(")
+                        .and_then(|s| s.strip_suffix(')'))
+                        .unwrap_or(a)
+                })
+                .collect::<Vec<_>>()
+                .join("&")
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+        .replace('\u{1f}', ":")
+}
+fn intern(queries: &mut Vec<Query>, q: Query, byte: usize) -> Result<usize, (usize, String)> {
+    Ok(if let Some(i) = queries.iter().position(|v| *v == q) {
+        i
+    } else {
+        if queries.len() == 10 {
+            return Err((
+                byte,
+                "At most ten distinct live relationship predicates".into(),
+            ));
+        }
+        queries.push(q);
+        queries.len() - 1
+    })
+}
+fn bind_chain(
+    root: &UiNode,
+    rule: &StyleRule,
+    path: &str,
+    queries: &mut Vec<Query>,
+) -> Result<String, (usize, String)> {
+    let mut links = Vec::new();
+    for step in branches(path, '/') {
+        let kind = step
+            .split(',')
+            .next()
+            .and_then(|v| v.parse::<usize>().ok())
+            .filter(|kind| (18..=29).contains(kind))
+            .ok_or_else(|| (rule.byte, "Invalid relative path".into()))?;
+        let q = Query {
+            kind,
+            dependency: 0,
+            source: normalize(&step.replacen(",*,", ",1,", 1)),
+            scope: rule.scope,
+        };
+        if !available(root, &q) {
+            return Ok(format!("@absent(@chain({path}))"));
+        }
+        links.push(q);
+    }
+    let mut index = None;
+    for mut link in links.into_iter().rev() {
+        if let Some(id) = index {
+            link.dependency = 1usize << (21 + id);
+        }
+        index = Some(intern(queries, link, rule.byte)?);
+    }
+    Ok(format!("@rel{}(@chain({path}))", index.unwrap()))
+}
 type Bound = Result<(Vec<StyleRule>, Vec<Query>), (usize, String)>;
 pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
+    let possible = template_classes(root);
     let mut queries = vec![];
     let mut bound = vec![];
-    'rules: for rule in rules {
+    let mut auxiliary = std::collections::BTreeSet::new();
+    for rule in rules {
         let mut r = rule.clone();
+        // Unreachable rules must not consume one of the live predicate slots.
+        if rule
+            .class
+            .split_whitespace()
+            .chain(
+                rule.css_scope
+                    .iter()
+                    .flat_map(|bounds| bounds.root.split_whitespace()),
+            )
+            .any(|part| {
+                crate::style::selector(part).0.split('.').any(|atom| {
+                    !atom.is_empty()
+                        && !atom.starts_with('@')
+                        && !crate::style::matches_atom(root, atom, |name| possible.contains(name))
+                })
+            })
+        {
+            bound.push(r);
+            continue;
+        }
         for part in rule.class.split_whitespace() {
-            for atom in part.trim_end_matches('>').split('.') {
+            let mut atoms = Vec::new();
+            for atom in crate::style::selector(part).0.split('.') {
+                collect_atoms(atom, &mut atoms);
+            }
+            for atom in atoms {
                 let Some((op, arg)) = atom.split_once('(') else {
                     continue;
                 };
+                if op == "@chain" {
+                    let replacement = bind_chain(
+                        root,
+                        rule,
+                        arg.strip_suffix(')').unwrap_or_default(),
+                        &mut queries,
+                    )?;
+                    r.class = r.class.replace(atom, &replacement);
+                    continue;
+                }
                 let kind = match op {
+                    "@position" => {
+                        let mut values = branches(arg.strip_suffix(')').unwrap_or_default(), ',');
+                        let kind = values.next().and_then(|v| v.parse::<usize>().ok());
+                        if !matches!(kind, Some(5..=14 | 18..=29))
+                            || !(0..2)
+                                .all(|_| values.next().is_some_and(|v| v.parse::<i32>().is_ok()))
+                            || if matches!(kind, Some(13 | 14 | 18..=29)) {
+                                !(1..=64).contains(&values.count())
+                            } else {
+                                values.next().is_some()
+                            }
+                        {
+                            return Err((r.byte, "Invalid structural selector".into()));
+                        }
+                        kind.unwrap()
+                    }
                     "@self" => 0,
                     "@has" => 1,
                     "@child" => 2,
                     "@prev" => 3,
                     "@earlier" => 4,
+                    "@next" => 16,
+                    "@later" => 17,
                     _ => continue,
                 };
-                let source = arg.trim_end_matches(')');
-                let q = Query {
-                    kind,
-                    source: source.to_string(),
-                    scope: rule.scope,
-                };
-                if !available(root, &q) {
-                    continue 'rules;
-                }
-                let id = if let Some(i) = queries.iter().position(|v| *v == q) {
-                    i
-                } else {
-                    if queries.len() == 10 {
-                        return Err((
-                            r.byte,
-                            "At most ten distinct live relationship predicates".into(),
-                        ));
+                let source = arg.strip_suffix(')').unwrap_or(arg);
+                if matches!(kind, 3 | 4)
+                    && let Some(args) = source
+                        .strip_prefix("@not(")
+                        .and_then(|s| s.strip_suffix(')'))
+                    && let Some((prefix, rank)) = args.split_once("@rank(")
+                {
+                    let axis = rank
+                        .strip_suffix(",0,1)")
+                        .and_then(|s| s.parse::<usize>().ok())
+                        .filter(|v| (5..=8).contains(v))
+                        .ok_or_else(|| (r.byte, "Invalid negated sibling rank".into()))?;
+                    // Not (class AND first) = not class OR rank >= 2.
+                    // Both branches retain the full authored specificity.
+                    let mut alternatives = Vec::new();
+                    if let Some(name) = prefix.strip_suffix('&') {
+                        let q = Query {
+                            kind,
+                            dependency: 0,
+                            source: format!("@not({name})"),
+                            scope: rule.scope,
+                        };
+                        if available(root, &q) {
+                            let id = intern(&mut queries, q, r.byte)?;
+                            alternatives.push(format!("@rel{id}({source})"));
+                        }
                     }
-                    queries.push(q);
-                    queries.len() - 1
+                    let rank = Query {
+                        kind: axis,
+                        dependency: 0,
+                        source: format!("{axis},1,2"),
+                        scope: None,
+                    };
+                    let dependency = 1usize << (21 + intern(&mut queries, rank, r.byte)?);
+                    let q = Query {
+                        kind,
+                        dependency,
+                        source: "@*".into(),
+                        scope: rule.scope,
+                    };
+                    let id = intern(&mut queries, q, r.byte)?;
+                    alternatives.push(format!("@rel{id}({source})"));
+                    r.class = r
+                        .class
+                        .replace(atom, &format!("@is({})", alternatives.join(",")));
+                    continue;
+                }
+                let mut dependency = None;
+                let mut own = Vec::new();
+                for part in branches(source, '&') {
+                    if matches!(kind, 1 | 2)
+                        && let Some((op @ ("@prev" | "@earlier"), arg)) = part.split_once('(')
+                    {
+                        dependency = Some(Query {
+                            kind: if op == "@prev" { 3 } else { 4 },
+                            dependency: 0,
+                            source: arg.trim_end_matches(')').to_owned(),
+                            scope: rule.scope,
+                        });
+                    } else if matches!(kind, 3 | 4)
+                        && let Some(rank) = part
+                            .strip_prefix("@rank(")
+                            .and_then(|s| s.strip_suffix(')'))
+                    {
+                        // Project the ordinal on the source, before propagating its sibling bit.
+                        let mut args = rank.split(',');
+                        let axis = args.next().and_then(|s| s.parse().ok());
+                        if !matches!(axis, Some(5..=10))
+                            || !(0..2)
+                                .all(|_| args.next().is_some_and(|s| s.parse::<i32>().is_ok()))
+                            || args.next().is_some()
+                            || dependency.is_some()
+                        {
+                            return Err((r.byte, "Invalid sibling ordinal".into()));
+                        }
+                        dependency = Some(Query {
+                            kind: axis.unwrap(),
+                            dependency: 0,
+                            source: rank.to_owned(),
+                            scope: None,
+                        });
+                    } else if matches!(kind, 3 | 4)
+                        && let Some((op @ ("@has" | "@child"), arg)) = part.split_once('(')
+                    {
+                        dependency = Some(Query {
+                            kind: if op == "@has" { 1 } else { 2 },
+                            dependency: 0,
+                            source: normalize(arg.strip_suffix(')').unwrap_or(arg)),
+                            scope: rule.scope,
+                        });
+                    } else {
+                        own.push(part);
+                    }
+                }
+                let mut q = Query {
+                    kind,
+                    dependency: 0,
+                    source: if own.is_empty() {
+                        "@*".to_string()
+                    } else {
+                        normalize(&own.join("&"))
+                    },
+                    scope: if (5..=12).contains(&kind) {
+                        None
+                    } else {
+                        rule.scope
+                    },
                 };
+                if !available(root, &q)
+                    || dependency
+                        .as_ref()
+                        .is_some_and(|inner| !available(root, inner))
+                {
+                    // An impossible branch is false. Its siblings can still match,
+                    // and inside :not() that false result must be inverted.
+                    r.class = r.class.replace(atom, &format!("@absent({source})"));
+                    continue;
+                }
+                if let Some(inner) = dependency {
+                    q.dependency = 1 << (21 + intern(&mut queries, inner, r.byte)?);
+                }
+                let id = intern(&mut queries, q, r.byte)?;
                 r.class = r.class.replace(atom, &format!("@rel{id}({source})"));
+            }
+        }
+        // Reuse ordinary path propagation, including expiration of direct
+        // edges. An empty rule records a prefix without contributing values.
+        if r.class.contains("@via(") {
+            let mut atoms = Vec::new();
+            for part in r.class.split_whitespace() {
+                for atom in crate::style::selector(part).0.split('.') {
+                    collect_atoms(atom, &mut atoms);
+                }
+            }
+            for atom in atoms {
+                if let Some(path) = crate::style::logical_path(atom)
+                    && auxiliary.insert((
+                        r.scope,
+                        r.local_prefix,
+                        r.css_scope.clone(),
+                        path.clone(),
+                    ))
+                {
+                    let mut tracker = r.clone();
+                    tracker.class = format!("{path} @*");
+                    tracker.scope_boundary = None;
+                    tracker.values.clear();
+                    bound.push(tracker);
+                }
             }
         }
         bound.push(r);
@@ -97,27 +423,117 @@ pub(super) fn sources(
     queries: &[Query],
     local: &[(&str, String)],
 ) -> Vec<[usize; 4]> {
-    queries
-        .iter()
-        .enumerate()
-        .filter_map(|(index, q)| {
-            if !source(node, q, true) {
-                return None;
+    let mut rows = Vec::new();
+    for (index, q) in queries.iter().enumerate() {
+        if !source(node, q, true) {
+            continue;
+        }
+        let bit = 1usize << (21 + index);
+        if matches!(q.kind,5..=14|18..=29) {
+            let mut args = branches(&q.source, ',').skip(1);
+            let mut coefficient = || args.next().unwrap().parse::<i32>().unwrap() as u32 as usize;
+            rows.push([bit, q.kind, coefficient(), coefficient()]);
+            if q.dependency != 0 {
+                rows.push([bit, 30, q.dependency, 0]);
             }
-            let mut required = 0;
-            for atom in q
-                .source
-                .split('&')
-                .filter(|s| !s.starts_with('@') && !class(node, s))
-            {
-                required |= 1usize << (13 + local.iter().position(|(name, _)| *name == atom)?);
+            if matches!(q.kind, 13 | 14 | 18..=29) {
+                // Several alternatives may match one element. The runtime ORs them before counting.
+                for filter in args {
+                    if matches_source(node, filter, q.scope, true)
+                        && let Some(row) = condition(node, local, bit, 15, filter)
+                        && !rows.contains(&row)
+                    {
+                        rows.push(row);
+                    }
+                }
             }
-            Some([
-                1usize << (21 + index),
-                q.kind,
-                usize::from(q.source.split('&').any(|a| a == "@checked")),
-                required,
-            ])
-        })
-        .collect()
+        } else if let Some(row) = condition(node, local, bit, q.kind, &q.source) {
+            rows.push(row);
+            if q.dependency != 0 {
+                rows.push([bit, 30, q.dependency, 0]);
+            }
+        }
+    }
+    rows
+}
+fn condition(
+    node: &UiNode,
+    local: &[(&str, String)],
+    bit: usize,
+    kind: usize,
+    source: &str,
+) -> Option<[usize; 4]> {
+    let mut required = 0;
+    for atom in branches(source, '&').filter(|s| !s.starts_with('@') && !class(node, s)) {
+        required |= 1usize << (13 + local.iter().position(|(name, _)| *name == atom)?);
+    }
+    let bound_mask = |atom: &str, negative: bool| -> Option<usize> {
+        let Some((key, [off, on])) = bound_test(node, atom) else {
+            return Some(0);
+        };
+        if off == on {
+            return Some(0);
+        }
+        let index = local.iter().position(|(name, _)| *name == key)?;
+        Some(1usize << (index + if on != negative { 13 } else { 0 }))
+    };
+    let flag = |atom: &str| match atom {
+        "@required" => 1 << 21,
+        "@optional" => 1 << 22,
+        "@valid" => 1 << 23,
+        "@invalid" => 1 << 24,
+        "@checked" => 1,
+        "@indeterminate" => 2,
+        "@placeholder-shown" => 256,
+        "@empty" => 1 << 18,
+        "@hover" => 4,
+        "@active" => 8,
+        "@focus-visible" => 16,
+        "@disabled" => 32,
+        // Candidate selection accepts controls before their disabled
+        // binding is projected. Require the actual flag at match time.
+        "@[disabled]"
+            if matches!(
+                node.source_tag.as_str(),
+                "button" | "input" | "textarea" | "select"
+            ) =>
+        {
+            32
+        }
+        "@focus-within" => 64,
+        "@focus" => 128,
+        _ => 0,
+    };
+    let mut flags = 0;
+    for atom in branches(source, '&') {
+        if let Some(("@not", args)) = crate::style::alternatives(atom) {
+            for part in branches(args, ',') {
+                required |= bound_mask(part, true)?;
+                if let Some(name) = part
+                    .strip_prefix("@state(")
+                    .and_then(|s| s.strip_suffix(')'))
+                {
+                    let test = format!("@{name}");
+                    if matches_source(node, &test, None, true) {
+                        flags |= if name == "empty" {
+                            1 << 19
+                        } else {
+                            let state = flag(&test);
+                            state << if state >= 1 << 21 { 4 } else { 9 }
+                        };
+                    }
+                } else if let Some(index) = local.iter().position(|(name, _)| *name == part) {
+                    required |= 1 << index;
+                }
+            }
+        } else {
+            required |= bound_mask(atom, false)?;
+            flags |= flag(atom);
+        }
+    }
+
+    if flags & (0xff << 21) != 0 && node.attribute("type") == Some("email") {
+        flags |= 1 << 29;
+    }
+    Some([bit, kind, flags, required])
 }

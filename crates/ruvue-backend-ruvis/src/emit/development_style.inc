@@ -60,7 +60,15 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
     let transform=fx.transform.as_ref().map_or_else(ui::Affine::default,|m|ui::Affine{
         translate:m.translate,degrees:m.degrees,scale:m.scale,
     });
+    let layer=|fill:&rvui::LayerFill|ui::LayerFill{
+        field:match fill.field{
+            rvui::LayerField::Conic(center,turns)=>ui::Field::Conic{center,turns},
+            rvui::LayerField::Radial(center,radii)=>ui::Field::Radial{center,radii},
+        },
+        stops:fill.stops.iter().map(|&(pos,rgba)|(pos,ui::Ink::Rgba(rgba))).collect(),
+    };
     let effects=Effects{
+        layers:css_layers(fx.layer_background.as_ref().map(layer),fx.layer_mask.as_ref().map(layer)),
         plan:fx.motion.clone().map(std::sync::Arc::new),
         animation:fx.animation,
         overlay:fx.overlay,
@@ -98,7 +106,7 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
                 v.weight.unwrap_or(400),
                 text_ink(v),
             ),
-            Extras::Text(text_style(v), v.visible_overflow, border, colors),
+            Extras::Text(text_style(v), v.visible_overflow, border, colors, v.radii),
             effects,
         );
     }
@@ -122,7 +130,7 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
         Visual::Picture(ui::Image::svg(svg.as_bytes()).expect("validated vector"))
     } else if let Some(color) = background(v) {
         Visual::Panel(color, radius)
-    } else if gradient.is_some()
+    } else if gradient.is_some() || fx.layer_background.is_some()
         || effects.overlay.is_some()
         || border.is_some()
         || !shadows.is_empty()
@@ -188,6 +196,17 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
         let computed;
         let v:&str=match value {
             rvui::LayoutValue::Literal(raw)=>raw,
+            rvui::LayoutValue::Comparison(op,terms)=>{
+                let mut values=terms.iter().map(|f| f.px+vp[0]*f.vw+vp[1]*f.vh);
+                let first=values.next().unwrap();
+                let x=match op {
+                    0=>values.fold(first,f32::min),
+                    1=>values.fold(first,f32::max),
+                    _=>first.max(values.next().unwrap().min(values.next().unwrap())),
+                };
+                computed=format!("length({})",x.max(0.));
+                &computed
+            }
             rvui::LayoutValue::Formula(f,clamp)=>{
                 let x=f.px+vp[0]*f.vw+vp[1]*f.vh;
                 computed=format!("length({})",if *clamp{x.max(0.)}else{x});

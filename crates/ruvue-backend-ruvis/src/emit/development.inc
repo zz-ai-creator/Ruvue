@@ -178,7 +178,7 @@ fn templates() -> ViewTable<Template> {
         let effects=styles.clone();
         let layouts=ids.clone();
         let bases=bases.clone();
-        let viewport:Vec<bool>=variants.clone().map(|v|v.layout.values().any(|v|matches!(v,rvui::LayoutValue::Formula(..)))).collect();
+        let viewport:Vec<bool>=variants.clone().map(|v|v.layout.values().any(|v|!matches!(v,rvui::LayoutValue::Literal(_)))).collect();
         let inherited=source.inherited.clone();
         let lookup=source.lookup.clone();
         let layout_doc=document();

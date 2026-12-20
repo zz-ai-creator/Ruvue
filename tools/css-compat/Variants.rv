@@ -1,0 +1,12 @@
+<template>
+  <window width="400px" height="240px">
+    <div class="group flex flex-col items-start">
+      <input type="checkbox" class="peer" aria-label="Ready" v-model="state"/>
+      <button class="w-20 h-8 peer-checked:w-28 peer-focus-visible:h-14">Action</button>
+      <button class="w-20 h-8 group-focus-within:w-32">Group</button>
+    </div>
+    <button class="w-24 h-8">Exit</button>
+  </window>
+</template>
+<script lang="rust">type State=bool;</script>
+<style src="./library.css"></style>

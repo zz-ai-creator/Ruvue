@@ -290,12 +290,14 @@ variants!(Expr {
     7 => HasClass(x,y),
     8 => Not(x),
     9 => Binary(a,b,c),
-    10 => Choose(a,b,c)
+    10 => Choose(a,b,c),
+    11 => Disclosure(slot,initial)
 });
 variants!(Target {
     0 => Select(x,y),
     1 => Field(x),
-    2 => Column{list,column}
+    2 => Column{list,column},
+    3 => ToggleDisclosure(slot)
 });
 variants!(ListSource {
     0 => Field(x),
@@ -304,7 +306,8 @@ variants!(ListSource {
 });
 variants!(LayoutValue {
     0 => Literal(x),
-    1 => Formula(x,y)
+    1 => Formula(x,y),
+    2 => Comparison(x,y)
 });
 variants!(CssOp {
     0 => Translate(x),
@@ -471,23 +474,90 @@ record!(Length {
     vh,
     percent
 });
-record!(Effects {
-    motion,
-    animation,
-    overlay,
-    mask,
-    opacity,
-    z,
-    gradient,
-    transform,
-    opacity_ns,
-    transform_ns,
-    height_ns,
-    width_ns,
-    border_ns,
-    color_ns,
-    easing
+variants!(LayerField {
+    0=>Conic(center,turns),
+    1=>Radial(center,radii)
 });
+record!(LayerFill { field, stops });
+// Preserve both legacy Option<Gradient> encodings byte for byte. Tag 2
+// carries additional paint fields only when a layer is actually needed.
+impl Wire for Effects {
+    fn put(&self, w: &mut Writer) {
+        self.motion.put(w);
+        self.animation.put(w);
+        self.overlay.put(w);
+        self.mask.put(w);
+        self.opacity.put(w);
+        self.z.put(w);
+        if self.layer_background.is_some() || self.layer_mask.is_some() {
+            2u8.put(w);
+            self.gradient.put(w);
+            self.layer_background.put(w);
+            self.layer_mask.put(w);
+        } else {
+            self.gradient.put(w);
+        }
+        self.transform.put(w);
+        self.opacity_ns.put(w);
+        self.transform_ns.put(w);
+        self.height_ns.put(w);
+        self.width_ns.put(w);
+        self.border_ns.put(w);
+        self.color_ns.put(w);
+        self.easing.put(w);
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        if r.depth >= 64 {
+            return Err(BAD);
+        }
+        r.depth += 1;
+        let motion = r.get()?;
+        let animation = r.get()?;
+        let overlay = r.get()?;
+        let mask = r.get()?;
+        let opacity = r.get()?;
+        let z = r.get()?;
+        let (gradient, layer_background, layer_mask) = match r.get::<u8>()? {
+            0 => (None, None, None),
+            1 => (Some(r.get()?), None, None),
+            2 => {
+                let gradient: Option<Gradient> = r.get()?;
+                let bg: Option<LayerFill> = r.get()?;
+                let alpha: Option<LayerFill> = r.get()?;
+                if bg.is_none() && alpha.is_none()
+                    || bg.is_some() && (gradient.is_some() || Option::is_some(&overlay))
+                    || alpha.is_some() && Option::is_some(&mask)
+                    || bg.iter().chain(&alpha).any(|v| !v.valid())
+                {
+                    return Err(BAD);
+                }
+                (gradient, bg, alpha)
+            }
+            _ => return Err(BAD),
+        };
+        let value = Self {
+            motion,
+            animation,
+            overlay,
+            mask,
+            opacity,
+            z,
+            gradient,
+            layer_background,
+            layer_mask,
+            transform: r.get()?,
+            opacity_ns: r.get()?,
+            transform_ns: r.get()?,
+            height_ns: r.get()?,
+            width_ns: r.get()?,
+            border_ns: r.get()?,
+            color_ns: r.get()?,
+            easing: r.get()?,
+        };
+        r.depth -= 1;
+        Ok(value)
+    }
+}
 record!(CssTiming {
     duration,
     delay,
