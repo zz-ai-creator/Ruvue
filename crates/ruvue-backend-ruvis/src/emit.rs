@@ -408,17 +408,29 @@ impl StaticUi {
         }
         // The style cache key deliberately excludes children. Partition
         // owners before changing layout to avoid leaking the line format.
+        let lines = self
+            .nodes
+            .iter()
+            .zip(groups)
+            .map(|(n, (any, all))| {
+                any && all
+                    && n.live_styles
+                        .iter()
+                        .any(crate::style::Style::block_container)
+            })
+            .collect::<Vec<_>>();
         let mut owners = BTreeMap::new();
-        for (n, (any, all)) in self.nodes.iter_mut().zip(groups) {
-            let line = any
-                && all
-                && n.live_styles
-                    .iter()
-                    .any(crate::style::Style::block_container);
-            n.style_owner = *owners.entry((n.style_owner, line)).or_insert(n.id);
-            if line {
+        for (n, &line) in self.nodes.iter_mut().zip(&lines) {
+            let item = n.parent.is_some_and(|id| lines[id]);
+            n.style_owner = *owners.entry((n.style_owner, line, item)).or_insert(n.id);
+            if line || item {
                 for s in n.styles.iter_mut().chain(Arc::make_mut(&mut n.live_styles)) {
-                    s.inline_line();
+                    if item {
+                        s.inline_item();
+                    }
+                    if line {
+                        s.inline_line();
+                    }
                 }
             }
         }
@@ -1156,7 +1168,7 @@ mod reuse_tests {
             <div class="wrap"><div/></div>
             <div class="wrap"><div class="a"/></div>
             </window></template><style>
-            .wrap>.a {display:inline-block;color:red} .b {display:inline-grid}
+            .wrap>.a {display:inline-block;color:red;flex:1 1 8px;margin-left:auto;align-self:end} .b {display:inline-grid}
             </style>"#;
         let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut c.styles);
@@ -1174,6 +1186,12 @@ mod reuse_tests {
             parents[0].live_styles[0].layout["flex_wrap"],
             "FlexWrap::Wrap"
         );
+        for item in [&ui.nodes[2].styles[0], &ui.nodes[2].live_styles[0]] {
+            assert_eq!(item.layout["flex_shrink"], "0.0");
+            for key in ["flex_grow", "flex_basis", "align_self", "margin.left"] {
+                assert!(!item.layout.contains_key(key), "{key}");
+            }
+        }
         assert_eq!(parents[0].styles[0].layout["display"], "Display::Flex");
         assert!(parents[1].live_styles[0].block_container());
         assert_ne!(parents[0].style_owner, parents[1].style_owner);

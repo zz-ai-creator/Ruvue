@@ -59,11 +59,13 @@
       "offset-distance"
     ],
     "atomicLines": {
+      "autoMargins": "zero",
       "children": [
         "inline-block",
         "inline-flex",
         "inline-grid"
       ],
+      "flexSizing": false,
       "parentFontStrut": false,
       "scope": "homogeneous in-flow children of blocks"
     },

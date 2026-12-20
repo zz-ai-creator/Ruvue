@@ -213,7 +213,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["cssLite"]["atomicLines"] = json!({
         "children":["inline-block","inline-flex","inline-grid"],
-        "scope":"homogeneous in-flow children of blocks","parentFontStrut":false
+        "scope":"homogeneous in-flow children of blocks","parentFontStrut":false,"autoMargins":"zero","flexSizing":false
     });
     capabilities["cssLite"]["textBackground"] = json!({
         "renderer":"software","target":"rectangular clipped text boxes",

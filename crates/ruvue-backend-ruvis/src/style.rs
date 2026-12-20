@@ -1006,6 +1006,37 @@ impl Style {
         }
     }
 
+    // Flex is an implementation detail of a homogeneous inline line. An
+    // atomic box participates at its own width, even when wrapping is off.
+    pub(crate) fn inline_item(&mut self) {
+        if !self.atomic_inline
+            || self
+                .layout
+                .get("position")
+                .is_some_and(|v| v == "Position::Absolute")
+        {
+            return;
+        }
+        for field in ["flex_grow", "flex_basis", "align_self"] {
+            self.layout.remove(field);
+        }
+        self.layout.insert("flex_shrink".into(), "0.0".into());
+        // In an inline formatting context auto margins resolve to zero.
+        for side in ["left", "right", "top", "bottom"] {
+            let key = format!("margin.{side}");
+            if self.layout.get(&key).is_some_and(|v| v == "auto()") {
+                self.layout.remove(&key);
+            }
+        }
+        // The per-variant inline override filter is shared by both hosts.
+        // A runtime binding cannot enable flex participation on this box.
+        for name in ["flex-grow", "flex-shrink", "flex-basis"] {
+            if !self.important.iter().any(|x| x == name) {
+                self.important.push(name.into());
+            }
+        }
+    }
+
     fn column_alignment(&self) -> Option<bool> {
         let column = self
             .layout

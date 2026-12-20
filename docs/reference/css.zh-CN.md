@@ -12,7 +12,7 @@
 
 - angles · `deg` `grad` `rad` `turn`
 - animations · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
-- atomicLines · `{"children": ["inline-block", "inline-flex", "inline-grid"], "parentFontStrut": false, "scope": "homogeneous in-flow children of blocks"}`
+- atomicLines · `{"autoMargins": "zero", "children": ["inline-block", "inline-flex", "inline-grid"], "flexSizing": false, "parentFontStrut": false, "scope": "homogeneous in-flow children of blocks"}`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
 - boxAlignment · `{"axes": ["items", "self", "content"], "families": ["align", "justify", "place"], "featureQueries": true, "independentAxes": true, "keywords": ["initial", "inherit", "unset"], "limits": ["no legacy alignment", "no first or last baseline pair", "no left or right positions"], "positionModifiers": ["safe", "unsafe"]}`
 - cascade · `{"emptyCustomProperties": true, "exactProperty": true, "rollback": ["revert", "revert-layer"]}`
