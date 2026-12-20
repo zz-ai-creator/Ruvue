@@ -163,3 +163,9 @@ Ruvis 0.2.2 的 ui/forms.rs 公开 set_progress 和 progress 数值接口。关�
 原版 daisyUI input.css 两个 320×40 输入框位置和宽度已与 Chrome 一致。复算 CSS UI 的 target/css-postmerge-b6/target/css-input-direction 下 400×180 截图，required、off 对 Chrome 各差 1348 个 RGB 像素。CSS UI 将上下边缘各 624 个像素定位到缺失的内阴影，其余 100 个像素待归因。本次只复算原图，未重跑宿主。
 
 最小声明为 `box-shadow:0 1px rgba(0,0,0,.02) inset,0 -1px rgba(255,255,255,.1) inset`。Ruvis 的 ui/style.rs 中 set_inset_shadows 逐层只接受扩张量和颜色。先在 Ruvis 验证独立偏移、内裁剪和多层顺序，再接入 Ruvue 静态与动态样式并验证清除。此前保留诊断，使用 CSS 分支的 `tools/css-compat/input_direction.py --strict` 复验，不放宽整图要求。
+
+## CSS-34 从 display:none 恢复时透明度未重写（CSS 分支已修，待集成）
+
+原版 dropdown.css 菜单隐藏后 CssClocks 清空 previous，旧效果仍有 plan。当前分支 emit/runtime.inc 的 tracked 判断可能跳过 opacity 写入，使菜单恢复后仍透明。合并时保留 CSS 分支的连续性检查，仅同句柄且前后可见时延续过渡，重新显示时即使目标值未变也重写静态效果。保留同级来源位置判断复用的 RVUI kind 30。
+
+复算 CSS 分支 tools/css-compat/dropdown.py 产出的 initial、hover、press、release、leave、keyboard 六态截图，required 和 off 对 Chrome 的菜单区域 [0,40,320,200) 共 12 次 RGB 零差。触发按钮仍有差异。未重跑宿主，合并后按原脚本复测并分别核对宿主身份。
