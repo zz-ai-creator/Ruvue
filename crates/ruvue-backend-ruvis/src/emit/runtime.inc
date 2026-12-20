@@ -515,7 +515,7 @@ struct Mounted {
     label: Option<String>,
 }
 struct LayoutObservation {
-    viewport: Option<([f64;6],bool)>,
+    viewport: Option<([f64;6],bool,[i32;4])>,
     version: Option<String>,
     // Distinguish the first sample from a mounted but invisible node.
     last: Option<Option<[f32; 4]>>,

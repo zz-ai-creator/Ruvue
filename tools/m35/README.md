@@ -28,3 +28,11 @@ python tools/m35/pointer.py target/debug/ruvue.exe ../Ruvis
 ~~~
 
 Requires pointer-group-gestures revision 1 for div. The tests feed logical client coordinates to the native input router at 1×, 1.25× and 2×. At fractional DPI, the callback receives the sampled physical pixel converted back to logical units. The contextMenu test injects the native gesture after hit testing. It does not test the operating system input driver.
+
+## Viewport and clipping
+
+Run `python tools/m35/clip.py target/debug/ruvue.exe` and optionally append the renderer checkout. The same 9 checks run in Rust and both JS and TS on each VM at 1×, 1.25× and 2×. The parent scrolls while the observed child retains its own size and scroll offset.
+
+A div handler for `@viewport` accepts a prefix of `(x, y, maxX, maxY, width, height, visible, left, top, right, bottom)`. The first six numbers use logical units. The last four are the half-open client pixel edges of the clipped draw rectangle. Fully clipped nodes report false and zero edges. The rectangle does not account for opaque siblings or rounded corners. Subscriptions compare the last delivered sample per mounted node, so unchanged geometry does not wake unrelated handlers. Use Tasks::on_notify for background work.
+
+在 div 上使用 `@viewport`，参数可按上述顺序取前若干项。前六项使用逻辑单位，末四项是客户区物理像素裁剪边界，右边和下边不包含在内。完全裁掉时可见标记为 false，四边为零。矩形不反映兄弟节点遮挡或圆角。每个挂载节点独立比较上次样本。后台通知请用 Tasks::on_notify。

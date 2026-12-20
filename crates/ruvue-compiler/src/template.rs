@@ -1217,7 +1217,7 @@ impl Pass<'_> {
                             a.value = m.handler(
                                 self.setup,
                                 &a.value,
-                                &[F64, F64, F64, F64, F64, F64, Bool],
+                                &[F64, F64, F64, F64, F64, F64, Bool, F64, F64, F64, F64],
                                 a.byte,
                             )?;
                             continue;

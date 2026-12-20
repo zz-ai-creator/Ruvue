@@ -1,0 +1,22 @@
+<script setup lang="ts">
+const count = ref(0)
+const report = ref("")
+function observe(x: number, y: number, mx: number, my: number, w: number, h: number, shown: boolean,
+                 left: number, top: number, right: number, bottom: number) {
+  count.value++
+  report.value = [count.value,shown,left,top,right,bottom].join(" ")
+}
+</script>
+<template>
+  <window width="480px" height="300px">
+    <div class="panel">
+      <div class="child" @viewport="observe"/>
+      <div class="child"/>
+    </div>
+    <text>{{ report }}</text>
+  </window>
+</template>
+<style>
+.panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
+.child { width: 200px; height: 140px; flex-shrink: 0; }
+</style>

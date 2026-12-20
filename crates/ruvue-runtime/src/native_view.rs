@@ -1468,11 +1468,15 @@ impl Behavior for NativeView {
                 Value::Number(w),
                 Value::Number(h),
                 Value::Bool(visible),
+                Value::Number(left),
+                Value::Number(top),
+                Value::Number(right),
+                Value::Number(bottom),
             ] = args
             else {
                 return Err(error("Invalid viewport payload"));
             };
-            let values = [*x, *y, *max_x, *max_y, *w, *h];
+            let values = [*x, *y, *max_x, *max_y, *w, *h, *left, *top, *right, *bottom];
             if !values.iter().all(|v| v.is_finite()) {
                 return Err(error("Invalid viewport coordinates"));
             }
@@ -1487,6 +1491,10 @@ impl Behavior for NativeView {
                     Scalar::F64(*w),
                     Scalar::F64(*h),
                     Scalar::Bool(*visible),
+                    Scalar::F64(*left),
+                    Scalar::F64(*top),
+                    Scalar::F64(*right),
+                    Scalar::F64(*bottom),
                 ],
             );
         }
