@@ -1516,7 +1516,7 @@ impl Live {
             self.sync_view(scene, model)?;
         }
         // @dom_route_sync
-        if self.specs.iter().any(|s|!s.standard.is_empty()){return Err("Standard events require Ruvis raw-input, edit-preview and motion-events revision 1".into())}
+        if self.specs.iter().any(|s|!s.standard.is_empty()){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}
         // @surface_sync
         // @graphics_sync
         // @image_sync

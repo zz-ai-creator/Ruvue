@@ -280,6 +280,26 @@ pub(super) fn capabilities() -> Value {
         .map(|spec| {
             let mut entry = json!(spec);
             entry["fields"] = json!(spec.fields());
+            let name = spec.name;
+            let binding = if name == "click" { "click.once" } else { name };
+            let projection = ruvue_compiler::event_binding::native_fields(binding);
+            entry["candidateBinding"] = json!(match name {
+                "click" => "modified-click",
+                "input" => "controlled-value",
+                _ if projection.is_some() => "projected",
+                _ => "unverified",
+            });
+            entry["projectedFields"] = if name == "input" {
+                json!(["target.value"])
+            } else {
+                json!(
+                    projection
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|(k, _)| k)
+                        .collect::<Vec<_>>()
+                )
+            };
             entry["requires"] = json!(match spec.stage {
                 "E1" => "native-input",
                 "E2" => "editing-form",
@@ -293,8 +313,9 @@ pub(super) fn capabilities() -> Value {
         })
         .collect::<Vec<_>>();
     capabilities["eventContract"] = json!({
-        "version": 1, "status": "core-only",
-        "engines": {"rust":"core","quickjs":"pending","v8":"pending"},
+        "version": 1, "status": "partial",
+        "candidateRequires":{"raw-input":1,"edit-preview":1,"motion-events":1,"activation-preview":1},
+        "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},
         "nativeRouting": false, "templateReady": false, "events": events
     });
     capabilities

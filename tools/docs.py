@@ -128,12 +128,12 @@ output(ROOT / "types/events.d.ts", "\n".join(types))
 for lang in ("en", "zh"):
     zh = lang == "zh"
     lines = ["# E0 事件契约" if zh else "# E0 event contract", "",
-             "仅内核契约。模板和原生设备尚未接入。Conditional 取决于事件来源。" if zh else
-             "Core contract only. Template and native device delivery are pending. Conditional flags depend on the producer.",
-             "", "| Name | Interface | Target | Bubbles | Cancelable | Stage |", "|---|---|---|---|---|---|"]
+             "候选宿主仅部分接入。projected 表示编译器可投影列出的字段，modified-click 仅限带修饰符的点击，controlled-value 为受控输入。unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。" if zh else
+             "Partial integration. projected lists compiler projections, modified-click requires modifiers, controlled-value covers controlled editors. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.",
+             "", "| Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |", "|---|---|---|---|---|---|---|---|"]
     for e in events:
         lines.append("| " + " | ".join(str(e[k]).replace("|", " or ") for k in
-                     ("name", "interface", "target", "bubbles", "cancelable", "stage")) + " |")
+                     ("name", "interface", "target", "bubbles", "cancelable", "stage", "candidateBinding")) + " | " + ", ".join(e["projectedFields"]) + " |")
     output(REF / ("events.zh-CN.md" if zh else "events.md"), "\n".join(lines))
 
 print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p in probes)

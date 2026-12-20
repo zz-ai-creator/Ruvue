@@ -67,6 +67,8 @@ fn contract_matches_cli_and_generated_reference() {
         serde_json::from_str(include_str!("../../../docs/reference/capabilities.json")).unwrap();
     let contract = &cli["eventContract"];
     assert_eq!(contract, &reference["eventContract"]);
+    assert_eq!(contract["status"], "partial");
+    assert_eq!(contract["candidateRequires"]["activation-preview"], 1);
     assert_eq!(contract["templateReady"], false);
     assert_eq!(contract["nativeRouting"], false);
     for item in contract["events"].as_array().unwrap() {

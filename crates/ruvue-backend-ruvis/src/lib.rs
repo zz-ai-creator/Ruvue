@@ -329,7 +329,7 @@ pub fn standard_input_host(source: &str) -> String {
         self.session.worker.push("__rvStandard",args,Policy::Ordered)?;
         continue;
     }"#)
-    .replace(r#"if self.specs.iter().any(|s|!s.standard.is_empty()){return Err("Standard events require Ruvis raw-input, edit-preview and motion-events revision 1".into())}"#,"self.sync_standard(scene)?;")
+    .replace(r#"if self.specs.iter().any(|s|!s.standard.is_empty()){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}"#,"self.sync_standard(scene)?;")
     .replace("self.scene.pointer_move(x, y);","if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Move,position:[x as f64,y as f64],pressure:None,tilt:None},-1,Default::default()){return;} self.scene.pointer_move(x,y);")
     .replace("fn press_pointer(&mut self, x: i32, y: i32) {","fn press_pointer(&mut self, x: i32, y: i32) { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Start,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){return;}")
     .replace("fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {","fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::End,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){self.scene.cancel_pointer_action();return Ok(());}")

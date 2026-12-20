@@ -251,7 +251,7 @@ const summary = computed<string>(() => props.title + ' Â· ' + props.level + '% Â
 ```vue
 <template>
   <div class="draft">
-    <input class="field" v-model="title" aria-label="Name" @keydown.enter="confirm"/>
+    <input class="field" v-model="title" aria-label="Name" @keydown.enter="confirm()"/>
     <div class="buttons">
       <div class="button" aria-label="Add copy" @click="add"><text>Add copy</text></div>
       <div class="button" aria-label="Submit" @click="submit"><text>Submit</text></div>
