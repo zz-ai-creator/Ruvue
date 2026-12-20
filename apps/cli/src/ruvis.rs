@@ -236,6 +236,7 @@ pub(super) fn capabilities() -> Value {
     ]);
     capabilities["scriptHost"] = json!({
         "revision":5,"rust":"Tasks::host",
+        "mountedDocument":{"queries": ["getElementById", "querySelector", "querySelectorAll"], "selectors": "ASCII #[A-Za-z_][A-Za-z0-9_-]*", "source": "last published mounts with id", "aliases": false, "commands": ["queueFocus", "queueScrollTo", "queueScrollBy", "queueSelection"], "returns": "ticket or null", "selection": "UTF-16 offsets"},
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":false,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},

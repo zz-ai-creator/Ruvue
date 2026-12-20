@@ -9551,6 +9551,7 @@
       "elements",
       "clipboard",
       "takeClipboard",
+      "mountedDocument",
       "takeResult",
       "watchHost",
       "revision"
@@ -10083,6 +10084,24 @@
         "rotate",
         "scale"
       ]
+    },
+    "mountedDocument": {
+      "aliases": false,
+      "commands": [
+        "queueFocus",
+        "queueScrollTo",
+        "queueScrollBy",
+        "queueSelection"
+      ],
+      "queries": [
+        "getElementById",
+        "querySelector",
+        "querySelectorAll"
+      ],
+      "returns": "ticket or null",
+      "selection": "UTF-16 offsets",
+      "selectors": "ASCII #[A-Za-z_][A-Za-z0-9_-]*",
+      "source": "last published mounts with id"
     },
     "references": {
       "attribute": "native-ref",

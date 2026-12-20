@@ -15,10 +15,10 @@ impl State {
     fn edit(&mut self, tasks:&mut Tasks<Self>) {
         let host=tasks.host();
         if host.elements("note",None).len()!=2 {return}
-        let Some(root)=host.reference("second") else {return};
+        let Some(root)=host.mounted_document().get_element_by_id("second") else {return};
         let [editor]=&root.children("note")[..] else {return};
         editor.focus();
-        editor.request(app::Action::Select([1,3]));
+        editor.queue_selection(1,3);
         self.ticket=editor.request(app::Action::Selected).unwrap_or_default();
     }
     fn read(&mut self,tasks:&mut Tasks<Self>) {

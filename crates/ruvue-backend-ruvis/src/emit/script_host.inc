@@ -50,10 +50,10 @@ impl Bridge {
                 next=p.parent.as_ref();
             }
             if let Some(id)=alias && n.semantics.element_id.as_deref()!=Some(id){
-                index.push(ruvue_runtime::app::MountedElement{id:id.to_owned(),node:node.clone(),parents:parents.clone()});
+                index.push(ruvue_runtime::app::MountedElement{is_alias:true,id:id.to_owned(),node:node.clone(),parents:parents.clone()});
             }
             let Some(id)=n.semantics.element_id.as_ref() else {continue};
-            index.push(ruvue_runtime::app::MountedElement{id:id.clone(),node:node.clone(),parents});
+            index.push(ruvue_runtime::app::MountedElement{is_alias:false,id:id.clone(),node:node.clone(),parents});
             if nodes.insert(id.clone(), node).is_some() {
                 duplicates.insert(id.clone());
             }

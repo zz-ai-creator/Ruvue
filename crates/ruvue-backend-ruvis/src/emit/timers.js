@@ -44,13 +44,36 @@ function __newTimers(observe) {
                 keyed.set(key, id);
                 return true;
             }
-            const refs = (id, parent="") => live ? call("refs", id, parent).map(token => ({
-                token,
-                snapshot: () => live ? call("snapshot", id, token) : null,
-                children: name => refs(name,token),
-                request: op => live ? call("request", id, token, JSON.stringify(op)) : null
-            })) : [];
+            const reference = (id, token) => {
+                const request = op => live ? call("request", id, token, JSON.stringify(op)) : null;
+                const scroll = (op, x, y) => Number.isFinite(x) && Number.isFinite(y)
+                    ? request({[op]: [x, y]}) : null;
+                return {
+                    token, request,
+                    snapshot: () => live ? call("snapshot", id, token) : null,
+                    children: name => refs(name,token),
+                    queueFocus: () => request("focus"),
+                    queueScrollTo: (x, y) => scroll("scroll", x, y),
+                    queueScrollBy: (x, y) => scroll("scrollBy", x, y),
+                    queueSelection: (anchor, focus) =>
+                        [anchor, focus].every(v => Number.isSafeInteger(v) && v >= 0)
+                            ? request({select: [anchor, focus]}) : null
+                };
+            };
+            const refs = (id, parent="") => live ? call("refs", id, parent).map(token => reference(id, token)) : [];
+            function query(mode, input) {
+                if (typeof input !== "string") throw TypeError("Expected a string");
+                const rows = live ? call("mountedQuery", mode, input) : [];
+                if (rows === null) throw new RangeError("Only simple #id selectors are supported");
+                return rows.map(([id, token]) => reference(id, token));
+            }
+            const mountedDocument = Object.freeze({
+                getElementById: id => query("id", id)[0] ?? null,
+                querySelector: selector => query("first", selector)[0] ?? null,
+                querySelectorAll: selector => query("all", selector)
+            });
             return {
+                get mountedDocument(){call("track");return mountedDocument},
                 get elements(){call("track");return refs},
                 get watchHost(){call("track");return (read,update,ms) => {
                     let previous;

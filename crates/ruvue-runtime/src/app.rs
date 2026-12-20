@@ -339,6 +339,7 @@ impl Host {
             .iter()
             .map(|(id, node)| MountedElement {
                 id: id.clone(),
+                is_alias: false,
                 node: node.clone(),
                 parents: vec![],
             })
@@ -418,6 +419,23 @@ impl Host {
         }
         let value = match (name.as_str(), args) {
             ("revision", []) => serde_json::json!(self.revision()),
+            ("mountedQuery", [Text(mode), Text(input)]) => {
+                let doc = self.mounted_document();
+                let found = match mode.as_str() {
+                    "id" => Ok(doc.get_element_by_id(input).into_iter().collect()),
+                    "first" => doc
+                        .query_selector(input)
+                        .map(|one| one.into_iter().collect()),
+                    "all" => doc.query_selector_all(input),
+                    _ => return Err(crate::Error::Type("Unknown query".into())),
+                };
+                serde_json::json!(found.ok().map(|items| {
+                    items
+                        .iter()
+                        .map(|item| (item.id.clone(), item.instance().to_string()))
+                        .collect::<Vec<_>>()
+                }))
+            }
             ("refs", [Text(id), Text(scope)]) => serde_json::json!(
                 self.elements(id, scope.parse().ok())
                     .iter()

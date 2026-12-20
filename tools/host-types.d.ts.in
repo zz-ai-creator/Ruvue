@@ -105,10 +105,22 @@ declare module "ruvue/host" {
     | {status:"text",value:string} | {status:"data",value:HostData}
   export interface ElementRef {
     readonly token: string
+    /** Returns a ticket for takeResult, or null if not queued. */
+    queueFocus(): string | null
+    queueScrollTo(x: number, y: number): string | null
+    queueScrollBy(x: number, y: number): string | null
+    queueSelection(anchor: number, focus: number): string | null
     snapshot(): ElementSnapshot | null
     children(id:string): ElementRef[]
     request(action:Action): string | null
   }
+  /** Latest published mounts. Selectors support only simple ASCII #id. */
+  export interface MountedDocument {
+    getElementById(id: string): ElementRef | null
+    querySelector(selector: string): ElementRef | null
+    querySelectorAll(selector: string): ElementRef[]
+  }
+  export const mountedDocument: MountedDocument
   export function elements(id:string): ElementRef[]
   export function takeResult(ticket:string): Reply | null
   export function watchHost<T>(read:()=>T,update:(value:T)=>void,ms:number):()=>void

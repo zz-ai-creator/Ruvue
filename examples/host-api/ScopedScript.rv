@@ -9,16 +9,19 @@
 </template>
 
 <script setup lang="ts">
-import { elements, takeResult } from "ruvue/host"
+import { elements, mountedDocument, takeResult } from "ruvue/host"
 const first = ref("Left")
 const second = ref("A🙂B")
 const status = ref("Ready")
 const ticket = ref("")
 function edit() {
   if (elements("note").length !== 2) return
-  const editor = elements("second")[0].children("note")[0]
-  editor.request("focus")
-  editor.request({select:[1,3]})
+  if (mountedDocument.getElementById("note") !== null) return
+  const root = mountedDocument.querySelector("#second")
+  if (!root || mountedDocument.querySelectorAll("#second").length !== 1) return
+  const editor = root.children("note")[0]
+  editor.queueFocus()
+  editor.queueSelection(1,3)
   ticket.value = editor.request("selected") || ""
 }
 function read() {

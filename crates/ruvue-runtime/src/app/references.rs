@@ -4,6 +4,7 @@ use super::*;
 #[derive(PartialEq)]
 pub struct MountedElement {
     pub id: String,
+    pub is_alias: bool,
     pub node: Element,
     pub parents: Vec<u64>,
 }
@@ -26,7 +27,7 @@ pub enum Reply {
 #[derive(Clone)]
 pub struct ElementRef {
     host: Host,
-    id: String,
+    pub(super) id: String,
     instance: u64,
 }
 impl ElementRef {
@@ -74,6 +75,14 @@ impl ElementRef {
     pub fn scroll_to(&self, x: f64, y: f64) -> Option<u64> {
         self.request(Action::Scroll([x, y]))
     }
+    /// Queue a relative movement in logical units.
+    pub fn scroll_by(&self, x: f64, y: f64) -> Option<u64> {
+        self.request(Action::ScrollBy([x, y]))
+    }
+    /// Queue exact UTF-16 offsets. The editor rejects invalid boundaries.
+    pub fn queue_selection(&self, anchor: usize, focus: usize) -> Option<u64> {
+        self.request(Action::Select([anchor, focus]))
+    }
     /// Seek a keyed list in its current ordering.
     pub fn scroll_to_key(&self, key: u32) -> Option<u64> {
         self.collection(super::Collection::Seek(key))
@@ -106,7 +115,74 @@ impl<T> Default for Changes<T> {
     }
 }
 
+/// Read-only queries against the latest published mount index. No layout flush.
+pub struct MountedDocument(Host);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnsupportedSelector;
+
+impl MountedDocument {
+    fn matches(&self, id: &str, limit: usize) -> Vec<ElementRef> {
+        if id.is_empty() {
+            return vec![];
+        }
+        self.0
+            .0
+            .lock()
+            .unwrap()
+            .index
+            .iter()
+            .filter(|m| !m.is_alias && m.id == id)
+            .take(limit)
+            .map(|m| ElementRef {
+                host: self.0.clone(),
+                id: m.id.clone(),
+                instance: m.node.instance,
+            })
+            .collect()
+    }
+
+    pub fn get_element_by_id(&self, id: &str) -> Option<ElementRef> {
+        self.matches(id, 1).pop()
+    }
+
+    /// Only simple, unescaped ASCII ID selectors are supported.
+    fn selector_id(selector: &str) -> Result<&str, UnsupportedSelector> {
+        let id = selector
+            .trim_matches([' ', '\t', '\n', '\r', '\x0c'])
+            .strip_prefix('#')
+            .ok_or(UnsupportedSelector)?;
+        if !id.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            || !id
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+        {
+            return Err(UnsupportedSelector);
+        }
+        Ok(id)
+    }
+
+    pub fn query_selector(
+        &self,
+        selector: &str,
+    ) -> Result<Option<ElementRef>, UnsupportedSelector> {
+        Ok(self.get_element_by_id(Self::selector_id(selector)?))
+    }
+
+    pub fn query_selector_all(
+        &self,
+        selector: &str,
+    ) -> Result<Vec<ElementRef>, UnsupportedSelector> {
+        Ok(self.matches(Self::selector_id(selector)?, usize::MAX))
+    }
+}
+
 impl Host {
+    pub fn mounted_document(&self) -> MountedDocument {
+        self.track();
+        MountedDocument(self.clone())
+    }
+
     pub fn revision(&self) -> u64 {
         self.0.lock().unwrap().revision
     }
@@ -163,12 +239,53 @@ mod tests {
     fn row(i: u64, parent: u64) -> MountedElement {
         MountedElement {
             id: "item".into(),
+            is_alias: false,
             parents: vec![parent],
             node: Element {
                 instance: i,
                 ..Default::default()
             },
         }
+    }
+    #[test]
+    fn mounted_queries() {
+        let host = Host::default();
+        let doc = host.mounted_document();
+        assert!(host.tracking());
+        assert!(doc.get_element_by_id("item").is_none());
+        let mut alias = row(1, 0);
+        alias.is_alias = true;
+        host.publish_frame(
+            Viewport::default(),
+            BTreeMap::new(),
+            vec![alias, row(9, 0), row(2, 0)],
+        );
+        assert_eq!(doc.get_element_by_id("item").unwrap().instance(), 9);
+        assert_eq!(
+            doc.query_selector(" #item ").unwrap().unwrap().instance(),
+            9
+        );
+        for invalid in ["#", "div", "#item.x", "#1", "[id]", "#item, #item"] {
+            assert!(doc.query_selector_all(invalid).is_err());
+        }
+        let args = ["mountedQuery", "all", "#item"].map(|v| crate::Value::String(v.into()));
+        let crate::Value::String(reply) = host.dispatch(&args, false).unwrap() else {
+            panic!()
+        };
+        assert_eq!(reply, r#"[["item","9"],["item","2"]]"#);
+        let refs = doc.query_selector_all("#item").unwrap();
+        assert_eq!(
+            refs.iter().map(ElementRef::instance).collect::<Vec<_>>(),
+            [9, 2]
+        );
+        host.publish_frame(Viewport::default(), BTreeMap::new(), vec![row(2, 0)]);
+        assert!(refs[0].snapshot().is_none());
+        assert!(refs[0].focus().is_none());
+        assert!(refs[1].queue_selection(0, 1).is_none());
+        assert!(refs[1].scroll_by(f64::NAN, 0.).is_none());
+        assert!(refs[1].scroll_by(0., 8.).is_some());
+        assert!(matches!(host.drain()[0].2, Action::ScrollBy([0., 8.])));
+        assert_eq!(doc.get_element_by_id("item").unwrap().instance(), 2);
     }
     #[test]
     fn scope_move_replace_and_pressure() {

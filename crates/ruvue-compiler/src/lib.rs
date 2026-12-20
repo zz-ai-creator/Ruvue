@@ -21,6 +21,7 @@ pub const HOST_EXPORTS: &[&str] = &[
     "elements",
     "clipboard",
     "takeClipboard",
+    "mountedDocument",
     "takeResult",
     "watchHost",
     "revision",
