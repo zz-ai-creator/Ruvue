@@ -1,0 +1,16 @@
+<script lang="rust">
+use crate::views::Emitter;
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn both(&mut self,id:i32,flag:bool){self.log.push_str(&format!(" {id}/{flag}"));}
+    fn reset(&mut self){self.log.clear();}
+}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <Emitter v-on="{select:both,click:both}"/>
+    <button v-on="{click: () => reset()}">Clear</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

@@ -834,6 +834,12 @@ const emit=defineEmits<{ select:[id:number, flag:boolean]; click:[] }>()
     for (binding, accepted) in [
         ("@select='both' @click='noop'", true),
         ("v-on:select='first($event)'", true),
+        ("v-on='{select:both,click:noop}'", true),
+        ("v-on='{select:wrong,select:both}'", true),
+        ("v-on='{select:wrong}'", false),
+        ("v-on='{click:noop()}'", false),
+        ("v-on='{[key]:both}'", false),
+        ("v-on='{...listeners}'", false),
         ("@select='wrong'", false),
         ("@click='first'", false),
     ] {
@@ -853,10 +859,13 @@ function noop(){{}}
         if accepted {
             assert!(error.is_none(), "{binding}: {error:?}");
         } else {
-            assert!(
-                error.unwrap().message.contains("argument type"),
-                "{binding}"
-            );
+            let expected = match binding {
+                "v-on='{click:noop()}'" => "v-on expects method references",
+                "v-on='{[key]:both}'" | "v-on='{...listeners}'" => "Expected an object literal",
+                _ => "argument type",
+            };
+            let message = error.unwrap().message;
+            assert!(message.contains(expected), "{binding}: {message}");
         }
     }
     p.write(

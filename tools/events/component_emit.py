@@ -53,4 +53,23 @@ with sync_playwright() as pw:
     (OUT / "vue-component-once.json").write_text(json.dumps(trace))
     print(trace)
     assert trace == [[42, True], [42], [42, True], [7], [7], [42, True], [42]]
+    page.evaluate("""()=>{
+        const Emitter={
+            emits:['select','click'],
+            template:`<div><button @click="$emit('select',42,true)">Pick</button>
+                       <button @click="$emit('click',7,false)">Activate</button></div>`
+        }
+        window.objectTrace=[]
+        Vue.createApp({
+            components:{Emitter},
+            methods:{both(...args){objectTrace.push(args)},reset(){objectTrace.push([])}},
+            template:`<Emitter v-on="{select:both,click:both}"/>
+                      <button v-on="{click: () => reset()}">Clear</button>`
+        }).mount(document.body.appendChild(document.createElement("article")))
+    }""")
+    for name in ["Pick", "Activate", "Pick", "Clear"]:
+        page.locator("article").get_by_role("button", name=name).click()
+    trace = page.evaluate("window.objectTrace")
+    (OUT / "vue-object-on.json").write_text(json.dumps(trace))
+    assert trace == [[42, True], [7, False], [42, True], []]
     browser.close()

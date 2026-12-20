@@ -663,15 +663,19 @@ impl NativeClasses<'_> {
 
 // Object keys are known at compile time, so the normal prop, event and
 // class/style checks also apply to the object forms of v-bind and v-on.
-fn native_attributes(n: &mut UiNode) -> Result<()> {
+fn native_attributes(n: &mut UiNode, rust: bool) -> Result<()> {
     if !n
         .attributes
         .iter()
-        .any(|a| matches!(a.spelling.as_str(), "v-bind" | "v-on" | "v-text"))
+        .any(|a| a.spelling == "v-on" || rust && matches!(a.spelling.as_str(), "v-bind" | "v-text"))
     {
         return Ok(());
     }
     for a in std::mem::take(&mut n.attributes) {
+        if !rust && a.spelling != "v-on" {
+            n.attributes.push(a);
+            continue;
+        }
         if a.spelling == "v-text" {
             if !matches!(
                 n.tag.as_str(),
@@ -725,6 +729,7 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
             return Err(bad());
         };
         let events = a.spelling == "v-on";
+        let mut keys = std::collections::BTreeMap::new();
         for property in &obj.properties {
             let ObjectPropertyKind::ObjectProperty(p) = property else {
                 return Err(bad());
@@ -735,9 +740,9 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
                 _ => return Err(bad()),
             };
             if name.is_empty()
-                || !name
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                || !name.bytes().all(|b| {
+                    b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_') || events && b == b':'
+                })
             {
                 return Err(bad());
             }
@@ -750,7 +755,7 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
                     _ => Role::Binding,
                 }
             };
-            n.attributes.push(Attribute {
+            let attr = Attribute {
                 name: name.into(),
                 role,
                 spelling: format!("{}{name}", if events { '@' } else { ':' }),
@@ -769,10 +774,23 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
                             .source_text(&a.value)
                             .into()
                     }
+                    expr if events && !matches!(expr, Expression::Identifier(_)) => {
+                        return Err(Error::new(
+                            a.byte,
+                            "v-on expects method references or zero-argument expression arrows",
+                        ));
+                    }
                     expr => expr.span().source_text(&a.value).into(),
                 },
                 byte: a.byte,
-            });
+            };
+            // Object literals keep insertion order but the last value wins.
+            if events && let Some(&index) = keys.get(name) {
+                n.attributes[index] = attr;
+            } else {
+                keys.insert(name, n.attributes.len());
+                n.attributes.push(attr);
+            }
         }
     }
     Ok(())
@@ -810,6 +828,7 @@ impl Pass<'_> {
                 "v-model.lazy requires a text input or textarea",
             ));
         }
+        native_attributes(n, self.rust.is_some())?;
         let Some(m) = self.rust.as_deref_mut() else {
             return self.visit_inner(n, outer);
         };
@@ -823,7 +842,6 @@ impl Pass<'_> {
                 "Rust v-model modifiers are not supported. Use :value and @input on an editor",
             ));
         }
-        native_attributes(n)?;
         let before = m.scope.clone();
         m.begin_loop(n, self.setup)?;
         if let Some(name) = m.current().imports.get(&n.tag) {
