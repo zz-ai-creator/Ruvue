@@ -3050,7 +3050,7 @@ fn specificity(atom: &str) -> (usize, usize) {
             .map(specificity)
             .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
     }
-    if logical_state(atom).is_some() {
+    if logical_state(atom).is_some() || atom.starts_with("@dir(") {
         return (1, 0);
     }
     if relation_bit(atom).is_some() || atom.starts_with("@absent(") {
@@ -3474,6 +3474,23 @@ mod selector_list_tests {
         assert_eq!(style.background, None);
         assert!(!attribute_matches("data-ui^=menu;s", "data-ui", "Menu-top"));
         assert!(!attribute_matches("class~=car", "class", "x card"));
+    }
+    #[test]
+    fn direction_and_concurrent_states_outrank_type_selectors() {
+        let c = ruvue_compiler::compile(
+            r#"<template><window><button class="sample">OK</button></window></template>
+            <style>.sample:dir(ltr){color:red} button.sample {color:blue}
+            .sample:active:focus {background-color:red}
+            button.sample:focus {background-color:blue}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        for (state, expected) in [(32, 0x0000ff), (34, 0xff0000)] {
+            let style = Style::lower(&c.root.children[0], &refs, None, &[], state, 800.).unwrap();
+            assert_eq!(style.color, Some(0xff0000));
+            assert_eq!(style.background, Some(expected));
+        }
     }
     #[test]
     fn nested_compound_logic_preserves_specificity() {

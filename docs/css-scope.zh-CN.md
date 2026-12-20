@@ -131,3 +131,5 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 - label 可保留与输入框并列的显式 span 子节点。控件前后的混合句子仍需显式文字节点。横向书写支持 inset-inline、inset-block 及各自的 start/end 长属性。translate 和 transform-origin 的单轴可通过 calc 混合百分比及像素，支持已解析的字体相对单位，尚不支持运动值中的视口相对长度。
 
 `:dir(ltr)` 和 `:dir(rtl)` 按最近的静态 HTML `dir` 匹配，缺省为 LTR。CSS `direction` 单独控制布局。`[dir]` 只检查当前元素。暂不支持根据内容自动推断方向和在关系过滤条件中使用方向谓词。
+
+同一元素的连续状态伪类需同时满足，嵌套规则追加的状态也参与判断。指针对照覆盖悬停、按下、释放后保留焦点和移出。`:dir()` 按伪类权重参与级联。

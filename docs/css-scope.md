@@ -134,3 +134,5 @@ The [generated inventory](reference/css.md) lists accepted probes and diagnostic
 - A label can keep explicit span children alongside an input. Raw mixed sentences around a control still require explicit text children. Horizontal writing supports inset-inline, inset-block and their start/end longhands. Translate and transform-origin can combine percentages and px in one axis, including calc with resolved font units. Viewport-dependent motion lengths remain unsupported.
 
 The `:dir(ltr)` and `:dir(rtl)` selectors follow literal HTML directionality through ancestors, defaulting to LTR. CSS `direction` changes layout independently. Attribute selectors only inspect the element itself. Automatic content detection and direction predicates inside relative filters remain outside this subset.
+
+Adjacent state pseudo-classes on one subject are conjunctive, including a state added by a nested rule. The pointer regression checks hover, press, release with retained focus and pointer exit. Direction pseudo-classes have class-level specificity.

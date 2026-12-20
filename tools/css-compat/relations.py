@@ -46,6 +46,14 @@ def compare_browser(steps, label, conditional=False):
                 });
             }""")
         for step in steps:
+            if "pointerMove" in step:
+                page.mouse.move(*step["pointerMove"])
+                continue
+            if "pointerDown" in step or "pointerUp" in step:
+                down = "pointerDown" in step
+                page.mouse.move(*step["pointerDown" if down else "pointerUp"])
+                (page.mouse.down if down else page.mouse.up)()
+                continue
             if "type" in step:
                 page.keyboard.type(step["type"])
                 continue
@@ -412,3 +420,25 @@ steps = [{"assertBounds": dict(label=label, width=w, height=h, tolerance=0)}
          for label, w, h in [("Default",110,30),("Inherited",140,42),("Reset",110,48)]]
 check_hosts(steps, "semantic direction inheritance and CSS overrides passed")
 compare_browser(steps, "semantic direction")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <button class="probe">Compound</button>
+</window>
+</template>
+<style>
+.probe {width:100px;height:40px;}
+.probe:hover { &:focus {width:135px;} }
+.probe:active:focus {height:60px;}
+</style>""", encoding="utf8")
+steps = []
+for action, point, w, h in [
+    ("pointerMove", [32, 30], 100, 40),
+    ("pointerDown", [32, 30], 135, 60),
+    ("pointerUp", [32, 30], 135, 40),
+    ("pointerMove", [250, 200], 100, 40),
+]:
+    steps.append({action: point})
+    steps.append({"assertBounds": dict(label="Compound", width=w, height=h, tolerance=0)})
+check_hosts(steps, "concurrent pointer and focus states passed")
+compare_browser(steps, "concurrent pointer and focus states")

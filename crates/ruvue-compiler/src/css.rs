@@ -436,6 +436,23 @@ fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
             Ok(atom.replace(':', "\u{1f}"))
         }
         Token::SquareBracketBlock => p.parse_nested_block(attribute_atom),
+        Token::Colon if depth == 0 => {
+            // Keep the terminal state in suffix form (including keyboard
+            // modality). Earlier states are ordinary conjunctive predicates.
+            if let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
+                let name = state_ident(q)?;
+                let end = q.state();
+                if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
+                    return Err(ParseError::unexpected_token());
+                }
+                state_ident(q)?;
+                q.reset(&end);
+                Ok(format!("@state({name})"))
+            }) {
+                return Ok(atom);
+            }
+            logical(p, depth)
+        }
         Token::Colon => logical(p, depth),
         _ => Err(ParseError::unexpected_token()),
     }
@@ -898,6 +915,9 @@ fn simple_name(p: &mut Parser<'_>) -> Parsed<String> {
 
 fn state_name(p: &mut Parser<'_>) -> Parsed<String> {
     p.expect_colon()?;
+    state_ident(p)
+}
+fn state_ident(p: &mut Parser<'_>) -> Parsed<String> {
     let name = simple_name(p)?;
     if !matches!(
         name.as_str(),
@@ -1900,13 +1920,21 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             let last = name.rsplit(' ').next().unwrap_or_default();
             let (base, old) =
                 name.split_at(name.len() - last.len() + last.find(':').unwrap_or(last.len()));
-            if name.contains("::") || (!old.is_empty() && state.is_some()) {
+            if name.contains("::") || (old.contains('(') && state.is_some()) {
                 return Err(ParseError::unexpected_token());
             }
             let suffix = state
                 .as_ref()
                 .map_or_else(|| old.to_string(), |s| format!(":{s}"));
-            Ok((format!("{base}{compound}{guards}{suffix}{tail}"), *scope))
+            let prior = if !old.is_empty() && state.is_some() {
+                format!(".@state({})", &old[1..])
+            } else {
+                String::new()
+            };
+            Ok((
+                format!("{base}{prior}{compound}{guards}{suffix}{tail}"),
+                *scope,
+            ))
         })
         .collect()
 }
@@ -2451,6 +2479,21 @@ mod recovery_tests {
             assert_eq!(outer.layer, ["outer"]);
             assert_eq!(outer.values[0].name, "width");
         }
+    }
+
+    #[test]
+    fn consecutive_states_keep_each_condition() {
+        let rules=parse(".a:active:focus,.b:focus:hover:active {color:red} .c:focus { &:hover {color:blue} } .d { & :active:focus {color:red} }",0).unwrap();
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "a.@state(active):focus",
+                "b.@state(focus).@state(hover):active",
+                "c.@state(focus):hover",
+                "d @*.@state(active):focus"
+            ]
+        );
+        assert!(parse(".a:active:unknown{color:red}", 0).is_err());
     }
 
     #[test]
