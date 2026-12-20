@@ -99,7 +99,11 @@ impl Module {
         {
             let column = column - row.offset;
             let each = self.plan.slots[row.slot].each.as_ref().unwrap();
-            if column >= row.fields.len() || each.key == column || found != ty {
+            if column >= row.fields.len()
+                || row.fields[column].projected.is_some()
+                || each.key == column
+                || found != ty
+            {
                 return Err(Error::new(
                     at,
                     "A row model requires a writable non-key field of matching type",
@@ -382,6 +386,7 @@ impl Module {
             (
                 ListSource::Range(count),
                 vec![Column {
+                    projected: None,
                     name: String::new(),
                     ty: Type::Int,
                     children: vec![],

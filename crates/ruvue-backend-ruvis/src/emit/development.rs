@@ -941,6 +941,15 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
 
 fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module) {
     let glue = component_binding(m);
+    let schema = if m.projections.is_empty() {
+        ""
+    } else {
+        r#"macro_rules! view_columns {
+            ($row:path { $($field:ident $(as $alias:ident)? : $ty:ty),+ $(,)? })=>{
+                const _:fn(&$row)=|row|{ $(let _: &$ty=&row.$field;)+ };
+            };
+        }"#
+    };
     let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
         "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation,Notifier},app};"
     } else {
@@ -948,7 +957,7 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
     };
     writeln!(
         code,
-        "\nmod {name} {{\n{}\n{imports}\npub(super) mod binding {{\n{glue}\n}}\n}}",
+        "\nmod {name} {{\n{schema}\n{}\n{imports}\npub(super) mod binding {{\n{glue}\n}}\n}}",
         m.source.replace("\r\n", "\n")
     )
     .unwrap();
@@ -1010,7 +1019,7 @@ fn row_bindings(
         let suffix = if field.name.is_empty() {
             String::new()
         } else {
-            format!(".{}", field.name)
+            format!(".{}", field.projected.as_ref().unwrap_or(&field.name))
         };
         let access = if suffix.is_empty() {
             "(*item)".to_string()
@@ -1030,7 +1039,7 @@ fn row_bindings(
                 arms,
             )
         } else {
-            if !suffix.is_empty() {
+            if !suffix.is_empty() && field.projected.is_none() {
                 writeln!(
                     arms,
                     "({source},[{route}],Scalar::{:?}(v))=>{{{next}=v;Ok(())}},",

@@ -1,0 +1,17 @@
+<script lang="rust">
+view_columns!(explorer::Row { id: String, name as title: String, path: String });
+view_columns!(explorer::Link { id: String, name: String });
+struct State { rows: Vec<explorer::Row>, links: Vec<explorer::Link> }
+fn init() -> State {
+    State {
+        rows: vec![explorer::Row { id: "row1".into(), name: "Report".into(), path: "Archive".into(), ..Default::default() }],
+        links: vec![explorer::Link { id: "link1".into(), name: "Recent".into(), active: true }],
+    }
+}
+</script>
+<template>
+  <window width="360px" height="240px">
+    <div v-for="r in rows" :key="r.id"><text>{{ r.title }}</text><text>{{ r.path }}</text></div>
+    <div v-for="link in links" :key="link.id"><text>{{ link.name }}</text></div>
+  </window>
+</template>
