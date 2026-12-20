@@ -64,6 +64,19 @@ fn placeholder_visibility_uses_a_checked_relation_flag() {
 }
 
 #[test]
+fn relative_paths_only_depend_on_lower_slots() {
+    let mut view: View = binary::decode(&example()).unwrap();
+    let row = [1 << 23, 30, 1 << 21, 0];
+    view.nodes[1].relations = vec![row];
+    let mut restored: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(restored.nodes[1].relations, [row]);
+    for invalid in [0, 1 << 20, 3 << 21, 1 << 23, 1 << 24] {
+        restored.nodes[1].relations[0][2] = invalid;
+        assert!(restored.validate_tables().is_err());
+    }
+}
+
+#[test]
 fn compact_and_debug_tables_agree() {
     for (path, engine) in [
         ("examples/rust-counter/Counter.rv", "native"),

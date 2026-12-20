@@ -1118,6 +1118,7 @@ impl Live {
             let mut inherited = BTreeMap::new();
             let mut siblings = BTreeMap::new();
             let mut bits = vec![0usize; result.len()];
+            let mut pending_paths=Vec::new();
             // A following sibling contributes to earlier subjects. Keep a separate
             // adjacent and cumulative mask per parent, even across nested rows.
             if self.specs.iter().any(|t|t.relations.iter().any(|r|matches!(r[1],16|17))) {
@@ -1141,7 +1142,7 @@ impl Live {
                 let mut sources=[0usize;5];
                 let actual=relation_state(d);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
-                    if matches!(kind,15..=17) {continue;}
+                    if matches!(kind,15..=17|30) {continue;}
                     if kind>=5 {
                         if kind==11 {
                             let leaf=matches!(self.specs[d.key.0].source_tag,"input"|"img"|"br"|"hr");
@@ -1178,6 +1179,15 @@ impl Live {
                     }
                     if satisfies(actual,d.classes,checked,classes) { sources[kind]|=bit; }
                 }
+                // A link may only propagate after its suffix has matched
+                // on this exact node. Resolve deepest projected nodes first.
+                for &[bit,kind,dependency,_] in self.specs[d.key.0].relations.iter(){
+                    if kind==30 && (sources[1]|sources[2]) & bit != 0 {
+                        pending_paths.push((i,bit,dependency,sources[2]&bit!=0));
+                        sources[1]&=!bit;
+                        sources[2]&=!bit;
+                    }
+                }
                 bits[i]|=sources[0];
                 let previous=siblings.entry(d.parent.as_ref()).or_insert((0usize,0usize));
                 bits[i]|=previous.0|previous.1;
@@ -1194,6 +1204,16 @@ impl Live {
                     parent=ancestor.parent.as_ref();
                 }
                 inherited.insert(&d.key,i);
+            }
+            for (i,bit,dependency,direct) in pending_paths.into_iter().rev(){
+                if bits[i]&dependency==0 {continue;}
+                let mut parent=result[i].parent.as_ref();
+                while let Some(key)=parent {
+                    let Some(&index)=inherited.get(key) else {return Err("Missing parent for CSS path".into());};
+                    bits[index]|=bit;
+                    if direct {break;}
+                    parent=result[index].parent.as_ref();
+                }
             }
             for (d,flags) in result.iter_mut().zip(bits){
                 d.classes|=flags & self.specs[d.key.0].mask;

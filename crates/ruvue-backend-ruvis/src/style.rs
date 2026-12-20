@@ -3055,6 +3055,27 @@ fn specificity(atom: &str) -> (usize, usize) {
     }
     if relation_bit(atom).is_some() || atom.starts_with("@absent(") {
         let args = atom.split_once('(').unwrap().1.strip_suffix(')').unwrap();
+        if let Some(path) = args
+            .strip_prefix("@chain(")
+            .and_then(|v| v.strip_suffix(')'))
+        {
+            return branches(path, '/')
+                .map(|step| {
+                    let mut fields = step.splitn(4, ',');
+                    let ordinal = usize::from(fields.nth(1) != Some("*"));
+                    let filters = fields.nth(1).unwrap_or_default();
+                    let (classes, tags) = branches(filters, ',')
+                        .map(|branch| {
+                            branches(branch, '&')
+                                .map(specificity)
+                                .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+                        })
+                        .max()
+                        .unwrap_or_default();
+                    (classes + ordinal, tags)
+                })
+                .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+        }
         if let Some(filters) = args.splitn(4, ',').nth(3)
             && matches!(
                 args.split(',').next().and_then(|v| v.parse::<usize>().ok()),
@@ -3135,6 +3156,7 @@ fn match_tree(
         "@earlier(",
         "@has(",
         "@child(",
+        "@chain(",
         "@next(",
         "@later(",
     ]
@@ -3473,6 +3495,17 @@ mod selector_list_tests {
         assert_eq!(style.background, None);
         assert!(!attribute_matches("data-ui^=menu;s", "data-ui", "Menu-top"));
         assert!(!attribute_matches("class~=car", "class", "x card"));
+    }
+    #[test]
+    fn relative_paths_sum_segments_and_keep_where_weightless() {
+        assert_eq!(
+            specificity("@rel3(@chain(18,*,0,@where(row)/19,0,1,@button,@input&@checked))"),
+            (2, 1)
+        );
+        assert_eq!(
+            specificity("@absent(@chain(18,*,0,wrap/24,*,0,@button))"),
+            (1, 1)
+        );
     }
     #[test]
     fn direction_and_concurrent_states_outrank_type_selectors() {

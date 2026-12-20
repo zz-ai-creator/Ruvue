@@ -499,3 +499,31 @@ for key, item, width, height in [
     steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
 check_hosts(steps, "negated state and local class changes passed")
 compare_browser(steps, "negated relative states", class_binding=True)
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="panel"><div class="group">
+    <div class="row"><input type="checkbox" aria-label="First" v-model="state.first"/></div>
+    <div class="row"><div class="inner"><input type="checkbox" aria-label="Last" v-model="state.last"/></div></div>
+  </div>
+  <button class="probe">Result</button></div>
+</window>
+</template>
+<script lang="rust">#[derive(Default)] struct State { first:bool, last:bool }</script>
+<style>
+.group {display:flex;flex-direction:column;}
+.probe {width:80px;height:32px;}
+.panel:has(> .group > .row:last-child > :is(.inner,.other) > input:checked) .probe {width:160px;}
+.panel:has(> .group > .row:last-child input:checked) .probe {height:44px;}
+.panel:has(> .group > .row:last-child > input:checked) .probe {height:90px;}
+</style>""", encoding="utf8")
+steps = []
+for key, width, height in [
+    (None, 80, 32), ("Tab", 80, 32), ("Space", 80, 32),
+    ("Tab", 80, 32), ("Space", 160, 44), ("Space", 80, 32),
+]:
+    if key:
+        steps.append({"key": key})
+    steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
+check_hosts(steps, "relative paths preserve ancestor identity, depth and rank")
+compare_browser(steps, "relative paths")

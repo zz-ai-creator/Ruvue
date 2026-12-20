@@ -6,6 +6,7 @@ use ruvue_compiler::StyleRule;
 #[derive(PartialEq)]
 pub(super) struct Query {
     kind: usize,
+    dependency: usize,
     source: String,
     scope: Option<usize>,
 }
@@ -103,6 +104,70 @@ fn collect_atoms<'a>(atom: &'a str, out: &mut Vec<&'a str>) {
         out.push(atom);
     }
 }
+fn normalize(source: &str) -> String {
+    branches(source, ',')
+        .map(|filter| {
+            filter
+                .split('&')
+                .map(|a| {
+                    a.strip_prefix("@where(")
+                        .and_then(|s| s.strip_suffix(')'))
+                        .unwrap_or(a)
+                })
+                .collect::<Vec<_>>()
+                .join("&")
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+fn intern(queries: &mut Vec<Query>, q: Query, byte: usize) -> Result<usize, (usize, String)> {
+    Ok(if let Some(i) = queries.iter().position(|v| *v == q) {
+        i
+    } else {
+        if queries.len() == 10 {
+            return Err((
+                byte,
+                "At most ten distinct live relationship predicates".into(),
+            ));
+        }
+        queries.push(q);
+        queries.len() - 1
+    })
+}
+fn bind_chain(
+    root: &UiNode,
+    rule: &StyleRule,
+    path: &str,
+    queries: &mut Vec<Query>,
+) -> Result<String, (usize, String)> {
+    let mut links = Vec::new();
+    for step in branches(path, '/') {
+        let kind = step
+            .split(',')
+            .next()
+            .and_then(|v| v.parse::<usize>().ok())
+            .filter(|kind| (18..=29).contains(kind))
+            .ok_or_else(|| (rule.byte, "Invalid relative path".into()))?;
+        let q = Query {
+            kind,
+            dependency: 0,
+            source: normalize(&step.replacen(",*,", ",1,", 1)),
+            scope: rule.scope,
+        };
+        if !available(root, &q) {
+            return Ok(format!("@absent(@chain({path}))"));
+        }
+        links.push(q);
+    }
+    let mut index = None;
+    for mut link in links.into_iter().rev() {
+        if let Some(id) = index {
+            link.dependency = 1usize << (21 + id);
+        }
+        index = Some(intern(queries, link, rule.byte)?);
+    }
+    Ok(format!("@rel{}(@chain({path}))", index.unwrap()))
+}
 type Bound = Result<(Vec<StyleRule>, Vec<Query>), (usize, String)>;
 pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
     let possible = template_classes(root);
@@ -131,6 +196,16 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 let Some((op, arg)) = atom.split_once('(') else {
                     continue;
                 };
+                if op == "@chain" {
+                    let replacement = bind_chain(
+                        root,
+                        rule,
+                        arg.strip_suffix(')').unwrap_or_default(),
+                        &mut queries,
+                    )?;
+                    r.class = r.class.replace(atom, &replacement);
+                    continue;
+                }
                 let kind = match op {
                     "@position" => {
                         let mut values = branches(arg.strip_suffix(')').unwrap_or_default(), ',');
@@ -160,20 +235,8 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 let source = arg.strip_suffix(')').unwrap_or(arg);
                 let q = Query {
                     kind,
-                    source: branches(source, ',')
-                        .map(|filter| {
-                            filter
-                                .split('&')
-                                .map(|a| {
-                                    a.strip_prefix("@where(")
-                                        .and_then(|s| s.strip_suffix(')'))
-                                        .unwrap_or(a)
-                                })
-                                .collect::<Vec<_>>()
-                                .join("&")
-                        })
-                        .collect::<Vec<_>>()
-                        .join(","),
+                    dependency: 0,
+                    source: normalize(source),
                     scope: if (5..=12).contains(&kind) {
                         None
                     } else {
@@ -186,18 +249,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     r.class = r.class.replace(atom, &format!("@absent({source})"));
                     continue;
                 }
-                let id = if let Some(i) = queries.iter().position(|v| *v == q) {
-                    i
-                } else {
-                    if queries.len() == 10 {
-                        return Err((
-                            r.byte,
-                            "At most ten distinct live relationship predicates".into(),
-                        ));
-                    }
-                    queries.push(q);
-                    queries.len() - 1
-                };
+                let id = intern(&mut queries, q, r.byte)?;
                 r.class = r.class.replace(atom, &format!("@rel{id}({source})"));
             }
         }
@@ -240,6 +292,9 @@ pub(super) fn sources(
             let mut args = branches(&q.source, ',').skip(1);
             let mut coefficient = || args.next().unwrap().parse::<i32>().unwrap() as u32 as usize;
             rows.push([bit, q.kind, coefficient(), coefficient()]);
+            if q.dependency != 0 {
+                rows.push([bit, 30, q.dependency, 0]);
+            }
             if matches!(q.kind, 13 | 14 | 18..=29) {
                 // Several alternatives may match one element. The runtime ORs them before counting.
                 for filter in args {

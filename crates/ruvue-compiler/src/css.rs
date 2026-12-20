@@ -604,6 +604,17 @@ fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<Relativ
     let mut position = None;
     let mut alternatives = Vec::new();
     while !q.is_exhausted() {
+        if allow_position {
+            let start = q.state();
+            let boundary = matches!(
+                q.next_including_whitespace_and_comments()?,
+                Token::WhiteSpace(_) | Token::Delim('>')
+            );
+            q.reset(&start);
+            if boundary {
+                break;
+            }
+        }
         if let Ok(atom) = q.try_parse(relative_predicate) {
             common.push(atom);
             continue;
@@ -668,10 +679,44 @@ fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<Relativ
 }
 
 fn relative_subject(q: &mut Parser<'_>, op: &str) -> Parsed<String> {
+    let path = matches!(op, "child" | "has");
+    let first = relative_compound(q, path)?;
+    if path && !q.is_exhausted() {
+        // Each link gets one predicate slot. An unranked link uses all
+        // sibling positions and contributes no ordinal specificity.
+        let mut steps = vec![];
+        let mut direct = op == "child";
+        let mut current = first;
+        loop {
+            let base = if direct { 18 } else { 24 };
+            let rank = if let Some((axis, a, b)) = current.position {
+                format!("{},{a},{b}", base + axis)
+            } else {
+                format!("{base},*,0")
+            };
+            if current.alternatives.is_empty() {
+                current.alternatives.push("@*".into());
+            }
+            steps.push(format!("{rank},{}", current.alternatives.join(",")));
+            if q.is_exhausted() {
+                break;
+            }
+            if steps.len() >= 10 {
+                return Err(ParseError::unexpected_token());
+            }
+            let spaced = q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok();
+            direct = q.try_parse(|v| v.expect_delim('>')).is_ok();
+            if !direct && !spaced {
+                return Err(ParseError::unexpected_token());
+            }
+            current = relative_compound(q, true)?;
+        }
+        return Ok(format!("@chain({})", steps.join("/")));
+    }
     let RelativeCompound {
         position,
         mut alternatives,
-    } = relative_compound(q, matches!(op, "child" | "has"))?;
+    } = first;
     if alternatives.is_empty() {
         if op == "child"
             && let Some((0, a, b)) = position
@@ -2406,7 +2451,7 @@ mod recovery_tests {
     #[test]
     fn relative_compounds_keep_logical_state_and_scope() {
         let mut report = Recovery::default();
-        let rules=parse_rules(".a:has(> :is(.x,.y):focus), .b:has(:last-child:where(.x,.y)), .c:nth-child(2 of input:is(.x,.y):checked), .bad:has(> .x :checked), .bad:has(> :is(.x,:unknown)), .bad:nth-child(2 of :first-child) { color:red }",0,Some(&mut report)).unwrap();
+        let rules=parse_rules(".a:has(> :is(.x,.y):focus), .b:has(:last-child:where(.x,.y)), .c:nth-child(2 of input:is(.x,.y):checked), .bad:has(> .x > > :checked), .bad:has(> :is(.x,:unknown)), .bad:nth-child(2 of :first-child) { color:red }",0,Some(&mut report)).unwrap();
         assert_eq!(report.rules, 3);
         assert_eq!(
             rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
@@ -2450,7 +2495,7 @@ mod recovery_tests {
     #[test]
     fn subject_ordinals_do_not_filter_the_counted_siblings() {
         let mut report = Recovery::default();
-        let css = ".group { &:has(> .child:nth-child(2n+1)) > button, &:has(input:only-of-type), &:has(> .item :nth-child(2)), &:has(>.x:nth-of-type(nope)) {color:red} }";
+        let css = ".group { &:has(> .child:nth-child(2n+1)) > button, &:has(input:only-of-type), &:has(> .item :nth-child(2)), &:has(> .item >), &:has(>.x:nth-of-type(nope)) {color:red} }";
         let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
         assert_eq!(report.rules, 2);
         let classes = rules
@@ -2462,7 +2507,8 @@ mod recovery_tests {
             classes,
             [
                 "group.@position(18,2,1,child)> @button",
-                "group.@position(29,0,0,@input)"
+                "group.@position(29,0,0,@input)",
+                "group.@chain(18,*,0,item/24,0,2,@*)"
             ]
         );
     }

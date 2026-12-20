@@ -295,7 +295,7 @@ impl View {
         }
         for (i, node) in self.nodes.iter().enumerate() {
             // Ten predicate bits. Each filtered rank can carry up to 64 alternatives.
-            if node.relations.len() > 10 * 65
+            if node.relations.len() > 10 * 66
                 || node.relations.iter().any(|&[bit, kind, checked, classes]| {
                     !bit.is_power_of_two()
                         || bit & (1023 << 21) == 0
@@ -306,6 +306,13 @@ impl View {
                             }
                             5..=8 | 12..=14 | 18..=21 | 24..=27 => {
                                 checked > u32::MAX as usize || classes > u32::MAX as usize
+                            }
+                            // A path link requires a lower-numbered suffix predicate.
+                            30 => {
+                                !checked.is_power_of_two()
+                                    || checked < (1 << 21)
+                                    || checked >= bit
+                                    || classes != 0
                             }
                             9..=11 | 22..=23 | 28..=29 => checked != 0 || classes != 0,
                             _ => true,
