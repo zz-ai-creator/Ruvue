@@ -113,3 +113,11 @@ CSS UI 报告 Chrome 首次 Tab 聚焦 Toggle，Space 切换。注册表 Ruvis 0
 CSS UI 报告原版 daisyUI drawer.css 中模型驱动的 `.drawer-toggle:checked~.drawer-side` 在 Chrome 和两条原生执行路径均得到标记面积 0→6144→0。打开时 96×64 色块在 Chrome 的左上角为 (0,0)，原生为 (0,22)，相差 4224 个像素。主线基线仍报告不支持 position:fixed。该样本验证了选择器状态变化，定位仍失败，未覆盖 CSS-27 的键盘路径。
 
 合入选择器分支时运行 `python tools/css-compat/filter.py <cli> --browser <chrome> --drawer`，核对两种宿主实际执行路径、三帧面积、左上角和逐像素差异。先以普通元素独立验证固定定位的包含块与滚动行为，再回归原版样本。保留原断言，不按样本偏移补偿。
+
+## CSS-29 零圆角面板正扩张外阴影出现圆角（P1，开放）
+
+CSS UI 报告 96×48 白底面板、零圆角、`box-shadow:0 0 0 4px #195db1` 在 Chrome 为方角，注册表 Ruvis 0.2.2 软件绘制四角圆化。104×56 对照区域中，两种宿主各三帧均相差 32 像素。无扩张的 `-4px 0` 对照六次均零差。
+
+已核查 v0.2.2 的 ui/paint.rs 第 1931、1963 行。零模糊不走 RectShadow 路径，另一条路径从原始轮廓距离中扣除扩张量。已交 Ruvis 独立验证这一计算对四角覆盖的影响。Ruvue 集成时保留 style/motion/value.rs 向 box_shadows 传入 current 的改动，颜色解析与轮廓几何分开验收。
+
+复测入口为 CSS 分支的 `python tools/css-compat/shadows.py <cli> --browser <chrome> --spread`。保留严格失败和无扩张对照，不增加圆角或像素补偿。
