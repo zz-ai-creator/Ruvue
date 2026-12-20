@@ -20,6 +20,8 @@ pub(crate) struct Style {
     #[serde(skip)]
     pub(crate) flex_declaration: Option<usize>,
     #[serde(skip)]
+    computed_dimensions: BTreeMap<String, String>,
+    #[serde(skip)]
     viewport: BTreeMap<String, (Length, bool)>,
     #[serde(skip)]
     comparisons: BTreeMap<String, (u8, Vec<Length>)>,
@@ -1606,6 +1608,17 @@ impl Style {
                     return Ok(());
                 }
                 let mut v = v.as_str();
+                let dimension_key = matches!(
+                    d.name.as_str(),
+                    "width" | "height" | "min-width" | "max-width" | "min-height" | "max-height"
+                );
+                // Keep computed font units but resolve percentages against the
+                // inheriting box's own containing block, not its parent's basis.
+                if dimension_key && v.eq_ignore_ascii_case("inherit") {
+                    v = parent
+                        .and_then(|p| p.computed_dimensions.get(&d.name))
+                        .map_or("initial", String::as_str);
+                }
                 if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
                     match d.name.as_str() {
                         "width" | "height" | "min-width" | "min-height" | "top" | "right"
@@ -2092,6 +2105,11 @@ impl Style {
                         return Err(bad());
                     }
                     style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
+                    if dimension_key {
+                        style
+                            .computed_dimensions
+                            .insert(d.name.clone(), v.to_owned());
+                    }
                 }
                 if d.name == "border-color" {
                     edges.current.fill(false);
@@ -4879,6 +4897,21 @@ mod selector_list_tests {
                 .transform
                 .is_none()
         );
+    }
+    #[test]
+    fn size_inheritance_uses_computed_units_and_preserves_percentages() {
+        let c = ruvue_compiler::compile(r#"<template><window><div class="parent"><div class="child"/></div></window></template>
+        <style>.parent{font-size:20px;width:5em;height:50%;min-inline-size:2em;max-height:50vh}
+        .child{font-size:10px;width:75vw;inline-size:inherit;height:inherit;min-width:inherit;max-height:inherit}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let outer = &c.root.children[0];
+        let a = Style::lower(outer, &refs, None, &[], 0, 800.).unwrap();
+        let b = Style::lower(&outer.children[0], &refs, Some(&a), &[], 0, 800.).unwrap();
+        assert_eq!(b.layout["size.width"], "length(100.0)");
+        assert_eq!(b.layout["min_size.width"], "length(40.0)");
+        assert_eq!(b.layout["size.height"], a.layout["size.height"]);
+        assert!(!b.viewport.contains_key("size.width"));
+        assert_eq!(b.viewport["max_size.height"], a.viewport["max_size.height"]);
     }
     #[test]
     fn size_and_paint_resets_clear_previous_values() {

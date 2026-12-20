@@ -108,9 +108,8 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
                         )
                 }
                 Token::Ident(name) => match name.to_ascii_lowercase().as_str() {
-                    "inherit" | "initial" | "unset" | "revert" | "revert-layer" => {
-                        return Err(ParseError::unexpected_token());
-                    }
+                    "inherit" | "initial" | "unset" => true,
+                    "revert" | "revert-layer" => return Err(ParseError::unexpected_token()),
                     "min-content" | "max-content" | "fit-content" | "stretch" => {
                         matches!(property, "width" | "height")
                     }
@@ -226,6 +225,9 @@ fn selector_query_uses_the_real_matching_grammar() {
 fn size_and_system_font_queries_distinguish_known_fallbacks() {
     for (test, expected) in [
         ("inline-size:1rem", true),
+        ("min-inline-size:inherit", true),
+        ("max-height:initial", true),
+        ("width:unset", true),
         ("block-size:-1px", false),
         ("min-width:12%", true),
         ("max-height:none", true),

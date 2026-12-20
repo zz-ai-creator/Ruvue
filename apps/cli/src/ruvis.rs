@@ -219,6 +219,11 @@ pub(super) fn capabilities() -> Value {
         "renderer":"software","target":"rectangular clipped text boxes",
         "values":"solid colors including alpha","inlineRuns":false,"visibleOverflow":false
     });
+    capabilities["cssLite"]["dimensionKeywords"] = json!({
+        "properties":["width","height","min-width","min-height","max-width","max-height"],
+        "logicalAliases":true,"values":["initial","inherit","unset"],
+        "scope":"non-root boxes with supported size declarations"
+    });
     capabilities["cssLite"]["intrinsicSizes"] = json!({
         "widthAndFlexBasis":["min-content","max-content","fit-content","fit-content(px or %)","stretch"],
         "height":"stretch or intrinsic on flex and grid items",

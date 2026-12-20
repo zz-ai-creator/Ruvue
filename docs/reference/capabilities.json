@@ -164,6 +164,23 @@
         "custom properties"
       ]
     },
+    "dimensionKeywords": {
+      "logicalAliases": true,
+      "properties": [
+        "width",
+        "height",
+        "min-width",
+        "min-height",
+        "max-width",
+        "max-height"
+      ],
+      "scope": "non-root boxes with supported size declarations",
+      "values": [
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    },
     "displayContents": {
       "limitations": [
         "no dynamic switching between contents and a box",
