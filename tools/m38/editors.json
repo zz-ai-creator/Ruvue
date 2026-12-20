@@ -1,0 +1,100 @@
+[
+  {
+    "click": "Row 0"
+  },
+  {
+    "type": "A中B"
+  },
+  {
+    "key": "ArrowLeft"
+  },
+  {
+    "ime": {
+      "preedit": "ni"
+    }
+  },
+  {
+    "assertComposition": "A中niB"
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        80
+      ],
+      "deltaY": 480
+    }
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "assertValue": {
+      "label": "Row 20",
+      "value": ""
+    }
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        80
+      ],
+      "deltaY": -480
+    }
+  },
+  {
+    "assertFocused": "Row 0"
+  },
+  {
+    "assertValue": {
+      "label": "Row 0",
+      "value": "A中B"
+    }
+  },
+  {
+    "assertComposition": null
+  },
+  {
+    "type": "!"
+  },
+  {
+    "assertValue": {
+      "label": "Row 0",
+      "value": "A中!B"
+    }
+  },
+  {
+    "key": "Shift+ArrowLeft"
+  },
+  {
+    "key": "Shift+ArrowLeft"
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        80
+      ],
+      "deltaY": 480
+    }
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        80
+      ],
+      "deltaY": -480
+    }
+  },
+  {
+    "type": "你"
+  },
+  {
+    "assertValue": {
+      "label": "Row 0",
+      "value": "A你B"
+    }
+  }
+]

@@ -1,0 +1,13 @@
+<template>
+  <div class="row"><input :aria-label="label" v-model="draft"/></div>
+</template>
+<script lang="rust">
+struct Props { label:String }
+#[derive(Default)]
+struct State { draft:String }
+
+</script>
+<style scoped>
+.row { display:flex; height:24px; flex-shrink:0; }
+input { height:24px; width:220px; }
+</style>

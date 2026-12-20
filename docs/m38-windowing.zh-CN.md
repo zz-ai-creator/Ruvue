@@ -51,3 +51,9 @@
 设置 `RUVUE_EXPERIMENTAL_WINDOW=results`。运行 `ruvue test tools/m38/Window.rv --engine native --scenario tools/m38/focus.json` 和 `ruvue test tools/m38/WindowKeys.rv --engine native --scenario tools/m38/keys.json`。在 1、1.25、2 三档各通过 23 和 16 步。修复前第一例第 8 步返回原行时丢失焦点。
 
 焦点离开挂载范围时保存模板位置、稳定键、实例代次。没有新的焦点或弹层接管时，原行返回会恢复焦点。离屏期间 Enter 不激活复用行，Space 按下后滚动再释放也不激活。删除当前聚焦行优先同位置的可见后继，末尾取前一项。已离屏的行删除后清掉记录，同键重建不恢复旧焦点或计数。测试限于单按钮行。编辑选区、输入法、复杂弹层和多选尚需专项实测。
+
+### 多行状态与编辑选区补验
+
+沿用上面的环境变量，分别以 Choices.rv 配 choices.json、Editors.rv 配 editors.json 运行。Windows 注册表 Ruvis 0.2.2，三个缩放档各通过 15 和 20 步。Choices 使用独立的组件布尔状态，同时选中多行、交换顺序、滚出、删除再插入同键。未删除的行保留选择，同键新实例从未选中开始。这组未覆盖 Shift 范围选择或系统辅助技术。
+
+编辑器原来在回滚后把 A中!B 写成 A中B!。现仅为离屏的焦点记录保存有向 UTF-8 选区及带随机种子的已提交值指纹。原实例和文本匹配时恢复，不保存密码明文或输入法候选串，不跨删除转移。场景注入 ni 预编辑，回滚确认预编辑取消、已提交值不变、插入位置正确，随后反向选择并替换为中文。未验证真实 Windows 输入法窗口或卸载后的撤销历史。实窗与 GPU 记录见 [M40](m40-review.zh-CN.md)。

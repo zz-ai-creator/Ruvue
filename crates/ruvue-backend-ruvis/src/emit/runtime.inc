@@ -622,6 +622,7 @@ struct Live {
     window_id: Option<String>,
     row_window: Option<RowWindow>,
     parked_focus: Option<(Key,Option<String>)>,
+    parked_selection: Option<(std::hash::RandomState,u64,[usize;2])>,
     // @revision_state
     // @graphics_state
     flat:Option<FlatRows>,
@@ -754,7 +755,7 @@ impl Live {
             flat:None,
             window_id:std::env::var("RUVUE_EXPERIMENTAL_WINDOW").ok().filter(|s|!s.is_empty()),
             row_window:None,
-            parked_focus:None,
+            parked_focus:None, parked_selection:None,
             // @revision_init
             // @graphics_init
             global_in_row:Default::default(),
@@ -1539,7 +1540,7 @@ impl Live {
         if let Some(w)=self.row_window {
             let mut departing=None;
             if let Some(h)=scene.focused() {
-                self.parked_focus=None;
+                self.parked_focus=None; self.parked_selection=None;
                 if let Some((key,m))=self.mounted.iter().find(|(_,m)|m.handle==h)
                     && !key.1.is_empty()
                     && {
@@ -1554,6 +1555,12 @@ impl Live {
                     departing=self.order.iter().filter(|k|k.0==w.root).position(|k|k.1==key.1)
                         .map(|i|i+previous_window.map_or(0,|p|p.first));
                     self.parked_focus=Some((key.clone(),m.generation.clone()));
+                    // Keep committed UTF-8 offsets without retaining plaintext or IME preedit.
+                    self.parked_selection=scene.editor(h).map(|e|{
+                        let salt=std::hash::RandomState::new();
+                        let stamp=std::hash::BuildHasher::hash_one(&salt,e.text());
+                        (salt,stamp,e.selection_offsets())
+                    });
                 }
             }
             if changes.structural && let Some((key,_))=&self.parked_focus {
@@ -1563,6 +1570,7 @@ impl Live {
                 if !rows.iter().any(|r|r.get(field)==Some(&key.1)) {
                     // Fall back to the same visible ordinal only for an active
                     // deletion. Deleting a parked item must not steal focus.
+                    self.parked_selection=None;
                     self.parked_focus=departing.and_then(|i|{
                         let value=rows.get(i.min(rows.len().saturating_sub(1)))?.get(field)?;
                         let replacement=desired.iter().find(|d|d.key.0==key.0 && d.key.1==*value)?;
@@ -2497,8 +2505,15 @@ impl Live {
                 && !scene.accessibility_hidden(m.handle)
             {
                 scene.focus_preserving_modality(m.handle).map_err(|e|format!("Window row focus: {e:?}"))?;
+                if let Some((salt,stamp,[anchor,caret]))=&self.parked_selection
+                    && let Some(editor)=scene.editor(m.handle)
+                    && std::hash::BuildHasher::hash_one(salt,editor.text())==*stamp
+                {
+                    scene.set_editor_selection(m.handle,*anchor,*caret)
+                        .map_err(|e|format!("Window row selection: {e:?}"))?;
+                }
             }
-            self.parked_focus=None;
+            self.parked_focus=None; self.parked_selection=None;
         }
         // @bind_labels
         Ok(())
