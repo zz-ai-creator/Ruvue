@@ -87,6 +87,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("pseudoElement", Text),
         ],
         Kind::Click
+        | Kind::Auxclick
         | Kind::Pointerenter
         | Kind::Pointerleave
         | Kind::Pointerover

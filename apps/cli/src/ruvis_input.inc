@@ -209,6 +209,16 @@ impl Preview {
                     self.scene.gesture(h, ui::Gesture::Context(x, y));
                 }
             }
+            "auxClick" => {
+                let point = arg.get("point").ok_or("Expected auxClick.point")?;
+                let (x, y) = self.input_point(point)?;
+                let button = match arg.get("button").and_then(|v| v.as_i64()) {
+                    Some(1) => 1i16,
+                    Some(2) => 2i16,
+                    _ => return Err("Expected middle (1) or secondary (2) button".into()),
+                };
+                self.aux_click(x,y,button)?;
+            }
             "pointerMove" | "pointerDown" | "pointerUp" | "clickAt" | "doubleClick" => {
                 let (x, y) = self.input_point(arg)?;
                 match op {
@@ -261,6 +271,9 @@ impl Preview {
                 .ok_or("Invalid logical coordinate")
         };
         Ok((coordinate(0)?, coordinate(1)?))
+    }
+    fn aux_click(&mut self, _x:i32, _y:i32, _button:i16) -> Check<()> {
+        Err("auxClick requires raw-input revision 1".into())
     }
     fn move_pointer(&mut self, x: i32, y: i32) {
         self.scene.pointer_move(x, y);

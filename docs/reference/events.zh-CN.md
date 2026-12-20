@@ -5,7 +5,7 @@
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
 | click | PointerEvent | element | Yes | Yes | E1 | modified-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |
-| auxclick | PointerEvent | element | Yes | Yes | E1 | unverified |  |
+| auxclick | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |
 | contextmenu | PointerEvent | element | Yes | Yes | E1 | unverified |  |
 | pointerdown | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |
 | pointermove | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |

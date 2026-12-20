@@ -11,6 +11,7 @@ python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis
 python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Boundary --scale 1.25
 python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Boundary --scale 2
 npm install --prefix target/m21/vue --ignore-scripts --no-audit --no-fund vue@3.5.22
+python tools/events/auxiliary.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
 python tools/events/boundary.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
 ```
 
@@ -54,6 +55,15 @@ The synchronous Rust listener can read paste text and stage plain text for copy
 or cut. A staged write takes effect only when default processing is canceled.
 The template checks cover notification, once, and cancellation. Queued script
 methods do not receive system clipboard access or an editable DataTransfer.
+
+## Auxiliary buttons
+
+The Pointer scenario includes middle and secondary button presses through
+`{"auxClick":{"point":[40,20],"button":1}}` (2 for secondary). The harness
+injects both raw edges, with a flush between them. Chrome and Vue 3 compare
+trusted dispatch, bubbling, cancellation and common targets at three scales.
+The Rust joint test covers fractional coordinates and cancellation. The
+scenario does not open an OS context menu.
 
 ## Selection
 

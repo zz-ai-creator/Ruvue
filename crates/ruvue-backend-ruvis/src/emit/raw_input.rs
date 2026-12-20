@@ -99,6 +99,7 @@ impl InputTree {
         let mut serial = 1i32;
         let mut hovered = HashMap::new();
         let mut suppress = std::collections::HashSet::new();
+        let mut auxiliary = HashMap::new();
         let activation = self.clone();
         scene.on_activation_preview(move |s, h, edge, mods| {
             activation.sync_focus(s);
@@ -116,6 +117,8 @@ impl InputTree {
                 },
             };
             p.button = 0;
+            p.client_x = p.client_x.floor();
+            p.client_y = p.client_y.floor();
             activation.fire(at, Kind::Click, Data::Pointer(p), true)
         });
         scene.on_raw_input(move |scene, raw| {
@@ -265,6 +268,28 @@ impl InputTree {
                                 _ => Kind::Mousemove,
                             };
                             reply.prevent_default |= tree.fire(dest, mk, Data::Mouse(p), true);
+                        }
+                    }
+                    if mouse {
+                        match contact.phase {
+                            Edge::Start if *button > 0 => {
+                                auxiliary.insert(*button, dest);
+                            }
+                            Edge::End if *button > 0 => {
+                                if let Some(down) = auxiliary.remove(button)
+                                    && let Some(at) = tree.router.common_target(down, dest)
+                                {
+                                    let click = Pointer {
+                                        client_x: p.client_x.floor(),
+                                        client_y: p.client_y.floor(),
+                                        ..p
+                                    };
+                                    reply.prevent_default |=
+                                        tree.fire(at, Kind::Auxclick, Data::Pointer(click), true);
+                                }
+                            }
+                            Edge::Cancel => auxiliary.clear(),
+                            _ => {}
                         }
                     }
                     if mouse && tree.selection_observed.get() {

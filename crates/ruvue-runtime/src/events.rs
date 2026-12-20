@@ -274,6 +274,27 @@ pub struct Outcome {
     pub target_alive: bool,
 }
 impl Router {
+    /// Nearest common inclusive ancestor of two still-mounted event targets.
+    pub fn common_target(&self, a: Element, b: Element) -> Option<Element> {
+        let nodes = self.nodes.borrow();
+        if a == b {
+            return nodes.contains_key(&a).then_some(a);
+        }
+        let mut path = std::collections::HashSet::new();
+        let mut cursor = Some(a);
+        while let Some(id) = cursor {
+            path.insert(id);
+            cursor = nodes.get(&id)?.parent;
+        }
+        cursor = Some(b);
+        while let Some(id) = cursor {
+            if path.contains(&id) {
+                return Some(id);
+            }
+            cursor = nodes.get(&id)?.parent;
+        }
+        None
+    }
     pub fn mounted(&self, at: Element) -> bool {
         self.nodes.borrow().contains_key(&at)
     }

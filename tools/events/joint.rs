@@ -97,6 +97,67 @@ fn raw_edges() {
     }
 }
 #[test]
+fn auxiliary_release_targets_common_ancestor() {
+    let mut s = ui::Scene::new(400, 240, 1.25).unwrap();
+    let t = Rc::new(InputTree::default());
+    let root = t.mount(s.root(), None).unwrap();
+    let mut rows = vec![];
+    for _ in 0..2 {
+        let h = s
+            .append(
+                s.root(),
+                Style {
+                    size: Size {
+                        width: length(64.),
+                        height: length(64.),
+                    },
+                    ..Default::default()
+                },
+                ui::Visual::Panel(ui::Ink::Rgb(0x445566), 0.),
+            )
+            .unwrap();
+        rows.push(t.mount(h, Some(root)).unwrap());
+    }
+    s.render().unwrap();
+    t.install(&mut s);
+    let seen = Rc::new(Cell::new(None));
+    let log = seen.clone();
+    t.router
+        .listen(root, Kind::Auxclick, Options::default(), move |_, c| {
+            let Data::Pointer(p) = c.event.data() else {
+                panic!()
+            };
+            log.set(Some((c.target(), p.client_x, p.button)));
+            c.prevent_default();
+        })
+        .unwrap();
+    use ui::PointerPhase::{Cancel, End, Start};
+    let mut send = |phase, x, button| {
+        s.preview_pointer(
+            ui::Contact {
+                id: u64::MAX,
+                device: ui::PointerDevice::Mouse,
+                phase,
+                position: [x, 10.],
+                pressure: None,
+                tilt: None,
+            },
+            button,
+            Default::default(),
+        )
+    };
+    assert!(!send(Start, 10., 1));
+    assert!(send(End, 11., 1));
+    assert_eq!(seen.take(), Some((rows[0], 8., 1)));
+    assert!(!send(Start, 10., 2));
+    assert!(send(End, 101., 2));
+    assert_eq!(seen.take(), Some((root, 80., 2)));
+    send(Start, 10., 1);
+    send(Cancel, 10., -1);
+    assert!(!send(End, 11., 1));
+    assert_eq!(seen.take(), None);
+}
+#[test]
 fn scroll_and_focus() {
     use std::time::{Duration, Instant};
     let mut s = ui::Scene::new(160, 100, 1.).unwrap();
