@@ -129,3 +129,9 @@ CSS UI 报告 96×48 白底面板、零圆角、`box-shadow:0 0 0 4px #195db1` �
 排入通用行内布局阶段。先用不含第三方样式的文本、行内网格和同格子项复现，分别验证外部原子盒的固有尺寸、换行、基线与行高，以及内部网格轨道、同格重叠与绘制顺序。核对 Ruvue 的 display 计算和下发，若缺少原生布局接口，再凭独立样例与 Ruvis 协调。与 inline-block 共用外部行内布局测试。
 
 CSS 分支复测入口为 `python tools/css-compat/siblings.py <cli> --browser <chrome> --strict`，再追加 `--flex` 运行对照。分别留存两条执行路径、四帧像素差和元素几何，不能用 flex 对照代替普通父容器验收。
+
+## CSS-31 Menu 按钮内部差异（P2，开放）
+
+CSS UI 独立分支报告已在 style/defaults.rs 按 layout_tag 统一普通盒的 overflow 和 box-sizing，修复语义标签默认裁剪。复核 Ruvue 本地 `target/css-postmerge-b6/target/css-menu` 已有 320×200 截图，initial、hover、press、release 四态中，required 与 off 整图 RGB 逐像素相同。相对 Chrome 每帧均有 902 个差异像素，全部位于按钮 [8,128) × [8,48) 内，含阴影的外部区域零差。此为原图复算，未重跑宿主。
+
+保留原版 menu.css、App.rv 和 steps.json。下一轮按钮默认外观核查时，先用独立 120×40 border-box 按钮分别比较空内容、纯文字、默认边框与显式边框，核对计算样式、内容框及文字基线。边框和文字各自贡献尚未确定。集成后重放四态，单独报告内外差异，保留严格整图对照。
