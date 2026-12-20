@@ -219,10 +219,10 @@ fn component(p: &mut Parser<'_>, depth: usize) -> Parsed<Sample> {
         .ok_or_else(ParseError::unexpected_token)
 }
 
-pub(super) fn parse_component(p: &mut Parser<'_>) -> Parsed<(u32, u8)> {
+pub fn parse_component(p: &mut Parser<'_>) -> Parsed<(u32, u8)> {
     Ok(component(p, 0)?.paint())
 }
-pub(super) fn parse(s: &str) -> Option<(u32, u8)> {
+pub fn parse(s: &str) -> Option<(u32, u8)> {
     Parser::new(s).parse_entirely(parse_component).ok()
 }
 

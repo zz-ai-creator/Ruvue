@@ -221,11 +221,14 @@ fn lower(
         .flat_map(|r| {
             r.media
                 .into_iter()
-                .chain(
-                    r.values
-                        .iter()
-                        .flat_map(|d| d.keyframes.iter().flatten().filter_map(|set| set.media)),
-                )
+                .chain(r.media_upper.map(|x| (false, x)))
+                .chain(r.values.iter().flat_map(|d| {
+                    d.keyframes.iter().flatten().flat_map(|set| {
+                        set.media
+                            .into_iter()
+                            .chain(set.media_upper.map(|x| (false, x)))
+                    })
+                }))
                 .map(|m| m.1)
         })
         .collect::<Vec<_>>();

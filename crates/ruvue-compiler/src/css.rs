@@ -604,6 +604,7 @@ fn append_rules(
                 std::mem::take(&mut values)
             },
             media: None,
+            media_upper: None,
             reduced_motion: None,
             scope: Some(0),
             origin: None,
@@ -611,9 +612,9 @@ fn append_rules(
     }
 }
 enum Group {
-    Motion(bool),
+    Query(Conditions),
     Keyframes(String),
-    Media(bool, f32),
+
     Layers(Vec<Vec<String>>),
 }
 pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
@@ -647,6 +648,7 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         local_prefix: None,
         origin: None,
         media: None,
+        media_upper: None,
         reduced_motion: None,
         default_rule: false,
         css_warnings: None,
@@ -654,6 +656,56 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         values: vec![],
     }
 }
+#[derive(Default)]
+struct Conditions {
+    lower: Option<f32>,
+    upper: Option<f32>,
+    reduced: Option<bool>,
+    impossible: bool,
+}
+impl Conditions {
+    fn width(&mut self, min: bool, x: f32) {
+        if min {
+            self.lower = Some(self.lower.map_or(x, |v| v.max(x)));
+        } else {
+            self.upper = Some(self.upper.map_or(x, |v| v.min(x)));
+        }
+    }
+    fn motion(&mut self, reduced: bool) {
+        self.impossible |= self
+            .reduced
+            .replace(reduced)
+            .is_some_and(|old| old != reduced);
+    }
+    fn apply(
+        &self,
+        media: &mut Option<(bool, f32)>,
+        upper: &mut Option<f32>,
+        motion: &mut Option<bool>,
+    ) -> bool {
+        let mut merged = Self { ..*self };
+        if let Some((min, n)) = *media {
+            merged.width(min, n);
+        }
+        if let Some(n) = *upper {
+            merged.width(false, n);
+        }
+        if let Some(v) = *motion {
+            merged.motion(v);
+        }
+        if merged.impossible || merged.lower.zip(merged.upper).is_some_and(|(l, h)| l > h) {
+            return false;
+        }
+        *motion = merged.reduced;
+        *media = merged
+            .lower
+            .map(|n| (true, n))
+            .or_else(|| merged.upper.map(|n| (false, n)));
+        *upper = merged.lower.and(merged.upper);
+        true
+    }
+}
+mod supports;
 fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
     if p.try_parse(|q| q.expect_ident_matching("only")).is_ok() {
         p.expect_ident_matching("screen")?;
@@ -661,34 +713,51 @@ fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
     } else if p.try_parse(|q| q.expect_ident_matching("screen")).is_ok() {
         p.expect_ident_matching("and")?;
     }
-    p.expect_parenthesis_block()?;
-    p.parse_nested_block(|q| {
-        let min = match &**q.expect_ident()? {
-            "prefers-reduced-motion" => {
+    let mut conditions = Conditions::default();
+    loop {
+        p.expect_parenthesis_block()?;
+        p.parse_nested_block(|q| {
+            let name = q.expect_ident_cloned()?;
+            if name.eq_ignore_ascii_case("prefers-reduced-motion") {
                 q.expect_colon()?;
-                return match &**q.expect_ident()? {
-                    "reduce" => Ok(Group::Motion(true)),
-                    "no-preference" => Ok(Group::Motion(false)),
-                    _ => Err(ParseError::unexpected_token()),
-                };
+                let v = q.expect_ident_cloned()?;
+                if v.eq_ignore_ascii_case("reduce") {
+                    conditions.motion(true);
+                } else if v.eq_ignore_ascii_case("no-preference") {
+                    conditions.motion(false);
+                } else {
+                    return Err(ParseError::unexpected_token());
+                }
+                return Ok(());
             }
-            "width" => {
+            let min = if name.eq_ignore_ascii_case("width") {
                 let min = q.try_parse(|q| q.expect_delim('>')).is_ok();
                 if !min {
                     q.expect_delim('<')?;
                 }
                 q.expect_delim('=')?;
-                return media_width(q, min);
-            }
-            "min-width" => true,
-            "max-width" => false,
-            _ => return Err(ParseError::unexpected_token()),
-        };
-        q.expect_colon()?;
-        media_width(q, min)
-    })
+                min
+            } else {
+                q.expect_colon()?;
+                if name.eq_ignore_ascii_case("min-width") {
+                    true
+                } else if name.eq_ignore_ascii_case("max-width") {
+                    false
+                } else {
+                    return Err(ParseError::unexpected_token());
+                }
+            };
+            conditions.width(min, media_width(q)?);
+            Ok(())
+        })?;
+        if p.is_exhausted() {
+            break;
+        }
+        p.expect_ident_matching("and")?;
+    }
+    Ok(Group::Query(conditions))
 }
-fn media_width(q: &mut Parser<'_>, min: bool) -> Parsed<Group> {
+fn media_width(q: &mut Parser<'_>) -> Parsed<f32> {
     let Token::Dimension { value, unit, .. } = q.next()? else {
         return Err(ParseError::unexpected_token());
     };
@@ -703,7 +772,7 @@ fn media_width(q: &mut Parser<'_>, min: bool) -> Parsed<Group> {
     if !(0.0..u32::MAX as f32).contains(&px) {
         return Err(ParseError::unexpected_token());
     }
-    Ok(Group::Media(min, px))
+    Ok(px)
 }
 
 impl<'i> AtRuleParser<'i> for Sheet<'_> {
@@ -721,7 +790,10 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         if name.eq_ignore_ascii_case("keyframes") {
             return Ok(Group::Keyframes(p.expect_ident_cloned()?.to_string()));
         }
-        if !self.allow_media || name != "media" {
+        if name.eq_ignore_ascii_case("supports") {
+            return supports::query(p);
+        }
+        if !self.allow_media || !name.eq_ignore_ascii_case("media") {
             return Err(ParseError::unexpected_token());
         }
         media_query(p)
@@ -746,6 +818,10 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         p: &mut Parser<'i>,
     ) -> Parsed<Vec<StyleRule>> {
         let mut result = vec![];
+        if matches!(&media, Group::Query(query) if query.impossible) {
+            while p.next().is_ok() {}
+            return Ok(result);
+        }
         if let Group::Keyframes(name) = &media {
             let mut frames = vec![];
             while !p.is_exhausted() {
@@ -799,6 +875,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 name: name.clone(),
                 frames,
                 media: None,
+                media_upper: None,
                 reduced_motion: None,
                 layer: vec![],
                 byte: self.base + start.position().byte_index(),
@@ -810,7 +887,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             recovery: self.recovery.as_deref_mut(),
             animations: Default::default(),
             base: self.base,
-            allow_media: self.allow_media && matches!(media, Group::Layers(_)),
+            allow_media: self.allow_media,
             depth: self.depth + 1,
         };
         if let Group::Layers(names) = &media {
@@ -838,11 +915,16 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                     return Err(ParseError::custom(error));
                 }
             };
+            if let Group::Query(query) = &media {
+                rules.retain_mut(|r| {
+                    query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion)
+                });
+            }
             for r in &mut rules {
                 match &media {
-                    Group::Motion(reduce) => r.reduced_motion = Some(*reduce),
+                    Group::Query(_) => {}
                     Group::Keyframes(_) => unreachable!(),
-                    Group::Media(min, n) => r.media = Some((*min, *n)),
+
                     Group::Layers(names) => {
                         r.layer.splice(0..0, names[0].clone());
                     }
@@ -852,8 +934,16 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         }
         for mut set in nested.animations {
             match &media {
-                Group::Motion(reduce) => set.reduced_motion = Some(*reduce),
-                Group::Media(min, n) => set.media = Some((*min, *n)),
+                Group::Query(query) => {
+                    if !query.apply(
+                        &mut set.media,
+                        &mut set.media_upper,
+                        &mut set.reduced_motion,
+                    ) {
+                        continue;
+                    }
+                }
+
                 Group::Layers(names) => {
                     set.layer.splice(0..0, names[0].clone());
                 }
@@ -898,6 +988,9 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
         if name.eq_ignore_ascii_case("layer") {
             return layer_name(p).map(NestedGroup::Layer);
         }
+        if name.eq_ignore_ascii_case("supports") {
+            return supports::query(p).map(NestedGroup::Query);
+        }
         if !name.eq_ignore_ascii_case("media") {
             return Err(ParseError::unexpected_token());
         }
@@ -935,6 +1028,10 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
             .ok_or_else(ParseError::unexpected_token)?
             .1
             .clone();
+        if matches!(&group, NestedGroup::Query(Group::Query(query)) if query.impossible) {
+            while p.next().is_ok() {}
+            return Ok(vec![]);
+        }
         let mut rules = self.nested_rules(selectors, start, p)?;
         match group {
             NestedGroup::Layer(layer) => {
@@ -953,17 +1050,12 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
                     return Err(ParseError::unexpected_token());
                 }
             }
-            NestedGroup::Query(group) => {
-                for rule in &mut rules {
-                    match group {
-                        Group::Media(min, n) if rule.media.is_none() => rule.media = Some((min, n)),
-                        Group::Motion(reduce) if rule.reduced_motion.is_none() => {
-                            rule.reduced_motion = Some(reduce)
-                        }
-                        _ => return Err(ParseError::unexpected_token()),
-                    }
-                }
+            NestedGroup::Query(Group::Query(query)) => {
+                rules.retain_mut(|r| {
+                    query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion)
+                });
             }
+            NestedGroup::Query(_) => unreachable!(),
         }
         self.nested.extend(rules);
         Ok(vec![])
@@ -1356,7 +1448,19 @@ mod tests {
             assert_eq!(parse(&sheet, 0).unwrap()[0].media, Some((false, 575.98)));
         }
         assert!(parse(&css.replace("480px", "30vh"), 0).is_err());
-        assert!(parse(&format!("@media (min-width: 1px) {{ {css} }}"), 0).is_err());
+        let rules = parse(
+            &format!("@media (min-width: 1px) and (prefers-reduced-motion: reduce) {{ {css} }}"),
+            0,
+        )
+        .unwrap();
+        assert_eq!(
+            (
+                rules[0].media,
+                rules[0].media_upper,
+                rules[0].reduced_motion
+            ),
+            (Some((true, 1.)), Some(480.), Some(true))
+        );
         assert!(parse(".card + .inner { color: red }", 0).is_err());
         for selector in [
             ".card > .inner",
@@ -1540,12 +1644,19 @@ mod recovery_tests {
                 [("1px", None), ("2px", Some((true, 368.0))), ("3px", None)]
             );
         }
-        assert!(
-            parse(
-                ".a { @media(width >= 20em) { @media(width <= 60em) { padding: 1px; } } }",
-                0
-            )
-            .is_err()
+        let nested = ".a { @media(width >= 20em) { @media(width <= 60em) { padding: 1px; } } }";
+        let rules = parse(nested, 0).unwrap();
+        let matched = rules.iter().find(|r| !r.values.is_empty()).unwrap();
+        assert_eq!(
+            (matched.media, matched.media_upper),
+            (Some((true, 320.)), Some(960.))
         );
+        assert!(
+            parse(&nested.replace("60em", "10em"), 0)
+                .unwrap()
+                .iter()
+                .all(|r| r.values.is_empty())
+        );
+        assert!(parse(&nested.replace("60em", "10vh"), 0).is_err());
     }
 }

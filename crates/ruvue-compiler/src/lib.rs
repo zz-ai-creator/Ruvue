@@ -208,6 +208,8 @@ mod flow;
 pub use flow::Flow;
 mod css;
 pub mod native;
+/// Shared CSS color expressions for feature queries and native painting.
+pub mod perceptual;
 mod resolver;
 mod sheets;
 pub use css::{
@@ -418,6 +420,8 @@ pub struct Keyframes {
     pub name: String,
     pub frames: Vec<FrameDeclaration>,
     pub media: Option<(bool, f32)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media_upper: Option<f32>,
     pub reduced_motion: Option<bool>,
     pub layer: Vec<String>,
     pub byte: usize,
@@ -496,6 +500,8 @@ pub struct StyleRule {
     pub origin: Option<std::path::PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<(bool, f32)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media_upper: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reduced_motion: Option<bool>,
     pub byte: usize,

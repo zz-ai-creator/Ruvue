@@ -3378,6 +3378,7 @@ name = "ruvue-compiler"
 version = "0.2.0"
 dependencies = [
  "cssparser",
+ "cssparser-color",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",

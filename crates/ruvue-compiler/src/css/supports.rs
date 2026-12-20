@@ -1,0 +1,100 @@
+use super::*;
+
+// Unknown capabilities remain diagnostics. Only select a fallback for
+// property families whose implementation and limits are known.
+pub(super) fn query(p: &mut Parser<'_>) -> Parsed<Group> {
+    Ok(Group::Query(Conditions {
+        impossible: !condition(p, 0)?,
+        ..Default::default()
+    }))
+}
+
+fn condition(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
+    if depth >= 32 {
+        return Err(ParseError::unexpected_token());
+    }
+    if p.try_parse(|q| q.expect_ident_matching("not")).is_ok() {
+        let value = operand(p, depth)?;
+        p.expect_exhausted()?;
+        return Ok(!value);
+    }
+    let mut value = operand(p, depth)?;
+    let mut operator = None;
+    while !p.is_exhausted() {
+        let op = p.expect_ident_cloned()?.to_ascii_lowercase();
+        if !matches!(op.as_ref(), "and" | "or")
+            || operator.replace(op.clone()).is_some_and(|old| old != op)
+        {
+            return Err(ParseError::unexpected_token());
+        }
+        let right = operand(p, depth)?;
+        value = if op == "and" {
+            value && right
+        } else {
+            value || right
+        };
+    }
+    Ok(value)
+}
+fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
+    p.expect_parenthesis_block()?;
+    p.parse_nested_block(|q| {
+        let Ok(key) = q.try_parse(|r| -> Parsed<_> {
+            let name = r.expect_ident_cloned()?;
+            r.expect_colon()?;
+            Ok(name.to_ascii_lowercase())
+        }) else {
+            return condition(q, depth + 1);
+        };
+        let start = q.position();
+        while let Ok(token) = q.next() {
+            if token.is_parse_error() || matches!(token, Token::Semicolon | Token::Delim('!')) {
+                return Err(ParseError::unexpected_token());
+            }
+        }
+        let value = q.slice_from(start).trim();
+        if value.is_empty() {
+            return Err(ParseError::unexpected_token());
+        }
+        let lower = value.to_ascii_lowercase();
+        Ok(match key.as_ref() {
+            "color" | "background-color" => {
+                lower == "currentcolor" || perceptual::parse(value).is_some()
+            }
+            "display" => match lower.as_str() {
+                "flex" | "grid" | "block" | "none" => true,
+                "inline" | "table" | "contents" => false,
+                _ => return Err(ParseError::unexpected_token()),
+            },
+            "appearance" | "-webkit-appearance" | "-moz-appearance" => {
+                matches!(lower.as_str(), "none" | "auto" | "button")
+            }
+            "content-visibility" | "-webkit-overflow-scrolling" | "-webkit-nbsp-mode" => false,
+            "overflow" => matches!(
+                lower.as_str(),
+                "visible" | "hidden" | "scroll" | "auto" | "clip"
+            ),
+            _ => return Err(ParseError::unexpected_token()),
+        })
+    })
+}
+#[test]
+fn conditional_rules_and_declarations() {
+    let css = "@supports (display:grid) and (not (content-visibility:hidden)) {
+        .x {color:red; @supports (color:color-mix(in lab, red, blue)) {color:green}
+        @supports (color:color-mix(in oklab, red, blue)) {color:blue} }
+    }";
+    let rules = parse(css, 0).unwrap();
+    let values: Vec<_> = rules
+        .iter()
+        .flat_map(|r| r.values.iter().map(|d| d.source.as_str()))
+        .collect();
+    assert_eq!(values, ["red", "blue"]);
+    for invalid in [
+        "(display:grid) or (display:flex) and (color:red)",
+        "(unknown:value)",
+        "not (display:grid) or (display:block)",
+    ] {
+        assert!(parse(&format!("@supports {invalid} {{ .x {{ color:red }} }}"), 0).is_err());
+    }
+}

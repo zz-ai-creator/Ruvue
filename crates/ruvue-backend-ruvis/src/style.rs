@@ -276,7 +276,7 @@ pub(crate) fn is_editor_node(node: &UiNode) -> bool {
 mod effects;
 mod inline;
 mod motion;
-mod perceptual;
+use ruvue_compiler::perceptual;
 mod typography;
 // Quantize the 40/3 px UA control font to the 1/64 px layout grid.
 const CONTROL_SIZE: f32 = 853. / 64.;
@@ -864,9 +864,10 @@ impl Style {
             {
                 continue;
             }
-            if !rule
-                .media
-                .is_none_or(|(min, x)| if min { viewport >= x } else { viewport <= x })
+            if rule.media_upper.is_some_and(|max| viewport > max)
+                || !rule
+                    .media
+                    .is_none_or(|(min, x)| if min { viewport >= x } else { viewport <= x })
             {
                 continue;
             }
