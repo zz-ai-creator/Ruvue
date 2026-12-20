@@ -403,6 +403,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     if tag == "div" {
         add("@viewport");
         add("scrollbars");
+        add("windowing");
     }
     if tag == "fieldset" {
         attrs.retain(|v| v != "disabled" && v != ":disabled");
@@ -452,6 +453,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if tag == "div" {
         data["pointerGestures"]["requires"] = json!("pointer-group-gestures 1");
+        data["windowing"] = json!({"values":["none","fixed"],"default":"none","dynamic":false,"limit":"one vertical viewport with a direct keyed fixed-height repeat"});
         data["scrollbars"] = json!({"values":["none","auto"],"default":"none","dynamic":false});
         data["viewport"] = json!({
             "arguments":["x","y","maxX","maxY","width","height","visible","left","top","right","bottom"],

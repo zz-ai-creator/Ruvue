@@ -338,6 +338,7 @@ fn template(node:&rvui::Node)->Template{
         gestures: b.gestures.bind(),
         viewport_event: b.viewport_event.bind(),
         scrollbars:b.scrollbars,
+        windowed:b.windowed,
         graphics: b.graphics.bind(),
         pick: b.pick.bind(),
         pointer_leave: b.pointer_leave.bind(),

@@ -29,7 +29,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### div
 
-Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `aria-level` `className` `@dblclick` `@contextmenu` `@viewport` `scrollbars`
+Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `aria-level` `className` `@dblclick` `@contextmenu` `@viewport` `scrollbars` `windowing`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -39,6 +39,7 @@ Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `ari
 - pointerGestures · `{"arguments": ["x", "y"], "events": ["dblclick", "contextmenu"], "requires": "pointer-group-gestures 1", "units": "logical client px"}`
 - viewport · `{"arguments": ["x", "y", "maxX", "maxY", "width", "height", "visible", "left", "top", "right", "bottom"], "clip": "physical client px, half-open", "frequency": "first sample and changes after layout", "occlusion": false, "rangeAndSize": "logical px"}`
 - scrollbars · `{"default": "none", "dynamic": false, "values": ["none", "auto"]}`
+- windowing · `{"default": "none", "dynamic": false, "limit": "one vertical viewport with a direct keyed fixed-height repeat", "values": ["none", "fixed"]}`
 
 Use display: flex for flex layout. Inline content supports text, span and br.
 

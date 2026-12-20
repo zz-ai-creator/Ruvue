@@ -101,6 +101,8 @@ pub struct Bindings {
     pub drag: [Option<String>; 3],
     pub gestures: Option<[Option<String>; 2]>,
     pub scrollbars: bool,
+    #[serde(default)]
+    pub windowed: bool,
     pub viewport_event: Option<String>,
     pub pointer_leave: Option<String>,
     pub hint: bool,

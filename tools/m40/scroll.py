@@ -82,8 +82,9 @@ def replay(meta,mode):
     print(renderer,mode or "all",dpi,len(moving),sorted(set(f["mounted"] for f in data)),
           {k:median(f["ns"][k] for f in moving) for k in ["layout","paint","present"]},flush=True)
 
-for filename in sys.argv[1:]:
-    meta=json.loads(Path(filename).read_bytes())
-    assert meta["ok"] and not meta["requiresVm"]
-    for mode in ("","results"):
-        replay(meta,mode)
+if __name__ == "__main__":
+    for filename in sys.argv[1:]:
+        meta=json.loads(Path(filename).read_bytes())
+        assert meta["ok"] and not meta["requiresVm"]
+        for mode in ("","results"):
+            replay(meta,mode)

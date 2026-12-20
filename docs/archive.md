@@ -103,7 +103,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [rvui-native-v2.csv](rvui-native-v2.csv) · `rvui-native-v2.csv`
 - [static-crt-m1.csv](static-crt-m1.csv) · `static-crt-m1.csv`
 
-## Historical records and plans (95)
+## Historical records and plans (96)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -184,6 +184,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [M38 窗口化接入核查](m38-windowing.zh-CN.md) · `m38-windowing.zh-CN.md`
 - [Script adapters](m4.md) · `m4.md`
 - [脚本适配器](m4.zh-CN.md) · `m4.zh-CN.md`
+- [M40 运行时与性能复审记录](m40-review.zh-CN.md) · `m40-review.zh-CN.md`
 - [M6 · Asynchronous script runtime](m6.md) · `m6.md`
 - [M6 · 异步脚本运行时](m6.zh-CN.md) · `m6.zh-CN.md`
 - [Script execution](m7.md) · `m7.md`

@@ -440,6 +440,7 @@ struct Template {
     drag: [Option<&'static str>; 3],
     gestures: Option<[Option<&'static str>; 2]>,
     scrollbars: bool,
+    windowed: bool,
     viewport_event: Option<&'static str>,
     pointer_leave: Option<&'static str>,
     hint: bool,
@@ -620,6 +621,7 @@ impl RowWindow {
 }
 struct Live {
     window_id: Option<String>,
+    window_parent: Option<usize>,
     row_window: Option<RowWindow>,
     parked_focus: Option<(Key,Option<String>)>,
     parked_selection: Option<(std::hash::RandomState,u64,[usize;2])>,
@@ -753,6 +755,7 @@ impl Live {
     fn with_specs(specs:ViewTable<Template>) -> Self {
         Self {
             flat:None,
+            window_parent:specs.iter().position(|t|t.windowed),
             window_id:std::env::var("RUVUE_EXPERIMENTAL_WINDOW").ok().filter(|s|!s.is_empty()),
             row_window:None,
             parked_focus:None, parked_selection:None,
@@ -1148,8 +1151,10 @@ impl Live {
         self.mounted.iter().find(|(k,_)|k.0==parent)
             .and_then(|(_,m)|scene.scroll_range(m.handle)).map_or(0.,|r|r.0)
     }
-    fn fixed_window(&self, scene:&Scene, model:&Model, id:&str)->Result<RowWindow,String>{
-        let parent=self.specs.iter().position(|t|t.element_id==Some((false,id))).ok_or("Window viewport ID not found")?;
+    fn fixed_window(&self, scene:&Scene, model:&Model, parent:usize)->Result<RowWindow,String>{
+        if self.specs[parent+1..].iter().any(|t|t.windowed) {
+            return Err("Only one fixed windowing viewport per view is supported".into());
+        }
         let mut children=self.specs.iter().enumerate().filter(|(_,t)|t.parent==Some(parent));
         let (root,t)=children.next().ok_or("Window requires a keyed repeat")?;
         if children.next().is_some() || t.key.is_none() || !t.fragments.is_empty(){
@@ -1169,6 +1174,14 @@ impl Live {
         if !matches!(extra,Extras::Panel(_,[_,true],..))
             || container.flex_direction!=ui::taffy::FlexDirection::Column || row.flex_shrink!=0. {
             return Err("Window requires vertical scrolling and non-shrinking rows".into());
+        }
+        let plain:Style=Default::default();
+        if container.display!=ui::taffy::Display::Flex || container.flex_wrap!=plain.flex_wrap
+            || container.gap.height!=plain.gap.height || container.padding.top!=plain.padding.top
+            || container.padding.bottom!=plain.padding.bottom || container.border.top!=plain.border.top
+            || container.border.bottom!=plain.border.bottom || row.margin.top!=plain.margin.top
+            || row.margin.bottom!=plain.margin.bottom || row.flex_grow!=0. || row.position==ui::taffy::Position::Absolute {
+            return Err("Fixed windowing requires unwrapped flex, no vertical gap, padding, border or row margins, and no growing or absolute rows".into());
         }
         let mut w=RowWindow{parent,root,height:fixed(row.size.height)?,view:fixed(container.size.height)?,len,first:0,end:0};
         (w.first,w.end)=w.range(self.window_offset(scene,parent));
@@ -1440,7 +1453,12 @@ impl Live {
         let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
         let mut changes = model.changes.take();
         let previous_window=self.row_window;
-        self.row_window=self.window_id.as_deref().map(|id|self.fixed_window(scene,model,id)).transpose()?;
+        self.row_window=if let Some(parent)=self.window_parent {
+            Some(self.fixed_window(scene,model,parent)?)
+        } else if let Some(id)=self.window_id.as_deref(){
+            let parent=self.specs.iter().position(|t|t.element_id==Some((false,id))).ok_or("Window viewport ID not found")?;
+            Some(self.fixed_window(scene,model,parent)?)
+        } else { None };
         let mut selection = if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
         let mut desired = self.plan(model, selection.is_ok().then_some(&changes))?;
         // Conditional content under an independent parent cannot affect the order

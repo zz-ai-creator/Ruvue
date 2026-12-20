@@ -68,6 +68,7 @@ struct Link {
     drag: [Option<String>; 3],
     gestures: Option<[Option<String>; 2]>,
     scrollbars: bool,
+    windowed: bool,
     viewport_event: Option<String>,
     pointer_leave: Option<String>,
     hint: bool,
@@ -1050,6 +1051,13 @@ impl Pass<'_> {
                     if link.viewport_event.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate viewport listener".into()));
                     }
+                }
+                Role::Literal if a.name == "windowing" && n.source_tag == "div" => {
+                    link.windowed = match a.value.as_str() {
+                        "fixed" => true,
+                        "none" => false,
+                        _ => return Err(error(a.byte, "Expected windowing=fixed or none".into())),
+                    };
                 }
                 Role::Literal if a.name == "scrollbars" && n.source_tag == "div" => {
                     link.scrollbars = match a.value.as_str() {
@@ -2578,13 +2586,14 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            "pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
             link.pick,
             link.graphics,
             link.drag,
             link.gestures,
             link.viewport_event,
             link.scrollbars,
+            link.windowed,
             link.pointer_enter,link.pointer_leave,link.hint,link.slot_label,link.slot_description,link.edge_versions,link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
         )
         .unwrap();

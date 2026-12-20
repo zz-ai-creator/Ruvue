@@ -339,10 +339,10 @@ record!(Image { literal, paths });
 macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($field:ident),*)=>{
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
- let extra=self.scrollbars || self.gestures.is_some() || self.viewport_event.is_some();
+ let extra=self.windowed || self.scrollbars || self.gestures.is_some() || self.viewport_event.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
- if extra { self.gestures.put(w); self.viewport_event.put(w); self.scrollbars.put(w); }
+ if extra { self.gestures.put(w); self.viewport_event.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1)).put(w); }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$field.put(w);)*
  }
@@ -351,8 +351,11 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($field:ident),*)=>{
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- let (gestures,viewport_event,scrollbars)=if extra {(r.get()?,r.get()?,r.get()?)} else {(None,None,false)};
- Ok(Self{gestures,viewport_event,scrollbars,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($field:r.get()?,)*})
+ // Preserve the old 0/1 byte. Older readers reject windowing instead of losing it.
+ let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
+ if flags>3{return Err(BAD)}
+ let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
+ Ok(Self{gestures,viewport_event,scrollbars,windowed,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($field:r.get()?,)*})
  }
  }
 }}

@@ -2347,7 +2347,8 @@
         "@dblclick",
         "@contextmenu",
         "@viewport",
-        "scrollbars"
+        "scrollbars",
+        "windowing"
       ],
       "backend": "ruvis",
       "content": {
@@ -2436,6 +2437,15 @@
         "frequency": "first sample and changes after layout",
         "occlusion": false,
         "rangeAndSize": "logical px"
+      },
+      "windowing": {
+        "default": "none",
+        "dynamic": false,
+        "limit": "one vertical viewport with a direct keyed fixed-height repeat",
+        "values": [
+          "none",
+          "fixed"
+        ]
       }
     },
     "dl": {
