@@ -122,7 +122,11 @@ assert not {"dragcancel", "viewport", "layout"} & set(names)
 assert contract["templateReady"] is False and contract["nativeRouting"] is False
 types = ["// E0 contract only. No ambient host bindings. Requires lib.dom.", "export interface NativeEventMap {"]
 for e in events:
-    types.append(f'  {e["name"]}: {e["interface"]};')
+    interface = e["interface"]
+    if interface == "ToggleEvent":
+        # lib.dom in TS 5.9 omits source. Keep the correction local to this map.
+        interface += " & { readonly source: " + contract["fieldContracts"]["source"]["type"] + " }"
+    types.append(f'  {e["name"]}: {interface};')
 types.extend(["}", "export type NativeListener<K extends keyof NativeEventMap> = (event: NativeEventMap[K]) => void;"])
 output(ROOT / "types/events.d.ts", "\n".join(types))
 for lang in ("en", "zh"):
@@ -137,6 +141,17 @@ for lang in ("en", "zh"):
     for e in events:
         lines.append("| " + " | ".join(str(e[k]).replace("|", " or ") for k in
                      ("name", "interface", "target", "bubbles", "cancelable", "stage", "candidateBinding")) + " | " + ", ".join(e["projectedFields"]) + " |")
+    lines += ["", "## 事件字段类型与单位" if zh else "## Event field types and units", "",
+              "下表描述接口契约。模板可读字段见上表 Projected fields。deltaMode 为 0、1、2 时分别按 CSS 像素、行、页计算。" if zh else
+              "These types describe the interface. See Projected fields above for template access. A deltaMode of 0, 1 or 2 selects CSS pixels, lines or pages respectively.",
+              "", "| Field | Type | Unit |", "|---|---|---|"]
+    fields = dict(contract["fieldContracts"])
+    for e in events:
+        for name, field in e.get("fieldOverrides", {}).items():
+            fields[e["interface"] + "." + name] = field
+    for name, field in sorted(fields.items()):
+        ty = field["type"].replace("|", "or")
+        lines.append(f"| {name} | {ty} | {field['unit'] or '—'} |")
     output(REF / ("events.zh-CN.md" if zh else "events.md"), "\n".join(lines))
 
 print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p in probes)

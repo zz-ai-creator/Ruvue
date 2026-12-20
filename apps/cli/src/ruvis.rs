@@ -282,6 +282,14 @@ pub(super) fn capabilities() -> Value {
             let mut entry = json!(spec);
             entry["fields"] = json!(spec.fields());
             let name = spec.name;
+            let overrides = spec
+                .fields()
+                .into_iter()
+                .filter_map(|field| spec.field_override(field).map(|contract| (field, contract)))
+                .collect::<std::collections::BTreeMap<_, _>>();
+            if !overrides.is_empty() {
+                entry["fieldOverrides"] = json!(overrides);
+            }
             let projection = ruvue_compiler::event_binding::native_fields(name);
             entry["candidateBinding"] = json!(spec.candidate_binding());
             if matches!(name, "input" | "click" | "change") {
@@ -310,7 +318,16 @@ pub(super) fn capabilities() -> Value {
             entry
         })
         .collect::<Vec<_>>();
+    let mut field_contracts = std::collections::BTreeMap::new();
+    for spec in ruvue_compiler::events::ALL {
+        for name in spec.fields() {
+            field_contracts.entry(name).or_insert_with(|| {
+                ruvue_compiler::events::field_contract(name).expect("registered event field")
+            });
+        }
+    }
     capabilities["eventContract"] = json!({
+        "fieldContracts":field_contracts,
         "version": 1, "status": "partial",
         "candidateRequires":{"raw-input":1,"edit-preview":1,"motion-events":1,"activation-preview":1},
         "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},

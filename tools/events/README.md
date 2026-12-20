@@ -577,3 +577,12 @@ of the animation with a 200 ms delay at timeline time 250 ms. This fails the
 [CSS Animations dispatch table](https://drafts.csswg.org/css-animations-2/#event-dispatch).
 The discrepancy also occurs during normal playback without seeking.
 The transition cancellation is 80 ms on both sides. Keep both timing checks.
+
+### Field contracts
+
+Run `python tools/events/field_types.py <path-to-typescript/bin/tsc>` with
+TypeScript 5.9.3. The test checks each listed field of every event against
+the generated listener map with strict null checks. The local ToggleEvent
+intersection supplies source where lib.dom omits it. The machine contract
+uses fieldContracts plus per-event fieldOverrides. These describe interface
+types. Consult projectedFields for the runtime binding subset.

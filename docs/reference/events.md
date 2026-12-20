@@ -74,3 +74,69 @@ img-request delivers load or error for the current image. Replacing the source o
 | animationiteration | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
 | animationend | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
 | animationcancel | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
+
+## Event field types and units
+
+These types describe the interface. See Projected fields above for template access. A deltaMode of 0, 1 or 2 selects CSS pixels, lines or pages respectively.
+
+| Field | Type | Unit |
+|---|---|---|
+| CompositionEvent.data | string | — |
+| altKey | boolean | — |
+| animationName | string | — |
+| bubbles | boolean | — |
+| button | number | — |
+| buttons | number | — |
+| cancelable | boolean | — |
+| clientX | number | CSS px |
+| clientY | number | CSS px |
+| clipboardData | DataTransfer or null | — |
+| code | string | — |
+| composed | boolean | — |
+| ctrlKey | boolean | — |
+| currentTarget | EventTarget or null | — |
+| data | string or null | — |
+| dataTransfer | DataTransfer or null | — |
+| defaultPrevented | boolean | — |
+| deltaMode | number | — |
+| deltaX | number | deltaMode |
+| deltaY | number | deltaMode |
+| deltaZ | number | deltaMode |
+| detail | number | — |
+| elapsedTime | number | s |
+| eventPhase | number | — |
+| formData | FormData | — |
+| height | number | CSS px |
+| inputType | string | — |
+| isComposing | boolean | — |
+| isPrimary | boolean | — |
+| isTrusted | boolean | — |
+| key | string | — |
+| location | number | — |
+| metaKey | boolean | — |
+| movementX | number | CSS px |
+| movementY | number | CSS px |
+| newState | string | — |
+| offsetX | number | CSS px |
+| offsetY | number | CSS px |
+| oldState | string | — |
+| pageX | number | CSS px |
+| pageY | number | CSS px |
+| pointerId | number | — |
+| pointerType | string | — |
+| pressure | number | — |
+| propertyName | string | — |
+| pseudoElement | string | — |
+| relatedTarget | EventTarget or null | — |
+| repeat | boolean | — |
+| screenX | number | CSS px |
+| screenY | number | CSS px |
+| shiftKey | boolean | — |
+| source | Element or null | — |
+| submitter | HTMLElement or null | — |
+| target | EventTarget or null | — |
+| timeStamp | number | ms |
+| type | string | — |
+| width | number | CSS px |
+| x | number | CSS px |
+| y | number | CSS px |

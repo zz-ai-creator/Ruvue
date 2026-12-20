@@ -8333,6 +8333,12 @@
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -8364,6 +8370,12 @@
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -8395,6 +8407,12 @@
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -9533,6 +9551,240 @@
         "test": "E0.registry.animationcancel"
       }
     ],
+    "fieldContracts": {
+      "altKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "animationName": {
+        "type": "string",
+        "unit": null
+      },
+      "bubbles": {
+        "type": "boolean",
+        "unit": null
+      },
+      "button": {
+        "type": "number",
+        "unit": null
+      },
+      "buttons": {
+        "type": "number",
+        "unit": null
+      },
+      "cancelable": {
+        "type": "boolean",
+        "unit": null
+      },
+      "clientX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "clientY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "clipboardData": {
+        "type": "DataTransfer | null",
+        "unit": null
+      },
+      "code": {
+        "type": "string",
+        "unit": null
+      },
+      "composed": {
+        "type": "boolean",
+        "unit": null
+      },
+      "ctrlKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "currentTarget": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "data": {
+        "type": "string | null",
+        "unit": null
+      },
+      "dataTransfer": {
+        "type": "DataTransfer | null",
+        "unit": null
+      },
+      "defaultPrevented": {
+        "type": "boolean",
+        "unit": null
+      },
+      "deltaMode": {
+        "type": "number",
+        "unit": null
+      },
+      "deltaX": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "deltaY": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "deltaZ": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "detail": {
+        "type": "number",
+        "unit": null
+      },
+      "elapsedTime": {
+        "type": "number",
+        "unit": "s"
+      },
+      "eventPhase": {
+        "type": "number",
+        "unit": null
+      },
+      "formData": {
+        "type": "FormData",
+        "unit": null
+      },
+      "height": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "inputType": {
+        "type": "string",
+        "unit": null
+      },
+      "isComposing": {
+        "type": "boolean",
+        "unit": null
+      },
+      "isPrimary": {
+        "type": "boolean",
+        "unit": null
+      },
+      "isTrusted": {
+        "type": "boolean",
+        "unit": null
+      },
+      "key": {
+        "type": "string",
+        "unit": null
+      },
+      "location": {
+        "type": "number",
+        "unit": null
+      },
+      "metaKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "movementX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "movementY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "newState": {
+        "type": "string",
+        "unit": null
+      },
+      "offsetX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "offsetY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "oldState": {
+        "type": "string",
+        "unit": null
+      },
+      "pageX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "pageY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "pointerId": {
+        "type": "number",
+        "unit": null
+      },
+      "pointerType": {
+        "type": "string",
+        "unit": null
+      },
+      "pressure": {
+        "type": "number",
+        "unit": null
+      },
+      "propertyName": {
+        "type": "string",
+        "unit": null
+      },
+      "pseudoElement": {
+        "type": "string",
+        "unit": null
+      },
+      "relatedTarget": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "repeat": {
+        "type": "boolean",
+        "unit": null
+      },
+      "screenX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "screenY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "shiftKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "source": {
+        "type": "Element | null",
+        "unit": null
+      },
+      "submitter": {
+        "type": "HTMLElement | null",
+        "unit": null
+      },
+      "target": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "timeStamp": {
+        "type": "number",
+        "unit": "ms"
+      },
+      "type": {
+        "type": "string",
+        "unit": null
+      },
+      "width": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "x": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "y": {
+        "type": "number",
+        "unit": "CSS px"
+      }
+    },
     "nativeRouting": false,
     "status": "partial",
     "templateReady": false,

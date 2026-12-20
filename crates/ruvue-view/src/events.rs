@@ -100,6 +100,52 @@ Animationend => ("animationend","E4","AnimationEvent","element",Yes,No),
 Animationcancel => ("animationcancel","E4","AnimationEvent","element",Yes,No)
 }
 #[test]
+fn units_and_field_scope() {
+    for spec in ALL {
+        for field in spec.fields() {
+            assert!(spec.field_contract(field).is_some(), "{field}");
+        }
+    }
+    assert_eq!(
+        Kind::Click.spec().field_contract("clientX").unwrap().unit,
+        Some("CSS px")
+    );
+    assert_eq!(
+        Kind::Wheel.spec().field_contract("deltaY").unwrap().unit,
+        Some("deltaMode")
+    );
+    assert_eq!(
+        Kind::Animationend
+            .spec()
+            .field_contract("elapsedTime")
+            .unwrap()
+            .unit,
+        Some("s")
+    );
+    assert_eq!(
+        Kind::Animationend
+            .spec()
+            .field_contract("timeStamp")
+            .unwrap()
+            .unit,
+        Some("ms")
+    );
+    assert_eq!(
+        Kind::Compositionend
+            .spec()
+            .field_contract("data")
+            .unwrap()
+            .ty,
+        "string"
+    );
+    assert_eq!(
+        Kind::Beforeinput.spec().field_contract("data").unwrap().ty,
+        "string | null"
+    );
+    assert!(Kind::Resize.spec().field_contract("detail").is_none());
+}
+
+#[test]
 fn registry() {
     assert_eq!(ALL.len(), 68);
     for s in ALL {
@@ -110,7 +156,59 @@ fn registry() {
     }
 }
 
+/// DOM contract independently of whether the host can currently project a field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct FieldContract {
+    #[serde(rename = "type")]
+    pub ty: &'static str,
+    pub unit: Option<&'static str>,
+}
+
+/// Only fields declared on a particular interface in Spec::fields apply to it.
+pub fn field_contract(name: &str) -> Option<FieldContract> {
+    let (ty, unit) = match name {
+        "type" | "key" | "code" | "pointerType" | "propertyName" | "animationName"
+        | "pseudoElement" | "inputType" | "oldState" | "newState" => ("string", None),
+        "bubbles" | "cancelable" | "defaultPrevented" | "composed" | "isTrusted" | "shiftKey"
+        | "ctrlKey" | "altKey" | "metaKey" | "repeat" | "isComposing" | "isPrimary" => {
+            ("boolean", None)
+        }
+        "target" | "currentTarget" | "relatedTarget" => ("EventTarget | null", None),
+        "submitter" => ("HTMLElement | null", None),
+        "source" => ("Element | null", None),
+        "dataTransfer" | "clipboardData" => ("DataTransfer | null", None),
+        "formData" => ("FormData", None),
+        // CompositionEvent.data is non-null. InputEvent.data may be null.
+        "data" => ("string | null", None),
+        "eventPhase" | "button" | "buttons" | "detail" | "location" | "pointerId" | "deltaMode"
+        | "pressure" => ("number", None),
+        "timeStamp" => ("number", Some("ms")),
+        "elapsedTime" => ("number", Some("s")),
+        "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "x" | "y"
+        | "offsetX" | "offsetY" | "movementX" | "movementY" | "width" | "height" => {
+            ("number", Some("CSS px"))
+        }
+        "deltaX" | "deltaY" | "deltaZ" => ("number", Some("deltaMode")),
+        _ => return None,
+    };
+    Some(FieldContract { ty, unit })
+}
+
 impl Spec {
+    pub fn field_contract(&self, name: &str) -> Option<FieldContract> {
+        if !self.fields().contains(&name) {
+            return None;
+        }
+        self.field_override(name).or_else(|| field_contract(name))
+    }
+
+    pub fn field_override(&self, name: &str) -> Option<FieldContract> {
+        (name == "data" && self.interface == "CompositionEvent").then_some(FieldContract {
+            ty: "string",
+            unit: None,
+        })
+    }
+
     /// Candidate delivery path. Field projection alone does not imply a producer.
     pub fn candidate_binding(&self) -> &'static str {
         match self.name {

@@ -74,3 +74,69 @@
 | animationiteration | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
 | animationend | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
 | animationcancel | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
+
+## 事件字段类型与单位
+
+下表描述接口契约。模板可读字段见上表 Projected fields。deltaMode 为 0、1、2 时分别按 CSS 像素、行、页计算。
+
+| Field | Type | Unit |
+|---|---|---|
+| CompositionEvent.data | string | — |
+| altKey | boolean | — |
+| animationName | string | — |
+| bubbles | boolean | — |
+| button | number | — |
+| buttons | number | — |
+| cancelable | boolean | — |
+| clientX | number | CSS px |
+| clientY | number | CSS px |
+| clipboardData | DataTransfer or null | — |
+| code | string | — |
+| composed | boolean | — |
+| ctrlKey | boolean | — |
+| currentTarget | EventTarget or null | — |
+| data | string or null | — |
+| dataTransfer | DataTransfer or null | — |
+| defaultPrevented | boolean | — |
+| deltaMode | number | — |
+| deltaX | number | deltaMode |
+| deltaY | number | deltaMode |
+| deltaZ | number | deltaMode |
+| detail | number | — |
+| elapsedTime | number | s |
+| eventPhase | number | — |
+| formData | FormData | — |
+| height | number | CSS px |
+| inputType | string | — |
+| isComposing | boolean | — |
+| isPrimary | boolean | — |
+| isTrusted | boolean | — |
+| key | string | — |
+| location | number | — |
+| metaKey | boolean | — |
+| movementX | number | CSS px |
+| movementY | number | CSS px |
+| newState | string | — |
+| offsetX | number | CSS px |
+| offsetY | number | CSS px |
+| oldState | string | — |
+| pageX | number | CSS px |
+| pageY | number | CSS px |
+| pointerId | number | — |
+| pointerType | string | — |
+| pressure | number | — |
+| propertyName | string | — |
+| pseudoElement | string | — |
+| relatedTarget | EventTarget or null | — |
+| repeat | boolean | — |
+| screenX | number | CSS px |
+| screenY | number | CSS px |
+| shiftKey | boolean | — |
+| source | Element or null | — |
+| submitter | HTMLElement or null | — |
+| target | EventTarget or null | — |
+| timeStamp | number | ms |
+| type | string | — |
+| width | number | CSS px |
+| x | number | CSS px |
+| y | number | CSS px |
