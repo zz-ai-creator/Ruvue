@@ -1392,6 +1392,27 @@ impl Pass<'_> {
                             _ => return Err(error(a.byte, "Expected true or false".into())),
                         }
                     };
+                    if dynamic
+                        && !synthesized
+                        && matches!(
+                            a.name.as_str(),
+                            "aria-invalid"
+                                | "aria-disabled"
+                                | "aria-expanded"
+                                | "aria-required"
+                                | "aria-hidden"
+                                | "aria-pressed"
+                                | "aria-modal"
+                        )
+                    {
+                        attrs.push(ruvue_compiler::Attribute {
+                            name: a.name.clone(),
+                            role: Role::SelectorBool,
+                            value: value.clone(),
+                            byte: a.byte,
+                            spelling: format!("@[{}]", a.name),
+                        });
+                    }
                     let target = match a.name.as_str() {
                         "aria-current" => &mut link.aria_current,
                         "aria-pressed" => &mut link.aria_pressed,

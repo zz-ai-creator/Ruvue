@@ -169,3 +169,5 @@ For width, height and their min/max limits, both hosts evaluate a top-level `min
 Nested `:has(&)` supports a list of parent selectors with the strongest parent specificity. A simple preceding sibling test on the parent can supply the source condition. Sibling sources requiring another dependency stage and recursive `:has()` remain unsupported.
 
 An empty custom property suppresses the fallback in `var()`. An empty result for a supported resettable property in external CSS produces a diagnostic and uses `unset` semantics. Strict styles still reject the invalid result.
+
+Boolean bindings on `aria-invalid`, `aria-expanded`, `aria-disabled`, `aria-hidden`, `aria-pressed`, `aria-required` and `aria-modal` can drive CSS selectors where permitted by the host contract. Presence matches both true and false. Comparisons for the same attribute share one of the eight local class and attribute conditions. Relative selectors can negate these attribute tests. This does not compute constraint validity.

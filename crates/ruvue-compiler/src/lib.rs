@@ -526,6 +526,8 @@ pub enum Role {
     Translation,
     /// A validated host literal retained only for CSS matching after lowering.
     Selector,
+    /// A boolean host binding retained for selector projection only.
+    SelectorBool,
 }
 #[derive(Debug, Serialize, Clone)]
 pub struct Attribute {

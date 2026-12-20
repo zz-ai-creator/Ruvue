@@ -20,7 +20,7 @@ def check_hosts(steps, label, *options):
 
 
 # Optional independent browser oracle. Preserve all source nodes and selectors.
-def compare_browser(steps, label, conditional=False, class_binding=False, viewport_width=400, sheet=b'', shared_checks=False):
+def compare_browser(steps, label, conditional=False, class_binding=False, viewport_width=400, sheet=b'', shared_checks=False, aria_binding=False):
     if "--browser" not in sys.argv:
         return
     from playwright.sync_api import sync_playwright
@@ -32,6 +32,13 @@ def compare_browser(steps, label, conditional=False, class_binding=False, viewpo
         browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
         page = browser.new_page(viewport={"width":viewport_width, "height":400})
         page.set_content("<!doctype html><style>" + css + "</style>" + markup)
+        if aria_binding:
+            page.evaluate("""() => {
+                const control = document.querySelector("input")
+                const sync = () => document.querySelector(".field").setAttribute("aria-invalid", String(control.checked))
+                control.addEventListener("change", sync)
+                sync()
+            }""")
         if shared_checks:
             page.evaluate("""() => {
                 const [source, mirror] = document.querySelectorAll('input')
@@ -867,3 +874,32 @@ for event,w in [("Tab",120),("Space",100),("Space",120)]:
 compare_browser(steps,"modal root variable",sheet=modal_sheet, shared_checks=not direct_focus)
 check_hosts(steps,"modal root variable")
 assert (out / "modal.css").read_bytes() == modal_sheet
+
+(out / "App.rv").write_text("""<template><window width="400px" height="400px">
+<input type="checkbox" aria-label="Toggle" v-model="state.invalid"/>
+<div class="group">
+  <input class="field" aria-label="Field" :aria-invalid="state.invalid" v-model="state.text"/>
+  <button>Hint</button>
+</div>
+<button class="result">Result</button>
+</window></template>
+<script lang="rust">#[derive(Default)] struct State {invalid:bool,text:String}</script>
+<style>
+.group {display:flex;flex-direction:column;align-items:flex-start;}
+.field {width:80px;height:32px;box-sizing:border-box;}
+.field[aria-invalid] {height:36px;}
+.field[ARIA-INVALID="TRUE" i] {width:140px;}
+button {width:80px;height:30px;}
+.group:has([aria-invalid]:not([aria-invalid=false])) button {width:124px;}
+[aria-invalid=false] + button {height:40px;}
+.group:has([aria-invalid]:not([aria-invalid=false])) { & ~ .result {width:120px;} }
+</style>""",encoding="utf8")
+steps = []
+for i in range(3):
+    if i:
+        steps.append({"click":"Toggle"})
+    for label,w,h in [("Field",140 if i==1 else 80,36),("Hint",124 if i==1 else 80,30 if i==1 else 40),
+                      ("Result",120 if i==1 else 80,30)]:
+        steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
+compare_browser(steps,"bound ARIA attributes",aria_binding=True)
+check_hosts(steps,"bound ARIA attributes")

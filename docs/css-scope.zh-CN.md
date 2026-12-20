@@ -166,3 +166,5 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 嵌套 `:has(&)` 支持父选择器列表，按最强父分支计算权重。父选择器可以用简单的前置同级条件限定来源。仍不支持需要额外依赖阶段的同级来源和递归 `:has()`。
 
 已定义的空自定义属性会阻止 `var()` 回退。外部 CSS 中，支持重置的属性在替换后最终值为空时保留诊断，并按 `unset` 处理。严格样式仍拒绝该无效值。
+
+宿主契约允许的 `aria-invalid`、`aria-expanded`、`aria-disabled`、`aria-hidden`、`aria-pressed`、`aria-required` 和 `aria-modal` 布尔绑定可驱动 CSS。存在性判断对 true 和 false 都成立。同一属性的值比较共用一个条件位，局部类与属性合计最多八个。相对选择器支持对这些属性取反。表单约束验证仍需单独实现。

@@ -3303,6 +3303,26 @@ fn match_tree(
     }
     matches_simple(node, atom, state, has)
 }
+// Index by the projected boolean. Presence is independent of the value.
+pub(crate) fn boolean_selector<'a>(node: &'a UiNode, attr: &str) -> Option<(&'a str, [bool; 2])> {
+    let name = attr.split_once('=').map_or(attr, |(name, _)| {
+        name.trim_end_matches(['~', '|', '^', '$', '*', '!'])
+    });
+    let binding = node
+        .attributes
+        .iter()
+        .find(|a| a.role == Role::SelectorBool && a.name.eq_ignore_ascii_case(name))?;
+    if let Some((_, excluded)) = attr.split_once("!=") {
+        return Some((
+            &binding.spelling,
+            ["false", "true"].map(|v| !excluded.split('|').any(|x| x == v)),
+        ));
+    }
+    Some((
+        &binding.spelling,
+        ["false", "true"].map(|v| attribute_matches(attr, &binding.name, v)),
+    ))
+}
 fn attribute_matches(attr: &str, name: &str, actual: &str) -> bool {
     let Some((key, raw)) = attr.split_once('=') else {
         return attr.eq_ignore_ascii_case(name);
@@ -3366,6 +3386,9 @@ fn matches_simple(
         }
         Some(attr) if attr.starts_with('[') && attr.ends_with(']') => {
             let attr = &attr[1..attr.len() - 1];
+            if let Some((key, values)) = boolean_selector(node, attr) {
+                return state.map_or(values[0] || values[1], |_| values[usize::from(has(key))]);
+            }
             node.attributes.iter().any(|a| {
                 matches!(a.role, Role::Literal | Role::Selector)
                     && attribute_matches(attr, &a.name, &a.value)
@@ -3375,6 +3398,9 @@ fn matches_simple(
             let Some(attr) = part.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
                 return has(part);
             };
+            if let Some((key, values)) = boolean_selector(node, attr) {
+                return state.is_some() && values[usize::from(has(key))];
+            }
             node.attributes.iter().any(|a| {
                 if let Some((key, exclusions)) = attr.split_once("!=") {
                     return a.name == key

@@ -441,6 +441,26 @@ impl StaticUi {
                 continue;
             }
             let key = attr.name.as_str();
+            if attr.role == Role::SelectorBool {
+                // Presence alone is constant even when the boolean is false.
+                // All comparisons on the same binding share one variant bit.
+                if rules.iter().any(|r| {
+                    r.class.split('[').skip(1).any(|part| {
+                        part.split_once(']')
+                            .and_then(|(test, _)| crate::style::boolean_selector(node, test))
+                            .is_some_and(|(key, [off, on])| key == attr.spelling && off != on)
+                    })
+                }) {
+                    if local.len() >= 8 {
+                        return Err((
+                            attr.byte,
+                            "At most eight local class and attribute conditions per node".into(),
+                        ));
+                    }
+                    local.push((attr.spelling.as_str(), attr.value.clone()));
+                }
+                continue;
+            }
             if attr.role == Role::Selector {
                 continue;
             }

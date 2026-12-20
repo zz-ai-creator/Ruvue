@@ -4,13 +4,13 @@
 
 The separate [filter reset probe](filter.py) fails on registry Ruvis 0.2.2 in both hosts. A zero-width transformed button crashes software painting before the first screenshot. Run it separately with the same CLI and `--browser` arguments as the floating-label probe. The reduced warning count does not imply successful rendering.
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 40 categories and 3,024 diagnostics. The six primary sheets produced 27 (Pure), 87 (Pico), 52 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,109 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 40 categories and 3,022 diagnostics. The six primary sheets produced 27 (Pure), 87 (Pico), 52 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,108 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
-Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 436 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,119), forced-color queries (504), relational selectors (464), pseudo-classes (373) and logical selectors (78). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
+Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 435 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,119), forced-color queries (504), relational selectors (462), pseudo-classes (373) and logical selectors (78). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
 
-A location-sensitive comparison counts 7,040 removed events and 309 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
+A location-sensitive comparison counts 7,042 removed events and 309 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
 
-Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button and browser-specific control parts), two :host selectors, two browser-specific states, two vendor declarations and tab sizing. The primary daisyUI sheet still has 382 pseudo-element, 232 relational, 252 forced-color and 18 logical diagnostics. The relation tests cover actual focus, checked state and reset on supported nodes. Neither test suite implies support for native control parts.
+Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button and browser-specific control parts), two :host selectors, two browser-specific states, two vendor declarations and tab sizing. The primary daisyUI sheet still has 382 pseudo-element, 231 relational, 252 forced-color and 18 logical diagnostics. The relation tests cover actual focus, checked state and reset on supported nodes. Neither test suite implies support for native control parts.
 
 More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color diagnostics also increased. Size and single-keyword system font conditions now evaluate the available capabilities. The 60 former feature-query diagnostics disappear because the sampled unsupported values evaluate false. This does not implement stretch sizing or native system-font shorthands. The backend reported 235 events, up from 208. In particular, newly matched Pico rules expose background attachment and scroll behavior resets.
 
@@ -22,7 +22,7 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 
 Run `python tools/css-compat/warning_capabilities.py target/css-gates/imports` from the repository root after the import gate. The same command runs in `verify.py`. Its `capabilities.json` lives in the import output folder. Each entry retains case ID, source hash via the sources table, byte offset, original diagnostic, stage and repetition count. A changed stylesheet or mismatched diagnostic histogram fails the audit. Run `python tools/css-compat/test_warning_capabilities.py` to check long selectors, duplicate locations, UTF-8 offsets and mismatched inputs.
 
-The current 3,024 events yield 64 investigation groups. The historical 40 categories below use the first matching syntax label. The investigation groups use the complete selector or media prelude and assign one primary capability per event. Multiple missing capabilities can coexist on one branch. This is a prioritization aid. It cannot establish implementation coverage. For example, 540 events involve popover state, 528 involve forced colors and 272 involve file controls. These include repeated variants. The primary daisyUI file contributes 270, 264 and 99 respectively. The primary Tailwind file contributes 13 date-control and four file-control diagnostics.
+The current 3,022 events yield 63 investigation groups. The historical 40 categories below use the first matching syntax label. The investigation groups use the complete selector or media prelude and assign one primary capability per event. Multiple missing capabilities can coexist on one branch. This is a prioritization aid. It cannot establish implementation coverage. For example, 540 events involve popover state, 528 involve forced colors and 272 involve file controls. These include repeated variants. The primary daisyUI file contributes 270, 264 and 99 respectively. The primary Tailwind file contributes 13 date-control and four file-control diagnostics.
 
 Four Bootstrap events previously labeled as unsupported height or font now report empty values after substitution. A defined empty variable suppresses the fallback. An empty final value resets supported non-inherited properties or inherits supported inherited properties in external CSS. Strict CSS retains the error. `computed.py` checks the cascade across toggles and the Rust unit test checks height and font family directly.
 
@@ -30,7 +30,7 @@ Four Bootstrap events previously labeled as unsupported height or font now repor
 |---|---:|---:|---:|
 | `selector/pseudo-element` | 3513 | 1119 | -2394 |
 | `parse/@media-forced-colors` | 328 | 504 | +176 |
-| `selector/relational` | 1539 | 464 | -1075 |
+| `selector/relational` | 1539 | 462 | -1077 |
 | `selector/pseudo-class` | 1329 | 373 | -956 |
 | `selector/logical` | 1802 | 78 | -1724 |
 | `selector/attribute` | 454 | 72 | -382 |
@@ -240,3 +240,9 @@ The double-colon WebKit and Mozilla spellings account for 78 removed warnings ac
 `relations.py` checks parent-list specificity and a sibling condition inside a nested root query. A second probe imports the original daisyUI modal.css by digest. The shared model changes the checked state of the zero-size toggle. An inherited empty token list suppresses the fallback on a separate probe button. Its width is 120, 100 and 120 px in Chrome and both hosts. No modal styles are overridden. This tests token propagation only.
 
 With `--modal-focus`, Tab and Space target the original toggle directly. Chrome reaches 100 px on step 4. Both native hosts stay at 120 px with registry Ruvis 0.2.2. Zero-size focus eligibility, fixed positioning, visibility and pointer-event behavior remain separate gaps.
+
+### Boolean ARIA selectors and validator feedback
+
+`relations.py` checks presence, case-insensitive equality, negation, adjacent and subsequent sibling effects and changes to an ancestor when an editor's bound aria-invalid flag changes. `validator.py` loads the original daisyUI validator.css with its digest checked. The error token changes the indicator from blue to red and back. Both hosts must match across the entire frame. Everything below the toggle must match Chrome. The native checkbox differs in the last two frames with `--strict`.
+
+`--hint` also includes the original validator-hint class. All three computed foreground checks pass in both hosts. The normal state still displays text that Chrome hides. The image assertion deliberately fails until visibility is implemented. This does not establish support for form validation or user-valid and user-invalid states.

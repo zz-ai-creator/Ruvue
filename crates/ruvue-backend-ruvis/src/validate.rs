@@ -77,6 +77,7 @@ fn properties(
                 continue;
             }
             Role::Selector
+            | Role::SelectorBool
             | Role::Condition
             | Role::Repeat
             | Role::Reference

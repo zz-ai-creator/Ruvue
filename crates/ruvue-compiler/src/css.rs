@@ -603,10 +603,24 @@ fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
             p.expect_square_bracket_block()?;
             p.parse_nested_block(|attr| {
                 let start = attr.state();
-                let name = simple_name(attr)?;
+                let name = simple_name(attr)?.to_ascii_lowercase();
                 if !matches!(
                     name.as_str(),
-                    "type" | "role" | "dir" | "lang" | "id" | "name" | "for" | "popovertarget"
+                    "type"
+                        | "role"
+                        | "dir"
+                        | "lang"
+                        | "id"
+                        | "name"
+                        | "for"
+                        | "popovertarget"
+                        | "aria-invalid"
+                        | "aria-disabled"
+                        | "aria-expanded"
+                        | "aria-required"
+                        | "aria-hidden"
+                        | "aria-pressed"
+                        | "aria-modal"
                 ) {
                     return Err(ParseError::unexpected_token());
                 }
@@ -880,7 +894,10 @@ fn sibling_source(atom: &str) -> Parsed<String> {
         .strip_prefix("@has(")
         .or_else(|| atom.strip_prefix("@child("))
         .and_then(|s| s.strip_suffix(')'))
-        && !args.contains(['(', ')', ','])
+        && selector_parts(args, ',').count() == 1
+        && selector_parts(args, '&').all(|part| {
+            !part.contains(['(', ')']) || part.starts_with("@not(") && part.ends_with(')')
+        })
     {
         return Ok(atom.to_owned());
     }

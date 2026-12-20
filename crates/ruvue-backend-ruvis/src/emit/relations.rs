@@ -28,6 +28,9 @@ fn source(node: &UiNode, q: &Query, possible: bool) -> bool {
     }
     matches_source(node, &q.source, q.scope, possible)
 }
+fn bound_test<'a>(node: &'a UiNode, atom: &str) -> Option<(&'a str, [bool; 2])> {
+    crate::style::boolean_selector(node, atom.strip_prefix("@[")?.strip_suffix(']')?)
+}
 fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: bool) -> bool {
     if scope.is_some_and(|scope| !node.scopes.contains(&scope)) {
         return false;
@@ -37,7 +40,9 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
             // Static matches disqualify the source permanently. Dynamic
             // class and interaction exclusions are checked on projection.
             return !branches(args, ',').any(|part| {
-                if !part.starts_with('@') {
+                if let Some((_, values)) = bound_test(node, part) {
+                    values == [true, true]
+                } else if !part.starts_with('@') {
                     class(node, part)
                 } else {
                     !part.starts_with("@state(")
@@ -278,7 +283,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                         dependency = Some(Query {
                             kind: if op == "@has" { 1 } else { 2 },
                             dependency: 0,
-                            source: normalize(arg.trim_end_matches(')')),
+                            source: normalize(arg.strip_suffix(')').unwrap_or(arg)),
                             scope: rule.scope,
                         });
                     } else {
@@ -389,6 +394,16 @@ fn condition(
     for atom in branches(source, '&').filter(|s| !s.starts_with('@') && !class(node, s)) {
         required |= 1usize << (13 + local.iter().position(|(name, _)| *name == atom)?);
     }
+    let bound_mask = |atom: &str, negative: bool| -> Option<usize> {
+        let Some((key, [off, on])) = bound_test(node, atom) else {
+            return Some(0);
+        };
+        if off == on {
+            return Some(0);
+        }
+        let index = local.iter().position(|(name, _)| *name == key)?;
+        Some(1usize << (index + if on != negative { 13 } else { 0 }))
+    };
     let flag = |atom: &str| match atom {
         "@checked" => 1,
         "@indeterminate" => 2,
@@ -416,6 +431,7 @@ fn condition(
     for atom in branches(source, '&') {
         if let Some(("@not", args)) = crate::style::alternatives(atom) {
             for part in branches(args, ',') {
+                required |= bound_mask(part, true)?;
                 if let Some(name) = part
                     .strip_prefix("@state(")
                     .and_then(|s| s.strip_suffix(')'))
@@ -433,6 +449,7 @@ fn condition(
                 }
             }
         } else {
+            required |= bound_mask(atom, false)?;
             flags |= flag(atom);
         }
     }

@@ -1026,7 +1026,7 @@ impl Pass<'_> {
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
             // lowered host property. It is not a second template binding.
-            if a.role == Role::Selector {
+            if matches!(a.role, Role::Selector | Role::SelectorBool) {
                 continue;
             }
             if a.name == "aria-label" && matches!(a.role, Role::Literal | Role::Binding) {
