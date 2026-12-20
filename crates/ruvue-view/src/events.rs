@@ -111,6 +111,30 @@ fn registry() {
 }
 
 impl Spec {
+    /// Candidate delivery path. Field projection alone does not imply a producer.
+    pub fn candidate_binding(&self) -> &'static str {
+        match self.name {
+            "copy" | "cut" | "paste" => "clipboard-preview=1",
+            "selectionchange" | "select" => {
+                "editor-commands; selection-events=1 for pointer and document"
+            }
+            "cancel" | "close" => "dialog popup-events=1",
+            "dragstart" | "drag" | "dragend" => "drag-events=1",
+            "formdata" => "ordered-string-snapshot",
+            "beforetoggle" => "router-only",
+            "toggle" => "details-anchored-popup",
+            "click" => "native-click",
+            "input" => "controlled-value",
+            "change" => "checkbox-radio-editor-single-select",
+            "load" | "error" => "img-request",
+            "abort" => "router-only",
+            "resize" => "window-size",
+            _ if matches!(self.interface, "TransitionEvent" | "AnimationEvent") => "css-motion",
+            _ if crate::event_binding::native_fields(self.name).is_some() => "projected",
+            _ => "unverified",
+        }
+    }
+
     /// Typed payload constructors implemented by the synchronous core.
     pub fn core_payloads(&self) -> &'static [&'static str] {
         match self.interface {

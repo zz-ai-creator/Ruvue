@@ -2,6 +2,8 @@
 
 Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked and target.indeterminate via choiceFields. router-only verifies dispatch alone and details-anchored-popup covers toggle on disclosures and anchored popups. Modal cancel and close require popup-events 1. Formdata handlers in templates receive ordered string snapshots. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
 
+img-request delivers load or error for the current image. Replacing the source or unmounting discards stale results without synthesizing abort. window-size covers the window only. css-motion covers CSS animations and transitions on elements. Pseudo-elements remain unverified.
+
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
 | click | PointerEvent | element | Yes | Yes | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
@@ -60,15 +62,15 @@ Partial integration. projected lists compiler projections, native-click covers o
 | dragover | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
 | drop | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
 | dragleave | DragEvent | drop-target | Yes | No | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
-| load | Event | resource | No | No | E4 | projected | target.id |
-| error | Event | resource | No | No | E4 | projected | target.id |
-| abort | Event | resource | No | No | E4 | projected | target.id |
-| resize | Event | window | No | No | E4 | projected |  |
-| transitionrun | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
-| transitionstart | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
-| transitionend | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
-| transitioncancel | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
-| animationstart | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
-| animationiteration | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
-| animationend | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
-| animationcancel | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
+| load | Event | resource | No | No | E4 | img-request | target.id |
+| error | Event | resource | No | No | E4 | img-request | target.id |
+| abort | Event | resource | No | No | E4 | router-only | target.id |
+| resize | Event | window | No | No | E4 | window-size |  |
+| transitionrun | TransitionEvent | element | Yes | No | E4 | css-motion | propertyName, elapsedTime, pseudoElement |
+| transitionstart | TransitionEvent | element | Yes | No | E4 | css-motion | propertyName, elapsedTime, pseudoElement |
+| transitionend | TransitionEvent | element | Yes | No | E4 | css-motion | propertyName, elapsedTime, pseudoElement |
+| transitioncancel | TransitionEvent | element | Yes | No | E4 | css-motion | propertyName, elapsedTime, pseudoElement |
+| animationstart | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
+| animationiteration | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
+| animationend | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
+| animationcancel | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |

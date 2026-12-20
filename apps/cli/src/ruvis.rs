@@ -283,21 +283,7 @@ pub(super) fn capabilities() -> Value {
             entry["fields"] = json!(spec.fields());
             let name = spec.name;
             let projection = ruvue_compiler::event_binding::native_fields(name);
-            entry["candidateBinding"] = json!(match name {
-                "copy" | "cut" | "paste" => "clipboard-preview=1",
-                "selectionchange" | "select" =>
-                    "editor-commands; selection-events=1 for pointer and document",
-                "cancel" | "close" => "dialog popup-events=1",
-                "dragstart" | "drag" | "dragend" => "drag-events=1",
-                "formdata" => "ordered-string-snapshot",
-                "beforetoggle" => "router-only",
-                "toggle" => "details-anchored-popup",
-                "click" => "native-click",
-                "input" => "controlled-value",
-                "change" => "checkbox-radio-editor-single-select",
-                _ if projection.is_some() => "projected",
-                _ => "unverified",
-            });
+            entry["candidateBinding"] = json!(spec.candidate_binding());
             if matches!(name, "input" | "click" | "change") {
                 entry["choiceFields"] = json!(["target.checked", "target.indeterminate"]);
             }

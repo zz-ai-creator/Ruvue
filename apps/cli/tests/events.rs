@@ -73,7 +73,19 @@ fn contract_matches_cli_and_generated_reference() {
     assert_eq!(contract["nativeRouting"], false);
     for item in contract["events"].as_array().unwrap() {
         let name = item["name"].as_str().unwrap();
-        assert!(Kind::parse(name).is_some());
+        let spec = Kind::parse(name).unwrap().spec();
+        assert_eq!(item["candidateBinding"], spec.candidate_binding());
+        if spec.stage == "E4" {
+            assert_eq!(
+                item["candidateBinding"],
+                match name {
+                    "load" | "error" => "img-request",
+                    "abort" => "router-only",
+                    "resize" => "window-size",
+                    _ => "css-motion",
+                }
+            );
+        }
         assert!(include_str!("../../../types/events.d.ts").contains(&format!("  {name}: ")));
     }
 }

@@ -9137,7 +9137,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "img-request",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9167,7 +9167,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "img-request",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9197,7 +9197,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "router-only",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9227,7 +9227,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "window-size",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9255,7 +9255,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9290,7 +9290,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9325,7 +9325,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9360,7 +9360,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9395,7 +9395,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9430,7 +9430,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9465,7 +9465,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9500,7 +9500,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"

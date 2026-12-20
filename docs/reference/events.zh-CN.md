@@ -2,6 +2,8 @@
 
 候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor-single-select 包括复选框、单选按钮、文本编辑器与单选下拉框。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked 和 target.indeterminate。router-only 仅验证事件管线，details-anchored-popup 覆盖折叠元素和锚定弹层的 toggle，模态对话框的 cancel 与 close 需要 popup-events 1，formdata 模板回调读取有序字符串快照，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
 
+图片请求（img-request）成功时派发 load，失败时派发 error。换源或卸载会丢弃过期结果，不会合成 abort。window-size 仅用于窗口。css-motion 表示元素的 CSS 动画和过渡，未验证伪元素。
+
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
 | click | PointerEvent | element | Yes | Yes | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
@@ -60,15 +62,15 @@
 | dragover | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
 | drop | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
 | dragleave | DragEvent | drop-target | Yes | No | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
-| load | Event | resource | No | No | E4 | projected | target.id |
-| error | Event | resource | No | No | E4 | projected | target.id |
-| abort | Event | resource | No | No | E4 | projected | target.id |
-| resize | Event | window | No | No | E4 | projected |  |
-| transitionrun | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
-| transitionstart | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
-| transitionend | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
-| transitioncancel | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
-| animationstart | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
-| animationiteration | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
-| animationend | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
-| animationcancel | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
+| load | Event | resource | No | No | E4 | img-request | target.id |
+| error | Event | resource | No | No | E4 | img-request | target.id |
+| abort | Event | resource | No | No | E4 | router-only | target.id |
+| resize | Event | window | No | No | E4 | window-size |  |
+| transitionrun | TransitionEvent | element | Yes | No | E4 | css-motion | propertyName, elapsedTime, pseudoElement |
+| transitionstart | TransitionEvent | element | Yes | No | E4 | css-motion | propertyName, elapsedTime, pseudoElement |
+| transitionend | TransitionEvent | element | Yes | No | E4 | css-motion | propertyName, elapsedTime, pseudoElement |
+| transitioncancel | TransitionEvent | element | Yes | No | E4 | css-motion | propertyName, elapsedTime, pseudoElement |
+| animationstart | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
+| animationiteration | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
+| animationend | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
+| animationcancel | AnimationEvent | element | Yes | No | E4 | css-motion | animationName, elapsedTime, pseudoElement |
