@@ -1,0 +1,14 @@
+<script setup lang="js">
+const title=ref("")
+const log=ref("")
+function edit(v,ty){if(ty==="insertText") title.value=v}
+function commit(v){log.value+=" C"+v}
+</script>
+<template>
+ <window width="500px" height="180px">
+  <input aria-label="Title" :value="title" @input.capture.once="edit($event.target.value,$event.inputType)" @change="commit($event.target.value)"/>
+  <button>Next</button>
+  <text>Model {{ title }}</text>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

@@ -286,6 +286,7 @@ impl Live {
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     if !project_native_fields(router,ctx,&input_tree,&mut values){return}
+                    if let Some(tree)=input_tree.as_ref().and_then(|t|t.upgrade()){tree.handled_edit(ctx.target());}
                     router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;

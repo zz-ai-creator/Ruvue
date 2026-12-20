@@ -1408,10 +1408,9 @@ impl Pass<'_> {
             && n.attributes
                 .iter()
                 .any(|a| a.name == "role" && a.value == "spinbutton");
-        let controlled_editor = n
-            .attributes
-            .iter()
-            .any(|a| a.role == Role::Event && a.name == "input");
+        let controlled_editor = n.attributes.iter().any(|a| {
+            a.role == Role::Event && ruvue_view::event_binding::editor_input_listener(&a.name)
+        });
         let tab = n
             .attributes
             .iter()

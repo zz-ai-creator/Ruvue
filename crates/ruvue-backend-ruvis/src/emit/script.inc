@@ -450,7 +450,8 @@ impl Bridge {
             // A routed model commits in listener order. Polling again would
             // bypass capture cancellation and overwrite listener assignments.
             if live.specs[key.0].lazy_editor {continue;}
-            if live.specs[key.0].standard.iter().any(|(name,_,_)|*name=="input"){
+            if live.specs[key.0].standard.iter().any(|(name,_,_)|name.split('.').next()==Some("input")){
+                // @skip_unhandled_edit
                 if node.text.as_deref()!=Some(text) {
                     // @routed_draft
                     refresh_editor=true;

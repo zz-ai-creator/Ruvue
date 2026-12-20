@@ -42,6 +42,10 @@ pub const EDITOR_INPUT: &[(&str, crate::Type)] = &[
     ("isComposing", crate::Type::Bool),
     ("data", crate::Type::String),
 ];
+/// Listener options do not change the editor event type.
+pub fn editor_input_listener(name: &str) -> bool {
+    name.split('.').next() == Some("input")
+}
 /// Checkbox input and change are plain Events, unlike editor InputEvents.
 pub fn choice_notification(name: &str) -> bool {
     matches!(name.split('.').next(), Some("input" | "change"))

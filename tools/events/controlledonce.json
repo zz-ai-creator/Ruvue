@@ -1,0 +1,6 @@
+[
+ {"focus":"Title"},{"type":"A"},{"assertValue":{"label":"Title","value":"A"}},
+ {"focus":"Next"},{"assertVisible":"Log CA"},
+ {"focus":"Title"},{"key":"End"},{"type":"B"},{"assertValue":{"label":"Title","value":"AB"}},
+ {"focus":"Next"},{"assertVisible":"Log CA CAB"},{"assertVisible":"Model A"},{"assertValue":{"label":"Title","value":"AB"}}
+]

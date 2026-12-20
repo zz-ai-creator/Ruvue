@@ -325,6 +325,14 @@ exercise dynamic reassociation or serialization of successful controls.
 
 ## Text input and model listeners
 
+Run `python tools/events/editor_once.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case ControlledOnce --case Controlled`.
+The first probe uses real keyboard input in HTML and Vue. The listener on the
+input runs at the target once, for A. After blur, refocus and typing B, the
+editor commits AB. [ControlledOnce](ControlledOnce.rv) checks both commits,
+the retained editor value AB and the unchanged application value A.
+[Controlled](Controlled.rv) separately checks rejection by an active handler.
+
 Run `python tools/events/component_emit.py --browser <chrome>` and
 `python tools/events/matrix.py <cli> <ruvis> --case ModelInput --case InputVeto --case ReactiveCapture --case Lazy --case Edit --case Commit --case Choice`.
 InputVeto checks a textarea where `@beforeinput.prevent.once` rejects the first keystroke without an input notification and lets the second update the model.

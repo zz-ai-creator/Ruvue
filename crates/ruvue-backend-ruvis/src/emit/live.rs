@@ -1928,7 +1928,10 @@ impl Pass<'_> {
         if field
             && link.editor_input.is_none()
             && has_bound_value
-            && !link.standard.iter().any(|(name, _, _)| name == "input")
+            && !link
+                .standard
+                .iter()
+                .any(|(name, _, _)| ruvue_view::event_binding::editor_input_listener(name))
         {
             return Err(error(n.byte, "Editor :value requires @input".into()));
         }
@@ -2366,8 +2369,11 @@ fn compile_inner(
                 format!("dialog requires a writable boolean: {id}"),
             ));
         }
-        let handles_input =
-            link.editor_input.is_some() || link.standard.iter().any(|(name, _, _)| name == "input");
+        let handles_input = link.editor_input.is_some()
+            || link
+                .standard
+                .iter()
+                .any(|(name, _, _)| ruvue_view::event_binding::editor_input_listener(name));
         if let Some(field) = &link.editor
             && !(c.rust.is_some() && field.starts_with('.') && handles_input)
             && !c.setup.interface.properties.get(field).is_some_and(|p| {

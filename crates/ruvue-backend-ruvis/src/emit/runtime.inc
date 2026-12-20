@@ -1973,7 +1973,7 @@ impl Live {
             let same_model=keep.contains(&d.key)
                 && prev.as_ref().is_some_and(|p|p.text==d.text && p.generation==d.generation);
             let reset_editor=same_model && prev.as_ref().is_some_and(|p|p.reset_editor.get());
-            let keep_draft=same_model && (t.lazy_editor || reset_editor);
+            let keep_draft=same_model && (t.lazy_editor || reset_editor || false /* @unhandled_edit */);
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {

@@ -50,6 +50,9 @@ impl Activations {
 struct TextChanges {
     baseline: String,
     edited: Option<String>,
+    // A consumed once listener (or a stopped event) did not submit a value
+    // to the model. The native editor owns that edit until a new write.
+    unhandled: bool,
 }
 type RawObserver = Rc<dyn Fn(&ui::Scene, &RawInput, &mut RawReply)>;
 #[derive(Default)]
@@ -109,6 +112,15 @@ impl InputTree {
     pub fn edited_value(&self, el: Element) -> Option<String> {
         self.changes.borrow().get(&el)?.edited.clone()
     }
+    pub fn unhandled_edit(&self, h: Handle) -> bool {
+        self.element(h)
+            .is_some_and(|el| self.changes.borrow().get(&el).is_some_and(|s| s.unhandled))
+    }
+    pub fn handled_edit(&self, el: Element) {
+        if let Some(state) = self.changes.borrow_mut().get_mut(&el) {
+            state.unhandled = false;
+        }
+    }
     pub fn reset_editor(&self, h: Handle) {
         if let Some(el) = self.element(h)
             && let Some(state) = self.changes.borrow_mut().get_mut(&el)
@@ -137,7 +149,8 @@ impl InputTree {
             let Some(state) = changes.get_mut(&el) else {
                 return;
             };
-            let TextChanges { baseline, edited } = std::mem::take(state);
+            let baseline = std::mem::take(&mut state.baseline);
+            let edited = state.edited.take();
             let Some(text) = edited else {
                 return;
             };
@@ -688,6 +701,7 @@ impl InputTree {
                     && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
                 {
                     state.edited = Some(editor.text().to_owned());
+                    state.unhandled = true;
                 }
                 tree.fire(el, Kind::Input, data, false);
             }
