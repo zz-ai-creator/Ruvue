@@ -480,13 +480,14 @@ fn attached_atom(p: &mut Parser<'_>, parents: Option<&LogicalParents<'_>>) -> Pa
                         {
                             return Err(ParseError::unexpected_token());
                         }
-                        if parents.is_none() {
-                            state_ident(q)?;
-                        } else if !matches!(
-                            q.next_including_whitespace_and_comments()?,
-                            Token::Ident(_) | Token::Function(_)
-                        ) {
-                            return Err(ParseError::unexpected_token());
+                        // A later simple pseudo-class may itself be followed by
+                        // another state. Keep every occurrence for specificity.
+                        match q.next_including_whitespace_and_comments()? {
+                            Token::Ident(_) => {}
+                            Token::Function(f)
+                                if parents.is_some()
+                                    || !f.eq_ignore_ascii_case("input-modality") => {}
+                            _ => return Err(ParseError::unexpected_token()),
                         }
                     }
                     Token::Delim('.') | Token::SquareBracketBlock if parents.is_some() => {}
@@ -3140,6 +3141,17 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
 mod tests {
     use super::*;
 
+    #[test]
+    fn interleaved_state_and_constraint_selectors() {
+        let rules=parse("input:focus:invalid:focus, input:focus:not(:disabled):hover, input:focus:input-modality(keyboard) {color:red}",0).unwrap();
+        assert_eq!(rules[0].class, "@input.@state(focus).@self(@invalid):focus");
+        assert_eq!(
+            rules[1].class,
+            "@input.@state(focus).@not(@state(disabled)):hover"
+        );
+        assert_eq!(rules[2].class, "@input:focus:input-modality(keyboard)");
+        assert!(parse("input:focus:unknown:focus {color:red}", 0).is_err());
+    }
     #[test]
     fn motion_offsets_keep_order_locations_and_conditions() {
         let css = ".a { animation: 1s linear spin } @keyframes spin { 12.5%, to {rotate: 1turn; opacity: 1} from {opacity:0} 12.5% {opacity: .5} } @media (prefers-reduced-motion: reduce) { @keyframes spin {to {rotate: 0deg}} }";
