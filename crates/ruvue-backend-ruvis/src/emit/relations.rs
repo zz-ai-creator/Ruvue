@@ -119,6 +119,7 @@ fn normalize(source: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(",")
+        .replace('\u{1f}', ":")
 }
 fn intern(queries: &mut Vec<Query>, q: Query, byte: usize) -> Result<usize, (usize, String)> {
     Ok(if let Some(i) = queries.iter().position(|v| *v == q) {

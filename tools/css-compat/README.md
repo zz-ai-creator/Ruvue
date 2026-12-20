@@ -156,3 +156,9 @@ Run `python tools/css-compat/placeholder.py <cli> --browser <chrome>` from the r
 Use `python tools/css-compat/audit_warnings.py --media target/css-gates/imports` to list complete media query preludes, including comma-separated alternatives, with case IDs, byte offsets, parser stages and the original first-branch labels. This view reads the original CSS at each offset after verifying its digest.
 
 Run `python tools/css-compat/floating.py <cli> --browser <chrome>` to exercise the pinned daisyUI 5.8.3 components/label.css. The input retains a label, span and input in both renderers. Five frames check empty, focused, filled and blurred, cleared while focused, and empty after blur. Each frame checks the presence of title and placeholder ink separately. Native runs also assert the placeholder color and Chrome checks computed opacity. Frame MAE is reported without alignment or pixel correction. This probe complements the existing Gallery thresholds and the nine-step editor visibility test in relations.py.
+
+### Drawer state and keyboard access
+
+The state suite imports the original pinned daisyUI drawer.css and verifies its digest. Two inputs share one boolean model. The browser mirrors that binding through a change listener. Toggling the model sets and clears the root custom property through the zero-specificity nesting reference. The same inline width expression consumes the property in Chrome and both Rust paths. All three must produce 160, 120 and 160 CSS pixels.
+
+Run `python tools/css-compat/states.py <cli> --browser <chrome> --drawer-focus` to additionally require direct Tab and Space access to the original zero-sized drawer toggle. This independent assertion fails on registry Ruvis 0.2.2. The model test does not establish keyboard access, drawer layout or scroll locking.

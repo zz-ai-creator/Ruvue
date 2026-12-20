@@ -22,7 +22,7 @@ def bounds(label, width, height):
     return {"assertBounds": dict(label=label, width=width, height=height, tolerance=0)}
 
 
-def compare_browser(steps, label):
+def compare_browser(steps, label, linked=False):
     if "--browser" not in sys.argv:
         return
     from playwright.sync_api import sync_playwright
@@ -33,6 +33,12 @@ def compare_browser(steps, label):
         browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
         page = browser.new_page(viewport={"width": 400, "height": 240})
         page.set_content("<!doctype html><style>" + sheet.read_text(encoding="utf8") + "</style>" + markup)
+        if linked:
+            # Mirror the two inputs bound to the same boolean model in Drawer.rv.
+            page.evaluate("""() => {
+                const [source, toggle] = document.querySelectorAll("input");
+                source.addEventListener("change", () => {toggle.checked = source.checked});
+            }""")
         for step in steps:
             if "key" in step:
                 page.keyboard.press(step["key"])
@@ -54,15 +60,19 @@ def compare_browser(steps, label):
         print("Chrome", label, "passed")
 
 
-def verify(steps, label):
-    compare_browser(steps, label)
+def verify(steps, label, linked=False):
+    compare_browser(steps, label, linked)
+    failures = []
     (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
     hosts = NativeHosts()
     for mode in ("required", "off"):
         run = hosts.run(Path(sys.argv[1]).resolve(), out, mode)
         if run.returncode:
-            raise RuntimeError((run.stdout + run.stderr)[:2200])
-        print(mode, label, "passed")
+            failures.append((mode, (run.stdout + run.stderr)[:2200]))
+        else:
+            print(mode, label, "passed")
+    if failures:
+        raise RuntimeError(failures)
 
 
 steps = [bounds("Action", 160, 48), {"key": "Tab"}, {"assertFocused": "Ready"},
@@ -87,3 +97,22 @@ verify([bounds("Action", 80, 32), bounds("Group", 80, 32),
         {"key": "Tab"}, {"key": "Tab"}, {"assertFocused": "Exit"},
         bounds("Group", 80, 32), {"click": "Ready"}, bounds("Action", 80, 56)],
        "Tailwind peer-checked, peer-focus-visible and group-focus-within")
+
+# An empty custom property removes the fallback term from the width.
+# The same inline expression is used in both the browser and native hosts.
+drawer = (root / "node_modules/daisyui/components/drawer.css").read_bytes()
+assert hashlib.sha256(drawer).hexdigest() == (
+    "b9d12bae7fbfb2624158d75bfce6c23a0f3b987562c643f8b9e5576774fe24b0")
+sheet.write_bytes(drawer)
+shutil.copyfile(root / "Drawer.rv", out / "App.rv")
+verify([bounds("Token", 160, 40), {"key": "Tab"}, {"assertFocused": "Model"},
+        {"key": "Space"}, bounds("Token", 120, 40),
+        {"key": "Space"}, bounds("Token", 160, 40)],
+       "daisyUI drawer root token and rollback", linked=True)
+assert sheet.read_bytes() == drawer
+
+if "--drawer-focus" in sys.argv:
+    verify([{"key": "Tab"}, {"assertFocused": "Model"}, {"key": "Tab"},
+            {"assertFocused": "Toggle"}, {"key": "Space"}, bounds("Token", 120, 40),
+            {"key": "Space"}, bounds("Token", 160, 40)],
+           "daisyUI zero-size toggle keyboard access")

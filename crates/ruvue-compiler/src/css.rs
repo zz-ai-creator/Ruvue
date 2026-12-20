@@ -1768,6 +1768,76 @@ fn placeholder(p: &mut Parser<'_>) -> Parsed<()> {
     Ok(())
 }
 
+// A nesting reference inside :has() describes the source, not the subject.
+// A complex parent is anchored at the document root. For arbitrary subjects
+// the parent's leading ancestor could be outside the relative search tree.
+fn nested_has(p: &mut Parser<'_>, parent: &str, zero: bool) -> Parsed<String> {
+    let subject = if p
+        .try_parse(|q| {
+            q.expect_colon()?;
+            q.expect_ident_matching("root")
+        })
+        .is_ok()
+    {
+        "@root".to_owned()
+    } else {
+        relative_target(&relative_atom(p)?)
+    };
+    p.expect_colon()?;
+    p.expect_function_matching("has")?;
+    let condition = p.parse_nested_block(|q| {
+        let direct = q.try_parse(|v| v.expect_delim('>')).is_ok();
+        q.expect_delim('&')?;
+        let mut suffix = Vec::new();
+        while let Ok(atom) = q.try_parse(relative_predicate) {
+            suffix.push(atom);
+        }
+        let mut path = Vec::new();
+        let mut child = direct;
+        let mut parts = parent.split(' ').peekable();
+        while let Some(part) = parts.next() {
+            let base = part.trim_end_matches('>');
+            let (compound, state) = base.split_once(':').unwrap_or((base, ""));
+            let mut atoms = Vec::new();
+            for atom in compound.split('.') {
+                if atom.is_empty() || atom.starts_with("@!") {
+                    return Err(ParseError::unexpected_token());
+                }
+                if atom.contains('\u{1f}')
+                    && !atom.starts_with('@')
+                    && !atom.contains(['(', ')', ',', '&', '/'])
+                {
+                    atoms.push(atom.to_owned());
+                } else {
+                    atoms.push(sibling_source(atom)?);
+                }
+            }
+            if !state.is_empty() {
+                atoms.push(sibling_source(&format!("@state({state})"))?);
+            }
+            if parts.peek().is_none() {
+                atoms.append(&mut suffix);
+                if path.is_empty() {
+                    let op = if child { "child" } else { "has" };
+                    return Ok(format!("@{op}({})", atoms.join("&")));
+                }
+            }
+            if direct || subject != "@root" || path.len() >= 10 {
+                return Err(ParseError::unexpected_token());
+            }
+            let kind = if child { 18 } else { 24 };
+            path.push(format!("{kind},*,0,{}", atoms.join("&")));
+            child = part.ends_with('>');
+        }
+        Ok(format!("@chain({})", path.join("/")))
+    })?;
+    if zero {
+        Ok(format!("@where({}&{condition})", subject.replace('.', "&")))
+    } else {
+        Ok(format!("{subject}.{condition}"))
+    }
+}
+
 fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
     // An explicit prefix can constrain the nesting subject by ancestor
     // or sibling. Preserve the parent compound and its pseudo-state suffix.
@@ -1808,42 +1878,17 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             .collect::<Parsed<Selectors>>()?;
         return nested_suffix(p, &prefixed, sheet);
     }
-    // A nesting selector may be the relative argument rather than the subject.
-    // A single parent compound retains its original specificity and scope.
-    if let [(parent, scope)] = parents.as_slice()
-        && let Ok((subject, op)) = p.try_parse(|q| -> Parsed<_> {
-            let subject = if q
-                .try_parse(|v| {
-                    v.expect_colon()?;
-                    v.expect_ident_matching("root")
-                })
-                .is_ok()
-            {
-                "@root".to_owned()
-            } else {
-                relative_target(&relative_atom(q)?)
-            };
-            q.expect_colon()?;
-            q.expect_function_matching("has")?;
-            let op = q.parse_nested_block(|arg| {
-                let direct = arg.try_parse(|v| v.expect_delim('>')).is_ok();
-                arg.expect_delim('&')?;
-                Ok(if direct { "child" } else { "has" })
-            })?;
-            Ok((subject, op))
-        })
-    {
-        let simple = parent
-            .replace("@self(@checked)", "@checked")
-            .replace("@self(@indeterminate)", "@indeterminate")
-            .replace("@self(@placeholder-shown)", "@placeholder-shown");
-        if simple.contains([' ', ':', '(', ')', '>']) {
-            return Err(ParseError::unexpected_token());
+    if let [(parent, scope)] = parents.as_slice() {
+        if let Ok(subject) = p.try_parse(|q| nested_has(q, parent, false)) {
+            return Ok(vec![(subject, *scope)]);
         }
-        return Ok(vec![(
-            format!("{subject}.@{op}({})", simple.replace('.', "&")),
-            *scope,
-        )]);
+        if let Ok(subject) = p.try_parse(|q| -> Parsed<_> {
+            q.expect_colon()?;
+            q.expect_function_matching("where")?;
+            q.parse_nested_block(|v| nested_has(v, parent, true))
+        }) {
+            return Ok(vec![(subject, *scope)]);
+        }
     }
     p.expect_delim('&')?;
     nested_suffix(p, parents, sheet)
@@ -2513,6 +2558,27 @@ mod recovery_tests {
         );
     }
 
+    #[test]
+    fn nested_references_keep_source_state_and_path() {
+        let css = r#".toggle { :where(:root:has(&:checked)) {--lock: } .group:has(> &:focus) {color:red} }
+        .panel > .toggle:checked { :root:has(&) {color:blue} }
+        .toggle { :root:has(&:unknown) {color:green} }"#;
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@where(@root&@has(toggle&@checked))",
+                "group.@child(toggle&@focus)",
+                "@root.@chain(24,*,0,panel/18,*,0,toggle&@checked)"
+            ]
+        );
+    }
     #[test]
     fn nested_subjects_preserve_both_edges_and_the_state_target() {
         let css = ".a { [dir=rtl] &,[title] > &,.flag:checked + &, &:focus-visible ~ .panel .label, & > :first-child, & *:hover {color:red} }";

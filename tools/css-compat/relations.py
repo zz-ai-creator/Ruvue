@@ -527,3 +527,39 @@ for key, width, height in [
     steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
 check_hosts(steps, "relative paths preserve ancestor identity, depth and rank")
 compare_browser(steps, "relative paths")
+
+(out / "App.rv").write_text(r"""<template>
+<window width="400px" height="400px">
+  <input class="mode:toggle" type="checkbox" aria-label="Outside" v-model="state.outside"/>
+  <div class="panel">
+    <input class="mode:toggle" type="checkbox" aria-label="Inside" v-model="state.inside"/>
+  </div>
+  <button class="probe">Theme</button>
+  <button class="rank">Priority</button>
+</window>
+</template>
+<script lang="rust">#[derive(Default)] struct State { outside:bool, inside:bool }</script>
+<style>
+:root {--priority:110px;}
+.mode\:toggle {
+    :where(:root:has(&:checked)) {--width:140px;--priority:210px;}
+}
+.panel {
+    & > .mode\:toggle:checked {
+        :root:has(&) {--height:52px;}
+    }
+}
+.probe {width:var(--width,80px);height:var(--height,32px);}
+.rank {width:var(--priority);height:30px;}
+</style>""", encoding="utf8")
+steps = []
+for key, width, height in [
+    (None, 80, 32), ("Tab", 80, 32), ("Space", 140, 32),
+    ("Space", 80, 32), ("Tab", 80, 32), ("Space", 140, 52), ("Space", 80, 32),
+]:
+    if key:
+        steps.append({"key": key})
+    steps.append({"assertBounds": dict(label="Theme", width=width, height=height, tolerance=0)})
+    steps.append({"assertBounds": dict(label="Priority", width=110, height=30, tolerance=0)})
+check_hosts(steps, "nested references, root tokens and zero specificity passed")
+compare_browser(steps, "nested references")
