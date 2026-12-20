@@ -293,7 +293,12 @@ pub(super) fn capabilities() -> Value {
             let projection = ruvue_compiler::event_binding::native_fields(name);
             entry["candidateBinding"] = json!(spec.candidate_binding());
             if matches!(name, "input" | "click" | "change") {
-                entry["choiceFields"] = json!(["target.checked", "target.indeterminate"]);
+                entry["choiceFields"] = json!(
+                    ruvue_compiler::event_binding::CHOICE_FIELDS
+                        .iter()
+                        .map(|(name, _)| name)
+                        .collect::<Vec<_>>()
+                );
             }
             if name == "input" {
                 entry["editorModelFields"] = json!(

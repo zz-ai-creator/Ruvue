@@ -35,6 +35,12 @@ pub struct Native {
     pub kind: Kind,
     pub binding: Binding,
 }
+/// Ordered suffix on choice click, input and change, before the common fields.
+pub const CHOICE_FIELDS: &[(&str, crate::Type)] = &[
+    ("target.checked", crate::Type::Bool),
+    ("target.indeterminate", crate::Type::Bool),
+    ("target.value", crate::Type::String),
+];
 /// Text editor input payload. The model setter consumes the leading value.
 pub const EDITOR_INPUT: &[(&str, crate::Type)] = &[
     ("target.value", crate::Type::String),

@@ -981,14 +981,12 @@ impl Module {
             && let Some(field) = name.strip_prefix("$event.")
         {
             if self.scope.checkbox_event
-                && let Some(index) = ["target.checked", "target.indeterminate"]
+                && let Some((index, (_, ty))) = ruvue_view::event_binding::CHOICE_FIELDS
                     .iter()
-                    .position(|key| *key == field)
+                    .enumerate()
+                    .find(|(_, (key, _))| *key == field)
             {
-                return Some(Expr::Local(
-                    self.local_count() + fields.len() + index,
-                    Type::Bool,
-                ));
+                return Some(Expr::Local(self.local_count() + fields.len() + index, *ty));
             }
             if self.scope.common_event
                 && let Some((i, (_, ty))) = ruvue_view::event_binding::COMMON
@@ -996,7 +994,11 @@ impl Module {
                     .enumerate()
                     .find(|(_, (key, _))| *key == field)
             {
-                let extra = if self.scope.checkbox_event { 2 } else { 0 };
+                let extra = if self.scope.checkbox_event {
+                    ruvue_view::event_binding::CHOICE_FIELDS.len()
+                } else {
+                    0
+                };
                 return Some(Expr::Local(
                     self.local_count() + fields.len() + extra + i,
                     *ty,

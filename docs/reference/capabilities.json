@@ -6483,7 +6483,8 @@
         "candidateBinding": "native-click",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
         "composed": true,
         "coordinates": "CSS px where applicable",
@@ -8268,7 +8269,8 @@
         "candidateBinding": "controlled-value",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
         "composed": true,
         "coordinates": "CSS px where applicable",
@@ -8310,7 +8312,8 @@
         "candidateBinding": "checkbox-radio-editor-single-select",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
         "composed": false,
         "coordinates": "CSS px where applicable",

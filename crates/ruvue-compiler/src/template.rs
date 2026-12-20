@@ -413,9 +413,10 @@ fn dynamic_event_helper(setup: &mut Setup) {
         if spec.name == "click" {
             write!(
                 props,
-                ",target:{{checked:args[{}],indeterminate:args[{}]}}",
+                ",target:{{checked:args[{}],indeterminate:args[{}],value:args[{}]}}",
                 fields.len(),
-                fields.len() + 1
+                fields.len() + 1,
+                fields.len() + 2
             )
             .unwrap();
         }
@@ -1890,9 +1891,9 @@ impl Pass<'_> {
                                 }
                                 write!(
                                     properties,
-                                    "target:{{checked:args[{}],indeterminate:args[{}]}}",
+                                    "target:{{checked:args[{}],indeterminate:args[{}],value:args[{}]}}",
                                     fields.len(),
-                                    fields.len() + 1
+                                    fields.len() + 1,fields.len()+2
                                 )
                                 .unwrap();
                             }

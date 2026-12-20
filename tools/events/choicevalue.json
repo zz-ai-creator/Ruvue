@@ -1,0 +1,32 @@
+[
+  {
+    "click": "Default"
+  },
+  {
+    "assertVisible": "Log click:on:true input:on:true change:on:true"
+  },
+  {
+    "click": "Default"
+  },
+  {
+    "assertVisible": "Log click:on:true input:on:true change:on:true click:on:false input:on:false change:on:false"
+  },
+  {
+    "click": "Read"
+  },
+  {
+    "assertVisible": "Log click:on:true input:on:true change:on:true click:on:false input:on:false change:on:false click:read:true input:read:true change:read:true"
+  },
+  {
+    "click": "Read"
+  },
+  {
+    "assertVisible": "Log click:on:true input:on:true change:on:true click:on:false input:on:false change:on:false click:read:true input:read:true change:read:true click:read:true"
+  },
+  {
+    "click": "Write"
+  },
+  {
+    "assertVisible": "Log click:on:true input:on:true change:on:true click:on:false input:on:false change:on:false click:read:true input:read:true change:read:true click:read:true click:write:true input:write:true change:write:true"
+  }
+]

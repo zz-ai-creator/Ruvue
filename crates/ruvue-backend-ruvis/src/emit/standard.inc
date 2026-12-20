@@ -53,12 +53,12 @@ fn project_native_fields(
     }
     // A select or choice produces Event, not InputEvent. Rust still needs
     // fixed scalar offsets before the common EventSnapshot tail.
-    let delegated_choice=if ctx.target()!=ctx.current_target && matches!(ctx.event.kind(),Kind::Input|Kind::Change){
+    let choice_value=if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change){
         input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.choice_values.borrow().get(&ctx.target()).copied())
     }else{None};
     if !(/* @script_payload */true) && ctx.target()!=ctx.current_target {
         let abi=handler.strip_prefix("rvOnScalar").or_else(||handler.strip_prefix("rvOn")).unwrap_or("");
-        if (abi.starts_with("Editor") || abi.starts_with("Value")) && let Some(value)=delegated_choice {
+        if (abi.starts_with("Editor") || abi.starts_with("Value")) && let Some(value)=choice_value {
             values.push(V::String(value.into()));
         }
         if abi.starts_with("Editor") && !matches!(ctx.event.data(),Data::Input{..}){
@@ -82,7 +82,7 @@ fn project_native_fields(
         }else if let Some(checked)=router.radio_checked(ctx.target()){
             values.extend([V::Bool(checked),V::Bool(false)]);
         }
-        if let Some(value)=delegated_choice{values.push(V::String(value.into()));}
+        if let Some(value)=choice_value{values.push(V::String(value.into()));}
     }
     true
 }
@@ -276,7 +276,7 @@ impl Live {
                 drop_target |= matches!(plan.kind,Kind::Dragenter|Kind::Dragleave|Kind::Dragover|Kind::Drop);
                 let row=key.1.clone();
                 let queue=self.keys.clone();
-                let input_tree=matches!(plan.kind,Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
+                let input_tree=matches!(plan.kind,Kind::Click|Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
                 site.install(&tree.router,el,plan,move|router,ctx|{
                     if ctx.apply_controls(event){return}
@@ -337,7 +337,7 @@ impl Live {
                 let row=key.1.clone();
                 let version=m.versions[spec.keys.len()+i].clone();
                 if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
-                let input_tree=matches!(kind,Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
+                let input_tree=matches!(kind,Kind::Click|Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
                 site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,byte,move|router,ctx|{
                     if ctx.apply_controls(event){return}
                     let mut values=Vec::new();

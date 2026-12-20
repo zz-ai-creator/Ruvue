@@ -1,0 +1,16 @@
+<script setup lang="js">
+const checked=ref(false)
+const pick=ref("")
+const log=ref("")
+function seen(e){
+ if(e.eventPhase===2 && e.target && "checked" in e.target && "value" in e.target && "indeterminate" in e.target && !e.target.indeterminate) log.value+=" "+e.type+":"+e.target.value+":"+e.target.checked
+}
+</script>
+<template>
+ <window width="960px" height="220px">
+  <input type="checkbox" aria-label="Default" v-model="checked" @click="seen" @input="seen" @change="seen"/>
+  <input type="radio" name="mode" aria-label="Read" value="read" v-model="pick" @click="seen" @input="seen" @change="seen"/>
+  <input type="radio" name="mode" aria-label="Write" value="write" v-model="pick" @click="seen" @input="seen" @change="seen"/>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

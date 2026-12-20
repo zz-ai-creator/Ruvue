@@ -323,6 +323,15 @@ draft, submit via other-send, submit via save, then invalid on first after
 reset. This test covers literal attributes and mounted controls. It does not
 exercise dynamic reassociation or serialization of successful controls.
 
+## Choice control values
+
+Run `python tools/events/choice_value.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case ChoiceValue --case SnapshotChoice --case Choice --case Radio`.
+The same five clicks check the default checkbox value, unchecking, explicit
+radio values, repeated activation and switching to another radio. Each
+[direct Rust listener](ChoiceValue.rv) also checks the target phase.
+The separate SnapshotChoice case checks ancestor and target field offsets.
+
 ## Text input and model listeners
 
 Run `python tools/events/before_value.py --browser <chrome>` and
