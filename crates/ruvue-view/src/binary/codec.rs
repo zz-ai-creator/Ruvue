@@ -377,7 +377,8 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
     2=>Some(r.get()?),
     _=>return Err(BAD)
  }};
- if result.default_value.is_some() && result.editor.is_none(){return Err(BAD)}
+ if result.default_value.is_some() && result.editor.is_none() &&
+    !(matches!(result.role.as_deref(),Some("checkbox"|"radio")) && result.default_value.as_deref()==Some("checked")){return Err(BAD)}
  if result.lazy_editor && (result.editor.is_none() || !result.standard.iter().any(|(name,_,_)|name=="change")){return Err(BAD)}
  if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name) && !matches!(result.role.as_deref(),Some("checkbox"|"radio")) && !((result.lazy_editor || name.split('.').next()==Some("change")) && result.editor.is_some())){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}

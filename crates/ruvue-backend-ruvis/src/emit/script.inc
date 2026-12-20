@@ -177,6 +177,11 @@ impl Bridge {
                     // @keyboard_payload
                     continue;
                 }
+                RoutedCall::Choice(event,key,h,version,checked)=>{
+                    if !live.mounted.get(&key).is_some_and(|m|m.handle==h && m.generation==version){continue;}
+                    if !live.commit_choice(&key,h,checked){continue;}
+                    (event,key.1,version)
+                }
                 RoutedCall::Key(event, key, version) => (event, key, version),
                 RoutedCall::Drag(event, key, delta) => {
                     let mut args = vec![Value::String(event.into()), Value::String(key)];
@@ -334,8 +339,24 @@ impl Bridge {
         if reset {
             // HTML reset changes the live value, not the application's model.
             // Do not synthesize input/change or echo the default as an edit.
-            for k in controls {
+            // In a radio group only the last authored checked option wins.
+            let mut checked_groups=std::collections::HashSet::new();
+            for &k in controls.iter().rev() {
                 let spec=&live.specs[k.0];
+                if spec.native_choice && matches!(spec.role,Some("checkbox"|"radio")) {
+                    let node=&live.mounted[k];
+                    let mut resets=live.reset_choices.borrow_mut();
+                    let baseline=resets.get(&node.handle).map_or(node.state,|v|v.0);
+                    let mut reset=spec.default_value==Some("checked");
+                    if reset && let Some(group)=spec.radio_group {
+                        let row=radio_owner(group,&k.1).map_err(ScriptError::Script)?;
+                        reset=checked_groups.insert((group,row));
+                    }
+                    if baseline!=reset {resets.insert(node.handle,(baseline,reset));}
+                    else {resets.remove(&node.handle);}
+                    live.choice_dirty.set(true);
+                    continue;
+                }
                 if spec.editor.is_none(){continue;}
                 let node=&live.mounted[k];
                 scene.reconcile_editor(node.handle,spec.default_value.unwrap_or(""))
@@ -483,8 +504,9 @@ impl Bridge {
             slots.dirty.insert(i);
             self.model.fields.insert(field.into(), text.into());
         }
+        let reset=live.choice_dirty.replace(false);
         if slots.dirty.is_empty() && closed.is_empty() && inputs.is_empty() {
-            return Ok(false);
+            return Ok(reset);
         }
         drop(slots);
         self.session.observe(&self.slots)?;

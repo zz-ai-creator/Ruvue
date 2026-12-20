@@ -1,0 +1,98 @@
+[
+  {
+    "click": "Accept"
+  },
+  {
+    "click": "Pick B"
+  },
+  {
+    "assertVisible": "Accepted"
+  },
+  {
+    "assertVisible": "Choice:B"
+  },
+  {
+    "assertSemantics": {
+      "label": "Accept",
+      "checked": true
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick B",
+      "checked": true
+    }
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertSemantics": {
+      "label": "Accept",
+      "checked": false
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick B",
+      "checked": false
+    }
+  },
+  {
+    "assertVisible": "Accepted"
+  },
+  {
+    "assertVisible": "Choice:B"
+  },
+  {
+    "click": "Accept"
+  },
+  {
+    "assertSemantics": {
+      "label": "Accept",
+      "checked": true
+    }
+  },
+  {
+    "assertVisible": "Accepted"
+  },
+  {
+    "click": "Pick B"
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick B",
+      "checked": true
+    }
+  },
+  {
+    "assertVisible": "Choice:B"
+  },
+  {
+    "click": "Accept"
+  },
+  {
+    "assertHidden": "Accepted"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "click": "Pick A"
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick A",
+      "checked": true
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick B",
+      "checked": false
+    }
+  },
+  {
+    "assertVisible": "Choice:A"
+  }
+]

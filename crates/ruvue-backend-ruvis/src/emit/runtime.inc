@@ -236,6 +236,7 @@ impl LogicalKeyFallback for Scene {
     }
 }
 enum RoutedCall {
+    Choice(&'static str, Key, Handle, Option<String>, bool),
     Keyboard(&'static str, String, ui::KeyInput, String),
     // @dom_route_variant
     Key(&'static str, String, Option<String>),
@@ -656,6 +657,10 @@ impl RowWindow {
 }
 // @dom_route_module
 struct Live {
+    // A reset changes checkedness independently of the bound model.
+    // Store only divergent controls, indexed by the actual mounted handle.
+    reset_choices: std::cell::RefCell<HashMap<Handle,(bool,bool)>>,
+    choice_dirty: std::cell::Cell<bool>,
     // @dom_route_state
     window_id: Option<String>,
     window_parent: Option<usize>,
@@ -815,6 +820,7 @@ impl Live {
             mounted: BTreeMap::new(),
             listeners: HashMap::new(),
             navigation: Default::default(),
+            reset_choices:Default::default(),choice_dirty:Default::default(),
             keys: Default::default(),
             serial: 0,
             css_clocks: HashMap::new(),
@@ -1083,7 +1089,18 @@ impl Live {
                                 Some((number(t.value_min)?, number(t.value_max)?, number(t.value_now)?))
                             } else { None },
                         },
-                        state: !mixed && !tab_unspecified && boolean(t.state)?,
+                        state: {
+                            let value=!mixed && !tab_unspecified && boolean(t.state)?;
+                            if t.native_choice && let Some(m)=self.mounted.get(&key) {
+                                let mut resets=self.reset_choices.borrow_mut();
+                                match resets.get(&m.handle).copied() {
+                                    Some((baseline,reset)) if m.generation==generation && baseline==value=>reset,
+                                    // Retire even if the new model equals the reset value.
+                                    Some(_)=>{resets.remove(&m.handle);value}
+                                    None=>value,
+                                }
+                            } else {value}
+                        },
                         readonly: boolean(t.readonly)?,
                         constraint_required: boolean(t.required)?,
                         invalid: boolean(t.invalid)?,
@@ -1509,6 +1526,10 @@ impl Live {
         // Resolve the affected selectors once before presenting the same frame.
         if focus != scene.focused() && self.needs_refresh(scene, model) {
             self.sync_view(scene, model)?;
+        }
+        if !self.reset_choices.borrow().is_empty() {
+            let mut resets=self.reset_choices.borrow_mut();
+            resets.retain(|h,_|scene.properties(*h).is_ok());
         }
         // @dom_route_sync
         if self.needs_standard_input(){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}
@@ -2995,6 +3016,28 @@ impl Live {
         }
         None
     }
+    fn commit_choice(&self,key:&Key,h:Handle,checked:bool)->bool {
+        let mut resets=self.reset_choices.borrow_mut();
+        if !resets.is_empty() {
+            let old=resets.remove(&h);
+            if let Some(group)=self.specs[key.0].radio_group {
+                let owner=self.form_owner(key);
+                for k in &self.order {
+                    if self.specs[k.0].radio_group==Some(group) && self.form_owner(k)==owner
+                        && radio_owner(group,&key.1).ok()==radio_owner(group,&k.1).ok() {
+                        resets.remove(&self.mounted[k].handle);
+                    }
+                }
+                self.choice_dirty.set(true);
+            } else if let Some((model,_))=old {
+                self.choice_dirty.set(true);
+                // The generated boolean action toggles the model. If the
+                // user just restored its value, no model write is due.
+                if checked==model {return false;}
+            }
+        }
+        true
+    }
     fn dispatch(
         &self,
         model: &mut Model,
@@ -3009,6 +3052,8 @@ impl Live {
         }
         let spec = &self.specs[key.0];
         // @dom_choice_model
+        if spec.native_choice && matches!(spec.role,Some("checkbox"|"radio"))
+            && !self.commit_choice(key,h,!self.mounted[key].state){return false;}
         if let Some((bit, _)) = spec.switch {
             model.switches ^= 1 << bit;
         } else if let Some(event) = spec.event {

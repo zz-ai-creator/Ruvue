@@ -258,5 +258,10 @@ while retaining both model values, and subsequent typing. Chrome 159 with
 Vue 3.5.22 projects the lazy field again when the first model changes.
 The host covers this within one form, preserving a focused lazy draft.
 Authored checks explicit input and textarea defaults in the script hosts.
-This does not establish parity for arbitrary component rerenders, checkbox,
-radio or select reset, or native undo history.
+Run the same matrix with `--case ResetChoice --case CheckedDefault` to
+exercise checkbox and radio reset with and without authored checked defaults.
+The first case checks the model after resetting and reselecting the same
+option. The second checks explicit defaults, silent reset and the next change.
+The browser probe also records the corresponding single-select state.
+These checks do not establish native select reset, arbitrary component
+rerenders, array bindings or native undo history.

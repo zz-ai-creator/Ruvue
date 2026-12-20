@@ -1578,7 +1578,9 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate close listener".into()));
                     }
                 }
-                Role::DefaultAction if field && a.name == "$defaultValue" => {
+                Role::DefaultAction
+                    if a.name == "$defaultValue" && (field || n.source_tag == "input") =>
+                {
                     link.default_value = Some(a.value);
                 }
                 Role::Event | Role::DefaultAction

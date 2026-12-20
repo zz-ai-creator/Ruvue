@@ -1,0 +1,18 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { accepted:bool, choice:String, log:String }
+impl State { fn changed(&mut self, value:bool){self.log.push_str(&format!(" {value}"))} }
+</script>
+<template>
+  <window width="540px" height="300px">
+    <form>
+      <input type="checkbox" checked aria-label="Accept" @change="changed($event.target.checked)" v-model="accepted"/>
+      <input type="radio" checked aria-label="Pick A" name="pick" value="A" v-model="choice"/>
+      <input type="radio" aria-label="Pick B" name="pick" value="B" v-model="choice"/>
+      <button type="reset">Reset</button>
+    </form>
+    <text>Events{{ log }}</text>
+    <text v-if="accepted">Accepted</text>
+    <text>Choice:{{ choice }}</text>
+  </window>
+</template>

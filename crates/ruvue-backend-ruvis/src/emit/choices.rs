@@ -243,7 +243,11 @@ fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()>
     let kind = literal(n, "type")?.unwrap();
     let input_name = literal(n, "name")?;
     let value = literal(n, "value")?.unwrap_or_else(|| "on".into());
-    let _ = literal(n, "checked")?;
+    if literal(n, "checked")?.is_some() {
+        let mut default = attr("$defaultValue", "checked", at);
+        default.role = Role::DefaultAction;
+        n.attributes.push(default);
+    }
     if !n.children.is_empty() {
         return Err((at, "Choice inputs must be empty".into()));
     }

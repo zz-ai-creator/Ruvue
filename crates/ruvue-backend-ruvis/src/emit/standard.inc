@@ -99,11 +99,12 @@ impl Live {
                 // Vue installs the choice model on change, ahead of user bubble listeners.
                 if let Some(action)=spec.event {
                     let queue=self.keys.clone();
-                    let row=key.1.clone();
+                    let at=key.clone();
                     let version=m.generation.clone();
-                    tree.router.listen(el,Kind::Change,Default::default(),move|_,ctx|{
+                    tree.router.listen(el,Kind::Change,Default::default(),move|router,ctx|{
                         if ctx.target()==el {
-                            queue.borrow_mut().push(RoutedCall::Key(action,row.clone(),version.clone()));
+                            let checked=router.checkbox(el).is_none_or(|state|state.checked);
+                            queue.borrow_mut().push(RoutedCall::Choice(action,at.clone(),h,version.clone(),checked));
                         }
                     }).map_err(|e|format!("Choice model: {e:?}"))?;
                 }

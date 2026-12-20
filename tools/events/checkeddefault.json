@@ -1,0 +1,86 @@
+[
+  {
+    "click": "Reset"
+  },
+  {
+    "assertSemantics": {
+      "label": "Accept",
+      "checked": true
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick A",
+      "checked": true
+    }
+  },
+  {
+    "assertVisible": "Events"
+  },
+  {
+    "click": "Pick B"
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick A",
+      "checked": false
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick B",
+      "checked": true
+    }
+  },
+  {
+    "click": "Accept"
+  },
+  {
+    "assertSemantics": {
+      "label": "Accept",
+      "checked": false
+    }
+  },
+  {
+    "assertHidden": "Accepted"
+  },
+  {
+    "assertVisible": "Events false"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick A",
+      "checked": true
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick B",
+      "checked": false
+    }
+  },
+  {
+    "assertVisible": "Choice:B"
+  },
+  {
+    "click": "Pick B"
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick A",
+      "checked": false
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Pick B",
+      "checked": true
+    }
+  },
+  {
+    "assertVisible": "Choice:B"
+  }
+]

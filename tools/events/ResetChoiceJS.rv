@@ -1,0 +1,16 @@
+<script setup lang="js">
+const accepted=ref(false)
+const choice=ref("")
+</script>
+<template>
+  <window width="540px" height="300px">
+    <form>
+      <input type="checkbox" aria-label="Accept" v-model="accepted"/>
+      <input type="radio" aria-label="Pick A" name="pick" value="A" v-model="choice"/>
+      <input type="radio" aria-label="Pick B" name="pick" value="B" v-model="choice"/>
+      <button type="reset">Reset</button>
+    </form>
+    <text v-if="accepted">Accepted</text>
+    <text>Choice:{{ choice }}</text>
+  </window>
+</template>

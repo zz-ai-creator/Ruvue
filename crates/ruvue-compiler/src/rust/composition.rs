@@ -279,6 +279,14 @@ impl Module {
             return Ok(());
         };
         let radio = role == "radio";
+        if role != "switch"
+            && let Some(a) = n.attributes.iter_mut().find(|a| a.spelling == "checked")
+        {
+            a.name = "$defaultValue".into();
+            a.spelling = a.name.clone();
+            a.role = Role::DefaultAction;
+            a.value = "checked".into();
+        }
         let a = n
             .attribute_node("v-model")
             .ok_or_else(|| Error::new(n.byte, "Expected v-model on choice"))?;
