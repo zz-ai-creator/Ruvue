@@ -1,15 +1,14 @@
 # 可选宿主功能与体积实测
 
-本地实现，尚未发布。新配置依赖支持细分特性的 Ruvis，本次核验 `a47a5d889c5fbc7c65c2d86c25dbfb1e9a996e4c`。未配置时生成清单仍使用原来的 `ui` 或 `desktop`，可继续用 crates.io 的 Ruvis 0.2.2 和原有 ruvue 依赖。请勿将候选的同名版本号当作功能依据。
+本仓库 CLI 默认使用 crates.io 的 Ruvis 0.2.3，省略功能列表时保留完整的 `ui` 或 `desktop`。下方历史体积数据使用候选 `a47a5d8`。
 
 ## CLI
 
-在仓库根执行，路径指向支持细分特性的 Ruvis 检出目录。交付桌面应用建议保留 accessibility。
+在仓库根执行，本地联调可以追加 `--ruvis-path` 指向支持细分特性的 Ruvis 检出目录。交付桌面应用建议保留 accessibility。
 
 ~~~powershell
-$renderer = "../Ruvis/target/p12"
-ruvue build examples/counter/Rust.rv --release --ruvis-path $renderer --host-features "window,svg,png,clipboard-files,accessibility" --json
-ruvue test examples/counter/Rust.rv --scenario examples/counter/smoke.json --ruvis-path $renderer --host-features "ui-core,svg,png" --json
+ruvue build examples/counter/Rust.rv --release --host-features "window,svg,png,clipboard-files,accessibility" --json
+ruvue test examples/counter/Rust.rv --scenario examples/counter/smoke.json --host-features "ui-core,svg,png" --json
 ~~~
 
 | 功能 | 启用方式及边界 |

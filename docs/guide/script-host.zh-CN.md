@@ -175,7 +175,7 @@ function paint() {
 完整示例见 [Rust](../../examples/host-api/Studio.rv)、[TypeScript](../../examples/host-api/StudioScript.rv) 和[输入事件](../../examples/host-api/Input.rv)。同一份 TS 示例去掉类型标注即可用于 JS。
 
 - **输入**。`element.listen(app::Listener::Events)` 和 `el.request({listen:"events"})` 按序取走本节点的待处理事件，最多保留最近 128 条。支持作用域快捷键、原始接触、触摸手势、鼠标手势和文本拖放。物理快捷键要求宿主提供物理键码。接触与拖放位置使用物理坐标。模板已绑定拖动时，脚本手势不能覆盖原处理器。
-- **解绑**。在 CLI 选择带 `listener-lifecycle` 1 的 Ruvis 时，把注册请求返回的票号转成字符串，交给同一元素的 `Listener::Unlisten` 或 `{listen:{unlisten:ticket}}`。旧票、重复解绑返回 `unchanged`。默认注册表 0.2.2 返回 `unsupported`。旧版可以清空该节点全部快捷键、关闭文本来源或停止接收文本，停止接收不会移除底层槽位。节点销毁会清理监听。
+- **解绑**。在 CLI 选择带 `listener-lifecycle` 1 的 Ruvis 时，把注册请求返回的票号转成字符串，交给同一元素的 `Listener::Unlisten` 或 `{listen:{unlisten:ticket}}`。旧票、重复解绑返回 `unchanged`。注册表 Ruvis 0.2.3 支持解绑。显式指定旧版 0.2.2 时返回 `unsupported`。旧版可以清空该节点全部快捷键、关闭文本来源或停止接收文本，停止接收不会移除底层槽位。节点销毁会清理监听。
 - **图形**。`paint` 重放完整 Canvas 帧，`draw` 按 ID 增量修改 Drawing。脚本使用 `native-ref` 单独管理空图形叶，Rust `:source` 保持原所有权。每批最多 4096 条。画布用逻辑像素，Drawing 的 `hit` 在世界坐标查询，`unproject` 把视口点转为世界坐标。`export` 必须放在批尾，输出 PNG 最大 512×512。批次顺序执行，后端失败可能保留此前的修改。`submission` 区分路径和位图，不能据此判断 GPU 已显示。
 - **动画**。`animate` 或 `{motion:{play:animation}}` 按毫秒播放，平移用逻辑像素，旋转用弧度。各轨道需有 0 和 1 两个端点。`update` 保留时间线，`play` 替换当前脚本动画。支持暂停、恢复、冻结及取消恢复。`sample` 取当前时钟，`presented` 取最近应用值。减弱动态下提交时延迟和时长归零，仅执行一次。`next_frame()` 或 `request("nextFrame")` 等待下一次宿主快照，不能用来确认显示器刷新。
 
@@ -213,7 +213,7 @@ function open() {
 
 返回 ID 只表示已提交创建。`take_window_events()` / `takeWindowEvents()` 取走本窗事件，子窗首次呈现产生 `ChildReady` / `childReady`。创建者与直接子窗通过 `post_window` / `postWindow` 双向发文本，返回 true 表示已入队。启动数据和每条消息各限 65536 UTF-8 字节。队列容量 128，达到 127 项即拒绝新消息，连续 Changed 合并，满时可淘汰旧通知。请及时消费，窗口关闭后 ID 失效。
 
-注册表 Ruvis 0.2.2 支持多窗口。以下能力另需 CLI 用 `--ruvis-path` 选择声明 `desktop-events = 1` 的版本。先查 `windowInfo()?.desktopEvents`，缺少能力时状态返回空，查询及拦截返回 false。`query_window()` / `queryWindow()` 异步请求 Snapshot，`window_state()` / `windowState()` 读取最近观测。位置与客户区大小是物理像素，最小化时尺寸可能为零。显示器序号限本次快照，平台未知状态为空。
+注册表 Ruvis 0.2.3 支持多窗口和桌面事件。使用本地源码时，以下操作要求声明 `desktop-events = 1`。先查 `windowInfo()?.desktopEvents`，缺少能力时状态返回空，查询及拦截返回 false。`query_window()` / `queryWindow()` 异步请求 Snapshot，`window_state()` / `windowState()` 读取最近观测。位置与客户区大小是物理像素，最小化时尺寸可能为零。显示器序号限本次快照，平台未知状态为空。
 
 `guard_close(true)` / `guardClose(true)` 开启拦截。系统关闭或 `request_close()` / `requestClose()` 触发待决请求。从 WindowInfo 读取 pending_close / pendingClose，传给 `resolve_close(id, allow)` / `resolveClose(id, allow)`。示例点 Guard、Request 后，Keep 否决或 Approve 允许。请求待决时请确保仍能执行处理动作，隐藏窗口没有绘制保证。直接 Close 和父窗级联关闭绕过拦截。
 

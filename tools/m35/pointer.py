@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 
-def run(cli, renderer):
+def run(cli, renderer=None):
     folder = Path(__file__).resolve().parent
     steps = json.loads((folder / "pointer.json").read_bytes())
     with tempfile.TemporaryDirectory(dir="target") as tmp:
@@ -26,7 +26,9 @@ def run(cli, renderer):
             ]:
                 entry = folder / f"Pointer{suffix}.rv"
                 args = [cli, "test", entry, "--engine", engine, "--scenario", scenario,
-                        "--ruvis-path", renderer, "--scale", str(scale), "--json"]
+                        "--scale", str(scale), "--json"]
+                if renderer:
+                    args.extend(["--ruvis-path", renderer])
                 proc = subprocess.run(args, stdout=subprocess.PIPE)
                 result = json.loads(proc.stdout)
                 print(scale, engine, suffix, result.get("ok"), result.get("diagnostics"), flush=True)

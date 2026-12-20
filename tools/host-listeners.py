@@ -1,4 +1,4 @@
-"""Test the optional listener-lifecycle renderer and the registry fallback."""
+"""Test registry listeners, optional local renderer and optional pre-0.2.3 fallback."""
 import json
 import os
 from pathlib import Path
@@ -7,7 +7,9 @@ import sys
 
 root = Path(__file__).resolve().parents[1] / "examples/host-api"
 cli = Path(sys.argv[1]).resolve()
-for renderer, case in [([], "legacy"), (["--ruvis-path", sys.argv[2]], "lifecycle")]:
+cases = [([], "lifecycle")]
+cases.extend((["--ruvis-path", path], case) for path, case in zip(sys.argv[2:], ["lifecycle", "legacy"]))
+for renderer, case in cases:
     env = os.environ.copy()
     env.pop("RUVIS_PATH", None)
     for engine in ["quickjs", "v8"]:
