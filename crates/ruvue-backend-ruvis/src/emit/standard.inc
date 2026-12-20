@@ -37,6 +37,7 @@ impl Live {
         let tree=&state.tree;
         if !state.ready {
             tree.install(scene);
+            // @drag_install
             // @dialog_install
             // @observe_default_actions
             tree.install_editor(scene);

@@ -1,0 +1,106 @@
+use crate::input::InputTree;
+use ruvis::ui::{self, taffy::prelude::*};
+use ruvue_runtime::events::*;
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+#[test]
+fn scoped_drag() {
+    use Kind::*;
+    let mut s = ui::Scene::new(400, 120, 1.25).unwrap();
+    let t = Rc::new(InputTree::default());
+    t.install_drag(&mut s);
+    let mut panel = |x: f32| {
+        let mut style = Style {
+            position: Position::Absolute,
+            size: Size {
+                width: length(120.),
+                height: length(64.),
+            },
+            ..Default::default()
+        };
+        style.inset.left = length(x);
+        let h = s
+            .append(
+                s.root(),
+                style,
+                ui::Visual::Panel(ui::Ink::Rgb(0xffffff), 0.),
+            )
+            .unwrap();
+        (h, t.mount(h, None).unwrap())
+    };
+    let (a, source) = panel(0.);
+    let (b, target) = panel(190.);
+    s.render().unwrap();
+    s.listen_drag_source(
+        a,
+        ui::DragOffer::new(ui::Transfer::Text("base".into()), None).unwrap(),
+    )
+    .unwrap();
+    t.observe_drop(&mut s, b).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let round = Rc::new(Cell::new(0));
+    for kind in [Dragstart, Drag, Dragend, Dragenter, Dragover, Drop] {
+        let dest = matches!(kind, Dragenter | Dragover | Drop);
+        let out = log.clone();
+        let n = round.clone();
+        t.router
+            .listen(
+                if dest { target } else { source },
+                kind,
+                Options::default(),
+                move |_, c| {
+                    let Data::Drag { mouse, transfer } = c.event.data() else {
+                        panic!()
+                    };
+                    assert!(!c.set_clipboard_text("wrong"));
+                    if kind == Dragstart {
+                        assert_eq!(c.drag_text().as_deref(), Some("base"));
+                        if n.get() == 0 {
+                            assert!(c.set_drag_text("updated"));
+                            assert_eq!(c.drag_text().unwrap(), "updated");
+                        }
+                        if n.get() == 2 {
+                            c.prevent_default();
+                        }
+                    } else {
+                        assert!(!c.set_drag_text("wrong"));
+                        if kind != Drop {
+                            assert!(c.drag_text().is_none());
+                        }
+                    }
+                    if kind == Drop {
+                        assert_eq!(mouse.client_x, 200.);
+                        assert_eq!(
+                            c.drag_text().unwrap(),
+                            if n.get() == 0 { "updated" } else { "base" }
+                        );
+                    }
+                    if kind == Dragover || (kind == Drop && n.get() == 0) {
+                        c.prevent_default();
+                    }
+                    assert_eq!(transfer.dropped, kind == Dragend && n.get() == 0);
+                    out.borrow_mut().push(kind);
+                },
+            )
+            .unwrap();
+    }
+    for i in 0..3 {
+        round.set(i);
+        s.dispatch(ui::Input::Down(10, 10));
+        s.pointer_move(250, 12);
+        s.dispatch(ui::Input::Up(250, 12));
+        let events = log.take();
+        if i == 2 {
+            assert_eq!(events, [Dragstart]);
+        } else {
+            assert_eq!(
+                events,
+                [
+                    Dragstart, Dragenter, Dragover, Drag, Dragover, Drop, Dragend
+                ]
+            );
+        }
+    }
+}

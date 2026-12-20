@@ -33,7 +33,10 @@ impl Context<'_> {
     /// Stage text for copy or cut. Call prevent_default to commit the replacement.
     /// Synthetic dispatch, paste and unrelated events have no write channel.
     pub fn set_clipboard_text(&self, text: impl Into<String>) -> bool {
-        let Some(output) = self.clipboard_output else {
+        if !matches!(self.event.kind(), Kind::Copy | Kind::Cut) {
+            return false;
+        }
+        let Some(output) = self.transfer_output else {
             return false;
         };
         let text = text.into();

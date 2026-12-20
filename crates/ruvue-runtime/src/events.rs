@@ -1,5 +1,7 @@
 //! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
 mod clipboard;
+mod drag;
+pub use drag::DragDecision;
 mod form;
 pub use clipboard::{ClipboardAction, ClipboardDecision};
 pub use form::FormData;
@@ -96,6 +98,8 @@ pub enum ToggleState {
 /// Only data authorized for this dispatch. No direct access to the OS clipboard.
 #[derive(Clone, Debug, Default)]
 pub struct Transfer {
+    /// True only on dragend after a target accepted the drop.
+    pub dropped: bool,
     pub strings: Vec<(String, String)>,
     pub files: Vec<std::path::PathBuf>,
 }
@@ -237,7 +241,7 @@ pub struct Context<'a> {
     pub phase: Phase,
     path: &'a [Element],
     passive: bool,
-    clipboard_output: Option<&'a RefCell<Option<String>>>,
+    transfer_output: Option<&'a RefCell<Option<String>>>,
     stopped: &'a Cell<bool>,
     immediate: &'a Cell<bool>,
 }
@@ -443,7 +447,7 @@ impl Router {
         &self,
         target: Element,
         event: &Event,
-        clipboard_output: Option<&RefCell<Option<String>>>,
+        transfer_output: Option<&RefCell<Option<String>>>,
     ) -> Result<Outcome, Error> {
         let mut path = vec![];
         let mut next = Some(target);
@@ -514,7 +518,7 @@ impl Router {
                             current_target: at,
                             phase,
                             path: &path,
-                            clipboard_output,
+                            transfer_output,
                             passive: l.options.passive,
                             stopped: &stopped,
                             immediate: &immediate,

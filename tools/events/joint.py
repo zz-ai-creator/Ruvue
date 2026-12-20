@@ -22,6 +22,10 @@ ruvue-compiler={path="../../crates/ruvue-compiler"}
 sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
 sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
 tests = ["joint", "toggle"]
+if "--drag" in sys.argv:
+    sys.argv.remove("--drag")
+    sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag.rs");')
+    tests.append("drag")
 if "--clipboard" in sys.argv:
     sys.argv.remove("--clipboard")
     sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/clipboard.rs");')

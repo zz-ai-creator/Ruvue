@@ -772,6 +772,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                         supports_renderer_capability(renderer.as_deref(), "selection-events"),
                         supports_renderer_capability(renderer.as_deref(), "node-parent"),
                         supports_renderer_capability(renderer.as_deref(), "popup-events"),
+                        supports_renderer_capability(renderer.as_deref(), "drag-events"),
                     );
                 }
             }
@@ -1513,6 +1514,7 @@ fn build(
             supports_renderer_capability(ruvis.as_deref(), "selection-events"),
             supports_renderer_capability(ruvis.as_deref(), "node-parent"),
             supports_renderer_capability(ruvis.as_deref(), "popup-events"),
+            supports_renderer_capability(ruvis.as_deref(), "drag-events"),
         );
         standard.as_str()
     } else {

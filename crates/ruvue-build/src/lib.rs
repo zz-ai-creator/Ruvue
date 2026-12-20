@@ -82,6 +82,7 @@ fn cargo_renderer(mut source: String) -> String {
             supports("selection-events"),
             supports("node-parent"),
             supports("popup-events"),
+            supports("drag-events"),
         );
     }
     if supports("desktop-events") {
