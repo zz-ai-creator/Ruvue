@@ -460,10 +460,18 @@ impl Component for ScriptRoot {
     }
     fn handle_task(&mut self, id: usize, clock: bool) -> Result<bool> {
         if clock && let Some(locals) = self.timers.routes.get(&id) {
-            let mut args = Vec::with_capacity(locals.len() + 1);
-            args.push(Value::Null);
-            args.extend(locals.iter().map(|&id| Value::Number(id as f64)));
-            self.dispatch(&args)?;
+            // Drain jobs between timers, publish one snapshot per delivery.
+            let session = self.session.as_ref().ok_or(Error::Closed)?;
+            let instance = Value::Number(self.id as f64);
+            for &timer in locals {
+                session.call(
+                    "__rvClockTick",
+                    &[instance.clone(), Value::Number(timer as f64)],
+                )?;
+                session.jobs()?;
+            }
+            let packet = session.call("__rvSnapshot", &[instance])?;
+            self.accept(packet, false)?;
             return Ok(true);
         }
         Ok(false)

@@ -1049,19 +1049,59 @@ fn watch(
         ruvue_backend_ruvis::watch_wire::checksum(code.as_bytes())
     );
     let mut revision = 0;
-    let mut retry = None;
+    let mut invalidated = false;
     let mut invalid = String::new();
-    let mut child = cmd
-        .env("RUVUE_VIEW_WATCH", "1")
-        .env("RUVUE_WATCH_SESSION", &session)
-        .stdout(Stdio::piped())
-        .stdin(Stdio::piped())
-        .spawn()?;
+    let child = std::sync::Arc::new(shared_child::SharedChild::spawn(
+        cmd.env("RUVUE_VIEW_WATCH", "1")
+            .env("RUVUE_WATCH_SESSION", &session)
+            .stdout(Stdio::piped())
+            .stdin(Stdio::piped()),
+    )?);
     let result = (|| {
         use std::io::{BufRead, BufReader};
-        let output = child.stdout.take().unwrap();
+        let output = child.take_stdout().unwrap();
         let prefix = format!("@ruvue-watch {session} ");
+        use notify::{RecursiveMode, Watcher};
+        let (wake, changed) = std::sync::mpsc::sync_channel(1);
+        let eof = wake.clone();
+        let ended = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let exited = ended.clone();
         let (send, acks) = std::sync::mpsc::channel();
+        let mut watcher =
+            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                if !matches!(event,Ok(ref e) if e.kind.is_access()) {
+                    if let Err(err) = event {
+                        eprintln!("Watch error {err}");
+                    }
+                    let _ = wake.try_send(());
+                }
+            })?;
+        // Subscribe before the initial snapshot. The resolver's package boundary
+        // includes imports that are currently missing or in a sibling directory.
+        let mut roots = std::collections::BTreeSet::new();
+        if let Some(p) = &o.project {
+            for id in p.reachable() {
+                roots.insert(p.packages[id].root.clone());
+            }
+        } else {
+            let dir = o.entry.parent().unwrap_or(Path::new("."));
+            let resolver = ruvue_compiler::Resolver::standalone(dir);
+            roots.insert(resolver.package(dir)?.root.clone());
+        }
+        for root in roots
+            .iter()
+            .filter(|r| !r.ancestors().skip(1).any(|p| roots.contains(p)))
+        {
+            watcher.watch(root, RecursiveMode::Recursive)?;
+        }
+        let process = child.clone();
+        let exit_tx = send.clone();
+        std::thread::spawn(move || {
+            let _ = process.wait();
+            exited.store(true, std::sync::atomic::Ordering::Release);
+            let _ = exit_tx.send(None);
+            let _ = eof.try_send(());
+        });
         std::thread::spawn(move || {
             for row in BufReader::new(output)
                 .split(b'\n')
@@ -1069,7 +1109,7 @@ fn watch(
             {
                 if let Some(status) = row.strip_prefix(prefix.as_bytes()) {
                     if send
-                        .send(String::from_utf8_lossy(status).trim().to_string())
+                        .send(Some(String::from_utf8_lossy(status).trim().to_string()))
                         .is_err()
                     {
                         break;
@@ -1081,22 +1121,24 @@ fn watch(
                 }
             }
         });
-        let mut input = child.stdin.take().unwrap();
+        let mut input = child.take_stdin().unwrap();
         input.write_all(initial)?;
         input.write_all(b"\n")?;
         loop {
-            std::thread::sleep(Duration::from_millis(175));
-            if let Some(status) = child.try_wait()? {
-                return Ok(status);
+            if !previous.is_empty() && !ended.load(std::sync::atomic::Ordering::Acquire) {
+                changed.recv()?;
+            }
+            if ended.load(std::sync::atomic::Ordering::Acquire) {
+                return Ok(child.wait()?);
             }
             let mut now = snapshot(&paths);
             let index = snapshot(&indexes);
             now.extend_from_slice(&index);
-            if previous == now && retry.is_none_or(|at| std::time::Instant::now() < at) {
+            if previous == now && !invalidated {
                 continue;
             }
             previous = now;
-            retry = None;
+            invalidated = false;
             if index != index_state
                 && let Some(base) = &o.project
             {
@@ -1110,7 +1152,7 @@ fn watch(
                             invalid = error.to_string();
                             eprintln!("{error}");
                         }
-                        retry = Some(std::time::Instant::now() + Duration::from_secs(1));
+                        invalidated = true;
                         continue;
                     }
                 }
@@ -1126,7 +1168,7 @@ fn watch(
                         invalid = e.to_string();
                         eprintln!("{e}");
                     }
-                    retry = Some(std::time::Instant::now() + Duration::from_secs(1));
+                    invalidated = true;
                     continue;
                 }
             };
@@ -1177,24 +1219,20 @@ fn watch(
                 // One outstanding complete snapshot. A save during processing is
                 // picked up by the next source scan, including a revert.
                 loop {
-                    match acks.recv_timeout(Duration::from_millis(250)) {
-                        Ok(reply) if reply == format!("{frame} ok") => {
+                    match acks.recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed())) {
+                        Ok(Some(reply)) if reply == format!("{frame} ok") => {
                             revision += 1;
                             accepted = data;
                             break;
                         }
-                        Ok(reply) if reply == format!("{frame} reject") => break,
-                        Ok(reply) => {
+                        Ok(Some(reply)) if reply == format!("{frame} reject") => break,
+                        Ok(None) => return Ok(child.wait()?),
+                        Ok(Some(reply)) => {
                             eprintln!("Unexpected view reply {reply}");
                         }
                         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                            if sent.elapsed() >= Duration::from_secs(3) {
-                                transmit()?;
-                                sent = std::time::Instant::now();
-                            }
-                            if let Some(status) = child.try_wait()? {
-                                return Ok(status);
-                            }
+                            transmit()?;
+                            sent = std::time::Instant::now();
                         }
                         Err(_) => return Ok(child.wait()?),
                     }

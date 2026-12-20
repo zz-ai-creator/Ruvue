@@ -136,7 +136,7 @@
             const [name, module, ...values] = args;
             __refs.update(name, module, values);
         } else if (target === null) {
-            if(args[0]===null)__rvclock.flush(args[1]);else for(const id of args)__rvclock.tick(id);
+            __rvclock.flush(args[1]);
         } else if (target === false) {
             __rvcontextUpdate?.(args);
             __rvupdate(args);
@@ -160,7 +160,7 @@
         }
         return __rvpending ? null : __rvsnapshot();
     };
-    return {projection, read, resume: __rvresume, snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
+    return {projection, read, tick: __rvclock?.tick, resume: __rvresume, snapshot: __rvsnapshot, dispatch: __rvdispatch, context: __rvcontext,
         release() { __rvNativeScope.close(); },
         unmount() {
             // Drain hooks before closing native resources. JS can throw any

@@ -241,6 +241,9 @@ impl Path2D {
             WebValue::Bool(true)
         )
     }
+    pub fn rect(&self, x: f32, y: f32, width: f32, height: f32) -> bool {
+        self.send(Paint::Rect([x, y, width, height]))
+    }
     pub fn move_to(&self, x: f32, y: f32) -> bool {
         self.send(Paint::Move([x, y]))
     }

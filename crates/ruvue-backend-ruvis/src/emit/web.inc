@@ -72,13 +72,26 @@ impl Bridge {
                     use ruvue_runtime::app::Paint::*;
                     let mut effects=self.effects.borrow_mut();
                     let Some(path)=effects.paths.get_mut(id) else{return V::Bool(false)};
-                    if path.len()>=4096||!command.validate(&mut 0,&mut 0){return V::Bool(false)}
+                    // A segment after close can inject an implicit move.
+                    let cost=match command{Rect(_)=>6,Line(_)|Quadratic(..)|Cubic(..)=>2,_=>1};
+                    if path.len()+cost>4096||!command.validate(&mut 0,&mut 0){return V::Bool(false)}
                     match *command{
+                        Rect([x,y,w,h])=>{
+                            let (u,v)=(x+w,y+h);
+                            if !u.is_finite()||!v.is_finite(){return V::Bool(false)}
+                            path.move_to(x,y);
+                            path.line_to(u,y);
+                            path.line_to(u,v);
+                            path.line_to(x,v);
+                            path.close();
+                            path.move_to(x,y);
+                        }
                         Move([x,y])=>path.move_to(x,y),
+                        Line([x,y]) if path.is_empty()=>path.move_to(x,y),
                         Line([x,y])=>path.line_to(x,y),
                         Close=>path.close(),
-                        Quadratic([x,y],[u,v])=>path.quad_to(x,y,u,v),
-                        Cubic([x,y],[u,v],[a,b])=>path.cubic_to(x,y,u,v,a,b),
+                        Quadratic([x,y],[u,v])=>{if path.is_empty(){path.move_to(x,y)}path.quad_to(x,y,u,v)},
+                        Cubic([x,y],[u,v],[a,b])=>{if path.is_empty(){path.move_to(x,y)}path.cubic_to(x,y,u,v,a,b)},
                         _=>return V::Bool(false)
                     }
                     return V::Bool(true)

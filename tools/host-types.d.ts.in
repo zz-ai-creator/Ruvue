@@ -88,10 +88,27 @@ declare module "ruvue/host" {
   export interface DOMPoint {x:number;y:number;z:number;w:number;matrixTransform(matrix?:MatrixInit):DOMPoint;toJSON():PointValues}
   type PointValues=Pick<DOMPoint,"x"|"y"|"z"|"w">
   type MatrixInit=Partial<Pick<DOMMatrix,"a"|"b"|"c"|"d"|"e"|"f">>
-  export interface DOMMatrix {a:number;b:number;c:number;d:number;e:number;f:number;readonly is2D:true;readonly isIdentity:boolean
+  export interface DOMMatrix extends DOMMatrixReadOnly {
+    a:number;b:number;c:number;d:number;e:number;f:number
+    multiplySelf(other?:MatrixInit):this
+    preMultiplySelf(other?:MatrixInit):this
+    translateSelf(x?:number,y?:number):this
+    scaleSelf(x?:number,y?:number,z?:1,ox?:number,oy?:number,oz?:0):this
+    rotateSelf(degrees?:number):this
+    skewXSelf(degrees?:number):this
+    skewYSelf(degrees?:number):this
+    invertSelf():this
+  }
+  export interface DOMMatrixReadOnly {
+    readonly a:number;readonly b:number;readonly c:number;readonly d:number;readonly e:number;readonly f:number
+    readonly is2D:true;readonly isIdentity:boolean
     multiply(other?:MatrixInit):DOMMatrix
     translate(x?:number,y?:number):DOMMatrix
-    scale(x?:number,y?:number):DOMMatrix
+    scale(x?:number,y?:number,z?:1,ox?:number,oy?:number,oz?:0):DOMMatrix
+    flipX():DOMMatrix
+    flipY():DOMMatrix
+    skewX(degrees?:number):DOMMatrix
+    skewY(degrees?:number):DOMMatrix
     rotate(degrees?:number):DOMMatrix
     inverse():DOMMatrix
     toFloat32Array():Float32Array
@@ -177,6 +194,7 @@ declare module "ruvue/host" {
   export interface ImageData {readonly width:number;readonly height:number;readonly data:Uint8ClampedArray}
   export interface TextMetrics {width:number;fontBoundingBoxAscent:number;fontBoundingBoxDescent:number;actualBoundingBoxLeft:number;actualBoundingBoxRight:number;actualBoundingBoxAscent:number;actualBoundingBoxDescent:number}
   export interface Path2D {
+    rect(x:number,y:number,width:number,height:number):boolean
     moveTo(x:number,y:number):boolean
     lineTo(x:number,y:number):boolean
     quadraticCurveTo(x:number,y:number,u:number,v:number):boolean
@@ -367,6 +385,7 @@ declare module "ruvue/host" {
       DOMRectReadOnly:{new(x?:number,y?:number,width?:number,height?:number):DOMRectReadOnly;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRectReadOnly}
       DOMPointReadOnly:{new(x?:number,y?:number,z?:number,w?:number):DOMPointReadOnly;fromPoint(point?:Partial<PointValues>):DOMPointReadOnly}
       DOMPoint:{new(x?:number,y?:number,z?:number,w?:number):DOMPoint;fromPoint(point?:Partial<PointValues>):DOMPoint}
+      DOMMatrixReadOnly:{new(init?:readonly [number,number,number,number,number,number]):DOMMatrixReadOnly;fromMatrix(matrix?:MatrixInit):DOMMatrixReadOnly}
       DOMMatrix:{new(init?:readonly [number,number,number,number,number,number]):DOMMatrix;fromMatrix(matrix?:MatrixInit):DOMMatrix}
       DOMRect:{new(x?:number,y?:number,width?:number,height?:number):DOMRect;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRect}
       AbortSignal:{readonly prototype:AbortSignal;[Symbol.hasInstance](value:unknown):boolean;abort(reason?:unknown):AbortSignal;timeout(ms:number):AbortSignal;any(signals:Iterable<AbortSignal>):AbortSignal}

@@ -430,8 +430,41 @@ async function lifecycleContract(){
   c.abort("again")
   width++
   clock.flush(8)
-  assert.equal(aborts,2)
-  assert.deepEqual(order,[1,2])
+  assert.equal(aborts,0)
+  assert.deepEqual(order,[])
+  const owner=clock.scope(fn=>disposed=fn).document.defaultView
+  const upstream=owner.AbortSignal.timeout(5)
+  upstream.onabort=()=>order.push("stale")
+  const downstream=second.AbortSignal.any([upstream])
+  downstream.onabort=()=>order.push("live")
+  disposed()
+  clock.tick(clock.entries()[0][0][0])
+  assert.deepEqual(order,["live"])
+  const during=clock.scope(fn=>disposed=fn).document.defaultView.AbortSignal.timeout(1)
+  during.addEventListener("abort",()=>disposed())
+  during.onabort=()=>order.push("stale")
+  clock.tick(clock.entries()[0][0][0])
+  assert.deepEqual(order,["live"])
+  let gets=0
+  second.AbortSignal.any({get [Symbol.iterator](){gets++;return function*(){}}})
+  assert.equal(gets,1)
+  const a=new second.AbortController(),b=new second.AbortController()
+  const any=s=>second.AbortSignal.any([s])
+  const x=any(a.signal),y=any(a.signal),passive=any(a.signal)
+  y.onabort=()=>order.push("y")
+  x.onabort=()=>order.push("x")
+  function* inputs(){yield passive;b.abort("B");a.abort("A");yield b.signal}
+  assert.equal(second.AbortSignal.any(inputs()).reason,"A")
+  assert.deepEqual(order,["live","x","y"])
+  class Rect extends second.DOMRect {}
+  const writable=new Rect()
+  writable.width=7
+  assert.equal(writable.width,7)
+  assert(Number.isFinite(new second.DOMMatrix().rotate(1e308).a))
+  const large=new second.DOMMatrix().scale(1e308).scale(2)
+  assert.equal(large.b,0)
+  assert.equal(large.e,0)
+  assert.throws(()=>new second.DOMMatrix([1e-310,0,0,1,0,0]).inverse(),/inverse/)
   assert.equal(updates,0)
   assert.equal(signal.reason,"done")
   const obs=new second.PerformanceObserver(async()=>{throw Error("async observation")})
@@ -537,6 +570,14 @@ signalRetention().catch(e=>{console.error(e);process.exitCode=1})
   }})
   const document=clock.scope().document,w=document.defaultView
   const el=document.getElementById("plot"),ctx=el.getContext("2d")
+  assert.equal(ctx.setTransform(undefined),true)
+  for(const [init,[x,y,ox,oy],expected] of require("../crates/ruvue-runtime/tests/matrix.json")){
+    const m=new w.DOMMatrix(init)
+    const scaled=m.scale(x,y,1,ox,oy).flipX().flipY()
+    assert.deepEqual(Object.values(scaled).map(n=>n||0),expected)
+    assert.equal(m.scaleSelf(x,y,1,ox,oy).multiplySelf({a:-1,d:-1}),m)
+    assert.deepEqual(Object.values(m).map(n=>n||0),expected)
+  }
   const instances={NodeList:document.querySelectorAll("div"),HTMLCollection:el.children,
       CanvasGradient:ctx.createLinearGradient(0,0,10,0),AbortController:new w.AbortController()}
   for(const [name,record] of Object.entries(api.members)){

@@ -1,4 +1,5 @@
 use super::*;
+use crate::images::ImageCancellation;
 use std::{
     io::{Read, Write},
     net::TcpListener,
@@ -51,7 +52,7 @@ fn lru_eviction_and_expiry() {
 fn cancelled_body_does_not_block_the_next_request() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
-    let cancelled = Arc::new(AtomicBool::new(false));
+    let cancelled = Arc::new(ImageCancellation::default());
     let stop = cancelled.clone();
     let server = thread::spawn(move || {
         let mut stream = listener.accept().unwrap().0;
@@ -61,7 +62,7 @@ fn cancelled_body_does_not_block_the_next_request() {
             .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\na")
             .unwrap();
         thread::sleep(Duration::from_millis(50));
-        stop.store(true, Ordering::Release);
+        stop.cancel();
         let mut next = listener.accept().unwrap().0;
         assert!(next.read(&mut buf).unwrap() > 0);
         next.write_all(
@@ -78,7 +79,7 @@ fn cancelled_body_does_not_block_the_next_request() {
     assert!(instant.elapsed() < Duration::from_secs(3));
     for _ in 0..2 {
         assert_eq!(
-            net.decode(&url, &AtomicBool::new(false), |b| Some(b.to_vec()))
+            net.decode(&url, &ImageCancellation::default(), |b| Some(b.to_vec()))
                 .unwrap(),
             b"ok"
         );
@@ -92,7 +93,7 @@ fn loopback_tls() {
     let url = std::env::var("IMAGE_TEST_URL").unwrap();
     let pem = std::fs::read(std::env::var("IMAGE_TEST_CA").unwrap()).unwrap();
     let mut net = Network::new().unwrap();
-    let flag = AtomicBool::new(false);
+    let flag = ImageCancellation::default();
     assert!(net.decode(&url, &flag, |b| Some(b.len())).is_err());
     net.client = Client::builder()
         .redirect(reqwest::redirect::Policy::none())

@@ -3,7 +3,7 @@ class AbortSignal {
     static [Symbol.hasInstance](value){return signals.has(value)}
     constructor(key){
         if(key!==signals)throw TypeError("Use AbortController");
-        const s={signal:this,aborted:false,callbacks:new Set(),events:new Map(),onabort:null};
+        const s={signal:this,created:++signalOrder,aborted:false,callbacks:new Set(),events:new Map(),onabort:null};
         s.retire=()=>signalOwners.delete(s);
         signals.set(this,s)
     }
@@ -37,15 +37,14 @@ class AbortSignal {
     static timeout(ms){
         if(!live||!Number.isInteger(ms)||ms<0||ms>2147483647)throw RangeError("Invalid timeout");
         const signal=new AbortSignal(signals),s=readSignal(signal),id=++serial;
-        s.clear=()=>{tasks.delete(id);signalOwners.delete(s);cachedTimers=cachedSnapshot=undefined};
+        s.clear=()=>{tasks.delete(id);s.clear=null;cachedTimers=cachedSnapshot=undefined};
         signalOwners.add(s);
         tasks.set(id,{ms:Math.max(1,ms),repeat:false,clear:s.clear,fn:()=>abort(s,Object.assign(Error("Timed out"),{name:"TimeoutError"}))});
         cachedTimers=cachedSnapshot=undefined;
         return signal
     }
     static any(inputs){
-        if(typeof inputs?.[Symbol.iterator]!=="function")throw TypeError("Expected iterable");
-        const states=Array.from(inputs,readSignal);
+        const states=[...inputs].map(readSignal);
         const first=states.find(s=>s.aborted);
         if(first)return AbortSignal.abort(first.reason);
         const signal=new AbortSignal(signals);

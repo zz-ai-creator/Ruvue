@@ -17,6 +17,13 @@ if (editor) {
   editor.scrollBy({left:1,behavior:"smooth"})
   const ctx=editor.getContext("2d")
   ctx?.arc(5,5,2,0,Math.PI)
+  const readOnly=new view.DOMMatrixReadOnly()
+  // @ts-expect-error Immutable coefficients
+  readOnly.a=3
+  const mutable=readOnly.flipX().flipY().multiplySelf({a:1}).scaleSelf(2,3,1,4,5)
+  ctx?.setTransform(mutable)
+  ctx?.setTransform(undefined)
+  new view.Path2D().rect(1,2,3,4)
   ctx?.reset()
   ctx?.setTransform(1,0,0,1,10,20)
   ctx?.roundRect(0,0,10,20,[1,2])

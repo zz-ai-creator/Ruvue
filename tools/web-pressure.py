@@ -63,7 +63,7 @@ impl State {
 <template><window title="Timer pressure" width="250px" height="100px"><text>Timers</text></window></template>
 <script setup lang="js">
 import {currentWindow} from "ruvue/host"
-import {setTimeout} from "ruvue/timers"
+import {setTimeout,clearTimeout} from "ruvue/timers"
 const seen=new Set()
 function due(i){
   if(!seen.size){const end=Date.now()+100;while(Date.now()<end){}}
@@ -71,13 +71,15 @@ function due(i){
   seen.add(i)
   if(seen.size===COUNT){currentWindow("close");throw Error("timer-batch-complete")}
 }
+setTimeout(()=>Promise.resolve().then(()=>clearTimeout(next)),100)
+const next=setTimeout(()=>{throw Error("missed-checkpoint")},100)
 for(let i=0;i<COUNT;i++)setTimeout(()=>due(i),100)
 setTimeout(()=>{currentWindow("close");throw Error("incomplete")},2500)
 </script>""".replace("COUNT",str(count)),encoding="utf-8")
             result=subprocess.run([sys.argv[1],"run",entry,"--engine",engine,"--json"],
                                   capture_output=True,encoding="utf-8",timeout=300)
             assert result.returncode==0 and "timer-batch-complete" in result.stderr, result.stdout+result.stderr
-            assert "duplicate" not in result.stderr and "incomplete" not in result.stderr, result.stderr
+            assert "missed-checkpoint" not in result.stderr and "duplicate" not in result.stderr and "incomplete" not in result.stderr, result.stderr
             print(engine,count,"unique timer callbacks",flush=True)
 
     # Mixed native root and script child use the component TaskPort.
@@ -88,7 +90,7 @@ import {setTimeout,setInterval,clearInterval,clearTimeout} from "ruvue/timers"
 const hits=ref(0)
 function run(){
   for(let i=0;i<2048;i++)setTimeout(()=>{hits.value++},10)
-  const interval=setInterval(()=>{clearInterval(interval);clearTimeout(cancelled)},10)
+  const interval=setInterval(()=>{clearInterval(interval);Promise.resolve().then(()=>clearTimeout(cancelled))},10)
   const cancelled=setTimeout(()=>{hits.value=-1},10)
 }
 </script>""",encoding="utf-8")

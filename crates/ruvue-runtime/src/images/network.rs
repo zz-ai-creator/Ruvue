@@ -4,7 +4,7 @@ use reqwest::{
 };
 use std::{
     collections::VecDeque,
-    sync::atomic::{AtomicBool, Ordering},
+    future::Future,
     time::{Duration, Instant},
 };
 use tokio::{runtime::Runtime, time::timeout};
@@ -195,7 +195,7 @@ impl Network {
     pub(super) fn decode<T>(
         &mut self,
         source: &str,
-        cancelled: &AtomicBool,
+        cancelled: &super::ImageCancellation,
         decode: impl FnOnce(&[u8]) -> Option<T>,
     ) -> Result<T, String> {
         if source.len() > 8192 || source.chars().any(char::is_control) {
@@ -207,21 +207,26 @@ impl Network {
         } else {
             self.runtime.block_on(async {
                 let mut request = std::pin::pin!(timeout(DEADLINE, fetch(&self.client, url)));
-                loop {
-                    if cancelled.load(Ordering::Acquire) {
-                        return Err("Cancelled".into());
+                let result = std::future::poll_fn(|cx| {
+                    *cancelled.waiter.lock().unwrap() = Some(cx.waker().clone());
+                    if cancelled.is_cancelled() {
+                        return std::task::Poll::Ready(Err("Cancelled".into()));
                     }
-                    if let Ok(result) = timeout(Duration::from_millis(20), request.as_mut()).await {
-                        return result.map_err(|_| "Image request timed out")?;
-                    }
-                }
+                    request
+                        .as_mut()
+                        .poll(cx)
+                        .map(|r| r.unwrap_or_else(|_| Err("Image request timed out".into())))
+                })
+                .await;
+                cancelled.waiter.lock().unwrap().take();
+                result
             })?
         };
-        if cancelled.load(Ordering::Acquire) {
+        if cancelled.is_cancelled() {
             return Err("Cancelled".into());
         }
         let image = decode(&entry.bytes).ok_or("Invalid image")?;
-        if cancelled.load(Ordering::Acquire) {
+        if cancelled.is_cancelled() {
             return Err("Cancelled".into());
         }
         self.cache.keep(entry);

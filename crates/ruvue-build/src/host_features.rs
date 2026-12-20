@@ -1,4 +1,4 @@
-//! Explicit feature selection for modular Ruvis hosts. Legacy manifests bypass this path.
+//! Feature selection for Ruvis hosts with full defaults or an explicit subset.
 use crate::Result;
 
 const COMPONENTS: &[&str] = &[
@@ -13,6 +13,10 @@ const COMPONENTS: &[&str] = &[
     "clipboard-image",
     "accessibility",
 ];
+
+pub fn defaults() -> Vec<String> {
+    COMPONENTS.iter().map(|s| s.to_string()).collect()
+}
 
 pub fn normalize(names: impl IntoIterator<Item = String>) -> Result<Vec<String>> {
     let mut result = Vec::new();
@@ -119,24 +123,28 @@ pub fn specialize(source: &str, features: &[String]) -> String {
 }
 
 /// Prepared applications with explicit features import their own dependencies.
-/// The legacy facade unconditionally enables desktop, even without defaults.
+/// The prepared! macro package provides the full desktop profile.
 pub(crate) fn cargo_source(root: &std::path::Path, source: String) -> Result<String> {
     let manifest = std::fs::read_to_string(root.join("Cargo.toml"))?.parse::<toml::Table>()?;
-    let Some(raw) = manifest
+    let raw = manifest
         .get("package")
         .and_then(|p| p.get("metadata"))
         .and_then(|p| p.get("ruvue"))
         .and_then(|p| p.get("runtime"))
-        .and_then(|p| p.get("host-features"))
-    else {
-        return Ok(source);
-    };
-    let requested: Vec<String> = raw.clone().try_into()?;
+        .and_then(|p| p.get("host-features"));
+    let requested: Vec<String> = raw
+        .cloned()
+        .map(toml::Value::try_into)
+        .transpose()?
+        .unwrap_or_else(defaults);
     let selected = resolve(&requested, false)?;
     let deps = manifest
         .get("dependencies")
         .and_then(|v| v.as_table())
         .ok_or("Missing direct dependencies")?;
+    if deps.contains_key("ruvue") && raw.is_none() {
+        return Ok(specialize(&source, &selected));
+    }
     for name in ["ruvis", "ruvue-runtime", "serde", "serde_json"] {
         if !deps.contains_key(name) {
             return Err(format!("Modular Cargo host requires direct dependency {name}").into());

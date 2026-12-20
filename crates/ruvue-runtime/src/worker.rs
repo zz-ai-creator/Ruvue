@@ -105,14 +105,19 @@ fn payload(entries: &[(usize, u64, Value)]) -> usize {
     std::mem::size_of_val(entries) + entries.iter().map(|(_, _, v)| text_len(v)).sum::<usize>()
 }
 
+#[derive(Default)]
+struct Execution {
+    active: AtomicBool,
+    started: std::sync::Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
 struct Trace {
     stamp: Instant,
     stats: WorkerProfile,
-    executing: Arc<AtomicBool>,
+    executing: Arc<Execution>,
 }
 
 impl Trace {
-    fn new(events: &[Event], executing: &Arc<AtomicBool>) -> Box<Self> {
+    fn new(events: &[Event], executing: &Arc<Execution>) -> Box<Self> {
         let stats = WorkerProfile {
             batches: 1,
             events: events.len(),
@@ -376,8 +381,12 @@ impl Mirror {
             s.set_origin(event.origin);
             if let Some(t) = trace.as_mut() {
                 let start = Instant::now();
-                t.executing.store(true, Ordering::Release);
-                let _guard = Executing(&t.executing);
+                t.executing.active.store(true, Ordering::Release);
+                let _guard = Executing(&t.executing.active);
+                let callback = t.executing.started.lock().unwrap().take();
+                if let Some(started) = callback {
+                    started()
+                }
                 s.action(event.name, &event.args)?;
                 t.stats.execution += start.elapsed();
             } else {
@@ -403,7 +412,7 @@ pub struct Worker {
     input_origin: u64,
     tx: SyncSender<Message>,
     rx: Receiver<Response>,
-    executing: Option<Arc<AtomicBool>>,
+    executing: Option<Arc<Execution>>,
     profile: WorkerProfile,
     profiled_submissions: u64,
     stop: Arc<AtomicBool>,
@@ -744,18 +753,22 @@ impl Worker {
     /// Changing this setting does not cancel or reclassify in-flight batches.
     pub fn set_profiling(&mut self, enabled: bool) {
         if enabled {
-            self.executing
-                .get_or_insert_with(|| Arc::new(AtomicBool::new(false)));
+            self.executing.get_or_insert_with(Default::default);
         } else {
             self.executing = None;
         }
+    }
+    /// Arm a one-shot wake before submitting a profiled action.
+    pub fn on_profile_start(&self, wake: impl FnOnce() + Send + 'static) {
+        let state = self.executing.as_ref().expect("Profiling disabled");
+        *state.started.lock().unwrap() = Some(Box::new(wake));
     }
     /// True while a profiled handler or its jobs are executing. This is a
     /// point-in-time observation, not a guarantee about subsequent progress.
     pub fn is_executing(&self) -> bool {
         self.executing
             .as_ref()
-            .is_some_and(|f| f.load(Ordering::Acquire))
+            .is_some_and(|f| f.active.load(Ordering::Acquire))
     }
     /// Monotonic count of successfully enqueued, profiled event batches on this worker.
     /// Unlike take_profile, this includes in-flight events and never resets on read.

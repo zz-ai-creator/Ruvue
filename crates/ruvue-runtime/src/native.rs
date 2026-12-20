@@ -46,6 +46,7 @@ struct State {
     serial: AtomicUsize,
     active: AtomicUsize,
     closed: AtomicBool,
+    sleepers: Mutex<BTreeMap<usize, SyncSender<()>>>,
     wake: Mutex<Option<WakeFn>>,
     tx: SyncSender<Packet>,
 }
@@ -64,6 +65,7 @@ impl NativeHub {
             serial: AtomicUsize::new(1),
             active: AtomicUsize::new(0),
             closed: AtomicBool::new(false),
+            sleepers: Mutex::default(),
             wake: Mutex::new(Some(Box::new(wake))),
             tx,
         }));
@@ -96,6 +98,9 @@ impl NativeHub {
 impl Drop for NativeHub {
     fn drop(&mut self) {
         self.port.0.closed.store(true, SeqCst);
+        for t in self.port.0.sleepers.lock().unwrap().values() {
+            let _ = t.try_send(());
+        }
         self.port.0.wake.lock().unwrap().take();
         let objects = std::mem::take(&mut *self.port.0.objects.lock().unwrap());
         drop(objects);
@@ -231,15 +236,26 @@ impl NativePort {
         Ok(id)
     }
 }
-struct Signal(thread::Thread);
+struct Signal(SyncSender<()>);
 impl Wake for Signal {
     fn wake(self: Arc<Self>) {
-        self.0.unpark()
+        let _ = self.0.try_send(());
     }
 }
 /// Poll a standalone future on its native task thread. No engine/renderer access.
 pub fn block_on<F: Future>(port: &NativePort, future: F) -> Outcome<F::Output> {
-    let waker = Waker::from(Arc::new(Signal(thread::current())));
+    struct Registration<'a>(&'a State, usize);
+    impl Drop for Registration<'_> {
+        fn drop(&mut self) {
+            self.0.sleepers.lock().unwrap().remove(&self.1);
+        }
+    }
+    let state = &*port.0;
+    let id = state.serial.fetch_add(1, SeqCst);
+    let (wake, ready) = mpsc::sync_channel(1);
+    state.sleepers.lock().unwrap().insert(id, wake.clone());
+    let _registration = Registration(state, id);
+    let waker = Waker::from(Arc::new(Signal(wake)));
     let mut ctx = Context::from_waker(&waker);
     let mut future = std::pin::pin!(future);
     loop {
@@ -247,7 +263,7 @@ pub fn block_on<F: Future>(port: &NativePort, future: F) -> Outcome<F::Output> {
         if let Poll::Ready(v) = future.as_mut().poll(&mut ctx) {
             return Ok(v);
         }
-        thread::park_timeout(Duration::from_millis(100));
+        ready.recv().map_err(|_| "Native session closed")?;
     }
 }
 
@@ -306,6 +322,34 @@ mod tests {
         p.store(Handle::new(data.clone())).unwrap();
         drop(h);
         assert_eq!(Arc::strong_count(&data), 1);
+    }
+    #[test]
+    fn wake_during_poll_is_independent_of_thread_parking() {
+        let hub = NativeHub::new(|| {});
+        let port = hub.port();
+        let (tx, rx) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let mut first = true;
+            let value = block_on(
+                &port,
+                std::future::poll_fn(|cx| {
+                    if std::mem::take(&mut first) {
+                        cx.waker().wake_by_ref();
+                        // A nested library operation uses the thread park token.
+                        thread::current().unpark();
+                        thread::park();
+                        Poll::Pending
+                    } else {
+                        Poll::Ready(42)
+                    }
+                }),
+            );
+            let _ = tx.send(value);
+        });
+        let result = rx.recv_timeout(Duration::from_secs(2));
+        drop(hub);
+        worker.join().unwrap();
+        assert_eq!(result.unwrap().unwrap(), 42);
     }
     #[test]
     fn closed_worker_cancels_pending_future() {

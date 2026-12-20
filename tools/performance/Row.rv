@@ -4,7 +4,7 @@ const emit = defineEmits<{ pressed: [label: string] }>()
 function activate() { emit('pressed', props.label) }
 </script>
 <template>
-  <div class="button" :aria-label="props.label" @click="activate">
+  <div class="button" role="button" :aria-label="props.label" @click="activate">
     <text>{{ props.label }}</text>
   </div>
 </template>

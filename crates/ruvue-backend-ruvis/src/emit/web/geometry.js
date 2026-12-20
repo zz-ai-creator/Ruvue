@@ -6,7 +6,7 @@ function numbers(target,values,writable){
 }
 class DOMRectReadOnly{
     constructor(x=0,y=0,width=0,height=0){
-        numbers(this,{x,y,width,height},new.target===DOMRect)
+        numbers(this,{x,y,width,height},this instanceof DOMRect)
     }
     static fromRect({x,y,width,height}={}){return new this(x,y,width,height)}
     get left(){return Math.min(this.x,this.x+this.width)}
@@ -18,22 +18,22 @@ class DOMRectReadOnly{
 class DOMRect extends DOMRectReadOnly{}
 class DOMPointReadOnly{
     constructor(x=0,y=0,z=0,w=1){
-        numbers(this,{x,y,z,w},new.target===DOMPoint)
+        numbers(this,{x,y,z,w},this instanceof DOMPoint)
     }
     static fromPoint({x,y,z,w}={}){return new this(x,y,z,w)}
     matrixTransform(matrix={}){return DOMMatrix.fromMatrix(matrix).transformPoint(this)}
     toJSON(){const {x,y,z,w}=this;return {x,y,z,w}}
 }
 class DOMPoint extends DOMPointReadOnly{}
-class DOMMatrix{
+class DOMMatrixReadOnly{
     constructor(init=[1,0,0,1,0,0]){
         if(typeof init==="string"||init?.length!==6)throw TypeError("Expected six 2D coefficients");
-        const [a,b,c,d,e,f]=init; numbers(this,{a,b,c,d,e,f},true)
+        const [a,b,c,d,e,f]=init; numbers(this,{a,b,c,d,e,f},this instanceof DOMMatrix)
     }
     static fromMatrix(init={}){
         if(Object.keys(init).some(k=>!["a","b","c","d","e","f"].includes(k)))throw TypeError("Only a..f are supported");
         const {a=1,b=0,c=0,d=1,e=0,f=0}=init;
-        return new DOMMatrix([a,b,c,d,e,f])
+        return new this([a,b,c,d,e,f])
     }
     get is2D(){return true}
     get isIdentity(){const {a,b,c,d,e,f}=this;return a===1&&d===1&&b===0&&c===0&&e===0&&f===0}
@@ -42,22 +42,43 @@ class DOMMatrix{
         return new DOMMatrix([a*m.a+c*m.b,b*m.a+d*m.b,a*m.c+c*m.d,b*m.c+d*m.d,a*m.e+c*m.f+e,b*m.e+d*m.f+f])
     }
     translate(x=0,y=0){if(arguments.length>2)throw TypeError("2D translation only");return this.multiply({e:x,f:y})}
-    scale(x=1,y=x){if(arguments.length>2)throw TypeError("2D origin scaling only");return this.multiply({a:x,d:y})}
+    scale(x=1,y=x,z=1,ox=0,oy=0,oz=0){
+        if(+z!==1||+oz!==0||arguments.length>6)throw TypeError("2D scaling only");
+        ox=+ox;oy=+oy;
+        if(ox===0&&oy===0)return this.multiply({a:x,d:y})
+        return this.translate(ox,oy).multiply({a:x,d:y}).translate(-ox,-oy)
+    }
+    flipX(){return this.multiply({a:-1})}
+    flipY(){return this.multiply({d:-1})}
+    skewX(degrees=0){return this.multiply({c:Math.tan(degrees*(Math.PI/180))})}
+    skewY(degrees=0){return this.multiply({b:Math.tan(degrees*(Math.PI/180))})}
     rotate(degrees=0){
         if(arguments.length>1)throw TypeError("2D rotation only");
-        const r=degrees*Math.PI/180,s=Math.sin(r),c=Math.cos(r);
+        const r=degrees*(Math.PI/180),s=Math.sin(r),c=Math.cos(r);
         return this.multiply({a:c,b:s,c:-s,d:c})
     }
     inverse(){
         const {a,b,c,d,e,f}=this,det=a*d-b*c;
         if(!Number.isFinite(det)||!det)throw RangeError("No representable 2D inverse");
-        return new DOMMatrix([d/det,-b/det,-c/det,a/det,(c*f-d*e)/det,(b*e-a*f)/det])
+        const result=[d/det,-b/det,-c/det,a/det,(c*f-d*e)/det,(b*e-a*f)/det];
+        if(!result.every(Number.isFinite))throw RangeError("No representable 2D inverse");
+        return new DOMMatrix(result)
     }
     toFloat64Array(){const {a,b,c,d,e,f}=this;return new Float64Array([a,b,0,0,c,d,0,0,0,0,1,0,e,f,0,1])}
     toFloat32Array(){return new Float32Array(this.toFloat64Array())}
     transformPoint({x=0,y=0,z=0,w=1}={}){
         return new DOMPoint(this.a*x+this.c*y+this.e*w,this.b*x+this.d*y+this.f*w,z,w)
     }
+}
+class DOMMatrix extends DOMMatrixReadOnly{
+    multiplySelf(other){return Object.assign(this,this.multiply(other))}
+    preMultiplySelf(other){return Object.assign(this,DOMMatrix.fromMatrix(other).multiply(this))}
+    translateSelf(...args){return Object.assign(this,this.translate(...args))}
+    scaleSelf(...args){return Object.assign(this,this.scale(...args))}
+    rotateSelf(...args){return Object.assign(this,this.rotate(...args))}
+    skewXSelf(degrees){return Object.assign(this,this.skewX(degrees))}
+    skewYSelf(degrees){return Object.assign(this,this.skewY(degrees))}
+    invertSelf(){return Object.assign(this,this.inverse())}
 }
 const rectangle=r=>r?DOMRect.fromRect(r):null;
 const intersectionEntry=(target,{rect,intersectionRect,intersectionRatio,isIntersecting,time,rootBounds})=>({

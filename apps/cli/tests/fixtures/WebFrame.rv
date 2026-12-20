@@ -19,7 +19,13 @@ function start() {
   if(!ctx || ctx !== el.getContext("2d")) return
   const matrix=new document.defaultView.DOMMatrix().translate(3,4).scale(2,3)
   if(!ctx.setTransform(matrix)||ctx.getTransform().e!==3||!ctx.resetTransform())return
+  if(!ctx.setTransform(undefined)||!ctx.getTransform().isIdentity)return
+  const immutable=new document.defaultView.DOMMatrixReadOnly()
+  if(Reflect.set(immutable,"a",7)||!immutable.flipX().flipX().isIdentity)return
+  const scaled=immutable.scale(2,3,1,4,5)
+  if(scaled.e!==-4||scaled.f!==-10||scaled.invertSelf()!==scaled)return
   const path=new document.defaultView.Path2D()
+  if(!path.rect(0,0,1,1))return
   if(!path.moveTo(0,0)||!path.lineTo(20,0)||!path.lineTo(0,20)||!path.closePath())return
   ctx.font="bold 12px sans-serif"
   ctx.textBaseline="middle"

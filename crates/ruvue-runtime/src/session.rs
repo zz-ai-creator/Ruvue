@@ -237,6 +237,13 @@ impl Session {
                 engine.call("__rvPrime", &self.page)?;
             }
         }
+        if name == "__rvClockTick" {
+            for id in args {
+                engine.call(name, std::slice::from_ref(id))?;
+                engine.jobs()?;
+            }
+            return Ok(());
+        }
         engine.call(name, args)?;
         engine.jobs()
     }

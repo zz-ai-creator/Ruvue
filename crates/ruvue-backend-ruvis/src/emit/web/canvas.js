@@ -135,7 +135,7 @@ class CanvasRenderingContext2D{
     reset(){return !!web(tokenOf(this.canvas),{context:"reset"})}
     resetTransform(){return !!web(tokenOf(this.canvas),{context:"resetTransform"})}
     setTransform(...m){
-        if(!m.length||m.length===1&&typeof m[0]==="object"){
+        if(!m.length||m.length===1&&(m[0]===undefined||typeof m[0]==="object")){
             const {a,b,c,d,e,f}=DOMMatrix.fromMatrix(m[0]);m=[a,b,c,d,e,f]
         }
         return m.length===6&&finite(...m)&&!!web(tokenOf(this.canvas),{context:{setTransform:m}})}

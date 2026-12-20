@@ -143,6 +143,7 @@
     globalThis.__rvProjection = (id, eager) => live.get(id).projection(eager);
     globalThis.__rvRead = (id, field) => live.get(id).read(field);
     globalThis.__rvResume = id => live.get(id).resume();
+    globalThis.__rvClockTick = (id, timer) => live.get(id).tick(timer);
     globalThis.__rvSnapshot = id => live.get(id).snapshot();
     globalThis.__rvDispatch = (id, ...args) => live.get(id).dispatch(...args);
 })();

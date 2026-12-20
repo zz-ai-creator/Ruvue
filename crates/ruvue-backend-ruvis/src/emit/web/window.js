@@ -9,6 +9,7 @@ class Path2D{
         pathIds.add(id);paths.set(this,id);finalPaths?.register(this,id)
     }
     #command(cmd){return !!web("0",{pathCommand:[paths.get(this),cmd]})}
+    rect(x,y,w,h){return finite(x,y,w,h)&&this.#command({rect:[x,y,w,h]})}
     moveTo(x,y){return finite(x,y)&&this.#command({move:[x,y]})}
     lineTo(x,y){return finite(x,y)&&this.#command({line:[x,y]})}
     quadraticCurveTo(x,y,u,v){return finite(x,y,u,v)&&this.#command({quadratic:[[x,y],[u,v]]})}
@@ -20,7 +21,7 @@ const defaultView=Object.freeze({
         const v=call("viewport"),focused=environment()?.focused;
         return {resize:v?.logical.join(","),focus:focused,blur:focused==null?null:!focused}
     },undefined,VIEWPORT|WINDOW),
-    Path2D,DOMRect,DOMRectReadOnly,DOMPoint,DOMPointReadOnly,DOMMatrix,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
+    Path2D,DOMRect,DOMRectReadOnly,DOMPoint,DOMPointReadOnly,DOMMatrixReadOnly,DOMMatrix,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
     matchMedia(media){
         if(typeof media!=="string")throw TypeError("Expected a media query");
         if(web("0",{media})==null)return null;

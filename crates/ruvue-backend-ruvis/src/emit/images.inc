@@ -10,15 +10,15 @@ struct ImageSpec {
 // Only mounted subscribers keep a ticket alive. Queued jobs hold the signal alone.
 struct ImageTicket {
     id: u64,
-    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    cancelled: std::sync::Arc<ruvue_runtime::images::ImageCancellation>,
 }
 impl Drop for ImageTicket {
     fn drop(&mut self) {
-        self.cancelled.store(true, std::sync::atomic::Ordering::Release);
+        self.cancelled.cancel();
     }
 }
 struct ImageJob {
-    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    cancelled: std::sync::Arc<ruvue_runtime::images::ImageCancellation>,
     id: u64,
     src: String,
     file: Option<ImageFile>,
@@ -40,7 +40,7 @@ impl ImageWorker {
                 let mut transport = ruvue_runtime::images::Transport::default();
                 for job in jobs {
                     let image = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        if job.cancelled.load(std::sync::atomic::Ordering::Acquire) {
+                        if job.cancelled.is_cancelled() {
                             return Err(String::from("Cancelled"));
                         }
                         if let Some((key, get)) = job.file {

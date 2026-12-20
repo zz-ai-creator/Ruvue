@@ -1,10 +1,10 @@
 const signals=new WeakMap();
-let abortOrder=0;
+let abortOrder=0,signalOrder=0;
 // Only a signal with consumers needs subscriptions. A passive any() keeps
 // its sources, never the reverse. Source ordering preserves the first reason.
 function refresh(s){
     if(!s)return;
-    if(s.orphan&&!s.aborted&&!s.callbacks.size&&!s.dependents?.size){
+    if(s.orphan&&s.events.size){
         const events=[...s.events.values()];
         s.events.clear();s.onabort=null;
         for(const row of events)row.unlink?.()
@@ -33,7 +33,7 @@ function readSignal(signal){
 }
 function abort(state,reason){
     if(state.aborted)return;
-    const batch=[state,...(state.dependents??[])].filter(s=>!s.aborted);
+    const batch=[state,...[...(state.dependents??[])].sort((a,b)=>a.created-b.created)].filter(s=>!s.aborted);
     const cause=reason===undefined?Object.assign(Error("Aborted"),{name:"AbortError"}):reason;
     // Mark all reachable signals before invoking any user callback. any()
     // flattens source sets, so even deep dependency graphs take one pass.

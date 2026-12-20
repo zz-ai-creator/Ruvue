@@ -64,6 +64,56 @@ impl DomMatrix {
     pub fn scale(self, x: f64, y: f64) -> Self {
         self.multiply(Self::new([x, 0., 0., y, 0., 0.]))
     }
+    pub fn flip_x(self) -> Self {
+        self.scale(-1., 1.)
+    }
+    pub fn flip_y(self) -> Self {
+        self.scale(1., -1.)
+    }
+    pub fn skew_x(self, degrees: f64) -> Self {
+        self.multiply(Self::new([1., 0., degrees.to_radians().tan(), 1., 0., 0.]))
+    }
+    pub fn skew_y(self, degrees: f64) -> Self {
+        self.multiply(Self::new([1., degrees.to_radians().tan(), 0., 1., 0., 0.]))
+    }
+    pub fn scale_at(self, x: f64, y: f64, ox: f64, oy: f64) -> Self {
+        if ox == 0. && oy == 0. {
+            return self.scale(x, y);
+        }
+        self.translate(ox, oy).scale(x, y).translate(-ox, -oy)
+    }
+    pub fn multiply_self(&mut self, m: Self) -> &mut Self {
+        *self = self.multiply(m);
+        self
+    }
+    pub fn pre_multiply_self(&mut self, m: Self) -> &mut Self {
+        *self = m.multiply(*self);
+        self
+    }
+    pub fn translate_self(&mut self, x: f64, y: f64) -> &mut Self {
+        *self = self.translate(x, y);
+        self
+    }
+    pub fn scale_self(&mut self, x: f64, y: f64, ox: f64, oy: f64) -> &mut Self {
+        *self = self.scale_at(x, y, ox, oy);
+        self
+    }
+    pub fn rotate_self(&mut self, degrees: f64) -> &mut Self {
+        *self = self.rotate(degrees);
+        self
+    }
+    pub fn skew_x_self(&mut self, degrees: f64) -> &mut Self {
+        *self = self.skew_x(degrees);
+        self
+    }
+    pub fn skew_y_self(&mut self, degrees: f64) -> &mut Self {
+        *self = self.skew_y(degrees);
+        self
+    }
+    pub fn invert_self(&mut self) -> Option<&mut Self> {
+        *self = self.inverse()?;
+        Some(self)
+    }
     pub fn rotate(self, degrees: f64) -> Self {
         let (s, c) = degrees.to_radians().sin_cos();
         self.multiply(Self::new([c, s, -s, c, 0., 0.]))
@@ -74,14 +124,18 @@ impl DomMatrix {
         if !det.is_finite() || det == 0. {
             return None;
         }
-        Some(Self::new([
+        let result = [
             self.d / det,
             -self.b / det,
             -self.c / det,
             self.a / det,
             (self.c * self.f - self.d * self.e) / det,
             (self.b * self.e - self.a * self.f) / det,
-        ]))
+        ];
+        result
+            .iter()
+            .all(|v| v.is_finite())
+            .then(|| Self::new(result))
     }
     pub fn transform_point(self, p: DomPoint) -> DomPoint {
         DomPoint {

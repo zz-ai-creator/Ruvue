@@ -166,7 +166,7 @@ mod desktop_probe {
                             .values()
                             .map(|m| m.handle)
                             .find(|&h| s.scroll_range(h) == Some((0., 2632.)))
-                            .expect("Expected 100 rows"),
+                            .unwrap_or_else(|| panic!("Expected 100 rows, observed scroll ranges {:?}", view.live.mounted.values().filter_map(|m|s.scroll_range(m.handle)).collect::<Vec<_>>())),
                     );
                     self.gpu = gpu;
                     println!(
@@ -250,16 +250,14 @@ mod desktop_probe {
                     mark("blocked");
                     self.phase = Wait;
                     self.handler = Some(Instant::now());
+                    let wake=w.clone();
+                    worker.on_profile_start(move || { wake.update(Vec::new); });
                     self.click(w, self.last.unwrap());
                     self.pending = true;
                 }
                 Wait => {
                     self.pending = true;
-                    let wake = w.clone();
-                    std::thread::spawn(move || {
-                        std::thread::sleep(Duration::from_millis(2));
-                        wake.update(Vec::new);
-                    });
+                    assert!(worker.busy() || worker.queued()!=0 || worker.is_executing(), "Missed blocked handler");
                 }
                 Blocked => {
                     assert!(

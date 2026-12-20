@@ -317,6 +317,7 @@ pub(super) fn register(doc: &mut Value) {
         assert!(members.insert(qualified, record).is_none());
     };
     add("Path2D", "", "constructor", Some("WebWindow::new_path_2d"));
+    add("Path2D", "rect", "method", Some("Path2D::rect"));
     for (key, rust) in [
         ("moveTo", "move_to"),
         ("lineTo", "line_to"),
@@ -332,10 +333,11 @@ pub(super) fn register(doc: &mut Value) {
         ("DOMPoint", "DomPoint::new", "fromPoint"),
         ("DOMPointReadOnly", "DomPoint::new", "fromPoint"),
         ("DOMMatrix", "DomMatrix::new", "fromMatrix"),
+        ("DOMMatrixReadOnly", "DomMatrix::new", "fromMatrix"),
     ] {
         add(name, "", "constructor", Some(constructor));
         add(name, factory, "static", Some(constructor));
-        if name != "DOMMatrix" {
+        if !name.starts_with("DOMMatrix") {
             add(name, "toJSON", "method", Some("serde::Serialize"))
         }
         if name.starts_with("DOMPoint") {
@@ -347,26 +349,49 @@ pub(super) fn register(doc: &mut Value) {
             )
         }
     }
+    for owner in ["DOMMatrixReadOnly", "DOMMatrix"] {
+        for (name, method) in [
+            ("transformPoint", "transform_point"),
+            ("multiply", "multiply"),
+            ("translate", "translate"),
+            ("rotate", "rotate"),
+            ("scale", "scale"),
+            ("flipX", "flip_x"),
+            ("flipY", "flip_y"),
+            ("skewX", "skew_x"),
+            ("skewY", "skew_y"),
+            ("inverse", "inverse"),
+            ("toFloat32Array", "to_float32_array"),
+            ("toFloat64Array", "to_float64_array"),
+            ("isIdentity", "is_identity"),
+            ("is2D", "is_2d"),
+        ] {
+            add(
+                owner,
+                name,
+                if name.starts_with("is") {
+                    "property"
+                } else {
+                    "method"
+                },
+                Some(&format!("DomMatrix::{method}")),
+            );
+        }
+    }
     for (name, method) in [
-        ("transformPoint", "transform_point"),
-        ("multiply", "multiply"),
-        ("translate", "translate"),
-        ("rotate", "rotate"),
-        ("scale", "scale"),
-        ("inverse", "inverse"),
-        ("toFloat32Array", "to_float32_array"),
-        ("toFloat64Array", "to_float64_array"),
-        ("isIdentity", "is_identity"),
-        ("is2D", "is_2d"),
+        ("multiplySelf", "multiply_self"),
+        ("preMultiplySelf", "pre_multiply_self"),
+        ("translateSelf", "translate_self"),
+        ("scaleSelf", "scale_self"),
+        ("rotateSelf", "rotate_self"),
+        ("skewXSelf", "skew_x_self"),
+        ("skewYSelf", "skew_y_self"),
+        ("invertSelf", "invert_self"),
     ] {
         add(
             "DOMMatrix",
             name,
-            if name.starts_with("is") {
-                "property"
-            } else {
-                "method"
-            },
+            "method",
             Some(&format!("DomMatrix::{method}")),
         );
     }
@@ -422,6 +447,10 @@ pub(super) fn register(doc: &mut Value) {
         "staticProperty",
         Some("WebWindow::observe_performance"),
     );
+    for owner in ["DOMMatrix", "DOMMatrixReadOnly"] {
+        members.get_mut(&format!("{owner}.scale")).unwrap()["rustOverload"] =
+            json!("DomMatrix::scale_at");
+    }
     for (key, entry) in &members {
         if let Some((owner, name)) = key.split_once('.')
             && owner.starts_with("DOM")

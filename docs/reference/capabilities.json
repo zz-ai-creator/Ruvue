@@ -10134,6 +10134,33 @@
       },
       "geometry": {
         "DOMMatrix": [
+          "flipX",
+          "flipY",
+          "fromMatrix",
+          "inverse",
+          "invertSelf",
+          "is2D",
+          "isIdentity",
+          "multiply",
+          "multiplySelf",
+          "preMultiplySelf",
+          "rotate",
+          "rotateSelf",
+          "scale",
+          "scaleSelf",
+          "skewX",
+          "skewXSelf",
+          "skewY",
+          "skewYSelf",
+          "toFloat32Array",
+          "toFloat64Array",
+          "transformPoint",
+          "translate",
+          "translateSelf"
+        ],
+        "DOMMatrixReadOnly": [
+          "flipX",
+          "flipY",
           "fromMatrix",
           "inverse",
           "is2D",
@@ -10141,6 +10168,8 @@
           "multiply",
           "rotate",
           "scale",
+          "skewX",
+          "skewY",
           "toFloat32Array",
           "toFloat64Array",
           "transformPoint",
@@ -10293,6 +10322,22 @@
           "owner": "Window",
           "rust": "DomMatrix::new"
         },
+        "DOMMatrix.flipX": {
+          "jsTs": "DOMMatrix.flipX",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.flipX",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::flip_x"
+        },
+        "DOMMatrix.flipY": {
+          "jsTs": "DOMMatrix.flipY",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.flipY",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::flip_y"
+        },
         "DOMMatrix.fromMatrix": {
           "jsTs": "document.defaultView.DOMMatrix.fromMatrix",
           "kind": "static",
@@ -10308,6 +10353,14 @@
           "name": "DOMMatrix.inverse",
           "owner": "DOMMatrix",
           "rust": "DomMatrix::inverse"
+        },
+        "DOMMatrix.invertSelf": {
+          "jsTs": "DOMMatrix.invertSelf",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.invertSelf",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::invert_self"
         },
         "DOMMatrix.is2D": {
           "jsTs": "DOMMatrix.is2D",
@@ -10333,6 +10386,22 @@
           "owner": "DOMMatrix",
           "rust": "DomMatrix::multiply"
         },
+        "DOMMatrix.multiplySelf": {
+          "jsTs": "DOMMatrix.multiplySelf",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.multiplySelf",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::multiply_self"
+        },
+        "DOMMatrix.preMultiplySelf": {
+          "jsTs": "DOMMatrix.preMultiplySelf",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.preMultiplySelf",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::pre_multiply_self"
+        },
         "DOMMatrix.rotate": {
           "jsTs": "DOMMatrix.rotate",
           "kind": "method",
@@ -10341,13 +10410,62 @@
           "owner": "DOMMatrix",
           "rust": "DomMatrix::rotate"
         },
+        "DOMMatrix.rotateSelf": {
+          "jsTs": "DOMMatrix.rotateSelf",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.rotateSelf",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::rotate_self"
+        },
         "DOMMatrix.scale": {
           "jsTs": "DOMMatrix.scale",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.scale",
           "owner": "DOMMatrix",
-          "rust": "DomMatrix::scale"
+          "rust": "DomMatrix::scale",
+          "rustOverload": "DomMatrix::scale_at"
+        },
+        "DOMMatrix.scaleSelf": {
+          "jsTs": "DOMMatrix.scaleSelf",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.scaleSelf",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::scale_self"
+        },
+        "DOMMatrix.skewX": {
+          "jsTs": "DOMMatrix.skewX",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.skewX",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::skew_x"
+        },
+        "DOMMatrix.skewXSelf": {
+          "jsTs": "DOMMatrix.skewXSelf",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.skewXSelf",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::skew_x_self"
+        },
+        "DOMMatrix.skewY": {
+          "jsTs": "DOMMatrix.skewY",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.skewY",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::skew_y"
+        },
+        "DOMMatrix.skewYSelf": {
+          "jsTs": "DOMMatrix.skewYSelf",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.skewYSelf",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::skew_y_self"
         },
         "DOMMatrix.toFloat32Array": {
           "jsTs": "DOMMatrix.toFloat32Array",
@@ -10379,6 +10497,143 @@
           "level": "partial",
           "name": "DOMMatrix.translate",
           "owner": "DOMMatrix",
+          "rust": "DomMatrix::translate"
+        },
+        "DOMMatrix.translateSelf": {
+          "jsTs": "DOMMatrix.translateSelf",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrix.translateSelf",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix::translate_self"
+        },
+        "DOMMatrixReadOnly": {
+          "jsTs": "document.defaultView.DOMMatrixReadOnly",
+          "kind": "constructor",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly",
+          "owner": "Window",
+          "rust": "DomMatrix::new"
+        },
+        "DOMMatrixReadOnly.flipX": {
+          "jsTs": "DOMMatrixReadOnly.flipX",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.flipX",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::flip_x"
+        },
+        "DOMMatrixReadOnly.flipY": {
+          "jsTs": "DOMMatrixReadOnly.flipY",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.flipY",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::flip_y"
+        },
+        "DOMMatrixReadOnly.fromMatrix": {
+          "jsTs": "document.defaultView.DOMMatrixReadOnly.fromMatrix",
+          "kind": "static",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.fromMatrix",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::new"
+        },
+        "DOMMatrixReadOnly.inverse": {
+          "jsTs": "DOMMatrixReadOnly.inverse",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.inverse",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::inverse"
+        },
+        "DOMMatrixReadOnly.is2D": {
+          "jsTs": "DOMMatrixReadOnly.is2D",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.is2D",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::is_2d"
+        },
+        "DOMMatrixReadOnly.isIdentity": {
+          "jsTs": "DOMMatrixReadOnly.isIdentity",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.isIdentity",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::is_identity"
+        },
+        "DOMMatrixReadOnly.multiply": {
+          "jsTs": "DOMMatrixReadOnly.multiply",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.multiply",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::multiply"
+        },
+        "DOMMatrixReadOnly.rotate": {
+          "jsTs": "DOMMatrixReadOnly.rotate",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.rotate",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::rotate"
+        },
+        "DOMMatrixReadOnly.scale": {
+          "jsTs": "DOMMatrixReadOnly.scale",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.scale",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::scale",
+          "rustOverload": "DomMatrix::scale_at"
+        },
+        "DOMMatrixReadOnly.skewX": {
+          "jsTs": "DOMMatrixReadOnly.skewX",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.skewX",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::skew_x"
+        },
+        "DOMMatrixReadOnly.skewY": {
+          "jsTs": "DOMMatrixReadOnly.skewY",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.skewY",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::skew_y"
+        },
+        "DOMMatrixReadOnly.toFloat32Array": {
+          "jsTs": "DOMMatrixReadOnly.toFloat32Array",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.toFloat32Array",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::to_float32_array"
+        },
+        "DOMMatrixReadOnly.toFloat64Array": {
+          "jsTs": "DOMMatrixReadOnly.toFloat64Array",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.toFloat64Array",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::to_float64_array"
+        },
+        "DOMMatrixReadOnly.transformPoint": {
+          "jsTs": "DOMMatrixReadOnly.transformPoint",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.transformPoint",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix::transform_point"
+        },
+        "DOMMatrixReadOnly.translate": {
+          "jsTs": "DOMMatrixReadOnly.translate",
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.translate",
+          "owner": "DOMMatrixReadOnly",
           "rust": "DomMatrix::translate"
         },
         "DOMPoint": {
@@ -10596,6 +10851,14 @@
           "name": "Path2D.quadraticCurveTo",
           "owner": "Path2D",
           "rust": "Path2D::quadratic_curve_to"
+        },
+        "Path2D.rect": {
+          "jsTs": "Path2D.rect",
+          "kind": "method",
+          "level": "partial",
+          "name": "Path2D.rect",
+          "owner": "Path2D",
+          "rust": "Path2D::rect"
         },
         "PerformanceObserver.supportedEntryTypes": {
           "jsTs": "document.defaultView.PerformanceObserver.supportedEntryTypes",

@@ -144,9 +144,13 @@ pub fn compile() -> Result<()> {
     if program.behavior.is_some() {
         return Err("Rust scripts use ruvue prepare and ruvue::prepared!() at crate root instead of a build script".into());
     }
-    if let Some(selected) = &cfg.runtime.host_features {
-        host_features::check_program(&program, selected)?;
-    }
+    host_features::check_program(
+        &program,
+        &cfg.runtime
+            .host_features
+            .clone()
+            .unwrap_or_else(host_features::defaults),
+    )?;
     for file in program.sources.iter().chain(project.inputs().iter()) {
         watch(file)?;
     }
@@ -306,9 +310,13 @@ fn compile_entry(extra: Option<(&str, &str)>) -> Result<()> {
     let entry = project::view(&pkg.root, &pkg.root.join(file))?;
     let program = ruvue_backend_ruvis::compile_project(&entry, false, project.resolver())
         .map_err(|e| e.to_string())?;
-    if let Some(selected) = &cfg.runtime.host_features {
-        host_features::check_program(&program, selected)?;
-    }
+    host_features::check_program(
+        &program,
+        &cfg.runtime
+            .host_features
+            .clone()
+            .unwrap_or_else(host_features::defaults),
+    )?;
     for file in program.sources.iter().chain(project.inputs().iter()) {
         watch(file)?;
     }

@@ -74,7 +74,7 @@ function __newTimers(observe) {
         invoke(()=>task.fn.call(task.view));
     };
     if (!observe) {
-        globalThis.__rvClockTick = (...ids)=>{for(const id of ids)tick(id)};
+        globalThis.__rvClockTick = tick;
         globalThis.__rvWebReady = flush;
     }
     let cachedTimers, cachedSnapshot, cachedSources;
