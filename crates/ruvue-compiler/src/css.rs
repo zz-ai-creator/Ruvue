@@ -705,6 +705,15 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
         }
     }
     let func = p.expect_function()?.to_ascii_lowercase();
+    if func == "dir" {
+        return p.parse_nested_block(|q| {
+            let value = q.expect_ident()?.to_ascii_lowercase();
+            if !matches!(value.as_str(), "ltr" | "rtl") {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(format!("@dir({value})"))
+        });
+    }
     if let Some(kind) = [
         "nth-child",
         "nth-last-child",
@@ -2277,6 +2286,19 @@ mod cache_tests {
 #[cfg(test)]
 mod recovery_tests {
     use super::*;
+
+    #[test]
+    fn semantic_direction_requires_one_known_identifier() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            ".a:dir(RTL),.b:dir(auto),.c:dir(ltr rtl),.d:dir(),.e:dir('rtl'){color:red}",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(report.rules, 4);
+        assert_eq!(rules[0].class, "a.@dir(rtl)");
+    }
 
     #[test]
     fn logical_paths_keep_inner_edges_local() {

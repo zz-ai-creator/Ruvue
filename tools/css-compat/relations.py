@@ -389,3 +389,26 @@ for action, field, width, height in [
     steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
 check_hosts(steps, "placeholder visibility across self, sibling, child and descendant passed")
 compare_browser(steps, "placeholder visibility")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <button class="probe opposite">Default</button>
+  <div dir="rtl" class="override">
+    <button class="probe">Inherited</button>
+    <button class="probe" dir="ltr">Reset</button>
+  </div>
+</window>
+</template>
+<style>
+.opposite {direction:rtl;}
+.override {direction:ltr;}
+.probe {width:80px;height:30px;}
+.probe:dir(ltr) {width:110px;}
+.probe:where(:dir(RTL)) {width:140px;}
+.probe:not(:dir(ltr)) {height:42px;}
+.probe[dir=ltr] {height:48px;}
+</style>""", encoding="utf8")
+steps = [{"assertBounds": dict(label=label, width=w, height=h, tolerance=0)}
+         for label, w, h in [("Default",110,30),("Inherited",140,42),("Reset",110,48)]]
+check_hosts(steps, "semantic direction inheritance and CSS overrides passed")
+compare_browser(steps, "semantic direction")

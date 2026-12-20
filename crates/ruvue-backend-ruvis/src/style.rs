@@ -48,6 +48,9 @@ pub(crate) struct Style {
     pub(crate) scroll: [bool; 2],
     families: Vec<String>,
     pub language: Option<String>,
+    // HTML directionality survives independent CSS direction overrides.
+    #[serde(skip)]
+    html_rtl: bool,
     line: Option<f32>,
     #[serde(skip)]
     line_factor: Option<f32>,
@@ -671,6 +674,7 @@ impl Style {
             style.tokens.clone_from(&p.tokens);
             style.token_hash = p.token_hash;
             style.language.clone_from(&p.language);
+            style.html_rtl = p.html_rtl;
             if let Some(dir) = p.layout.get("direction") {
                 style.layout.insert("direction".into(), dir.clone());
             }
@@ -891,9 +895,11 @@ impl Style {
                     style.language = Some(attr.value.clone());
                 }
                 "dir" => {
+                    style.html_rtl = attr.value.eq_ignore_ascii_case("rtl");
                     style.layout.insert(
                         "direction".into(),
-                        direction(&attr.value).ok_or((attr.byte, "Expected ltr or rtl".into()))?,
+                        direction(&attr.value.to_ascii_lowercase())
+                            .ok_or((attr.byte, "Expected ltr or rtl".into()))?,
                     );
                 }
                 _ => {}
@@ -949,7 +955,9 @@ impl Style {
                 if (local || rule.local_prefix.is_some_and(|count| index >= count))
                     && class.split('.').all(|atom| {
                         matches_at_state(node, atom, Some(state), |v| {
-                            if let Some(path) = logical_path(v) {
+                            if matches!(v, "@dir(rtl)" | "@dir(ltr)") {
+                                style.html_rtl == (v == "@dir(rtl)")
+                            } else if let Some(path) = logical_path(v) {
                                 parent.is_some_and(|p| p.paths.contains(&path_key(rule, &path)))
                             } else {
                                 classes.contains(&v)
@@ -3113,7 +3121,7 @@ fn match_tree(
     state: Option<usize>,
     has: &mut dyn FnMut(&str) -> bool,
 ) -> bool {
-    if atom.starts_with("@via(") {
+    if atom.starts_with("@via(") || atom.starts_with("@dir(") {
         return state.is_none() || has(atom);
     }
     if atom.starts_with("@absent(") {

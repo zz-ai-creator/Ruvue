@@ -129,3 +129,5 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 - 直接引入的外部样式中，缺失或循环变量没有可用回退值时仍会产生诊断。已支持的尺寸、物理偏移、背景、透明度、颜色、字体、字距、行高、文字对齐及大小写转换按 unset 计算，不再恢复较早声明的值。em 所引用的字号遵循相同规则。非法运算、替换为空后类型不匹配及其他属性仍有限制。内联样式继续严格报错。
 - `:placeholder-shown` 匹配带占位符且当前投影值为空的输入框和文本域。空格算作内容。自身、兄弟节点及祖先都可依赖此状态。`::placeholder` 单独控制占位符绘制。关系选择器内的 [disabled] 按候选控件实际禁用状态判断。
 - label 可保留与输入框并列的显式 span 子节点。控件前后的混合句子仍需显式文字节点。横向书写支持 inset-inline、inset-block 及各自的 start/end 长属性。translate 和 transform-origin 的单轴可通过 calc 混合百分比及像素，支持已解析的字体相对单位，尚不支持运动值中的视口相对长度。
+
+`:dir(ltr)` 和 `:dir(rtl)` 按最近的静态 HTML `dir` 匹配，缺省为 LTR。CSS `direction` 单独控制布局。`[dir]` 只检查当前元素。暂不支持根据内容自动推断方向和在关系过滤条件中使用方向谓词。
