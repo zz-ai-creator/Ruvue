@@ -1,0 +1,92 @@
+[
+  {
+    "assertVisible": "Consumer"
+  },
+  {
+    "assertVisible": "Library"
+  },
+  {
+    "assertVisible": "Title 10"
+  },
+  {
+    "assertVisible": "Snapshot 0"
+  },
+  {
+    "assertVisible": "Events 0"
+  },
+  {
+    "assertVisible": "Fallback 0"
+  },
+  {
+    "click": "Parent 10"
+  },
+  {
+    "assertVisible": "Title 11"
+  },
+  {
+    "click": "Advance 0"
+  },
+  {
+    "assertVisible": "Snapshot 1"
+  },
+  {
+    "assertVisible": "Events 1"
+  },
+  {
+    "assertVisible": "Title 12"
+  },
+  {
+    "assertVisible": "Parent 12"
+  },
+  {
+    "click": "Other 0"
+  },
+  {
+    "assertVisible": "Fallback 1"
+  },
+  {
+    "assertVisible": "Events 1"
+  },
+  {
+    "assertVisible": "Snapshot 1"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertHidden": "Consumer"
+  },
+  {
+    "assertHidden": "Advance 1"
+  },
+  {
+    "assertVisible": "Snapshot -1"
+  },
+  {
+    "assertVisible": "Fallback 1"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertVisible": "Snapshot 0"
+  },
+  {
+    "assertVisible": "Title 12"
+  },
+  {
+    "click": "Advance 0"
+  },
+  {
+    "assertVisible": "Events 2"
+  },
+  {
+    "assertVisible": "Snapshot 1"
+  },
+  {
+    "assertVisible": "Parent 13"
+  },
+  {
+    "assertVisible": "Fallback 1"
+  }
+]

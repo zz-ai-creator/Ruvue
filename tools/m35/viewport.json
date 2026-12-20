@@ -1,0 +1,10 @@
+{"version":1,"steps":[
+  {"assertVisible":"A 1 0 0 200 200 200 80 true"},
+  {"assertVisible":"B 0 0"},
+  {"wheel":{"at":[20,30],"deltaX":40,"deltaY":60}},
+  {"assertVisible":"A 2 40 60 200 200 200 80 true"},
+  {"assertVisible":"B 0 0"},
+  {"wheel":{"at":[20,100],"deltaY":500}},
+  {"assertVisible":"B 0 200"},
+  {"assertVisible":"A 2 40 60 200 200 200 80 true"}
+]}

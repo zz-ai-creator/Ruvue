@@ -30,6 +30,8 @@ pub struct Config {
 #[derive(Default, Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub struct Runtime {
+    #[serde(rename = "host-features", skip_serializing_if = "Option::is_none")]
+    pub host_features: Option<Vec<String>>,
     pub engine: Option<String>,
 }
 #[derive(Default, Deserialize, Serialize, Clone)]
@@ -155,6 +157,9 @@ fn package_from_config(
         && config.scripts.is_empty()
     {
         return Err(format!("{} requires an entry or public exports", root.display()).into());
+    }
+    if let Some(names) = &config.runtime.host_features {
+        crate::host_features::normalize(names.iter().cloned())?;
     }
     if !matches!(config.assets.mode.as_str(), "embed" | "copy" | "external") {
         return Err("Expected assets.mode embed, copy or external".into());

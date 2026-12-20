@@ -110,8 +110,8 @@ fn decode_document(data:Wire)->Result<Document,String>{
     #[cfg(feature = "script")]
     for n in &data.nodes {
         let b=&n.bindings;
-        for s in [&b.click,&b.close,&b.focus,&b.blur,&b.pointer_enter,&b.pointer_leave,&b.load,&b.error]
-            .into_iter().chain(&b.form_events).filter_map(Option::as_deref)
+        for s in [&b.viewport_event,&b.click,&b.close,&b.focus,&b.blur,&b.pointer_enter,&b.pointer_leave,&b.load,&b.error]
+            .into_iter().chain(&b.form_events).chain(b.gestures.iter().flatten()).filter_map(Option::as_deref)
             .chain(b.keys.iter().map(|k|k.handler.as_str())) {
             let name=/* @event_name */;
             handlers.insert(symbol(s),symbol(&name));
@@ -143,7 +143,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
         flags:bridge.flags.into(),
         #[cfg(feature = "script")]
         kinds:bridge.kinds.iter().map(|k|match k.as_str(){
-            "Float"=>Ok(Kind::Float), "Int"=>Ok(Kind::Int),
+            "Float"|"F32"|"F64"=>Ok(Kind::Float), "Int"=>Ok(Kind::Int),
             "String"=>Ok(Kind::String),"Bool"=>Ok(Kind::Bool),
             _=>Err("Invalid slot type")
         }).collect::<Result<Vec<_>,_>>()?.into(),
@@ -289,6 +289,7 @@ fn template(node:&rvui::Node)->Template{
         controls: b.controls.bind(),
         aria_disabled: b.aria_disabled.bind(),
         has_popup: b.has_popup.bind(),
+        popup_x: b.popup_x.bind(), popup_y: b.popup_y.bind(),
         popup_height: b.popup_height.bind(),
         popup_gap: b.popup_gap.bind(),
         popup_auto_width: b.popup_auto_width.bind(),
@@ -337,6 +338,10 @@ fn template(node:&rvui::Node)->Template{
         blur: b.blur.bind(),
         pointer_enter: b.pointer_enter.bind(),
         drag: b.drag.bind(),
+        gestures: b.gestures.bind(),
+        viewport_event: b.viewport_event.bind(),
+        scrollbars:b.scrollbars,
+        windowed:b.windowed,
         graphics: b.graphics.bind(),
         pick: b.pick.bind(),
         pointer_leave: b.pointer_leave.bind(),

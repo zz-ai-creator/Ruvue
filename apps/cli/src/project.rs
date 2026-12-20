@@ -12,6 +12,8 @@ pub struct Options {
     pub renderer: String,
     pub texture: bool,
     pub network_images: bool,
+    pub complex_scripts: bool,
+    pub host_features: Option<Vec<String>>,
     pub backend: String,
     pub ruvis_path: Option<PathBuf>,
     pub entry: PathBuf,
@@ -23,6 +25,8 @@ pub struct Options {
     pub static_crt: bool,
     pub watch: bool,
     pub fast: bool,
+    pub strict: bool,
+    pub mount: bool,
     pub ui: bool,
     pub expect_host: Option<String>,
     pub stdin: bool,
@@ -54,6 +58,7 @@ impl Options {
                 "--expect-host" if command == "check" && opts.expect_host.is_none() => {
                     opts.expect_host = Some(value()?);
                 }
+                "--strict" if command == "check" && !opts.strict => opts.strict = true,
                 "--fast" if command == "check" && !opts.fast => opts.fast = true,
                 "--manifest-path" => opts.manifest = Some(value()?.into()),
                 "--package" | "-p" => opts.package = Some(value()?),
@@ -78,6 +83,24 @@ impl Options {
                     ) =>
                 {
                     opts.texture = true
+                }
+                "--host-features"
+                    if matches!(
+                        command.as_str(),
+                        "check" | "run" | "build" | "preview" | "render" | "test" | "tree"
+                    ) && opts.host_features.is_none() =>
+                {
+                    opts.host_features = Some(ruvue_build::host_features::normalize(
+                        value()?.split(',').map(str::to_owned),
+                    )?);
+                }
+                "--complex-scripts"
+                    if matches!(
+                        command.as_str(),
+                        "check" | "run" | "build" | "preview" | "render" | "test" | "tree"
+                    ) && !opts.complex_scripts =>
+                {
+                    opts.complex_scripts = true
                 }
                 "--network-images"
                     if matches!(
@@ -131,7 +154,11 @@ impl Options {
                 "--smoke" if matches!(command.as_str(), "preview" | "run") => {
                     opts.preview["smoke"] = true.into()
                 }
-                "--scenario" if command == "test" => opts.preview["scenario"] = value()?.into(),
+                "--mount" if command == "check" => opts.mount = true,
+                "--scenario" if matches!(command.as_str(), "test" | "check") => {
+                    opts.preview["scenario"] = value()?.into();
+                    opts.mount = command == "check";
+                }
                 "--output" if command == "render" => opts.preview["output"] = value()?.into(),
                 "--advance-ms" if matches!(command.as_str(), "render" | "tree") => {
                     let ms = value()?
@@ -196,6 +223,17 @@ impl Options {
                 return Err("Use check --ui on one development application without --fast, --release or textures".into());
             }
             opts.fast = true;
+        }
+        if opts.mount && (opts.fast || opts.workspace) {
+            return Err("Mounted checks require one application without --fast or --ui".into());
+        }
+        if opts.host_features.is_some() && opts.fast {
+            return Err("--host-features requires a generated host".into());
+        }
+        if opts.complex_scripts && opts.fast {
+            return Err(
+                "--complex-scripts needs a generated host, unavailable with --fast or --ui".into(),
+            );
         }
         if opts.backend != "ruvis" {
             return Err(format!("Unavailable UI backend {}. Use ruvis", opts.backend).into());

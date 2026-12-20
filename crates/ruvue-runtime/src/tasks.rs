@@ -48,6 +48,8 @@ struct Route {
     owner: Arc<Key>,
     clock: Option<Clock>,
     waiting: bool,
+    frame: bool,
+    notification: Option<bool>,
 }
 
 #[derive(Default)]
@@ -56,6 +58,7 @@ struct Registry {
     running: usize,
     slots: BTreeMap<usize, Route>,
     ready: VecDeque<usize>,
+    frames: Vec<usize>,
 }
 
 struct Shared {
@@ -110,6 +113,8 @@ impl TaskPort {
                 owner: owner.clone(),
                 clock,
                 waiting: job,
+                frame: clock.is_none() && !job,
+                notification: None,
             },
         );
         if job {
@@ -126,14 +131,27 @@ impl TaskPort {
     pub(crate) fn remove(&self, id: usize) {
         let mut r = self.0.registry.lock().unwrap();
         if let Some(route) = r.slots.remove(&id) {
+            if route.frame {
+                r.frames.retain(|&x| x != id);
+            }
             if route.clock.is_some() {
                 self.0.dirty.store(true, Ordering::Release);
             }
-            if route.waiting {
+            if route.waiting || route.notification.is_some() {
                 r.ready.retain(|&x| x != id);
                 self.0.available.notify_all();
             }
         }
+    }
+    /// Detach this presentation's requests before invoking any code.
+    #[doc(hidden)]
+    pub fn frame_batch(&self) -> Vec<usize> {
+        std::mem::take(&mut self.0.registry.lock().unwrap().frames)
+    }
+    pub(crate) fn frame_owner(&self, id: usize) -> Option<Arc<Key>> {
+        let r = self.0.registry.lock().unwrap();
+        let route = r.slots.get(&id)?;
+        (route.frame).then(|| route.owner.clone())
     }
     fn finish(&self, id: usize) {
         let mut r = self.0.registry.lock().unwrap();
@@ -151,7 +169,7 @@ impl TaskPort {
         (if clock {
             route.clock.is_some()
         } else {
-            route.waiting
+            route.waiting || route.notification == Some(true)
         })
         .then(|| route.owner.clone())
     }
@@ -200,8 +218,42 @@ impl TaskPort {
     }
 }
 
+/// A coalescing, thread-safe wake handle scoped to one mounted component.
+/// Dropping the component or cancelling the task invalidates every clone.
+#[derive(Clone)]
+pub struct Notifier {
+    shared: std::sync::Weak<Shared>,
+    id: usize,
+}
+impl Notifier {
+    /// True if queued or already pending. This does not acknowledge delivery.
+    pub fn notify(&self) -> bool {
+        let Some(shared) = self.shared.upgrade() else {
+            return false;
+        };
+        let mut registry = shared.registry.lock().unwrap();
+        let Some(pending) = registry
+            .slots
+            .get_mut(&self.id)
+            .and_then(|r| r.notification.as_mut())
+        else {
+            return false;
+        };
+        if *pending {
+            return true;
+        }
+        *pending = true;
+        registry.ready.push_back(self.id);
+        drop(registry);
+        shared.available.notify_all();
+        (shared.wake)();
+        true
+    }
+}
+
 type Apply<S> = Box<dyn FnOnce(&mut S, bool)>;
 enum Callback<S> {
+    Notify(Box<dyn FnMut(&mut S)>),
     Timer {
         repeat: bool,
         tick: Box<dyn FnMut(&mut S)>,
@@ -316,6 +368,61 @@ impl<S> Tasks<S> {
             false
         });
     }
+    /// Register a worker-to-component signal. Put data into an application-owned
+    /// queue before notifying and drain it on delivery. No polling is required.
+    pub fn on_notify(
+        &mut self,
+        key: &'static str,
+        callback: impl FnMut(&mut S) + 'static,
+    ) -> Outcome<Notifier> {
+        self.cancel(key);
+        let id = self.port.register(&self.owner, None, false)?;
+        {
+            let mut r = self.port.0.registry.lock().unwrap();
+            let route = r.slots.get_mut(&id).unwrap();
+            route.frame = false;
+            route.notification = Some(false);
+        }
+        self.entries.insert(
+            id,
+            Entry {
+                key,
+                callback: Callback::Notify(Box::new(callback)),
+            },
+        );
+        Ok(Notifier {
+            shared: Arc::downgrade(&self.port.0),
+            id,
+        })
+    }
+    /// Run once after the next host frame. Reusing the key supersedes pending
+    /// work. This callback is local to the component and needs no timer.
+    pub fn after_frame(
+        &mut self,
+        key: &'static str,
+        tick: impl FnOnce(&mut S) + 'static,
+    ) -> Outcome<()> {
+        self.cancel(key);
+        let id = self.port.register(&self.owner, None, false)?;
+        let mut tick = Some(tick);
+        self.entries.insert(
+            id,
+            Entry {
+                key,
+                callback: Callback::Timer {
+                    repeat: false,
+                    tick: Box::new(move |s| {
+                        if let Some(f) = tick.take() {
+                            f(s)
+                        }
+                    }),
+                },
+            },
+        );
+        self.port.0.registry.lock().unwrap().frames.push(id);
+        (self.port.0.wake)();
+        Ok(())
+    }
     pub fn after(
         &mut self,
         key: &'static str,
@@ -395,7 +502,7 @@ impl<S> Tasks<S> {
             || self
                 .entries
                 .values()
-                .any(|e| e.key == key && matches!(e.callback, Callback::Timer { .. }))
+                .any(|e| e.key == key && !matches!(e.callback, Callback::Job { .. }))
         {
             self.cancel(key);
         }
@@ -448,6 +555,26 @@ impl<S> Tasks<S> {
         };
         let key = entry.key;
         match &mut entry.callback {
+            Callback::Notify(callback) => {
+                if clock {
+                    return false;
+                }
+                let mut registry = self.port.0.registry.lock().unwrap();
+                let Some(pending) = registry
+                    .slots
+                    .get_mut(&id)
+                    .and_then(|r| r.notification.as_mut())
+                else {
+                    return false;
+                };
+                if !*pending {
+                    return false;
+                }
+                *pending = false;
+                drop(registry);
+                callback(state);
+                return true;
+            }
             Callback::Timer { repeat, tick } => {
                 if !clock {
                     return false;

@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { first: String, second: String, count: i32 }
+impl State {
+    fn observe(&mut self, x: f64, y: f64, mx: f64, my: f64, w: f64, h: f64, shown: bool) {
+        self.count += 1;
+        self.first = format!("A {} {x} {y} {mx} {my} {w} {h} {shown}", self.count);
+    }
+    fn other(&mut self, x: f64, y: f64) { self.second = format!("B {x} {y}"); }
+}
+</script>
+<template>
+  <window width="480px" height="300px">
+    <div class="panel" @viewport="observe"><div class="content"/></div>
+    <div class="panel" @viewport="other"><div class="content"/></div>
+    <text>{{ first }}</text>
+    <text>{{ second }}</text>
+  </window>
+</template>
+<style>
+.panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
+.content { width: 400px; height: 280px; flex-shrink: 0; }
+</style>

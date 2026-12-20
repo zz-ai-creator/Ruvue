@@ -1,0 +1,8 @@
+{"version":1,"steps":[
+  {"doubleClick":[20,30]},
+  {"assertVisible":"Open 20 30"},
+  {"contextMenu":[44,38]},
+  {"assertVisible":"Menu 44 38"},
+  {"key":"Tab"},
+  {"assertFocused":"Next"}
+]}

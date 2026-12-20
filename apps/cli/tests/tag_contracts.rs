@@ -63,6 +63,12 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     }
     for (tag, name) in [
         ("div", "data-*"),
+        ("div", "scrollbars"),
+        ("div", "@viewport"),
+        ("div", "@dblclick"),
+        ("div", "@contextmenu"),
+        ("button", "@dblclick"),
+        ("button", "@contextmenu"),
         ("button", "aria-current"),
         ("input", "aria-hidden"),
         ("textarea", "rows"),
@@ -168,6 +174,13 @@ fn block_diagnostics_and_unsupported_markup() {
     let block = r#"<div class="row">First</div>"#;
     let d = check(block, "flex-direction: column;", true);
     assert_eq!(d["diagnostics"][0]["code"], "RV9101");
+    let plain = Command::new(env!("CARGO_BIN_EXE_ruvue"))
+        .current_dir(&dir)
+        .args(["check", "App.rv", "--fast", "--strict"])
+        .output()
+        .unwrap();
+    assert_eq!(plain.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&plain.stderr).contains("RV9101"));
     assert_eq!(d["diagnostics"][0]["line"], 3);
     assert_eq!(d["diagnostics"][0]["severity"], "warning");
     assert_eq!(
@@ -593,5 +606,50 @@ fn checkbox_visibility_and_description() {
             );
         }
     }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn strict_check_reports_external_declarations_at_original_source_offsets() {
+    let dir = std::env::temp_dir().join(format!("rv-strict-css-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("App.rv"),r#"<template><window><div class="item"/></window></template><style src="./local.css"></style>"#).unwrap();
+    let css = "/* 示例 */\n.item { color: red; border-bottom: 1px solid blue; }";
+    fs::write(dir.join("local.css"), css).unwrap();
+    let normal = invoke(&dir, &["check", "App.rv", "--fast"], "auto", true);
+    let strict = invoke(
+        &dir,
+        &["check", "App.rv", "--fast", "--strict"],
+        "auto",
+        false,
+    );
+    assert_eq!(normal["diagnostics"], strict["diagnostics"]);
+    let d = &strict["diagnostics"][0];
+    assert_eq!(d["code"], "RV9102");
+    assert_eq!(d["severity"], "warning");
+    assert_eq!(d["line"], 2);
+    assert_eq!(d["byte"], css.find("border-bottom").unwrap());
+    assert_eq!(d["column"], ".item { color: red; ".chars().count() + 1);
+    assert!(d["file"].as_str().unwrap().ends_with("local.css"));
+    fs::write(dir.join("local.css"), ".item { color: red; bad ???; }").unwrap();
+    let recovery = invoke(
+        &dir,
+        &["check", "App.rv", "--fast", "--strict"],
+        "auto",
+        false,
+    );
+    assert!(
+        recovery["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("CSS recovery")
+    );
+    fs::write(dir.join("local.css"), ".item { color: red; }").unwrap();
+    invoke(
+        &dir,
+        &["check", "App.rv", "--fast", "--strict"],
+        "auto",
+        true,
+    );
     fs::remove_dir_all(dir).unwrap();
 }

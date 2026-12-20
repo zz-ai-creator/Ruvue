@@ -207,6 +207,7 @@ fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> bool) {
 mod flow;
 pub use flow::Flow;
 mod css;
+pub mod css_diagnostics;
 pub mod native;
 /// Shared CSS color expressions for feature queries and native painting.
 pub mod perceptual;
@@ -699,6 +700,9 @@ pub struct Link {
 pub struct Component {
     #[serde(skip)]
     api: ComponentApi,
+    /// Public contracts captured before Rust composition consumes child templates.
+    #[serde(skip)]
+    pub imported_apis: BTreeMap<std::path::PathBuf, ComponentApi>,
     #[serde(skip)]
     pub rust: Option<rust::Module>,
     pub links: Vec<Link>,
@@ -1012,6 +1016,7 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
     let mut component = Component {
         rust,
         api,
+        imported_apis: BTreeMap::new(),
         links: vec![],
         root,
         styles,

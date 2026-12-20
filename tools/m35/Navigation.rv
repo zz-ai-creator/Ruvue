@@ -1,0 +1,61 @@
+<template>
+  <window width="360px" height="480px">
+    <div id="rows" class="view" :class="{ collapsed: hidden }"/>
+    <button @click="queue">Queue</button>
+    <button @click="show">Show</button>
+    <button @click="inspect">Inspect</button>
+    <button @click="report">Report</button>
+    <button @click="end">End</button>
+    <button @click="remove">Remove</button>
+    <button @click="verify">Verify</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<style>
+.view { width:320px; height:96px; }
+.collapsed { height:0px; }
+</style>
+<script lang="rust">
+use app::{Collection as C, Reply};
+struct State { hidden:bool, key:i32, row:u64, bad:u64, status:String }
+fn init()->State { State{hidden:true,key:7,row:0,bad:0,status:String::new()} }
+fn rows(reverse:bool)->C {
+    C::Rows((0..10000).map(|i| {
+        let k=if reverse {9999-i} else {i};
+        (k,24.,format!("Record {k}"))
+    }).collect())
+}
+impl State {
+    fn queue(&mut self,tasks:&mut Tasks<Self>) {
+        let list=tasks.host().reference("rows").unwrap();
+        list.collection(rows(false));
+        list.collection(C::SeekIndex(4000));
+        list.collection(C::Seek(7));
+        list.collection(rows(true));
+    }
+    fn show(&mut self) { self.hidden=false; }
+    fn inspect(&mut self,tasks:&mut Tasks<Self>) {
+        self.row=tasks.host().reference("rows").unwrap().collection(C::Row(self.key as u32)).unwrap();
+    }
+    fn report(&mut self,tasks:&mut Tasks<Self>) {
+        if let Some(Reply::Data(d))=tasks.host().take_result(self.row) {
+            self.status=format!("Row {} {}",d["index"],d["mounted"]);
+        }
+    }
+    fn end(&mut self,tasks:&mut Tasks<Self>) {
+        let list=tasks.host().reference("rows").unwrap();
+        self.key=0;
+        list.collection(C::SeekIndex(9999));
+        self.bad=list.collection(C::SeekIndex(10000)).unwrap();
+    }
+    fn remove(&mut self,tasks:&mut Tasks<Self>) {
+        let list=tasks.host().reference("rows").unwrap();
+        list.collection(C::Rows(vec![(1,24.,"Retained".into())]));
+        self.bad=list.collection(C::Seek(0)).unwrap();
+        self.status.clear();
+    }
+    fn verify(&mut self,tasks:&mut Tasks<Self>) {
+        if matches!(tasks.host().take_result(self.bad),Some(Reply::Rejected)) { self.status="Rejected".into(); }
+    }
+}
+</script>

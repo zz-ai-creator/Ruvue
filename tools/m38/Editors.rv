@@ -1,0 +1,27 @@
+<template>
+  <window @keydown.delete.prevent="remove" @keydown.escape.prevent="restore" width="360px" height="280px">
+    <div id="results" windowing="fixed" class="viewport">
+      <EditorRow v-for="item in items" :key="item.id" :label="item.label"/>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::EditorRow;
+struct Item { id:i32, label:String }
+struct State { items:Vec<Item> }
+fn init() -> State {
+    let count = std::env::var("RUVUE_TEST_ROWS").map_or(100, |n|n.parse().unwrap());
+    State { items:(0..count).map(|id| Item{id,label:format!("Row {id}")}).collect() }
+}
+impl State {
+    fn remove(&mut self){self.items.retain(|row|row.id != 0);}
+    fn restore(&mut self){
+        if !self.items.iter().any(|row|row.id==0){
+            self.items.insert(0, Item{id:0,label:"Row 0".into()});
+        }
+    }
+}
+</script>
+<style scoped>
+.viewport { display:flex; flex-direction:column; height:240px; overflow-y:auto; flex-shrink:0; }
+</style>

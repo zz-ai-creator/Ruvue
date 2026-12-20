@@ -65,7 +65,7 @@ pub(super) fn capabilities() -> Value {
         "eventArguments": true,
         "buttonDrag":{"events":["drag","dragend","dragcancel"],"offsets":"logical-pixels-from-press"},
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"dblclick"},
-        "tasks": {"parameter":"&mut Tasks<State>", "methods":["after","every","ordered","latest","cancel"],"checkpoint":"awaitTasks"},
+        "tasks": {"parameter":"&mut Tasks<State>", "methods":["once","delay","debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame"],"checkpoint":"awaitTasks"},
         "watch": true,
         "uiCheck":{"command":"check --ui --json","compare":"--expect-host","field":"hostFingerprint","nativeChecked":false},
         "scriptWatch":{"entry":["ts","js"],"engines":["quickjs","v8"],"optIn":"--watch","scriptState":"remount"},
@@ -127,6 +127,9 @@ pub(super) fn capabilities() -> Value {
             "linking": false,
         },
     });
+    rust_view["externalRows"] =
+        json!({"macro":"view_columns!","readOnly":true,"aliases":true,"types":"scalar"});
+    rust_view["check"] = json!({"strict":"--strict","warningCodes":["RV9101","RV9102"],"modes":["full","fast","ui","mount","scenario"]});
     rust_view["release"] = json!({"viewFormat":"rvui-binary-v2","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size","staticCrt":"--static-crt"});
     rust_view["release"]["viewFormats"] = json!(["rvui-binary-v2", "rvui-binary-v3"]);
     let mut capabilities = json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}});
@@ -237,7 +240,7 @@ pub(super) fn capabilities() -> Value {
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"references":{"scope":"ancestor instance","attribute":"native-ref","identity":"mount","order":"live","results":256,"consumption":"once","subscription":"component clock, latest change only"},"runtime":["native","quickjs","v8"],
-        "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending"],
+        "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending","after_frame","on_notify"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
         "clipboard":{"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
@@ -247,6 +250,29 @@ pub(super) fn capabilities() -> Value {
         "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick","firstFocus","scrollBy","smooth","stopScroll","top","bottom","reveal","local","measure","extendLeft","extendRight","extendUp","extendDown","extendHome","extendEnd","type","placeCaret","copy","cut","paste","selected","selectText","clearSelection","selectionText","announce","listen","canvas","drawing","motion","collection","profile","report","nextFrame"],"pick":"Rust Drawing viewport"},
         "snapshots":["viewport","element","pick"],"snapshotClock":"last presented frame"
     });
+    capabilities["rustView"]["pointerCoordinates"] = json!({
+        "unit":"logical client px",
+        "contextmenu":["$event.x","$event.y"], "dblclick":["$event.x","$event.y"],
+        "drag":["$event.dx","$event.dy"], "dragend":["$event.x","$event.y"],
+        "dragcancel":[], "groupDragRequires":"pointer-group-drag 1",
+        "pointPopover":{"bindings":[":anchor-x",":anchor-y"],"requires":"overlay-point 1"}
+    });
+    capabilities["rustView"]["clickModifiers"] = json!({
+        "requires":"activation-modifiers 1",
+        "fields":["$event.shiftKey","$event.ctrlKey","$event.altKey","$event.metaKey"],
+        "scenario":{"click":{"label":"Second","ctrl":true}}
+    });
+    capabilities["keyboard"]["arguments"] =
+        json!(["key", "code", "shift", "ctrl", "alt", "meta", "repeat"]);
+    capabilities["keyboard"]["code"] = json!({"requires":"physical-key-listener 1","fallback":""});
+    capabilities["scriptHost"]["collection"]["navigation"] = json!({
+        "rust":["scroll_to","scroll_to_index","scroll_to_key"],
+        "directRequires":"list-navigation 1","fallback":"logical offset"
+    });
+    capabilities["scriptHost"]["diagnostics"]["frameTrace"] = json!({
+        "enable":"RUVUE_FRAME_TRACE=1","desktop":true,"output":"stderr"
+    });
+    capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":false,"requires":"ruvis/complex-scripts","evidence":"toolchain.host.complexScripts"});
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
     capabilities
@@ -298,6 +324,16 @@ fn reject_vm(o: &Options, chain: Vec<PathBuf>, mixed: bool) -> Result<Value> {
 }
 
 pub fn execute(o: &Options) -> Result<Value> {
+    if o.mount {
+        let mut run = o.clone();
+        run.mount = false;
+        let scenario = !o.preview["scenario"].is_null();
+        run.command = if scenario { "test" } else { "tree" }.to_owned();
+        run.preview["command"] = json!(run.command);
+        let mut data = execute(&run)?;
+        data["checkMode"] = json!(if scenario { "scenario" } else { "mount" });
+        return Ok(data);
+    }
     let cmd = o.command.as_str();
     if cmd == "test" && o.preview["scenario"].is_null() {
         return Err("Pass --scenario FILE.json".into());
@@ -439,6 +475,14 @@ pub fn execute(o: &Options) -> Result<Value> {
         return Err("Texture sources require a script and a Rust adapter".into());
     }
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
+    if o.json
+        && matches!(
+            cmd,
+            "context" | "check" | "run" | "preview" | "render" | "test" | "tree" | "build"
+        )
+    {
+        result["toolchain"] = toolchain::application(o);
+    }
     if rust {
         result["behavior"] = json!(if mixed { "mixed" } else { "rust" });
         result["catalog"] = json!(program.behavior.as_ref().unwrap().catalog());
@@ -480,6 +524,12 @@ pub fn execute(o: &Options) -> Result<Value> {
         result["diagnostics"].as_array_mut().unwrap().push(d);
         if !o.json && cmd == "check" {
             eprintln!("warning RV9101: {warning}. Set display: flex or remove the declaration.");
+        }
+    }
+    if let Some(request) = &o.host_features {
+        ruvue_build::host_features::check_program(&program, request)?;
+        if cmd == "render" && !request.iter().any(|f| f == "png") {
+            return Err("PNG output requires host feature png".into());
         }
     }
     let offline = matches!(cmd, "tree" | "render" | "test");
@@ -548,6 +598,11 @@ pub fn execute(o: &Options) -> Result<Value> {
                 desktop_script_host(&program, engine, &o.renderer)
             };
             let mut hash = Sha256::new();
+            if let Some(request) = &o.host_features {
+                hash.update(serde_json::to_vec(&ruvue_build::host_features::resolve(
+                    request, false,
+                )?)?);
+            }
             for field in [engine, &o.renderer, &host] {
                 hash.update(field.as_bytes());
                 hash.update([0]);
@@ -580,7 +635,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             }
             result["checkMode"] = json!(if o.fast { "contracts" } else { "full" });
             result["nativeChecked"] = json!(false);
-            if !o.fast && (rust || has_rs) {
+            if !o.fast && (rust || has_rs || o.complex_scripts || o.host_features.is_some()) {
                 let mut code = source(&program, true, false, "software", engine, o.release, false);
                 ruvue_build::bindings::install(
                     o.project.as_ref(),
@@ -588,10 +643,11 @@ pub fn execute(o: &Options) -> Result<Value> {
                     &mut code,
                     true,
                 )?;
-                build(o, engine, &code, true, false, &[], Some(&program))?;
+                let (_, report) = build(o, engine, &code, true, false, &[], Some(&program))?;
+                result["toolchain"]["host"] = report;
                 result["nativeChecked"] = json!(true);
             }
-            if !o.json {
+            if !o.json && !o.strict {
                 return Ok(Value::Null);
             }
         }
@@ -639,6 +695,12 @@ pub fn execute(o: &Options) -> Result<Value> {
             let renderer = crate_dir(o)?;
             if supports_renderer_capability(renderer.as_deref(), "desktop-events") {
                 code = ruvue_backend_ruvis::desktop_events_host(&code);
+            }
+            if supports_renderer_capability(renderer.as_deref(), "clip-bounds") {
+                code = ruvue_backend_ruvis::clip_bounds_host(&code);
+            }
+            if supports_renderer_capability(renderer.as_deref(), "list-navigation") {
+                code = ruvue_backend_ruvis::list_navigation_host(&code);
             }
             if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
                 code = ruvue_backend_ruvis::listener_host(&code);
@@ -733,14 +795,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             } else {
                 generate(probe)?
             };
-            let Built {
-                binary,
-                cached,
-                cache_info,
-                rebuilt,
-                _lease,
-                _lock,
-            } = build(
+            let (artifact, report) = build(
                 o,
                 engine,
                 &code,
@@ -748,8 +803,16 @@ pub fn execute(o: &Options) -> Result<Value> {
                 probe,
                 if shared { &[] } else { &assets },
                 (rust || !shared).then_some(&program),
-            )?
-            .ok_or("Missing build artifact")?;
+            )?;
+            result["toolchain"]["host"] = report;
+            let Built {
+                binary,
+                cached,
+                cache_info,
+                rebuilt,
+                _lease,
+                _lock,
+            } = artifact.ok_or("Missing build artifact")?;
             if rust && !compiled && cmd == "build" {
                 let view = binary.with_extension("rvui");
                 builder::update_bytes(&view, document.as_deref().unwrap())?;
@@ -1315,7 +1378,7 @@ fn build(
     probe: bool,
     assets: &[packages::Asset],
     program: Option<&Program>,
-) -> Result<Option<Built>> {
+) -> Result<(Option<Built>, Value)> {
     let checking = o.command == "check";
     let rust = program.and_then(|p| p.behavior.as_ref());
     let shared = program.is_none() || rust.is_some();
@@ -1341,6 +1404,20 @@ fn build(
         source
     };
     let upgraded;
+    let clipped;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "clip-bounds") {
+        clipped = ruvue_backend_ruvis::clip_bounds_host(source);
+        clipped.as_str()
+    } else {
+        source
+    };
+    let navigation;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "list-navigation") {
+        navigation = ruvue_backend_ruvis::list_navigation_host(source);
+        navigation.as_str()
+    } else {
+        source
+    };
     let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
         upgraded = ruvue_backend_ruvis::listener_host(source);
         upgraded.as_str()
@@ -1365,6 +1442,39 @@ fn build(
             .flatten()
     } else {
         None
+    };
+    let ui_only = offline && imports.is_none_or(|i| i.is_empty());
+    let mut api = if ui_only {
+        vec!["ui".to_string()]
+    } else {
+        vec!["desktop".to_string()]
+    };
+    let explicit = o.host_features.is_some();
+    let specialized;
+    let source = if let Some(request) = &o.host_features {
+        if o.renderer == "gles" || o.texture || o.complex_scripts {
+            return Err(
+                "Explicit --host-features currently requires software without --complex-scripts"
+                    .into(),
+            );
+        }
+        let root = ruvis.as_ref().ok_or(
+            "--host-features requires a modular --ruvis-path. Omit it to keep the full registry defaults.",
+        )?;
+        let table = fs::read_to_string(root.join("Cargo.toml"))?.parse::<toml::Table>()?;
+        api = ruvue_build::host_features::resolve(request, ui_only)?;
+        for f in &api {
+            if table.get("features").and_then(|v| v.get(f)).is_none() {
+                return Err(format!(
+                    "Selected Ruvis lacks feature {f}. Use a modular --ruvis-path"
+                )
+                .into());
+            }
+        }
+        specialized = ruvue_build::host_features::specialize(source, &api);
+        specialized.as_str()
+    } else {
+        source
     };
     let mut target = policy.target(engine);
     if o.static_crt {
@@ -1391,6 +1501,13 @@ fn build(
         &target,
         &policy.root,
     ))?);
+    if explicit {
+        digest.update(b"host-features-v1");
+        digest.update(serde_json::to_vec(&api)?);
+    }
+    if o.complex_scripts {
+        digest.update(b"complex-scripts");
+    }
     for a in assets {
         digest.update(serde_json::to_vec(&(&a.key, &a.mode, &a.sha256))?);
     }
@@ -1431,11 +1548,15 @@ fn build(
     if o.network_images && runtime {
         features.push("network-images");
     }
-    let api = if offline && imports.is_none_or(|i| i.is_empty()) {
-        "ui"
+    if o.complex_scripts {
+        features.push("ruvis/complex-scripts");
+    }
+    let defaults = if explicit {
+        "default-features=false,"
     } else {
-        "desktop"
+        ""
     };
+    let feature_list = serde_json::to_string(&api)?;
     let mut manifest = format!(
         r#"[workspace]
 [package]
@@ -1450,7 +1571,7 @@ path="main.rs"
 debug=0
 incremental=false
 [dependencies]
-ruvis={{{},features=["{api}"]}}
+ruvis={{{},{defaults}features={feature_list}}}
 "#,
         match &ruvis {
             Some(path) => format!("path={}", toml_path(path)?),
@@ -1598,6 +1719,9 @@ ruvis={{{},features=["{api}"]}}
     };
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        if o.complex_scripts && err.contains("complex-scripts") && err.contains("feature") {
+            return Err(format!("The selected renderer must provide ruvis/complex-scripts. Use --ruvis-path with a compatible Ruvis checkout or omit --complex-scripts.\n{err}").into());
+        }
         if let Some(m) = rust {
             let mut diagnostics = vec![];
             for diag in messages().filter(|v| v["message"]["level"] == "error") {
@@ -1638,8 +1762,27 @@ ruvis={{{},features=["{api}"]}}
         }
         return Err(err.trim().to_owned().into());
     }
+    if explicit {
+        let mut artifacts = messages()
+            .filter(|m| m["reason"] == "compiler-artifact" && m["target"]["name"] == "ruvis");
+        let first = artifacts.next().ok_or("Missing Ruvis feature report")?;
+        if artifacts.next().is_some() {
+            return Err("Multiple Ruvis artifacts. Check application dependencies with cargo tree -e features".into());
+        }
+        let actual: Vec<String> = serde_json::from_value(first["features"].clone())?;
+        ruvue_build::host_features::verify(&api, &actual)?;
+    }
+    let report = if o.json {
+        let mut report = toolchain::host(messages());
+        if explicit {
+            report["hostFeatures"] = json!(api);
+        }
+        report
+    } else {
+        Value::Null
+    };
     if checking {
-        return Ok(None);
+        return Ok((None, report));
     }
     let rebuilt: Vec<String> = messages()
         .filter(|v| v["reason"] == "compiler-artifact" && v["fresh"] == false)
@@ -1729,15 +1872,18 @@ ruvis={{{},features=["{api}"]}}
     if !assets_fresh {
         reasons.push("assets-staged");
     }
-    Ok(Some(Built {
-        binary,
-        cached: fresh && assets_fresh && !missing,
-        cache_info: json!({"key":hash,"mode":mode,"engine":engine,"renderer":o.renderer,
+    Ok((
+        Some(Built {
+            binary,
+            cached: fresh && assets_fresh && !missing,
+            cache_info: json!({"key":hash,"mode":mode,"engine":engine,"renderer":o.renderer,
             "profile":if o.size {"size"}else if o.release {"release"}else{"dev"},"staticCrtRequested":o.static_crt,"cargoFresh":fresh,"changes":reasons}),
-        rebuilt,
-        _lease: lease,
-        _lock: rust.is_some().then_some(lock),
-    }))
+            rebuilt,
+            _lease: lease,
+            _lock: rust.is_some().then_some(lock),
+        }),
+        report,
+    ))
 }
 
 #[cfg(test)]

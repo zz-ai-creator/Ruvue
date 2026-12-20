@@ -1,5 +1,65 @@
 use ruvis::desktop;
+#[derive(Default)]
+struct FrameTrace {
+    window:u64, frame:u64, transaction:u64, last_record:u64,
+    completed_batches:u64,
+    syncs:u64, sync_ns:u64, wakes:Arc<std::sync::atomic::AtomicU64>,
+}
+impl FrameTrace {
+    fn start(scene:&mut Scene)->Option<Self>{
+        if std::env::var_os("RUVUE_FRAME_TRACE").as_deref()!=Some(std::ffi::OsStr::new("1")){return None}
+        static NEXT:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(1);
+        scene.trace(2048);
+        scene.set_render_timing(true);
+        Some(Self{window:NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed),..Self::default()})
+    }
+    fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize,submitted:u64,worker:ruvue_runtime::WorkerProfile,binding_ns:u64) {
+        use ruvue_runtime::app::payload;
+        self.frame+=1;
+        let mut inputs=Vec::new();
+        let mut scrolls=Vec::new();
+        let mut lost=0;
+        for record in s.records(){
+            if record.sequence<=self.last_record {continue}
+            lost+=record.sequence-self.last_record-1;
+            self.last_record=record.sequence;
+            match record.event{
+                ui::Event::Input(_)=>inputs.push(record.sequence),
+                ui::Event::Scroll(..)=>scrolls.push(record.sequence),
+                _=>{}
+            }
+        }
+        let ns=|v:Duration|v.as_nanos().min(u64::MAX as u128) as u64;
+        let work=payload!({"binding":binding_ns,"sync":self.sync_ns,"compute":ns(stats.compute_time),"collect":ns(stats.collect_time),
+            "layout":ns(stats.layout_time),"paint":ns(stats.paint_time),"textLayout":ns(stats.text_layout_time),
+            "textPaint":ns(stats.text_paint_time),"present":stats.present_time.map(ns),
+            "queuedLatency":stats.queued_latency.map(ns)});
+        // Aggregate only completed worker batches since the previous presentation.
+        // Timing a batch and drawing its result may span different input frames.
+        self.completed_batches+=worker.batches as u64;
+        let batches=payload!({"submittedThrough":submitted,"completedThrough":self.completed_batches,"count":worker.batches,"events":worker.events,
+            "patchEntries":worker.patch_entries,"patchBytes":worker.patch_bytes,
+            "evaluated":worker.evaluated,"reused":worker.reused,"native":worker.native,
+            "ns":{"queue":ns(worker.queue),"execution":ns(worker.execution),
+                "transfer":ns(worker.transfer),"delivery":ns(worker.delivery)}});
+        #[cfg(feature = "gles")]
+        let gpu=payload!({"renderer":stats.gpu_renderer.as_deref(),"fallback":stats.gpu_fallback.as_deref(),
+            "paths":stats.gpu_paths,"readbackBytes":stats.gpu_readback_bytes,"uploadBytes":stats.gpu_upload_bytes});
+        #[cfg(not(feature = "gles"))]
+        let gpu=payload!(null);
+        let entry=payload!({"kind":"ruvue.frame","version":1,"window":self.window,"frame":self.frame,
+            "transaction":self.transaction,"syncs":self.syncs,"mounted":mounted,
+            "wakes":self.wakes.swap(0,std::sync::atomic::Ordering::Relaxed),
+            "inputs":inputs,"scrolls":scrolls,"lost":lost,"ns":work,"worker":batches,"gpu":gpu,
+            "cache":{"textEntries":s.text_cache_entries(),"softwareBytes":s.render_cache_bytes()},
+            "layoutPasses":stats.layout_passes,"collected":stats.collected});
+        eprintln!("{entry}");
+        self.syncs=0;
+        self.sync_ns=0;
+    }
+}
 struct WindowState {
+    frame_trace:Option<FrameTrace>,
     // @watch_state
     bridge: Bridge,
     live: Live,
@@ -16,7 +76,14 @@ impl WindowState {
     }
     fn sync(&mut self, scene: &mut Scene) {
         if let Err(e)=self.bridge.replace_hint(&self.live,scene){self.fail(e);return;}
-        if let Err(e) = self.live.sync(scene, &self.bridge.model) {
+        let start=self.frame_trace.as_ref().map(|_|std::time::Instant::now());
+        let result=self.live.sync(scene,&self.bridge.model);
+        if let (Some(start),Some(trace))=(start,self.frame_trace.as_mut()){
+            trace.syncs+=1;
+            trace.transaction+=1;
+            trace.sync_ns+=start.elapsed().as_nanos() as u64;
+        }
+        if let Err(e) = result {
             self.fail(e);
         } else {
             match self.bridge.session.worker.commit_view() {
@@ -64,6 +131,21 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
         let WindowState {
             bridge, clipboard, live, ..
         } = &mut *view;
+        bridge.app.service_file_clipboard(|op| {
+            use ruvue_runtime::app::FileClipboard as Request;
+            use ui::{Clipboard, Transfer};
+            if clipboard.is_none() {
+                *clipboard = Some(desktop::SystemClipboard::open()?);
+            }
+            let system = clipboard.as_mut().unwrap();
+            match op {
+                Request::Write(paths) => system.write(Transfer::Files(paths)).map(|_| None),
+                Request::Read => match system.read("application/x-file-list")? {
+                    Transfer::Files(paths) => Ok(Some(paths)),
+                    _ => Err("Expected a file list".into()),
+                },
+            }
+        });
         let mut transfer=|op| {
             use ruvue_runtime::app::Clipboard as Request;
             use ui::{Clipboard, Transfer};
@@ -225,17 +307,23 @@ fn desktop_parts(
     // @startup_scene
     let wake = Arc::new(OnceLock::<desktop::Wake>::new());
     let endpoint = wake.clone();
+    let frame_trace=FrameTrace::start(&mut scene);
+    let wakes=frame_trace.as_ref().map(|t|t.wakes.clone());
     let bridge = Bridge::start(SCRIPT, move || {
+        if let Some(wakes)=&wakes {wakes.fetch_add(1,std::sync::atomic::Ordering::Relaxed);}
         if let Some(w) = endpoint.get() {
             w.update(Vec::new);
         }
     })
     .unwrap();
+    let mut bridge=bridge;
+    if frame_trace.is_some(){bridge.session.worker.set_profiling(true);bridge.binding_ns=Some(0);}
     if let Some(reg)=&registration {reg.bind(&bridge.app);}
     // @startup_state
     let state = Rc::new(RefCell::new(WindowState {
         bridge,
         live: Live::new(),
+        frame_trace,
         // @watch_init
         clipboard: None,
         armed: false,
@@ -252,13 +340,14 @@ fn desktop_parts(
     let presented = state.clone();
     let frame = state.clone();
     let activate = move |s: &mut Scene, h: Handle| {
+        let flags=activation_flags(s);
         let mut view = input.borrow_mut();
         if view.failure.is_some() {
             return;
         }
         observe(&mut view, s);
         let WindowState { bridge, live, .. } = &mut *view;
-        match bridge.input(live, h) {
+        match bridge.activate_with(live, h, flags) {
             Ok(true) => view.sync(s),
             Ok(false) => {}
             Err(e) => view.fail(e),
@@ -318,6 +407,11 @@ fn desktop_parts(
             }
         }
         let mut view = presented.borrow_mut();
+        let mounted=view.live.mounted.len();
+        let WindowState{frame_trace,bridge,..}=&mut *view;
+        if let Some(trace)=frame_trace {
+            trace.publish(s,stats,mounted,bridge.session.worker.profiled_submissions(),bridge.session.worker.take_profile(),bridge.binding_ns.replace(0).unwrap_or_default());
+        }
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
         if view.failure.is_none() && view.bridge.mounted {
             let WindowState { bridge, live, .. } = &mut *view;

@@ -40,6 +40,7 @@ impl UiHost for Host {
     }
 }
 struct Bridge {
+    binding_ns:Option<u64>,
     app:ruvue_runtime::app::Host,
     ports:RefCell<script_tools::Ports>,
     // @task_field
@@ -71,6 +72,7 @@ impl Bridge {
         let notifier=native.port();
 // @mount
         Ok(Self {
+            binding_ns:None,
             app,
             ports:Default::default(),
             // @task_init
@@ -95,9 +97,11 @@ impl Bridge {
         if !self.mounted {
             changed.extend(0..KINDS.len());
         }
+        let binding_start=self.binding_ns.map(|_|std::time::Instant::now());
         self.session.publish(&self.slots, patch)?;
         let slots = self.slots.borrow();
         Self::project(&mut self.model,&mut self.timers,&slots,changed)?;
+        if let (Some(start),Some(ns))=(binding_start,&mut self.binding_ns){*ns+=start.elapsed().as_nanos() as u64;}
         // @surface_publish
         self.mounted = true;
         Ok(true)
@@ -169,6 +173,12 @@ impl Bridge {
         for routed in live.keys.borrow_mut().drain(..) {
             let (event, key, version) = match routed {
                 // @pick_dispatch
+                RoutedCall::Keyboard(event, row, edge, code) => {
+                    let mut args=vec![Value::String(event.into()),Value::String(row),Value::String(edge.key),Value::String(code)];
+                    args.extend([edge.shift,edge.ctrl,edge.alt,edge.meta,edge.repeat].map(Value::Bool));
+                    // @keyboard_payload
+                    continue;
+                }
                 RoutedCall::Key(event, key, version) => (event, key, version),
                 RoutedCall::Drag(event, key, delta) => {
                     let mut args = vec![Value::String(event.into()), Value::String(key)];
@@ -176,7 +186,7 @@ impl Bridge {
                         let units = f64::from(scene.logical_size()[0]) / f64::from(scene.physical_size()[0]);
                         args.extend(offset.map(|v| Value::Number(f64::from(v) * units)));
                     }
-                    self.session.worker.push("__rvDrag", args, Policy::Ordered)?;
+                    // @pointer_payload
                     continue;
                 }
             };
@@ -213,12 +223,30 @@ impl Bridge {
     }
     fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
+        // @frame_batch
+        // @clip_index
         for key in &live.layout_keys {
             let Some(node) = live.mounted.get_mut(key) else { continue };
             let Some(observation) = &mut node.observation else { continue };
-            let (name, _) = live.specs[key.0].layout_event.unwrap();
+            let spec=&live.specs[key.0];
             let bounds = scene.layout_bounds(node.handle)
                 .map_err(|e| ScriptError::Script(format!("Layout query: {e:?}")))?;
+            if let Some(event)=spec.viewport_event {
+                let (x,max_x)=scene.horizontal_range(node.handle).unwrap_or_default();
+                let (y,max_y)=scene.scroll_range(node.handle).unwrap_or_default();
+                let [_,_,width,height]=bounds.unwrap_or_default();
+                let sample=([x,y,max_x,max_y,width.into(),height.into()],bounds.is_some(),/* @clip_lookup */ clips[&node.handle]);
+                if observation.viewport!=Some(sample) {
+                    let mut args=vec![Value::String(event.into()),Value::String(key.1.clone())];
+                    args.extend(sample.0.map(Value::Number));
+                    args.push(Value::Bool(sample.1));
+                    args.extend(sample.2.map(|v|Value::Number(v.into())));
+                    // @viewport_payload
+                    observation.viewport=Some(sample);
+                    sent=true;
+                }
+            }
+            let Some((name,_))=spec.layout_event else {continue};
             if observation.last == Some(bounds) { continue; }
             let mut args = vec![
                 Value::String(name.into()),
@@ -299,6 +327,9 @@ impl Bridge {
         Ok(())
     }
     fn input(&mut self, live: &Live, h: Handle) -> ScriptResult<bool> {
+        self.activate_with(live,h,[false;4])
+    }
+    fn activate_with(&mut self, live:&Live,h:Handle,flags:[bool;4])->ScriptResult<bool> {
         if live.listeners.get(&h).is_some_and(|k| {
             !live.mounted[k].disabled && matches!(live.specs[k.0].button_action,Some("submit"|"reset")) && live.form_owner(k).is_some()
         }) {
@@ -311,6 +342,12 @@ impl Bridge {
             return Ok(false);
         }
         if let Some((name, key)) = call {
+            if modifier_handler(name) {
+                let mut args=vec![Value::String(key)];
+                args.extend(flags.map(Value::Bool));
+                self.session.worker.push(name,args,Policy::Ordered)?;
+                return Ok(false);
+            }
             let version = live
                 .listeners
                 .get(&h)

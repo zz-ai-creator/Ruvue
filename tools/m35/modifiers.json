@@ -1,0 +1,13 @@
+[
+ {"click":{"label":"Second","shift":true,"ctrl":true}},
+ {"assertVisible":"Selected 85 true true false false"},
+ {"click":"First"},
+ {"assertVisible":"Selected 47 false false false false"},
+ {"click":"Reuse"},
+ {"click":{"label":"First","meta":true,"alt":true}},
+ {"assertVisible":"Selected 93 false false true true"},
+ {"contextMenu":[42,55]},
+ {"assertVisible":"Menu 64"},
+ {"click":{"label":"Second","ctrl":true}},
+ {"assertVisible":"Selected 64 false true false false"}
+]

@@ -259,4 +259,6 @@ if (reply && reply.status === "data") {
 - Rust 用 `ElementRef::collection`，TS / JS 用 `request({collection:…})`。使用 `native-ref` 时通过 `elements` 查找。请求被拒绝时没有票据或稍后返回 Rejected。引用只对当前挂载有效。首轮安装后等待布局再定位，移动后等待下一次布局再查挂载。
 - `Rows` 整批替换最多十万行。每项是唯一 u32 键、逻辑高度和文字。`Row(key)` 查询当前索引、起始偏移和是否挂载。`Seek(key)` 或 `SeekIndex(index)` 移至行首，末尾按真实范围夹紧。查询可以命中离屏键。挂载含预挂载，不能证明未遮挡。此接口提供原生文字行，自定义组件继续使用模板循环。
 - `Grid {name,size,tracks}` 创建一次。地址为从零开始的 [行,列]，尺寸为两个轴的数量，各不超过一百万。轨道为逻辑高宽。`Cells` 写稀疏文本，空串删除，每批最多 4096 个不同地址，最多保留 65536 个非空格。列表和网格各限 4 MiB 文本，每条 4096 UTF-8 字节。`Freeze` 指定冻结行列数，`Resize(axis,index,size)` 的轴 0 为行、1 为列。`Select` 接受左闭右开的矩形或空值。`Reveal` 最小滚动，`Cell` 读取离屏标签、挂载、冻结、轨道和选区，`Hit` 将窗口物理像素映射到地址。TS 枚举用小驼峰键，详见类型声明。
+- `MeasureRows(vec![(key, height)])` 接收最多 4096 个不重复键的实测逻辑高度。整批校验后保留顶部键和行内偏移，受末端夹紧限制。失效键拒绝整批，重复提交相同高度返回 Unchanged。`Row` 返回更新后的 `height`。宿主不重传文字，渲染器仍按批重建高度索引。
+- `MergedGrid {name,size,tracks,merges}`（TS 使用 `mergedGrid`）在创建时接受最多 1024 个互不重叠的左闭右开区域。区域成员共享左上角的文字。用两个成员地址写入同一区域会导致整个 `Cells` 批次被拒绝。`Cell` 保留查询地址及其轨道尺寸，文字和挂载状态取合并区域。
 - `profile(true)` 为当前窗口开启逐帧统计，`report()` 取最近一次完成的宿主帧。`requests` 和 `failures` 从开启时累计已处理的非延迟请求及其中的失败，入队前拒绝和延迟票据不计。`frame` 是宿主快照序号。`ns` 内文字绘制属于绘制子项，桌面 present 包含窗口处理，离线为 null。`resources` 仅含文本缓存条目、软件绘制缓存字节和图片待处理标志。报告不含文字、路径或原始输入。导出得到 JSON 字符串，由应用决定存储位置。`profile(false)` 清除报告，后续 report 返回 Rejected。

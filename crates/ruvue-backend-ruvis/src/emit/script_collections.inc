@@ -1,8 +1,8 @@
 
 type Labels = Rc<RefCell<BTreeMap<[usize;2],String>>>;
-type Rows = BTreeMap<u32,(usize,f64,String)>;
+type Rows = BTreeMap<u32,(usize,String)>;
 enum Store {
-    List(Rc<RefCell<Rows>>,Vec<u32>),
+    List(Rc<RefCell<Rows>>,Vec<(u64,f32)>,Vec<f64>),
     Grid(Labels,usize),
 }
 impl Ports {
@@ -32,13 +32,13 @@ fn collection(s:&mut Scene,h:Handle,slot:&mut Slot,cmd:app::Collection)->Option<
     match cmd{
         Rows(rows)=>{
             let mut items=Vec::with_capacity(rows.len());
-            let mut order=Vec::with_capacity(rows.len());
+            let mut offsets=Vec::with_capacity(rows.len());
             let mut labels=BTreeMap::new();
             let mut y=0.;
             for (key,height,label) in rows {
-                labels.insert(key,(order.len(),y,label));
+                labels.insert(key,(items.len(),label));
+                offsets.push(y);
                 items.push((u64::from(key),height));
-                order.push(key);
                 y+=f64::from(height);
             }
             match &mut slot.collection {
@@ -46,47 +46,80 @@ fn collection(s:&mut Scene,h:Handle,slot:&mut Slot,cmd:app::Collection)->Option<
                     let current=Rc::new(RefCell::new(labels));
                     let provider=current.clone();
                     s.keyed_list(h,&items,move |scene,row,k|{
-                        let text=provider.borrow().get(&(k as u32)).ok_or(ui::Error::Invalid)?.2.clone();
+                        let text=provider.borrow().get(&(k as u32)).ok_or(ui::Error::Invalid)?.1.clone();
                         scene.apply(vec![ui::Change::Visual(row,row_text(text))])
                     }).ok()?;
-                    slot.collection=Some(Store::List(current,order));
+                    slot.collection=Some(Store::List(current,items,offsets));
                 }
-                Some(Store::List(current,keys))=>{
-                    let edits=labels.iter().filter_map(|(k,(_,_,v))|{
+                Some(Store::List(current,keys,starts))=>{
+                    let edits=labels.iter().filter_map(|(k,(_,v))|{
                         let row=s.keyed_row(h,u64::from(*k))?;
                         Some(ui::Change::Visual(row,row_text(v.clone())))
                     }).collect();
                     s.update_keyed(h,&items).ok()?;
                     *current.borrow_mut()=labels;
-                    *keys=order;
+                    *keys=items;
+                    *starts=offsets;
                     s.apply(edits).ok()?;
                 }
                 _=>return None,
             }
         }
-        Row(_)|Seek(_)|SeekIndex(_)=>{
-            let Store::List(labels,order)=slot.collection.as_ref()? else{return None};
-            let k=match cmd{Row(k)|Seek(k)=>k,SeekIndex(i)=>*order.get(i)?,_=>return None};
+        MeasureRows(changes)=>{
+            let Store::List(labels,items,offsets)=slot.collection.as_mut()? else{return None};
             let labels=labels.borrow();
-            let (index,offset,_)=labels.get(&k)?;
-            if matches!(cmd,Row(_)){
-                return Some((R::Data(payload!({"key":k,"index":index,"offset":offset,"mounted":s.keyed_row(h,k.into()).is_some()})),false))
+            let mut edits=Vec::with_capacity(changes.len());
+            for (key,height) in changes {
+                let i=labels.get(&key)?.0;
+                let old=items[i].1;
+                if old!=height {edits.push((i,old,height));}
             }
-            return moved(s.scroll_to(h,*offset).ok()?)
+            if edits.is_empty(){return moved(false)}
+            for &(i,_,height) in &edits {items[i].1=height;}
+            // The renderer validates before replacing its index. Roll back our
+            // staged heights too if the new extent is rejected.
+            if s.update_keyed(h,items).is_err(){
+                for (i,old,_) in edits {items[i].1=old;}
+                return None;
+            }
+            let first=edits.iter().map(|e|e.0).min()?;
+            let mut y=offsets[first];
+            for (offset,&(_,height)) in offsets[first..].iter_mut().zip(&items[first..]) {
+                *offset=y;
+                y+=f64::from(height);
+            }
         }
-        Grid{name,size,tracks}=>{
+        Row(_)|Seek(_)|SeekIndex(_)=>{
+            let Store::List(labels,order,offsets)=slot.collection.as_ref()? else{return None};
+            let k=match cmd{Row(k)|Seek(k)=>k,SeekIndex(i)=>order.get(i)?.0 as u32,_=>return None};
+            let labels=labels.borrow();
+            let (index,_)=labels.get(&k)?;
+            let offset=&offsets[*index];
+            if matches!(cmd,Row(_)){
+                return Some((R::Data(payload!({"key":k,"index":index,"offset":offset,"height":order[*index].1,"mounted":s.keyed_row(h,k.into()).is_some()})),false))
+            }
+            /* @list_navigation */ return moved(s.scroll_to(h,*offset).ok()?)
+        }
+        Grid{ref name,size,tracks}|MergedGrid{ref name,size,tracks,..}=>{
             if slot.collection.is_some(){return None}
-            let g=ui::VirtualGrid::new(size[0],size[1],tracks[0],tracks[1]).ok()?;
+            let mut g=ui::VirtualGrid::new(size[0],size[1],tracks[0],tracks[1]).ok()?;
+            if let MergedGrid{merges,..}=cmd {
+                g.merges=merges.into_iter().map(|[start,end]|ui::GridRange{start,end}).collect();
+            }
             let cells=Labels::default();
             let provider=cells.clone();
-            s.virtual_grid(h,&name,g,move |p|provider.borrow().get(&p).cloned().unwrap_or_default()).ok()?;
+            s.virtual_grid(h,name,g,move |p|provider.borrow().get(&p).cloned().unwrap_or_default()).ok()?;
             slot.collection=Some(Store::Grid(cells,0));
         }
         other=>{
             let Store::Grid(cells,bytes)=slot.collection.as_mut()? else{return None};
             let grid=s.grid(h)?;
             match other{
-                Cells(changes)=>{
+                Cells(mut changes)=>{
+                    // Normalize before validation so two aliases cannot bypass duplicate checks.
+                    for (p,_) in &mut changes {
+                        if let Some(region)=grid.merges.iter().find(|r|r.contains(*p)){*p=region.start;}
+                    }
                     let mut values=cells.borrow_mut();
                     let mut ranges=vec![];
                     let mut total=*bytes;

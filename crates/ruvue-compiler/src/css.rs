@@ -140,13 +140,13 @@ pub(super) fn sheet(
     };
     let rules = collect_rules(css, base, Some(&mut report))?;
     if let Some(first) = report.first {
-        eprintln!(
-            "warning: {}:{}: CSS recovery skipped {} rules/selector branches and {} declarations. First issue: {}",
-            file.display(),
+        crate::css_diagnostics::warn(
+            file,
             first.offset,
-            report.rules,
-            report.declarations,
-            first.message
+            format!(
+                "CSS recovery skipped {} rules/selector branches and {} declarations. First issue: {}",
+                report.rules, report.declarations, first.message
+            ),
         );
     }
     Ok(rules)
@@ -206,8 +206,8 @@ fn bind_frames_with(
         rule.values.retain_mut(|d| {
             if !matches!(d.name.as_str(), "animation" | "animation-name")
                 || matches!(
-                    d.source.to_ascii_lowercase().as_str(),
-                    "none" | "initial" | "unset" | "revert" | "revert-layer"
+                    d.source.trim().to_ascii_lowercase().as_str(),
+                    "none" | "initial" | "unset" | "inherit" | "revert" | "revert-layer"
                 )
             {
                 return true;
@@ -230,14 +230,12 @@ fn bind_frames_with(
             if let Some(report) = recovery.as_deref_mut() {
                 report.record(error, "animation");
             } else if rule.css_warnings.is_some() {
-                eprintln!(
-                    "warning: {}:{}: {}",
+                crate::css_diagnostics::warn(
                     rule.origin
                         .as_deref()
-                        .unwrap_or(std::path::Path::new("<style>"))
-                        .display(),
+                        .unwrap_or(std::path::Path::new("<style>")),
                     error.offset,
-                    error.message
+                    error.message,
                 );
             } else {
                 invalid.get_or_insert(error);

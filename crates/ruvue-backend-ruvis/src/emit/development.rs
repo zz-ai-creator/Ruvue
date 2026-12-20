@@ -314,7 +314,7 @@ impl Program {
             "strings":ui.resources,"motionMedia":ui.motion_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
             "script":self.script,"bridge":self.script_data
         });
-        if mode == "desktop"
+        if matches!(mode, "desktop" | "inspect")
             && let Some(root) = &self.behavior
             && document["bridge"]["adapter"].is_string()
         {
@@ -396,6 +396,7 @@ impl Program {
                 .replace("// @graphics_remove","self.remove_graphics(scene, |k| positions.contains_key(k) && !keep.contains(k))?;")
                 .replace("// @graphics_bind","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, h, *drawing, token)?; }")
                 .replace("// @graphics_reuse","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, p.handle, *drawing, token)?; }")
+                .replace("false /* @native_click_fields */", "true")
                 .replace("/* @native_epoch_field */", ", u64")
                 .replace("/* @native_epoch */", r#", row.and_then(|r| r.get("rvEpoch"))
                     .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
@@ -631,8 +632,10 @@ fn append_behavior(
         HostKind::Prepared | HostKind::Cargo | HostKind::StaticCargo
     );
     let compiled = matches!(kind, HostKind::Static | HostKind::StaticCargo);
-    let dynamic = !compiled && mode == "desktop";
-    let can_watch = dynamic && matches!(kind, HostKind::Development);
+    // Offline measurement consumes the same mixed-script view as desktop.
+    // Only the desktop event loop may replace it while running.
+    let dynamic = !compiled && matches!(mode, "desktop" | "inspect");
+    let can_watch = mode == "desktop" && matches!(kind, HostKind::Development);
     host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
     if module.declarations().any(|m| m.adapter.is_some()) {
         host.push_str("use ruvue_runtime::ScriptEngine;\n");
@@ -676,12 +679,21 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         include_str!("script_motion.inc"),
         "\n}\n"
     )
+    .replace("// @clip_index", include_str!("clip_index.inc"))
     .replace("\r\n", "\n");
     if rust {
-        shared.replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
+        shared.replace("// @viewport_payload",r#"self.session.worker.push("__rvViewport",args,Policy::Ordered)?;"#).replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @pointer_payload",r#"self.session.worker.push("__rvDrag", args, Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @native_delta",r#"
+                if raw.starts_with('!') {
+                    let rows=ruvue_runtime::native_view::lists::unpack_window(&raw)?;
+                    model.nested_lists.remove(name);
+                    model.lists.insert(name.into(),rows);
+                    model.revisions.insert(name,0);
+                    model.changes.get_mut().structural=true;
+                    continue;
+                }
                 if raw.starts_with('{') {
                     let revision=model.revisions.get_mut(name).ok_or(ScriptError::Closed)?;
                     let rows=model.lists.get_mut(name).ok_or(ScriptError::Closed)?;
@@ -709,6 +721,11 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                     continue;
                 }"#)
         .replace("// @row_edge","if !key.1.is_empty(){args.push(Value::String(key.1.clone()));}")
+        .replace("// @frame_batch", r#"
+        for id in self.tasks.frame_batch() {
+            self.session.worker.push("__rvFrameReady",vec![Value::Number(id as f64)],Policy::Ordered)?;
+            sent=true;
+        }"#)
         .replace("// @task_field","tasks:ruvue_runtime::tasks::TaskPort,")
         .replace("model: Model::default(),","model: Model { graphics: tasks.graphics().clone(), ..Default::default() },")
         .replace("// @task_init","tasks:tasks.clone(),")
@@ -744,6 +761,12 @@ impl Bridge {
 "#
     } else {
         shared
+            .replace("// @viewport_payload",r#"args.drain(..2);self.session.worker.push(handler(event),args,Policy::Ordered)?;"#)
+            .replace("// @keyboard_payload",r#"args.drain(..2);self.session.worker.push(handler(event),args,Policy::Ordered)?;"#)
+            .replace("// @pointer_payload",r#"
+                    args.drain(..2);
+                    self.session.worker.push(handler(event), args, Policy::Ordered)?;
+            "#)
             .replace("// @refresh",r#"self.session.worker.push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;"#)
             .replace("ScriptResult, UiHost", "ScriptResult, ScriptEngine, UiHost")
             .replace("// @engine\n", include_str!("engine.inc"))
@@ -938,14 +961,23 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
 
 fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module) {
     let glue = component_binding(m);
+    let schema = if m.projections.is_empty() {
+        ""
+    } else {
+        r#"macro_rules! view_columns {
+            ($row:path { $($field:ident $(as $alias:ident)? : $ty:ty),+ $(,)? })=>{
+                const _:fn(&$row)=|row|{ $(let _: &$ty=&row.$field;)+ };
+            };
+        }"#
+    };
     let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
-        "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation},app};"
+        "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation,Notifier},app};"
     } else {
         ""
     };
     writeln!(
         code,
-        "\nmod {name} {{\n{}\n{imports}\npub(super) mod binding {{\n{glue}\n}}\n}}",
+        "\nmod {name} {{\n{schema}\n{}\n{imports}\npub(super) mod binding {{\n{glue}\n}}\n}}",
         m.source.replace("\r\n", "\n")
     )
     .unwrap();
@@ -1007,7 +1039,7 @@ fn row_bindings(
         let suffix = if field.name.is_empty() {
             String::new()
         } else {
-            format!(".{}", field.name)
+            format!(".{}", field.projected.as_ref().unwrap_or(&field.name))
         };
         let access = if suffix.is_empty() {
             "(*item)".to_string()
@@ -1027,7 +1059,7 @@ fn row_bindings(
                 arms,
             )
         } else {
-            if !suffix.is_empty() {
+            if !suffix.is_empty() && field.projected.is_none() {
                 writeln!(
                     arms,
                     "({source},[{route}],Scalar::{:?}(v))=>{{{next}=v;Ok(())}},",

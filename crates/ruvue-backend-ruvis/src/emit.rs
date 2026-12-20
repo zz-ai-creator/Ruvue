@@ -201,7 +201,12 @@ fn document_boxes(c: &mut Component) {
     }
     (viewport.attributes, root.attributes) = std::mem::take(&mut root.attributes)
         .into_iter()
-        .partition(|a| matches!(a.name.as_str(), "width" | "height" | "title"));
+        // The native root receives keyboard input when focus is empty.
+        // Keep window handlers there even when CSS inserts document boxes.
+        .partition(|a| {
+            matches!(a.name.as_str(), "width" | "height" | "title")
+                || matches!(a.name.split('.').next(), Some("keydown" | "keyup"))
+        });
     root.tag = "div".into();
     root.root = false;
     body.children.push(std::mem::replace(root, viewport));

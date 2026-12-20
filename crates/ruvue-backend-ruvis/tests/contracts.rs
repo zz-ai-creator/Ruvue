@@ -105,6 +105,43 @@ struct State {{ a: DrawingSource, b: DrawingSource, ink: CanvasSource, flag: boo
 }
 
 #[test]
+fn pointer_group_gestures_are_typed_and_preserve_drag() {
+    let p = Project::new("pointer-group");
+    let source = r#"<template><window><div @dblclick="open" @contextmenu="open"><text>Row</text></div></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { x: f64 }
+impl State {
+    fn next(&mut self) {}
+    fn open(&mut self, x: f64, _y: f64) { self.x = x; }
+}
+</script>"#;
+    let compile = |s: &str| {
+        p.write("App.rv", s);
+        ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+    };
+    let doc = compile(source)
+        .unwrap()
+        .development_ir("native", "software", "inspect")
+        .unwrap();
+    let bindings = &doc["nodes"][1]["bindings"];
+    assert_eq!(bindings["role"], "group");
+    assert!(
+        bindings["gestures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(serde_json::Value::is_string)
+    );
+    assert!(compile(&source.replace("x: f64, _y", "x: String, _y")).is_err());
+    assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_err());
+    let button = source
+        .replace("<div ", r#"<button @click="next" @drag="open" "#)
+        .replace("</div>", "</button>");
+    assert!(compile(&button).is_ok());
+}
+
+#[test]
 fn captured_drag_has_typed_offsets_and_requires_a_move_handler() {
     let p = Project::new("native-drag");
     let src = r#"<template><window><button @click="done" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>
@@ -2544,4 +2581,67 @@ animation-delay: -50ms; transition: all 2s, rotate 80ms linear; }
             .replace("opacity: 0", "transform: rotate(1turn)"),
     );
     assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+}
+#[test]
+fn animation_global_keywords_resolve_before_keyframe_lookup() {
+    let project = Project::new("css-wide-animation");
+    let path = project.0.join("App.rv");
+    let compile = |css: &str| {
+        project.write("App.rv",&format!(r#"<template><window><div class="parent"><div class="child"/></div></window></template>
+        <style>@keyframes slide {{from {{opacity:0}} to {{opacity:1}}}} {css}</style>"#));
+        ruvue_backend_ruvis::compile_program(&path)
+    };
+    let durations = |css: &str| {
+        let ir = compile(css)
+            .unwrap()
+            .development_ir("quickjs", "software", "test")
+            .unwrap();
+        ir["styles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["effects"]["motion"]["animations"][0]["timing"]["duration"].as_u64())
+            .collect::<Vec<_>>()
+    };
+    for reset in ["initial", "UNSET", "revert", "revert-layer", "none"] {
+        assert_eq!(
+            durations(&format!(
+                ".parent{{animation:slide 1s}} .child{{animation:slide 4s;animation:{reset}}}"
+            )),
+            vec![1_000_000_000]
+        );
+    }
+    for inherit in [
+        "animation:Inherit",
+        "animation:var(--missing,inherit)",
+        "animation-name:inherit;animation-duration:inherit",
+    ] {
+        assert_eq!(
+            durations(&format!(
+                ".parent{{animation:slide 1s}} .child{{{inherit};animation-delay:2s}}"
+            )),
+            vec![1_000_000_000; 2]
+        );
+    }
+    assert_eq!(
+        durations(
+            ".parent{animation-duration:3s}.child{animation:slide 1s;animation-duration:inherit}"
+        ),
+        vec![3_000_000_000]
+    );
+    assert_eq!(
+        durations(
+            "@layer a,b; @layer a{.child{animation:slide 2s}} @layer b{.child{animation-duration:4s;animation-duration:revert-layer}}"
+        ),
+        vec![2_000_000_000]
+    );
+    assert!(
+        durations(
+            "@layer a,b; @layer a{.child{animation:slide 2s}} @layer b{.child{animation:revert}}"
+        )
+        .is_empty()
+    );
+    for invalid in ["missing", "inherit 2s", "slide 1s,initial"] {
+        assert!(compile(&format!(".child{{animation:{invalid}}}")).is_err());
+    }
 }

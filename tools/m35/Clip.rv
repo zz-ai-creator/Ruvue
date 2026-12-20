@@ -1,0 +1,24 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { report: String, count: i32 }
+impl State {
+    fn observe(&mut self, _x: f64, _y: f64, _mx: f64, _my: f64, _w: f64, _h: f64, shown: bool,
+               left: f64, top: f64, right: f64, bottom: f64) {
+        self.count += 1;
+        self.report = format!("{} {shown} {left} {top} {right} {bottom}", self.count);
+    }
+}
+</script>
+<template>
+  <window width="480px" height="300px">
+    <div class="panel">
+      <div class="child" @viewport="observe"/>
+      <div class="child"/>
+    </div>
+    <text>{{ report }}</text>
+  </window>
+</template>
+<style>
+.panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
+.child { width: 200px; height: 140px; flex-shrink: 0; }
+</style>

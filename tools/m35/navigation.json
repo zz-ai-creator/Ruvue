@@ -1,0 +1,7 @@
+[
+ {"click":"Queue"},{"click":"Show"},{"click":"Inspect"},{"click":"Report"},
+ {"assertVisible":"Row 9992 true"},
+ {"click":"End"},{"click":"Verify"},{"assertVisible":"Rejected"},
+ {"click":"Inspect"},{"click":"Report"},{"assertVisible":"Row 9999 true"},
+ {"click":"Remove"},{"click":"Verify"},{"assertVisible":"Rejected"}
+]

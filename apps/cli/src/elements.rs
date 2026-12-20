@@ -396,6 +396,15 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     if !matches!(layout, "br" | "option") {
         add("className");
     }
+    if matches!(tag, "button" | "div") {
+        add("@dblclick");
+        add("@contextmenu");
+    }
+    if tag == "div" {
+        add("@viewport");
+        add("scrollbars");
+        add("windowing");
+    }
     if tag == "fieldset" {
         attrs.retain(|v| v != "disabled" && v != ":disabled");
     }
@@ -435,6 +444,22 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if !matches!(layout, "span" | "br" | "option") {
         data["limitations"].as_array_mut().unwrap().push(json!("Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."));
+    }
+    if matches!(tag, "button" | "div") {
+        data["pointerGestures"] = json!({
+            "events":["dblclick","contextmenu"],
+            "arguments":["x","y"],"units":"logical client px"
+        });
+    }
+    if tag == "div" {
+        data["pointerGestures"]["requires"] = json!("pointer-group-gestures 1");
+        data["windowing"] = json!({"values":["none","fixed"],"default":"none","dynamic":false,"limit":"one vertical viewport with a direct keyed fixed-height repeat"});
+        data["scrollbars"] = json!({"values":["none","auto"],"default":"none","dynamic":false});
+        data["viewport"] = json!({
+            "arguments":["x","y","maxX","maxY","width","height","visible","left","top","right","bottom"],
+            "rangeAndSize":"logical px","clip":"physical client px, half-open",
+            "frequency":"first sample and changes after layout","occlusion":false
+        });
     }
     let inline = matches!(
         layout,

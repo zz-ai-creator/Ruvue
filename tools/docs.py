@@ -108,7 +108,7 @@ if not any(p["status"] == "rejected" for p in probes) or not any(
         p["property"] == "width" and p["status"] == "accepted" for p in probes):
     raise SystemExit("CSS probe controls failed")
 
-keys = "schemaVersion contract elements elementContracts directives cssLite dynamicStyles commands rustView modules scriptHost".split()
+keys = "schemaVersion contract elements elementContracts directives cssLite dynamicStyles commands rustView modules scriptHost keyboard complexScripts".split()
 data = {k: cap[k] for k in keys}
 data["cssProbes"] = probes
 output(REF / "capabilities.json", dump(data))
@@ -211,7 +211,8 @@ for zh in (False, True):
             rows = []
             for key, label in [("defaults", "默认值"), ("content", "内容"), ("types", "类型"),
                                ("models", "模型"), ("events", "事件"), ("requiredAttributes", "必需属性"),
-                               ("activation", "激活"), ("sourceType", "来源"), ("layoutTag","布局分类"), ("attributeAliases","属性别名"), ("headingLevels","标题级别")]:
+                               ("activation", "激活"), ("sourceType", "来源"), ("layoutTag","布局分类"), ("attributeAliases","属性别名"), ("headingLevels","标题级别"),
+                               ("pointerGestures","指针手势"), ("viewport","视口观察"), ("scrollbars","滚动条"), ("windowing","窗口化")]:
                 if c.get(key):
                     rows.append("- " + tr(key, label) + " · " + code(c[key]))
             lines.append("\n".join(rows))

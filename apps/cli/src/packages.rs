@@ -283,6 +283,19 @@ impl Commands for Project {
         let c = &p.config;
         o.project = Some(self.clone());
         o.manifest = Some(p.root.join("Cargo.toml"));
+        if let Some(request) = &c.runtime.host_features {
+            let normalized = ruvue_build::host_features::normalize(request.iter().cloned())?;
+            if o.host_features
+                .as_ref()
+                .is_some_and(|cli| cli != &normalized)
+            {
+                return Err(
+                    "--host-features conflicts with package.metadata.ruvue.runtime.host-features"
+                        .into(),
+                );
+            }
+            o.host_features = Some(normalized);
+        }
         if o.ruvis_path.is_none() {
             o.ruvis_path = c.ruvis_path.as_ref().map(|s| p.root.join(s))
         }
@@ -299,11 +312,38 @@ impl Commands for Project {
                 "software".into()
             }
         }
-        if matches!(
-            o.command.as_str(),
-            "run" | "build" | "tree" | "test" | "render"
-        ) {
+        if o.mount
+            || matches!(
+                o.command.as_str(),
+                "run" | "build" | "tree" | "test" | "render"
+            )
+        {
             o.texture |= c.renderer.texture.is_some();
+        }
+        if o.command == "prepare"
+            && let Some(selected) = &o.host_features
+        {
+            let selected = ruvue_build::host_features::resolve(selected, false)?;
+            let data = metadata(&p.root.join("Cargo.toml"), true)?;
+            let nodes = data["resolve"]["nodes"]
+                .as_array()
+                .ok_or("Missing Cargo resolution")?;
+            let root = nodes
+                .iter()
+                .find(|v| v["id"] == self.id)
+                .ok_or("Missing Cargo root")?;
+            let edge = root["deps"]
+                .as_array()
+                .and_then(|edges| edges.iter().find(|d| d["name"] == "ruvis"))
+                .ok_or(
+                    "Modular prepare requires a direct ruvis dependency with matching features",
+                )?;
+            let renderer = nodes
+                .iter()
+                .find(|v| v["id"] == edge["pkg"])
+                .ok_or("Missing Ruvis package")?;
+            let actual: Vec<String> = serde_json::from_value(renderer["features"].clone())?;
+            ruvue_build::host_features::verify(&selected, &actual)?;
         }
         o.validate()?;
         if let Some(entry) = &c.entry
@@ -352,8 +392,8 @@ impl Commands for Project {
             }
         }
         if o.entry.as_os_str().is_empty() {
-            if o.ui {
-                return Err("check --ui requires an application entry".into());
+            if o.ui || o.mount || o.complex_scripts {
+                return Err("This check requires an application entry".into());
             }
             if o.command == "prepare" {
                 let file = ruvue_build::prepare_library(self)?;
@@ -391,6 +431,41 @@ impl Commands for Project {
         Ok(data)
     }
 }
+fn checked(o: &Options, run: impl FnOnce() -> Result<Value>) -> Result<Value> {
+    if o.command != "check" || !(o.json || o.strict) {
+        return run();
+    }
+    let (result, warnings) = ruvue_compiler::css_diagnostics::capture(run);
+    let mut data = result?;
+    let mut sources = BTreeMap::new();
+    if !warnings.is_empty() && data["diagnostics"].is_null() {
+        data["diagnostics"] = json!([]);
+    }
+    for warning in warnings {
+        let source = sources
+            .entry(warning.file.clone())
+            .or_insert_with(|| fs::read_to_string(&warning.file).ok());
+        let prefix = source.as_ref().and_then(|s| s.get(..warning.byte));
+        let line = prefix.map(|s| s.bytes().filter(|b| *b == b'\n').count() + 1);
+        let column = prefix.map(|s| s.rsplit('\n').next().unwrap().chars().count() + 1);
+        data["diagnostics"].as_array_mut().unwrap().push(json!({
+            "code":"RV9102","severity":"warning","file":warning.file,"byte":warning.byte,
+            "line":line,"column":column,"message":warning.message,
+            "suggestion":"Inspect the skipped CSS rule or declaration. Compare supported properties in ruvue capabilities --json and verify the computed style."
+        }));
+    }
+    if o.strict {
+        data["strict"] = true.into();
+        if data["diagnostics"]
+            .as_array()
+            .is_some_and(|ds| ds.iter().any(|d| d["severity"] == "warning"))
+        {
+            data["ok"] = false.into();
+        }
+    }
+    Ok(data)
+}
+
 pub fn dispatch(mut o: Options) -> Result<Value> {
     if o.command == "exports" && o.tag.as_deref() == Some("ruvue/bridge") {
         return Ok(
@@ -419,7 +494,7 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
         o.json = true;
         let mut results = vec![];
         for project in selected {
-            let data = project.execute(&o).unwrap_or_else(
+            let data = checked(&o, || project.execute(&o)).unwrap_or_else(
                 |e| json!({"ok":false,"diagnostics":[{"code":"RV1100","message":e.to_string()}]}),
             );
             results.push(json!({"name":project.package().name,"result":data}))
@@ -427,7 +502,7 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
         return Ok(json!({"ok":results.iter().all(|r|r["result"]["ok"]!=false),"members":results}));
     }
     if let Some(project) = selected.first() {
-        return project.execute(&o);
+        return checked(&o, || project.execute(&o));
     }
     if o.command == "inspect" && !matches!(o.tag.as_deref(), Some("project" | "assets")) {
         return ruvis::execute(&o);
@@ -452,7 +527,7 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
         o.renderer = "software".into()
     }
     o.validate()?;
-    ruvis::execute(&o)
+    checked(&o, || ruvis::execute(&o))
 }
 
 pub fn stage(host: &Path, assets: &[Asset]) -> Result<bool> {

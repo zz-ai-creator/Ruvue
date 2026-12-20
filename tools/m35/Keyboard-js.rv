@@ -1,0 +1,12 @@
+<script setup lang="js">
+const message = ref("")
+function next() {}
+function down(key, code, shift, ctrl, alt, meta, repeat) { message.value = [key,code,shift,ctrl,alt,meta,repeat].join("/") }
+function up(key) { message.value = "up " + key }
+</script>
+<template>
+  <window width="600px" height="200px">
+    <button @click="next" @keydown.prevent="down" @keyup="up">Next</button>
+    <text>{{ message }}</text>
+  </window>
+</template>

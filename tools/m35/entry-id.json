@@ -1,0 +1,17 @@
+[
+ {"click":"Second"},
+ {"assertVisible":"Selected 85"},
+ {"contextMenu":[42,55]},
+ {"assertVisible":"Menu 85"},
+ {"keyEdge":{"key":"Z","code":"KeyZ","pressed":true}},
+ {"assertVisible":"Key Z"},
+ {"click":"First"},
+ {"assertVisible":"Selected 47"},
+ {"contextMenu":[42,15]},
+ {"assertVisible":"Menu 47"},
+ {"click":"Reuse"},
+ {"contextMenu":[42,55]},
+ {"assertVisible":"Menu 64"},
+ {"click":"First"},
+ {"assertVisible":"Selected 93"}
+]

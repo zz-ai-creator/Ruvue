@@ -7,9 +7,49 @@ use std::{
     sync::Arc,
 };
 
+fn renderer_manifest() -> Option<PathBuf> {
+    let root = PathBuf::from(env::var_os("RUVIS_PATH")?);
+    let nested = root.join("crates/ruvis/Cargo.toml");
+    Some(if nested.is_file() {
+        nested
+    } else {
+        root.join("Cargo.toml")
+    })
+}
+
+fn renderer_inputs() {
+    println!("cargo:rerun-if-env-changed=RUVIS_PATH");
+    if let Some(file) = renderer_manifest() {
+        println!("cargo:rerun-if-changed={}", file.display());
+    }
+}
+
 // The framework requires Ruvis 0.2.2. Allow an explicit compatibility
 // runtime for projects testing older standalone emit targets.
 fn cargo_renderer(source: String) -> String {
+    let mut source = source;
+    if let Some(file) = renderer_manifest()
+        && let Some(manifest) = fs::read_to_string(file)
+            .ok()
+            .and_then(|s| s.parse::<toml::Table>().ok())
+        && let Some(caps) = manifest
+            .get("package")
+            .and_then(|v| v.get("metadata"))
+            .and_then(|v| v.get("ruvis"))
+            .and_then(|v| v.get("capabilities"))
+    {
+        let supports = |name: &str| {
+            caps.get(name)
+                .and_then(toml::Value::as_integer)
+                .is_some_and(|n| n >= 1)
+        };
+        if supports("clip-bounds") {
+            source = ruvue_backend_ruvis::clip_bounds_host(&source);
+        }
+        if supports("list-navigation") {
+            source = ruvue_backend_ruvis::list_navigation_host(&source);
+        }
+    }
     if env::var("RUVUE_MOTION_TRACKS").as_deref() != Ok("0") {
         source
     } else {
@@ -18,6 +58,7 @@ fn cargo_renderer(source: String) -> String {
 }
 
 pub mod bindings;
+pub mod host_features;
 pub mod project;
 mod registry;
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -59,6 +100,7 @@ pub fn export() -> Result<()> {
 /// Compile the current application. Invoke from build.rs.
 pub fn compile() -> Result<()> {
     println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
+    renderer_inputs();
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
@@ -74,6 +116,9 @@ pub fn compile() -> Result<()> {
         .map_err(|e| e.to_string())?;
     if program.behavior.is_some() {
         return Err("Rust scripts use ruvue prepare and ruvue::prepared!() at crate root instead of a build script".into());
+    }
+    if let Some(selected) = &cfg.runtime.host_features {
+        host_features::check_program(&program, selected)?;
     }
     for file in program.sources.iter().chain(project.inputs().iter()) {
         watch(file)?;
@@ -110,12 +155,16 @@ pub fn compile() -> Result<()> {
         if script { "all()" } else { "any()" },
     );
     body.push_str(&host);
+
     project.decorate(&mut body, &assets, true)?;
     let imports = registry::imports(pkg);
     let module = format!(
         "{{\n{imports}\n#[allow(dead_code, unused_imports, clippy::all)]\nmod ruvue_ui {{\nuse ::ruvue::*;\n{body}\npub(super) fn run() {{ main() }}\n}}\nruvue_ui::run()\n}}\n"
     );
-    output("ruvue.rs", module.as_bytes())?;
+    output(
+        "ruvue.rs",
+        host_features::cargo_source(&pkg.root, module)?.as_bytes(),
+    )?;
     Ok(())
 }
 
@@ -179,6 +228,7 @@ pub fn prepare_library(project: &project::Project) -> Result<PathBuf> {
 /// This embeds the view for distribution. For live edits use `ruvue run --watch`.
 pub fn compile_rust() -> Result<()> {
     println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
+    renderer_inputs();
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
@@ -193,6 +243,9 @@ pub fn compile_rust() -> Result<()> {
     check_marker(&pkg.root, "src/main.rs")?;
     let program = ruvue_backend_ruvis::compile_project(&entry, false, project.resolver())
         .map_err(|e| e.to_string())?;
+    if let Some(selected) = &cfg.runtime.host_features {
+        host_features::check_program(&program, selected)?;
+    }
     for file in program.sources.iter().chain(project.inputs().iter()) {
         watch(file)?;
     }
@@ -205,13 +258,20 @@ pub fn compile_rust() -> Result<()> {
     {
         output(
             "app.rs",
-            static_application(&entry, &program, renderer, engine)?.as_bytes(),
+            host_features::cargo_source(
+                &pkg.root,
+                static_application(&entry, &program, renderer, engine)?,
+            )?
+            .as_bytes(),
         )?;
         return Ok(());
     }
     let (module, view) = rust_application(&entry, &program, renderer, engine, true)?;
     output("app.rvui", &view)?;
-    output("app.rs", module.as_bytes())?;
+    output(
+        "app.rs",
+        host_features::cargo_source(&pkg.root, module)?.as_bytes(),
+    )?;
     Ok(())
 }
 
@@ -256,9 +316,16 @@ pub fn prepare_with_engine(
             ("app.rvui", view),
             (
                 "static.rs",
-                static_application(entry, program, renderer, engine)?.into_bytes(),
+                host_features::cargo_source(
+                    root,
+                    static_application(entry, program, renderer, engine)?,
+                )?
+                .into_bytes(),
             ),
-            ("dynamic.rs", body.into_bytes()),
+            (
+                "dynamic.rs",
+                host_features::cargo_source(root, body)?.into_bytes(),
+            ),
             ("app.rs", selector.into_bytes()),
         ],
     )
@@ -273,7 +340,8 @@ pub fn prepare_release(
     engine: &str,
 ) -> Result<PathBuf> {
     check_marker(root, "src/main.rs")?;
-    let source = static_application(entry, program, renderer, engine)?;
+    let source =
+        host_features::cargo_source(root, static_application(entry, program, renderer, engine)?)?;
     write_prepared(root, [("app.rs", source.into_bytes())])
 }
 

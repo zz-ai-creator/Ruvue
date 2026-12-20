@@ -104,6 +104,11 @@ pub struct Bindings {
     pub blur: Option<String>,
     pub pointer_enter: Option<String>,
     pub drag: [Option<String>; 3],
+    pub gestures: Option<[Option<String>; 2]>,
+    pub scrollbars: bool,
+    #[serde(default)]
+    pub windowed: bool,
+    pub viewport_event: Option<String>,
     pub pointer_leave: Option<String>,
     pub hint: bool,
     pub slot_label: Option<(bool, String)>,
@@ -128,6 +133,10 @@ pub struct Bindings {
     pub popup_auto_width: bool,
     pub popup_autofocus: bool,
     pub popup_placement: Option<(bool, String)>,
+    #[serde(default)]
+    pub popup_x: Option<(bool, String)>,
+    #[serde(default)]
+    pub popup_y: Option<(bool, String)>,
     pub popup_height: Option<(bool, String)>,
     pub selected: Option<(bool, String)>,
     pub checked: Option<(bool, String)>,

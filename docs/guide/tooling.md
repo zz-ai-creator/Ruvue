@@ -6,12 +6,15 @@ Use the CLI built from the same revision as the application. Resolve the project
 
 ```sh
 ruvue capabilities --json
+ruvue check examples/rust-counter/Tags.rv --strict --json
 ruvue list --json
 ruvue inspect select --json
 ruvue context examples/rust-counter/Tags.rv --json
 ruvue check examples/rust-counter/Tags.rv --json
 ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json --json
 ```
+
+Use `check --strict --json` to return a nonzero exit status on reported layout (RV9101) or external CSS (RV9102) warnings. The warning severity and source locations stay intact. Byte offsets start at zero. Lines and Unicode character columns start at one. CSS recovery reports a summary with the first location. Strict checks cannot establish that every selector matched or that the result is visually correct. Follow with an actual mount and scenario.
 
 1. Use `elements` and `elementContracts` for tags, attributes, defaults and restrictions. Query `rustView.directives` for the native subset.
 2. Check `cssLite` and `dynamicStyles` before writing a style. `cssProbes` is added by the documentation tool. Match the tag and value, then inspect diagnostics on your actual file.
@@ -30,3 +33,20 @@ python tools/doc_query.py v8 select
 ```
 
 Read required attributes, model types, events in the attribute list, defaults and limitations. An empty CSS sample list means untested for this pair. A warning may skip a declaration. Verify computed style and geometry in the scenario, then compare rendered pixels independently. Preserve the source library and failures. See the [tag reference](../reference/elements.md), [CSS probes](../reference/css.md) and [library measurements](../compatibility/libraries.md).
+
+## Check a running view
+
+Plain `check` validates contracts and type-checks native code where applicable. For a trusted application, use the same CLI to run the offline tree or replay a scenario. Both commands below execute application code. They cannot establish real window focus or assistive speech.
+
+~~~sh
+ruvue check tools/m35/Viewport.rv --mount --engine native --json
+ruvue check tools/m35/Viewport.rv --scenario tools/m35/viewport.json --engine native --json
+~~~
+
+A dynamic accessible label can be empty even when its type is correct. Mount the initial state, then exercise its changes in a scenario. Use `--strict` to fail on reported CSS and layout warnings as well. Choose one application. The mounted modes cannot be combined with workspace checks, `--fast` or `--ui`.
+
+### Check dependency evidence
+
+* `toolchain.cli` gives the CLI package version. `applicationLock` lists matching workspace packages, including unused members. A differing version deserves investigation. It alone does not establish which runtime was linked.
+* `toolchain.host` reports Cargo artifacts for the generated host, including fresh cache hits. A null report means this operation did not inspect those artifacts. Compare the Ruvue package versions with the CLI, then align the installed CLI with the application dependencies if needed. Use `check --ui --expect-host` for source identity.
+* `host.complexScripts.available` checks the Ruvis manifest. `enabled` checks the Parley engine build. Ambiguous or missing evidence yields null. These flags concern word and line segmentation, including Chinese and Japanese. They do not verify fonts, IME, or word selection. The default build leaves optional dictionaries off. With a supported renderer, add `--complex-scripts` to the build or mounted check. For Cargo consumers enable the matching Ruvis dependency's `complex-scripts` feature. Registry Ruvis 0.2.2 lacks this feature. Use a compatible checkout via `--ruvis-path` if needed. Host caching distinguishes the explicit request.

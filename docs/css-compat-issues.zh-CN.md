@@ -56,3 +56,140 @@ CSS-20 更新。CSS UI 报告新增 6 帧 Chrome 对照 MAE 均为 0，专项 50
 - CSS-22 已支持空自定义属性、变量替换后的动画名称和时间计算。原始 daisyUI 中缺少滚动锁定变量时仍保留诊断。未覆盖滚动时间线。
 - 保留原始焦点帧。Chrome 禁用动画时会结束有限过渡。原生 Tab 即时帧与推进 1 秒后的 MAE 分别为 Bulma 0.295 / 0.150、Bootstrap 0.537 / 0.162、Pico 0.970 / 0.840。Pure 按钮组局部 MAE 仍为 5.38。全帧过线不代表局部无差异。
 - 已向 Ruvis 反馈带模糊和偏移的内阴影、透明命中穿透、文字阴影、下划线偏移和制表位。具体支持边界见[属性范围](css-scope.zh-CN.md)。本分支没有修改 Ruvis。
+
+## CSS-23 动画简写的 CSS 全局关键字（独立复现已修复）
+
+CSS UI 在 daisyUI aura 中发现。Ruvue 5b0e220 独立复现无需第三方库。在 Rust 组件的 window 中放置 `<div class="a"/>`，内嵌 `.a{animation:inherit}`。运行 `ruvue check App.rv --fast --json` 报 `Expected a keyframes name in the same style scope`。换成同内容的外部 test.css，普通检查成功但在字节 3 告警并跳过声明。内嵌 initial、unset、revert、revert-layer 同样失败。对照 none 通过，未定义名称 absent 被拒绝。
+
+排入下一轮通用动画级联修复，优先于增加动画属性。首个失败点在 ruvue-compiler/src/css.rs 的关键帧关联阶段。先识别整条声明的全局关键字，再由 Ruvue 级联和计算值处理继承、初始值与回退。检查变量替换、长属性覆盖和层顺序。暂未定位到 Ruvis 绘制问题。
+
+验收保留外部原样式与未知名称诊断。对照父级有动画和无动画、根节点、不同级联层及非法混合值，在静态与动态宿主核对计算结果、独立时间线和实际帧。仅消除告警不足以判定通过。
+
+修复后，内嵌和外部 animation:inherit 均不再误报。animation_global_keywords_resolve_before_keyframe_lookup 覆盖根级初始值、父级仅声明时长、变量回退、长属性覆盖、跨层回退与非法混合值。使用 Pillow、Playwright 和本机 Chrome 运行 `python tools/motion/wide.py target/debug/ruvue.exe`，0、500、1000 ms 每点五张 Chrome 图稳定，两种 Rust 宿主共六张整图 RGB 零差。500 ms 三行左沿为 50、40、60 px。仅对上述样本验收，未复测并行分支的完整 aura 页面。
+
+## CSS-24 HTML 弹出层触发和打开状态（开放）
+
+CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 Ruvue 弹层由 dialog 的 v-model 驱动，支持 popover="auto" 或 "hint"。属性选择器能参与排除匹配，不能据此认定普通 HTML 元素已具有弹出层行为。
+
+在 6cd70aa 的 Rust 空状态窗口中分别运行 `ruvue check App.rv --fast --json`。三个独立样本均未通过。
+
+- `<div id="p" popover="auto">Panel</div>` 报未知属性 popover。
+- `<button popovertarget="p">Open</button><div id="p">Panel</div>` 报未知属性 popovertarget。
+- 普通 div 配内嵌样式 `div:popover-open {color:red}` 报无效 CSS 规则或声明。
+
+排入下一轮模板交互工作。先由 Ruvue 验证目标 ID 解析、初始隐藏、按钮激活与关闭、Escape、外击、焦点和卸载。再将实际打开状态接入选择器失效和重算。双宿主与浏览器分别对照静态属性匹配、打开行为及关闭后样式恢复，保留原有 dialog 回归。尚未确认需要新增 Ruvis 接口。
+
+## CSS-25 零尺寸变换祖先导致软件绘制崩溃（P0，本地候选通过，注册表仍受影响）
+
+在隔离目录复制 CSS UI 的原版 daisyUI 5.8.3 filter.css 场景，仅重定向截图路径。用 CSS 分支 negated/ruvue.exe、注册表 Ruvis 0.2.2 和 RUVUE_DEV_HOST=required 执行 test。首张 empty.png 尚未写出即报 RV0001，ui/paint.rs:1868:45 读取变换祖先的 a.local 时 unwrap 到 None。已交 Ruvis 核查零尺寸布局、变换、裁剪与子节点收集。
+
+独立复现无需第三方样式、脚本或输入。保存为 Zero.rv，steps.json 只含 `[{"screenshot":"minimal.png"}]`。分别设置 RUVUE_DEV_HOST=required 和 off，运行 `ruvue test Zero.rv --scenario steps.json --json`。
+
+~~~html
+<template><window width="400px" height="200px"><button style="width:0;padding:0;border-width:0;scale:0">Reset</button></window></template>
+~~~
+
+两个宿主在 scale 为 0、0.5 时均崩溃，1 时正常。required 单独 scale:0 或保留默认边框未触发。修复后保留这些对照并增加零高、父子变换和裁剪测试，再用原版样式复测初始、勾选、取消。禁止在上层改尺寸或移除变换掩盖故障。
+
+联验采用 CSS 分支 negated/ruvue.exe、隔离缓存与显式 --ruvis-path。Ruvis 工作树基于 29a04d6，paint.rs SHA256 为 7378e449d566c61da836f8dbf9f6f84c5de08d7f5df8690eab31a67826bb9316。Ruvis 随后将修复提交为 5b0243cb59d811d937ffee56e5d791dca1b8e8aa，14f447e 仅清理 ui/reuse.rs。按报告 execution 字段复核，Zero.rv 在 required 和 off 下分别为 shared、compiled，均通过零宽三档。原版 filter.css 的 App.rv 在两个设置下均为 rust-view，各通过九步，不能算作两种执行路径。六对 PNG 字节相同。对照 CSS UI 保存的 400×200 Chrome 三态，初始和取消整图 RGB 零差，选中态仍有 439 个像素不同，通道峰值 255，范围 [1,72) × [0,21)。保留失败，不据此判定原因。两条 CSS-26 警告仍在。原始报告位于本地 target/css25/candidate，摘要见 target/css25/comparison.log。待正式依赖复测。
+
+## CSS-26 可见性与离散过渡（开放）
+
+同份外部样式分别在字节 600 跳过 visibility:hidden，在字节 231 跳过含 visibility .1s allow-discrete 的多属性 transition。零尺寸独立样例已排除两条声明为崩溃必要条件。
+
+补充原版 daisyUI validator.css 复现。CSS 分支 `tools/css-compat/validator.py --hint` 动态切换 aria-invalid。CSS UI 报告提示文字颜色与 Chrome 一致，但正常状态下 visibility:hidden 的 Hint 仍被绘制。复算 target/css-validator-hint 三帧截图，required 与 off 逐帧 RGB 相同，首帧相对 Chrome 的差异矩形为 [0,107,25,117)，落在原严格断言区域内。未重跑宿主。Ruvis 0.2.2 的 accessibility_hidden 和 overflow_visible 各自控制无障碍暴露和溢出，均无法表达完整可见性语义。不得用 opacity 或 display:none 补偿。
+
+- P1 先核对 visibility 的继承、子项 visible 覆盖、保留布局、绘制、命中、焦点和无障碍树，再确定 Ruvis 接口需求。
+- P2 单独接入 transition-behavior 与 allow-discrete 简写，验证 visibility 在起止边界的切换、反向、中断和减弱动画。同步检查同一列表中的连续属性。以浏览器冻结时间及双宿主实际帧复验，保留原始警告与失败记录。
+
+## CSS-27 零面积复选框的键盘操作与焦点断言（P1，开放）
+
+daisyUI 5.8.3 drawer.css 暴露此问题。独立样例 Zero.rv 不依赖外部 CSS。
+
+~~~html
+<template><window width="400px" height="240px"><input type="checkbox" style="width:0;height:0;appearance:none" aria-label="Toggle" v-model="state"/><button>Next</button></window></template>
+<script lang="rust">type State=bool;</script>
+~~~
+
+CSS UI 报告 Chrome 首次 Tab 聚焦 Toggle，Space 切换。注册表 Ruvis 0.2.2 的 rust-view 和 static-rust 均跳到 Next。Ruvue 本地 rust-view 独立执行 `ruvue test Zero.rv --scenario zero.json --json`，场景 `[{"key":"Tab"},{"assertFocused":"Next"}]` 通过，换成 Toggle 报 No visible element labelled Toggle。前者证明实际焦点落点，后者只说明查找失败。保留失败基线，不把 Next 定为正确行为。
+
+1. 关联 Ruvis docs/limitations.zh-CN.md 的 CSS-32。已确认顺序导航和键盘激活均依赖 ui/input.rs 中 eligible 的 bounds 检查。需区分零面积与隐藏、禁用、裁剪和卸载，保留指针命中边界。
+2. Ruvue 的 apps/cli/src/ruvis_inspect.inc 中 assertFocused 经过 inspect_element，名称与角色查找及几何查询都要求绘制边界。计划分离焦点语义与绘制几何，保留同名歧义检查。不得伪造尺寸或修改第三方样式。
+3. 联验两种真实执行路径，检查首次 Tab、Space 按下与释放、模型及选中语义、继续 Tab 到 Next 和反向返回，另测隐藏禁用与指针负例，最后回归原版 drawer.css。
+
+补充原版 daisyUI modal.css 复现。CSS 分支 `tools/css-compat/relations.py --modal-focus` 直接操作零宽高、透明、固定定位的 .modal-toggle 复选框。Tab、Space、Space 后分别断言 Probe 宽度为 120、100、120 px，容差为零。CSS UI 报告 Chrome 可切换，注册表 Ruvis 0.2.2 两宿主第 4 步均期望 100、实际 120。去掉该参数，用另一个可聚焦复选框共享同一模型，原样式未覆盖，`:root:has(&)` 驱动的变量更新和宽度序列均正确。已核对脚本，未独立重跑。修复后须同时复测直接键盘路径和共享模型对照。
+
+## CSS-28 抽屉打开后的固定定位（开放）
+
+CSS UI 报告原版 daisyUI drawer.css 中模型驱动的 `.drawer-toggle:checked~.drawer-side` 在 Chrome 和两条原生执行路径均得到标记面积 0→6144→0。打开时 96×64 色块在 Chrome 的左上角为 (0,0)，原生为 (0,22)，相差 4224 个像素。主线基线仍报告不支持 position:fixed。该样本验证了选择器状态变化，定位仍失败，未覆盖 CSS-27 的键盘路径。
+
+合入选择器分支时运行 `python tools/css-compat/filter.py <cli> --browser <chrome> --drawer`，核对两种宿主实际执行路径、三帧面积、左上角和逐像素差异。先以普通元素独立验证固定定位的包含块与滚动行为，再回归原版样本。保留原断言，不按样本偏移补偿。
+
+## CSS-29 零圆角面板正扩张外阴影出现圆角（P1，开放）
+
+CSS UI 报告 96×48 白底面板、零圆角、`box-shadow:0 0 0 4px #195db1` 在 Chrome 为方角，注册表 Ruvis 0.2.2 软件绘制四角圆化。104×56 对照区域中，两种宿主各三帧均相差 32 像素。无扩张的 `-4px 0` 对照六次均零差。
+
+已核查 v0.2.2 的 ui/paint.rs 第 1931、1963 行。零模糊不走 RectShadow 路径，另一条路径从原始轮廓距离中扣除扩张量。Ruvis CSS-33 在 14f447e 以纯 Rust 软件绘制对照直角扩张矩形，确认此计算导致外角圆化。扩张 2、4、6 px 时整图分别差 12、32、56 像素，每角分别差 3、8、14 像素。水平偏移 −4 px、扩张 0 的对照零差。已核对 Ruvis 本地日志 `target/reviewtmp/shadow33/result.log`。Ruvue 集成时保留 style/motion/value.rs 向 box_shadows 传入 current 的改动，颜色解析与轮廓几何分开验收。
+
+复测入口为 CSS 分支的 `python tools/css-compat/shadows.py <cli> --browser <chrome> --spread`。保留严格失败和无扩张对照，不增加圆角或像素补偿。
+
+## CSS-30 行内原子盒与网格重叠（P1，开放）
+
+关联 CSS-19 的行内格式化缺口。CSS UI 报告原版 daisyUI swap.css 在普通父容器下未映射 display:inline-grid。图案切换正确，网格子项未按预期重叠，四帧相对 Chrome 分别差 1024、1024、896、1024 像素。仅将父容器改为 flex 的对照中，两条原生路径四帧均与 Chrome 整图零差。该对照只用于定位，保留普通父容器的严格失败。
+
+排入通用行内布局阶段。先用不含第三方样式的文本、行内网格和同格子项复现，分别验证外部原子盒的固有尺寸、换行、基线与行高，以及内部网格轨道、同格重叠与绘制顺序。核对 Ruvue 的 display 计算和下发，若缺少原生布局接口，再凭独立样例与 Ruvis 协调。与 inline-block 共用外部行内布局测试。
+
+CSS 分支复测入口为 `python tools/css-compat/siblings.py <cli> --browser <chrome> --strict`，再追加 `--flex` 运行对照。分别留存两条执行路径、四帧像素差和元素几何，不能用 flex 对照代替普通父容器验收。
+
+### CSS-30 补充：标签内独立控件与文本混排
+
+独立 Rust 布尔模型下，`<label class="tab"><input type="checkbox" aria-label="Toggle" v-model="state"/>Toggle</label>` 无需第三方 CSS 即可复现。codex/m35-m40 在 826950c 上执行 check --fast，emit/live.rs 报 RV9001 Mixed inline content with independent controls。仅换成显式 span 的无样式对照也在该分支失败，诊断为 Mixed inline content requires text, span or br。
+
+CSS UI 独立分支报告原版 daisyUI tab.css 配显式 span 时三帧与 Chrome 在两个宿主均 RGB 一致，直接文本版本仍在两条原生路径报 RV9001。两组测试的源码版本和样式条件不同。归入行内格式化阶段，优先核对匿名文本行盒、基线、换行和控件命中，保留标签关联、焦点、可访问名称和单次激活。合入时同步 RVUI v3 kind 30 的兄弟关系投影与宿主逻辑，用 tools/css-compat/tabs.py 默认场景和 --mixed 分别复测，不改原始标签。
+
+## CSS-31 Menu 按钮内部差异（P2，开放）
+
+CSS UI 独立分支报告已在 style/defaults.rs 按 layout_tag 统一普通盒的 overflow 和 box-sizing，修复语义标签默认裁剪。复核 Ruvue 本地 `target/css-postmerge-b6/target/css-menu` 已有 320×200 截图，initial、hover、press、release 四态中，required 与 off 整图 RGB 逐像素相同。相对 Chrome 每帧均有 902 个差异像素，全部位于按钮 [8,128) × [8,48) 内，含阴影的外部区域零差。此为原图复算，未重跑宿主。
+
+保留原版 menu.css、App.rv 和 steps.json。下一轮按钮默认外观核查时，先用独立 120×40 border-box 按钮分别比较空内容、纯文字、默认边框与显式边框，核对计算样式、内容框及文字基线。边框和文字各自贡献尚未确定。集成后重放四态，单独报告内外差异，保留严格整图对照。
+
+## CSS-32 普通容器显式焦点资格（P1，开放）
+
+CSS UI 在原版 daisyUI collapse.css 中观察到 Chrome 首次 Tab 聚焦容器，再按 Tab 到 After。原样本位于 Ruvue 本地 target/css-postmerge-b6/target/css-collapse/App.rv。去除第三方 CSS 后，独立样例 `<template><window><div tabindex="0"><div>Expand</div></div><button>After</button></window></template>` 执行 `ruvue check App.rv --fast --json` 仍在 emit/live.rs 报 RV9001 tabindex requires a focusable control。改为 -1 也被拒绝。
+
+核对 Ruvis v0.2.2 和本地候选 14f447e 的 ui/input.rs。Role::Group 被 interactive 排除。sequential 与 focus_preserving_modality 都依赖 eligible，set_tab_stop 只管理顺序排除。该需求适用于有尺寸的普通容器，与 CSS-27 的零面积交互控件分开。关联 Ruvis CSS-35。双方建议为 Group 显式启用独立聚焦资格，再用 set_tab_stop 区分 0 和 -1。该接口仍在设计阶段，当前候选未实现。
+
+排入键盘导航阶段。待底层支持后，Ruvue 按能力接入 tabindex。0 允许顺序和程序聚焦，-1 仅允许程序聚焦，省略时保留默认行为。回归正反向 Tab、子控件与 :focus-within、动态属性、隐藏、卸载和模态作用域，检查无障碍角色以及 Enter 和 Space 不产生额外激活动作。保持旧版明确诊断，不伪造按钮或点击。
+
+## CSS-33 自定义进度条缺少填充绘制（P1，开放）
+
+CSS UI 报告原版 daisyUI 5.8.3 progress.css 在 appearance:none 下显示轨道，未显示填充。复算 Ruvue 本地 target/css-postmerge-b6/target/css-progress 的三张 320×200 原图。按 y=0、24、48 分取 160×8 区域，0%、50%、100% 的 #be2353 像素数在 Chrome 为 0、640、1280，在 required 和 off 均为 0、0、0。两张原生图 RGB 完全一致，轨道色均为 #f2d3dd。未重跑宿主。
+
+Ruvis 0.2.2 的 ui/forms.rs 公开 set_progress 和 progress 数值接口。关联 Ruvis CSS-36。Ruvis 已确认 14f447e 在关闭原生外观后没有独立设置轨道和填充样式的接口，独立复算的三档像素数与上文一致。先用无第三方样式的进度条验证数值、语义和默认外观，再核查 Ruvue 对填充样式的解析与下发。覆盖动态更新、非 100 最大值、未定进度和外观切换。保留 CSS 分支 currentColor 混色及 :indeterminate 修复。复测入口为 tools/css-compat/progress.py --strict。
+
+合入时另核查 style/motion.rs，保留外部关键帧不支持通道的局部诊断和有效轨道、内嵌严格诊断、媒体条件与 CSS-23 全局关键字处理。不得通过改写样本或叠加业务色块代替填充。
+
+## CSS-05 补证：多层内阴影偏移（开放）
+
+原版 daisyUI input.css 两个 320×40 输入框位置和宽度已与 Chrome 一致。复算 CSS UI 的 target/css-postmerge-b6/target/css-input-direction 下 400×180 截图，required、off 对 Chrome 各差 1348 个 RGB 像素。CSS UI 将上下边缘各 624 个像素定位到缺失的内阴影，其余 100 个像素待归因。本次只复算原图，未重跑宿主。
+
+最小声明为 `box-shadow:0 1px rgba(0,0,0,.02) inset,0 -1px rgba(255,255,255,.1) inset`。Ruvis 的 ui/style.rs 中 set_inset_shadows 逐层只接受扩张量和颜色。先在 Ruvis 验证独立偏移、内裁剪和多层顺序，再接入 Ruvue 静态与动态样式并验证清除。此前保留诊断，使用 CSS 分支的 `tools/css-compat/input_direction.py --strict` 复验，不放宽整图要求。
+
+## CSS-34 从 display:none 恢复时透明度未重写（CSS 分支已修，待集成）
+
+原版 dropdown.css 菜单隐藏后 CssClocks 清空 previous，旧效果仍有 plan。当前分支 emit/runtime.inc 的 tracked 判断可能跳过 opacity 写入，使菜单恢复后仍透明。合并时保留 CSS 分支的连续性检查，仅同句柄且前后可见时延续过渡，重新显示时即使目标值未变也重写静态效果。保留同级来源位置判断复用的 RVUI kind 30。
+
+复算 CSS 分支 tools/css-compat/dropdown.py 产出的 initial、hover、press、release、leave、keyboard 六态截图，required 和 off 对 Chrome 的菜单区域 [0,40,320,200) 共 12 次 RGB 零差。触发按钮仍有差异。未重跑宿主，合并后按原脚本复测并分别核对宿主身份。
+
+## CSS-35 details 与 summary 的展开语义（P1，开放）
+
+原版 daisyUI menu.css 使用 `:is(&,& :is(ul,menu)):has(>li>details[open])`。在 window 内分别放入 `<details open><summary>Title</summary><div/></details>` 和单独的 `<summary>Title</summary>`，本地调试 CLI 的 check 均在 1:19 报 Unavailable Ruvis primitive or component，分别指向 details 和 summary。复现无需样式表。CSS 分支用已有标签验证动态关系选择器，不能据此判定展开控件可用。
+
+Ruvis v0.2.2 的 ui/contract.rs 声明 disclosure 1，ui/forms.rs 的 set_select_indicator 负责尾部箭头绘制。先由 Ruvue 核查展开状态、焦点和无障碍映射，缺少的底层能力再以独立样例提交。保留原标签。先测 open 缺省、存在及动态更新，首个 summary 的点击、Enter 和 Space 切换，折叠后内容的布局、焦点及无障碍树，展开后子项状态保留。再用原始 menu.css 对照 Chrome，验证切换时 [open] 与祖先 :has 同步更新及恢复，分别核验 rust-view 与 static-rust。
+
+## CSS-10 补证：不对称圆角与普通文字背景
+
+- P1 不对称圆角。CSS 分支普通 Visual::Text 的实线边框已复用 Decoration.radii。复算 target/css-text-corners 与 target/css-bound-corners 两组截图，required 和 off 六帧逐帧 RGB 相同。120×48 文字与面板各一，边框 4px，按左上起顺时针指定半径。相对 Chrome，16 0 16 16 的整帧差 276 像素，仅右上 16 时差 92，四角均 16 时零差，两组恢复帧均差 276。CSS UI 已验证文字与面板左右角区域相同，先用独立面板核查不对称角绘制，暂未归因。复测 CSS 分支 `tools/css-compat/text_corners.py --strict` 及追加 `--bound` 的路径，保留原断言。本次未重跑宿主。
+- P1 无边框文字背景。Ruvis v0.2.2 的 ui/style.rs 中 Decoration 仅含 radii、border 和 shadow，尚未确认普通 Visual::Text 可独立填充纯色背景。保留诊断，单独验证无边框文字的背景、圆角裁剪、动态换色与清除，核查原生接口后再接入，禁止用边框或阴影补偿。
+
+合并时保留 CSS 分支 runtime.inc 的 Extras::Text、development_style.inc、live.rs 与 style.rs 的半径传递，沿用现有 RVUI 格式。

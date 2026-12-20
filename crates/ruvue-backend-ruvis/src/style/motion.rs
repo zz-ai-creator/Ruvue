@@ -25,14 +25,26 @@ pub(super) fn partition_canvas(motion: &mut Option<Box<CssPlan>>, viewport: bool
     }
 }
 
+// Inherit computed timing columns and scoped definitions, never a parent's
+// resolved paint values, clock identity or elapsed time.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct AnimationInput {
+    list: timing::List,
+    sets: std::sync::Arc<[Keyframes]>,
+}
+type Layer = (bool, usize);
+struct Assignment {
+    layer: Layer,
+    column: Option<usize>,
+    value: Option<AnimationInput>,
+    revert_origin: bool,
+}
 #[derive(Default)]
-pub(super) struct Cascade<'a> {
-    animation: timing::List,
+pub(super) struct Cascade {
+    history: Vec<Assignment>,
     transition: timing::List,
-    sets: &'a [Keyframes],
     properties: BTreeMap<String, String>,
     has_transition: bool,
-    has_animation: bool,
     ordered_transform: bool,
 }
 fn specific(key: &str) -> bool {
@@ -101,15 +113,85 @@ fn name(key: &str) -> &str {
         key
     }
 }
-impl<'a> Cascade<'a> {
-    pub fn apply(&mut self, d: &'a Declaration, v: &str) -> Option<bool> {
+impl Cascade {
+    fn animation_declaration(
+        &mut self,
+        d: &Declaration,
+        v: &str,
+        parent: Option<&Style>,
+        layer: Layer,
+    ) -> Option<()> {
+        let column = timing::List::column(&d.name)?;
+        let value = match v.trim().to_ascii_lowercase().as_str() {
+            "inherit" => Some(
+                parent
+                    .and_then(|s| s.animation_input.as_deref())
+                    .cloned()
+                    .unwrap_or_default(),
+            ),
+            "initial" | "unset" => Some(AnimationInput::default()),
+            "revert-layer" | "revert" => None,
+            _ => {
+                let mut input = AnimationInput::default();
+                input.list.apply(&d.name, v)?;
+                if column.is_none_or(|i| i == 0) {
+                    input.sets = d.keyframes.as_deref().unwrap_or_default().into();
+                }
+                Some(input)
+            }
+        };
+        self.history.push(Assignment {
+            layer,
+            column,
+            value,
+            revert_origin: v.trim().eq_ignore_ascii_case("revert"),
+        });
+        Some(())
+    }
+
+    // Resolve each longhand once, after sorting by layer and importance.
+    // A rollback can expose another rollback in a lower layer.
+    fn computed_animation(mut history: Vec<Assignment>) -> AnimationInput {
+        if history.len() == 1 && history[0].column.is_none() {
+            return history.pop().unwrap().value.unwrap_or_default();
+        }
+        let mut input = AnimationInput::default();
+        for i in 0..8 {
+            let mut skipped = std::collections::BTreeSet::new();
+            let mut origin = None;
+            for a in history.iter().rev() {
+                if a.column.is_some_and(|c| c != i)
+                    || origin == Some(a.layer.0)
+                    || skipped.contains(&a.layer)
+                {
+                    continue;
+                }
+                if let Some(src) = &a.value {
+                    input.list.columns[i].clone_from(&src.list.columns[i]);
+                    if i == 0 {
+                        input.sets = src.sets.clone();
+                    }
+                    break;
+                }
+                if a.revert_origin {
+                    origin = Some(a.layer.0);
+                } else {
+                    skipped.insert(a.layer);
+                }
+            }
+        }
+        input
+    }
+    pub fn apply(
+        &mut self,
+        d: &Declaration,
+        v: &str,
+        parent: Option<&Style>,
+        layer: Layer,
+    ) -> Option<bool> {
         let k = d.name.as_str();
         if k == "animation" || k.starts_with("animation-") {
-            self.animation.apply(k, v)?;
-            if matches!(k, "animation" | "animation-name") {
-                self.sets = d.keyframes.as_deref().unwrap_or_default();
-            }
-            self.has_animation = true;
+            self.animation_declaration(d, v, parent, layer)?;
             return Some(true);
         }
         if k == "transition" || k.starts_with("transition-") {
@@ -157,7 +239,7 @@ impl<'a> Cascade<'a> {
     ) -> Result<(), Error> {
         if !self.ordered_transform
             && !self.has_transition
-            && !self.has_animation
+            && self.history.is_empty()
             && !self.properties.keys().any(|k| specific(k))
         {
             return Ok(());
@@ -232,14 +314,16 @@ impl<'a> Cascade<'a> {
                 plan.transitions.push(t)
             }
         }
-        if self.has_animation {
-            for timing in self.animation.rows(true) {
+        if !self.history.is_empty() {
+            let animation = std::sync::Arc::new(Self::computed_animation(self.history));
+            style.animation_input = Some(animation.clone());
+            for timing in animation.list.rows(true) {
                 if timing.name == "none" {
                     continue;
                 }
                 let mut winner = None;
                 let mut found = false;
-                for set in self.sets.iter().filter(|set| set.name == timing.name) {
+                for set in animation.sets.iter().filter(|set| set.name == timing.name) {
                     found = true;
                     if set.reduced_motion.is_some_and(|v| v != reduce)
                         || set.media_upper.is_some_and(|max| viewport > max)

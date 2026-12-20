@@ -766,6 +766,7 @@ impl Pass<'_> {
         let forward = m.modules[module - 1].root_attributes(n);
         let site = m.site(n, self.setup, module)?;
         let mut slots = BTreeMap::<String, Vec<UiNode>>::new();
+        let mut locations = Vec::new();
         for node in std::mem::take(&mut n.children) {
             if node
                 .raw_text
@@ -790,10 +791,15 @@ impl Pass<'_> {
                             .or_else(|| a.spelling.strip_prefix("v-slot:"))
                     })
                     .ok_or_else(|| Error::new(node.byte, "Expected #name on slot template"))?;
+                let byte = node.attributes[0].byte;
+                locations.push((name.to_owned(), byte));
                 if slots.insert(name.into(), node.children).is_some() {
-                    return Err(Error::new(node.byte, "Duplicate named slot"));
+                    return Err(Error::new(byte, "Duplicate named slot"));
                 }
             } else {
+                if !slots.contains_key("default") {
+                    locations.push(("default".to_owned(), node.byte));
+                }
                 slots.entry("default".into()).or_default().push(node);
             }
         }
@@ -814,8 +820,10 @@ impl Pass<'_> {
             }
             e
         })?;
-        if let Some(name) = self.outlets[site].keys().next() {
-            return Err(Error::new(n.byte, format!("Unknown slot {name}")));
+        for (name, byte) in locations {
+            if self.outlets[site].contains_key(&name) {
+                return Err(Error::new(byte, format!("Unknown slot {name}")));
+            }
         }
         if !matches!(n.flow, Flow::Always) {
             if !matches!(root.flow, Flow::Always) {
@@ -1212,6 +1220,23 @@ impl Pass<'_> {
                         {
                             continue;
                         }
+                        if a.name == "click" {
+                            m.scope.click_modifiers = Some(std::cell::Cell::new(false));
+                            let registered = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.click_modifiers = None;
+                            a.value = registered?;
+                            continue;
+                        }
+                        if a.name == "viewport" && n.tag == "div" {
+                            use ruvue_view::Type::{Bool, F64};
+                            a.value = m.handler(
+                                self.setup,
+                                &a.value,
+                                &[F64, F64, F64, F64, F64, F64, Bool, F64, F64, F64, F64],
+                                a.byte,
+                            )?;
+                            continue;
+                        }
                         if a.name == "dblclick" && n.tag == "drawing" {
                             use ruvue_view::Type;
                             a.value = m.handler(
@@ -1222,13 +1247,37 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
-                        if a.name == "drag" && n.tag == "button" {
+                        if matches!(
+                            a.name.as_str(),
+                            "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
+                        ) {
+                            use ruvue_view::Type::{Bool, String as Text};
                             a.value = m.handler(
+                                self.setup,
+                                &a.value,
+                                &[Text, Text, Bool, Bool, Bool, Bool, Bool],
+                                a.byte,
+                            )?;
+                            continue;
+                        }
+                        if matches!(
+                            a.name.as_str(),
+                            "drag" | "dragend" | "dblclick" | "contextmenu"
+                        ) && matches!(n.tag.as_str(), "div" | "button")
+                        {
+                            m.scope.pointer_fields = Some(if a.name == "drag" {
+                                ["dx", "dy"]
+                            } else {
+                                ["x", "y"]
+                            });
+                            let registered = m.handler(
                                 self.setup,
                                 &a.value,
                                 &[ruvue_view::Type::F64; 2],
                                 a.byte,
-                            )?;
+                            );
+                            m.scope.pointer_fields = None;
+                            a.value = registered?;
                             continue;
                         }
                         if a.name == "input" {
@@ -1367,6 +1416,7 @@ impl Pass<'_> {
                         continue;
                     }
                     let ty = match a.name.as_str() {
+                        "anchor-x" | "anchor-y" if n.tag == "dialog" => Some(ValueType::Float),
                         "value" | "max" if n.tag == "progress" => Some(ValueType::Float),
                         "src" if self.rust.is_some() => Some(ValueType::String),
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {

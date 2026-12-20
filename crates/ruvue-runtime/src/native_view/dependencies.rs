@@ -5,12 +5,23 @@ use super::*;
 pub(super) struct Reads {
     fields: BTreeSet<(usize, usize)>,
     mounts: BTreeSet<usize>,
+    locals: BTreeSet<usize>,
 }
 impl Reads {
     fn expr(&mut self, site: usize, expression: &Expr) {
-        expression.visit_reads(&mut |index| {
-            self.fields.insert((site, index));
-        });
+        expression.visit_inputs(
+            &mut |index| {
+                self.fields.insert((site, index));
+            },
+            &mut |index| {
+                self.locals.insert(index);
+            },
+        );
+    }
+    pub(super) fn same_inputs(&self, a: &[Scalar], b: &[Scalar]) -> bool {
+        self.locals
+            .iter()
+            .all(|&i| a.get(i).is_some_and(|v| Some(v) == b.get(i)))
     }
     fn slot(&mut self, plan: &Plan, slot: &Slot) {
         if let Some(child) = slot.mount {

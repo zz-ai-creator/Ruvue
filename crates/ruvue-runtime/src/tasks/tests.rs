@@ -248,3 +248,57 @@ fn host_watch_coalesces_and_cancels() {
     t.cancel("viewport");
     assert!(!t.deliver(&mut state, 1, true));
 }
+
+#[test]
+fn frame_queue_coalesces_per_scope_and_rejects_late_delivery() {
+    let port = TaskPort::default();
+    let mut a = scope::<usize>(&port);
+    let mut b = Tasks::<usize>::attach(&port, &("other".into(), "".into()));
+    let mut state = 0;
+    a.after_frame("paint", |_| panic!()).unwrap();
+    a.after_frame("paint", |s| *s += 1).unwrap();
+    b.after_frame("paint", |_| panic!()).unwrap();
+    let batch = port.frame_batch();
+    assert_eq!(batch.len(), 2);
+    assert!(port.frame_batch().is_empty());
+    assert!(port.next(None).unwrap().is_none());
+    drop(b);
+    assert!(port.frame_owner(batch[1]).is_none());
+    assert!(a.deliver(&mut state, batch[0], true));
+    assert!(!a.deliver(&mut state, batch[0], true));
+    assert_eq!(state, 1);
+    a.after_frame("paint", |_| panic!()).unwrap();
+    a.cancel("paint");
+    assert!(port.frame_batch().is_empty());
+}
+
+#[test]
+fn notifier_coalesces_across_threads_and_invalidates_stale_handles() {
+    let port = TaskPort::default();
+    let mut tasks = scope::<usize>(&port);
+    let old = tasks.on_notify("data", |_| panic!()).unwrap();
+    assert!(old.notify());
+    let signal = tasks.on_notify("data", |n| *n += 1).unwrap();
+    assert!(!old.notify());
+    let copy = signal.clone();
+    std::thread::spawn(move || {
+        for _ in 0..1000 {
+            assert!(copy.notify());
+        }
+    })
+    .join()
+    .unwrap();
+    let id = wait(&port);
+    assert!(signal.notify());
+    assert!(port.next(None).unwrap().is_none());
+    assert!(port.frame_batch().is_empty());
+    let mut state = 0;
+    assert!(tasks.deliver(&mut state, id, false));
+    assert!(!tasks.deliver(&mut state, id, false));
+    assert_eq!(state, 1);
+    assert!(signal.notify());
+    drop(tasks);
+    assert!(!signal.notify());
+    assert!(port.next(None).unwrap().is_none());
+    assert!(port.owner(id, false).is_none());
+}

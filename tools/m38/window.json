@@ -1,0 +1,11 @@
+[
+ {"click":"Row 0 value 0"},
+ {"assertVisible":"Row 0 value 1"},
+ {"wheel":{"at":[30,80],"deltaY":480}},
+ {"assertVisible":"Row 20 value 0"},
+ {"click":"Row 20 value 0"},
+ {"wheel":{"at":[30,80],"deltaY":-480}},
+ {"assertVisible":"Row 0 value 1"},
+ {"wheel":{"at":[30,80],"deltaY":480}},
+ {"assertVisible":"Row 20 value 1"}
+]

@@ -4,6 +4,7 @@ pub use ruvue_view::Type;
 use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot};
 mod adapter;
 mod composition;
+mod projection;
 pub use adapter::{adapt_parent, adapt_watch_root};
 pub use composition::{load_children, load_library};
 pub fn has_views_module(source: &str) -> bool {
@@ -48,6 +49,7 @@ impl Emission {
 }
 #[derive(Clone, Debug)]
 pub struct Column {
+    pub projected: Option<String>,
     pub children: Vec<Column>,
     pub name: String,
     pub ty: Type,
@@ -68,6 +70,8 @@ pub(crate) struct Scope {
     pub rows: Vec<Loop>,
     pub guard: Option<usize>,
     pub payload: Option<Type>,
+    pub pointer_fields: Option<[&'static str; 2]>,
+    pub click_modifiers: Option<std::cell::Cell<bool>>,
 }
 
 use std::path::PathBuf;
@@ -100,6 +104,8 @@ pub struct Module {
     pub hooks: BTreeMap<String, Action>,
     pub writes: BTreeSet<String>,
     pub lists: BTreeMap<String, Vec<Column>>,
+    pub projections: BTreeMap<String, Vec<Column>>,
+    pub unresolved_rows: BTreeMap<String, String>,
     pub props: BTreeMap<String, Type>,
     pub inject: BTreeMap<String, Type>,
     pub optional: BTreeSet<String>,
@@ -274,6 +280,7 @@ impl Module {
             ..Self::default()
         };
         m.root_site();
+        m.projections = projection::schemas(&file, at)?;
         let records: BTreeMap<_, _> = file
             .items
             .iter()
@@ -466,7 +473,17 @@ impl Module {
                 {
                     self.collect(inner, &format!("{path}."), &code, records, depth + 1)?;
                 } else {
-                    let fields = list_columns(&field.ty, records, &mut Vec::new());
+                    let item = projection::item_name(&field.ty);
+                    let fields = item
+                        .as_ref()
+                        .and_then(|n| self.projections.get(n))
+                        .cloned()
+                        .unwrap_or_else(|| list_columns(&field.ty, records, &mut Vec::new()));
+                    if fields.is_empty()
+                        && let Some(item) = item
+                    {
+                        self.unresolved_rows.insert(path.clone(), item);
+                    }
                     if !fields.is_empty() {
                         self.lists.insert(path.clone(), fields);
                         self.read(path, Type::Rows, code)?;
@@ -777,7 +794,12 @@ fn list_columns(
         } else {
             Type::Rows
         };
-        Some(Column { name, ty, children })
+        Some(Column {
+            name,
+            ty,
+            children,
+            projected: None,
+        })
     }
     if let SynType::Path(p) = item
         && let Some(id) = p.path.get_ident().map(ToString::to_string)
@@ -855,7 +877,12 @@ impl Module {
             .iter()
             .enumerate()
             .find_map(|(i, (n, (t, _)))| (n == name).then_some((i, *t)))
-            .ok_or_else(|| Error::new(at, format!("Unknown Rust view field or getter {name}")))
+            .ok_or_else(|| {
+                if let Some(item) = self.current().unresolved_rows.get(name) {
+                    return Error::new(at, format!("Cannot discover columns of {name}: Vec<{item}>. Declare view_columns!({item} {{ ... }}) or project into a local row type"));
+                }
+                Error::new(at, format!("Unknown Rust view field or getter {name}"))
+            })
     }
     fn types(&self) -> Vec<Type> {
         self.current().reads.values().map(|x| x.0).collect()
@@ -867,6 +894,21 @@ impl Module {
             .map_or(0, |r| r.offset + r.fields.len() + 1)
     }
     fn local(&self, name: &str) -> Option<Expr> {
+        if let Some(used) = &self.scope.click_modifiers
+            && let Some(field) = name.strip_prefix("$event.")
+        {
+            let i = ["shiftKey", "ctrlKey", "altKey", "metaKey"]
+                .iter()
+                .position(|k| *k == field)?;
+            used.set(true);
+            return Some(Expr::Local(self.local_count() + i, Type::Bool));
+        }
+        if let Some(fields) = self.scope.pointer_fields
+            && let Some(field) = name.strip_prefix("$event.")
+        {
+            let index = fields.iter().position(|key| *key == field)?;
+            return Some(Expr::Local(self.local_count() + index, Type::F64));
+        }
         if name == "$event" {
             return self
                 .scope

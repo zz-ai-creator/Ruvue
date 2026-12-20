@@ -10,6 +10,8 @@ use std::{
 type Error = (usize, String);
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(crate) struct Style {
+    #[serde(skip)]
+    animation_input: Option<std::sync::Arc<motion::AnimationInput>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) important: Vec<String>,
     layout: BTreeMap<String, String>,
@@ -1088,7 +1090,7 @@ impl Style {
         let mut solid_outline = false;
         let mut solid_border = None;
         let mut border_current = false;
-        for &(_, d, hint, origin) in cascade
+        for &(priority, d, hint, origin) in cascade
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
             .filter(|v| !v.2 && v.1.name == "direction")
@@ -1498,7 +1500,21 @@ impl Style {
                     style.themed_button = false;
                     return Ok(());
                 }
-                let handled = motion.apply(d, v).ok_or_else(bad)?;
+                let handled = motion
+                    .apply(
+                        d,
+                        v,
+                        parent,
+                        (
+                            priority.0,
+                            if d.important {
+                                usize::MAX - priority.3
+                            } else {
+                                priority.3
+                            },
+                        ),
+                    )
+                    .ok_or_else(bad)?;
                 if handled {
                     motion_at = Some(d.byte);
                     motion_dark = use_dark;
@@ -1543,9 +1559,10 @@ impl Style {
                     style = before;
                     let at = at - base;
                     if warnings.lock().unwrap().insert((at, message.clone())) {
-                        eprintln!(
-                            "warning: {}:{at}: skipped declaration: {message}",
-                            file.display()
+                        ruvue_compiler::css_diagnostics::warn(
+                            file,
+                            at,
+                            format!("skipped declaration: {message}"),
                         );
                     }
                     continue;
@@ -1714,9 +1731,10 @@ impl Style {
             if let Some((byte, Some((file, warnings, base)))) = scale_source {
                 let at = byte - base;
                 if warnings.lock().unwrap().insert((at, message.clone())) {
-                    eprintln!(
-                        "warning: {}:{at}: skipped declaration: {message}",
-                        file.display()
+                    ruvue_compiler::css_diagnostics::warn(
+                        file,
+                        at,
+                        format!("skipped declaration: {message}"),
                     );
                 }
                 style

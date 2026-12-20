@@ -99,7 +99,11 @@ impl Module {
         {
             let column = column - row.offset;
             let each = self.plan.slots[row.slot].each.as_ref().unwrap();
-            if column >= row.fields.len() || each.key == column || found != ty {
+            if column >= row.fields.len()
+                || row.fields[column].projected.is_some()
+                || each.key == column
+                || found != ty
+            {
                 return Err(Error::new(
                     at,
                     "A row model requires a writable non-key field of matching type",
@@ -146,7 +150,17 @@ impl Module {
         assign: Option<Target>,
         next: Option<String>,
     ) -> String {
-        let key = format!("rvOn{}", self.plan.events.len());
+        let prefix = if self
+            .scope
+            .click_modifiers
+            .as_ref()
+            .is_some_and(std::cell::Cell::get)
+        {
+            "rvOnModifiers"
+        } else {
+            "rvOn"
+        };
+        let key = format!("{prefix}{}", self.plan.events.len());
         self.plan.events.insert(
             key.clone(),
             Event {
@@ -378,6 +392,7 @@ impl Module {
             (
                 ListSource::Range(count),
                 vec![Column {
+                    projected: None,
                     name: String::new(),
                     ty: Type::Int,
                     children: vec![],
@@ -930,6 +945,7 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
         pending.extend(m.imports.values().map(|n| (id, n.clone())));
         c.setup.files.extend(component.setup.files);
         c.setup.files.push(file.clone());
+        c.imported_apis.insert(file.clone(), component.api);
         m.path = file;
         m.library = library;
         identify_module(&mut m, resolver)?;

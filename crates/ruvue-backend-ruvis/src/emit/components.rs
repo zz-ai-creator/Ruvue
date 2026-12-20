@@ -301,6 +301,7 @@ pub(super) struct Graph {
 impl Graph {
     pub fn expand(path: &Path, src: &str, c: &mut Component, resolver: Resolver) -> ResultAt<Self> {
         let mut g = Self {
+            contracts: std::mem::take(&mut c.imported_apis),
             resolver,
             next_offset: src.len() + 1,
             ..Self::default()
@@ -1150,6 +1151,20 @@ impl Graph {
                 }
             }
         }
+        // Capture the caller's slots before projection consumes them. Fallback
+        // children do not make a slot present, even when they render content.
+        let mut outlets = BTreeSet::new();
+        for outlet in child
+            .root
+            .descendants()
+            .into_iter()
+            .filter(|n| n.tag == "slot")
+        {
+            let key = outlet.attribute("name").unwrap_or("default");
+            if !outlets.insert(key.to_owned()) {
+                return Err(scope.err(outlet.byte, format!("Duplicate slot outlet {key}")));
+            }
+        }
         for mut child_node in std::mem::take(&mut n.children) {
             if matches!(&child_node.content,Some(Content::Literal(s)) if s.trim().is_empty()) {
                 continue;
@@ -1169,6 +1184,9 @@ impl Graph {
                             "Expected #name or v-slot:name without slot parameters",
                         )
                     })?;
+                if !outlets.contains(slot) {
+                    return Err(parent.err(attr.byte, format!("Unknown slot {slot}")));
+                }
                 if scope
                     .slots
                     .insert(slot.into(), child_node.children)
@@ -1178,30 +1196,19 @@ impl Graph {
                 }
                 continue;
             }
-            let slot = child_node
+            let (slot, byte) = child_node
                 .attributes
                 .iter()
                 .position(|a| a.spelling == "slot")
-                .map(|i| child_node.attributes.remove(i).value)
-                .unwrap_or_else(|| "default".into());
-            scope.slots.entry(slot).or_default().push(child_node);
-        }
-        // Capture the caller's slots before projection consumes them. Fallback
-        // children do not make a slot present, even when they render content.
-        let mut outlets = BTreeSet::new();
-        for outlet in child
-            .root
-            .descendants()
-            .into_iter()
-            .filter(|n| n.tag == "slot")
-        {
-            let key = outlet.attribute("name").unwrap_or("default");
-            if !outlets.insert(key.to_owned()) {
-                return Err(scope.err(outlet.byte, format!("Duplicate slot outlet {key}")));
+                .map(|i| {
+                    let attr = child_node.attributes.remove(i);
+                    (attr.value, attr.byte)
+                })
+                .unwrap_or_else(|| ("default".into(), child_node.byte));
+            if !outlets.contains(&slot) {
+                return Err(parent.err(byte, format!("Unknown slot {slot}")));
             }
-        }
-        if let Some(slot) = scope.slots.keys().find(|k| !outlets.contains(*k)) {
-            return Err(parent.err(at, format!("Unknown slot {slot}")));
+            scope.slots.entry(slot).or_default().push(child_node);
         }
         scope.fold_slots(&mut child.root, &outlets)?;
         let mut types = Map::new();

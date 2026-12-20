@@ -1,0 +1,65 @@
+[
+  {
+    "click": "Row 0 selected false"
+  },
+  {
+    "click": "Row 1 selected false"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertFocused": "Row 1 selected true"
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        80
+      ],
+      "deltaY": 480
+    }
+  },
+  {
+    "click": "Row 20 selected false"
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        80
+      ],
+      "deltaY": -480
+    }
+  },
+  {
+    "assertVisible": "Row 0 selected true"
+  },
+  {
+    "assertVisible": "Row 1 selected true"
+  },
+  {
+    "key": "Delete"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertVisible": "Row 0 selected false"
+  },
+  {
+    "assertVisible": "Row 1 selected true"
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        80
+      ],
+      "deltaY": 480
+    }
+  },
+  {
+    "assertVisible": "Row 20 selected true"
+  }
+]

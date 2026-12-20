@@ -1,0 +1,8 @@
+[
+ {"clickAt":[12,12]},
+ {"assertVisible":"toggle47"},
+ {"clickAt":[12,52]},
+ {"assertVisible":"toggle47toggle85"},
+ {"clickAt":[180,52]},
+ {"assertVisible":"toggle47toggle85Select85"}
+]

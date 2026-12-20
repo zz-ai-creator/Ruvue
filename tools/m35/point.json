@@ -1,0 +1,18 @@
+[
+ {"doubleClick":[20,20]},
+ {"assertVisible":"CDC"},
+ {"contextMenu":[80,60]},
+ {"assertFocused":"Apply"},
+ {"clickAt":[84,64]},
+ {"assertVisible":"Applied 80 60"},
+ {"assertHidden":"Apply"},
+ {"contextMenu":[352,176]},
+ {"assertFocused":"Apply"},
+ {"clickAt":[264,140]},
+ {"assertVisible":"Applied 352 176"},
+ {"assertHidden":"Apply"},
+ {"contextMenu":[80,60]},
+ {"key":"Escape"},
+ {"assertFocused":"Area"},
+ {"assertHidden":"Apply"}
+]

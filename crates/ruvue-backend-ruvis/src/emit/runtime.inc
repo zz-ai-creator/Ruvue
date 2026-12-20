@@ -141,6 +141,8 @@ impl Inline {
             };
         }
         match k {
+            "$window-top" => set!(s.margin.top),
+            "$window-bottom" => set!(s.margin.bottom),
             "width" => set!(s.size.width),
             "height" => set!(s.size.height),
             "min-width" => set!(s.min_size.width),
@@ -202,13 +204,42 @@ struct KeyBinding {
     handler: &'static str,
     generation: Option<&'static str>,
 }
+#[allow(dead_code)]
+#[derive(Default)]
+struct LegacyActivation { shift:bool, ctrl:bool, alt:bool, meta:bool }
+#[allow(dead_code)]
+trait ActivationFallback {
+    fn set_overlay_point(&mut self,_:Handle,_:Option<[f32;2]>)->Result<(),&'static str>{Err("Point anchors require Ruvis overlay-point 1")}
+    fn activation_modifiers(&self)->LegacyActivation {LegacyActivation::default()}
+    fn dispatch_with_modifiers(&mut self,_:ui::Input,_:LegacyActivation)->Option<Handle>{None}
+}
+impl ActivationFallback for Scene {}
+fn modifier_handler(name:&str)->bool {
+    false /* @native_click_fields */ && name.starts_with("rvOnModifiers")
+}
+fn activation_flags(scene:&Scene)->[bool;4] {
+    let m=scene.activation_modifiers();
+    [m.shift,m.ctrl,m.alt,m.meta]
+}
+// Older renderers supply the logical edge but no physical code.
+#[allow(dead_code)]
+trait LogicalKeyFallback {
+    fn on_physical_key(&mut self, h:Handle, mut_handler:impl FnMut(Handle,&ui::KeyInput,Option<&str>)->bool+'static)->Result<(),ui::Error>;
+}
+impl LogicalKeyFallback for Scene {
+    fn on_physical_key(&mut self,h:Handle,mut handler:impl FnMut(Handle,&ui::KeyInput,Option<&str>)->bool+'static)->Result<(),ui::Error>{
+        self.on_key(h,move |target,edge| handler(target,edge,None))
+    }
+}
 enum RoutedCall {
+    Keyboard(&'static str, String, ui::KeyInput, String),
     // @pick_variant
     Key(&'static str, String, Option<String>),
     Drag(&'static str, String, Option<[i32; 2]>),
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    popup_point: Option<[f32;2]>,
     popup_height: Option<f32>,
     popup_placement: Option<ui::OverlayPlacement>,
     element_id: Option<String>,
@@ -358,6 +389,7 @@ struct Template {
     popup_auto_width: bool,
     popup_autofocus: bool,
     popup_placement: Option<(bool,&'static str)>,
+    popup_x: Option<(bool,&'static str)>, popup_y: Option<(bool,&'static str)>,
     popup_height: Option<(bool,&'static str)>,
     tab_index: Option<(bool, &'static str)>,
     orientation: Option<(bool, &'static str)>,
@@ -429,6 +461,10 @@ struct Template {
     blur: Option<&'static str>,
     pointer_enter: Option<&'static str>,
     drag: [Option<&'static str>; 3],
+    gestures: Option<[Option<&'static str>; 2]>,
+    scrollbars: bool,
+    windowed: bool,
+    viewport_event: Option<&'static str>,
     pointer_leave: Option<&'static str>,
     hint: bool,
     slot_label: Option<(bool,&'static str)>,
@@ -490,7 +526,14 @@ struct Desired {
     placeholder: Option<String>,
     label: Option<String>,
 }
+#[derive(Clone,Copy,PartialEq)]
+struct GestureBinding {
+    drag: [Option<&'static str>;3],
+    pointer: Option<[Option<&'static str>;2]>,
+}
 struct Mounted {
+    css_scroll: bool,
+    gesture_binding: GestureBinding,
     paint_targets: [Option<ui::Ink>; 2],
     inherited_motion: Option<std::sync::Arc<CssPlan>>,
     color_motion: (u64, ui::Easing),
@@ -521,6 +564,7 @@ struct Mounted {
     label: Option<String>,
 }
 struct LayoutObservation {
+    viewport: Option<([f64;6],bool,[i32;4])>,
     version: Option<String>,
     // Distinguish the first sample from a mounted but invisible node.
     last: Option<Option<[f32; 4]>>,
@@ -579,7 +623,32 @@ struct FlatRows {
     containers: BTreeSet<Option<usize>>,
     switches: usize,
 }
+// Experimental fixed-height scene projection. Worker instances and their
+// generations remain independent of this half-open scene interval.
+#[derive(Clone, Copy)]
+struct RowWindow {
+    parent: usize,
+    root: usize,
+    height: f32,
+    view: f32,
+    len: usize,
+    first: usize,
+    end: usize,
+}
+impl RowWindow {
+    fn range(&self, offset: f64) -> (usize,usize) {
+        let h=f64::from(self.height);
+        let view=f64::from(self.view);
+        let top=offset.clamp(0.,(self.len as f64*h-view).max(0.));
+        ((top/h).floor() as usize, (((top+view)/h).ceil() as usize).min(self.len))
+    }
+}
 struct Live {
+    window_id: Option<String>,
+    window_parent: Option<usize>,
+    row_window: Option<RowWindow>,
+    parked_focus: Option<(Key,Option<String>)>,
+    parked_selection: Option<(std::hash::RandomState,u64,[usize;2])>,
     // @revision_state
     // @graphics_state
     flat:Option<FlatRows>,
@@ -710,6 +779,10 @@ impl Live {
     fn with_specs(specs:ViewTable<Template>) -> Self {
         Self {
             flat:None,
+            window_parent:specs.iter().position(|t|t.windowed),
+            window_id:std::env::var("RUVUE_EXPERIMENTAL_WINDOW").ok().filter(|s|!s.is_empty()),
+            row_window:None,
+            parked_focus:None, parked_selection:None,
             // @revision_init
             // @graphics_init
             global_in_row:Default::default(),
@@ -779,7 +852,7 @@ impl Live {
             }
             for (parent, inherited, fragment) in parents {
                 let mut keys = BTreeSet::new();
-                let mut visit = |row: Option<&'m Row>| -> Result<(), String> {
+                let mut visit = |row: Option<&'m Row>, pos:usize| -> Result<(), String> {
                     let key = if let Some(field) = t.key {
                         let id = row
                             .and_then(|r| r.get(field))
@@ -947,6 +1020,10 @@ impl Live {
                     {
                         return Err("Expected a single ID for aria-controls".into());
                     }
+                    if let Some(w)=self.row_window.filter(|w|w.root==i) {
+                        if pos==w.first && pos>0 {inline.push(Inline::Measure("$window-top",pos as f32*w.height,false));}
+                        if pos+1==w.end && w.end<w.len {inline.push(Inline::Measure("$window-bottom",(w.len-w.end) as f32*w.height,false));}
+                    }
                     result.push(Desired {
                         graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
                         semantics: Semantics {
@@ -956,6 +1033,14 @@ impl Live {
                                 Some("right-start") => Some(ui::OverlayPlacement::RightStart),
                                 None => None,
                                 _ => return Err("Invalid popover placement".into()),
+                            },
+                            popup_point: match (t.popup_x,t.popup_y) {
+                                (Some(x),Some(y))=>{
+                                    let coordinate=|raw:String|raw.parse::<f32>().ok().filter(|v|v.is_finite()).ok_or("Expected finite point anchor");
+                                    Some([coordinate(resolve(x)?)?,coordinate(resolve(y)?)?])
+                                }
+                                (None,None)=>None,
+                                _=>return Err("Incomplete point anchor".into()),
                             },
                             popup_height: t.popup_height.map(resolve).transpose()?.map(|raw| {
                                 raw.parse::<f32>().ok().filter(|x| x.is_finite() && *x>0.).ok_or("Expected a positive finite popover height")
@@ -1021,14 +1106,15 @@ impl Live {
                     if let Some(changes)=changed {
                         if let Some(indices)=changes.indices.get(list){
                             for &index in indices {
-                                visit(Some(rows.get(index).ok_or("Missing changed row")?))?;
+                                visit(Some(rows.get(index).ok_or("Missing changed row")?),index)?;
                             }
                         }
                     } else {
-                        for row in rows {visit(Some(row))?;}
+                        let indices=self.row_window.filter(|w|w.root==i).map_or(0..rows.len(),|w|w.first..w.end);
+                        for index in indices {visit(Some(&rows[index]),index)?;}
                     }
                 } else {
-                    visit(inherited)?
+                    visit(inherited,0)?
                 }
             }
         }
@@ -1125,7 +1211,49 @@ impl Live {
         }
         states
     }
+    fn window_offset(&self,scene:&Scene,parent:usize)->f64 {
+        self.mounted.iter().find(|(k,_)|k.0==parent)
+            .and_then(|(_,m)|scene.scroll_range(m.handle)).map_or(0.,|r|r.0)
+    }
+    fn fixed_window(&self, scene:&Scene, model:&Model, parent:usize)->Result<RowWindow,String>{
+        if self.specs[parent+1..].iter().any(|t|t.windowed) {
+            return Err("Only one fixed windowing viewport per view is supported".into());
+        }
+        let mut children=self.specs.iter().enumerate().filter(|(_,t)|t.parent==Some(parent));
+        let (root,t)=children.next().ok_or("Window requires a keyed repeat")?;
+        if children.next().is_some() || t.key.is_none() || !t.fragments.is_empty(){
+            return Err("Window requires one direct keyed repeat".into());
+        }
+        let list=t.list.ok_or("Missing window list")?;
+        let len=model.rows(list,None)?.len();
+        let (container,_,extra)=(self.specs[parent].style)(0,scene.logical_size());
+        let (row,_,_)=(t.style)(0,scene.logical_size());
+        let fixed=|d:Dimension|->Result<f32,String>{
+            let raw=d.into_raw();
+            if raw.tag()!=Dimension::length(0.).into_raw().tag() || !(raw.value()>0.) {
+                return Err("Window requires positive fixed CSS heights".into());
+            }
+            Ok(raw.value())
+        };
+        if !matches!(extra,Extras::Panel(_,[_,true],..))
+            || container.flex_direction!=ui::taffy::FlexDirection::Column || row.flex_shrink!=0. {
+            return Err("Window requires vertical scrolling and non-shrinking rows".into());
+        }
+        let plain:Style=Default::default();
+        if container.display!=ui::taffy::Display::Flex || container.flex_wrap!=plain.flex_wrap
+            || container.gap.height!=plain.gap.height || container.padding.top!=plain.padding.top
+            || container.padding.bottom!=plain.padding.bottom || container.border.top!=plain.border.top
+            || container.border.bottom!=plain.border.bottom || row.margin.top!=plain.margin.top
+            || row.margin.bottom!=plain.margin.bottom || row.flex_grow!=0. || row.position==ui::taffy::Position::Absolute {
+            return Err("Fixed windowing requires unwrapped flex, no vertical gap, padding, border or row margins, and no growing or absolute rows".into());
+        }
+        let mut w=RowWindow{parent,root,height:fixed(row.size.height)?,view:fixed(container.size.height)?,len,first:0,end:0};
+        (w.first,w.end)=w.range(self.window_offset(scene,parent));
+        Ok(w)
+    }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
+        if let Some(w)=self.row_window
+            && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
             return true;
         }
@@ -1379,12 +1507,23 @@ impl Live {
         Ok(())
     }
     fn sync_view(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+        if self.mounted.is_empty() && self.specs.iter().any(|t|t.event.is_some_and(modifier_handler))
+            && !ui::CAPABILITIES.iter().any(|&(k,v)| k=="activation-modifiers" && v>=1) {
+            return Err("Click modifiers require Ruvis activation-modifiers 1".into());
+        }
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
         let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
         let mut changes = model.changes.take();
-        let mut selection = self.selection(scene, model, &mut changes);
+        let previous_window=self.row_window;
+        self.row_window=if let Some(parent)=self.window_parent {
+            Some(self.fixed_window(scene,model,parent)?)
+        } else if let Some(id)=self.window_id.as_deref(){
+            let parent=self.specs.iter().position(|t|t.element_id==Some((false,id))).ok_or("Window viewport ID not found")?;
+            Some(self.fixed_window(scene,model,parent)?)
+        } else { None };
+        let mut selection = if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
         let mut desired = self.plan(model, selection.is_ok().then_some(&changes))?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
@@ -1478,6 +1617,50 @@ impl Live {
             }
         }
         let mut orders = Vec::new();
+        // Only park a control that left the rendered interval. A hidden
+        // branch in a still mounted row must never resurrect its old focus.
+        if let Some(w)=self.row_window {
+            let mut departing=None;
+            if let Some(h)=scene.focused() {
+                self.parked_focus=None; self.parked_selection=None;
+                if let Some((key,m))=self.mounted.iter().find(|(_,m)|m.handle==h)
+                    && !key.1.is_empty()
+                    && {
+                        let mut ancestor=Some(key);
+                        while let Some(k)=ancestor.filter(|k|k.0!=w.root) {
+                            ancestor=self.mounted.get(k).and_then(|a|a.parent.as_ref());
+                        }
+                        ancestor.is_some()
+                    }
+                    && !desired.iter().any(|d|d.key.0==w.root && d.key.1==key.1)
+                {
+                    departing=self.order.iter().filter(|k|k.0==w.root).position(|k|k.1==key.1)
+                        .map(|i|i+previous_window.map_or(0,|p|p.first));
+                    self.parked_focus=Some((key.clone(),m.generation.clone()));
+                    // Keep committed UTF-8 offsets without retaining plaintext or IME preedit.
+                    self.parked_selection=scene.editor(h).map(|e|{
+                        let salt=std::hash::RandomState::new();
+                        let stamp=std::hash::BuildHasher::hash_one(&salt,e.text());
+                        (salt,stamp,e.selection_offsets())
+                    });
+                }
+            }
+            if changes.structural && let Some((key,_))=&self.parked_focus {
+                let t=&self.specs[w.root];
+                let rows=model.rows(t.list.ok_or("Missing row list")?,None)?;
+                let field=t.key.ok_or("Missing row identity")?;
+                if !rows.iter().any(|r|r.get(field)==Some(&key.1)) {
+                    // Fall back to the same visible ordinal only for an active
+                    // deletion. Deleting a parked item must not steal focus.
+                    self.parked_selection=None;
+                    self.parked_focus=departing.and_then(|i|{
+                        let value=rows.get(i.min(rows.len().saturating_sub(1)))?.get(field)?;
+                        let replacement=desired.iter().find(|d|d.key.0==key.0 && d.key.1==*value)?;
+                        Some((replacement.key.clone(),replacement.generation.clone()))
+                    });
+                }
+            }
+        }
         let (keep, mut old, opening) = if partial {
             // All ancestor and base nodes are present. Leave unrelated rows,
             // callbacks, navigation order and editor handles in place.
@@ -1539,11 +1722,12 @@ impl Live {
                 if t.mask & 0x1077 != 0 {
                     self.watched.push(d.key.clone());
                 }
-                if t.layout_event.is_some() {
+                if t.layout_event.is_some() || t.viewport_event.is_some() {
                     self.layout_keys.push(d.key.clone());
                 }
             }
             let mut prev = old.remove(&d.key);
+            let gesture_binding=GestureBinding{drag:t.drag,pointer:t.gestures};
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
@@ -1586,6 +1770,7 @@ impl Live {
             if !resized
                 && keep.contains(&d.key)
                 && let Some(p) = &prev
+                && p.gesture_binding == gesture_binding
                 && p.variant == variant
                 && p.state == d.state
                 && p.semantics == d.semantics
@@ -1808,7 +1993,7 @@ impl Live {
                             width,height:(height>0.).then_some(height),gap:t.popup_gap.unwrap_or(0) as f32,
                             placement:d.semantics.popup_placement.unwrap_or(ui::OverlayPlacement::TopCenter)
                         })
-                    } else if t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
+                    } else if d.semantics.popup_point.is_some() || t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
                         let width = if t.popup_auto_width { None } else if w == 0 {
                             Some(scene.layout_bounds(anchor.handle).map_err(|e| format!("Anchor: {e:?}"))?
                                 .ok_or("Popover trigger is not visible")?[2])
@@ -1860,6 +2045,9 @@ impl Live {
                     )
                     .unwrap()
             };
+            if d.semantics.popup_point.is_some() || prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.popup_point.is_some()) {
+                scene.set_overlay_point(h,d.semantics.popup_point).map_err(|e|format!("Point anchor: {e:?}"))?;
+            }
             let old = prev
                 .as_ref()
                 .filter(|m| m.handle == h)
@@ -1929,16 +2117,45 @@ impl Live {
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
                 css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity,paint_targets[0]));
             }
-            if t.drag[0].is_some() {
+            // Ruvis cancels a claimed drag on listener replacement. Text, class
+            // and paint updates must leave the active listener attached.
+            let same_listener=prev.as_ref().is_some_and(|p| p.handle==h
+                && p.generation==d.generation && p.disabled==d.disabled
+                && p.gesture_binding==gesture_binding);
+            if !same_listener && (t.drag[0].is_some() || t.gestures.is_some()) {
+                if t.role == Some("group") && t.gestures.is_some()
+                    && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-gestures" && rev>=1)
+                {
+                    return Err("Pointer gestures on a div require Ruvis pointer-group-gestures 1".into());
+                }
+                if t.role == Some("group") && t.drag[0].is_some()
+                    && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-drag" && rev>=1)
+                {
+                    return Err("Dragging a div group requires Ruvis pointer-group-drag 1".into());
+                }
+                let gestures = t.gestures.unwrap_or_default();
                 let handlers = t.drag;
                 let row = d.key.1.clone();
                 let queue = self.keys.clone();
                 let disabled = d.disabled;
                 scene.on_gesture(h, move |target, event| {
                     if disabled || target != h { return false; }
+                    let pointer = match event {
+                        ui::Gesture::Double(x,y) => Some((gestures[0], [*x,*y])),
+                        ui::Gesture::Context(x,y) => Some((gestures[1], [*x,*y])),
+                        _ => None,
+                    };
+                    if let Some((action, position)) = pointer {
+                        if let Some(action) = action {
+                            queue.borrow_mut().push(RoutedCall::Drag(action,row.clone(),Some(position)));
+                            return true;
+                        }
+                        return false;
+                    }
+                    if handlers[0].is_none() { return false; }
                     let (index, delta) = match event {
                         ui::Gesture::Drag(dx, dy) => (0, Some([*dx, *dy])),
-                        ui::Gesture::Drop(..) => (1, None),
+                        ui::Gesture::Drop(x,y) => (1, Some([*x,*y])),
                         ui::Gesture::Cancel => (2, None),
                         _ => return false,
                     };
@@ -1965,12 +2182,16 @@ impl Live {
                 // the next Tab traverses focus. The JS close action is queued.
                 let expanded_select = t.role == Some("combobox") && d.state;
                 scene
-                    .on_key(h, move |_, event| {
+                    .on_physical_key(h, move |_, event, code| {
                         if disabled {
                             return nav.borrow_mut().route(h, event);
                         }
+                        if let Some(b)=handlers.iter().find(|b|b.key=="*" && b.pressed==event.pressed) {
+                            queue.borrow_mut().push(RoutedCall::Keyboard(b.handler,row.clone(),event.clone(),code.unwrap_or_default().to_owned()));
+                            if b.prevent {return true}
+                        }
                         for (i, b) in handlers.iter().enumerate() {
-                            if b.pressed == event.pressed && b.key == event.key {
+                            if b.key != "*" && b.pressed == event.pressed && b.key == event.key {
                                 queue.borrow_mut().push(RoutedCall::Key(
                                     b.handler,
                                     row.clone(),
@@ -2010,7 +2231,11 @@ impl Live {
                 scene.set_cursor(h, cursor).map_err(|e|format!("Cursor: {e:?}"))?;
             }
             let selectable = selectable.or_else(|| prev.as_ref().and_then(|m| t.interaction.get(m.variant)?.1.map(|_|false)));
-            extras.push((h, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll));
+            // Native collections own their axes after mounting. An unchanged
+            // non-scroll CSS box must not disable an attached keyed list or grid.
+            let css_scroll=matches!(&extra,Extras::Panel(_,axes,..) if axes[0]||axes[1]);
+            let sync_axes=css_scroll || prev.as_ref().is_none_or(|p|p.handle!=h || p.css_scroll);
+            extras.push((h, sync_axes, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll,t.scrollbars));
             if !d.sections.is_empty() {
                 let mut word=false;
                 let sections=d.sections.iter().map(|s|css_case(s,case,&mut word)).collect::<Vec<_>>();
@@ -2119,7 +2344,7 @@ impl Live {
                         },
                     )
                     .map_err(|e| format!("Control: {e:?}"))?;
-                if t.role == Some("group") && t.event.is_some() {
+                if t.role == Some("group") && (t.event.is_some() || t.gestures.is_some() || t.drag[0].is_some()) {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
                     if t.dismiss_clear {
@@ -2224,14 +2449,16 @@ impl Live {
             self.mounted.insert(
                 d.key,
                 Mounted {
+                    css_scroll,
+                    gesture_binding,
                     paint_targets,
                     inherited_motion,
                     color_motion,
-                    observation: t.layout_event.map(|_| {
+                    observation: (t.layout_event.is_some() || t.viewport_event.is_some()).then(|| {
                         prev.as_mut().and_then(|p| p.observation.take())
                             .filter(|o| o.version == d.layout_version)
                             .unwrap_or_else(|| Box::new(LayoutObservation {
-                                version: d.layout_version, last: None,
+                                version: d.layout_version, last: None, viewport: None,
                             }))
                     }),
                     handle: h,
@@ -2272,7 +2499,7 @@ impl Live {
         if !changes.is_empty() {
             scene.apply(changes).map_err(|e| format!("{e:?}"))?
         }
-        for (h, extra, disabled, clip_children, typography, selectable, contain_scroll) in extras {
+        for (h, sync_axes, extra, disabled, clip_children, typography, selectable, contain_scroll,bars) in extras {
             let err = |e| format!("Native style error: {e:?}");
             scene.set_disabled(h, disabled).map_err(err)?;
             match extra {
@@ -2284,9 +2511,7 @@ impl Live {
                     // @apply_box_shadows
                     // @apply_border_colors
                     // @apply_overflow_visible
-                    scene
-                        .set_scroll_axes(h, scroll[0], scroll[1], false)
-                        .map_err(err)?;
+                    if sync_axes {scene.set_scroll_axes(h, scroll[0], scroll[1], bars).map_err(err)?;}
                     if scroll[0] || scroll[1] {
                         scene.set_scroll_chain(h, if contain_scroll { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
                     }
@@ -2350,7 +2575,7 @@ impl Live {
         }
         if !partial {
             self.configure_navigation(scene, opening)?;
-            self.flat = self.flat_index(model);
+            self.flat = if self.row_window.is_some(){None}else{self.flat_index(model)};
         }
         if opening.is_none() && let Some(key)=autofocus_target && let Some(control)=self.mounted.get(&key) {
             let mut ancestor=control.parent.as_ref();
@@ -2368,6 +2593,26 @@ impl Live {
                 scene.focus_first_descendant(self.mounted[key].handle)
                     .map_err(|e|format!("Popover autofocus: {e:?}"))?;
             }
+        }
+        if let Some(w)=self.row_window && let Some((key,generation))=&self.parked_focus
+            && (scene.focused().is_some() || opening.is_some() ||
+                self.mounted.keys().any(|k|k.0==w.root && k.1==key.1))
+        {
+            if scene.focused().is_none() && opening.is_none()
+                && let Some(m)=self.mounted.get(key)
+                && m.generation==*generation && !m.disabled && !m.hidden
+                && !scene.accessibility_hidden(m.handle)
+            {
+                scene.focus_preserving_modality(m.handle).map_err(|e|format!("Window row focus: {e:?}"))?;
+                if let Some((salt,stamp,[anchor,caret]))=&self.parked_selection
+                    && let Some(editor)=scene.editor(m.handle)
+                    && std::hash::BuildHasher::hash_one(salt,editor.text())==*stamp
+                {
+                    scene.set_editor_selection(m.handle,*anchor,*caret)
+                        .map_err(|e|format!("Window row selection: {e:?}"))?;
+                }
+            }
+            self.parked_focus=None; self.parked_selection=None;
         }
         // @bind_labels
         Ok(())

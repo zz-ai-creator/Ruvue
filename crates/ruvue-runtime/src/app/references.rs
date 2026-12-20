@@ -70,6 +70,18 @@ impl ElementRef {
     pub fn focus(&self) -> Option<u64> {
         self.request(Action::Focus)
     }
+    /// Queue an absolute logical position for this mounted instance.
+    pub fn scroll_to(&self, x: f64, y: f64) -> Option<u64> {
+        self.request(Action::Scroll([x, y]))
+    }
+    /// Seek a keyed list in its current ordering.
+    pub fn scroll_to_key(&self, key: u32) -> Option<u64> {
+        self.collection(super::Collection::Seek(key))
+    }
+    /// Seek a zero-based row in a keyed list.
+    pub fn scroll_to_index(&self, index: usize) -> Option<u64> {
+        self.collection(super::Collection::SeekIndex(index))
+    }
     pub fn reveal(&self) -> Option<u64> {
         self.request(Action::Reveal)
     }

@@ -88,14 +88,14 @@ declare module "ruvue/host" {
   export interface Submission {paths?:number; bitmap?:boolean; vectorTiles?:number; bitmapTiles?:number}
   export interface DrawingResult {submission:Submission|null; count:number; results:(number|null|Pair|DrawingExport)[]}
   export type Collection =
-    | {rows:[number,number,string][]} | {row:number} | {seek:number} | {seekIndex:number}
-    | {grid:{name:string,size:Pair,tracks:Pair}} | {cells:[Pair,string][]} | {freeze:Pair}
+    | {rows:[number,number,string][]} | {measureRows:[number,number][]} | {row:number} | {seek:number} | {seekIndex:number}
+    | {grid:{name:string,size:Pair,tracks:Pair}} | {mergedGrid:{name:string,size:Pair,tracks:Pair,merges:[Pair,Pair][]}} | {cells:[Pair,string][]} | {freeze:Pair}
     | {resize:[number,number,number]} | {select:[Pair,Pair]|null} | {reveal:Pair} | {cell:Pair} | {hit:Pair}
   export interface FrameReport {
     frame:number; requests:number; failures:number; mounted:number; resources:{textEntries:Pair; softwareBytes:number; pendingImages:boolean}
     layoutPasses:number; collected:number; ns:{layout:number;compute:number;collect:number;paint:number;textPaint:number;present:number|null}
   }
-  export type HostData = FrameReport | {key:number,index:number,offset:number,mounted:boolean}
+  export type HostData = FrameReport | {key:number,index:number,offset:number,height:number,mounted:boolean}
     | {address:Pair,label:string,mounted:boolean,selection:[Pair,Pair]|null,frozen:Pair,tracks:Pair}
     | {hit:Pair|null} | MotionSample | InputEvent[] | DrawingResult | {frame:number}
   export type Action =

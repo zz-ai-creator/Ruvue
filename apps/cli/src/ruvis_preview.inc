@@ -150,9 +150,13 @@ impl Preview {
         let l = self.live.profile.as_ref().unwrap();
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.;
         let [mounts, retired] = self.scene.lifecycle_counts();
+        // Count scene roots only during tracing. The accessibility tree omits
+        // clipped rows and cannot be used to measure the resident scene.
+        let row_roots = self.live.mounted.keys()
+            .filter(|key|self.live.specs[key.0].list.is_some()).count();
         let mut data = json!({
             "bridgeMs":ms(t.bridge),"syncMs":ms(t.sync),"renderMs":ms(t.render),
-            "planMs":ms(l.planning),"styleMs":ms(l.style),"planned":l.planned,"plannedRows":l.planned_rows,"partialSyncs":l.partial,"fullReasons":l.fallback,"styled":l.styled,"editorCorrections":l.corrections,
+            "planMs":ms(l.planning),"styleMs":ms(l.style),"planned":l.planned,"plannedRows":l.planned_rows,"sceneRowRoots":row_roots,"partialSyncs":l.partial,"fullReasons":l.fallback,"styled":l.styled,"editorCorrections":l.corrections,
             "layoutMs":ms(t.layout),"paintMs":ms(t.paint),"textLayoutMs":ms(t.text_layout),
             "textPaintMs":ms(t.text_paint),"measurements":t.measurements,"rasterized":t.rasterized,
             "painted":t.painted,"regions":t.regions,"flushes":t.flushes,"syncs":t.syncs
@@ -298,6 +302,8 @@ impl Preview {
         Ok(())
     }
     fn activate(&mut self, h: Handle) -> Check<()> {
+        #[cfg(feature = "script")]
+        let flags=activation_flags(&self.scene);
         {
             #[cfg(feature = "script")]
             {
@@ -309,7 +315,7 @@ impl Preview {
                     self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
                 }
                 self.bridge
-                    .input(&self.live, h)
+                    .activate_with(&self.live, h, flags)
                     .map_err(|e| e.to_string())?;
             }
             #[cfg(not(feature = "script"))]

@@ -48,3 +48,9 @@ ruvue render examples/motion/Tracks.rv --advance-ms 500 --output tracks.png
 - 支持 animation 和 transition 简写与长属性、延迟、有限或无限循环、方向、填充、暂停、多动画分层。列表后项覆盖同属性，过渡从当前样本继续。相同身份更新保留时间。隐藏或卸载时清理，重新挂载后重新开始。
 - [Tracks.rv](../examples/motion/Tracks.rv) 和 [tracks.css](../examples/motion/tracks.css) 演示颜色、四边边框、多层外阴影、三色标渐变、尺寸、间距、路径运动及形变。布局使用显式长度或百分比。路径形变要求轮廓、闭合方式和三次段数相容。运动路径限单轮廓，显式设置 `offset-anchor: 0 0`，按百分比距离移动，可随切线转向。
 - 仅二维变换。函数列表按书写顺序组合，插值要求对应项类型相容。复杂子树可能回退软件。CSS 背景图在相邻关键帧的缓动进度达到一半时切换，普通过渡跳过离散图像变化。动画透明度按合成层量化。启动前设置 `RUVUE_ANIMATED_OPACITY=native` 可对照原生舍入，静态透明度不受影响。见[验收记录](css-motion-plan.zh-CN.md)。
+
+## 显式继承动画
+
+动画默认不继承。`.child { animation: inherit; animation-duration: 4s; }` 先复制父元素的动画设置，再单独覆盖子元素时长。子元素运行自己的时间线，关键帧中的变量以子元素为准。只写 `animation-name: inherit` 不会复制时长。根元素无父级时使用初始值。
+
+`initial` 和 `unset` 将相应动画属性恢复为初始值。`revert-layer` 回退当前层，`revert` 回退当前来源。全局关键字须独占声明值。未知关键帧名仍会报告诊断。

@@ -329,6 +329,10 @@ impl Live {
         self.popups = self.popups.iter().filter_map(translate).collect();
         self.mounted = retained;
         self.watched = self.order.clone();
+        self.window_parent = next.specs.iter().position(|t|t.windowed);
+        self.parked_focus = None;
+        self.parked_selection = None;
+        self.row_window = None;
         self.specs = next.specs;
         self.reduce_motion = next.reduce_motion;
         self.flat = None;

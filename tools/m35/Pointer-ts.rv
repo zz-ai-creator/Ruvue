@@ -1,0 +1,17 @@
+<script setup lang="ts">
+const message = ref("")
+function next() {}
+function open(x: number, y: number) { message.value = "Open " + x + " " + y }
+function menu(x: number, y: number) { message.value = "Menu " + x + " " + y }
+</script>
+<template>
+  <window width="320px" height="180px">
+    <div class="row" @dblclick="open" @contextmenu="menu"><text>Item</text></div>
+    <button @click="next">Next</button>
+    <text>{{ message }}</text>
+  </window>
+</template>
+<style>
+.row { width: 240px; height: 60px; }
+button { width: 100px; height: 36px; }
+</style>

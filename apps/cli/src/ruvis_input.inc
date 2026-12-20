@@ -17,6 +17,40 @@ impl Preview {
     fn input_step(&mut self, op: &str, arg: &Json) -> Check<bool> {
         let text = || arg.as_str().ok_or_else(|| format!("{op} expects a string"));
         match op {
+            "click" if arg.is_object() => {
+                let data=arg.as_object().unwrap();
+                if data.keys().any(|k|!matches!(k.as_str(),"label"|"shift"|"ctrl"|"alt"|"meta")) {
+                    return Err("Unexpected click field".into())
+                }
+                if !ui::CAPABILITIES.iter().any(|&(k,v)|k=="activation-modifiers" && v>=1) {
+                    return Err("Click modifiers require Ruvis activation-modifiers 1".into())
+                }
+                let flag=|key:&str|data.get(key).map(|v|v.as_bool().ok_or("Expected boolean modifier")).unwrap_or(Ok(false));
+                let mut m=self.scene.activation_modifiers();
+                m.shift=flag("shift")?;
+                m.ctrl=flag("ctrl")?;
+                m.alt=flag("alt")?;
+                m.meta=flag("meta")?;
+                let h=self.find(arg["label"].as_str().ok_or("Expected click label")?).ok_or("Missing click target")?;
+                let action=self.scene.dispatch_with_modifiers(Input::Click(h),m).ok_or("Not actionable")?;
+                self.activate(action)?;
+                return Ok(true)
+            }
+            "keyEdge" => {
+                let data=arg.as_object().ok_or("Expected a keyboard edge")?;
+                let flag=|name:&str| match data.get(name) {
+                    None=>Ok(false),Some(v)=>v.as_bool().ok_or("Expected boolean modifier")
+                };
+                if data.keys().any(|k|!matches!(k.as_str(),"key"|"code"|"pressed"|"shift"|"ctrl"|"alt"|"meta"|"repeat")){return Err("Unexpected keyboard field".into())}
+                let edge=ui::KeyInput {
+                    key:arg["key"].as_str().filter(|s|!s.is_empty()).ok_or("Expected key")?.into(),
+                    pressed:arg["pressed"].as_bool().ok_or("Expected pressed")?,
+                    repeat:flag("repeat")?,shift:flag("shift")?,ctrl:flag("ctrl")?,alt:flag("alt")?,meta:flag("meta")?
+                };
+                if edge.repeat && !edge.pressed{return Err("Only presses repeat".into())}
+                let code=data.get("code").map(|v|v.as_str().ok_or("Expected physical code")).transpose()?;
+                self.scene.route_physical_key(&edge,code);
+            }
             "key" | "keyDown" | "keyUp" => self.input_key(op, text()?)?,
             "focus" => {
                 let label = text()?;
@@ -168,6 +202,12 @@ impl Preview {
                 let text=arg["text"].as_str().ok_or("Expected drop text")?;
                 let offer=ui::DragOffer::new(ui::Transfer::Text(text.into()),None).map_err(|e|format!("Offer: {e:?}"))?;
                 if !(if op=="dragOverText"{self.scene.drag_over(&offer,[x,y])}else{self.scene.drop_offer(&offer,[x,y])}){return Err("Drop refused".into())}
+            }
+            "contextMenu" => {
+                let (x, y) = self.input_point(arg)?;
+                if let Some(h) = self.scene.hit_test(x, y) {
+                    self.scene.gesture(h, ui::Gesture::Context(x, y));
+                }
             }
             "pointerMove" | "pointerDown" | "pointerUp" | "clickAt" | "doubleClick" => {
                 let (x, y) = self.input_point(arg)?;

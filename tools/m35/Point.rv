@@ -1,0 +1,24 @@
+<template>
+  <window width="360px" height="200px">
+    <button @contextmenu="menu" @click="clicked" @dblclick="double">Area</button>
+    <dialog popover="auto" v-model="opened" width="100px" height="40px" gap="0px"
+            :anchor-x="x" :anchor-y="y" placement="below-start" autofocus>
+      <button @click="apply">Apply</button>
+    </dialog>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { opened:bool, x:f64, y:f64, status:String }
+impl State {
+    fn menu(&mut self,x:f64,y:f64) { self.x=x; self.y=y; self.opened=true; }
+    fn clicked(&mut self) { self.status.push('C'); }
+    fn double(&mut self) { self.status.push('D'); }
+    fn apply(&mut self) { self.status=format!("Applied {} {}",self.x,self.y); self.opened=false; }
+}
+</script>
+<style>
+button { width:100px; height:40px; flex-shrink:0; }
+window > button { width:360px; height:180px; }
+</style>

@@ -66,6 +66,10 @@ struct Link {
     blur: Option<String>,
     pointer_enter: Option<String>,
     drag: [Option<String>; 3],
+    gestures: Option<[Option<String>; 2]>,
+    scrollbars: bool,
+    windowed: bool,
+    viewport_event: Option<String>,
     pointer_leave: Option<String>,
     hint: bool,
     slot_label: Option<(bool, String)>,
@@ -90,6 +94,8 @@ struct Link {
     popup_auto_width: bool,
     popup_autofocus: bool,
     popup_placement: Option<(bool, String)>,
+    popup_x: Option<(bool, String)>,
+    popup_y: Option<(bool, String)>,
     popup_height: Option<(bool, String)>,
     selected: Option<(bool, String)>,
     checked: Option<(bool, String)>,
@@ -131,14 +137,22 @@ struct KeyBinding {
 }
 impl KeyBinding {
     fn parse(event: &str, handler: String) -> Option<Self> {
-        let (phase, rest) = event.split_once('.')?;
+        let (phase, rest) = event.split_once('.').unwrap_or((event, ""));
         let pressed = match phase {
             "keydown" => true,
             "keyup" => false,
             _ => return None,
         };
-        let prevent = rest.ends_with(".prevent");
+        let prevent = rest == "prevent" || rest.ends_with(".prevent");
         let key = match rest.strip_suffix(".prevent").unwrap_or(rest) {
+            "" | "prevent"
+                if matches!(
+                    event,
+                    "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
+                ) =>
+            {
+                "*"
+            }
             "arrow-down" | "down" => "ArrowDown",
             "arrow-up" | "up" => "ArrowUp",
             "arrow-left" | "left" => "ArrowLeft",
@@ -747,6 +761,27 @@ impl Pass<'_> {
                     link.popup_placement = Some((dynamic, a.value.clone()));
                 }
             }
+            for a in n
+                .attributes
+                .iter()
+                .filter(|a| matches!(a.name.as_str(), "anchor-x" | "anchor-y"))
+            {
+                let slot = if a.name == "anchor-x" {
+                    &mut link.popup_x
+                } else {
+                    &mut link.popup_y
+                };
+                if !anchored || a.role != Role::Binding || !name(&a.value) || slot.is_some() {
+                    return Err(error(
+                        a.byte,
+                        "Use :anchor-x and :anchor-y on an anchored popover".into(),
+                    ));
+                }
+                *slot = Some((true, a.value.clone()));
+            }
+            if link.popup_x.is_some() != link.popup_y.is_some() {
+                return Err(error(n.byte, "Bind both :anchor-x and :anchor-y".into()));
+            }
             link.viewport_modal = !anchored && get("width")? == "100%" && get("height")? == "100%";
             link.popup_autofocus |= link.viewport_modal;
             link.popup_auto_width = anchored && get("width")? == "auto";
@@ -802,6 +837,8 @@ impl Pass<'_> {
                         | "autofocus"
                         | "placement"
                         | ":placement"
+                        | ":anchor-x"
+                        | ":anchor-y"
                 )
             });
             n.tag = "div".into();
@@ -1034,6 +1071,25 @@ impl Pass<'_> {
                             "Expected a single literal native-ref name".into(),
                         ));
                     }
+                }
+                Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {
+                    if link.viewport_event.replace(a.value).is_some() {
+                        return Err(error(a.byte, "Duplicate viewport listener".into()));
+                    }
+                }
+                Role::Literal if a.name == "windowing" && n.source_tag == "div" => {
+                    link.windowed = match a.value.as_str() {
+                        "fixed" => true,
+                        "none" => false,
+                        _ => return Err(error(a.byte, "Expected windowing=fixed or none".into())),
+                    };
+                }
+                Role::Literal if a.name == "scrollbars" && n.source_tag == "div" => {
+                    link.scrollbars = match a.value.as_str() {
+                        "auto" => true,
+                        "none" => false,
+                        _ => return Err(error(a.byte, "Expected scrollbars=auto or none".into())),
+                    };
                 }
                 Role::Event if a.name == "layout" => {
                     if !matches!(n.source_tag.as_str(), "div" | "surface") || !name(&a.value) {
@@ -1425,7 +1481,11 @@ impl Pass<'_> {
                             .to_owned(),
                     );
                 }
-                Role::Event if a.name.starts_with("keydown.") || a.name.starts_with("keyup.") => {
+                Role::Event
+                    if matches!(a.name.as_str(), "keydown" | "keyup")
+                        || a.name.starts_with("keydown.")
+                        || a.name.starts_with("keyup.") =>
+                {
                     let b = KeyBinding::parse(&a.name, a.value)
                         .filter(|b| name(&b.handler))
                         .ok_or_else(|| {
@@ -1457,8 +1517,21 @@ impl Pass<'_> {
                     }
                 }
                 Role::Event
+                    if (button || n.source_tag == "div")
+                        && name(&a.value)
+                        && matches!(a.name.as_str(), "dblclick" | "contextmenu") =>
+                {
+                    let index = usize::from(a.name == "contextmenu");
+                    if link.gestures.get_or_insert([None, None])[index]
+                        .replace(a.value)
+                        .is_some()
+                    {
+                        return Err(error(a.byte, "Duplicate pointer gesture".into()));
+                    }
+                }
+                Role::Event
                     if self.native
-                        && button
+                        && (button || n.source_tag == "div")
                         && name(&a.value)
                         && matches!(a.name.as_str(), "drag" | "dragend" | "dragcancel") =>
                 {
@@ -1531,6 +1604,18 @@ impl Pass<'_> {
                 n.byte,
                 "Use @dragend and @dragcancel with @drag".into(),
             ));
+        }
+        if !button
+            && link.role.as_deref() != Some("button")
+            && (link.gestures.is_some() || link.drag[0].is_some())
+        {
+            if link.role.as_deref().is_some_and(|role| role != "group") {
+                return Err(error(
+                    n.byte,
+                    "Pointer gestures require a button or pointer-only group".into(),
+                ));
+            }
+            link.role = Some("group".into());
         }
         if label_element && (link.click.is_some() || link.role.is_some()) {
             return Err(error(
@@ -1660,7 +1745,7 @@ impl Pass<'_> {
                 ));
             }
         } else if role == Some("group") {
-            if link.click.is_some()
+            if (link.click.is_some() || link.gestures.is_some() || link.drag[0].is_some())
                 && (n.source_tag != "div"
                     || link.tab_index.is_some()
                     || !link.keys.is_empty()
@@ -2106,6 +2191,26 @@ fn compile_inner(
             ));
         }
         for b in &mut link.keys {
+            if b.key == "*" {
+                let types = [
+                    "string", "string", "boolean", "boolean", "boolean", "boolean", "boolean",
+                ];
+                if !c.setup.functions.get(&b.handler).is_some_and(|args| {
+                    args.len() <= types.len()
+                        && args
+                            .iter()
+                            .zip(types)
+                            .all(|(a, t)| a == "_" || a == t || a == "bool" && t == "boolean")
+                }) {
+                    return Err(Diagnostic::new(
+                        path,
+                        &src,
+                        link.byte,
+                        "Expected key, code and shift, ctrl, alt, meta, repeat flags".into(),
+                    ));
+                }
+                continue;
+            }
             if !c.setup.functions.get(&b.handler).is_some_and(Vec::is_empty) {
                 return Err(Diagnostic::new(
                     path,
@@ -2152,6 +2257,8 @@ fn compile_inner(
     for link in &pass.links {
         for (attr, binding, ty) in [
             ("id", &link.element_id, ValueType::String),
+            ("anchor-x", &link.popup_x, ValueType::Float),
+            ("anchor-y", &link.popup_y, ValueType::Float),
             ("height", &link.popup_height, ValueType::Float),
             ("placement", &link.popup_placement, ValueType::String),
             ("for", &link.label_for, ValueType::String),
@@ -2490,9 +2597,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_current, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
+            link.aria_current, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
@@ -2509,10 +2616,14 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "pick:{:?},graphics:{:?},drag:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            "pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
             link.pick,
             link.graphics,
             link.drag,
+            link.gestures,
+            link.viewport_event,
+            link.scrollbars,
+            link.windowed,
             link.pointer_enter,link.pointer_leave,link.hint,link.slot_label,link.slot_description,link.edge_versions,link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
         )
         .unwrap();
@@ -2831,6 +2942,8 @@ fn script_module(
             .click
             .iter()
             .chain(l.form_events.iter().flatten())
+            .chain(l.viewport_event.iter())
+            .chain(l.gestures.iter().flatten().flatten())
             .chain(l.close.iter())
             .chain(l.focus.iter())
             .chain(l.blur.iter())
@@ -2927,6 +3040,8 @@ fn script_module(
                 .as_deref()
                 .into_iter()
                 .chain(l.form_events.iter().flatten().map(String::as_str))
+                .chain(l.viewport_event.as_deref())
+                .chain(l.gestures.iter().flatten().flatten().map(String::as_str))
                 .chain(l.close.as_deref())
                 .chain(l.focus.as_deref())
                 .chain(l.blur.as_deref())

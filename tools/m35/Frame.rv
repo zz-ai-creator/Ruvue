@@ -1,0 +1,21 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { n: i32 }
+impl State {
+    fn request(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.after_frame("draw", |s| s.n += 10).unwrap();
+        tasks.after_frame("draw", |s| s.n += 1).unwrap();
+    }
+    fn cancel(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.after_frame("draw", |s| s.n += 100).unwrap();
+        tasks.cancel("draw");
+    }
+}
+</script>
+<template>
+  <window width="240px" height="200px">
+    <button @click="request">Request</button>
+    <button @click="cancel">Cancel</button>
+    <text>Frames {{ n }}</text>
+  </window>
+</template>

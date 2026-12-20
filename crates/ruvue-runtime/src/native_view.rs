@@ -16,12 +16,19 @@ pub struct NativeProfile {
     pub cached_reads: usize,
     pub rows: usize,
     pub reused_rows: usize,
+    /// Key changes relative to the preceding projection (including intermediate settlements).
+    pub inserted_rows: usize,
+    pub removed_rows: usize,
+    /// Surviving keys whose ordinal changed within the same parent.
+    pub moved_rows: usize,
     pub updates: usize,
     pub skipped_lists: usize,
     pub list_deltas: usize,
     pub list_snapshots: usize,
     pub encoded_bytes: usize,
     pub settlements: usize,
+    /// Projection within worker execution, including row encoding and retirement.
+    pub projection_ns: u64,
     pub component_events: usize,
     pub component_listeners: usize,
     pub vm_calls: usize,
@@ -45,12 +52,16 @@ impl std::ops::AddAssign for NativeProfile {
         self.cached_reads += rhs.cached_reads;
         self.rows += rhs.rows;
         self.reused_rows += rhs.reused_rows;
+        self.inserted_rows += rhs.inserted_rows;
+        self.removed_rows += rhs.removed_rows;
+        self.moved_rows += rhs.moved_rows;
         self.updates += rhs.updates;
         self.skipped_lists += rhs.skipped_lists;
         self.list_deltas += rhs.list_deltas;
         self.list_snapshots += rhs.list_snapshots;
         self.encoded_bytes += rhs.encoded_bytes;
         self.settlements += rhs.settlements;
+        self.projection_ns += rhs.projection_ns;
         self.component_events += rhs.component_events;
         self.component_listeners += rhs.component_listeners;
         self.vm_calls += rhs.vm_calls;
@@ -284,14 +295,14 @@ struct Level {
     key: String,
     end: usize,
 }
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Row {
     born: u64,
     recreated: bool,
     levels: Vec<Level>,
     locals: Vec<Scalar>,
     flags: Vec<bool>,
-    cells: BTreeMap<String, String>,
+    cells: Arc<BTreeMap<String, String>>,
     bytes: usize,
     mounted: Vec<Key>,
 }
@@ -314,6 +325,7 @@ impl Row {
 }
 #[derive(Default)]
 struct Table {
+    snapshot_bytes: usize,
     revision: u64,
     keyed: BTreeMap<String, Arc<Row>>,
     order: Vec<String>,
@@ -1018,6 +1030,8 @@ impl NativeView {
                 if slot.each.is_some() {
                     if let Some(previous) = self.rows.remove(&i) {
                         self.dirty.lists.insert(i);
+                        self.profile
+                            .record(|p| p.removed_rows += previous.order.len());
                         self.pending.entry(i).or_insert(Some(previous));
                     } else if self.last.is_empty() || self.full {
                         self.pending.entry(i).or_default();
@@ -1099,6 +1113,7 @@ impl NativeView {
         let empty = Table::default();
         let old = previous.as_ref().unwrap_or(&empty);
         let mut table = Table::default();
+        let mut retained = 0;
         for parent in parents {
             if each
                 .parent_guard
@@ -1159,6 +1174,7 @@ impl NativeView {
                         .and_then(|published| published.keyed.get(&key))
                         .is_some_and(|r| r.born != born);
                 let mut row = Row {
+                    cells: previous_row.map(|r| r.cells.clone()).unwrap_or_default(),
                     born,
                     recreated,
                     levels: parent.levels.clone(),
@@ -1175,6 +1191,16 @@ impl NativeView {
                     key: key.clone(),
                     end: row.locals.len(),
                 });
+                self.profile.record(|p| {
+                    if let Some(prev) = previous_row {
+                        retained += 1;
+                        if prev.locals.last() != row.locals.last() {
+                            p.moved_rows += 1;
+                        }
+                    } else {
+                        p.inserted_rows += 1;
+                    }
+                });
                 table.order.push(key.clone());
                 if !self.full
                     && !self.last.is_empty()
@@ -1184,11 +1210,22 @@ impl NativeView {
                             .in_row(&self.dirty, &self.plan, &row))
                     && let Some(prev) = previous_row
                     && prev.born == row.born
-                    && prev.locals == row.locals
+                    && self.deps[index]
+                        .columns
+                        .same_inputs(&prev.locals, &row.locals)
                 {
                     self.active.extend(prev.mounted.iter().cloned());
                     table.mounted.extend(prev.mounted.iter().cloned());
-                    table.keyed.insert(key, prev.clone());
+                    // Events and nested loops always see current locals, even on a pure move.
+                    let reused = if prev.locals == row.locals {
+                        prev.clone()
+                    } else {
+                        row.flags.clone_from(&prev.flags);
+                        row.mounted.clone_from(&prev.mounted);
+                        row.bytes = prev.bytes;
+                        Arc::new(row)
+                    };
+                    table.keyed.insert(key, reused);
                     self.profile.record(|p| p.reused_rows += 1);
                     continue;
                 }
@@ -1217,11 +1254,18 @@ impl NativeView {
                 if self.deltas {
                     row.bytes = lists::row_bytes(&item)?;
                 }
-                row.cells = item;
+                if let Some(cells) = Arc::get_mut(&mut row.cells) {
+                    *cells = item;
+                } else {
+                    row.cells = Arc::new(item);
+                }
                 table.mounted.extend(row.mounted.iter().cloned());
                 table.keyed.insert(key, Arc::new(row));
             }
         }
+        self.profile.record(|p| {
+            p.removed_rows += old.order.len() - retained;
+        });
         table.revision = old.revision;
         self.pending.entry(index).or_insert(previous);
         self.rows.insert(index, table);
@@ -1457,6 +1501,76 @@ impl Behavior for NativeView {
             }
             return Err(error("Invalid drawing hit payload"));
         }
+        if name == "__rvViewport" {
+            let [
+                Value::String(event),
+                Value::String(row),
+                Value::Number(x),
+                Value::Number(y),
+                Value::Number(max_x),
+                Value::Number(max_y),
+                Value::Number(w),
+                Value::Number(h),
+                Value::Bool(visible),
+                Value::Number(left),
+                Value::Number(top),
+                Value::Number(right),
+                Value::Number(bottom),
+            ] = args
+            else {
+                return Err(error("Invalid viewport payload"));
+            };
+            let values = [*x, *y, *max_x, *max_y, *w, *h, *left, *top, *right, *bottom];
+            if !values.iter().all(|v| v.is_finite()) {
+                return Err(error("Invalid viewport coordinates"));
+            }
+            return self.invoke(
+                event,
+                row,
+                &[
+                    Scalar::F64(*x),
+                    Scalar::F64(*y),
+                    Scalar::F64(*max_x),
+                    Scalar::F64(*max_y),
+                    Scalar::F64(*w),
+                    Scalar::F64(*h),
+                    Scalar::Bool(*visible),
+                    Scalar::F64(*left),
+                    Scalar::F64(*top),
+                    Scalar::F64(*right),
+                    Scalar::F64(*bottom),
+                ],
+            );
+        }
+        if name == "__rvKeyboard" {
+            let [
+                Value::String(event),
+                Value::String(row),
+                Value::String(key),
+                Value::String(code),
+                Value::Bool(shift),
+                Value::Bool(ctrl),
+                Value::Bool(alt),
+                Value::Bool(meta),
+                Value::Bool(repeat),
+            ] = args
+            else {
+                return Err(error("Invalid keyboard payload"));
+            };
+            return self.invoke(
+                event,
+                row,
+                &[
+                    Scalar::String(key.clone()),
+                    Scalar::String(code.clone()),
+                    Scalar::Bool(*shift),
+                    Scalar::Bool(*ctrl),
+                    Scalar::Bool(*alt),
+                    Scalar::Bool(*meta),
+                    Scalar::Bool(*repeat),
+                ],
+            );
+        }
         if name == "__rvDrag" {
             return match args {
                 [
@@ -1475,18 +1589,24 @@ impl Behavior for NativeView {
             self.scripts.as_ref().ok_or(Error::Closed)?.deliver(args)?;
             return self.refresh_scripts();
         }
-        if matches!(name, "__rvClockTick" | "__rvTaskReady") {
+        if matches!(name, "__rvClockTick" | "__rvTaskReady" | "__rvFrameReady") {
             let [Value::Number(raw)] = args else {
                 return Err(error("Invalid native task id"));
             };
-            let clock = name == "__rvClockTick";
+            let frame = name == "__rvFrameReady";
+            let clock = frame || name == "__rvClockTick";
             let id = *raw as usize;
             if id == 0 || id as f64 != *raw {
                 return Err(error("Invalid native task id"));
             }
             // Never resolve a late completion by a row's current position. Each
             // mounted scope owns distinct IDs until the view actually commits.
-            if let Some(key) = self.tasks.owner(id, clock)
+            let owner = if frame {
+                self.tasks.frame_owner(id)
+            } else {
+                self.tasks.owner(id, clock)
+            };
+            if let Some(key) = owner
                 && let Some(instance) = self.instances.get_mut(key.as_ref())
                 && instance.component.handle_task(id, clock)?
             {
@@ -1516,6 +1636,20 @@ impl Behavior for NativeView {
             Some(Value::String(k)) => k.as_str(),
             _ => "",
         };
+        if name.starts_with("rvOnModifiers") {
+            let flags = match args {
+                [
+                    Value::String(_),
+                    Value::Bool(s),
+                    Value::Bool(c),
+                    Value::Bool(a),
+                    Value::Bool(m),
+                ] => [*s, *c, *a, *m],
+                [] | [Value::String(_)] => [false; 4],
+                _ => return Err(error("Invalid activation modifiers")),
+            };
+            return self.invoke(name, key, &flags.map(Scalar::Bool));
+        }
         self.invoke(name, key, &[])
     }
     fn settle(&mut self) -> Result<Patch> {
@@ -1603,8 +1737,17 @@ impl NativeView {
         Ok(())
     }
     fn project(&mut self, publish: bool) -> Result<Patch> {
+        self.profile.clone().timed(
+            || self.project_inner(publish),
+            |p, ns| p.projection_ns += ns,
+        )
+    }
+    fn project_inner(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
+        if publish && let Some(patch) = self.stable_row_patch()? {
+            return Ok(patch);
+        }
         self.active.clear();
         let root = Row::default();
         self.active.insert(self.key(0, &root)?);
@@ -1655,13 +1798,14 @@ impl NativeView {
                         old.as_ref(),
                         self.serial,
                         self.deltas && flat && !self.last.is_empty(),
+                        self.deltas && flat,
                     )?,
                 };
                 if let Some(raw) = encoded {
                     self.profile.record(|p| {
                         p.encoded_bytes += raw.len();
                         p.list_deltas += usize::from(raw.starts_with('{'));
-                        p.list_snapshots += usize::from(raw.starts_with('['));
+                        p.list_snapshots += usize::from(raw.starts_with(['[', '!']));
                     });
                     patch.entries.push((index, Value::String(raw)));
                 }

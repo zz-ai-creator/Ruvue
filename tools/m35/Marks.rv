@@ -1,0 +1,24 @@
+<template>
+  <window width="360px" height="200px">
+    <div class="row" role="button" tabindex="0" v-for="item in rows" :key="item.slot" :aria-label="item.name"
+         @click="select(item.id, $event.ctrlKey)" @drag="drag">
+      <input type="checkbox" :aria-label="'Select ' + item.name" v-model="item.active" @change="send('toggle',item.id)"/>
+      <text>{{ item.name }}</text>
+    </div>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script lang="rust">
+struct Row { slot:i32, id:i32, active:bool, name:String }
+struct State { rows: Vec<Row>, status:String }
+fn init()->State { State{rows:vec![Row{slot:0,id:47,active:false,name:"One".into()},Row{slot:1,id:85,active:false,name:"Two".into()}],status:String::new()} }
+impl State {
+    fn select(&mut self,id:i32,_ctrl:bool) { self.status.push_str(&format!("Select{id}")); }
+    fn send(&mut self,action:String,id:i32) { self.status.push_str(&format!("{action}{id}")); }
+    fn drag(&mut self) {}
+}
+</script>
+<style>
+.row { display:flex; flex-direction:row; width:300px; height:40px; }
+input { width:24px; height:24px; }
+</style>

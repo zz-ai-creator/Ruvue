@@ -1,0 +1,18 @@
+[
+ {"contextMenu":[40,56]},
+ {"assertVisible":"Menu 85 40 56"},
+ {"click":"Reuse"},
+ {"contextMenu":[40,56]},
+ {"assertVisible":"Menu 64 40 56"},
+ {"pointerDown":[20,60]},
+ {"pointerMove":[100,64]},
+ {"assertVisible":"Drag 64 80 4"},
+ {"pointerMove":[260,80]},
+ {"assertVisible":"Drag 64 240 20"},
+ {"pointerUp":[280,100]},
+ {"assertVisible":"End 64 280 100"},
+ {"pointerDown":[20,132]},
+ {"pointerMove":[100,144]},
+ {"assertVisible":"Plain 80 12"},
+ {"pointerUp":[100,144]}
+]

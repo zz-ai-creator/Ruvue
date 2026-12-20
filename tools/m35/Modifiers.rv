@@ -1,0 +1,29 @@
+<template>
+  <window width="360px" height="200px">
+    <div class="stack">
+      <div class="entry" role="button" tabindex="0" :aria-label="item.name" v-for="item in rows" :key="item.slot"
+           @click="select(item.id, $event.shiftKey, $event.ctrlKey, $event.altKey, $event.metaKey)" @keydown.prevent="row_key" @contextmenu="context(item.id)">
+        <text>{{ item.name }}</text>
+      </div>
+      <button @click="reuse">Reuse</button>
+      <text>{{ status }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+struct Item { slot:i32, id:i32, name:String }
+struct State { rows: Vec<Item>, status:String }
+fn init() -> State {
+    State { rows: vec![Item{slot:0,id:47,name:"First".into()},Item{slot:1,id:85,name:"Second".into()}], status:String::new() }
+}
+impl State {
+    fn reuse(&mut self) { self.rows[0].id=93; self.rows[1].id=64; }
+    fn select(&mut self, id:i32, shift:bool, ctrl:bool, alt:bool, meta:bool) { self.status=format!("Selected {id} {shift} {ctrl} {alt} {meta}"); }
+    fn row_key(&mut self, key:String) { self.status=format!("Key {key}"); }
+    fn context(&mut self, id:i32) { self.status=format!("Menu {id}"); }
+}
+</script>
+<style>
+.stack { display:flex; flex-direction:column; }
+.entry { width:240px; height:40px; }
+</style>

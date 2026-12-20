@@ -1,0 +1,19 @@
+<script setup lang="js">
+const first = ref("")
+const second = ref("")
+const count = ref(0)
+function observe(x,y,mx,my,w,h,shown) { count.value++; first.value = ["A", count.value, x,y,mx,my,w,h,shown].join(" ") }
+function other(x,y) { second.value = ["B",x,y].join(" ") }
+</script>
+<template>
+  <window width="480px" height="300px">
+    <div class="panel" @viewport="observe"><div class="content"/></div>
+    <div class="panel" @viewport="other"><div class="content"/></div>
+    <text>{{ first }}</text>
+    <text>{{ second }}</text>
+  </window>
+</template>
+<style>
+.panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
+.content { width: 400px; height: 280px; flex-shrink: 0; }
+</style>

@@ -157,6 +157,8 @@ pub enum Clipboard {
     Read,
     Write(String),
 }
+mod file_clipboard;
+pub use file_clipboard::*;
 mod collections;
 pub use collections::*;
 mod windows;
@@ -173,6 +175,7 @@ struct State {
     next: u64,
     results: BTreeMap<u64, Reply>,
     track: bool,
+    files: file_clipboard::Slot,
     clipboard: Option<Clipboard>,
     processing: bool,
     reply: Option<Result<Option<String>, String>>,
@@ -202,6 +205,7 @@ impl Host {
     pub fn clipboard(&self, op: Clipboard) -> bool {
         let mut s = self.0.lock().unwrap();
         if s.processing
+            || s.files.busy()
             || s.clipboard.is_some()
             || s.reply.is_some()
             || matches!(&op,Clipboard::Write(t) if t.len()>1048576)

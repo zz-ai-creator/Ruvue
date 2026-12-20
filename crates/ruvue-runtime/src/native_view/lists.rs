@@ -36,8 +36,90 @@ pub(super) fn row_bytes(row: &Cells) -> Result<usize> {
     Ok(count.0)
 }
 fn json(v: &impl serde::Serialize) -> Result<String> {
-    serde_json::to_string(v).map_err(|e| error(&e.to_string()))
+    // The worker charges retained capacity, including spare space from serde's
+    // geometric growth. Release it before a large snapshot enters the queue.
+    let mut raw = serde_json::to_string(v).map_err(|e| error(&e.to_string()))?;
+    if raw.capacity() >= crate::MAX_BYTES / 2 {
+        raw.shrink_to_fit();
+    }
+    Ok(raw)
 }
+// Private Rust window snapshots share column names across all rows.
+// Keep the scalar transport bound, including separators and escaped values.
+fn compact_size(table: &Table) -> Result<usize> {
+    let schema = table
+        .order
+        .first()
+        .ok_or(Error::Busy)
+        .map(|k| &table.keyed[k].cells)?;
+    if schema.contains_key("rvParent") || !schema.contains_key("rvKey") {
+        return Err(Error::Busy);
+    }
+    let header = json(&schema.keys().collect::<Vec<_>>())?.len();
+    // Each omitted quoted field name and colon saves header - 1 bytes per row.
+    table.order.iter().try_fold(header + 2, |sum, key| {
+        let row = &table.keyed[key];
+        if !row.cells.keys().eq(schema.keys()) {
+            return Err(Error::Busy);
+        }
+        let values = row.bytes.checked_sub(header - 1).ok_or(Error::Busy)?;
+        sum.checked_add(values)
+            .and_then(|s| s.checked_add(1))
+            .filter(|s| *s <= crate::MAX_BYTES)
+            .ok_or(Error::Busy)
+    })
+}
+
+fn compact(table: &Table, size: usize) -> Result<String> {
+    let schema = &table.keyed[&table.order[0]].cells;
+    let mut buf = Vec::with_capacity(size);
+    buf.push(b'!');
+    use serde::Serializer;
+    serde_json::Serializer::new(&mut buf)
+        .collect_seq(schema.keys())
+        .map_err(|_| Error::Busy)?;
+    buf.push(b'\n');
+    for key in &table.order {
+        let row = &table.keyed[key].cells;
+        serde_json::Serializer::new(&mut buf)
+            .collect_seq(row.values())
+            .map_err(|_| Error::Busy)?;
+        buf.push(b'\n');
+        if buf.len() > crate::MAX_BYTES {
+            return Err(Error::Busy);
+        }
+    }
+    if buf.len() != size {
+        return Err(Error::Busy);
+    }
+    String::from_utf8(buf).map_err(|_| Error::Busy)
+}
+
+#[doc(hidden)]
+pub fn unpack_window(raw: &str) -> Result<Vec<Cells>> {
+    if raw.len() > crate::MAX_BYTES {
+        return Err(Error::Busy);
+    }
+    let mut lines = raw.strip_prefix('!').ok_or(Error::Closed)?.lines();
+    let keys: Vec<String> =
+        serde_json::from_str(lines.next().ok_or(Error::Closed)?).map_err(|_| Error::Closed)?;
+    if !keys.windows(2).all(|p| p[0] < p[1])
+        || !keys.iter().any(|k| k == "rvKey")
+        || keys.iter().any(|k| k == "rvParent")
+    {
+        return Err(Error::Closed);
+    }
+    lines
+        .map(|line| {
+            let fields: Vec<String> = serde_json::from_str(line).map_err(|_| Error::Closed)?;
+            if fields.len() != keys.len() {
+                return Err(Error::Closed);
+            }
+            Ok(keys.iter().cloned().zip(fields).collect())
+        })
+        .collect()
+}
+
 impl Table {
     fn difference(&self, old: &Self, revision: u64) -> Option<Delta> {
         let mut changes = Delta {
@@ -54,7 +136,7 @@ impl Table {
         for (i, key) in self.order.iter().enumerate() {
             let row = &self.keyed[key];
             let Some(previous) = old.keyed.get(key) else {
-                changes.insert.push((i, row.cells.clone()));
+                changes.insert.push((i, (*row.cells).clone()));
                 continue;
             };
             if row.born != previous.born {
@@ -64,7 +146,7 @@ impl Table {
             if old.order.get(i) != Some(key) {
                 changes.moves.push((i, key.clone()));
             }
-            if Arc::ptr_eq(row, previous) {
+            if Arc::ptr_eq(&row.cells, &previous.cells) {
                 continue;
             }
             let columns: Cells = row
@@ -84,14 +166,26 @@ impl Table {
         old: Option<&Self>,
         revision: u64,
         delta: bool,
+        compact_supported: bool,
     ) -> Result<Option<String>> {
         // Keep the complete table within the same limit after any number of additions.
         let bytes = 2
             + self.keyed.values().map(|r| r.bytes).sum::<usize>()
             + self.order.len().saturating_sub(1);
+        // Public fixed windows and the comparison harness share the native list decoder.
+        let packed = bytes > crate::MAX_BYTES && compact_supported;
+        let bytes = if packed { compact_size(self)? } else { bytes };
         if bytes > crate::MAX_BYTES {
+            if std::env::var("RUVUE_TRACE").as_deref() == Ok("1") {
+                eprintln!(
+                    "Ruvue native list rejected: {} rows, {bytes} bytes, limit {}",
+                    self.order.len(),
+                    crate::MAX_BYTES
+                );
+            }
             return Err(Error::Busy);
         }
+        self.snapshot_bytes = bytes;
         if delta
             && let Some(old) = old
             && let Some(change) = self.difference(old, revision)
@@ -111,10 +205,154 @@ impl Table {
         if delta || old.is_none() {
             self.revision = 0;
         }
-        let items: Vec<_> = self.order.iter().map(|k| &self.keyed[k].cells).collect();
+        if packed {
+            return compact(self, bytes).map(Some);
+        }
+        let items: Vec<_> = self
+            .order
+            .iter()
+            .map(|k| self.keyed[k].cells.as_ref())
+            .collect();
         Ok(Some(json(&items)?))
     }
 }
+impl NativeView {
+    // A leaf component with unchanged inputs cannot change its siblings or the
+    // list order. Keep the committed active set and update its row in place.
+    // Structural dependencies, references and speculative revisions use project().
+    pub(super) fn stable_row_patch(&mut self) -> Result<Option<Patch>> {
+        if self.full
+            || !self.deltas
+            || self.last.is_empty()
+            || self.previous.is_some()
+            || self.has_refs
+            || !self.refs.is_empty()
+            || self.scripts.is_some()
+            || self.audit_instances
+            || !self.pending.is_empty()
+            || self.dirty.instances.len() != 1
+            || !self.dirty.lists.is_empty()
+            || self.dirty.sites.len() != 1
+            || !std::env::var("RUVUE_EXPERIMENTAL_WINDOW").is_ok_and(|id| !id.is_empty())
+        {
+            return Ok(None);
+        }
+        let plan = self.plan.clone();
+        let mut affected = self.deps.iter().enumerate().filter(|(_, dep)| {
+            dep.source.affected(&self.dirty) || dep.columns.affected(&self.dirty)
+        });
+        let Some((list, dependency)) = affected.next() else {
+            return Ok(None);
+        };
+        if affected.next().is_some() || dependency.source.affected(&self.dirty) {
+            return Ok(None);
+        }
+        let slot = &plan.slots[list];
+        let Some(each) = &slot.each else {
+            return Ok(None);
+        };
+        let site = *self.dirty.sites.first().unwrap();
+        if slot.guard.is_some()
+            || each.parent.is_some()
+            || slot.site != 0
+            || plan.sites[site].depth != 1
+            || plan
+                .slots
+                .iter()
+                .any(|s| s.each.as_ref().is_some_and(|e| e.parent == Some(list)))
+            || each.columns.iter().any(|c| {
+                c.guard.is_some()
+                    || c.each.is_some()
+                    || c.mount.is_some_and(|child| {
+                        plan.sites[child].parent != 0 || !plan.sites[child].context.is_empty()
+                    })
+            })
+        {
+            return Ok(None);
+        }
+        let instance = self.dirty.instances.first().unwrap();
+        let key = instance.1.clone();
+        let Some(table) = self.rows.get(&list) else {
+            return Ok(None);
+        };
+        let Some(prev) = table.keyed.get(&key).cloned() else {
+            return Ok(None);
+        };
+        if !prev.mounted.contains(instance)
+            || prev.recreated
+            || prev
+                .mounted
+                .iter()
+                .any(|k| self.instances.get(k).is_none_or(|i| i.restore_props))
+        {
+            return Ok(None);
+        }
+        let Some(Scalar::Int(index)) = prev.locals.last() else {
+            return Ok(None);
+        };
+        let index = *index as usize;
+        if table.order.get(index) != Some(&key) {
+            return Ok(None);
+        }
+        let mut delta = Delta {
+            base: table.revision,
+            revision: self.serial,
+            len: table.order.len(),
+            ..Default::default()
+        };
+        let snapshot_bytes = table.snapshot_bytes;
+        let mut row = (*prev).clone();
+        let mut changed = Cells::new();
+        for (j, v) in self
+            .evaluate(&each.columns, &row, &row.locals)?
+            .into_iter()
+            .enumerate()
+        {
+            row.flags[j] = matches!(v, Scalar::Bool(true));
+            let name = format!("v{j}");
+            let text = v.text();
+            if row.cells.get(&name) != Some(&text) {
+                Arc::make_mut(&mut row.cells).insert(name.clone(), text.clone());
+                changed.insert(name, text);
+            }
+        }
+        row.bytes = row_bytes(&row.cells)?;
+        // A fixed schema saves the same number of bytes on every version of
+        // this row. Both snapshot formats escape the values identically.
+        let Some(size) = snapshot_bytes
+            .checked_sub(prev.bytes)
+            .and_then(|b| b.checked_add(row.bytes))
+            .filter(|&n| n <= crate::MAX_BYTES)
+        else {
+            return Ok(None);
+        };
+        let mut patch = Patch::default();
+        if !changed.is_empty() {
+            delta.columns.push((index, key.clone(), changed));
+            let raw = json(&delta)?;
+            if raw.len() > crate::MAX_BYTES {
+                return Ok(None);
+            }
+            self.profile.record(|p| {
+                p.list_deltas += 1;
+                p.encoded_bytes += raw.len()
+            });
+            patch.entries.push((list, Value::String(raw)));
+            let table = self.rows.get_mut(&list).unwrap();
+            table.snapshot_bytes = size;
+            table.keyed.insert(key, Arc::new(row));
+            table.revision = self.serial;
+        }
+        self.profile.record(|p| {
+            p.instance_visits += 1;
+            p.rows += 1;
+            p.reused_rows += delta.len - 1
+        });
+        self.dirty = Changes::default();
+        Ok(Some(patch))
+    }
+}
+
 impl Delta {
     fn structural(&self) -> bool {
         !(self.insert.is_empty() && self.moves.is_empty() && self.remove.is_empty())
@@ -216,6 +454,15 @@ pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn large_json_releases_spare_capacity_without_truncating() {
+        let value = "x".repeat(crate::MAX_BYTES / 2 + 1);
+        let raw = json(&value).unwrap();
+        assert_eq!(raw.len(), value.len() + 2);
+        assert!(raw.capacity() < crate::MAX_BYTES);
+        assert_eq!(serde_json::from_str::<String>(&raw).unwrap(), value);
+    }
+
     fn table(order: &[&str]) -> Table {
         let mut out = Table::default();
         for &key in order {
@@ -229,7 +476,7 @@ mod tests {
             out.keyed.insert(
                 key.into(),
                 Arc::new(Row {
-                    cells,
+                    cells: Arc::new(cells),
                     bytes,
                     ..Default::default()
                 }),
@@ -238,10 +485,18 @@ mod tests {
         }
         out
     }
+    #[test]
+    fn shared_schema_preserves_escapes_and_rejects_corruption() {
+        let t = table(&["abc", "def"]);
+        let raw = compact(&t, compact_size(&t).unwrap()).unwrap();
+        assert_eq!(unpack_window(&raw).unwrap(), snapshot(&t));
+        assert!(unpack_window(&(raw + "[]")).is_err());
+        assert!(unpack_window("![\"rvKey\",\"rvKey\"]").is_err());
+    }
     fn snapshot(t: &Table) -> Vec<Cells> {
         t.order
             .iter()
-            .map(|key| t.keyed[key].cells.clone())
+            .map(|key| (*t.keyed[key].cells).clone())
             .collect()
     }
     #[test]
@@ -250,18 +505,23 @@ mod tests {
         let mut rows = snapshot(&original);
         let mut revision = 0;
         let mut next = table(&["c", "a", "d", "e"]);
-        Arc::get_mut(next.keyed.get_mut("c").unwrap())
+        Arc::make_mut(
+            &mut Arc::get_mut(next.keyed.get_mut("c").unwrap())
+                .unwrap()
+                .cells,
+        )
+        .insert("v1".into(), "1".into());
+        let raw = next
+            .encode(Some(&original), 7, true, false)
             .unwrap()
-            .cells
-            .insert("v1".into(), "1".into());
-        let raw = next.encode(Some(&original), 7, true).unwrap().unwrap();
+            .unwrap();
         assert!(raw.starts_with('{'));
         assert_eq!(apply(&raw, &mut revision, &mut rows).unwrap(), None);
         assert_eq!(rows, snapshot(&next));
         assert_eq!(revision, 7);
         assert!(apply(&raw, &mut revision, &mut rows).is_err());
         let mut last = table(&["c", "a", "d", "e"]);
-        let raw = last.encode(Some(&next), 12, true).unwrap().unwrap();
+        let raw = last.encode(Some(&next), 12, true, false).unwrap().unwrap();
         assert!(!raw.contains("v0"));
         assert_eq!(
             apply(&raw, &mut revision, &mut rows).unwrap(),
@@ -270,13 +530,13 @@ mod tests {
         assert_eq!(rows, snapshot(&last));
         assert_eq!(
             table(&["c", "a", "d", "e"])
-                .encode(Some(&last), 13, true)
+                .encode(Some(&last), 13, true, false)
                 .unwrap(),
             None
         );
         assert_eq!(
             Table::default()
-                .encode(Some(&last), 14, true)
+                .encode(Some(&last), 14, true, false)
                 .unwrap()
                 .as_deref(),
             Some("[]")
@@ -301,11 +561,40 @@ mod tests {
         }
     }
     #[test]
+    fn native_flat_snapshot_uses_shared_schema_without_experimental_switch() {
+        let keys: Vec<_> = (0..100_000).map(|n| n.to_string()).collect();
+        let mut rows = Table::default();
+        for key in keys {
+            let cells = Cells::from([
+                ("rvKey".into(), key.clone()),
+                ("v0".into(), format!("item-{key:0>6}.txt")),
+                ("v1".into(), key.clone()),
+            ]);
+            let bytes = row_bytes(&cells).unwrap();
+            rows.order.push(key.clone());
+            rows.keyed.insert(
+                key,
+                Arc::new(Row {
+                    cells: Arc::new(cells),
+                    bytes,
+                    ..Default::default()
+                }),
+            );
+        }
+        assert_eq!(rows.encode(None, 1, false, false), Err(Error::Busy));
+        let raw = rows.encode(None, 1, false, true).unwrap().unwrap();
+        assert!(raw.len() <= crate::MAX_BYTES);
+        assert_eq!(unpack_window(&raw).unwrap().len(), 100_000);
+    }
+    #[test]
     fn list_growth_cannot_bypass_snapshot_limit() {
         let mut next = table(&["a", "b"]);
         Arc::get_mut(next.keyed.get_mut("a").unwrap())
             .unwrap()
             .bytes = crate::MAX_BYTES;
-        assert_eq!(next.encode(Some(&table(&["a"])), 2, true), Err(Error::Busy));
+        assert_eq!(
+            next.encode(Some(&table(&["a"])), 2, true, false),
+            Err(Error::Busy)
+        );
     }
 }

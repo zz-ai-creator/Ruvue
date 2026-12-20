@@ -1,0 +1,14 @@
+<template>
+  <div class="row"><button @click="show">{{ label }}</button></div>
+</template>
+<script lang="rust">
+struct Props { label:String }
+#[derive(Default)]
+struct State {}
+enum Emit { Inspect(String) }
+impl State { fn show(&mut self, props:&Props) -> Emit { Emit::Inspect(props.label.clone()) } }
+</script>
+<style scoped>
+.row { display:flex; height:24px; flex-shrink:0; }
+button { height:24px; width:220px; }
+</style>

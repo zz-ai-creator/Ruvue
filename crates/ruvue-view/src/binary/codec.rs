@@ -335,19 +335,29 @@ record!(Bridge {
     plan
 });
 record!(Image { literal, paths });
-// Sparse binding fields share one 64-bit presence mask.
+// Bit 63 introduces optional event fields. Legacy documents retain their byte layout.
 macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($field:ident),*)=>{
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
- let mask=0u64 $(| ((self.$opt.is_some() as u64)<<$bit))*;
+ let point=self.popup_x.is_some() || self.popup_y.is_some();
+ let extra=point || self.windowed || self.scrollbars || self.gestures.is_some() || self.viewport_event.is_some();
+ let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
+ if extra { self.gestures.put(w); self.viewport_event.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2)).put(w); if point {self.popup_x.put(w); self.popup_y.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$field.put(w);)*
  }
  fn read(r:&mut Reader)->R<Self>{
  let mask=r.get::<u64>()?;
+ let extra=mask>>63 != 0;
+ let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- Ok(Self{$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($field:r.get()?,)*})
+ // Preserve the old 0/1 byte. Older readers reject windowing instead of losing it.
+ let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
+ if flags>7{return Err(BAD)}
+ let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
+ let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
+ Ok(Self{gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($field:r.get()?,)*})
  }
  }
 }}

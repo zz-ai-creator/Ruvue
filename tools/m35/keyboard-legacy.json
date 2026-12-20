@@ -1,0 +1,10 @@
+{"version":1,"steps":[
+  {"key":"Tab"},
+  {"assertFocused":"Next"},
+  {"keyEdge":{"key":"Z","code":"KeyY","shift":true,"ctrl":true,"pressed":true}},
+  {"assertVisible":"Z//true/true/false/false/false"},
+  {"keyEdge":{"key":"Z","code":"KeyY","alt":true,"meta":true,"pressed":true,"repeat":true}},
+  {"assertVisible":"Z//false/false/true/true/true"},
+  {"keyEdge":{"key":"Z","code":"KeyY","pressed":false}},
+  {"assertVisible":"up Z"}
+]}

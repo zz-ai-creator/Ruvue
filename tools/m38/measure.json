@@ -1,0 +1,17 @@
+[
+  {"click":"Load"},
+  {"assertVisible":"Scroll 0 limit 239904"},
+  {"click":"Seek"},
+  {"assertVisible":"Scroll 120005 limit 239904"},
+  {"click":"Measure"},
+  {"assertVisible":"Scroll 120016.5 limit 239916.5"},
+  {"click":"Report"},
+  {"assertVisible":"Changed 120011.5 32 true"},
+  {"click":"Measure"},
+  {"click":"Report"},
+  {"assertVisible":"Same 120011.5 32 true"},
+  {"click":"Invalid"},
+  {"click":"Report"},
+  {"assertVisible":"Rejected 120011.5 32 true"},
+  {"assertVisible":"Scroll 120016.5 limit 239916.5"}
+]
