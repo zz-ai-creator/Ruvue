@@ -27,6 +27,8 @@ pub struct NativeProfile {
     pub list_snapshots: usize,
     pub encoded_bytes: usize,
     pub settlements: usize,
+    /// Projection within worker execution, including row encoding and retirement.
+    pub projection_ns: u64,
     pub component_events: usize,
     pub component_listeners: usize,
     pub vm_calls: usize,
@@ -59,6 +61,7 @@ impl std::ops::AddAssign for NativeProfile {
         self.list_snapshots += rhs.list_snapshots;
         self.encoded_bytes += rhs.encoded_bytes;
         self.settlements += rhs.settlements;
+        self.projection_ns += rhs.projection_ns;
         self.component_events += rhs.component_events;
         self.component_listeners += rhs.component_listeners;
         self.vm_calls += rhs.vm_calls;
@@ -1734,6 +1737,12 @@ impl NativeView {
         Ok(())
     }
     fn project(&mut self, publish: bool) -> Result<Patch> {
+        self.profile.clone().timed(
+            || self.project_inner(publish),
+            |p, ns| p.projection_ns += ns,
+        )
+    }
+    fn project_inner(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
         if publish && let Some(patch) = self.stable_row_patch()? {

@@ -31,6 +31,8 @@ for run, mode in enumerate((0, 1, 1, 0), 1):
         assert worker["native"]["vmCalls"] == 0
         if worker["events"]:
             assert inputs and worker["patchEntries"] and frame["syncs"]
+            assert worker["native"]["projectionNs"] <= worker["ns"]["execution"]
+            assert frame["ns"]["binding"] >= 0
             events += worker["events"]
             inputs.clear()
     assert events == len(rows)

@@ -40,6 +40,7 @@ impl UiHost for Host {
     }
 }
 struct Bridge {
+    binding_ns:Option<u64>,
     app:ruvue_runtime::app::Host,
     ports:RefCell<script_tools::Ports>,
     // @task_field
@@ -71,6 +72,7 @@ impl Bridge {
         let notifier=native.port();
 // @mount
         Ok(Self {
+            binding_ns:None,
             app,
             ports:Default::default(),
             // @task_init
@@ -95,9 +97,11 @@ impl Bridge {
         if !self.mounted {
             changed.extend(0..KINDS.len());
         }
+        let binding_start=self.binding_ns.map(|_|std::time::Instant::now());
         self.session.publish(&self.slots, patch)?;
         let slots = self.slots.borrow();
         Self::project(&mut self.model,&mut self.timers,&slots,changed)?;
+        if let (Some(start),Some(ns))=(binding_start,&mut self.binding_ns){*ns+=start.elapsed().as_nanos() as u64;}
         // @surface_publish
         self.mounted = true;
         Ok(true)

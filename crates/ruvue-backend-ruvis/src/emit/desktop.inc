@@ -12,7 +12,7 @@ impl FrameTrace {
         scene.set_render_timing(true);
         Some(Self{window:NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed),..Self::default()})
     }
-    fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize,worker:ruvue_runtime::WorkerProfile) {
+    fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize,worker:ruvue_runtime::WorkerProfile,binding_ns:u64) {
         use ruvue_runtime::app::payload;
         self.frame+=1;
         let mut inputs=Vec::new();
@@ -29,7 +29,7 @@ impl FrameTrace {
             }
         }
         let ns=|v:Duration|v.as_nanos().min(u64::MAX as u128) as u64;
-        let work=payload!({"sync":self.sync_ns,"compute":ns(stats.compute_time),"collect":ns(stats.collect_time),
+        let work=payload!({"binding":binding_ns,"sync":self.sync_ns,"compute":ns(stats.compute_time),"collect":ns(stats.collect_time),
             "layout":ns(stats.layout_time),"paint":ns(stats.paint_time),"textLayout":ns(stats.text_layout_time),
             "textPaint":ns(stats.text_paint_time),"present":stats.present_time.map(ns),
             "queuedLatency":stats.queued_latency.map(ns)});
@@ -310,7 +310,7 @@ fn desktop_parts(
     })
     .unwrap();
     let mut bridge=bridge;
-    if frame_trace.is_some(){bridge.session.worker.set_profiling(true);}
+    if frame_trace.is_some(){bridge.session.worker.set_profiling(true);bridge.binding_ns=Some(0);}
     if let Some(reg)=&registration {reg.bind(&bridge.app);}
     // @startup_state
     let state = Rc::new(RefCell::new(WindowState {
@@ -403,7 +403,7 @@ fn desktop_parts(
         let mounted=view.live.mounted.len();
         let WindowState{frame_trace,bridge,..}=&mut *view;
         if let Some(trace)=frame_trace {
-            trace.publish(s,stats,mounted,bridge.session.worker.take_profile());
+            trace.publish(s,stats,mounted,bridge.session.worker.take_profile(),bridge.binding_ns.replace(0).unwrap_or_default());
         }
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
         if view.failure.is_none() && view.bridge.mounted {
