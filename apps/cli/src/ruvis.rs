@@ -1518,6 +1518,15 @@ fn build(
         source
     };
     let upgraded;
+    let slider;
+    let source = if source.contains("// @slider_role")
+        && supports_renderer_capability(ruvis.as_deref(), "slider")
+    {
+        slider = source.replace("// @slider_role", r#"Role::Slider => ("Slider", None),"#);
+        slider.as_str()
+    } else {
+        source
+    };
     let intersections;
     let source = if supports_renderer_capability(ruvis.as_deref(), "intersection-geometry") {
         intersections = ruvue_backend_ruvis::intersection_geometry_host(source);
