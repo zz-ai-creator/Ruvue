@@ -1,0 +1,22 @@
+<script setup lang="js">
+const choice=ref("a")
+const log=ref("")
+function input(value){log.value+=" I"+value+"/"+choice.value}
+function changed(value){log.value+=" C"+value+"/"+choice.value}
+function block(value){log.value+=" P"+value+"/"+choice.value}
+</script>
+<template>
+  <window width="700px" height="320px">
+    <form>
+      <select aria-label="Format" v-model="choice" @change.capture.stop.once="block($event.target.value)" @input="input($event.target.value)" @change="changed($event.target.value)">
+        <option value="a">Alpha</option>
+        <option value="b" selected>Beta</option>
+        <option value="c" disabled>Locked</option>
+        <option value="d">Delta</option>
+      </select>
+      <button type="reset">Reset</button>
+    </form>
+    <text>Model:{{ choice }}</text>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

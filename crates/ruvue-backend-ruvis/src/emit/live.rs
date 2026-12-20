@@ -128,6 +128,7 @@ struct Link {
     password: bool,
     default_value: Option<String>,
     reset_action: Option<String>,
+    selection: Option<[String; 3]>,
     button_action: Option<String>,
     popup: Option<(String, u32, u32, bool)>,
 }
@@ -1584,6 +1585,12 @@ impl Pass<'_> {
                 {
                     link.reset_action = Some(a.value);
                 }
+                Role::DefaultAction if a.name == "$selection" && n.source_tag == "select" => {
+                    let mut s: [String; 3] = serde_json::from_str(&a.value)
+                        .map_err(|_| error(a.byte, "Invalid select binding".into()))?;
+                    s[0] = binding(&s[0], a.byte)?;
+                    link.selection = Some(s);
+                }
                 Role::DefaultAction
                     if a.name == "$defaultValue" && (field || n.source_tag == "input") =>
                 {
@@ -2752,8 +2759,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "default_value:{:?},reset_action:{:?},button_action:{:?},",
-            link.default_value, link.reset_action, link.button_action
+            "default_value:{:?},reset_action:{:?},selection:{:?},button_action:{:?},",
+            link.default_value, link.reset_action, link.selection, link.button_action
         )
         .unwrap();
         let next = options.len();
@@ -3095,6 +3102,7 @@ fn script_module(
             .chain(l.standard.iter().map(|entry| &entry.1))
             .chain(l.close.iter())
             .chain(l.reset_action.iter())
+            .chain(l.selection.iter().flat_map(|s| s[1..].iter()))
             .chain(l.load.iter())
             .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
@@ -3189,6 +3197,11 @@ fn script_module(
                 .chain(l.standard.iter().map(|entry| entry.1.as_str()))
                 .chain(l.close.as_deref())
                 .chain(l.reset_action.as_deref())
+                .chain(
+                    l.selection
+                        .iter()
+                        .flat_map(|s| s[1..].iter().map(String::as_str)),
+                )
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))

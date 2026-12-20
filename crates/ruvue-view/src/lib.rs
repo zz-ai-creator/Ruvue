@@ -132,6 +132,7 @@ pub enum Selection {
     Label(Vec<(String, String, bool)>),
     Open,
     Selected(String),
+    Proposal,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum SelectAction {
@@ -143,6 +144,7 @@ pub enum SelectAction {
     Last,
     Pick(usize),
     Reset(Option<usize>),
+    Apply(bool),
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Expr {
@@ -208,11 +210,13 @@ impl Expr {
                 if fields.get(*field) != Some(&Type::String) {
                     return Err("Expected select string");
                 }
-                Ok(if matches!(read, Selection::Label(_)) {
-                    Type::String
-                } else {
-                    Type::Bool
-                })
+                Ok(
+                    if matches!(read, Selection::Label(_) | Selection::Proposal) {
+                        Type::String
+                    } else {
+                        Type::Bool
+                    },
+                )
             }
             Self::Local(_, ty) => Ok(*ty),
             Self::Length(source) if matches!(source.ty(fields)?, Rows | String) => Ok(Int),
@@ -279,6 +283,9 @@ impl Expr {
                                 .map(|(_, label, _)| label.clone())
                                 .unwrap_or_default(),
                         ))
+                    }
+                    Selection::Proposal => {
+                        read(PROPOSAL.checked_add(*slot).ok_or("Invalid select slot")?)
                     }
                     Selection::Open => Ok(Bool(matches!(read(pending()?)?, String(_)))),
                     Selection::Selected(value) => {
@@ -424,6 +431,8 @@ pub const LOCAL: usize = 1 << 24;
 pub const SELECT: usize = 1 << 25;
 /// Per-instance native disclosure state, independent of pending selections.
 pub const DISCLOSURE: usize = 1 << 26;
+/// Pending value delivered before select's model change listener.
+pub const PROPOSAL: usize = 1 << 27;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ScriptFactory {
@@ -618,11 +627,12 @@ impl Plan {
                 if *slot != id
                     || *site != event.site
                     || matches!(action,SelectAction::Pick(i)|SelectAction::Reset(Some(i)) if i>=options.len())
-                    || matches!(action, SelectAction::Reset(_)) && event.next.is_some()
+                    || matches!(action, SelectAction::Reset(_) | SelectAction::Apply(_))
+                        && event.next.is_some()
                     || event.list.is_some()
                     || !event.args.is_empty()
                     || event.next.as_ref().is_some_and(|key| {
-                        self.events.get(key).is_none_or(|e| e.site != event.site)
+                        self.events.get(key).is_none_or(|e| e.site != event.site || !matches!(e.assign,Some(Target::Select(other,SelectAction::Apply(true))) if other==id))
                     })
                 {
                     return Err("Invalid selection event");

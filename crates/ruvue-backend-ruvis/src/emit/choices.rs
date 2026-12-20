@@ -205,14 +205,16 @@ fn model(n: &mut UiNode, setup: &Setup, ty: ValueType) -> ResultAt<String> {
     n.attributes.push(attr(":$choice", &a.value, a.byte));
     Ok(a.value)
 }
-fn take_listener(n: &mut UiNode, key: &str, setup: &Setup) -> ResultAt<String> {
-    let Some(a) = take(n, key) else {
-        return Ok(String::new());
-    };
-    if a.role != Role::Event || !setup.functions.get(&a.value).is_some_and(Vec::is_empty) {
-        return Err((a.byte, format!("Expected a zero-argument @{key} handler")));
-    }
-    Ok(format!("{}();", a.value))
+fn selection_events(n: &UiNode) -> bool {
+    n.attributes.iter().any(|a| {
+        matches!(a.role, Role::NativeListener | Role::Event)
+            && ruvue_view::event_binding::choice_notification(&a.name)
+    })
+}
+fn selection_binding(n: &mut UiNode, selection: [String; 3]) {
+    let mut a = attr("$selection", json!(selection).to_string(), n.byte);
+    a.role = Role::DefaultAction;
+    n.attributes.push(a);
 }
 fn handler(n: &mut UiNode, setup: &mut Setup, event: &str, body: &str) -> ResultAt<()> {
     let id = format!(
@@ -368,7 +370,7 @@ fn option_rows(n: &mut UiNode) -> ResultAt<(Vec<OptionRow>, Option<usize>)> {
     let default = default.or_else(|| options.iter().position(|o| !o.3));
     Ok((options, default))
 }
-fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
+fn select(n: &mut UiNode, setup: &mut Setup, inherited: bool) -> ResultAt<UiNode> {
     let at = n.byte;
     let (options, default) = option_rows(n)?;
     let data = options
@@ -381,7 +383,7 @@ fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
     let list = format!("__rvOptions{at}");
     let commit = format!("__rvChoose{at}");
     let step = format!("__rvStep{at}");
-    let change = take_listener(n, "change", setup)?;
+    let routed = inherited || selection_events(n);
     register(setup, &open, ValueType::Bool, json!(false), at)?;
     register(setup, &pending, ValueType::String, json!(""), at)?;
     let table = json!(data);
@@ -399,17 +401,39 @@ fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
         return Err((at, "Reserved select reset handler".into()));
     }
     reset_action(n, reset.clone());
+    let proposal = format!("__rvProposed{at}");
+    let local = format!("__rvLocalValue{at}");
+    let mut clear = String::new();
+    let stage = if routed {
+        register(setup, &proposal, ValueType::String, json!(""), at)?;
+        let accept = format!("__rvAccept{at}");
+        let discard = format!("__rvDiscard{at}");
+        for method in [&accept, &discard] {
+            if setup.functions.insert(method.clone(), vec![]).is_some() {
+                return Err((at, "Reserved select handler".into()));
+            }
+        }
+        selection_binding(n, [proposal.clone(), accept.clone(), discard.clone()]);
+        clear = format!("{proposal}.value='';");
+        writeln!(setup.code,"function {accept}(){{if({proposal}.value){{{active}.value=false;{m}.value={proposal}.value.slice(1);{clear}}}}} function {discard}(){{{clear}}}").unwrap();
+        format!(
+            "{baseline}={m}.value;{local}=__rvValue{at};{active}.value=true;{proposal}.value='+'+__rvValue{at};"
+        )
+    } else {
+        format!("{active}.value=false;{m}.value=__rvValue{at};")
+    };
     writeln!(
         setup.code,
         r#"
-let {baseline};
+let {baseline}, {local};
 function {reset}() {{
     {baseline}={m}.value;
+    {local}={initial};{clear}
     {active}.value=true;
     {open}.value=false;
 }}
 function {current}() {{
-    if({active}.value && {baseline}==={m}.value)return {initial};
+    if({active}.value && {baseline}==={m}.value)return {local};
     if({active}.value){baseline}=undefined;
     return {m}.value;
 }}"#
@@ -420,10 +444,8 @@ function {current}() {{
 function {commit}(__rvValue{at}) {{
     const __rvChanged{at} = {current}() !== __rvValue{at};
     if(!__rvChanged{at}){{{open}.value=false;return;}}
-    {active}.value=false;
-    {m}.value = __rvValue{at};
+    {stage}
     {open}.value = false;
-    if(__rvChanged{at}){{{change}}}
 }}
 function {step}(delta,edge) {{
     const values = {list}.filter(o=>!o[2]).map(o=>o[0]);
@@ -503,7 +525,14 @@ function {step}(delta,edge) {{
     }
     Ok(popup)
 }
-fn walk(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups, used: &mut bool) -> ResultAt<()> {
+fn walk(
+    n: &mut UiNode,
+    setup: &mut Setup,
+    groups: &mut Groups,
+    used: &mut bool,
+    inherited: bool,
+) -> ResultAt<()> {
+    let inherited = inherited || selection_events(n);
     let mut out = vec![];
     for mut child in std::mem::take(&mut n.children) {
         let tag = child.tag.as_str();
@@ -514,12 +543,12 @@ fn walk(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups, used: &mut bool)
                 None
             }
             "form" => {
-                walk(&mut child, setup, &mut Groups::default(), used)?;
+                walk(&mut child, setup, &mut Groups::default(), used, inherited)?;
                 None
             }
             "select" => {
                 *used = true;
-                Some(select(&mut child, setup)?)
+                Some(select(&mut child, setup, inherited)?)
             }
             "option" => return Err((child.byte, "Place option inside select".into())),
             "progress" => {
@@ -528,7 +557,7 @@ fn walk(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups, used: &mut bool)
                 None
             }
             _ => {
-                walk(&mut child, setup, groups, used)?;
+                walk(&mut child, setup, groups, used, inherited)?;
                 None
             }
         };
@@ -557,7 +586,13 @@ pub(super) fn native_styles(c: &mut Component) {
 }
 pub(super) fn normalize(c: &mut Component) -> ResultAt<()> {
     let mut used = false;
-    walk(&mut c.root, &mut c.setup, &mut Groups::default(), &mut used)?;
+    walk(
+        &mut c.root,
+        &mut c.setup,
+        &mut Groups::default(),
+        &mut used,
+        false,
+    )?;
     if used {
         let defaults = ruvue_compiler::parse_stylesheet(include_str!("choices.css"), 0)
             .map_err(|e| (0, e.message))?;
@@ -608,7 +643,9 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
         n: &mut UiNode,
         setup: &mut Setup,
         m: &mut ruvue_compiler::rust::Module,
+        inherited: bool,
     ) -> ResultAt<()> {
+        let inherited = inherited || selection_events(n);
         let mut out = Vec::new();
         for mut child in std::mem::take(&mut n.children) {
             let at = child.byte;
@@ -618,15 +655,18 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                 "select" => {
                     let (rows, default) = option_rows(&mut child)?;
                     let field = model(&mut child, setup, ValueType::String)?;
-                    let change = take(&mut child, "change").map(|a| a.value);
+                    let routed = inherited || selection_events(&child);
                     let data = rows
                         .iter()
                         .map(|(_, v, l, d)| (v.clone(), l.clone(), *d))
                         .collect();
                     let b = m
-                        .select_bindings(setup, &field, data, default, change, at)
+                        .select_bindings(setup, &field, data, default, routed, at)
                         .map_err(|e| (e.offset, e.message))?;
                     reset_action(&mut child, b.reset);
+                    if let Some(s) = b.selection {
+                        selection_binding(&mut child, s);
+                    }
                     role(&mut child, "combobox")?;
                     class(&mut child, "rvSelectDefault");
                     for (key, id) in b.events {
@@ -656,7 +696,7 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                     out.push(popup);
                     continue;
                 }
-                _ => visit(&mut child, setup, m)?,
+                _ => visit(&mut child, setup, m, inherited)?,
             }
             out.push(child)
         }
@@ -664,7 +704,7 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
         Ok(())
     }
     if let Some(m) = &mut c.rust {
-        visit(&mut c.root, &mut c.setup, m)?;
+        visit(&mut c.root, &mut c.setup, m, false)?;
     }
     Ok(())
 }

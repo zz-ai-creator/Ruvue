@@ -1,0 +1,101 @@
+[
+  {
+    "assertVisible": "Alpha"
+  },
+  {
+    "assertVisible": "Model:a"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Beta"
+  },
+  {
+    "assertVisible": "Model:a"
+  },
+  {
+    "assertVisible": "Log"
+  },
+  {
+    "focus": "Format"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Delta"
+  },
+  {
+    "assertVisible": "Model:d"
+  },
+  {
+    "assertVisible": "Log Id/a Cd/d"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Beta"
+  },
+  {
+    "assertVisible": "Model:d"
+  },
+  {
+    "assertVisible": "Log Id/a Cd/d"
+  },
+  {
+    "focus": "Format"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Delta"
+  },
+  {
+    "assertVisible": "Model:d"
+  },
+  {
+    "assertVisible": "Log Id/a Cd/d Id/d Cd/d"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertVisible": "Alpha"
+  },
+  {
+    "assertVisible": "Model:a"
+  },
+  {
+    "assertVisible": "Log Id/a Cd/d Id/d Cd/d Ia/d Ca/a"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertVisible": "Log Id/a Cd/d Id/d Cd/d Ia/d Ca/a"
+  },
+  {
+    "click": "Format"
+  },
+  {
+    "click": "Delta"
+  },
+  {
+    "assertVisible": "Model:d"
+  },
+  {
+    "assertVisible": "Log Id/a Cd/d Id/d Cd/d Ia/d Ca/a Id/a Cd/d"
+  },
+  {
+    "click": "Format"
+  },
+  {
+    "click": "Delta"
+  },
+  {
+    "assertVisible": "Log Id/a Cd/d Id/d Cd/d Ia/d Ca/a Id/a Cd/d"
+  }
+]

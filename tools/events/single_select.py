@@ -39,6 +39,34 @@ def record(browser):
     return rows
 
 
+def capture(browser, parent):
+    page = browser.new_page()
+    listeners = ('@change.capture.stop.once="mark(\'P\',$event)" '
+                 '@input="mark(\'I\',$event)" @change="mark(\'C\',$event)"')
+    page.set_content(f"""<main id="app"><form {listeners if parent else ''}>
+        <select v-model="choice" {'' if parent else listeners}>
+            <option value="a">Alpha</option>
+            <option value="b" selected>Beta</option>
+            <option value="c" disabled>Locked</option>
+            <option value="d">Delta</option>
+        </select>
+    </form><div>{{{{choice}}}}</div></main>""")
+    page.add_script_tag(path=str(VUE))
+    page.evaluate("""()=>{
+        window.trace=[]
+        window.vm=Vue.createApp({data:()=>({choice:'a'}),methods:{
+            mark(k,e){trace.push(k+e.target.value+'/'+this.choice)}
+        }}).mount('#app')
+    }""")
+    page.focus("select")
+    rows = []
+    for key in ["ArrowDown","ArrowDown","Home"]:
+        page.keyboard.press(key)
+        rows.append(page.evaluate("()=>[document.querySelector('select').value,vm.choice,trace.join(' ')]"))
+    page.close()
+    return rows
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", required=True)
@@ -49,7 +77,15 @@ if __name__ == "__main__":
         trace = record(browser)
         (OUT/"single-select.json").write_text(json.dumps(trace))
         print(browser.version, trace)
+        captures = [capture(browser, parent) for parent in (False, True)]
+        (OUT/"select-capture.json").write_text(json.dumps(captures))
+        print(captures)
         browser.close()
+        assert captures[0] == captures[1] == [
+            ["b","a","Ib/a Pb/a"],
+            ["d","d","Ib/a Pb/a Id/a Cd/d"],
+            ["a","a","Ib/a Pb/a Id/a Cd/d Ia/d Ca/a"],
+        ]
         assert trace == [
             ["Alpha","a",[]], ["Beta","a",[]],
             ["Delta","d",[["input","d","a"],["change","d","d"]]],

@@ -770,3 +770,35 @@ fn radio_pre_activation_is_exclusive_and_cancel_restores_only_live_peers() {
     assert_eq!(changes.get(), 1);
     assert_eq!(tree.radio_checked(other), Some(true));
 }
+
+#[test]
+fn select_notifications_bubble_with_the_live_value_and_are_not_cancelable() {
+    let router = Router::default();
+    let parent = router.mount(None).unwrap();
+    let select = router.mount(Some(parent)).unwrap();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    for kind in [Kind::Input, Kind::Change] {
+        let log = Rc::clone(&seen);
+        router
+            .listen(parent, kind, Options::default(), move |_, ctx| {
+                assert_eq!(ctx.target(), select);
+                assert_eq!(ctx.current_target, parent);
+                let Data::SelectValue(value) = ctx.event.data() else {
+                    panic!("missing option value")
+                };
+                log.borrow_mut().push((ctx.event.kind(), value.clone()));
+                ctx.prevent_default();
+            })
+            .unwrap();
+        let event = Event::new(kind, Data::SelectValue("".into()), true, false).unwrap();
+        assert!(!router.dispatch(select, &event).unwrap().default_prevented);
+    }
+    assert_eq!(
+        *seen.borrow(),
+        [(Kind::Input, String::new()), (Kind::Change, String::new())]
+    );
+    assert!(matches!(
+        Event::new(Kind::Click, Data::SelectValue("x".into()), true, true),
+        Err(Error::WrongInterface)
+    ));
+}

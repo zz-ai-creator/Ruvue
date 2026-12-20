@@ -268,12 +268,28 @@ or native undo history.
 
 ### Single select
 
-Run `single_select.py --browser <chrome>` and replay
-`matrix.py <cli> <ruvis> --case ResetSelect`. The native scenario observes
-both the selected label and the application model. Reset restores Beta from
-the authored selected option. ArrowDown skips the disabled option and selects
-Delta, including when Delta is already in the model. Home returns to Alpha.
-The Chrome/Vue trace additionally checks the input/change order and model
-seen at each event. The 19 native steps do not yet assert these event payloads.
-The reset action uses RVUI Bindings bit 6 and SelectAction tag 7. Rebuild
-hosts for views containing the new action.
+Run the Chrome/Vue reference and the ten native host configurations with
+
+```sh
+python tools/events/single_select.py --browser <chrome>
+python tools/events/matrix.py <cli> <ruvis> --case ResetSelect --case SelectEvent --case SelectCapture --case SelectParent
+```
+
+For a single select with a string model, use `@input="input($event.target.value)"`
+and `@change="changed($event.target.value)"`. Both events bubble and neither
+is cancelable. Input sees the new option and the old model. The target's
+v-model listener runs before the author's change bubble listener.
+SelectCapture and SelectParent stop the first change in capture on the
+control and its enclosing form respectively. Beta stays visible while the
+model remains Alpha. The next change reaches the model.
+
+ResetSelect checks that reset restores the authored Beta option silently.
+ArrowDown skips a disabled option and selects Delta even if the model is
+already Delta. SelectEvent also clicks Delta twice and checks that the
+second click adds no notifications. The browser reference checks event order
+and values. Native popup hit testing is exercised by the CLI scenario.
+These fixtures cover statically discoverable select descendants, one user
+action per settlement, and no multiple selection.
+
+Rebuild hosts for views using reset (RVUI Bindings bit 6, SelectAction tag 7)
+or staged selection (bit 7, Selection tag 3, SelectAction tag 8).

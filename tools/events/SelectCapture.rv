@@ -1,0 +1,26 @@
+<script lang="rust">
+struct State { choice:String, log:String }
+impl Default for State {
+    fn default()->Self {Self{choice:"a".into(), log:String::new()}}
+}
+impl State {
+    fn block(&mut self,value:String){self.log.push_str(&format!(" P{value}/{}",self.choice))}
+    fn input(&mut self,value:String){self.log.push_str(&format!(" I{value}/{}",self.choice))}
+    fn changed(&mut self,value:String){self.log.push_str(&format!(" C{value}/{}",self.choice))}
+}
+</script>
+<template>
+  <window width="700px" height="320px">
+    <form>
+      <select aria-label="Format" v-model="choice" @change.capture.stop.once="block($event.target.value)" @input="input($event.target.value)" @change="changed($event.target.value)">
+        <option value="a">Alpha</option>
+        <option value="b" selected>Beta</option>
+        <option value="c" disabled>Locked</option>
+        <option value="d">Delta</option>
+      </select>
+      <button type="reset">Reset</button>
+    </form>
+    <text>Model:{{ choice }}</text>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

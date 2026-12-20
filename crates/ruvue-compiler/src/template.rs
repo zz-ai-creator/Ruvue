@@ -1070,6 +1070,10 @@ impl Pass<'_> {
         let choice_input =
             n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
         let text_control = Self::is_text_control(n);
+        let select_path = n.source_tag == "select"
+            || n.attributes.iter().any(|a| {
+                a.role == Role::Event && ruvue_view::event_binding::choice_notification(&a.name)
+            }) && n.descendants().iter().any(|d| d.source_tag == "select");
         let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
@@ -1293,9 +1297,11 @@ impl Pass<'_> {
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
                         choice_input && ruvue_view::event_binding::choice_notification(&a.name);
-                    let commit = text_control
-                        && (a.name.split('.').next() == Some("change")
-                            || lazy_editor && a.name.split('.').next() == Some("input"));
+                    let commit = select_path
+                        && ruvue_view::event_binding::choice_notification(&a.name)
+                        || text_control
+                            && (a.name.split('.').next() == Some("change")
+                                || lazy_editor && a.name.split('.').next() == Some("input"));
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
                             .or_else(|| notification.then_some(&[][..]))
@@ -1395,15 +1401,6 @@ impl Pass<'_> {
                         continue;
                     }
                     if let Some(m) = self.rust.as_deref_mut() {
-                        if n.tag == "select" && a.name == "change" {
-                            a.value = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[ruvue_view::Type::String],
-                                a.byte,
-                            )?;
-                            continue;
-                        }
                         if a.name == "viewport" && n.tag == "div" {
                             use ruvue_view::Type::{Bool, F64};
                             a.value = m.handler(

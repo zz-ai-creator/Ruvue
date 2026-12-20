@@ -129,6 +129,7 @@ impl Emit for Selection {
     fn emit(&self) -> String {
         match self {
             Selection::Label(a) => format!("Selection::Label({})", a.emit()),
+            Selection::Proposal => "Selection::Proposal".into(),
             Selection::Open => "Selection::Open".into(),
             Selection::Selected(a) => format!("Selection::Selected({})", a.emit()),
         }
@@ -143,6 +144,7 @@ impl Emit for SelectAction {
             SelectAction::Next => "SelectAction::Next".into(),
             SelectAction::First => "SelectAction::First".into(),
             SelectAction::Last => "SelectAction::Last".into(),
+            SelectAction::Apply(v) => format!("SelectAction::Apply({v})"),
             SelectAction::Reset(a) => format!("SelectAction::Reset({a:?})"),
             SelectAction::Pick(a) => format!("SelectAction::Pick({})", a.emit()),
         }

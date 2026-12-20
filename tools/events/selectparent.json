@@ -1,0 +1,41 @@
+[
+  {
+    "focus": "Format"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Beta"
+  },
+  {
+    "assertVisible": "Model:a"
+  },
+  {
+    "assertVisible": "Log Ib/a Pb/a"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Delta"
+  },
+  {
+    "assertVisible": "Model:d"
+  },
+  {
+    "assertVisible": "Log Ib/a Pb/a Id/a Cd/d"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertVisible": "Alpha"
+  },
+  {
+    "assertVisible": "Model:a"
+  },
+  {
+    "assertVisible": "Log Ib/a Pb/a Id/a Cd/d Ia/d Ca/a"
+  }
+]

@@ -238,7 +238,8 @@ fn output(v: Scalar) -> Result<Value> {
 type Key = (String, String);
 struct Instance {
     disclosures: BTreeMap<usize, bool>,
-    // Only reset selections that diverge from the bound component field.
+    // Pending commits remain separate from both the model and the visible value.
+    proposals: BTreeMap<usize, String>,
     reset_choices: BTreeMap<usize, (String, Option<String>)>,
     pending_choice: Option<(usize, String)>,
     committed_inputs: Option<Vec<Scalar>>,
@@ -291,7 +292,13 @@ impl Instance {
         }
         let mut failure = None;
         expr.evaluate(&mut |i| {
-            if i >= crate::view::DISCLOSURE {
+            if i >= crate::view::PROPOSAL {
+                Ok(Scalar::String(
+                    self.proposals
+                        .get(&(i - crate::view::PROPOSAL))
+                        .map_or_else(String::new, |s| format!("+{s}")),
+                ))
+            } else if i >= crate::view::DISCLOSURE {
                 Ok(self
                     .disclosures
                     .get(&(i - crate::view::DISCLOSURE))
@@ -724,6 +731,7 @@ impl NativeView {
                 key,
                 Instance {
                     disclosures: Default::default(),
+                    proposals: BTreeMap::new(),
                     reset_choices: BTreeMap::new(),
                     pending_choice: None,
                     committed_inputs: None,
@@ -968,7 +976,18 @@ impl NativeView {
                 .filter(|(id, _)| *id == slot)
                 .map(|(_, v)| v.clone());
             use crate::view::SelectAction::*;
+            if let Apply(accept) = action {
+                let Some(value) = instance.proposals.remove(&slot) else {
+                    return Ok(());
+                };
+                if accept {
+                    instance.reset_choices.remove(&slot);
+                    self.assign(*site, row, Target::Field(*field), Scalar::String(value))?;
+                }
+                return self.invalidate(*site, row, None);
+            }
             if let Reset(index) = action {
+                instance.proposals.remove(&slot);
                 let reset = index.map(|i| options[i].0.clone());
                 if reset.as_ref() == Some(&current) {
                     instance.reset_choices.remove(&slot);
@@ -986,7 +1005,7 @@ impl NativeView {
                 .filter(|(baseline, _)| *baseline == current)
                 .map_or(Some(&current), |(_, reset)| reset.as_ref());
             let value = match action {
-                Reset(_) => unreachable!(),
+                Reset(_) | Apply(_) => unreachable!(),
                 Toggle if pending.is_none() => {
                     instance.pending_choice = Some((slot, live.cloned().unwrap_or_default()));
                     return self.invalidate(*site, row, None);
@@ -1030,16 +1049,18 @@ impl NativeView {
             };
             let changed = live != Some(&value);
             instance.pending_choice = None;
+            if changed && event.next.is_some() {
+                instance.proposals.insert(slot, value.clone());
+                instance.reset_choices.insert(slot, (current, Some(value)));
+                return self.invalidate(*site, row, None);
+            }
             if changed {
                 instance.reset_choices.remove(&slot);
             }
             self.invalidate(*site, row, None)?;
             if changed {
                 let value = Scalar::String(value);
-                self.assign(*site, row, Target::Field(*field), value.clone())?;
-                if let Some(next) = &event.next {
-                    self.invoke_with(next, row, &[value])?;
-                }
+                self.assign(*site, row, Target::Field(*field), value)?;
             }
         } else if let Some(index) = event.assign {
             self.assign(event.site, row, index, args[0].clone())?;

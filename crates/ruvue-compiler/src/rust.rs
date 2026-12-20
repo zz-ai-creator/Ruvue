@@ -1356,6 +1356,7 @@ impl Module {
 }
 
 pub struct SelectBindings {
+    pub selection: Option<[String; 3]>,
     pub reset: String,
     pub open: String,
     pub shown: String,

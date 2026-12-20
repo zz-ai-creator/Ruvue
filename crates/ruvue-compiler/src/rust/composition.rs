@@ -1022,7 +1022,7 @@ impl Module {
         model: &str,
         data: Vec<(String, String, bool)>,
         default: Option<usize>,
-        change: Option<String>,
+        routed: bool,
         at: usize,
     ) -> Result<SelectBindings> {
         use ruvue_view::{SelectAction::*, Selection};
@@ -1050,11 +1050,26 @@ impl Module {
         };
         let shown = bind(Selection::Label(data.clone()), Type::String);
         let open = bind(Selection::Open, Type::Bool);
+        let proposal = routed.then(|| bind(Selection::Proposal, Type::String));
         let selected = data
             .into_iter()
             .map(|(v, _, _)| bind(Selection::Selected(v), Type::Bool))
             .collect::<Vec<_>>();
         setup.interface.properties.get_mut(&open).unwrap().access = Access::Private;
+        let selection = proposal.map(|field| {
+            let mut finish = |accept| {
+                let key = self.register(
+                    setup,
+                    String::new(),
+                    vec![],
+                    Some(Target::Select(slot, Apply(accept))),
+                    None,
+                );
+                self.plan.events.get_mut(&key).unwrap().site = base.site;
+                key
+            };
+            [field, finish(true), finish(false)]
+        });
         let mut action = |a| {
             let key = self.register(
                 setup,
@@ -1064,7 +1079,7 @@ impl Module {
                 if matches!(a, Reset(_)) {
                     None
                 } else {
-                    change.clone()
+                    selection.as_ref().map(|s| s[1].clone())
                 },
             );
             self.plan.events.get_mut(&key).unwrap().site = base.site;
@@ -1095,6 +1110,7 @@ impl Module {
             events,
             options,
             close: action(Close),
+            selection,
         })
     }
 }

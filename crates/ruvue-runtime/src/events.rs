@@ -102,6 +102,8 @@ pub enum Data {
     Base,
     /// Editor value at user commitment, before any blur handler runs.
     TextCommit(String),
+    /// Selected option value at dispatch. Both notifications use Event.
+    SelectValue(String),
     Pointer(Pointer),
     Mouse(Pointer),
     Wheel {
@@ -167,6 +169,8 @@ impl Event {
         }
         let interface = match &data {
             Data::Base => "Event",
+            Data::SelectValue(_) if matches!(kind, Kind::Input | Kind::Change) => "Event",
+            Data::SelectValue(_) => return Err(Error::WrongInterface),
             Data::TextCommit(_) if kind == Kind::Change => "Event",
             Data::TextCommit(_) => return Err(Error::WrongInterface),
             Data::Mouse(_) => "MouseEvent",

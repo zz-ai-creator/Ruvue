@@ -244,6 +244,7 @@ enum RoutedCall {
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    proposal:Option<String>,
     popup_point: Option<[f32;2]>,
     popup_height: Option<f32>,
     popup_placement: Option<ui::OverlayPlacement>,
@@ -476,6 +477,7 @@ struct TemplateBlock {
     button_action: Option<&'static str>,
     default_value: Option<&'static str>,
     reset_action: Option<&'static str>,
+    selection:Option<[&'static str;3]>,
     popup: Option<(&'static str, u32, u32, bool)>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
@@ -1046,6 +1048,7 @@ impl Live {
                     result.push(Desired {
                         graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
                         semantics: Semantics {
+                            proposal:t.selection.map(|s|read(s[0])).transpose()?.filter(|s|!s.is_empty()),
                             popup_placement: match t.popup_placement.map(resolve).transpose()?.as_deref() {
                                 Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
                                 Some("below-start") => Some(ui::OverlayPlacement::BottomStart),

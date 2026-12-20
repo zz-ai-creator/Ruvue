@@ -3,6 +3,7 @@ struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
     ready:bool,
+    proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
     selection_configured:bool,
     motions:standard_input::MotionQueue,
     toggles:standard_input::ToggleQueue,
@@ -50,6 +51,8 @@ impl Live {
             tree.remove(*h);
             false
         });
+        state.proposals.retain(|el,_|tree.router.mounted(*el));
+        let mut selected=Vec::new();
         state.disclosures.retain(|el,_| tree.router.mounted(*el));
         for key in &self.order{
             let Some(m)=self.mounted.get(key) else{continue};
@@ -109,6 +112,16 @@ impl Live {
                     }).map_err(|e|format!("Choice model: {e:?}"))?;
                 }
             }
+            if let Some([_,accept,_])=spec.selection {
+                let queue=self.keys.clone();
+                let row=key.1.clone();
+                let version=m.generation.clone();
+                tree.router.listen(el,Kind::Change,Default::default(),move|_,ctx|{
+                    if ctx.target()==el && matches!(ctx.event.data(),Data::SelectValue(_)){
+                        queue.borrow_mut().push(RoutedCall::Key(accept,row.clone(),version.clone()));
+                    }
+                }).map_err(|e|format!("Select model: {e:?}"))?;
+            }
             // @seed_selection
             let mut ids=Vec::new();
             let mut scroll=false;
@@ -157,7 +170,7 @@ impl Live {
                         Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
                         Data::Submit{submitter:Some(el)}=>values.push(V::String(router.id(*el).unwrap_or_default())),
                         Data::Base if ctx.event.kind()==Kind::Invalid=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
-                        Data::TextCommit(text)=>values.push(V::String(text.clone())),
+                        Data::SelectValue(text)|Data::TextCommit(text)=>values.push(V::String(text.clone())),
                         Data::Composition(text)=>values.push(V::String(text.clone())),
                         Data::Drag{mouse,..}=>values.extend([mouse.client_x,mouse.client_y].map(V::Number)),
                         _=>{}
@@ -175,6 +188,31 @@ impl Live {
             if scroll {ids.extend(tree.observe_scroll(scene,h).map_err(|e|format!("Scroll: {e:?}"))?)}
             if drop_target {ids.push(tree.observe_drop(scene,h).map_err(|e|format!("Drop: {e:?}"))?)}
             state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids));
+        }
+        // Finish mounting the path before publishing the two independent events.
+        for key in &self.order {
+            let Some([_,accept,discard])=self.specs[key.0].selection else{continue};
+            let Some(m)=self.mounted.get(key) else{continue};
+            let Some(el)=tree.element(m.handle) else{continue};
+            if let Some(text)=m.semantics.proposal.as_deref().and_then(|s|s.strip_prefix('+')){
+                if !state.proposals.get(&el).is_some_and(|old|old==text){
+                    state.proposals.insert(el,text.into());
+                    selected.push((key,m,el,text,accept,discard));
+                }
+            }else{state.proposals.remove(&el);}
+        }
+        for (key,m,el,text,accept,discard) in selected {
+            let begin=self.keys.borrow().len();
+            for kind in [Kind::Input,Kind::Change] {
+                if !tree.router.mounted(el){break;}
+                let event=ruvue_runtime::events::Event::new(kind,Data::SelectValue(text.into()),true,false)
+                    .map_err(|e|format!("Select event: {e:?}"))?;
+                tree.router.dispatch(el,&event).map_err(|e|format!("Select dispatch: {e:?}"))?;
+            }
+            let mut queue=self.keys.borrow_mut();
+            if !queue[begin..].iter().any(|r|matches!(r,RoutedCall::Key(id,_,_) if *id==accept)) {
+                queue.push(RoutedCall::Key(discard,key.1.clone(),m.generation.clone()));
+            }
         }
         for (&h,clocks) in &self.css_clocks{
             let (Some(el),Some(plan))=(tree.element(h),&clocks.previous) else{continue};
