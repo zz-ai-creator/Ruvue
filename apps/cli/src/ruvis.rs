@@ -328,6 +328,12 @@ pub(super) fn capabilities() -> Value {
     }
     capabilities["eventContract"] = json!({
         "fieldContracts":field_contracts,
+        "standardListenerSnapshot": {
+            "fields":ruvue_compiler::event_binding::COMMON.iter().map(|(name,_)|name).collect::<Vec<_>>(),
+            "isTrusted":false,
+            "dispatch":"queued",
+            "synchronousTemplateControls":["preventDefault","stopPropagation","stopImmediatePropagation"]
+        },
         "version": 1, "status": "partial",
         "candidateRequires":{"raw-input":1,"edit-preview":1,"motion-events":1,"activation-preview":1},
         "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},

@@ -222,6 +222,9 @@ impl Event {
     pub fn time_stamp(&self) -> Instant {
         self.time
     }
+    pub fn composed(&self) -> bool {
+        self.kind.spec().composed
+    }
     pub fn is_trusted(&self) -> bool {
         false
     }
@@ -440,9 +443,10 @@ impl Router {
             V::Bool(event.cancelable()),
             V::Bool(event.default_prevented()),
             V::Bool(event.is_trusted()),
+            V::Bool(event.composed()),
         ];
         const {
-            assert!(ruvue_view::event_binding::COMMON.len() == 10);
+            assert!(ruvue_view::event_binding::COMMON.len() == 11);
         }
         out.extend(fields);
         if include_path {

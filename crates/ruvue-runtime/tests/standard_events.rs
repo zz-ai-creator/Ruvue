@@ -101,6 +101,7 @@ fn projection_keeps_interface_prefix_and_dispatch_phase() {
                             V::Bool(true),
                             V::Bool(phase != 1.),
                             V::Bool(false),
+                            V::Bool(true),
                             V::String(format!(r#"[{},["child",""]]"#, usize::from(phase != 2.))),
                         ]
                     );

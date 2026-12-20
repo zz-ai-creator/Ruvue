@@ -292,8 +292,8 @@ fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str
     let count = ruvue_view::event_binding::COMMON.len();
     writeln!(setup.code,r#"
 ;function {symbol}(id,...args){{
- let [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,pathJSON]=args.splice(-{count});
- const e={{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,{properties}}};
+ let [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,pathJSON]=args.splice(-{count});
+ const e={{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,{properties}}};
  e.target={{...e.target,id:targetId}};
  e.currentTarget=eventPhase===2?e.target:{{...e.currentTarget,id:currentId}};
  let path;

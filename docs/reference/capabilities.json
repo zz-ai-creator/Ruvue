@@ -6485,6 +6485,7 @@
           "target.checked",
           "target.indeterminate"
         ],
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6553,6 +6554,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6621,6 +6623,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6689,6 +6692,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6757,6 +6761,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6825,6 +6830,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6893,6 +6899,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6961,6 +6968,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7029,6 +7037,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7097,6 +7106,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7165,6 +7175,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7233,6 +7244,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7301,6 +7313,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7369,6 +7382,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7427,6 +7441,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7485,6 +7500,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7543,6 +7559,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7601,6 +7618,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7659,6 +7677,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7717,6 +7736,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7775,6 +7795,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7833,6 +7854,7 @@
         "bubbles": "Yes",
         "cancelable": "Conditional",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "WheelEvent"
@@ -7891,6 +7913,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "KeyboardEvent"
@@ -7937,6 +7960,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "KeyboardEvent"
@@ -7983,6 +8007,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8012,6 +8037,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8041,6 +8067,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8070,6 +8097,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8099,6 +8127,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8134,6 +8163,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8169,6 +8199,7 @@
         "bubbles": "Yes",
         "cancelable": "Conditional",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "InputEvent"
@@ -8208,6 +8239,7 @@
           "target.checked",
           "target.indeterminate"
         ],
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "InputEvent",
@@ -8243,6 +8275,7 @@
           "target.checked",
           "target.indeterminate"
         ],
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8273,6 +8306,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "editor-commands; selection-events=1 for pointer and document",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8301,6 +8335,7 @@
         "bubbles": "Conditional",
         "cancelable": "No",
         "candidateBinding": "editor-commands; selection-events=1 for pointer and document",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8329,6 +8364,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
@@ -8366,6 +8402,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
@@ -8403,6 +8440,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
@@ -8440,6 +8478,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -8469,6 +8508,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -8498,6 +8538,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -8527,6 +8568,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "SubmitEvent"
@@ -8558,6 +8600,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8586,6 +8629,7 @@
         "bubbles": "No",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8616,6 +8660,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "ordered-string-snapshot",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FormDataEvent"
@@ -8647,6 +8692,7 @@
         "bubbles": "No",
         "cancelable": "Conditional",
         "candidateBinding": "router-only",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ToggleEvent"
@@ -8681,6 +8727,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "details-anchored-popup",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ToggleEvent"
@@ -8715,6 +8762,7 @@
         "bubbles": "No",
         "cancelable": "Conditional",
         "candidateBinding": "dialog popup-events=1",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8743,6 +8791,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "dialog popup-events=1",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8771,6 +8820,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8826,6 +8876,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8881,6 +8932,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8936,6 +8988,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8991,6 +9044,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9046,6 +9100,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9101,6 +9156,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9156,6 +9212,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "img-request",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9186,6 +9243,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "img-request",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9216,6 +9274,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "router-only",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9246,6 +9305,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "window-size",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9274,6 +9334,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9309,6 +9370,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9344,6 +9406,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9379,6 +9442,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9414,6 +9478,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9449,6 +9514,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9484,6 +9550,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9519,6 +9586,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9786,6 +9854,28 @@
       }
     },
     "nativeRouting": false,
+    "standardListenerSnapshot": {
+      "dispatch": "queued",
+      "fields": [
+        "type",
+        "target.id",
+        "currentTarget.id",
+        "eventPhase",
+        "timeStamp",
+        "bubbles",
+        "cancelable",
+        "defaultPrevented",
+        "isTrusted",
+        "composed",
+        "composedPath()"
+      ],
+      "isTrusted": false,
+      "synchronousTemplateControls": [
+        "preventDefault",
+        "stopPropagation",
+        "stopImmediatePropagation"
+      ]
+    },
     "status": "partial",
     "templateReady": false,
     "version": 1

@@ -117,6 +117,11 @@ contract = data["eventContract"]
 events = contract["events"]
 names = [e["name"] for e in events]
 assert len(names) == len(set(names)) == 68
+assert all(type(e["composed"]) is bool for e in events)
+snapshot = contract["standardListenerSnapshot"]
+assert "composed" in snapshot["fields"] and snapshot["dispatch"] == "queued"
+common_fields = ", ".join(f"`{key}`" for key in snapshot["fields"])
+controls = ", ".join(f"`$event.{key}()`" for key in snapshot["synchronousTemplateControls"])
 assert {e["test"] for e in events} == {"E0.registry." + n for n in names}
 assert not {"dragcancel", "viewport", "layout"} & set(names)
 assert contract["templateReady"] is False and contract["nativeRouting"] is False
@@ -137,10 +142,14 @@ for lang in ("en", "zh"):
              "",
              "图片请求（img-request）成功时派发 load，失败时派发 error。换源或卸载会丢弃过期结果，不会合成 abort。window-size 仅用于窗口。css-motion 表示元素的 CSS 动画和过渡，生成的 ::before 和 ::after 以所属元素为事件目标。延迟动画取消时的浏览器差异见[时序对照](../../tools/events/README.md#generated-boxes)。" if zh else
              "img-request delivers load or error for the current image. Replacing the source or unmounting discards stale results without synthesizing abort. window-size covers the window only. css-motion covers CSS animations and transitions on elements. Generated ::before and ::after boxes target the originating element. See the [delayed cancellation discrepancy](../../tools/events/README.md#generated-boxes).",
-             "", "| Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |", "|---|---|---|---|---|---|---|---|"]
+             "",
+             ("标准监听器的排队快照包含 " if zh else "Queued standard listener snapshots include ") + common_fields + ("。" if zh else "."),
+             ("模板中可独立同步调用 " if zh else "Standalone synchronous template calls include ") + controls + ("。" if zh else "."),
+             ("当前 isTrusted 为 false。composed 是事件标志。Chrome 的 submit 差异见[实测记录](../../tools/events/README.md#composed-flag)。" if zh else "Currently isTrusted is false. For the Chrome submit difference see [composed flag observations](../../tools/events/README.md#composed-flag)."),
+             "", "| Name | Interface | Target | Bubbles | Cancelable | Composed | Stage | Candidate | Projected fields |", "|---|---|---|---|---|---|---|---|---|"]
     for e in events:
         lines.append("| " + " | ".join(str(e[k]).replace("|", " or ") for k in
-                     ("name", "interface", "target", "bubbles", "cancelable", "stage", "candidateBinding")) + " | " + ", ".join(e["projectedFields"]) + " |")
+                     ("name", "interface", "target", "bubbles", "cancelable", "composed", "stage", "candidateBinding")) + " | " + ", ".join(e["projectedFields"]) + " |")
     lines += ["", "## 事件字段类型与单位" if zh else "## Event field types and units", "",
               "下表描述接口契约。模板可读字段见上表 Projected fields。deltaMode 为 0、1、2 时分别按 CSS 像素、行、页计算。" if zh else
               "These types describe the interface. See Projected fields above for template access. A deltaMode of 0, 1 or 2 selects CSS pixels, lines or pages respectively.",

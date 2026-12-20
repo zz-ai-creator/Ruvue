@@ -563,7 +563,13 @@ running. The authored media rule removes the animation, and restoring
 the preference starts a new one. The browser probe uses media emulation
 with the same cancellation and completion times.
 
-### Generated boxes
+### Composed flag
+
+Run `python tools/events/composed.py --browser <chrome>` after generating the reference with `tools/docs.py`. The probe captures browser-generated events and compares each observed value against the CLI registry. Chrome 159.0.8154.108 reported 64 distinct kinds, with 63 matching. The strict probe exits nonzero for `submit`. Chrome set `composed` to true. The [HTML submission algorithm](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm) initializes bubbles and cancelable, leaving composed at the [DOM default](https://dom.spec.whatwg.org/#dictdef-eventinit) of false. Keep the discrepancy visible. The run did not observe abort, copy, cut or paste. The probe does not change the system clipboard. Raw observations are in `target/event-matrix/composed.json`.
+
+Run `python tools/events/matrix.py <cli> <ruvis> --case Composed` to check click and toggle on the same disclosure in Rust, TS and JS. Composed describes the event flag only. Ruvue does not implement a browser shadow tree.
+
+## Generated boxes
 
 Run `matrix.py <cli> <ruvis> --case AnimationPseudo --case TransitionPseudo`.
 The two decorators retain separate clocks. Listeners with `.self` on the

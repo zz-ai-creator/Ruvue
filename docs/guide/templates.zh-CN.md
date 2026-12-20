@@ -74,7 +74,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 
 ### 原生事件快照
 
-Rust 可写 `record($event.type, $event.target.id, $event.currentTarget.id, $event.eventPhase)`。TS 和 JS 的方法监听器从事件参数读取相同字段。两条路径还提供 `timeStamp`（路由首次挂载以来的毫秒数）、`bubbles`、`cancelable`、`defaultPrevented` 和 `isTrusted`。Rust 两项数值均使用 `f64`。匿名目标的 ID 为空字符串。
+Rust 可写 `record($event.type, $event.target.id, $event.currentTarget.id, $event.eventPhase)`。TS 和 JS 的方法监听器从事件参数读取相同字段。两条路径还提供 `timeStamp`（路由首次挂载以来的毫秒数）、`bubbles`、`cancelable`、`defaultPrevented`、`composed` 和 `isTrusted`。Rust 两项数值均使用 `f64`。匿名目标的 ID 为空字符串。
 
 UI 线程在各监听器执行修饰符后记录取消状态。同一次点击中，捕获监听可能读到 `false`，稍后的冒泡监听读到 `true`。脚本回调收到排队的快照。同步取消可用 `.prevent` 或独立的 `@click="$event.preventDefault()"`。Rust、TS 和 JS 模板还支持 `$event.stopPropagation()` 和 `$event.stopImmediatePropagation()`，多个控制调用可用分号分隔。前者允许同节点同阶段的其他监听器继续执行，后者立即停止。被动监听不能取消默认动作。需要同时调用排队的方法时使用 `@click.prevent="save()"`。工作线程方法内部不能控制已结束的派发。脚本回调结束后，`currentTarget` 清空，`eventPhase` 归零。当前路由将事件标记为不受信任。参见 [Rust](../../tools/events/Common.rv) 和 [TypeScript](../../tools/events/CommonTS.rv)。
 

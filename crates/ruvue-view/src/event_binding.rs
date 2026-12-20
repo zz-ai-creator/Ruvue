@@ -97,6 +97,7 @@ pub const COMMON: &[(&str, crate::Type)] = &[
     ("cancelable", crate::Type::Bool),
     ("defaultPrevented", crate::Type::Bool),
     ("isTrusted", crate::Type::Bool),
+    ("composed", crate::Type::Bool),
     ("composedPath()", crate::Type::String),
 ];
 /// Scalar projections carried by generated action plans.
