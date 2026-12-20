@@ -427,3 +427,13 @@ With Ruvis 872a25b (drag-empty 1), the two-scene test also distinguishes
 an empty format list from an empty text/plain value and uninitialized from
 explicit all. The earlier drag-effects transport requires a primary format
 and only communicates the effective operation mask.
+
+### Image event routing
+
+Run `python tools/events/resource.py --browser <chrome>` for HTML and Vue,
+then `python tools/events/matrix.py <cli> <ruvis> --case Resource`.
+The browser replaces an invalid source in the same task, before delivery.
+The native scenario waits for each request and checks a successful load,
+a failed load and recovery. Both require capture before target, no bubbling,
+the authored ID and a once listener that stays removed across source changes.
+The native test does not simulate network cancellation.

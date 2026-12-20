@@ -267,14 +267,6 @@ impl Bridge {
         }
         Ok(sent)
     }
-    fn image_events(&mut self, events: Vec<ImageEvent>) -> ScriptResult<()> {
-        for (name,key,version) in events {
-            let args=if let Some(version)=version{vec![Value::String(key),Value::String(version)]}
-                else if key.is_empty(){vec![]}else{vec![Value::String(key)]};
-            self.session.worker.push(handler(name),args,Policy::Ordered)?;
-        }
-        Ok(())
-    }
     fn form_action(&mut self, live: &Live, scene: &mut Scene, h: Handle) -> ScriptResult<()> {
         let Some(key) = live.order.iter().find(|k|live.mounted[*k].handle==h) else {return Ok(())};
         let Some(owner) = live.form_owner(key) else {return Ok(())};

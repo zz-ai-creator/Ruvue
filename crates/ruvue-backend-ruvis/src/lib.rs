@@ -417,6 +417,16 @@ pub fn standard_input_host(
         }
     "#}else{""})
     .replace("// @dom_route_start","if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}")
+    .replace("// @resource_events",r#"if self.native_events.ready {
+            use ruvue_runtime::events::{Kind,Event,Data};
+            let tree=&self.native_events.tree;
+            for &(h,loaded) in &events {
+                let Some(target)=tree.element(h) else {continue};
+                let kind=if loaded {Kind::Load}else{Kind::Error};
+                let event=Event::new(kind,Data::Base,false,false).expect("resource flags");
+                let _=tree.router.dispatch(target,&event);
+            }
+        }"#)
     .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
     .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
     .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})

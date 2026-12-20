@@ -189,7 +189,7 @@ impl Live {
                         Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
                         Data::FormData(data)=>values.push(V::String(data.event_json())),
                         Data::Submit{submitter:Some(el)}=>values.push(V::String(router.id(*el).unwrap_or_default())),
-                        Data::Base if ctx.event.kind()==Kind::Invalid=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
+                        Data::Base if matches!(ctx.event.kind(),Kind::Invalid|Kind::Load|Kind::Error|Kind::Abort)=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
                         Data::SelectValue(text)|Data::TextCommit(text)=>values.push(V::String(text.clone())),
                         Data::Composition(text)=>values.push(V::String(text.clone())),
                         Data::Drag{mouse,..}=>{

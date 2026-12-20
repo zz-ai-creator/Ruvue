@@ -204,7 +204,7 @@ impl Preview {
                 let events=self.live.images.pump(&mut self.scene,true)?;
                 if !events.is_empty() {
                     #[cfg(feature="script")]
-                    self.bridge.image_events(events).map_err(|e|e.to_string())?;
+                    self.live.image_events(events);
                     continue;
                 }
             }

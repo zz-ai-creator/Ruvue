@@ -309,7 +309,7 @@ impl Navigation {
         true
     }
 }
-type ImageEvent = (&'static str, String, Option<String>);
+type ImageEvent = (Handle, bool);
 type RunPaint = (f32, u16, u32, bool, bool, bool);
 // Collapse HTML whitespace across run boundaries without splitting Unicode.
 // Hard breaks are explicit fragments and do not inherit surrounding spaces.
@@ -1514,6 +1514,10 @@ impl Live {
         None
     }
 
+    fn image_events(&self, events: Vec<ImageEvent>) {
+        // @resource_events
+        let _ = events;
+    }
     fn needs_standard_input(&self)->bool {
         self.specs.iter().any(|s|matches!(s.draggable,Some((true,_)|(false,"true"))) || !s.standard.is_empty() /* @auto_drag */ /* @default_action_input */)
     }

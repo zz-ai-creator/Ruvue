@@ -3,8 +3,6 @@ type ImageFile = (&'static str, fn() -> ImageBytes);
 struct ImageSpec {
     src: Option<&'static str>,
     lookup: fn(&str) -> Option<ImageFile>,
-    load: Option<&'static str>,
-    error: Option<&'static str>,
     styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)],
 }
 // Only mounted subscribers keep a ticket alive. Queued jobs hold the signal alone.
@@ -222,7 +220,7 @@ impl Images {
                 }
             };
             let mut changes = Vec::new();
-            for (key, slot) in &mut self.slots {
+            for slot in self.slots.values_mut() {
                 if slot.ticket.as_ref().map(|t|t.id) != Some(ticket) {
                     continue;
                 }
@@ -233,15 +231,10 @@ impl Images {
                     eprintln!("Image load: {error}");
                 }
                 slot.image = image.as_ref().ok().cloned();
-                let handler = if let Ok(bitmap) = &image {
+                if let Ok(bitmap) = &image {
                     changes.push(Change::Visual(slot.handle, Visual::Picture(bitmap.clone())));
-                    slot.spec.load
-                } else {
-                    slot.spec.error
-                };
-                if let Some(name) = handler {
-                    events.push((name, key.1.clone(), slot.generation.clone()));
                 }
+                events.push((slot.handle,image.is_ok()));
             }
             if !changes.is_empty() {
                 scene

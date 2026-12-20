@@ -26,7 +26,8 @@ fn invalid_image_content(node: &UiNode, hidden: bool) -> bool {
             || a.name == "tabindex"
             || a.role == Role::Reference
             || (matches!(a.role, Role::Event | Role::NativeListener)
-                && !(node.tag == "img" && matches!(a.name.as_str(), "load" | "error")))
+                && !(node.tag == "img"
+                    && matches!(a.name.split('.').next(), Some("load" | "error" | "abort"))))
     }) || node
         .children
         .iter()
@@ -54,9 +55,7 @@ struct Link {
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
-    load: Option<String>,
     layout_event: Option<(String, Option<String>)>,
-    error: Option<String>,
     model_owner: Option<(usize, String)>,
     generation: Option<String>,
     label_field: Option<String>,
@@ -1117,18 +1116,6 @@ impl Pass<'_> {
                     }
                     if link.layout_event.replace((a.value, None)).is_some() {
                         return Err(error(a.byte, "Duplicate layout listener".into()));
-                    }
-                }
-                Role::Event
-                    if image && name(&a.value) && matches!(a.name.as_str(), "load" | "error") =>
-                {
-                    let slot = if a.name == "load" {
-                        &mut link.load
-                    } else {
-                        &mut link.error
-                    };
-                    if slot.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate image listener".into()));
                     }
                 }
                 Role::Literal | Role::Binding
@@ -2258,8 +2245,6 @@ fn compile_inner(
             .as_ref()
             .or(link.close.as_ref())
             .or(link.editor_input.as_ref())
-            .or(link.load.as_ref())
-            .or(link.error.as_ref())
             .and_then(|e| graph.handlers.get(e))
         {
             link.generation = graph.generations.get(site).cloned();
@@ -2525,8 +2510,6 @@ fn compile_inner(
                 || l.runs.iter().any(|(kind, _)| *kind == 1)
                 || l.condition.is_some()
                 || l.close.is_some()
-                || l.load.is_some()
-                || l.error.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
         })
     {
@@ -3143,8 +3126,6 @@ fn script_module(
             .chain(l.close.iter())
             .chain(l.reset_action.iter())
             .chain(l.selection.iter().flat_map(|s| s[1..].iter()))
-            .chain(l.load.iter())
-            .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
             .filter(|e| !e.contains('.'))
         {
@@ -3253,8 +3234,6 @@ fn script_module(
                         .iter()
                         .flat_map(|s| s[1..].iter().map(String::as_str)),
                 )
-                .chain(l.load.as_deref())
-                .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))
         })
         .filter(|e| !e.contains('.'))

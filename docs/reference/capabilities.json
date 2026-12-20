@@ -9165,7 +9165,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9184,7 +9184,9 @@
         ],
         "interface": "Event",
         "name": "load",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",
@@ -9193,7 +9195,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9212,7 +9214,9 @@
         ],
         "interface": "Event",
         "name": "error",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",
@@ -9221,7 +9225,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9240,7 +9244,9 @@
         ],
         "interface": "Event",
         "name": "abort",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",

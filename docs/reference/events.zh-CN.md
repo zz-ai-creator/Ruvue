@@ -60,9 +60,9 @@
 | dragover | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
 | drop | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
 | dragleave | DragEvent | drop-target | Yes | No | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect |
-| load | Event | resource | No | No | E4 | unverified |  |
-| error | Event | resource | No | No | E4 | unverified |  |
-| abort | Event | resource | No | No | E4 | unverified |  |
+| load | Event | resource | No | No | E4 | projected | target.id |
+| error | Event | resource | No | No | E4 | projected | target.id |
+| abort | Event | resource | No | No | E4 | projected | target.id |
 | resize | UIEvent | window | No | No | E4 | unverified |  |
 | transitionrun | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
 | transitionstart | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |

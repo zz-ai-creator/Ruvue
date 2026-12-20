@@ -1463,7 +1463,10 @@ impl Pass<'_> {
                             } else if kind == "submit" {
                                 properties =
                                     "submitter:args[0]===undefined?null:{id:args[0]}".into();
-                            } else if kind == "invalid" {
+                            } else if fields
+                                .first()
+                                .is_some_and(|(field, _)| *field == "target.id")
+                            {
                                 properties = "target:{id:args[0]}".into();
                             }
                             if commit {
