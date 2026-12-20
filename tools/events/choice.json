@@ -1,6 +1,6 @@
 [
   {"assertHidden":"Accepted"},
   {"click":"Accept"},{"assertHidden":"Accepted"},{"assertVisible":"Log true/false blocked"},
-  {"click":"Accept"},{"assertVisible":"Accepted"},{"assertVisible":"Log true/false blocked true/false"},
-  {"click":"Accept"},{"assertHidden":"Accepted"},{"assertVisible":"Log true/false blocked true/false false/false"}
+  {"click":"Accept"},{"assertVisible":"Accepted"},{"assertVisible":"Log true/false blocked true/false Itrue/false Ctrue/true"},
+  {"click":"Accept"},{"assertHidden":"Accepted"},{"assertVisible":"Log true/false blocked true/false Itrue/false Ctrue/true false/false Ifalse/true Cfalse/false"}
 ]

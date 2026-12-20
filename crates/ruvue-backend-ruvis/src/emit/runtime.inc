@@ -2972,6 +2972,7 @@ impl Live {
             return false;
         }
         let spec = &self.specs[key.0];
+        // @dom_choice_model
         if let Some((bit, _)) = spec.switch {
             model.switches ^= 1 << bit;
         } else if let Some(event) = spec.event {

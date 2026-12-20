@@ -363,10 +363,11 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
  if flags>15{return Err(BAD)}
  let standard:Vec<(String,String,Option<String>)>=if flags&8!=0{r.get()?}else{vec![]};
- if standard.iter().any(|(name,handler,_)|handler.is_empty() || crate::event_binding::native_fields(name).is_none() || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
+ if standard.iter().any(|(name,handler,_)|handler.is_empty() || (crate::event_binding::native_fields(name).is_none() && !crate::event_binding::checkbox_notification(name)) || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let result=Self{standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { if r.get::<[u8;4]>()? != [0;4] { return Err(BAD) } r.get()? }, $($field:r.get()?,)*};
+ if result.standard.iter().any(|(name,_,_)|crate::event_binding::checkbox_notification(name)) && result.role.as_deref()!=Some("checkbox"){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
  Ok(result)
  }

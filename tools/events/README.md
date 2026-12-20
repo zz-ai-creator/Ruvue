@@ -170,8 +170,12 @@ with a Ruvis checkout that supports activation-preview. Choice and Prevent
 register both `@click` and `@click.prevent.once`. The first activation invokes
 both listeners and leaves the checkbox model or disclosure state unchanged.
 The next two activations each invoke the ordinary listener and toggle the
-control once. Toggle checks the independent state notifications. These cases
-check committed state only. Reading checked during preactivation still needs verification.
+control once. Toggle checks the independent state notifications. Run `python tools/events/choice.py --browser <chrome>` for the HTML and Vue
+reference traces. Choice reads the provisional checked value during click.
+Cancellation restores the previous state and suppresses input and change.
+On success click and input see the old model, then the target change listener
+sees the updated model. The browser probe also starts in the mixed state.
+Native mixed-state rollback is covered at the Rust router level only.
 
 ### Ordinary clicks
 

@@ -6426,6 +6426,10 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "native-click",
+        "checkboxFields": [
+          "target.checked",
+          "target.indeterminate"
+        ],
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -8131,6 +8135,10 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "controlled-value",
+        "checkboxFields": [
+          "target.checked",
+          "target.indeterminate"
+        ],
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "InputEvent",
@@ -8161,7 +8169,11 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "checkbox",
+        "checkboxFields": [
+          "target.checked",
+          "target.indeterminate"
+        ],
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"

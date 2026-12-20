@@ -1053,8 +1053,9 @@ impl Pass<'_> {
                     }
                 }
                 Role::Event | Role::NativeListener
-                    if (a.name != "click" || a.role == Role::NativeListener)
-                        && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
+                    if a.role == Role::NativeListener
+                        || a.name != "click"
+                            && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
                 {
                     if !name(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));

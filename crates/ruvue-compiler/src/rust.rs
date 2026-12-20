@@ -70,7 +70,7 @@ pub(crate) struct Scope {
     pub rows: Vec<Loop>,
     pub guard: Option<usize>,
     pub payload: Option<Type>,
-    pub checkbox_click: bool,
+    pub checkbox_event: bool,
     pub native_fields: Option<&'static [(&'static str, Type)]>,
     pub pointer_fields: Option<[&'static str; 2]>,
 }
@@ -898,7 +898,7 @@ impl Module {
         if let Some(fields) = self.scope.native_fields
             && let Some(field) = name.strip_prefix("$event.")
         {
-            if self.scope.checkbox_click
+            if self.scope.checkbox_event
                 && let Some(index) = ["target.checked", "target.indeterminate"]
                     .iter()
                     .position(|key| *key == field)

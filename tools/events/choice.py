@@ -12,11 +12,19 @@ def record(browser, vue):
         assert page.evaluate("Vue.version") == "3.5.22"
     page.evaluate("""vue=>{
         window.trace=[];
+        window.models=[];
         const read=e=>trace.push([e.type,e.target.checked,e.target.indeterminate]);
         if(vue){
             for(const type of ['click','input','change'])box.setAttribute('v-on:'+type,'read');
             box.setAttribute('v-on:click.prevent.once','cancel');
-            Vue.createApp({methods:{read,cancel(){}}}).mount('#app');
+            box.setAttribute('v-model','flag');
+            Vue.createApp({
+                data(){return {flag:false}},
+                methods:{
+                    read(e){read(e);models.push([e.type,e.target.checked,this.flag])},
+                    cancel(){}
+                }
+            }).mount('#app');
         }else{
             for(const type of ['click','input','change'])box.addEventListener(type,read);
             box.addEventListener('click',e=>e.preventDefault(),{once:true});
@@ -27,6 +35,14 @@ def record(browser, vue):
         page.click("#box")
         page.evaluate("trace.push(['after',box.checked,box.indeterminate])")
     result = page.evaluate("trace")
+    if vue:
+        models = page.evaluate("models")
+        (OUT / "choice-model.json").write_text(json.dumps(models))
+        assert models == [
+            ["click", True, False], ["click", True, False],
+            ["input", True, False], ["change", True, True],
+            ["click", False, True], ["input", False, True], ["change", False, False],
+        ], models
     page.close()
     return result
 

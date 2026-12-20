@@ -1,6 +1,6 @@
 # E0 event contract
 
-Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
+Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For checkboxes, click, input and change expose target.checked and target.indeterminate via checkboxFields. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
 
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
@@ -36,7 +36,7 @@ Partial integration. projected lists compiler projections, native-click covers o
 | scrollend | Event | scroll | No | No | E1 | projected |  |
 | beforeinput | InputEvent | editing | Yes | Conditional | E2 | projected | inputType, isComposing |
 | input | InputEvent or Event | editing | Yes | No | E2 | controlled-value | target.value |
-| change | Event | control | Yes | No | E2 | unverified |  |
+| change | Event | control | Yes | No | E2 | checkbox |  |
 | select | Event | control | Yes | No | E2 | editor-commands; selection-events=1 for pointer and document |  |
 | selectionchange | Event | selection | Conditional | No | E2 | editor-commands; selection-events=1 for pointer and document |  |
 | compositionstart | CompositionEvent | editing | Yes | Yes | E2 | projected | data |

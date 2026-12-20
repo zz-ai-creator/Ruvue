@@ -63,7 +63,20 @@ impl Live {
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
-            if checkbox {sync_checkbox(el)?;}
+            if checkbox {
+                sync_checkbox(el)?;
+                // Vue installs the checkbox model on change, ahead of user bubble listeners.
+                if let Some(action)=spec.event {
+                    let queue=self.keys.clone();
+                    let row=key.1.clone();
+                    let version=m.generation.clone();
+                    tree.router.listen(el,Kind::Change,Default::default(),move|_,ctx|{
+                        if ctx.target()==el {
+                            queue.borrow_mut().push(RoutedCall::Key(action,row.clone(),version.clone()));
+                        }
+                    }).map_err(|e|format!("Checkbox model: {e:?}"))?;
+                }
+            }
             // @seed_selection
             let mut ids=Vec::new();
             let mut scroll=false;
@@ -108,7 +121,7 @@ impl Live {
                         Data::Drag{mouse,..}=>values.extend([mouse.client_x,mouse.client_y].map(V::Number)),
                         _=>{}
                     }
-                    if ctx.event.kind()==Kind::Click && let Some(state)=router.checkbox(ctx.target()) {
+                    if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) && let Some(state)=router.checkbox(ctx.target()) {
                         values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);
                     }
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));

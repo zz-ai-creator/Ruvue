@@ -248,15 +248,15 @@ fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()>
         return Err((at, "Choice inputs must be empty".into()));
     }
     role(n, &kind)?;
-    let change = take_listener(n, "change", setup)?;
     let (state, body) = if kind == "checkbox" {
         let m = model(n, setup, ValueType::Bool)?;
         class(n, "rvCheckboxDefault");
-        (m.clone(), format!("{m}.value=!{m}.value;{change}"))
+        (m.clone(), format!("{m}.value=!{m}.value;"))
     } else {
         if !n.attributes.iter().any(|a| a.role == Role::Model) {
             return Err((at, "A radio group requires a shared string v-model".into()));
         }
+        let change = take_listener(n, "change", setup)?;
         let m = model(n, setup, ValueType::String)?;
         let label = input_name.unwrap_or_else(|| m.clone());
         if groups

@@ -35,6 +35,10 @@ pub struct Native {
     pub kind: Kind,
     pub binding: Binding,
 }
+/// Checkbox input and change are plain Events, unlike editor InputEvents.
+pub fn checkbox_notification(name: &str) -> bool {
+    matches!(name.split('.').next(), Some("input" | "change"))
+}
 /// Scalar projections carried by generated action plans.
 pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {
     use crate::Type::{Bool, F64, String as Text};

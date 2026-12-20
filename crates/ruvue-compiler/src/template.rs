@@ -1240,10 +1240,13 @@ impl Pass<'_> {
                 }
                 Role::Event => {
                     let authored_click = a.name == "click" && dom_click;
+                    let notification =
+                        checkbox_input && ruvue_view::event_binding::checkbox_notification(&a.name);
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
+                            .or_else(|| notification.then_some(&[][..]))
                     {
-                        if authored_click {
+                        if authored_click || notification {
                             a.role = Role::NativeListener;
                         }
                         use ruvue_view::event_binding::{Handler, lower};
@@ -1267,11 +1270,11 @@ impl Pass<'_> {
                                     "Use an explicit Rust call with event field projections",
                                 ));
                             }
-                            m.scope.checkbox_click =
-                                checkbox_input && plan.kind.spec().name == "click";
+                            m.scope.checkbox_event =
+                                notification || checkbox_input && plan.kind.spec().name == "click";
                             m.scope.native_fields = Some(fields);
                             let registered = m.handler(self.setup, &a.value, &[], a.byte);
-                            m.scope.checkbox_click = false;
+                            m.scope.checkbox_event = false;
                             m.scope.native_fields = None;
                             a.value = registered?;
                         } else {
@@ -1307,10 +1310,13 @@ impl Pass<'_> {
                                 .map(|(i, (field, _))| format!("{field}:args[{i}]"))
                                 .collect::<Vec<_>>()
                                 .join(",");
-                            if plan.kind.spec().name == "click" {
+                            if notification || plan.kind.spec().name == "click" {
+                                if !properties.is_empty() {
+                                    properties.push(',');
+                                }
                                 write!(
                                     properties,
-                                    ",target:{{checked:args[{}],indeterminate:args[{}]}}",
+                                    "target:{{checked:args[{}],indeterminate:args[{}]}}",
                                     fields.len(),
                                     fields.len() + 1
                                 )
