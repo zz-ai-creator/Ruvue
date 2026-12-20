@@ -27,7 +27,7 @@ pub(super) fn normalize(c: &mut Component) -> Result<(), (usize, String)> {
                     ));
                 }
             }
-            if n.attribute("v-model").is_none()
+            if !n.attributes.iter().any(|a| a.role == Role::Model)
                 && !n
                     .attributes
                     .iter()
@@ -93,7 +93,12 @@ pub(super) fn normalize(c: &mut Component) -> Result<(), (usize, String)> {
             ) {
                 continue;
             }
-            if let Some(v) = node.attribute("v-model") {
+            if let Some(v) = node
+                .attributes
+                .iter()
+                .find(|a| a.role == Role::Model)
+                .map(|a| &a.value)
+            {
                 let v = v.trim();
                 if !name(v) || !setup.interface.properties.contains_key(v) {
                     return Err((

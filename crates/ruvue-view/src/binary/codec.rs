@@ -343,10 +343,10 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
- let standard=!self.standard.is_empty(); let extra=standard || point || self.windowed || self.scrollbars || self.gestures.is_some() || self.viewport_event.is_some();
+ let standard=!self.standard.is_empty(); let extra=self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some() || self.viewport_event.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
- if extra { self.gestures.put(w); self.viewport_event.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3)).put(w); if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} }
+ if extra { self.gestures.put(w); self.viewport_event.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.lazy_editor as u8)<<5)).put(w); if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
@@ -361,13 +361,14 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
  // Preserve the old 0/1 byte. Older readers reject windowing instead of losing it.
  let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
- if flags>15{return Err(BAD)}
+ if flags & !47 != 0{return Err(BAD)}
  let standard:Vec<(String,String,Option<String>)>=if flags&8!=0{r.get()?}else{vec![]};
  if standard.iter().any(|(name,handler,_)|handler.is_empty() || (crate::event_binding::native_fields(name).is_none() && !crate::event_binding::choice_notification(name)) || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
- let result=Self{standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { if r.get::<[u8;4]>()? != [0;4] { return Err(BAD) } r.get()? }, $($field:r.get()?,)*};
- if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name) && !matches!(result.role.as_deref(),Some("checkbox"|"radio")) && !(name.split('.').next()==Some("change") && result.editor.is_some())){return Err(BAD)}
+ let result=Self{lazy_editor:flags&32!=0,standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { if r.get::<[u8;4]>()? != [0;4] { return Err(BAD) } r.get()? }, $($field:r.get()?,)*};
+ if result.lazy_editor && (result.editor.is_none() || !result.standard.iter().any(|(name,_,_)|name=="change")){return Err(BAD)}
+ if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name) && !matches!(result.role.as_deref(),Some("checkbox"|"radio")) && !((result.lazy_editor || name.split('.').next()==Some("change")) && result.editor.is_some())){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
  Ok(result)
  }

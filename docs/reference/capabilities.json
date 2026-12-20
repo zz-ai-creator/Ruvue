@@ -9671,7 +9671,16 @@
       "crossPackageRust": true,
       "dynamicSlotNames": false,
       "mixedScripts": true,
-      "modelModifiers": false,
+      "modelModifiers": {
+        "lazy": [
+          "text",
+          "search",
+          "url",
+          "tel",
+          "email",
+          "textarea"
+        ]
+      },
       "slotProps": false
     },
     "listSources": [

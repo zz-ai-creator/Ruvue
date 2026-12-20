@@ -98,6 +98,9 @@ impl InputTree {
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
     }
+    pub fn edited_value(&self, el: Element) -> Option<String> {
+        self.changes.borrow().get(&el)?.edited.clone()
+    }
     pub fn watch_change(&self, el: Element) {
         self.changes.borrow_mut().entry(el).or_default();
     }

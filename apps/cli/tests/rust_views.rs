@@ -718,6 +718,20 @@ fn native_float_bindings_preserve_width_and_require_finite_literals() {
 }
 
 #[test]
+fn lazy_text_models_require_writable_text_controls() {
+    let dir = Fixture::new();
+    let app = include_str!("../../../tools/events/Lazy.rv");
+    dir.emit(app, true);
+    for invalid in [
+        "type=\"checkbox\" v-model.lazy=\"title\"",
+        "type=\"password\" v-model.lazy=\"title\"",
+        "v-model.lazy=\"missing\"",
+    ] {
+        dir.emit(&app.replacen("v-model.lazy=\"title\"", invalid, 1), false);
+    }
+}
+
+#[test]
 fn rust_model_observers_require_matching_types() {
     let dir = Fixture::new();
     for name in ["Field", "Line", "Stepper", "Flag"] {

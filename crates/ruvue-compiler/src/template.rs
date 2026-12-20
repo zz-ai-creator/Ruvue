@@ -734,12 +734,30 @@ impl Pass<'_> {
         format!("{source}.value")
     }
 
+    fn is_text_control(n: &UiNode) -> bool {
+        n.tag == "textarea"
+            || n.tag == "input"
+                && matches!(
+                    n.attribute("type"),
+                    None | Some("text" | "search" | "tel" | "url" | "email")
+                )
+    }
     fn visit(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
+        if let Some(a) = n.attribute_node("v-model.lazy")
+            && !Self::is_text_control(n)
+        {
+            return Err(Error::new(
+                a.byte,
+                "v-model.lazy requires a text input or textarea",
+            ));
+        }
         let Some(m) = self.rust.as_deref_mut() else {
             return self.visit_inner(n, outer);
         };
         if let Some(attr) = n.attributes.iter().find(|a| {
-            a.role == Role::Model && a.spelling.contains('.') || a.spelling.starts_with("v-model.")
+            a.spelling != "v-model.lazy"
+                && (a.role == Role::Model && a.spelling.contains('.')
+                    || a.spelling.starts_with("v-model."))
         }) {
             return Err(Error::new(
                 attr.byte,
@@ -1047,14 +1065,11 @@ impl Pass<'_> {
         let mut extra = Vec::new();
         let mut attrs = BTreeSet::new();
         // Keep component emits separate from listeners on the concrete root.
+        let lazy_editor = n.attribute_node("v-model.lazy").is_some();
+        let mut lazy_listener = None;
         let choice_input =
             n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
-        let text_control = n.tag == "textarea"
-            || n.tag == "input"
-                && matches!(
-                    n.attribute("type"),
-                    None | Some("text" | "search" | "tel" | "url" | "email")
-                );
+        let text_control = Self::is_text_control(n);
         let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
@@ -1237,6 +1252,35 @@ impl Pass<'_> {
                     }
                     a.value = format!("{{{}}}", fields.join(","));
                 }
+                Role::Model if a.spelling == "v-model.lazy" => {
+                    let handler = if let Some(m) = self.rust.as_deref_mut() {
+                        let h = m.lazy_assignment(self.setup, a)?;
+                        a.value = m.model(self.setup, a, ruvue_view::Type::String)?;
+                        h
+                    } else {
+                        if !ident(&a.value)
+                            || !self.setup.interface.properties.contains_key(&a.value)
+                        {
+                            return Err(Error::new(a.byte, "Expected a writable text model"));
+                        }
+                        let h = format!("__rvLazy{}", self.setup.functions.len());
+                        writeln!(
+                            self.setup.code,
+                            ";function {h}(_row,text){{{}.value=text;}}",
+                            a.value
+                        )
+                        .unwrap();
+                        self.setup.functions.insert(h.clone(), vec![]);
+                        h
+                    };
+                    lazy_listener = Some(Attribute {
+                        role: Role::NativeListener,
+                        name: "change".into(),
+                        value: handler,
+                        spelling: "@change".into(),
+                        byte: a.byte,
+                    });
+                }
                 Role::Model if self.rust.is_some() => {
                     let ty = match n.tag.as_str() {
                         "input" | "textarea" | "select" => ruvue_view::Type::String,
@@ -1249,7 +1293,9 @@ impl Pass<'_> {
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
                         choice_input && ruvue_view::event_binding::choice_notification(&a.name);
-                    let commit = text_control && a.name.split('.').next() == Some("change");
+                    let commit = text_control
+                        && (a.name.split('.').next() == Some("change")
+                            || lazy_editor && a.name.split('.').next() == Some("input"));
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
                             .or_else(|| notification.then_some(&[][..]))
@@ -1596,6 +1642,9 @@ impl Pass<'_> {
         n.attributes
             .retain(|a| !matches!(a.role, Role::Class | Role::Style) || a.value != "{}");
         n.attributes.extend(extra);
+        if let Some(listener) = lazy_listener {
+            n.attributes.insert(0, listener);
+        }
         self.children(n, row)?;
         if let Some(m) = self.rust.as_deref_mut() {
             m.scope.guard = outer_guard;

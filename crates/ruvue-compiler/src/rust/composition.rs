@@ -123,6 +123,11 @@ impl Module {
         }
         Ok(Target::Field(self.field(key, at)?.0))
     }
+    pub(crate) fn lazy_assignment(&mut self, setup: &mut Setup, a: &Attribute) -> Result<String> {
+        let target = self.writable(&a.value, Type::String, a.byte)?;
+        let value = Expr::Local(self.local_count(), Type::String);
+        Ok(self.register(setup, String::new(), vec![value], Some(target), None))
+    }
     pub(crate) fn model(&mut self, setup: &mut Setup, a: &Attribute, ty: Type) -> Result<String> {
         if !self.scope.rows.is_empty() {
             return Err(Error::new(a.byte, "Use a row action for repeated input"));

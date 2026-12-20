@@ -107,6 +107,8 @@ pub struct Bindings {
     pub scrollbars: bool,
     #[serde(default)]
     pub windowed: bool,
+    #[serde(default)]
+    pub lazy_editor: bool,
     pub viewport_event: Option<String>,
     pub hint: bool,
     pub slot_label: Option<(bool, String)>,

@@ -674,7 +674,7 @@ impl UiNode {
                 "ref" => (Role::Reference, key),
                 ":style" => (Role::Style, "style"),
                 ":class" => (Role::Class, "class"),
-                "v-model" => (Role::Model, ""),
+                "v-model" | "v-model.lazy" => (Role::Model, ""),
                 _ if key.starts_with("v-model:") => (Role::Model, &key[8..]),
                 _ if key.starts_with("v-tr-") => (Role::Translation, &key[5..]),
                 _ if key.starts_with('@') => (Role::Event, &key[1..]),

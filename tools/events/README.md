@@ -201,7 +201,18 @@ detected by comparing the final value with the last edit. Replacing it
 and restoring the identical value between observations is indistinguishable.
 Focus changes are observed at host synchronization points. This does not
 establish coverage of every intermediate focus change within one batch,
-form submission, delegated-only listeners or `v-model.lazy`.
+form submission or delegated-only listeners.
+
+Run `python tools/events/lazy.py --browser <chrome>` and the matrix with
+`--case Lazy` to compare Vue with Rust, TS and JS. Text `v-model.lazy`
+holds the draft locally through unrelated rerenders. The input observer
+gets the draft while the model retains its previous value. A target capture
+listener observes the old model and the bubble listener sees the write,
+even if the listener appears before the directive in the template.
+RVUI Bindings extension bit 5 marks a lazy editor and requires a change
+listener. The existing event-capability requirements apply. This covers
+scalar text inputs and textareas, excluding passwords, repeated editors
+and component model modifiers.
 
 ### Ordinary clicks
 

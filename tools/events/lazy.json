@@ -1,0 +1,86 @@
+[
+  {
+    "focus": "Title"
+  },
+  {
+    "type": "Ada"
+  },
+  {
+    "assertVisible": "Title:"
+  },
+  {
+    "assertVisible": "Draft:Ada/"
+  },
+  {
+    "assertValue": {
+      "label": "Title",
+      "value": "Ada"
+    }
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertVisible": "Log K"
+  },
+  {
+    "assertValue": {
+      "label": "Title",
+      "value": "Ada"
+    }
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Title:Ada"
+  },
+  {
+    "assertVisible": "Log K CAda/ CAda/Ada"
+  },
+  {
+    "type": "X"
+  },
+  {
+    "assertVisible": "Draft:AdaX/Ada"
+  },
+  {
+    "assertVisible": "Title:Ada"
+  },
+  {
+    "focus": "Notes"
+  },
+  {
+    "assertVisible": "Title:AdaX"
+  },
+  {
+    "assertVisible": "Log K CAda/ CAda/Ada CAdaX/Ada CAdaX/AdaX"
+  },
+  {
+    "type": "A"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "type": "B"
+  },
+  {
+    "assertVisible": "Notes:"
+  },
+  {
+    "click": "Replace"
+  },
+  {
+    "assertVisible": "Notes:A\nB"
+  },
+  {
+    "assertValue": {
+      "label": "Title",
+      "value": "Set"
+    }
+  },
+  {
+    "assertVisible": "Log K CAda/ CAda/Ada CAdaX/Ada CAdaX/AdaX"
+  }
+]

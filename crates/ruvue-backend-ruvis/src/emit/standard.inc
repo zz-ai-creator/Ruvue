@@ -107,6 +107,7 @@ impl Live {
                 drop_target |= matches!(plan.kind,Kind::Dragenter|Kind::Dragleave|Kind::Dragover|Kind::Drop);
                 let row=key.1.clone();
                 let queue=self.keys.clone();
+                let input_tree=(plan.kind==Kind::Input && spec.lazy_editor).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
                 site.install(&tree.router,el,plan,move|router,ctx|{
                     let mut values=Vec::new();
@@ -133,6 +134,10 @@ impl Live {
                             values.extend([V::String(p.pointer_type.into()),V::Bool(p.is_primary),V::Number(p.pressure as f64),V::Number(p.detail as f64)]);
                         }
                         Data::Wheel{mouse,delta,mode}=>values.extend([mouse.client_x,mouse.client_y,delta[0],delta[1],*mode as u8 as f64].map(V::Number)),
+                        Data::Input{..} if input_tree.is_some()=>{
+                            let Some(value)=input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.edited_value(ctx.target())) else{return};
+                            values.push(V::String(value));
+                        }
                         Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
                         Data::TextCommit(text)=>values.push(V::String(text.clone())),
                         Data::Composition(text)=>values.push(V::String(text.clone())),

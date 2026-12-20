@@ -114,7 +114,7 @@ pub(super) fn capabilities() -> Value {
         "limits": {
             "componentRefs": true,
             "automaticUpdateEvents": true,
-            "modelModifiers": false,
+            "modelModifiers": {"lazy":["text","search","url","tel","email","textarea"]},
             "dynamicSlotNames": false,
             "slotProps": false,
             "crossPackageRust": true,

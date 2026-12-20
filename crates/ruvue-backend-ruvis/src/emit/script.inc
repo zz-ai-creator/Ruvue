@@ -445,6 +445,7 @@ impl Bridge {
             let Some(editor) = scene.editor(node.handle) else {
                 continue;
             };
+            if live.specs[key.0].lazy_editor {continue;}
             let text = editor.text();
             // @native_input
             if node.text.as_deref() == Some(text) {

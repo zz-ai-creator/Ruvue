@@ -74,6 +74,7 @@ struct Link {
     standard: Vec<(String, String, Option<String>)>,
     scrollbars: bool,
     windowed: bool,
+    lazy_editor: bool,
     viewport_event: Option<String>,
     hint: bool,
     slot_label: Option<(bool, String)>,
@@ -1515,6 +1516,7 @@ impl Pass<'_> {
                     }
                 }
                 Role::Model if field && a.name.is_empty() && name(&a.value) => {
+                    link.lazy_editor = a.spelling == "v-model.lazy";
                     link.editor = Some(a.value)
                 }
                 Role::Binding if a.name == "accessible-label" => {
@@ -2698,13 +2700,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "graphics:{:?},drag:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},",
+            "graphics:{:?},drag:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
             link.graphics,
             link.drag,
             link.viewport_event,
             link.scrollbars,
             link.windowed,
-            link.hint,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input
+            link.hint,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor
         )
         .unwrap();
         writeln!(

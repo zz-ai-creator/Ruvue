@@ -15,7 +15,7 @@ Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/templ
 | `{{ message }}`、`:disabled`、`@click` | 支持 | 将表达式中的业务逻辑提取为 getter 和动作。 |
 | `v-if` 与 `v-for` 同节点 | 分开声明 | 将其中一个指令移到外层 `<template>`。 |
 | 无键列表、遍历对象 | 需要带键的行 | 在脚本中产生带稳定 ID 的记录向量。 |
-| `v-model.trim`、`v-model.number` | Rust 模板不接受修饰符 | 用 `@input` 校验、转换后写入。 |
+| `v-model.trim`、`v-model.number` | 暂不支持这两个修饰符 | 用 `@input` 校验、转换后写入。 |
 | `<slot :item="row"/>` | 只支持静态默认和具名内容 | 通过组件输入传递记录或在调用方读取已有状态。 |
 | `<component :is="kind">` | 不支持运行时切换组件类型 | 静态导入候选组件，再用条件分支切换。 |
 | `v-html` | 无浏览器 DOM | 显示纯文字或组合受支持的行内标签。 |
@@ -62,6 +62,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | `v-text` | `<text v-text="summary"/>` | 在空的文字元素上显示值。拼接固定文字可用 `<text>合计 {{ count }}</text>`。 |
 | `v-bind` | `v-bind:disabled="busy"`、`:disabled="busy"` | 同名可写 `:disabled`。对象写法 `v-bind="{ disabled: busy }"` 的键必须静态可知。 |
 | `v-on` | `v-on:click="save()"`、`@click="save()"` | 支持动作参数和 `v-on="{ click: () => save() }"`。事件名和键盘修饰符取决于控件。 |
+| `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | 支持标准事件的宿主上，单行文本按 Enter 或失焦提交，多行文本失焦提交。用 `@input="observe($event.target.value)"` 读取草稿。[Rust](../../tools/events/Lazy.rv) · [TS](../../tools/events/LazyTS.rv) |
 | `v-model` | `<input v-model="draft"/>`、`<Editor v-model:title="title"/>` | 目标可写且类型匹配。默认子模型对应 `Models.model_value`。具名模型需要子组件声明。 |
 | `v-if` | `<template v-if="ready">…</template>` | 条件为布尔值，分支退出时卸载。不能与 `v-for` 写在同一节点。 |
 | `v-else-if` | `<text v-else-if="busy">加载中</text>` | 紧跟 `v-if` 或上一个 `v-else-if`。 |
@@ -79,7 +80,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | 类与样式 | `:class="[tone, { active: selected }]"`、`:style="{ width: width, color: ink }"`。数字长度按逻辑 px 解释，动态属性范围见[能力清单](../reference/capabilities.json)。 |
 | 循环身份 | `v-for="(n, i) of count" :key="n"` 中 `n` 从 1 开始、`i` 从 0 开始。每个范围声明每次更新累计最多 65,536 行。禁止负数、对象遍历、解构和索引键。 |
 | 组件 | `ref="panel"` 对应组件引用，读取已提交的快照。`Props` 传入、`Models` 回写、`Emit` 发事件。见[组件与插槽](components.zh-CN.md)。 |
-| 暂不支持 | `v-html`、`v-pre`、`v-once`、`v-memo`、`v-cloak`、自定义指令、动态指令参数、模型修饰符、通用点击修饰符、动态插槽名、插槽参数、DOM 元素引用和 `<component :is="…">`。 |
+| 暂不支持 | `v-html`、`v-pre`、`v-once`、`v-memo`、`v-cloak`、自定义指令、动态指令参数、文本 `.lazy` 以外的模型修饰符、通用点击修饰符、动态插槽名、插槽参数、DOM 元素引用和 `<component :is="…">`。 |
 | 替代方案 | 可选链、空值合并、任意方法调用和赋值放在脚本中。复杂显示值用 Rust getter 或 TS `computed`。输入转换用 `:value` 和 `@input`。条件组件用静态导入和分支。 |
 
 ### 选择脚本

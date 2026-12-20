@@ -485,6 +485,7 @@ struct TemplateBlock {
     slot_label: Option<(bool,&'static str)>,
     slot_description: Option<(bool,&'static str)>,
     editor_input: Option<&'static str>,
+    lazy_editor: bool,
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Key(usize, String /* @native_epoch_field */);
@@ -1924,6 +1925,9 @@ impl Live {
             }
             let mut prev = old.remove(&d.key);
             let gesture_binding=GestureBinding{drag:t.drag};
+            // A lazy editor owns its draft until change or a distinct model write.
+            let keep_draft=t.lazy_editor && keep.contains(&d.key)
+                && prev.as_ref().is_some_and(|p|p.text==d.text && p.generation==d.generation);
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
@@ -1980,7 +1984,7 @@ impl Live {
                 && p.label == d.label
                 && p.text == d.text
                 // A rejected edit leaves the projection unchanged but the native buffer dirty.
-                && (t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
+                && (keep_draft || t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
                 && p.sections == d.sections
                 && p.inline == d.inline
                 && p.disabled == d.disabled
@@ -2447,7 +2451,7 @@ impl Live {
             if t.editor.is_some() {
                 let value = d.text.as_deref().unwrap();
                 let name = d.label.as_deref().ok_or("Missing editor name")?;
-                if scene.editor(h).is_none_or(|e| e.text() != value) {
+                if !keep_draft && scene.editor(h).is_none_or(|e| e.text() != value) {
                     if t.multiline { scene.text_area(h, name, value) } else { scene.text_field(h, name, value) }.map_err(|e| format!("Editor: {e:?}"))?;
                     // @native_control
                 } else if prev.as_ref().is_some_and(|p| p.label != d.label) {

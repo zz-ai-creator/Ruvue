@@ -412,7 +412,7 @@ impl Program {
                 .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
                     d.text=scene.editor(h).map(|e|e.text().to_owned());"#)
                 .replace("// @native_reconcile",r#"
-                if t.editor.is_some() && keep.contains(&d.key) && let Some(p)=&prev {
+                if !keep_draft && t.editor.is_some() && keep.contains(&d.key) && let Some(p)=&prev {
                     if let Some(draft)=model.drafts.get(&p.handle) {
                         d.text=Some(draft.clone());
                     } else if let Some(value)=&d.text {
