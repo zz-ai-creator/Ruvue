@@ -107,7 +107,7 @@ struct State {{ a: DrawingSource, b: DrawingSource, ink: CanvasSource, flag: boo
 #[test]
 fn pointer_group_gestures_are_typed_and_preserve_drag() {
     let p = Project::new("pointer-group");
-    let source = r#"<template><window><div @dblclick="open" @contextmenu="open($event.clientX,$event.clientY)"><text>Row</text></div></window></template>
+    let source = r#"<template><window><div @dblclick="open($event.clientX,$event.clientY)" @contextmenu="open($event.clientX,$event.clientY)"><text>Row</text></div></window></template>
 <script lang="rust">
 #[derive(Default)]
 struct State { x: f64 }
@@ -125,10 +125,10 @@ impl State {
         .development_ir("native", "software", "inspect")
         .unwrap();
     let bindings = &doc["nodes"][1]["bindings"];
-    assert_eq!(bindings["role"], "group");
-    assert!(bindings["gestures"][0].is_string());
-    assert!(bindings["gestures"][1].is_null());
-    assert_eq!(bindings["standard"][0][0], "contextmenu");
+    assert!(bindings["role"].is_null());
+    assert!(bindings["gestures"].is_null());
+    assert_eq!(bindings["standard"][0][0], "dblclick");
+    assert_eq!(bindings["standard"][1][0], "contextmenu");
     assert!(compile(&source.replace("open($event.clientX,$event.clientY)", "open")).is_err());
     assert!(compile(&source.replace("x: f64, _y", "x: String, _y")).is_err());
     assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_err());

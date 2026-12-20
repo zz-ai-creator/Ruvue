@@ -54,7 +54,8 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("altKey", Bool),
             ("metaKey", Bool),
         ],
-        Kind::Mouseover
+        Kind::Dblclick
+        | Kind::Mouseover
         | Kind::Mouseout
         | Kind::Mouseenter
         | Kind::Mouseleave

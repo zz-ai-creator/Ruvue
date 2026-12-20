@@ -1,6 +1,6 @@
 <template>
   <window width="360px" height="200px">
-    <button @contextmenu="menu($event.clientX,$event.clientY)" @click="clicked" @dblclick="double">Area</button>
+    <button @contextmenu="menu($event.clientX,$event.clientY)" @click.left="clicked()" @dblclick="double()">Area</button>
     <dialog popover="auto" v-model="opened" width="100px" height="40px" gap="0px"
             :anchor-x="x" :anchor-y="y" placement="below-start" autofocus>
       <button @click="apply">Apply</button>

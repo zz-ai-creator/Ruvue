@@ -467,12 +467,11 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if matches!(tag, "button" | "div") {
         data["pointerGestures"] = json!({
-            "events":["dblclick"],
-            "arguments":["x","y"],"units":"logical client px"
+            "events":["dblclick","contextmenu"],"requires":"raw-input 1, activation-preview 1, edit-preview 1, motion-events 1",
+            "arguments":["$event.clientX","$event.clientY"],"units":"logical client px"
         });
     }
     if tag == "div" {
-        data["pointerGestures"]["requires"] = json!("pointer-group-gestures 1");
         data["windowing"] = json!({"values":["none","fixed"],"default":"none","dynamic":false,"limit":"one vertical viewport with a direct keyed fixed-height repeat"});
         data["scrollbars"] = json!({"values":["none","auto"],"default":"none","dynamic":false});
         data["viewport"] = json!({

@@ -64,7 +64,7 @@ pub(super) fn capabilities() -> Value {
         "loop": true,
         "eventArguments": true,
         "buttonDrag":{"events":["drag","dragend","dragcancel"],"offsets":"logical-pixels-from-press"},
-        "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"dblclick"},
+        "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"Action::Pick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["once","delay","debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame"],"checkpoint":"awaitTasks"},
         "watch": true,
         "uiCheck":{"command":"check --ui --json","compare":"--expect-host","field":"hostFingerprint","nativeChecked":false},
@@ -252,7 +252,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["rustView"]["pointerCoordinates"] = json!({
         "unit":"logical client px",
-        "contextmenu":["$event.clientX","$event.clientY"], "dblclick":["$event.x","$event.y"],
+        "contextmenu":["$event.clientX","$event.clientY"], "dblclick":["$event.clientX","$event.clientY"],
         "drag":["$event.dx","$event.dy"], "dragend":["$event.x","$event.y"],
         "dragcancel":[], "groupDragRequires":"pointer-group-drag 1",
         "pointPopover":{"bindings":[":anchor-x",":anchor-y"],"requires":"overlay-point 1"}
@@ -763,6 +763,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                         &code,
                         supports_renderer_capability(renderer.as_deref(), "clipboard-preview"),
                         supports_renderer_capability(renderer.as_deref(), "selection-events"),
+                        supports_renderer_capability(renderer.as_deref(), "node-parent"),
                     );
                 }
             }
@@ -1502,6 +1503,7 @@ fn build(
             source,
             supports_renderer_capability(ruvis.as_deref(), "clipboard-preview"),
             supports_renderer_capability(ruvis.as_deref(), "selection-events"),
+            supports_renderer_capability(ruvis.as_deref(), "node-parent"),
         );
         standard.as_str()
     } else {

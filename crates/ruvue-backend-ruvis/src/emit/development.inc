@@ -111,7 +111,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
     for n in &data.nodes {
         let b=&n.bindings;
         for s in [&b.viewport_event,&b.click,&b.close,&b.load,&b.error]
-            .into_iter().chain(&b.form_events).chain(b.gestures.iter().flatten()).filter_map(Option::as_deref)
+            .into_iter().chain(&b.form_events).filter_map(Option::as_deref)
             .chain(b.standard.iter().map(|item|item.1.as_str())).chain(b.keys.iter().map(|k|k.handler.as_str())) {
             let name=/* @event_name */;
             handlers.insert(symbol(s),symbol(&name));
@@ -345,12 +345,10 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         close: b.close.bind(),
         drag: b.drag.bind(),
         standard: table(b.standard.iter().map(|item|item.bind())),
-        gestures: b.gestures.bind(),
         viewport_event: b.viewport_event.bind(),
         scrollbars:b.scrollbars,
         windowed:b.windowed,
         graphics: b.graphics.bind(),
-        pick: b.pick.bind(),
         hint: b.hint.bind(),
         slot_label: b.slot_label.bind(),
         slot_description: b.slot_description.bind(),

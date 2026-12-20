@@ -17,7 +17,7 @@
 | lostpointercapture | PointerEvent | element | Yes | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
 | pointerenter | PointerEvent | element | No | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
 | pointerleave | PointerEvent | element | No | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| dblclick | MouseEvent | element | Yes | Yes | E1 | unverified |  |
+| dblclick | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
 | mousedown | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
 | mouseup | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
 | mousemove | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |

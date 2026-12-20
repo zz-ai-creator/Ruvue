@@ -15,10 +15,12 @@ struct Activations {
     pending: std::cell::Cell<Option<PrimaryPress>>,
     completed: std::cell::Cell<Option<PrimaryPress>>,
     fallback: std::cell::Cell<Option<bool>>,
+    actionable: std::cell::Cell<bool>,
 }
 impl Activations {
     fn begin(&self, scene: &ui::Scene, at: Element, position: [f64; 2]) -> i32 {
         self.fallback.set(None);
+        self.actionable.set(false);
         let time = scene.clock_time().unwrap_or_else(std::time::Instant::now);
         let mut count = 1;
         if let Some(prev) = self.completed.take().filter(|p| p.at == at) {
@@ -153,6 +155,9 @@ impl InputTree {
         }
         veto
     }
+    pub fn logical_activation(&self) -> bool {
+        self.activations.actionable.get()
+    }
     pub fn install(self: &Rc<Self>, scene: &mut ui::Scene) {
         let tree = self.clone();
         let mut contacts = HashMap::new();
@@ -192,6 +197,7 @@ impl InputTree {
             let scale = f64::from(scene.scale_factor());
             let mut reply = RawReply::default();
             let lookup = |h: Option<Handle>| {
+                // @node_parent
                 h.and_then(|v| tree.element(v))
                     .or_else(|| tree.element(scene.root()))
             };
@@ -384,6 +390,10 @@ impl InputTree {
                                     && (!press.native || reply.prevent_default)
                                     && let Some(at) = tree.router.common_target(press.at, dest)
                                 {
+                                    candidates.actionable.set(
+                                        tree.router
+                                            .listens_on_path(at, &[Kind::Click, Kind::Dblclick]),
+                                    );
                                     let veto = tree.primary_click(at, p);
                                     candidates.fallback.set(Some(veto));
                                     reply.prevent_default |= veto;

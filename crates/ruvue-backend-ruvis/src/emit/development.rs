@@ -396,13 +396,6 @@ impl Program {
                     }
                 "#)
                 .replace("// @graphics_state","graphics:BTreeMap<Key,NativeGraphic>,")
-                .replace("// @pick_variant","Pick(Key, Handle, [i32; 2]),")
-                .replace("// @pick_dispatch",r#"RoutedCall::Pick(key,host,point) => {
-                    if let Some(args) = live.pick_graphic(scene, &key, host, point) {
-                        self.session.worker.push("__rvPick",args,Policy::Ordered)?;
-                    }
-                    continue;
-                }"#)
                 .replace("// @graphics_init","graphics:BTreeMap::new(),")
                 .replace("// @graphics_present","self.sync_graphics(_scene)?;")
                 .replace("// @graphics_sync","self.sync_graphics(scene)?;")

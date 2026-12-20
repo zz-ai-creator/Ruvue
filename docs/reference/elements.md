@@ -36,7 +36,7 @@ Attributes · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `ari
 - layoutTag · `div`
 - attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 - headingLevels · `[1, 2, 3, 4, 5, 6]`
-- pointerGestures · `{"arguments": ["x", "y"], "events": ["dblclick"], "requires": "pointer-group-gestures 1", "units": "logical client px"}`
+- pointerGestures · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1", "units": "logical client px"}`
 - viewport · `{"arguments": ["x", "y", "maxX", "maxY", "width", "height", "visible", "left", "top", "right", "bottom"], "clip": "physical client px, half-open", "frequency": "first sample and changes after layout", "occlusion": false, "rangeAndSize": "logical px"}`
 - scrollbars · `{"default": "none", "dynamic": false, "values": ["none", "auto"]}`
 - windowing · `{"default": "none", "dynamic": false, "limit": "one vertical viewport with a direct keyed fixed-height repeat", "values": ["none", "fixed"]}`
@@ -731,7 +731,7 @@ Attributes · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-l
 - activation · `["click", "Enter", "Space"]`
 - layoutTag · `button`
 - attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
-- pointerGestures · `{"arguments": ["x", "y"], "events": ["dblclick"], "units": "logical client px"}`
+- pointerGestures · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1", "units": "logical client px"}`
 
 Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.
 

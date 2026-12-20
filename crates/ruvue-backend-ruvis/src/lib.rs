@@ -305,7 +305,7 @@ pub fn list_navigation_host(source: &str) -> String {
 }
 
 /// Enable input preview only when the selected renderer advertises the complete hook set.
-pub fn standard_input_host(source: &str, clipboard: bool, selection: bool) -> String {
+pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, parent: bool) -> String {
     if !source.contains("// @dom_route_module")
         || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
     {
@@ -322,6 +322,14 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool) -> St
         ""
     };
     source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} }}\n{}",include_str!("emit/raw_input.rs"),clipboard_source,selection_source,include_str!("emit/standard.inc")))
+    .replace("// @check_node_parent", if parent {""} else {r#"if spec.graphics.is_some() && matches!(plan.kind,Kind::Dblclick|Kind::Click){return Err("Graphics activation requires Ruvis node-parent revision 1".into())}"#})
+    .replace("// @node_parent", if parent {r#"
+        let mut cursor=h;
+        while let Some(node)=cursor {
+            if let Some(el)=tree.element(node){return Some(el)}
+            cursor=scene.node_parent(node);
+        }"#}else{""})
+    .replace("} else if require_action {","} else if require_action && !self.live.native_events.tree.logical_activation() {")
     .replace("// @selection_config_changed","self.native_events.selection_configured=false;")
     .replace("// @install_selection",if selection {r#"
             let observe=self.specs.iter().flat_map(|s|s.standard.iter()).any(|(name,_,_)|

@@ -54,7 +54,6 @@ struct Link {
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
-    pick: Option<(String, String)>,
     load: Option<String>,
     layout_event: Option<(String, Option<String>)>,
     error: Option<String>,
@@ -73,7 +72,6 @@ struct Link {
     close: Option<String>,
     drag: [Option<String>; 3],
     standard: Vec<(String, String, Option<String>)>,
-    gestures: Option<[Option<String>; 2]>,
     scrollbars: bool,
     windowed: bool,
     viewport_event: Option<String>,
@@ -893,44 +891,6 @@ impl Pass<'_> {
                 ));
             }
             link.graphics = Some((n.tag == "drawing", binding(&source.value, source.byte)?));
-            if n.tag == "drawing"
-                && n.attributes
-                    .iter()
-                    .any(|a| a.role == Role::Event && a.name == "dblclick")
-            {
-                let mut listeners = n
-                    .attributes
-                    .iter()
-                    .filter(|a| a.role == Role::Event && a.name == "dblclick");
-                let event = listeners
-                    .next()
-                    .filter(|a| name(&a.value))
-                    .ok_or_else(|| error(n.byte, "Expected a drawing handler".into()))?;
-                if listeners.next().is_some() {
-                    return Err(error(
-                        n.byte,
-                        "Duplicate drawing double-click listener".into(),
-                    ));
-                }
-                let label = n
-                    .attributes
-                    .iter()
-                    .find(|a| {
-                        a.name == "accessible-label"
-                            && a.role == Role::Literal
-                            && !a.value.trim().is_empty()
-                    })
-                    .ok_or_else(|| {
-                        error(
-                            n.byte,
-                            "Interactive drawing requires a static aria-label".into(),
-                        )
-                    })?;
-                link.pick = Some((event.value.clone(), label.value.clone()));
-                n.attributes.retain(|a| {
-                    a.name != "accessible-label" && !(a.role == Role::Event && a.name == "dblclick")
-                });
-            }
             n.attributes.retain(|a| a.name != "source");
             n.tag = "div".into();
         }
@@ -1593,19 +1553,6 @@ impl Pass<'_> {
                     link.keys.push(b);
                 }
                 Role::Event
-                    if (button || n.source_tag == "div")
-                        && name(&a.value)
-                        && a.name == "dblclick" =>
-                {
-                    let index = 0;
-                    if link.gestures.get_or_insert([None, None])[index]
-                        .replace(a.value)
-                        .is_some()
-                    {
-                        return Err(error(a.byte, "Duplicate pointer gesture".into()));
-                    }
-                }
-                Role::Event
                     if self.native
                         && (button || n.source_tag == "div")
                         && name(&a.value)
@@ -1671,10 +1618,7 @@ impl Pass<'_> {
                 "Use @dragend and @dragcancel with @drag".into(),
             ));
         }
-        if !button
-            && link.role.as_deref() != Some("button")
-            && (link.gestures.is_some() || link.drag[0].is_some())
-        {
+        if !button && link.role.as_deref() != Some("button") && link.drag[0].is_some() {
             if link.role.as_deref().is_some_and(|role| role != "group") {
                 return Err(error(
                     n.byte,
@@ -1811,7 +1755,7 @@ impl Pass<'_> {
                 ));
             }
         } else if role == Some("group") {
-            if (link.click.is_some() || link.gestures.is_some() || link.drag[0].is_some())
+            if (link.click.is_some() || link.drag[0].is_some())
                 && (n.source_tag != "div"
                     || link.tab_index.is_some()
                     || !link.keys.is_empty()
@@ -2739,11 +2683,10 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "standard:&{:?},pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},",
-            link.standard,link.pick,
+            "standard:&{:?},graphics:{:?},drag:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},",
+            link.standard,
             link.graphics,
             link.drag,
-            link.gestures,
             link.viewport_event,
             link.scrollbars,
             link.windowed,
@@ -3142,7 +3085,6 @@ fn script_module(
             .chain(l.form_events.iter().flatten())
             .chain(l.viewport_event.iter())
             .chain(l.standard.iter().map(|entry| &entry.1))
-            .chain(l.gestures.iter().flatten().flatten())
             .chain(l.close.iter())
             .chain(l.load.iter())
             .chain(l.error.iter())
@@ -3237,7 +3179,6 @@ fn script_module(
                 .chain(l.form_events.iter().flatten().map(String::as_str))
                 .chain(l.viewport_event.as_deref())
                 .chain(l.standard.iter().map(|entry| entry.1.as_str()))
-                .chain(l.gestures.iter().flatten().flatten().map(String::as_str))
                 .chain(l.close.as_deref())
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())

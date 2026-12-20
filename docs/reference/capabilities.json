@@ -1980,12 +1980,14 @@
       "name": "button",
       "pointerGestures": {
         "arguments": [
-          "x",
-          "y"
+          "$event.clientX",
+          "$event.clientY"
         ],
         "events": [
-          "dblclick"
+          "dblclick",
+          "contextmenu"
         ],
+        "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1",
         "units": "logical client px"
       },
       "semantics": "html-subset"
@@ -2585,13 +2587,14 @@
       "name": "div",
       "pointerGestures": {
         "arguments": [
-          "x",
-          "y"
+          "$event.clientX",
+          "$event.clientY"
         ],
         "events": [
-          "dblclick"
+          "dblclick",
+          "contextmenu"
         ],
-        "requires": "pointer-group-gestures 1",
+        "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1",
         "units": "logical client px"
       },
       "scrollbars": {
@@ -7305,7 +7308,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "Yes",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7344,7 +7347,17 @@
         ],
         "interface": "MouseEvent",
         "name": "dblclick",
-        "projectedFields": [],
+        "projectedFields": [
+          "clientX",
+          "clientY",
+          "button",
+          "buttons",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "detail"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "element",
@@ -9618,7 +9631,7 @@
       "canvas2d": 2,
       "drawing": "DrawingSource",
       "drawingApi": 2,
-      "drawingHit": "dblclick",
+      "drawingHit": "Action::Pick",
       "pathSubmission": 1
     },
     "lang": "rust",
@@ -9672,8 +9685,8 @@
         "$event.clientY"
       ],
       "dblclick": [
-        "$event.x",
-        "$event.y"
+        "$event.clientX",
+        "$event.clientY"
       ],
       "drag": [
         "$event.dx",

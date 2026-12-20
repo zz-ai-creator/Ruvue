@@ -17,7 +17,7 @@ def run(cli, renderer=None):
             for event, index, label in [("doubleClick", 0, "Open"), ("contextMenu", 2, "Menu")]:
                 x, y = steps["steps"][index][event]
                 factor = 1.0 / scale
-                actual = [int(c * scale + .5) * factor for c in (x, y)]
+                actual = [float(int(int(c * scale + .5) * factor)) for c in (x, y)]
                 coords = " ".join(str(int(v)) if v.is_integer() else str(v) for v in actual)
                 steps["steps"][index + 1]["assertVisible"] = f"{label} {coords}"
             scenario.write_text(json.dumps(steps))

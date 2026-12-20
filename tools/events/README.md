@@ -64,9 +64,22 @@ The browser probe compares five cancellation variants on real HTML and Vue butto
 The native joint test checks both ordinary panels and buttons, including the
 450 ms / 4 physical pixel boundary configured for the test. The template test
 checks pointerdown.prevent, suppression of mousedown, the click count and timeout.
-The Rust router dispatches dblclick after the second click. The older template
-dblclick and unmodified click paths still require migration. This test does
+The Rust router dispatches dblclick after the second click. The template probe checks that the second press alone never dispatches
+dblclick. Unmodified click still requires migration. This test does
 not cover the control's default action after canceled pointerdown.
+
+## Drawing and double activation
+
+Ruvis 022d2b3 adds node-parent revision 1. Generated hosts walk from an anonymous
+paint leaf to the nearest mounted element. The drawing fixture requests a pick
+through its ID using the client coordinates and reads the result after a frame.
+Use a new output directory for the Rust build trace.
+
+```powershell
+$env:RUVIS_PATH = (Resolve-Path ../Ruvis/target/parent).Path
+python tools/check-rust-graphics.py target/debug/ruvue.exe target/graphics-proof
+python tools/m35/pointer.py target/debug/ruvue.exe $env:RUVIS_PATH
+```
 
 ## Auxiliary buttons
 

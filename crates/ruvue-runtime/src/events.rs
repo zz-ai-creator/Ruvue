@@ -295,6 +295,25 @@ impl Router {
         }
         None
     }
+    /// Check a bubbling event path without firing listeners or consuming once.
+    pub fn listens_on_path(&self, target: Element, kinds: &[Kind]) -> bool {
+        let nodes = self.nodes.borrow();
+        let mut cursor = Some(target);
+        while let Some(at) = cursor {
+            let Some(node) = nodes.get(&at) else {
+                return false;
+            };
+            if node
+                .listeners
+                .iter()
+                .any(|l| !l.removed.get() && kinds.contains(&l.kind))
+            {
+                return true;
+            }
+            cursor = node.parent;
+        }
+        false
+    }
     pub fn mounted(&self, at: Element) -> bool {
         self.nodes.borrow().contains_key(&at)
     }

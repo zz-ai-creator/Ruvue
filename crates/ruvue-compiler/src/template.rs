@@ -1302,16 +1302,6 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
-                        if a.name == "dblclick" && n.tag == "drawing" {
-                            use ruvue_view::Type;
-                            a.value = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[Type::String, Type::F64, Type::F64],
-                                a.byte,
-                            )?;
-                            continue;
-                        }
                         if matches!(
                             a.name.as_str(),
                             "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
@@ -1325,7 +1315,7 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
-                        if matches!(a.name.as_str(), "drag" | "dragend" | "dblclick")
+                        if matches!(a.name.as_str(), "drag" | "dragend")
                             && matches!(n.tag.as_str(), "div" | "button")
                         {
                             m.scope.pointer_fields = Some(if a.name == "drag" {

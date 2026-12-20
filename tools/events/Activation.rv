@@ -12,7 +12,8 @@ impl State {
     <div style="width:160px;height:64px;background-color:#3388cc"
          @pointerdown.prevent="record($event.detail)"
          @mousedown="bad()"
-         @click.prevent="record($event.detail)"/>
+         @click.prevent="record($event.detail)"
+         @dblclick="record($event.detail)"/>
     <text>{{ message }}</text>
   </window>
 </template>

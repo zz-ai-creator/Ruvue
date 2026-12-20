@@ -239,7 +239,6 @@ impl LogicalKeyFallback for Scene {
 enum RoutedCall {
     Keyboard(&'static str, String, ui::KeyInput, String),
     // @dom_route_variant
-    // @pick_variant
     Key(&'static str, String, Option<String>),
     Drag(&'static str, String, Option<[i32; 2]>),
 }
@@ -418,7 +417,6 @@ struct TemplateBlock {
     // @template_options
     inline: ViewTable<(&'static str, &'static str)>,
     keys: ViewTable<KeyBinding>,
-    pick: Option<(&'static str,&'static str)>,
     graphics: Option<(bool, &'static str)>,
     choice_model: Option<&'static str>,
     radio_group: Option<&'static str>,
@@ -476,7 +474,6 @@ struct TemplateBlock {
     close: Option<&'static str>,
     drag: [Option<&'static str>; 3],
     standard: ViewTable<(&'static str,&'static str,Option<&'static str>)>,
-    gestures: Option<[Option<&'static str>; 2]>,
     scrollbars: bool,
     windowed: bool,
     viewport_event: Option<&'static str>,
@@ -539,7 +536,6 @@ struct Desired {
 #[derive(Clone,Copy,PartialEq)]
 struct GestureBinding {
     drag: [Option<&'static str>;3],
-    pointer: Option<[Option<&'static str>;2]>,
 }
 struct Mounted {
     css_scroll: bool,
@@ -1927,7 +1923,7 @@ impl Live {
                 }
             }
             let mut prev = old.remove(&d.key);
-            let gesture_binding=GestureBinding{drag:t.drag,pointer:t.gestures};
+            let gesture_binding=GestureBinding{drag:t.drag};
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
@@ -2343,35 +2339,18 @@ impl Live {
             let same_listener=prev.as_ref().is_some_and(|p| p.handle==h
                 && p.generation==d.generation && p.disabled==d.disabled
                 && p.gesture_binding==gesture_binding);
-            if !same_listener && (t.drag[0].is_some() || t.gestures.is_some()) {
-                if t.role == Some("group") && t.gestures.is_some()
-                    && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-gestures" && rev>=1)
-                {
-                    return Err("Pointer gestures on a div require Ruvis pointer-group-gestures 1".into());
-                }
+            if !same_listener && t.drag[0].is_some() {
                 if t.role == Some("group") && t.drag[0].is_some()
                     && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-drag" && rev>=1)
                 {
                     return Err("Dragging a div group requires Ruvis pointer-group-drag 1".into());
                 }
-                let gestures = t.gestures.unwrap_or_default();
                 let handlers = t.drag;
                 let row = d.key.1.clone();
                 let queue = self.keys.clone();
                 let disabled = d.disabled;
                 scene.on_gesture(h, move |target, event| {
                     if disabled || target != h { return false; }
-                    let pointer = match event {
-                        ui::Gesture::Double(x,y) => Some((gestures[0], [*x,*y])),
-                        _ => None,
-                    };
-                    if let Some((action, position)) = pointer {
-                        if let Some(action) = action {
-                            queue.borrow_mut().push(RoutedCall::Drag(action,row.clone(),Some(position)));
-                            return true;
-                        }
-                        return false;
-                    }
                     if handlers[0].is_none() { return false; }
                     let (index, delta) = match event {
                         ui::Gesture::Drag(dx, dy) => (0, Some([*dx, *dy])),
@@ -2564,7 +2543,7 @@ impl Live {
                         },
                     )
                     .map_err(|e| format!("Control: {e:?}"))?;
-                if t.role == Some("group") && (t.event.is_some() || t.gestures.is_some() || t.drag[0].is_some()) {
+                if t.role == Some("group") && (t.event.is_some() || t.drag[0].is_some()) {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
                     if t.dismiss_clear {

@@ -27,7 +27,7 @@
         <text class="detail">440 × 480 px</text>
       </div>
       <div class="stage">
-        <drawing class="art" :source="art" aria-label="Botanical poster" @dblclick="pick"/>
+        <drawing class="art" :source="art" aria-label="Botanical poster" id="poster" @dblclick="pick($event.clientX,$event.clientY)"/>
       </div>
       <div class="panel">
         <text class="heading">Properties</text>
@@ -309,7 +309,19 @@ impl State {
         });
     }
 
-    fn pick(&mut self, id: String, _x: f64, _y: f64) {
+    fn pick(&mut self, x: f64, y: f64, tasks: &mut Tasks<Self>) {
+        let host = tasks.host().clone();
+        if host.act("poster", app::Action::Pick([x as f32, y as f32])) {
+            tasks.after_frame("pick", move |state| {
+                if let Some(hit) = host.pick("poster")
+                    && let Some(id) = hit.shape
+                {
+                    state.select_shape(id, hit.point[0].into(), hit.point[1].into());
+                }
+            }).unwrap();
+        }
+    }
+    fn select_shape(&mut self, id: String, _x: f64, _y: f64) {
         let key = id.parse::<i32>().unwrap_or(0);
         let group = key / 100;
         if (1..=4).contains(&group) {
