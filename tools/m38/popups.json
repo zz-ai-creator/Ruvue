@@ -1,0 +1,56 @@
+[
+  {
+    "click": "Row 0"
+  },
+  {
+    "assertFocused": "Inspect Row 0"
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        180
+      ],
+      "deltaY": 480
+    }
+  },
+  {
+    "assertFocused": "Inspect Row 0"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertHidden": "Inspect Row 0"
+  },
+  {
+    "assertFocused": "Row 0"
+  },
+  {
+    "wheel": {
+      "at": [
+        30,
+        180
+      ],
+      "deltaY": 480
+    }
+  },
+  {
+    "assertVisible": "Row 20"
+  },
+  {
+    "click": "Row 20"
+  },
+  {
+    "assertFocused": "Inspect Row 20"
+  },
+  {
+    "click": "Inspect Row 20"
+  },
+  {
+    "assertHidden": "Inspect Row 20"
+  },
+  {
+    "assertFocused": "Row 20"
+  }
+]

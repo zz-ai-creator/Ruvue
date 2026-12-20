@@ -47,3 +47,14 @@ Run `ruvue test tools/m35/Carry.rv --scenario tools/m35/carry.json --engine nati
 - Rust desktop `tasks.host().file_clipboard_with(app::FileClipboard::Read, move |reply| { /* enqueue and notify */ })` accepts one request per window, shared with text. Write takes a Vec<PathBuf>. Read returns Ok(Some(paths)), write returns Ok(None). Check enqueue failure and platform errors separately. Runs during visible desktop preparation. No system cut flag. Isolated host tests cover invalid Unicode and nested requests. Real clipboard interoperability is tracked separately.
 
 窗口无焦点时将 Escape 兜底写在 window 上。行点击按事件发生时读取修饰键，拖动反馈保留同一节点的监听。文件路径以 Rust 原生类型传递，最多 4096 条，共 1 MiB。回调只做短操作，通过应用队列和通知交付结果。
+
+## M6 window trace
+
+Run `python tools/m35/segments.py ../RV-Explorer/target/m36/trace-fix` on the saved M6 run. The reader checks contiguous frame indices, one window, no input loss and 48 scroll frames per dataset. The 12-input groups follow the order in Explorer's trace-m6.py. The last interval has no next input and is excluded from the interval median. In both datasets all 48 scroll frames had no synchronization, followed by a sync in the very next frame. These are observations of ordering. A sync could also contain unrelated work.
+
+| Entries | Short down / up | Long down / up |
+|---|---:|---:|
+| 10,000 | 13.950 / 21.539 | 3.330 / 4.701 |
+| 100,000 | 11.897 / 10.469 | 3.143 / 3.132 |
+
+These are median present times in ms for the scroll frame alone. The independent Release M3.1.1 notify fix1 vs M6 fix1 benchmark in Explorer docs/m36-review.md has 36 short samples per direction, 60 long. Short down P95 grew from 14.53 to 21.36 ms, short up median from 29.86 to 31.09 ms. The warmed startup to first visible row for 100,000 entries was 176.82 vs 186.44 ms. Working set was 65.93 vs 69.02 MiB and private commit 49.98 vs 51.62 MiB. This is a separate application with a 24-row pool. It does not measure cold OS startup or full enumeration.
