@@ -433,6 +433,13 @@
       ],
       "src": true
     },
+    "textBackground": {
+      "inlineRuns": false,
+      "renderer": "software",
+      "target": "rectangular clipped text boxes",
+      "values": "solid colors including alpha",
+      "visibleOverflow": false
+    },
     "textTransform": [
       "none",
       "uppercase",

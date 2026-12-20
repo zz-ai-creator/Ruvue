@@ -75,3 +75,9 @@ orientation 以 Scene 当前逻辑尺寸判断，宽大于高为 landscape，其
 - Flex 和 Grid 子项的 height 复用同一组值。普通块高度仅额外接入 stretch。min-width、max-width 和相应高度限制中的固有值仍保留诊断。
 - 显式和隐式 Grid 轨道支持 min-content、max-content、minmax() 的固有边界和单独的 fit-content() 轨道。
 - `intrinsic.py` 按原始 RGB 比较宽度、Flex 基准与高度、Grid 轨道在切换和恢复时的渲染。`intrinsic_text.py` 在同一字体引擎里比较 fit-content 与自然宽度，并检查 stretch 和外边距。两宿主本次文字宽度分别为 62、62、240 像素，测试不依赖固定字宽。
+
+### 文本盒背景
+
+软件宿主支持矩形、两轴裁剪的独立文本盒纯色背景、透明色和绑定的 background。保留前景文字、!important 优先级与逻辑节点。最后一个背景清空时同时移除空软件组，避免改变字形抗锯齿。段内单个富文本片段、圆角和可见溢出仍保留诊断。
+
+Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪的 `text_bound.py` 和 `text_background.py` 保留原始探针，当前不安全组合会拒绝。独立的 `--clipped` 变体检查显式裁剪的路径，前者验证绑定、前景字形和重置，后者逐区域比较 Chrome。未更改宿主溢出策略。

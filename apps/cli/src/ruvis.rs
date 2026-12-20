@@ -183,6 +183,10 @@ pub(super) fn capabilities() -> Value {
         "children":["inline-block","inline-flex","inline-grid"],
         "scope":"homogeneous in-flow children of blocks","parentFontStrut":false
     });
+    capabilities["cssLite"]["textBackground"] = json!({
+        "renderer":"software","target":"rectangular clipped text boxes",
+        "values":"solid colors including alpha","inlineRuns":false,"visibleOverflow":false
+    });
     capabilities["cssLite"]["intrinsicSizes"] = json!({
         "widthAndFlexBasis":["min-content","max-content","fit-content","fit-content(px or %)","stretch"],
         "height":"stretch or intrinsic on flex and grid items",

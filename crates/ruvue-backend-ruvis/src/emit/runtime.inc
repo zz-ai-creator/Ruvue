@@ -203,6 +203,14 @@ struct Effects {
     border_ns: u64,
     easing: [ui::Easing; 7],
 }
+// Text uses the visual ink for glyphs. A software group paints the CSS
+// background below the glyphs without changing the logical node or its layout.
+#[allow(dead_code)]
+fn css_text_background(mut fx:Effects,ink:ui::Ink)->Effects {
+    fx.layers.get_or_insert_with(Default::default).backgrounds.insert(0,
+        ui::LayerFill {field:ui::Field::Solid(ink),stops:Vec::new()});
+    fx
+}
 // @paint_clock
 struct KeyBinding {
     key: &'static str,
@@ -2071,6 +2079,27 @@ impl Live {
             let width = layout.size.width;
             let height = layout.size.height;
             let mut fx = (t.effects)(variant);
+            // Inline declarations already passed the !important filter. Text has
+            // no panel ink, so replace the solid layer instead of the glyph color.
+            let is_text_visual = matches!(visual, Visual::Text(..));
+            if is_text_visual
+                && let Some(ink) = d.inline.iter().rev().find_map(|v| match v {
+                    Inline::Paint("background", c, alpha) => Some(if *alpha {ui::Ink::Rgba(*c)} else {ui::Ink::Rgb(*c)}),
+                    _ => None,
+                })
+            {
+                if let Some(layer) = fx.layers.as_mut() {
+                    layer.backgrounds.clear();
+                    if *layer == ui::LayerStyle::default() {fx.layers=None;}
+                }
+                if !matches!(ink,ui::Ink::Rgba(c) if c & 255 == 0) {
+                    if let Extras::Text(_,visible,_,_,radii)=&extra
+                        && (visible.contains(&true) || radii.iter().any(|&r|r!=0.)) {
+                        return Err("Text backgrounds require a rectangular, clipped text box".into());
+                    }
+                    fx=css_text_background(fx,ink);
+                }
+            }
             // The compositor draws fields behind the panel. Move the CSS
             // background color underneath the image, preserving its alpha.
             if let Some(layers)=fx.layers.as_mut() && !layers.backgrounds.is_empty()
@@ -2279,7 +2308,10 @@ impl Live {
             let mut old = old;
             if let Some(previous)=old.as_mut() {css_static_transform(previous)?;}
             let old = old.as_ref();
-            if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) {
+            let reset_text_bg = prev.as_ref().is_some_and(|p|p.handle==h
+                && is_text_visual
+                && p.inline.iter().any(|item| matches!(item, Inline::Paint("background", ..))));
+            if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) || reset_text_bg {
                 scene.set_layer_style(h,fx.layers.clone()).map_err(|e|format!("CSS layer needs the software renderer: {e:?}"))?;
             }
             if old.and_then(|o| o.mask) != fx.mask {

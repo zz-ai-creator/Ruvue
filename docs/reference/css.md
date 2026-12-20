@@ -45,6 +45,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
+- textBackground · `{"inlineRuns": false, "renderer": "software", "target": "rectangular clipped text boxes", "values": "solid colors including alpha", "visibleOverflow": false}`
 - textTransform · `none` `uppercase` `lowercase` `capitalize`
 - textWrapMode · `wrap` `nowrap`
 - transitions · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`

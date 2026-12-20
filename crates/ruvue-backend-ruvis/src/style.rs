@@ -397,7 +397,8 @@ fn has_computed_reset(key: &str, node: &UiNode) -> bool {
         k if spacing_property(k) => node.tag != "text" || !k.ends_with("gap"),
         "inset" => true,
         "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
-        "background" | "background-color" | "background-image" => node.tag != "text",
+        "background" | "background-color" => true,
+        "background-image" => node.tag != "text",
         "mask-image" | "mask" => node.tag != "window",
         "inset-inline" | "inset-inline-start" | "inset-inline-end" | "inset-block"
         | "inset-block-start" | "inset-block-end" | "left" | "top" | "bottom" | "right"
@@ -1373,6 +1374,7 @@ impl Style {
         let mut scaling = [1.; 2];
         let mut scale_source = None;
         let mut field_sources = [None, None];
+        let mut text_fill_source = None;
         let mut motion = motion::Cascade::default();
         let mut motion_at = None;
         let mut project_transitions = false;
@@ -1972,6 +1974,9 @@ impl Style {
                 }
                 return Err((at, message));
             }
+            if !hint && matches!(d.name.as_str(), "background" | "background-color") {
+                text_fill_source = Some((d.byte, origin));
+            }
             if !hint
                 && matches!(
                     d.name.as_str(),
@@ -2252,6 +2257,31 @@ impl Style {
                 style.underline,
             ));
         }
+        // A software fill covers the draw clip in Ruvis 0.2.3 (CSS-43).
+        // Never change overflow to make it match a background rectangle.
+        if matches!(node.tag.as_str(), "text" | "span")
+            && style.text_background().is_some()
+            && (node.tag == "span"
+                || style.visible_overflow.contains(&true)
+                || style.radii.iter().any(|&r| r != 0.))
+        {
+            let reason = "Text backgrounds require a rectangular, clipped text box";
+            let (at, origin) = text_fill_source.unwrap_or((node.byte, None));
+            if let Some((file, warnings, base)) = origin {
+                let offset = at - base;
+                if warnings.lock().unwrap().insert((offset, reason.into())) {
+                    ruvue_compiler::css_diagnostics::warn(
+                        file,
+                        offset,
+                        format!("skipped declaration: {reason}"),
+                    );
+                }
+                style.background = None;
+                style.alpha = None;
+            } else {
+                return Err((at, reason.into()));
+            }
+        }
         // Ruvis computes the polar angle in normalized coordinates. A
         // non-square box would change the angle at every off-axis sample.
         let square = style.layout.get("size.width").is_some_and(|w| {
@@ -2480,7 +2510,12 @@ impl Style {
                 };
                 return Some(());
             }
-            "background" | "background-color" if panel => {
+            "background" if v == "none" => {
+                self.background = None;
+                self.alpha = None;
+                return Some(());
+            }
+            "background" | "background-color" => {
                 if key == "background" {
                     self.effects.overlay = None;
                     self.effects.layer_background = None;
@@ -3225,8 +3260,18 @@ impl Style {
             self.weight.unwrap_or(400)
         )
     }
-    pub fn effects(&self) -> String {
-        self.effects.emit(&self.text_ink())
+    pub(crate) fn text_background(&self) -> Option<u32> {
+        self.background
+            .map(|c| (c << 8) | 255)
+            .or(self.alpha)
+            .filter(|rgba| rgba & 255 != 0)
+    }
+    pub fn effects(&self, text: bool) -> String {
+        let fx = self.effects.emit(&self.text_ink());
+        if text && let Some(rgba) = self.text_background() {
+            return format!("css_text_background({fx},ui::Ink::Rgba({rgba}))");
+        }
+        fx
     }
     pub fn needs_scene_style(&self) -> bool {
         self.cursor.is_some()

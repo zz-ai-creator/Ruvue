@@ -922,7 +922,10 @@ impl StaticUi {
                     || n.state_mask != 0
                     || n.lookup.keys().any(|(g, _, _)| g % 2 == 1)
                     || n.live_styles.iter().any(|s| {
-                        s.needs_scene_style() || s.visible_overflow != n.styles[0].visible_overflow
+                        s.needs_scene_style()
+                            || (matches!(n.primitive.as_str(), "text" | "span" | "br")
+                                && s.text_background().is_some())
+                            || s.visible_overflow != n.styles[0].visible_overflow
                     })
             })
         {

@@ -78,6 +78,8 @@ def main():
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
     for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "hue", "orientation", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
+    run("text-background-clipped", *python, HERE / "text_background.py", cli, "--browser", browser, "--clipped")
+    run("text-bound-clipped", *python, HERE / "text_bound.py", cli, "--clipped")
     run("disclosure", *python, HERE / "disclosure.py", cli, "--browser", browser)
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")
     run("siblings-flex", *python, HERE / "siblings.py", cli, "--browser", browser, "--flex", "--strict")

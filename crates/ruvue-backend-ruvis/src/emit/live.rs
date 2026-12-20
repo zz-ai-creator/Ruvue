@@ -1263,9 +1263,6 @@ impl Pass<'_> {
                                 "Bind border-radius on a panel, button or text box".into(),
                             ));
                         }
-                        if key == "background" && n.tag == "text" {
-                            return Err(error(a.byte, "Use background on a panel".into()));
-                        }
                         link.inline.push((key.into(), binding(value, a.byte)?));
                     }
                 }
@@ -2981,7 +2978,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         out.push_str("(id:usize)->Effects{static FX:&[fn()->Effects]=&[");
         for s in node.live_styles.iter() {
             let next = effect_factories.len();
-            let id = effect_factories.entry(s.effects()).or_insert(next);
+            let id = effect_factories
+                .entry(s.effects(matches!(node.primitive.as_str(), "text" | "span" | "br")))
+                .or_insert(next);
             write!(out, "effect_{id},").unwrap();
         }
         out.push_str("];FX[id]()}");

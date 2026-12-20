@@ -102,6 +102,11 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
         None
     };
     if literal {
+        let effects = match background(v) {
+            Some(ui::Ink::Rgba(c)) if c & 255 == 0 => effects,
+            Some(c) => css_text_background(effects,c),
+            None => effects,
+        };
         return (
             style,
             Visual::Text(

@@ -2653,3 +2653,23 @@ fn animation_global_keywords_resolve_before_keyframe_lookup() {
         assert!(compile(&format!(".child{{animation:{invalid}}}")).is_err());
     }
 }
+
+#[test]
+fn software_text_background_requires_a_bounded_box() {
+    let project = Project::new("text-background");
+    let path = project.0.join("App.rv");
+    for (css, supported) in [
+        ("overflow:clip;background:red", true),
+        ("background:red;overflow:hidden", true),
+        ("overflow:visible;background:red", false),
+        ("overflow:clip;border-radius:3px;background:red", false),
+        ("overflow:visible;background:red;background:none", true),
+    ] {
+        project.write("App.rv",&format!(r#"<template><window><div><text class="sample">Text</text></div></window></template><style>.sample {{{css}}}</style>"#));
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(result.is_ok(), supported, "{css}");
+        if let Err(err) = result {
+            assert!(format!("{err:?}").contains("rectangular, clipped text box"));
+        }
+    }
+}
