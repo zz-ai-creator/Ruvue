@@ -33,3 +33,20 @@ python tools/doc_query.py v8 select
 ```
 
 核对必需属性、模型类型、属性列表中的事件、默认值和限制。CSS 样本为空表示该组合未测。告警可能伴随声明跳过。场景中验证计算样式和几何，再独立对比绘制像素。保留库源码和失败记录。参阅[标签](../reference/elements.zh-CN.md)、[CSS 探针](../reference/css.zh-CN.md)与[库对照](../compatibility/libraries.zh-CN.md)。
+
+## 检查实际挂载的视图
+
+普通 `check` 检查契约，并在适用时进行原生代码类型检查。对于可信应用，可用同一入口离线挂载或回放场景。以下命令都会执行应用代码，不能证明实窗焦点或读屏播报正确。
+
+~~~sh
+ruvue check tools/m35/Viewport.rv --mount --engine native --json
+ruvue check tools/m35/Viewport.rv --scenario tools/m35/viewport.json --engine native --json
+~~~
+
+动态无障碍名称即使类型正确，初始值也可能为空。先检查实际挂载，再用场景覆盖状态变化。可追加 `--strict` 将已报告的 CSS 和布局警告纳入失败条件。挂载检查只接受单个应用，不能同时使用工作区检查、`--fast` 或 `--ui`。
+
+### 核对依赖依据
+
+* `toolchain.cli` 表示 CLI 包版本。`applicationLock` 列出工作区锁中的相关包，可能包含未使用的成员。版本不一致值得核查，仅凭锁文件不能断定实际链接了哪个运行时。
+* `toolchain.host` 来自生成宿主的 Cargo 构建产物，包含命中缓存的依赖。空值表示本次操作未检查这些产物。核对 Ruvue 各包和 CLI 的版本，必要时安装匹配的 CLI。宿主源码身份使用 `check --ui --expect-host` 核对。
+* `host.complexScripts.available` 检查 Ruvis 清单，`enabled` 检查 Parley 引擎的实际构建特性。证据不足或含多个版本时返回空值。这些字段涉及中日文等语言的分词和换行，无法证明字体、输入法或双击选词行为。默认不主动启用可选词典。渲染器支持时可在构建或挂载检查中添加 `--complex-scripts`。Cargo 应用可启用匹配的 Ruvis 依赖的 `complex-scripts` 特性。注册表 Ruvis 0.2.2 缺少该特性，需要时通过 `--ruvis-path` 选择支持它的源码。宿主缓存区分是否显式请求该特性。

@@ -299,10 +299,12 @@ impl Commands for Project {
                 "software".into()
             }
         }
-        if matches!(
-            o.command.as_str(),
-            "run" | "build" | "tree" | "test" | "render"
-        ) {
+        if o.mount
+            || matches!(
+                o.command.as_str(),
+                "run" | "build" | "tree" | "test" | "render"
+            )
+        {
             o.texture |= c.renderer.texture.is_some();
         }
         o.validate()?;
@@ -352,8 +354,8 @@ impl Commands for Project {
             }
         }
         if o.entry.as_os_str().is_empty() {
-            if o.ui {
-                return Err("check --ui requires an application entry".into());
+            if o.ui || o.mount || o.complex_scripts {
+                return Err("This check requires an application entry".into());
             }
             if o.command == "prepare" {
                 let file = ruvue_build::prepare_library(self)?;

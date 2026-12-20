@@ -18,6 +18,12 @@
     "render",
     "test"
   ],
+  "complexScripts": {
+    "default": false,
+    "evidence": "toolchain.host.complexScripts",
+    "flag": "--complex-scripts",
+    "requires": "ruvis/complex-scripts"
+  },
   "contract": 1,
   "cssLite": {
     "angles": [
@@ -6200,7 +6206,9 @@
       "modes": [
         "full",
         "fast",
-        "ui"
+        "ui",
+        "mount",
+        "scenario"
       ],
       "strict": "--strict",
       "warningCodes": [

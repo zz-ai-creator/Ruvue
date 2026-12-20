@@ -12,6 +12,7 @@ pub struct Options {
     pub renderer: String,
     pub texture: bool,
     pub network_images: bool,
+    pub complex_scripts: bool,
     pub backend: String,
     pub ruvis_path: Option<PathBuf>,
     pub entry: PathBuf,
@@ -24,6 +25,7 @@ pub struct Options {
     pub watch: bool,
     pub fast: bool,
     pub strict: bool,
+    pub mount: bool,
     pub ui: bool,
     pub expect_host: Option<String>,
     pub stdin: bool,
@@ -81,6 +83,14 @@ impl Options {
                 {
                     opts.texture = true
                 }
+                "--complex-scripts"
+                    if matches!(
+                        command.as_str(),
+                        "check" | "run" | "build" | "preview" | "render" | "test" | "tree"
+                    ) && !opts.complex_scripts =>
+                {
+                    opts.complex_scripts = true
+                }
                 "--network-images"
                     if matches!(
                         command.as_str(),
@@ -133,7 +143,11 @@ impl Options {
                 "--smoke" if matches!(command.as_str(), "preview" | "run") => {
                     opts.preview["smoke"] = true.into()
                 }
-                "--scenario" if command == "test" => opts.preview["scenario"] = value()?.into(),
+                "--mount" if command == "check" => opts.mount = true,
+                "--scenario" if matches!(command.as_str(), "test" | "check") => {
+                    opts.preview["scenario"] = value()?.into();
+                    opts.mount = command == "check";
+                }
                 "--output" if command == "render" => opts.preview["output"] = value()?.into(),
                 "--advance-ms" if matches!(command.as_str(), "render" | "tree") => {
                     let ms = value()?
@@ -198,6 +212,14 @@ impl Options {
                 return Err("Use check --ui on one development application without --fast, --release or textures".into());
             }
             opts.fast = true;
+        }
+        if opts.mount && (opts.fast || opts.workspace) {
+            return Err("Mounted checks require one application without --fast or --ui".into());
+        }
+        if opts.complex_scripts && opts.fast {
+            return Err(
+                "--complex-scripts needs a generated host, unavailable with --fast or --ui".into(),
+            );
         }
         if opts.backend != "ruvis" {
             return Err(format!("Unavailable UI backend {}. Use ruvis", opts.backend).into());
