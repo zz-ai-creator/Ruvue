@@ -282,7 +282,7 @@ pub fn parse(
         }
         "border-radius" => CssValue::Scalar(super::super::px(v)?),
         "box-shadow" => {
-            let shadows = super::super::box_shadows(v, dark)?;
+            let shadows = super::super::box_shadows(v, dark, current)?;
             if !shadows.inset.is_empty() {
                 return None;
             }

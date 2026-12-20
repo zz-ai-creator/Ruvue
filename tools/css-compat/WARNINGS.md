@@ -4,11 +4,11 @@
 
 The separate [filter reset probe](filter.py) fails on registry Ruvis 0.2.2 in both hosts. A zero-width transformed button crashes software painting before the first screenshot. Run it separately with the same CLI and `--browser` arguments as the floating-label probe. The reduced warning count does not imply successful rendering.
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 63. The 47 categories and 9,755 expanded diagnostics became 43 categories and 3,388 diagnostics. The six primary sheets produced 27 (Pure), 94 (Pico), 82 (Bulma), 99 (Bootstrap), 28 (Tailwind) and 1,229 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 63. The 47 categories and 9,755 expanded diagnostics became 43 categories and 3,387 diagnostics. The six primary sheets produced 27 (Pure), 94 (Pico), 82 (Bulma), 99 (Bootstrap), 28 (Tailwind) and 1,229 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
 Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 512 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,226), forced-color queries (504), relational selectors (488), pseudo-classes (373) and logical selectors (258). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
 
-A location-sensitive comparison counts 6,688 removed events and 321 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
+A location-sensitive comparison counts 6,689 removed events and 321 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
 
 Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button and browser-specific control parts), two :host selectors, two browser-specific states, two vendor declarations and tab sizing. The primary daisyUI sheet still has 460 pseudo-element, 277 relational, 252 forced-color and 193 logical diagnostics. The relation tests cover actual focus, checked state and reset on supported nodes. Neither test suite implies support for native control parts.
 
@@ -44,8 +44,8 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `style/scroll-behavior` | 7 | 9 | +2 |
 | `style/text-rendering` | 7 | 7 | +0 |
 | `parse/@scope` | 6 | 6 | +0 |
-| `style/box-shadow` | 6 | 6 | +0 |
 | `style/text-size-adjust` | 6 | 6 | +0 |
+| `style/box-shadow` | 6 | 5 | -1 |
 | `style/tab-size` | 5 | 5 | +0 |
 | `style/isolation` | 2 | 4 | +2 |
 | `parse/@-moz-document` | 3 | 3 | +0 |

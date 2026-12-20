@@ -164,3 +164,7 @@ The state suite imports the original pinned daisyUI drawer.css and verifies its 
 Run `python tools/css-compat/states.py <cli> --browser <chrome> --drawer-focus` to additionally require direct Tab and Space access to the original zero-sized drawer toggle. This independent assertion fails on registry Ruvis 0.2.2. The model test does not establish keyboard access, drawer layout or scroll locking.
 
 The browser-backed state suite also runs `filter.py <cli> --browser <chrome> --drawer` with [DrawerSide.rv](DrawerSide.rv). This checks the full 96 × 64 marker and both hidden frames, requires identical native renders and reports absolute bounds and RGB differences against Chrome in target/css-drawer/comparison.json. The marker has a 22 px vertical offset on registry 0.2.2. No alignment is applied before comparison.
+
+### Shadow color and reset
+
+[shadows.py](shadows.py) checks inherited color, a later local color override, omitted color, explicit currentColor and clearing the inset on a checked-state change. The 104 × 56 region includes the full panel and its shadow, separated from the checkbox focus ring. Every RGB pixel must match Chrome on both native execution paths across all three frames. Add `--spread` to compare a square box with 4 px outer spread instead of horizontal offset. This separate strict probe fails on registry Ruvis 0.2.2 with 32 different pixels per frame.

@@ -159,8 +159,9 @@ struct Shadows {
 fn color_for_shadow(s: &str) -> Option<(u32, u8)> {
     color(s)
 }
-fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
-    if s == "none" {
+fn box_shadows(s: &str, dark: bool, current: u32) -> Option<Shadows> {
+    let foreground = (current >> 8, current as u8);
+    if s.eq_ignore_ascii_case("none") {
         return Some(Shadows::default());
     }
     let mut input = cssparser::Parser::new(s);
@@ -181,13 +182,25 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                     .try_parse(|p| p.expect_ident_matching("inset"))
                     .is_ok()
                 {
-                    if inset || !layer.is_exhausted() {
+                    if inset {
                         return Err(error());
                     }
                     inset = true;
-                    break;
+                    // Inset may flank the color or the length group, but
+                    // cannot split the contiguous length sequence.
+                    color_after_lengths = !lengths.is_empty();
+                    continue;
                 }
                 if layer
+                    .try_parse(|p| p.expect_ident_matching("currentcolor"))
+                    .is_ok()
+                {
+                    if color.is_some() {
+                        return Err(error());
+                    }
+                    color_after_lengths = !lengths.is_empty();
+                    color = Some(foreground);
+                } else if layer
                     .try_parse(|p| p.expect_function_matching("light-dark"))
                     .is_ok()
                 {
@@ -230,7 +243,7 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                 return Err(error());
             }
             lengths.resize(4, 0.);
-            let (rgb, alpha) = color.ok_or_else(error)?;
+            let (rgb, alpha) = color.unwrap_or(foreground);
             let rgba = (rgb << 8) | u32::from(alpha);
             let color = if alpha == 255 {
                 format!("ui::Ink::Rgb({rgb})")
@@ -238,7 +251,10 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
                 format!("ui::Ink::Rgba({rgba})")
             };
             if inset {
-                if lengths[..3] != [0.; 3] || lengths[3] <= 0. {
+                if lengths[..3] == [0.; 3] && lengths[3] == 0. {
+                    return Ok(());
+                }
+                if lengths[..3] != [0.; 3] || lengths[3] < 0. {
                     return Err(error());
                 }
                 result.inset.push((lengths[3], color));
@@ -1161,7 +1177,13 @@ impl Style {
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
             .filter(|v| !v.2 && v.1.name == "direction")
-            .chain(cascade.iter().filter(|v| !v.2 && v.1.name != "direction"))
+            .chain(
+                cascade
+                    .iter()
+                    .filter(|v| !v.2 && !matches!(v.1.name.as_str(), "direction" | "box-shadow")),
+            )
+            // Omitted shadow colors and currentColor use the winning text ink.
+            .chain(cascade.iter().filter(|v| !v.2 && v.1.name == "box-shadow"))
             .chain(cascade.iter().filter(|v| v.2))
         {
             if d.name.starts_with("--") {
@@ -2343,7 +2365,10 @@ impl Style {
                 return Some(());
             }
             "box-shadow" if panel => {
-                let parsed = box_shadows(v, dark)?;
+                let current = self
+                    .text_alpha
+                    .unwrap_or((self.color.unwrap_or_default() << 8) | 255);
+                let parsed = box_shadows(v, dark, current)?;
                 self.shadows = parsed.outer;
                 self.inset_shadows = parsed.inset;
                 return Some(());
@@ -3794,6 +3819,27 @@ mod selector_list_tests {
         assert_eq!(style.radii, [0., 5., 0., 0.]);
     }
 
+    #[test]
+    fn shadow_uses_computed_foreground_and_contiguous_lengths() {
+        let style =
+            css_box("box-shadow:currentColor inset 0 0 0 2px, 0 0 0 3px; color:#12345680").unwrap();
+        assert_eq!(
+            style.inset_shadows,
+            [(2., format!("ui::Ink::Rgba({})", 0x12345680))]
+        );
+        assert!(style.shadows[0].contains(&format!("ui::Ink::Rgba({})", 0x12345680)));
+        let reset = css_box("box-shadow:0 0 0 1px inset red;box-shadow:0 0 inset").unwrap();
+        assert!(reset.inset_shadows.is_empty());
+        for invalid in [
+            "0 inset 0 0 1px",
+            "red 0 0 currentColor",
+            "inset 0 0 0 1px inset",
+            "0 0 1px inset",
+            "inset 0 1px",
+        ] {
+            assert!(box_shadows(invalid, false, 255).is_none(), "{invalid}");
+        }
+    }
     #[test]
     fn signed_offset_never_creates_shadows_and_diagnostics_are_local() {
         let mut component = ruvue_compiler::compile(
