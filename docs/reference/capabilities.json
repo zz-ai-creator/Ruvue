@@ -568,6 +568,24 @@
       ],
       "selector": "::-webkit-scrollbar"
     },
+    "selectIndicator": {
+      "display": [
+        "none",
+        "block",
+        "inline",
+        "initial",
+        "unset"
+      ],
+      "limits": [
+        "single select indicator visibility only",
+        "appearance:none suppresses the indicator",
+        "no picker panel styling"
+      ],
+      "selectors": [
+        "::picker-icon",
+        "::-ms-expand"
+      ]
+    },
     "selectorFunctions": {
       "compound": [
         ":is",

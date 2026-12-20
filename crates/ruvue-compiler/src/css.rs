@@ -2602,6 +2602,10 @@ fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
         Ok("::-ms-fill")
     } else if double && side.eq_ignore_ascii_case("-webkit-scrollbar") {
         Ok("::-webkit-scrollbar")
+    } else if double
+        && (side.eq_ignore_ascii_case("picker-icon") || side.eq_ignore_ascii_case("-ms-expand"))
+    {
+        Ok("::picker-icon")
     } else {
         Err(ParseError::unexpected_token())
     }

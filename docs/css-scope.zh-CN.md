@@ -32,6 +32,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - `box-sizing` 在普通内容、文本输入框和多行文本框中默认为 `content-box`。窗口、按钮、下拉框和选择指示器保留 `border-box`。旧版固定尺寸面板若要将内边距和边框计入指定尺寸，请显式设置 `box-sizing: border-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，用 `border-color` 的一至四个颜色值按上右下左分配，或使用 `border-left-color` 等长属性。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
 - `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，显式 visible 允许子节点在对应轴越界绘制并接受命中。普通容器默认可见。另一轴为 hidden、auto 或 scroll 时，visible 计算为 auto，clip 计算为 hidden。需要裁剪时显式使用 hidden 或 clip。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
 - 滚动面板可通过 `::-webkit-scrollbar { display:none }` 隐藏浮动滚动条，保留滚动操作。block、initial 和 unset 恢复宿主设置（`scrollbars="auto"` 启用滚动条）。尚不支持轨道和滑块绘制样式。
+- 单选 select 的 `::picker-icon` 与别名 `::-ms-expand` 指向原生指示器。display 为 none 时隐藏，block、inline、initial 和 unset 在外观允许时恢复。此子集只改变指示器可见性，保留选择框的布局和交互，尚不支持任意图标内容、base-select 外观或弹出面板样式。
 - [Tracks.rv](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.rv) 的原生几何测试覆盖跨列区域、命名线、隐式轨道、非对称边框与双轴预留。
 - 块布局的 `float` 支持 none、left、right，`clear` 另支持 both。在声明 `display: block` 的容器中，普通 `text` 设置 `white-space: normal` 后按同级浮动的边缘逐行绕排。显式布局、独立格式化上下文和绝对定位保留自身规则。
 - 普通 `text-align: start | end | left | center | right` 仅对齐文字并取消继承的块对齐。`-webkit-left`、`-webkit-center`、`-webkit-right` 及对应的 `-moz-` 值还启用传统块对齐。`auto` 恢复默认。

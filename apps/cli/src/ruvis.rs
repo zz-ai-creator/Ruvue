@@ -242,6 +242,11 @@ pub(super) fn capabilities() -> Value {
         "minMaxBounds":false
     });
     capabilities["cssLite"]["pseudoClassAliases"] = json!({":-moz-focusring":":focus-visible",":-moz-placeholder":":placeholder-shown",":-ms-input-placeholder":":placeholder-shown"});
+    capabilities["cssLite"]["selectIndicator"] = json!({
+        "selectors":["::picker-icon","::-ms-expand"],
+        "display":["none","block","inline","initial","unset"],
+        "limits":["single select indicator visibility only","appearance:none suppresses the indicator","no picker panel styling"]
+    });
     capabilities["cssLite"]["scrollbarParts"] = json!({
         "selector":"::-webkit-scrollbar",
         "display":["none","block","initial","unset"],

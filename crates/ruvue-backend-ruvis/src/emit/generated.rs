@@ -16,13 +16,15 @@ pub(super) fn expand(c: &mut Component) {
     let mut disclosures = Vec::new();
     let mut progress = false;
     for rule in &mut c.styles {
-        // Scrollbars are painted by the owner. Keep every declaration in
-        // a private namespace so it cannot hide or recolor the owner.
-        if let Some(base) = rule.class.strip_suffix("::-webkit-scrollbar") {
-            rule.class = base.to_owned();
+        // Native parts are painted by the owner. Keep their declarations
+        // in a private namespace so they cannot hide or recolor the owner.
+        if let Some((base, part @ ("-webkit-scrollbar" | "picker-icon"))) =
+            rule.class.rsplit_once("::")
+        {
             for d in &mut rule.values {
-                d.name = format!("::-webkit-scrollbar/{}", d.name);
+                d.name = format!("::{part}/{}", d.name);
             }
+            rule.class = base.to_owned();
             continue;
         }
         if let Some((base, part)) = rule.class.rsplit_once("::")

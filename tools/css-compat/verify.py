@@ -86,6 +86,9 @@ def main():
     run("progress-parts-script", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--script")
     run("hint-state", *python, HERE / "hint_state.py", cli, "--browser", browser)
     run("hint-state-script", *python, HERE / "hint_state.py", cli, "--browser", browser, "--script")
+    for suffix, options in (("", []), ("-ms", ["--ms"])):
+        run("select-indicator" + suffix, *python, HERE / "select_indicator.py", cli, "--browser", browser, *options)
+        run("select-indicator-script" + suffix, *python, HERE / "select_indicator.py", cli, "--browser", browser, "--script", *options)
     run("scrollbar-parts", *python, HERE / "scrollbar_parts.py", cli, "--browser", browser)
     run("scrollbar-parts-script", *python, HERE / "scrollbar_parts.py", cli, "--browser", browser, "--script")
     run("progress-parts-ms", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--ms")

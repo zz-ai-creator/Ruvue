@@ -50,6 +50,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
 - sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant` `font-variant-alternates` `font-variant-east-asian` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
 - scrollbarParts · `{"display": ["none", "block", "initial", "unset"], "limits": ["only suppress or restore host overlay bars on scrollable panels", "no track or thumb styling"], "selector": "::-webkit-scrollbar"}`
+- selectIndicator · `{"display": ["none", "block", "inline", "initial", "unset"], "limits": ["single select indicator visibility only", "appearance:none suppresses the indicator", "no picker panel styling"], "selectors": ["::picker-icon", "::-ms-expand"]}`
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`

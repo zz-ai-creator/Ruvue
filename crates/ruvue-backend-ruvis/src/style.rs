@@ -1532,6 +1532,13 @@ impl Style {
         let mut cascade = Vec::new();
         let mut registrations = Registrations::new();
         for (r, proximity) in matched {
+            if node.source_tag != "select"
+                && r.values
+                    .first()
+                    .is_some_and(|d| d.name.starts_with("::picker-icon/"))
+            {
+                continue;
+            }
             if r.class.ends_with("::placeholder")
                 && !matches!(node.source_tag.as_str(), "input" | "textarea")
             {
@@ -1729,6 +1736,7 @@ impl Style {
         });
         let mut edges = edges::Edges::default();
         let mut border_current = false;
+        let mut hide_indicator = false;
         let mut generated = false;
         for &(priority, d, hint, origin) in cascade
             .iter()
@@ -2042,6 +2050,20 @@ impl Style {
                         "none" => Some(false),
                         "inherit" => parent.and_then(|p| p.selectable),
                         _ => Some(!parent.is_some_and(|p| p.selectable == Some(false))),
+                    };
+                    return Ok(());
+                }
+                if let Some(property) = d.name.strip_prefix("::picker-icon/") {
+                    if property != "display" {
+                        return Err((
+                            d.byte,
+                            format!("Unsupported picker icon declaration: {property}: {v}"),
+                        ));
+                    }
+                    hide_indicator = match v.to_ascii_lowercase().as_str() {
+                        "none" => true,
+                        "block" | "inline" | "initial" | "unset" => false,
+                        _ => return Err((d.byte, format!("Unsupported picker icon display: {v}"))),
                     };
                     return Ok(());
                 }
@@ -2646,6 +2668,11 @@ impl Style {
                 .any(|k| style.layout.contains_key(*k));
         if fills {
             style.content[0] = style.basis[0];
+        }
+        // For select the native appearance flag controls the indicator only.
+        // Keep its cascade separate from appearance until both have resolved.
+        if node.source_tag == "select" {
+            style.plain_control |= hide_indicator;
         }
         edges.finish(&mut style, border_current);
         for (axis, sides) in [["left", "right"], ["top", "bottom"]].iter().enumerate() {

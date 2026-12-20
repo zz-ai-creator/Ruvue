@@ -2788,3 +2788,24 @@ fn scrollbar_rules_never_apply_to_the_owner_box() {
         assert_eq!(result.is_ok(), valid, "{css}: {:?}", result.as_ref().err());
     }
 }
+
+#[test]
+fn select_indicator_display_is_independent_from_owner_and_other_controls() {
+    let project = Project::new("select-indicator");
+    for (css, valid) in [
+        ("select::picker-icon{display:none}", true),
+        ("::-ms-expand{display:none}", true),
+        ("select::picker-icon{color:red}", false),
+        ("select::picker-icon{display:flex}", false),
+        ("select:picker-icon{display:none}", false),
+    ] {
+        project.write("App.rv",&format!(r#"<template><window><select aria-label="Mode" v-model="mode"><option value="">First</option></select><button>Other</button></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State {{ mode:String }}
+</script>
+<style>{css}</style>"#));
+        let result = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"));
+        assert_eq!(result.is_ok(), valid, "{css}: {:?}", result.as_ref().err());
+    }
+}
