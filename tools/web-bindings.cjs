@@ -83,8 +83,9 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
 // Mixed scripts close the native scope even if their initial snapshot throws.
 function failedMount(){
   const bridge=fs.readFileSync(require.resolve("../crates/ruvue-compiler/src/bridge.js"),"utf8")
-  let cancelled=false
+  let cancelled=false,now=0
   const context=vm.createContext({__rvHost:(name,token,raw)=>{
+    if(name==="now")return JSON.stringify(now)
     if(name==="subscription")return "1"
     const op=JSON.parse(raw)
     if(op.requestFrame)return "7"
@@ -94,7 +95,7 @@ function failedMount(){
   vm.runInContext(bridge,context)
   const registry=fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/script_instances.js"),"utf8")
   context.__context=()=>({})
-  vm.runInContext(registry.replace("/* @exposed */","[]"),context)
+  vm.runInContext(registry.replace("/* @exposed */","[]").replace("/* @web */",source),context)
   const clock=vm.runInContext(source+"\n__newTimers(()=>{})",context)
   context.__rvInstall(0,()=>function(props,ctx,id,update,native){
     const scope=clock.scope(fn=>native.listeners.add(fn))
@@ -105,6 +106,35 @@ function failedMount(){
   assert.equal(context.__rvLiveInstances(),"[]")
   assert(cancelled)
   assert.equal(clock.snapshot(),"[[],0]")
+  // The registry creates separate native timer routes but one identity domain.
+  const views=[],clocks=[]
+  context.__rvInstall(1,()=>function(props,ctx,id,update,native,makeTimers){
+    const local=makeTimers(()=>{})
+    clocks.push(local)
+    views.push(local.scope(fn=>native.listeners.add(fn)).document.defaultView)
+    return {projection(){},snapshot:local.snapshot,tick:local.tick,release:()=>native.close()}
+  })
+  context.__rvMount(2,1,null,0,false)
+  context.__rvMount(3,1,null,0,false)
+  const sourceSignal=views[0].AbortSignal.timeout(20)
+  now=5
+  const other=new views[1].AbortController()
+  const listener=()=>{}
+  other.signal.addEventListener("abort",listener,{signal:sourceSignal})
+  assert.equal(clocks[1].entries()[0].length,1)
+  other.signal.removeEventListener("abort",listener)
+  assert.equal(clocks[1].entries()[0].length,0)
+  const composite=views[1].AbortSignal.any([sourceSignal])
+  assert(sourceSignal instanceof views[1].AbortSignal)
+  assert.equal(clocks[1].entries()[0][0][1],15)
+  context.__rvReleaseInstance(2)
+  let count=0
+  composite.onabort=()=>count++
+  context.__rvClockTick(3,clocks[1].entries()[0][0][0])
+  assert.equal(count,1)
+  assert.equal(sourceSignal.reason,composite.reason)
+  for(const c of clocks)assert.equal(c.snapshot(),"[[],0]")
+  context.__rvReleaseInstance(3)
 }
 failedMount()
 function batch(){
@@ -448,6 +478,29 @@ async function lifecycleContract(){
   let gets=0
   second.AbortSignal.any({get [Symbol.iterator](){gets++;return function*(){}}})
   assert.equal(gets,1)
+  const late=clock.scope(fn=>disposed=fn).document.defaultView
+  const deadline=late.AbortSignal.timeout(20)
+  let release
+  const receiver=clock.scope(fn=>release=fn).document.defaultView
+  const delayed=receiver.AbortSignal.any([deadline])
+  disposed()
+  let observed=0
+  delayed.onabort=()=>observed++
+  clock.tick(clock.entries()[0][0][0])
+  assert.equal(observed,1)
+  assert.equal(delayed.reason.name,"TimeoutError")
+  release()
+  const abandoned=clock.scope(fn=>disposed=fn).document.defaultView
+  const longTimer=abandoned.AbortSignal.timeout(2147483647)
+  receiver.AbortSignal.any([longTimer])
+  disposed()
+  assert.equal(clock.snapshot(),"[[],0]")
+  const retired=clock.scope(fn=>disposed=fn).document.defaultView
+  const held=retired.AbortSignal.timeout(30)
+  clock.scope(fn=>release=fn).document.defaultView.AbortSignal.any([held])
+  disposed()
+  release()
+  assert.equal(clock.entries()[0].length,0)
   const a=new second.AbortController(),b=new second.AbortController()
   const any=s=>second.AbortSignal.any([s])
   const x=any(a.signal),y=any(a.signal),passive=any(a.signal)
@@ -461,6 +514,11 @@ async function lifecycleContract(){
   writable.width=7
   assert.equal(writable.width,7)
   assert(Number.isFinite(new second.DOMMatrix().rotate(1e308).a))
+  const extended={a:2,label:"zoom"}
+  assert.equal(new second.DOMMatrix().multiply(extended).a,2)
+  assert.throws(()=>second.DOMMatrix.fromMatrix(Object.create({m13:2})),/Only a/)
+  assert.throws(()=>second.DOMMatrix.fromMatrix(Object.defineProperty({},"m34",{value:1})),/Only a/)
+  assert.throws(()=>second.DOMMatrix.fromMatrix({is2D:false}),/2D/)
   const large=new second.DOMMatrix().scale(1e308).scale(2)
   assert.equal(large.b,0)
   assert.equal(large.e,0)
@@ -583,6 +641,12 @@ signalRetention().catch(e=>{console.error(e);process.exitCode=1})
   for(const [name,record] of Object.entries(api.members)){
     const [owner,key]=name.split(".")
     if(!key){assert.equal(typeof w[owner],"function",name);continue}
+    if("writable" in record){
+      const instance=new w[owner]()
+      assert.equal(typeof instance[key],record.type,name)
+      assert.equal(Reflect.set(instance,key,7),record.writable,name)
+      continue
+    }
     const object=record.kind.startsWith("static")?w[owner]:instances[owner]??w[owner].prototype
     assert(key in object,name)
     if(record.kind==="method"||record.kind==="static")assert.equal(typeof object[key],"function",name)

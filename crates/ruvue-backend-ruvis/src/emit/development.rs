@@ -24,6 +24,7 @@ fn registry(m: &ruvue_compiler::rust::Module, factories: &str) -> String {
         .map(|module| module.exposed.keys().collect::<Vec<_>>())
         .collect::<Vec<_>>();
     let registry = include_str!("script_instances.js")
+        .replace("/* @web */", &super::web_binding())
         .replace("/* @exposed */", &json!(exposed).to_string())
         .replace("/* @factories */", factories);
     format!("{}\n{registry}", ruvue_compiler::SETUP_RUNTIME)
@@ -147,8 +148,7 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "{}\nconst __rvclock = __newTimers(__rvobserve); const {{{imports}}} = __rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));",
-            super::web_binding()
+            "const __rvclock = __rvTimers(__rvobserve); const {{{imports}}} = __rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));"
         )
     };
     let references = if m.script_refs.is_empty() {

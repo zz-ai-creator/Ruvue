@@ -91,9 +91,21 @@ fn mounted_api_is_project_independent() {
             assert!(entry["rust"].is_string())
         }
     }
+    assert_eq!(cli(&dir, &["api", "document"], true)["kind"], "object");
+    let watch = cli(&dir, &["api", "watchHost"], true);
+    assert_eq!(watch["requiresVm"]["rust"], false);
+    assert_eq!(watch["timing"], "explicit sampling interval");
     for (name, contract) in api["members"].as_object().unwrap() {
         let entry = cli(&dir, &["api", name], true);
-        for key in ["owner", "kind", "rust", "jsTs"] {
+        for key in [
+            "owner",
+            "kind",
+            "rust",
+            "jsTs",
+            "writable",
+            "type",
+            "rustOverload",
+        ] {
             assert_eq!(entry[key], contract[key], "{name} {key}")
         }
     }

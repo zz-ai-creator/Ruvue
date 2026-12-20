@@ -4,16 +4,25 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 sources = [root / "apps/cli/src", *(root / "crates").glob("*/src")]
-# One-shot benchmark phase boundaries and the V8 revision watchdog.
+# Reviewed one-shot deadlines, remaining budgets and explicit caller waits.
 one_shots = {
+    ("ruvis_preview.inc", "recv_timeout(remaining)"),
+    ("worker.rs", "recv_timeout(limit)"),
+    ("worker.rs", "recv_timeout(limit.saturating_sub(start.elapsed()))"),
+    ("tasks.rs", "wait_timeout(r, remaining)"),
+    ("native.rs", "recv_timeout(wait.unwrap())"),
+    ("network.rs", "timeout(DEADLINE)"),
+    ("network.rs", "timeout(DEADLINE, fetch("),
+    ("transport.rs", "recv_timeout(deadline.saturating_duration_since(Instant::now()))"),
+    ("script.inc", "recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))"),
     ("ruvis_probe.inc", "sleep(Duration::from_secs(1))"),
     ("ruvis_timeline.inc", "sleep(std::time::Duration::from_secs(1))"),
     ("images.inc", "recv_timeout(std::time::Duration::from_secs(15))"),
     ("worker.rs", "recv_timeout(Duration::from_secs(2))"),
     ("lib.rs", "recv_timeout(std::time::Duration::from_millis(200))"),
 }
-pattern = re.compile(r"\b(?:park_timeout|sleep|try_wait|interval)\s*\(|\b(?:recv_timeout|timeout|wait_timeout)\(\s*(?:std::time::)?Duration::from_(?:nanos|micros|millis|secs)\(")
-script_pattern = re.compile(r"\bsetInterval\s*\(|\bsetTimeout\s*\([^;]*?,\s*\d+\s*\)")
+pattern = re.compile(r"\b(?:park_timeout|sleep|try_wait|interval|yield_now|spin_loop|recv_timeout|timeout|wait_timeout)\s*\(")
+script_pattern = re.compile(r"\b(?:setInterval|setTimeout)\s*\(")
 errors = []
 for folder in sources:
     for file in folder.rglob("*"):

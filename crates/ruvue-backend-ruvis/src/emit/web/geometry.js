@@ -25,13 +25,18 @@ class DOMPointReadOnly{
     toJSON(){const {x,y,z,w}=this;return {x,y,z,w}}
 }
 class DOMPoint extends DOMPointReadOnly{}
+const matrixFields=["m11","m12","m13","m14","m21","m22","m23","m24","m31","m32","m33","m34","m41","m42","m43","m44"];
 class DOMMatrixReadOnly{
     constructor(init=[1,0,0,1,0,0]){
         if(typeof init==="string"||init?.length!==6)throw TypeError("Expected six 2D coefficients");
         const [a,b,c,d,e,f]=init; numbers(this,{a,b,c,d,e,f},this instanceof DOMMatrix)
     }
     static fromMatrix(init={}){
-        if(Object.keys(init).some(k=>!["a","b","c","d","e","f"].includes(k)))throw TypeError("Only a..f are supported");
+        if(init==null)init={};
+        if(typeof init!=="object"&&typeof init!=="function")throw TypeError("Expected a matrix dictionary");
+        // Ignore unrelated application fields, but never silently flatten a matrix.
+        if(init.is2D===false)throw TypeError("Only 2D matrices are supported");
+        for(const key of matrixFields)if(key in init)throw TypeError("Only a..f are supported");
         const {a=1,b=0,c=0,d=1,e=0,f=0}=init;
         return new this([a,b,c,d,e,f])
     }

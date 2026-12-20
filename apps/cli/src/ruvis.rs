@@ -1067,14 +1067,30 @@ fn watch(
         let ended = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let exited = ended.clone();
         let (send, acks) = std::sync::mpsc::channel();
+        let tracked_indexes = indexes.clone();
         let mut watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                if !matches!(event,Ok(ref e) if e.kind.is_access()) {
-                    if let Err(err) = event {
-                        eprintln!("Watch error {err}");
-                    }
-                    let _ = wake.try_send(());
+                // Retain creation/rename events for unresolved imports. Ignore unrelated
+                // build output and log writes even when the previous compile failed.
+                if let Ok(e) = &event
+                    && !e.need_rescan()
+                    && (e.kind.is_access()
+                        || (!e.paths.is_empty()
+                            && e.paths.iter().all(|path| {
+                                use ruvue_compiler::ResourceKind::*;
+                                !tracked_indexes.contains(path)
+                                    && !path.is_dir()
+                                    && ![Component, Script, Native, Style, Image]
+                                        .iter()
+                                        .any(|kind| kind.accepts(path))
+                            })))
+                {
+                    return;
                 }
+                if let Err(err) = event {
+                    eprintln!("Watch error {err}");
+                }
+                let _ = wake.try_send(());
             })?;
         // Subscribe before the initial snapshot. The resolver's package boundary
         // includes imports that are currently missing or in a sibling directory.

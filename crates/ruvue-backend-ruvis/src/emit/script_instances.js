@@ -78,6 +78,7 @@
         return others;
     }
     globalThis.__rvBridgeDirty = () => JSON.stringify(__rvchanged(-1));
+    /* @web */
     const create = [/* @factories */];
     globalThis.__rvInstall = (index, build) => {
         create[index] = build(__rvtrack, __rvReferences, __rvprojectFields, __rvchanged);
@@ -114,7 +115,7 @@
         const scope = globalThis.__rvBridgeScope(() => dirty.add(id));
         mounting.set(id, scope);
         try {
-            const instance = create[module](props, context, id, update, scope);
+            const instance = create[module](props, context, id, update, scope, __newTimers);
             instance.projection(eager);
             const initial = instance.snapshot();
             live.set(id, instance);

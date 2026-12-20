@@ -86,10 +86,7 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             "ResizeObserver" | "IntersectionObserver" => "presented layout, coalesced delivery",
             "readText" | "writeText" => "desktop asynchronous",
             "getBoundingClientRect" | "offsetWidth" | "offsetHeight" => "last visible layout",
-            "watchHost" =>
-                return Ok(
-                    json!({"name":name,"level":"native","owner":"Tasks","kind":"function","rust":"Tasks::watch_host","jsTs":"watchHost","module":"ruvue/timers"})
-                ),
+            "watchHost" => "explicit sampling interval",
             "setTimeout" | "setInterval" => "worker deadline",
             _ => "synchronous",
         });
@@ -143,7 +140,7 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
         }
         "document" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"tasks.host().document()","jsTs":"document","module":"ruvue/host"}),
+                json!({"name":name,"level":"partial","rust":"tasks.host().document()","jsTs":"document","kind":"object","module":"ruvue/host"}),
             );
         }
         _ if listed(&api["queries"]) => {
@@ -447,6 +444,35 @@ pub(super) fn register(doc: &mut Value) {
         "staticProperty",
         Some("WebWindow::observe_performance"),
     );
+    // Fields are part of existing types. Preserve Rust's field access form
+    // and distinguish computed edges from mutable JS coordinates.
+    for (base, rust, fields) in [
+        (
+            "DOMRect",
+            "DomRect",
+            &[
+                "x", "y", "width", "height", "top", "right", "bottom", "left",
+            ][..],
+        ),
+        ("DOMPoint", "DomPoint", &["x", "y", "z", "w"][..]),
+        (
+            "DOMMatrix",
+            "DomMatrix",
+            &["a", "b", "c", "d", "e", "f"][..],
+        ),
+    ] {
+        for suffix in ["", "ReadOnly"] {
+            let owner = format!("{base}{suffix}");
+            for &field in fields {
+                let name = format!("{owner}.{field}");
+                let writable =
+                    suffix.is_empty() && !matches!(field, "top" | "right" | "bottom" | "left");
+                let record = json!({"name":name,"owner":owner,"kind":"property","jsTs":name,
+                    "rust":format!("{rust}.{field}"),"writable":writable,"type":"number","level":"partial"});
+                assert!(members.insert(name, record).is_none());
+            }
+        }
+    }
     for owner in ["DOMMatrix", "DOMMatrixReadOnly"] {
         members.get_mut(&format!("{owner}.scale")).unwrap()["rustOverload"] =
             json!("DomMatrix::scale_at");

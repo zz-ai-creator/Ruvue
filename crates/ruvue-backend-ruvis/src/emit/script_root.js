@@ -1,4 +1,4 @@
-(__rvinitial, __rvcontext, __rvid, __rvcontextUpdate, __rvNativeScope) => {
+(__rvinitial, __rvcontext, __rvid, __rvcontextUpdate, __rvNativeScope, __rvTimers) => {
     "use strict";
     let __rvpending = 0;
     let __rvfailure;

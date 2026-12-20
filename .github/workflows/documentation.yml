@@ -11,7 +11,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build matching CLI
-        run: cargo build --locked -p ruvue-cli
-      - name: Check bilingual references and local links
-        run: python tools/docs.py target/debug/ruvue.exe --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install contract compiler
+        run: npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
+      - name: Check frozen Web API, bilingual references and local links
+        run: python tools/web-seal.py --core --tsc-js "$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js"

@@ -1,5 +1,4 @@
 const contexts=new WeakMap();
-const hex=Array.from({length:256},(_,n)=>n.toString(16).padStart(2,"0"));
 const integer=n=>Number.isInteger(n)&&n>=-2147483648&&n<=2147483647;
 function imageData(w,h,data){
     if(!integer(w)||!integer(h)||w<=0||h<=0||w*h>MAX_PIXELS)return null;

@@ -66,7 +66,15 @@ ruvue-{engine}="={VERSION}"
 pub fn check(path: &Path, code: &str, engine: &str) -> Result<()> {
     let cache = cache::Cache::load()?;
     let mut cmd = Command::new("cargo");
-    cmd.env("CARGO_TARGET_DIR", cache.target(engine))
+    // Same-version workspaces can otherwise reuse each other's local crates.
+    // Isolate the parser check, including its ruvue-view dependency.
+    let mut target = cache.target(engine);
+    if let Some(root) = root() {
+        use sha2::{Digest, Sha256};
+        let key = Sha256::digest(root.as_os_str().as_encoded_bytes());
+        target.push(format!("check-{}", &format!("{key:x}")[..16]));
+    }
+    cmd.env("CARGO_TARGET_DIR", target)
         .env("CARGO_PROFILE_DEV_DEBUG", "0")
         .env("CARGO_INCREMENTAL", "0")
         .args(["run", "--quiet"]);

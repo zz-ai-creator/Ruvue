@@ -10134,6 +10134,12 @@
       },
       "geometry": {
         "DOMMatrix": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
           "flipX",
           "flipY",
           "fromMatrix",
@@ -10159,6 +10165,12 @@
           "translateSelf"
         ],
         "DOMMatrixReadOnly": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
           "flipX",
           "flipY",
           "fromMatrix",
@@ -10178,20 +10190,44 @@
         "DOMPoint": [
           "fromPoint",
           "matrixTransform",
-          "toJSON"
+          "toJSON",
+          "w",
+          "x",
+          "y",
+          "z"
         ],
         "DOMPointReadOnly": [
           "fromPoint",
           "matrixTransform",
-          "toJSON"
+          "toJSON",
+          "w",
+          "x",
+          "y",
+          "z"
         ],
         "DOMRect": [
+          "bottom",
           "fromRect",
-          "toJSON"
+          "height",
+          "left",
+          "right",
+          "toJSON",
+          "top",
+          "width",
+          "x",
+          "y"
         ],
         "DOMRectReadOnly": [
+          "bottom",
           "fromRect",
-          "toJSON"
+          "height",
+          "left",
+          "right",
+          "toJSON",
+          "top",
+          "width",
+          "x",
+          "y"
         ],
         "getBoundingClientRect": "logical viewport, pre-transform, nullable"
       },
@@ -10321,6 +10357,66 @@
           "name": "DOMMatrix",
           "owner": "Window",
           "rust": "DomMatrix::new"
+        },
+        "DOMMatrix.a": {
+          "jsTs": "DOMMatrix.a",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrix.a",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix.a",
+          "type": "number",
+          "writable": true
+        },
+        "DOMMatrix.b": {
+          "jsTs": "DOMMatrix.b",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrix.b",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix.b",
+          "type": "number",
+          "writable": true
+        },
+        "DOMMatrix.c": {
+          "jsTs": "DOMMatrix.c",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrix.c",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix.c",
+          "type": "number",
+          "writable": true
+        },
+        "DOMMatrix.d": {
+          "jsTs": "DOMMatrix.d",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrix.d",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix.d",
+          "type": "number",
+          "writable": true
+        },
+        "DOMMatrix.e": {
+          "jsTs": "DOMMatrix.e",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrix.e",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix.e",
+          "type": "number",
+          "writable": true
+        },
+        "DOMMatrix.f": {
+          "jsTs": "DOMMatrix.f",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrix.f",
+          "owner": "DOMMatrix",
+          "rust": "DomMatrix.f",
+          "type": "number",
+          "writable": true
         },
         "DOMMatrix.flipX": {
           "jsTs": "DOMMatrix.flipX",
@@ -10515,6 +10611,66 @@
           "owner": "Window",
           "rust": "DomMatrix::new"
         },
+        "DOMMatrixReadOnly.a": {
+          "jsTs": "DOMMatrixReadOnly.a",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.a",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix.a",
+          "type": "number",
+          "writable": false
+        },
+        "DOMMatrixReadOnly.b": {
+          "jsTs": "DOMMatrixReadOnly.b",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.b",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix.b",
+          "type": "number",
+          "writable": false
+        },
+        "DOMMatrixReadOnly.c": {
+          "jsTs": "DOMMatrixReadOnly.c",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.c",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix.c",
+          "type": "number",
+          "writable": false
+        },
+        "DOMMatrixReadOnly.d": {
+          "jsTs": "DOMMatrixReadOnly.d",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.d",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix.d",
+          "type": "number",
+          "writable": false
+        },
+        "DOMMatrixReadOnly.e": {
+          "jsTs": "DOMMatrixReadOnly.e",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.e",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix.e",
+          "type": "number",
+          "writable": false
+        },
+        "DOMMatrixReadOnly.f": {
+          "jsTs": "DOMMatrixReadOnly.f",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMMatrixReadOnly.f",
+          "owner": "DOMMatrixReadOnly",
+          "rust": "DomMatrix.f",
+          "type": "number",
+          "writable": false
+        },
         "DOMMatrixReadOnly.flipX": {
           "jsTs": "DOMMatrixReadOnly.flipX",
           "kind": "method",
@@ -10668,6 +10824,46 @@
           "owner": "DOMPoint",
           "rust": "serde::Serialize"
         },
+        "DOMPoint.w": {
+          "jsTs": "DOMPoint.w",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMPoint.w",
+          "owner": "DOMPoint",
+          "rust": "DomPoint.w",
+          "type": "number",
+          "writable": true
+        },
+        "DOMPoint.x": {
+          "jsTs": "DOMPoint.x",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMPoint.x",
+          "owner": "DOMPoint",
+          "rust": "DomPoint.x",
+          "type": "number",
+          "writable": true
+        },
+        "DOMPoint.y": {
+          "jsTs": "DOMPoint.y",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMPoint.y",
+          "owner": "DOMPoint",
+          "rust": "DomPoint.y",
+          "type": "number",
+          "writable": true
+        },
+        "DOMPoint.z": {
+          "jsTs": "DOMPoint.z",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMPoint.z",
+          "owner": "DOMPoint",
+          "rust": "DomPoint.z",
+          "type": "number",
+          "writable": true
+        },
         "DOMPointReadOnly": {
           "jsTs": "document.defaultView.DOMPointReadOnly",
           "kind": "constructor",
@@ -10700,6 +10896,46 @@
           "owner": "DOMPointReadOnly",
           "rust": "serde::Serialize"
         },
+        "DOMPointReadOnly.w": {
+          "jsTs": "DOMPointReadOnly.w",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMPointReadOnly.w",
+          "owner": "DOMPointReadOnly",
+          "rust": "DomPoint.w",
+          "type": "number",
+          "writable": false
+        },
+        "DOMPointReadOnly.x": {
+          "jsTs": "DOMPointReadOnly.x",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMPointReadOnly.x",
+          "owner": "DOMPointReadOnly",
+          "rust": "DomPoint.x",
+          "type": "number",
+          "writable": false
+        },
+        "DOMPointReadOnly.y": {
+          "jsTs": "DOMPointReadOnly.y",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMPointReadOnly.y",
+          "owner": "DOMPointReadOnly",
+          "rust": "DomPoint.y",
+          "type": "number",
+          "writable": false
+        },
+        "DOMPointReadOnly.z": {
+          "jsTs": "DOMPointReadOnly.z",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMPointReadOnly.z",
+          "owner": "DOMPointReadOnly",
+          "rust": "DomPoint.z",
+          "type": "number",
+          "writable": false
+        },
         "DOMRect": {
           "jsTs": "document.defaultView.DOMRect",
           "kind": "constructor",
@@ -10707,6 +10943,16 @@
           "name": "DOMRect",
           "owner": "Window",
           "rust": "DomRect::new"
+        },
+        "DOMRect.bottom": {
+          "jsTs": "DOMRect.bottom",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRect.bottom",
+          "owner": "DOMRect",
+          "rust": "DomRect.bottom",
+          "type": "number",
+          "writable": false
         },
         "DOMRect.fromRect": {
           "jsTs": "document.defaultView.DOMRect.fromRect",
@@ -10716,6 +10962,36 @@
           "owner": "DOMRect",
           "rust": "DomRect::new"
         },
+        "DOMRect.height": {
+          "jsTs": "DOMRect.height",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRect.height",
+          "owner": "DOMRect",
+          "rust": "DomRect.height",
+          "type": "number",
+          "writable": true
+        },
+        "DOMRect.left": {
+          "jsTs": "DOMRect.left",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRect.left",
+          "owner": "DOMRect",
+          "rust": "DomRect.left",
+          "type": "number",
+          "writable": false
+        },
+        "DOMRect.right": {
+          "jsTs": "DOMRect.right",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRect.right",
+          "owner": "DOMRect",
+          "rust": "DomRect.right",
+          "type": "number",
+          "writable": false
+        },
         "DOMRect.toJSON": {
           "jsTs": "DOMRect.toJSON",
           "kind": "method",
@@ -10723,6 +10999,46 @@
           "name": "DOMRect.toJSON",
           "owner": "DOMRect",
           "rust": "serde::Serialize"
+        },
+        "DOMRect.top": {
+          "jsTs": "DOMRect.top",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRect.top",
+          "owner": "DOMRect",
+          "rust": "DomRect.top",
+          "type": "number",
+          "writable": false
+        },
+        "DOMRect.width": {
+          "jsTs": "DOMRect.width",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRect.width",
+          "owner": "DOMRect",
+          "rust": "DomRect.width",
+          "type": "number",
+          "writable": true
+        },
+        "DOMRect.x": {
+          "jsTs": "DOMRect.x",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRect.x",
+          "owner": "DOMRect",
+          "rust": "DomRect.x",
+          "type": "number",
+          "writable": true
+        },
+        "DOMRect.y": {
+          "jsTs": "DOMRect.y",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRect.y",
+          "owner": "DOMRect",
+          "rust": "DomRect.y",
+          "type": "number",
+          "writable": true
         },
         "DOMRectReadOnly": {
           "jsTs": "document.defaultView.DOMRectReadOnly",
@@ -10732,6 +11048,16 @@
           "owner": "Window",
           "rust": "DomRect::new"
         },
+        "DOMRectReadOnly.bottom": {
+          "jsTs": "DOMRectReadOnly.bottom",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRectReadOnly.bottom",
+          "owner": "DOMRectReadOnly",
+          "rust": "DomRect.bottom",
+          "type": "number",
+          "writable": false
+        },
         "DOMRectReadOnly.fromRect": {
           "jsTs": "document.defaultView.DOMRectReadOnly.fromRect",
           "kind": "static",
@@ -10740,6 +11066,36 @@
           "owner": "DOMRectReadOnly",
           "rust": "DomRect::new"
         },
+        "DOMRectReadOnly.height": {
+          "jsTs": "DOMRectReadOnly.height",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRectReadOnly.height",
+          "owner": "DOMRectReadOnly",
+          "rust": "DomRect.height",
+          "type": "number",
+          "writable": false
+        },
+        "DOMRectReadOnly.left": {
+          "jsTs": "DOMRectReadOnly.left",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRectReadOnly.left",
+          "owner": "DOMRectReadOnly",
+          "rust": "DomRect.left",
+          "type": "number",
+          "writable": false
+        },
+        "DOMRectReadOnly.right": {
+          "jsTs": "DOMRectReadOnly.right",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRectReadOnly.right",
+          "owner": "DOMRectReadOnly",
+          "rust": "DomRect.right",
+          "type": "number",
+          "writable": false
+        },
         "DOMRectReadOnly.toJSON": {
           "jsTs": "DOMRectReadOnly.toJSON",
           "kind": "method",
@@ -10747,6 +11103,46 @@
           "name": "DOMRectReadOnly.toJSON",
           "owner": "DOMRectReadOnly",
           "rust": "serde::Serialize"
+        },
+        "DOMRectReadOnly.top": {
+          "jsTs": "DOMRectReadOnly.top",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRectReadOnly.top",
+          "owner": "DOMRectReadOnly",
+          "rust": "DomRect.top",
+          "type": "number",
+          "writable": false
+        },
+        "DOMRectReadOnly.width": {
+          "jsTs": "DOMRectReadOnly.width",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRectReadOnly.width",
+          "owner": "DOMRectReadOnly",
+          "rust": "DomRect.width",
+          "type": "number",
+          "writable": false
+        },
+        "DOMRectReadOnly.x": {
+          "jsTs": "DOMRectReadOnly.x",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRectReadOnly.x",
+          "owner": "DOMRectReadOnly",
+          "rust": "DomRect.x",
+          "type": "number",
+          "writable": false
+        },
+        "DOMRectReadOnly.y": {
+          "jsTs": "DOMRectReadOnly.y",
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMRectReadOnly.y",
+          "owner": "DOMRectReadOnly",
+          "rust": "DomRect.y",
+          "type": "number",
+          "writable": false
         },
         "HTMLCollection.namedItem": {
           "jsTs": "HTMLCollection.namedItem",

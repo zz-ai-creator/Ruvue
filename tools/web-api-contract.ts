@@ -21,6 +21,9 @@ if (editor) {
   // @ts-expect-error Immutable coefficients
   readOnly.a=3
   const mutable=readOnly.flipX().flipY().multiplySelf({a:1}).scaleSelf(2,3,1,4,5)
+  const extended={a:2,label:"zoom"}
+  mutable.multiply(extended)
+  ctx?.setTransform(extended)
   ctx?.setTransform(mutable)
   ctx?.setTransform(undefined)
   new view.Path2D().rect(1,2,3,4)

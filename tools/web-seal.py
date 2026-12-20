@@ -1,0 +1,75 @@
+"""Frozen Web API gate. Run without --core for desktop and application acceptance."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--core", action="store_true", help="CI checks without a desktop")
+parser.add_argument("--tsc-js", type=Path, help="Path to TypeScript lib/tsc.js if tsc is not on PATH")
+parser.add_argument("--cli", type=Path, help="Use a prebuilt matching CLI")
+args = parser.parse_args()
+if not __debug__:
+    raise SystemExit("Acceptance requires Python assertions")
+os.environ.pop("PYTHONOPTIMIZE", None)
+os.environ["PYTHONUTF8"] = "1"
+os.environ["RUVUE_DEV_ROOT"] = str(ROOT)
+py = sys.executable
+
+
+def run(*cmd, **kwargs):
+    print("+", *cmd, flush=True)
+    try:
+        return subprocess.run(cmd, check=True, timeout=3600, **kwargs)
+    except subprocess.CalledProcessError as error:
+        if error.stdout:
+            print(error.stdout.decode("utf8", errors="replace")[-3000:], file=sys.stderr)
+        raise
+
+
+# Exact published declaration surface at ba30972, normalized for CRLF.
+surface = Path("types/ruvue.d.ts").read_text(encoding="utf8").encode()
+if hashlib.sha256(surface).hexdigest() != "d405e72e0e870a391e92b8fa4ecfb90cc4bd05f79e031932d15c573031614fcb":
+    raise SystemExit("Public declaration drift from ba30972. Review outside the frozen release.")
+if args.cli:
+    cli = args.cli.resolve()
+else:
+    run("cargo", "build", "--locked", "-p", "ruvue-cli")
+    cli = Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve() / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
+
+run(py, "tools/web-no-poll.py")
+run(py, "tools/docs.py", cli, "--check")
+run("node", "--expose-gc", "tools/web-bindings.cjs")
+tsc = ["node", args.tsc_js] if args.tsc_js else [shutil.which("tsc") or "tsc"]
+run(*tsc, "--strict", "--noEmit", "--target", "ES2022", "tools/web-api-contract.ts")
+run("cargo", "test", "--locked", "-p", "ruvue-runtime", "--features", "network-images",
+    "--test", "web_members", "--test", "web_geometry", "--test", "resource_teardown",
+    "--lib", "-p", "ruvue-build", "-p", "ruvue-backend-ruvis", "-p", "ruvue-compiler", "-p", "ruvue-view")
+run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "cli", "mounted_api_is_project_independent")
+if args.core:
+    print("Core checks passed. Desktop acceptance not run.")
+    sys.exit(0)
+if not os.getenv("RUVIS_PATH"):
+    raise SystemExit("Set RUVIS_PATH to the raw-input checkout for desktop tests")
+# Exercise the generated preview's one-shot worker-start notification.
+for engine in ("quickjs", "v8"):
+    tree = run(cli, "tree", "tools/performance/App.rv", "--engine", engine, "--json",
+               env=dict(os.environ,RUVUE_DEV_HOST="off"), stdout=subprocess.PIPE)
+    preview = json.loads(tree.stdout)["executable"]
+    steps = [{"wheel": {"at": [400, 300], "deltaY": 2632}},
+             {"clickAndScroll": "Row 100", "deltaY": -8, "waitForWorker": True},
+             {"assertBounds": {"label": "Item 100", "y": 576}}]
+    result = run(preview, '{"command":"measure"}', input=(json.dumps(steps)+"\n").encode(), stdout=subprocess.PIPE)
+    ready, samples, done = map(json.loads, result.stdout.splitlines())
+    assert done["done"] and ready["readyMs"] >= 0
+    assert len(samples) == len(steps) and samples[1]["workerStalled"] is True, samples
+for suite in ("host-api", "web-pressure", "web-idle", "host-studio", "host-listeners"):
+    run(py, f"tools/{suite}.py", cli)
+
+print("Frozen Web API acceptance passed")

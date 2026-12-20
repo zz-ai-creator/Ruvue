@@ -1,5 +1,3 @@
-const signals=new WeakMap();
-let abortOrder=0,signalOrder=0;
 // Only a signal with consumers needs subscriptions. A passive any() keeps
 // its sources, never the reverse. Source ordering preserves the first reason.
 function refresh(s){
@@ -19,7 +17,7 @@ function refresh(s){
     }else if(!active&&s.release){
         s.release();s.release=null
     }
-    if(!active&&s.orphan)s.clear?.()
+    if(!active&&s.orphan&&!s.borrowers?.size)s.clear?.()
 }
 function readSignal(signal){
     const s=signals.get(signal);
@@ -43,6 +41,7 @@ function abort(state,reason){
     for(const s of batch){
         refresh(s);
         s.sources=null;
+        if(s.borrowers)for(const release of s.borrowers)release();
         for(const cancel of s.callbacks){
             try{cancel()}catch(e){report(e)}
         }
@@ -59,10 +58,4 @@ function abort(state,reason){
 function cancellation(options){
     const signal=options?.signal;
     return signal==null?undefined:readSignal(signal)
-}
-function bindAbort(state,cancel){
-    if(!state)return;
-    state.callbacks.add(cancel);
-    refresh(state);
-    return ()=>{state.callbacks.delete(cancel);refresh(state)}
 }

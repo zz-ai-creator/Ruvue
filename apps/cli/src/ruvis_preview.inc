@@ -309,20 +309,20 @@ impl Preview {
         }).sum::<u64>();
         Ok(())
     }
-    fn activate(&mut self, h: Handle) -> Check<()> {
-        {
-            #[cfg(feature = "script")]
-            {
-                self.bridge
-                    .keyboard(&self.live, &mut self.scene)
-                    .map_err(|e| e.to_string())?;
-                self.bridge
-                    .input(&self.live, h)
-                    .map_err(|e| e.to_string())?;
-            }
-            #[cfg(not(feature = "script"))]
-            self.live.dispatch(&mut self.bridge.model, h, |_, _, _| {});
+    #[cfg(feature = "script")]
+    fn queue_activation(&mut self, action: Option<Handle>) -> Check<()> {
+        // A click can produce both routed listeners and a native action.
+        self.bridge.keyboard(&self.live, &mut self.scene).map_err(|e| e.to_string())?;
+        if let Some(h) = action {
+            self.bridge.input(&self.live,h).map_err(|e| e.to_string())?;
         }
+        Ok(())
+    }
+    fn activate(&mut self, h: Handle) -> Check<()> {
+        #[cfg(feature = "script")]
+        self.queue_activation(Some(h))?;
+        #[cfg(not(feature = "script"))]
+        self.live.dispatch(&mut self.bridge.model, h, |_, _, _| {});
         self.flush()
     }
     // Share one synthetic timeline between script tasks and native motion.
@@ -616,22 +616,17 @@ fn execute() -> Check<Json> {
                     return Err("Expected a script worker".into());
                     #[cfg(feature = "script")]
                     {
-                        if let Some(action)=app.click_action(label)? {
-                            app.bridge.input(&app.live, action).map_err(|e| e.to_string())?;
-                        }else{
-                            app.bridge.keyboard(&app.live,&mut app.scene).map_err(|e|e.to_string())?;
-                        }
+                        let action=app.click_action(label)?;
+                        app.queue_activation(action)?;
                         let confirm = step["waitForWorker"].as_bool().unwrap_or(false);
                         if confirm {
                             let worker = &mut app.bridge.session.worker;
                             worker.set_profiling(true);
+                            let (started,ready)=std::sync::mpsc::sync_channel(1);
+                            worker.on_profile_start(move || {let _=started.try_send(());});
                             worker.submit().map_err(|e| e.to_string())?;
-                            while !worker.is_executing() {
-                                if before.elapsed() > std::time::Duration::from_secs(2) {
-                                    return Err("No active script handler observed".into());
-                                }
-                                std::thread::yield_now();
-                            }
+                            let remaining=std::time::Duration::from_secs(2).saturating_sub(before.elapsed());
+                            ready.recv_timeout(remaining).map_err(|_|"No active script handler observed")?;
                         }
                         let scroll_start = if confirm { std::time::Instant::now() } else { before };
                         let [x,y] = app.scene.logical_size();

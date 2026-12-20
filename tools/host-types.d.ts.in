@@ -85,11 +85,11 @@ declare module "ruvue/host" {
     | {status:"pick",value:{point:Pair,shape:string|null}}
     | {status:"point",value:Pair} | {status:"metrics",value:[number,number,number]}
     | {status:"text",value:string} | {status:"data",value:HostData}
-  export interface DOMPoint {x:number;y:number;z:number;w:number;matrixTransform(matrix?:MatrixInit):DOMPoint;toJSON():PointValues}
+  export interface DOMPoint {@fields(DOMPoint:x,y,z,w)@;matrixTransform(matrix?:MatrixInit):DOMPoint;toJSON():PointValues}
   type PointValues=Pick<DOMPoint,"x"|"y"|"z"|"w">
   type MatrixInit=Partial<Pick<DOMMatrix,"a"|"b"|"c"|"d"|"e"|"f">>
   export interface DOMMatrix extends DOMMatrixReadOnly {
-    a:number;b:number;c:number;d:number;e:number;f:number
+    @fields(DOMMatrix:a,b,c,d,e,f)@
     multiplySelf(other?:MatrixInit):this
     preMultiplySelf(other?:MatrixInit):this
     translateSelf(x?:number,y?:number):this
@@ -100,7 +100,7 @@ declare module "ruvue/host" {
     invertSelf():this
   }
   export interface DOMMatrixReadOnly {
-    readonly a:number;readonly b:number;readonly c:number;readonly d:number;readonly e:number;readonly f:number
+    @fields(DOMMatrixReadOnly:a,b,c,d,e,f)@
     readonly is2D:true;readonly isIdentity:boolean
     multiply(other?:MatrixInit):DOMMatrix
     translate(x?:number,y?:number):DOMMatrix

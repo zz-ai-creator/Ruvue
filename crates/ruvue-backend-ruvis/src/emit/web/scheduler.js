@@ -1,8 +1,12 @@
 // Native clocks own deadlines. Only the script worker invokes callbacks.
-function __newTimers(observe) {
-    const tasks = new Map();
-    // Window identity survives component boundaries. Resource ownership stays local.
+// One identity domain per worker, separate component clocks and cleanup.
+const __newTimers=(()=>{
     const nodes=new WeakMap(),paths=new WeakMap(),gradients=new WeakMap();
+    const signals=new WeakMap();
+    let abortOrder=0,signalOrder=0;
+    const hex=Array.from({length:256},(_,n)=>n.toString(16).padStart(2,"0"));
+    return function(observe) {
+    const tasks = new Map();
     const tokenOf=node=>{if(!nodes.has(node))throw TypeError("Expected a local element");return nodes.get(node)};
     const frameOwners=new Map();
     const layouts=new Map(),deliveries=new Map(),observation=new WeakMap();
@@ -115,6 +119,8 @@ function __newTimers(observe) {
                     s.orphan=true;refresh(s)
                 }
                 signalOwners.clear();
+                for(const lease of borrowed.values())lease.release();
+                borrowed.clear();
                 for(const id of pathIds)releasePath(id);
                 for (const row of listeners.values()) detach(row);
                 for(const cleanup of environmentHandlers)cleanup();
@@ -227,3 +233,4 @@ function __newTimers(observe) {
         }
     };
 }
+})();
