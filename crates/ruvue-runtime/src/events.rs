@@ -423,16 +423,22 @@ impl Router {
                 } else {
                     Phase::Bubble
                 };
-                let snapshot: Vec<_> = {
+                // Keep the common single listener on the stack. Snapshot the
+                // rest before invoking user code so nested dispatch can mutate the tree.
+                let (first, rest) = {
                     let nodes = self.nodes.borrow();
                     let Some(n) = nodes.get(&at) else { continue };
-                    n.listeners
+                    let mut matching = n
+                        .listeners
                         .iter()
                         .filter(|l| l.kind == event.kind && l.options.capture == capture)
-                        .cloned()
-                        .collect()
+                        .cloned();
+                    let Some(first) = matching.next() else {
+                        continue;
+                    };
+                    (first, matching.collect::<Vec<_>>())
                 };
-                for l in snapshot {
+                for l in std::iter::once(first).chain(rest) {
                     if immediate.get() {
                         break;
                     }
