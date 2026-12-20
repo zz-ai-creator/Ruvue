@@ -477,6 +477,14 @@ can read the two payloads. This exercises the scene API independently of
 the desktop window loop. The earlier 67bb1e0 transport can negotiate within
 one InputTree. A boolean cross-window confirmation cannot identify a move.
 
+Run `python tools/events/joint.py ../Ruvis/target/dragmods --drag --effects --empty --source-modifiers --selection --clipboard`
+for the source modifier contract. With Ruvis a8a7fe3 (`drag-source-modifiers` 1)
+the generated host reads the native sample for each dragstart, drag and dragend.
+The joint test omits raw input hooks to rule out accidental use of a window key
+cache. Cancellation keeps the last sampled state. Release uses the new state
+even without a preceding move. Older hooks only know keys delivered to their
+own window. Cross-window forwarding requires the new capability.
+
 DragMods checks modifier snapshots on both sides of a same-window drag.
 Hold Ctrl on entry, release it, then press Shift without another mouse move.
 The target must propose copy, the final source drag must pass the Shift guard,

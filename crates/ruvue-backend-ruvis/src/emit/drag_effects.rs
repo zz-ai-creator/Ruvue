@@ -32,21 +32,6 @@ fn configure_offer(session: &DragSession, offer: &mut ui::DragOffer) -> Result<(
     build_offer(offer, formats, allowed, session.explicit_effects())?;
     Ok(())
 }
-fn install_end(scene: &mut ui::Scene, tree: Rc<InputTree>) {
-    scene.on_drag_end_effect(move |h, xy, effect| {
-        if let Some((_, session)) = tree.drag_source.take()
-            && let Some(el) = tree.element(h)
-        {
-            session.set_operation(effect_name(effect));
-            let mouse = point(
-                xy.map(f64::from),
-                tree.drag_scale.get(),
-                tree.drag_modifiers.get(),
-            );
-            let _ = session.dispatch(&tree.router, el, Kind::Dragend, mouse);
-        }
-    });
-}
 impl InputTree {
     pub fn observe_drop(
         self: &Rc<Self>,

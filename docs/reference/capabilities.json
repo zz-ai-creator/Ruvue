@@ -10231,6 +10231,7 @@
         "drag",
         "dragend"
       ],
+      "forwardedSourceModifiers": "drag-source-modifiers 1",
       "inlineWrites": [
         "setData",
         "clearData",

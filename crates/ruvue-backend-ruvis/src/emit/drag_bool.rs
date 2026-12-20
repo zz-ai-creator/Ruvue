@@ -5,19 +5,12 @@ fn configure_offer(session: &DragSession, offer: &mut ui::DragOffer) -> Result<(
     Ok(())
 }
 fn install_end(scene: &mut ui::Scene, tree: Rc<InputTree>) {
-    scene.on_drag_end(move |h, xy, accepted| {
-        if let Some((_, session)) = tree.drag_source.take()
-            && let Some(el) = tree.element(h)
-        {
-            if !accepted {
-                session.cancel()
-            }
-            let mouse = point(
-                xy.map(f64::from),
-                tree.drag_scale.get(),
-                tree.drag_modifiers.get(),
-            );
-            let _ = session.dispatch(&tree.router, el, Kind::Dragend, mouse);
-        }
+    scene.on_drag_end(move |h, xy, result| {
+        tree.end_drag(
+            h,
+            xy,
+            (!result).then_some("none"),
+            tree.drag_modifiers.get(),
+        )
     });
 }

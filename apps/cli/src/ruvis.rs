@@ -63,7 +63,7 @@ pub(super) fn capabilities() -> Value {
         },
         "loop": true,
         "eventArguments": true,
-        "dragSource":{"attribute":"draggable","binding":":draggable","auto":["a[href]","img[src]"],"events":["dragstart","drag","dragend"],"requires":"drag-events 1","multiFormat":"drag-effects 1","operations":["copy","move","link","none"],"inlineWrites":["setData","clearData","effectAllowed","dropEffect"],"writes":"literal operands during dispatch","queuedRead":"DataTransfer snapshot, no native paths"},
+        "dragSource":{"attribute":"draggable","binding":":draggable","auto":["a[href]","img[src]"],"events":["dragstart","drag","dragend"],"requires":"drag-events 1","multiFormat":"drag-effects 1","forwardedSourceModifiers":"drag-source-modifiers 1","operations":["copy","move","link","none"],"inlineWrites":["setData","clearData","effectAllowed","dropEffect"],"writes":"literal operands during dispatch","queuedRead":"DataTransfer snapshot, no native paths"},
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"Action::Pick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["once","delay","debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame","resize_observer"],"checkpoint":"awaitTasks"},
         "watch": true,
@@ -812,6 +812,10 @@ pub fn execute(o: &Options) -> Result<Value> {
                         (
                             supports_renderer_capability(renderer.as_deref(), "drag-effects"),
                             supports_renderer_capability(renderer.as_deref(), "drag-empty"),
+                            supports_renderer_capability(
+                                renderer.as_deref(),
+                                "drag-source-modifiers",
+                            ),
                         ),
                     );
                 }
@@ -1575,6 +1579,7 @@ fn build(
             (
                 supports_renderer_capability(ruvis.as_deref(), "drag-effects"),
                 supports_renderer_capability(ruvis.as_deref(), "drag-empty"),
+                supports_renderer_capability(ruvis.as_deref(), "drag-source-modifiers"),
             ),
         );
         standard.as_str()

@@ -7,64 +7,73 @@ impl InputTree {
             url.clone_into(&mut seed.1);
         }
     }
-    pub fn install_drag(self: &Rc<Self>, scene: &mut ui::Scene) {
-        self.drag_scale.set(scene.scale_factor().into());
-        let tree = self.clone();
-        scene.on_drag_start(move |h, xy, offer| {
-            tree.activations.pending.take();
-            let Some(el) = tree.element(h) else {
-                return true;
-            };
-            let mut transfer = Transfer::default();
-            if let Some((link, url)) = tree.drag_defaults.borrow().get(&h) {
-                if !url.is_empty() {
-                    transfer.strings.push(("text/uri-list".into(), url.clone()));
-                    if *link {
-                        transfer.strings.push(("text/plain".into(), url.clone()));
-                    }
-                }
-            } else {
-                match primary(offer) {
-                    None => {}
-                    Some(ui::Transfer::Text(text)) => {
-                        transfer.strings.push(("text/plain".into(), text.clone()))
-                    }
-                    Some(ui::Transfer::Files(files)) => transfer.files.clone_from(files),
-                    _ => return true,
+    fn start_drag(
+        &self,
+        h: Handle,
+        xy: [i32; 2],
+        offer: &mut ui::DragOffer,
+        mods: ui::ActivationModifiers,
+    ) -> bool {
+        self.activations.pending.take();
+        let Some(el) = self.element(h) else {
+            return true;
+        };
+        let mut transfer = Transfer::default();
+        if let Some((link, url)) = self.drag_defaults.borrow().get(&h) {
+            if !url.is_empty() {
+                transfer.strings.push(("text/uri-list".into(), url.clone()));
+                if *link {
+                    transfer.strings.push(("text/plain".into(), url.clone()));
                 }
             }
-            let mouse = point(
-                xy.map(f64::from),
-                tree.drag_scale.get(),
-                tree.drag_modifiers.get(),
-            );
-            let session = Rc::new(DragSession::new(transfer));
-            if !session
-                .dispatch(&tree.router, el, Kind::Dragstart, mouse)
-                .unwrap_or(false)
-            {
-                return true;
+        } else {
+            match primary(offer) {
+                None => {}
+                Some(ui::Transfer::Text(text)) => {
+                    transfer.strings.push(("text/plain".into(), text.clone()))
+                }
+                Some(ui::Transfer::Files(files)) => transfer.files.clone_from(files),
+                _ => return true,
             }
-            if configure_offer(&session, offer).is_err() {
-                return true;
+        }
+        let mouse = point(xy.map(f64::from), self.drag_scale.get(), mods);
+        let session = Rc::new(DragSession::new(transfer));
+        if !session
+            .dispatch(&self.router, el, Kind::Dragstart, mouse)
+            .unwrap_or(false)
+        {
+            return true;
+        }
+        if configure_offer(&session, offer).is_err() {
+            return true;
+        }
+        self.drag_source.replace(Some((offer.clone(), session)));
+        false
+    }
+    fn move_drag(&self, h: Handle, xy: [i32; 2], mods: ui::ActivationModifiers) {
+        let source = self.drag_source.borrow().clone();
+        if let Some((_, session)) = source
+            && let Some(el) = self.element(h)
+        {
+            let mouse = point(xy.map(f64::from), self.drag_scale.get(), mods);
+            let _ = session.dispatch(&self.router, el, Kind::Drag, mouse);
+        }
+    }
+    fn end_drag(
+        &self,
+        h: Handle,
+        xy: [i32; 2],
+        effect: Option<&str>,
+        mods: ui::ActivationModifiers,
+    ) {
+        if let Some((_, session)) = self.drag_source.take()
+            && let Some(el) = self.element(h)
+        {
+            if let Some(effect) = effect {
+                session.set_operation(effect)
             }
-            tree.drag_source.replace(Some((offer.clone(), session)));
-            false
-        });
-        let tree = self.clone();
-        scene.on_drag_move(move |h, xy| {
-            let source = tree.drag_source.borrow().clone();
-            if let Some((_, session)) = source
-                && let Some(el) = tree.element(h)
-            {
-                let mouse = point(
-                    xy.map(f64::from),
-                    tree.drag_scale.get(),
-                    tree.drag_modifiers.get(),
-                );
-                let _ = session.dispatch(&tree.router, el, Kind::Drag, mouse);
-            }
-        });
-        install_end(scene, self.clone());
+            let mouse = point(xy.map(f64::from), self.drag_scale.get(), mods);
+            let _ = session.dispatch(&self.router, el, Kind::Dragend, mouse);
+        }
     }
 }
