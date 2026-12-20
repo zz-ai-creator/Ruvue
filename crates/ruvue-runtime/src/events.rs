@@ -277,6 +277,7 @@ pub struct CheckboxState {
     pub indeterminate: bool,
 }
 struct Node {
+    scroll: [f64; 2],
     id: Option<String>,
     radio: Option<Rc<str>>,
     checkbox: Option<CheckboxState>,
@@ -348,6 +349,7 @@ impl Router {
         nodes.insert(
             id,
             Node {
+                scroll: [0.; 2],
                 parent,
                 id: None,
                 checkbox: None,
@@ -371,6 +373,16 @@ impl Router {
             .borrow()
             .get(&at)
             .map(|n| n.id.clone().unwrap_or_default())
+    }
+    /// Last observed logical CSS pixel offsets. Dispatch updates these before capture.
+    pub fn scroll_offset(&self, at: Element) -> Option<[f64; 2]> {
+        self.nodes.borrow().get(&at).map(|node| node.scroll)
+    }
+    #[doc(hidden)]
+    pub fn set_scroll_offset(&self, at: Element, offset: [f64; 2]) {
+        if let Some(node) = self.nodes.borrow_mut().get_mut(&at) {
+            node.scroll = offset;
+        }
     }
     pub fn unmount(&self, id: Element) -> bool {
         let mut nodes = self.nodes.borrow_mut();

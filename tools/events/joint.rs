@@ -276,6 +276,8 @@ fn scroll_and_focus() {
         s.tick(now + Duration::from_millis(ms));
         s.scroll_to(h, y).unwrap();
         s.render().unwrap();
+        assert_eq!(t.router.scroll_offset(el), Some([0., y]));
+        assert_eq!(t.router.scroll_offset(root), Some([0., 0.]));
     }
     s.tick(now + Duration::from_millis(209));
     assert_eq!(log.borrow().len(), 2);

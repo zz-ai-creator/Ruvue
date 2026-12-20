@@ -123,13 +123,15 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("deltaY", F64),
             ("deltaMode", F64),
         ],
-        Kind::Select
-        | Kind::Selectionchange
-        | Kind::Scroll
-        | Kind::Scrollend
-        | Kind::Copy
-        | Kind::Cut
-        | Kind::Paste => &[],
+        Kind::Scroll | Kind::Scrollend => &[
+            ("target.scrollLeft", F64),
+            ("target.scrollTop", F64),
+            ("target.id", Text),
+            ("currentTarget.scrollLeft", F64),
+            ("currentTarget.scrollTop", F64),
+            ("currentTarget.id", Text),
+        ],
+        Kind::Select | Kind::Selectionchange | Kind::Copy | Kind::Cut | Kind::Paste => &[],
         Kind::Formdata => &[("formData", Text)],
         Kind::Resize => &[],
         Kind::Submit => &[("submitter.id", Text)],

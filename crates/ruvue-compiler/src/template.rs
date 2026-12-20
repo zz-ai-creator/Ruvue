@@ -1468,7 +1468,9 @@ impl Pass<'_> {
                                 .map(|(i, (field, _))| format!("{field}:args[{i}]"))
                                 .collect::<Vec<_>>()
                                 .join(",");
-                            if plan.kind.spec().interface == "DragEvent" {
+                            if matches!(kind, "scroll" | "scrollend") {
+                                properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
+                            } else if plan.kind.spec().interface == "DragEvent" {
                                 properties=r#"clientX:args[0],clientY:args[1],dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[2]))"#.into();
                             } else if kind == "formdata" {
                                 properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();

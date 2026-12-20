@@ -32,8 +32,8 @@ Partial integration. projected lists compiler projections, native-click covers o
 | blur | FocusEvent | focus | No | No | E1 | projected |  |
 | focusin | FocusEvent | focus | Yes | No | E1 | projected |  |
 | focusout | FocusEvent | focus | Yes | No | E1 | projected |  |
-| scroll | Event | scroll | No | No | E1 | projected |  |
-| scrollend | Event | scroll | No | No | E1 | projected |  |
+| scroll | Event | scroll | No | No | E1 | projected | target.scrollLeft, target.scrollTop, target.id, currentTarget.scrollLeft, currentTarget.scrollTop, currentTarget.id |
+| scrollend | Event | scroll | No | No | E1 | projected | target.scrollLeft, target.scrollTop, target.id, currentTarget.scrollLeft, currentTarget.scrollTop, currentTarget.id |
 | beforeinput | InputEvent | editing | Yes | Conditional | E2 | projected | inputType, isComposing |
 | input | InputEvent or Event | editing | Yes | No | E2 | controlled-value | target.value |
 | change | Event | control | Yes | No | E2 | checkbox-radio-editor-single-select | target.value |

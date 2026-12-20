@@ -184,9 +184,14 @@ impl InputTree {
         h: Handle,
     ) -> Result<[ui::ListenerId; 2], ui::Error> {
         let at = self.element(h).ok_or(ui::Error::Invalid)?;
+        self.router.set_scroll_offset(at, [
+            scene.horizontal_range(h).map_or(0.,|v|v.0),
+            scene.scroll_range(h).map_or(0.,|v|v.0),
+        ]);
         let observe = |kind| {
             let tree = self.clone();
-            move |_: ui::ScrollChange| {
+            move |change: ui::ScrollChange| {
+                tree.router.set_scroll_offset(at, change.offset);
                 let ev = Event::new(kind, Data::Base, false, false).unwrap();
                 let _ = tree.router.dispatch(at, &ev);
             }

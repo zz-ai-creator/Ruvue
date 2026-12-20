@@ -8117,7 +8117,14 @@
         ],
         "interface": "Event",
         "name": "scroll",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.scrollLeft",
+          "target.scrollTop",
+          "target.id",
+          "currentTarget.scrollLeft",
+          "currentTarget.scrollTop",
+          "currentTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "scroll",
@@ -8145,7 +8152,14 @@
         ],
         "interface": "Event",
         "name": "scrollend",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.scrollLeft",
+          "target.scrollTop",
+          "target.id",
+          "currentTarget.scrollLeft",
+          "currentTarget.scrollTop",
+          "currentTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "scroll",

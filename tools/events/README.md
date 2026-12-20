@@ -507,3 +507,20 @@ A replacement with the same template id needs a new observation.
 The renderer reports axis-aligned bounds and rectangular clips after
 layout. This does not measure occlusion, rounded masks or painted pixels.
 Visibility tracking, scrollMargin and delayed delivery are unsupported.
+
+### Element scroll capture
+
+Run `python tools/events/scroll.py --browser <chrome>` for native DOM
+and Vue 3.5.22. Both wheel input and scrollBy move a nested anonymous
+scroller, then attempt another scroll past its limit. Only the ancestor
+has listeners. Capture receives scroll and scrollend, its ordinary
+listener receives neither. Compare `python tools/events/matrix.py <cli>
+<ruvis> --case Scroll --scale 1.25` at 1, 1.25 and 2. The candidate
+renderer must expose raw input and scroll notifications.
+
+The Rust handler in [Scroll.rv](Scroll.rv) explicitly requests
+`$event.target.scrollLeft`, `$event.target.scrollTop` and
+`$event.currentTarget.scrollTop`. [ScrollTS.rv](ScrollTS.rv) reads
+the same values from the projected event. The offsets are logical
+pixels sampled for dispatch. These are read-only snapshots. The native renderer settles a burst after 120 ms of quiet.
+The browser comparison checks order and values only.

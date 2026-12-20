@@ -2,6 +2,7 @@
 struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
+    scrolling:std::collections::HashMap<Handle,[ui::ListenerId;2]>,
     sources:std::collections::HashMap<Handle,ui::ListenerId>,
     ready:bool,
     resize:Option<(ruvue_runtime::events::Element,Option<[f32;2]>)>,
@@ -66,10 +67,15 @@ impl Live {
             if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..]){return true}
             for token in tokens.drain(..){scene.unlisten(token);}
             if let Some(token)=state.sources.remove(h){scene.unlisten(token);tree.drag_defaults_remove(*h);}
+            if let Some(ids)=state.scrolling.remove(h){for token in ids{scene.unlisten(token);}}
             tree.remove(*h);
             false
         });
         state.proposals.retain(|el,_|tree.router.mounted(*el));
+        let captures_scroll=self.specs.iter().any(|s|s.standard.iter().any(|(name,_,_)|{
+            let mut parts=name.split('.');
+            matches!(parts.next(),Some("scroll"|"scrollend"))&&parts.any(|p|p=="capture")
+        }));
         let mut selected=Vec::new();
         state.disclosures.retain(|el,_| tree.router.mounted(*el));
         for key in &self.order{
@@ -101,8 +107,21 @@ impl Live {
                 }.map_err(|e|format!("Choice state: {e:?}"))
             };
             // @drag_source
+            // A capture listener needs the descendant's native notification even
+            // when no handler is declared on that scroller. Recheck changing CSS axes.
+            let observe_scroll=spec.standard.iter().any(|(name,_,_)| matches!(name.split('.').next(),Some("scroll"|"scrollend")))
+                || captures_scroll && (m.css_scroll || spec.editor.is_some() || spec.native_ref.is_some() || m.semantics.element_id.is_some());
+            let mut sync_scroll=|scene:&mut Scene|->Result<(),String>{
+                if observe_scroll && !state.scrolling.contains_key(&h){
+                    state.scrolling.insert(h,tree.observe_scroll(scene,h).map_err(|e|format!("Scroll: {e:?}"))?);
+                }else if !observe_scroll && let Some(ids)=state.scrolling.remove(&h){
+                    for id in ids{scene.unlisten(id);}
+                }
+                Ok(())
+            };
             if state.bound.contains_key(key) && let Some(el)=tree.element(h){
                 tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
+                sync_scroll(scene)?;
                 if checkbox || radio {sync_choice(el)?;}
                 continue
             }
@@ -139,7 +158,7 @@ impl Live {
             }
             // @seed_selection
             let mut ids=Vec::new();
-            let mut scroll=false;
+            sync_scroll(scene)?;
             let mut drop_target=false;
             for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
                 let version=m.versions[spec.keys.len()+index].clone();
@@ -151,7 +170,6 @@ impl Live {
                 }
                 // @check_node_parent
                 // @check_clipboard
-                scroll |= matches!(plan.kind,Kind::Scroll|Kind::Scrollend);
                 drop_target |= matches!(plan.kind,Kind::Dragenter|Kind::Dragleave|Kind::Dragover|Kind::Drop);
                 let row=key.1.clone();
                 let queue=self.keys.clone();
@@ -206,6 +224,12 @@ impl Live {
                         Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
                         Data::FormData(data)=>values.push(V::String(data.event_json())),
                         Data::Submit{submitter:Some(el)}=>values.push(V::String(router.id(*el).unwrap_or_default())),
+                        Data::Base if matches!(ctx.event.kind(),Kind::Scroll|Kind::Scrollend)=>{
+                            for node in [ctx.target(),ctx.current_target]{
+                                values.extend(router.scroll_offset(node).unwrap_or_default().map(V::Number));
+                                values.push(V::String(router.id(node).unwrap_or_default()));
+                            }
+                        }
                         Data::Base if matches!(ctx.event.kind(),Kind::Invalid|Kind::Load|Kind::Error|Kind::Abort)=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
                         Data::SelectValue(text)|Data::TextCommit(text)=>values.push(V::String(text.clone())),
                         Data::Composition(text)=>values.push(V::String(text.clone())),
@@ -226,7 +250,6 @@ impl Live {
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;
             }
-            if scroll {ids.extend(tree.observe_scroll(scene,h).map_err(|e|format!("Scroll: {e:?}"))?)}
             if drop_target {ids.push(tree.observe_drop(scene,h).map_err(|e|format!("Drop: {e:?}"))?)}
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
                 state.toggles.push(tree,h,true,None);
