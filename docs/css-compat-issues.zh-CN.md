@@ -92,3 +92,18 @@ CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 R
 
 - P1 先核对 visibility 的继承、子项 visible 覆盖、保留布局、绘制、命中、焦点和无障碍树，再确定 Ruvis 接口需求。
 - P2 单独接入 transition-behavior 与 allow-discrete 简写，验证 visibility 在起止边界的切换、反向、中断和减弱动画。同步检查同一列表中的连续属性。以浏览器冻结时间及双宿主实际帧复验，保留原始警告与失败记录。
+
+## CSS-27 零面积复选框的键盘操作与焦点断言（P1，开放）
+
+daisyUI 5.8.3 drawer.css 暴露此问题。独立样例 Zero.rv 不依赖外部 CSS。
+
+~~~html
+<template><window width="400px" height="240px"><input type="checkbox" style="width:0;height:0;appearance:none" aria-label="Toggle" v-model="state"/><button>Next</button></window></template>
+<script lang="rust">type State=bool;</script>
+~~~
+
+CSS UI 报告 Chrome 首次 Tab 聚焦 Toggle，Space 切换。注册表 Ruvis 0.2.2 的 rust-view 和 static-rust 均跳到 Next。Ruvue 本地 rust-view 独立执行 `ruvue test Zero.rv --scenario zero.json --json`，场景 `[{"key":"Tab"},{"assertFocused":"Next"}]` 通过，换成 Toggle 报 No visible element labelled Toggle。前者证明实际焦点落点，后者只说明查找失败。保留失败基线，不把 Next 定为正确行为。
+
+1. Ruvis 侧已通知核查 ui/input.rs 的 eligible 对 bounds 的依赖。需区分零面积与隐藏、禁用、裁剪和卸载，保留指针命中边界。
+2. Ruvue 的 apps/cli/src/ruvis_inspect.inc 中 assertFocused 经过 inspect_element，名称与角色查找及几何查询都要求绘制边界。计划分离焦点语义与绘制几何，保留同名歧义检查。不得伪造尺寸或修改第三方样式。
+3. 联验两种真实执行路径，检查首次 Tab、Space 按下与释放、模型及选中语义、继续 Tab 到 Next 和反向返回，另测隐藏禁用与指针负例，最后回归原版 drawer.css。
