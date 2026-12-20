@@ -18,7 +18,10 @@ pub use effects::*;
 mod selectors;
 mod transport;
 pub use geometry::DomRect;
-pub use observation::{LayoutObservation, ScrollBehavior, ScrollOptions, StyleSnapshot};
+pub use observation::{
+    LayoutObservation, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions,
+    StyleSnapshot,
+};
 pub use selectors::{Selector, Tree};
 pub(super) use transport::Call;
 pub use transport::{WebError, WebOp, WebValue};
@@ -179,8 +182,8 @@ impl WebElement {
     pub fn scroll_by(&self, options: ScrollOptions) -> bool {
         self.test(WebOp::ScrollBy(options))
     }
-    pub fn scroll_into_view(&self) -> bool {
-        self.test(WebOp::ScrollIntoView)
+    pub fn scroll_into_view(&self, options: ScrollIntoViewOptions) -> bool {
+        self.test(WebOp::ScrollIntoView(options))
     }
     pub fn set_selection_range(
         &self,

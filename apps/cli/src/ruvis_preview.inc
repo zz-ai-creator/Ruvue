@@ -238,9 +238,9 @@ impl Preview {
                 self.bridge.settle(&mut self.live,&mut self.scene).map_err(|e|e.to_string())?;
                 published=true;
             }
-            self.due.retain(|i, _| self.bridge.timers.contains_key(i));
-            for (&i, &(ms, _)) in &self.bridge.timers {
-                if let Some(ms)=ms {self.due.entry(i).or_insert(self.now + ms);}
+            self.due.retain(|i, _| self.bridge.routes.deadlines.contains_key(i));
+            for (&i, &(ms, _)) in &self.bridge.routes.deadlines {
+                self.due.entry(i).or_insert(self.now + ms);
             }
             edited || published
         };
@@ -340,7 +340,7 @@ impl Preview {
                     return Err("Too many timer events in one step".into());
                 }
                 self.tick_scene(time);
-                let (Some(period), repeat) = self.bridge.timers[&i] else {unreachable!()};
+                let (period, repeat) = self.bridge.routes.deadlines[&i];
                 if repeat {
                     self.due.insert(i, time + period);
                 } else {

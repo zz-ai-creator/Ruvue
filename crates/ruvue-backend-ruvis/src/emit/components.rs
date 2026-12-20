@@ -362,7 +362,7 @@ impl Graph {
         g.timers |= !c.setup.timers.is_empty();
         if g.timers {
             g.properties.insert(
-                "__rvTimers".into(),
+                "__rvSchedule".into(),
                 Property {
                     ty: ValueType::String,
                     access: Access::Private,

@@ -6,6 +6,7 @@ pub struct PerformanceEntry {
     pub entry_type: &'static str,
     pub start_time: f64,
     pub duration: f64,
+    pub detail: serde_json::Value,
 }
 pub(crate) struct PerformanceQueue {
     marks: bool,
@@ -93,6 +94,19 @@ impl WebWindow {
         self.host().0.lock().unwrap().origin.1
     }
     pub fn mark(&self, name: &str) -> PerformanceEntry {
+        self.record_mark(name, serde_json::Value::Null)
+    }
+    pub fn mark_with_detail(
+        &self,
+        name: &str,
+        detail: serde_json::Value,
+    ) -> Option<PerformanceEntry> {
+        if serde_json::to_vec(&detail).ok()?.len() > 65536 {
+            return None;
+        }
+        Some(self.record_mark(name, detail))
+    }
+    fn record_mark(&self, name: &str, detail: serde_json::Value) -> PerformanceEntry {
         let s = self.host().0.lock().unwrap();
         let start_time = s.origin.elapsed_at(std::time::Instant::now());
         record(
@@ -100,6 +114,7 @@ impl WebWindow {
             PerformanceEntry {
                 name: name.into(),
                 entry_type: "mark",
+                detail,
                 start_time,
                 duration: 0.,
             },
@@ -132,6 +147,7 @@ impl WebWindow {
             PerformanceEntry {
                 name: name.into(),
                 entry_type: "measure",
+                detail: serde_json::Value::Null,
                 start_time,
                 duration: end - start_time,
             },
@@ -199,8 +215,10 @@ fn record(mut s: std::sync::MutexGuard<'_, State>, entry: PerformanceEntry) -> P
         }
     }
     s.performance.push_back(entry.clone());
-    if shared.is_some() && !was_ready {
-        s.web_ready = true;
+    if shared.is_some() {
+        s.web_ready |= WebChanges::PERFORMANCE;
+    }
+    if shared.is_some() && was_ready == 0 {
         let wake = s.wake.clone();
         drop(s);
         if let Some(wake) = wake {
@@ -233,12 +251,12 @@ fn performance_observers_retain_queued_records_until_drained() {
     window.mark("a");
     assert!(observer.observe(true, false));
     window.clear_marks(None);
-    assert!(host.take_web_ready());
+    assert_eq!(host.take_web_ready(), WebChanges::PERFORMANCE);
     assert_eq!(observer.take_records()[0].name, "a");
     assert!(observer.take_records().is_empty());
     window.measure("b", None, None);
-    assert!(!host.take_web_ready());
+    assert_eq!(host.take_web_ready(), 0);
     drop(observer);
     window.mark("c");
-    assert!(!host.take_web_ready());
+    assert_eq!(host.take_web_ready(), 0);
 }

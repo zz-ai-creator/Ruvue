@@ -1,7 +1,7 @@
 impl Bridge {
     fn capture_host(&self, live: &Live, scene: &Scene,stats:&ui::Stats,present:Option<std::time::Duration>) {
         use ruvue_runtime::app::Viewport;
-        if self.effects.borrow_mut().presented(live,scene){self.app.mark_web_ready();}
+        if self.effects.borrow_mut().presented(live,scene,&self.app){self.app.mark_web_ready(ruvue_runtime::app::WebChanges::LAYOUT);}
         self.ports.borrow_mut().sample(scene,stats,live,present);
         self.ports.borrow_mut().presented(live,&self.app);
         self.app.present(

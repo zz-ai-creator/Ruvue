@@ -112,9 +112,21 @@ mod tools;
 pub use tools::*;
 mod references;
 pub use references::*;
+/// Window readiness bits shared with the generated worker binding.
+#[doc(hidden)]
+pub struct WebChanges;
+impl WebChanges {
+    pub const FRAME: u8 = 1;
+    pub const LAYOUT: u8 = 2;
+    pub const INPUT: u8 = 4;
+    pub const VIEWPORT: u8 = 8;
+    pub const WINDOW: u8 = 16;
+    pub const CLIPBOARD: u8 = 32;
+    pub const PERFORMANCE: u8 = 64;
+}
 #[derive(Default)]
 struct State {
-    web_ready: bool,
+    web_ready: u8,
     origin: TimeOrigin,
     performance: VecDeque<PerformanceEntry>,
     performance_observers: BTreeMap<u64, PerformanceQueue>,
@@ -197,7 +209,7 @@ impl Host {
             s.processing = false;
             if s.clipboard_owner.is_some() {
                 s.reply = Some(reply);
-                s.web_ready = true;
+                s.web_ready |= WebChanges::CLIPBOARD;
             }
         }
     }
@@ -248,24 +260,26 @@ impl Host {
     #[doc(hidden)]
     pub fn present(&self, view: Viewport) {
         let mut state = self.0.lock().unwrap();
-        state.web_ready |= state.view.as_ref().is_none_or(|v| {
+        if state.view.as_ref().is_none_or(|v| {
             v.logical != view.logical
                 || v.physical != view.physical
                 || v.dark != view.dark
                 || v.reduced_motion != view.reduced_motion
-        });
+        }) {
+            state.web_ready |= WebChanges::VIEWPORT;
+        }
         state.view = Some(view);
     }
     #[doc(hidden)]
-    pub fn mark_web_ready(&self) {
-        self.0.lock().unwrap().web_ready = true;
+    pub fn mark_web_ready(&self, sources: u8) {
+        self.0.lock().unwrap().web_ready |= sources;
     }
     #[doc(hidden)]
     pub fn web_ready(&self) -> bool {
-        self.0.lock().unwrap().web_ready
+        self.0.lock().unwrap().web_ready != 0
     }
     #[doc(hidden)]
-    pub fn take_web_ready(&self) -> bool {
+    pub fn take_web_ready(&self) -> u8 {
         std::mem::take(&mut self.0.lock().unwrap().web_ready)
     }
     #[doc(hidden)]
@@ -330,6 +344,11 @@ impl Host {
             return Ok(Text(if args.is_empty() { "null" } else { "false" }.into()));
         }
         let value = match (name.as_str(), args) {
+            ("reportException", [Text(message)]) => {
+                eprintln!("Ruvue Web callback: {message}");
+                self.0.lock().unwrap().web_error = Some(WebError::CallbackException);
+                serde_json::Value::Null
+            }
             ("takeWebError", []) => serde_json::json!(self.take_web_error()),
             ("subscription", []) => serde_json::json!(self.next_subscription()),
             ("events", [Text(ids)]) => {
@@ -393,7 +412,10 @@ impl Host {
                         serde_json::Value::Null
                     }
                     "timeOrigin" => serde_json::json!(w.time_origin()),
-                    "mark" if !trial => serde_json::json!(w.mark(name)),
+                    "mark" if !trial => serde_json::json!(
+                        b.and_then(|raw| serde_json::from_str(&raw).ok())
+                            .and_then(|detail| w.mark_with_detail(name, detail))
+                    ),
                     "measure" if !trial => {
                         serde_json::json!(w.measure(name, b.as_deref(), c.as_deref()))
                     }

@@ -3,7 +3,7 @@ use ruvue_runtime::{
     graphics::{CanvasSource, DrawingSource, Path},
     tasks::{TaskPort, Tasks},
 };
-use std::{collections::BTreeMap, sync::mpsc, time::Duration};
+use std::{sync::mpsc, time::Duration};
 
 const WAIT: Duration = Duration::from_secs(5);
 
@@ -136,9 +136,9 @@ fn late_result_cannot_reach_replacement_after_root_termination() {
         .unwrap();
         worker.checkpoint(WAIT).unwrap();
         let keys = keys.recv_timeout(WAIT).unwrap();
-        let mut clocks = BTreeMap::new();
-        port.update_clocks(&mut clocks);
-        assert_eq!(clocks.len(), 2);
+        let mut clocks = ruvue_runtime::tasks::Routes::default();
+        port.update_routes(&mut clocks);
+        assert_eq!(clocks.deadlines.len(), 2);
         assert!(keys.iter().all(|k| port.graphics().resolve(k).is_some()));
         let identity = worker.instance();
         match exit {
@@ -159,8 +159,8 @@ fn late_result_cannot_reach_replacement_after_root_termination() {
             Err(mpsc::RecvTimeoutError::Disconnected)
         );
         assert!(identity.is_closed());
-        port.update_clocks(&mut clocks);
-        assert!(clocks.is_empty());
+        port.update_routes(&mut clocks);
+        assert!(clocks.deadlines.is_empty());
         assert!(keys.iter().all(|k| port.graphics().resolve(k).is_none()));
         let mut next = Tasks::attach(&port, &owner);
         next.after("timer", 50, |done| *done = true).unwrap();
@@ -178,10 +178,10 @@ fn late_result_cannot_reach_replacement_after_root_termination() {
         release.send(()).unwrap();
         assert!(cancelled.recv_timeout(WAIT).unwrap());
         assert_eq!(port.next(None).unwrap(), None);
-        port.update_clocks(&mut clocks);
-        assert_eq!(clocks.len(), 1);
+        port.update_routes(&mut clocks);
+        assert_eq!(clocks.deadlines.len(), 1);
         let mut done = false;
-        assert!(next.deliver(&mut done, *clocks.keys().next().unwrap(), true));
+        assert!(next.deliver(&mut done, *clocks.deadlines.keys().next().unwrap(), true));
         assert!(done);
         done = false;
         start.send(()).unwrap();

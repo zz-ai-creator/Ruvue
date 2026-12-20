@@ -27,8 +27,8 @@ impl State {
         if !view.cancel_animation_frame(&id){return}
         let Some(animation)=root.animate([app::OpacityKeyframe{opacity:1.},app::OpacityKeyframe{opacity:0.9}],10000) else{return};
         if !animation.pause()||!animation.play()||!animation.cancel(){return}
-        if !editor.set_selection_range(1,3,app::SelectionDirection::None)||editor.selection_direction().as_deref()!=Some("none"){return}
-        if !editor.set_selection_range(1,1,app::SelectionDirection::Backward)||editor.selection_direction().as_deref()!=Some("backward"){return}
+        if !editor.set_selection_range(1,3,app::SelectionDirection::None)||editor.selection_direction()!=Some(app::SelectionDirection::None){return}
+        if !editor.set_selection_range(1,1,app::SelectionDirection::Backward)||editor.selection_direction()!=Some(app::SelectionDirection::Backward){return}
         editor.set_selection_range(1,3,app::SelectionDirection::Backward);
         self.selected=editor.selected_text().unwrap_or_default();
     }

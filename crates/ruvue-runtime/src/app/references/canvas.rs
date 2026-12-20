@@ -1,4 +1,57 @@
 use super::*;
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextMetrics {
+    pub width: f32,
+    pub font_bounding_box_ascent: f32,
+    pub font_bounding_box_descent: f32,
+}
+/// Straight RGBA8. The script bridge uses a packed string, never a JSON number array.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ImageData {
+    pub width: u32,
+    pub height: u32,
+    #[serde(with = "rgba")]
+    pub data: Vec<u8>,
+}
+impl ImageData {
+    pub fn byte_len([w, h]: [u32; 2]) -> Option<usize> {
+        let n = u64::from(w) * u64::from(h);
+        (1..=262144).contains(&n).then(|| n as usize * 4)
+    }
+    pub fn new(size: [u32; 2]) -> Option<Self> {
+        Some(Self {
+            width: size[0],
+            height: size[1],
+            data: vec![0; Self::byte_len(size)?],
+        })
+    }
+    pub fn valid(&self) -> bool {
+        Self::byte_len([self.width, self.height]) == Some(self.data.len())
+    }
+}
+mod rgba {
+    use serde::{Deserialize, Deserializer, Serializer};
+    const HEX: &[u8] = b"0123456789abcdef";
+    pub fn serialize<S: Serializer>(data: &[u8], s: S) -> Result<S::Ok, S::Error> {
+        let mut hex = String::with_capacity(data.len() * 2);
+        for &b in data {
+            hex.push(HEX[(b >> 4) as usize] as char);
+            hex.push(HEX[(b & 15) as usize] as char)
+        }
+        s.serialize_str(&hex)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
+        let text = String::deserialize(d)?;
+        if text.len() > 2097152 || !text.len().is_multiple_of(2) || !text.is_ascii() {
+            return Err(serde::de::Error::custom("Invalid RGBA length"));
+        }
+        (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).map_err(serde::de::Error::custom))
+            .collect()
+    }
+}
 pub struct CanvasRenderingContext2D(WebElement);
 impl WebElement {
     pub fn get_context_2d(&self) -> Option<CanvasRenderingContext2D> {
@@ -7,6 +60,73 @@ impl WebElement {
     }
 }
 impl CanvasRenderingContext2D {
+    pub fn get_transform(&self) -> Option<[f32; 6]> {
+        if let WebValue::Matrix(m) = self.0.call(WebOp::GetTransform) {
+            Some(m)
+        } else {
+            None
+        }
+    }
+    pub fn measure_text(&self, text: &str) -> Option<TextMetrics> {
+        if text.len() > 65536 {
+            return None;
+        }
+        if let WebValue::Metrics(m) = self.0.call(WebOp::MeasureText(text.into())) {
+            Some(m)
+        } else {
+            None
+        }
+    }
+    pub fn is_point_in_path(&self, point: [f32; 2], even_odd: bool) -> bool {
+        self.0.test(WebOp::IsPointInPath(point, even_odd))
+    }
+    pub fn is_point_in_stroke(&self, point: [f32; 2]) -> bool {
+        self.0.test(WebOp::IsPointInStroke(point))
+    }
+    pub fn line_dash_offset(&self) -> Option<f32> {
+        if let WebValue::Number(n) = self.0.call(WebOp::LineDashOffset) {
+            Some(n as f32)
+        } else {
+            None
+        }
+    }
+    pub fn set_line_dash_offset(&self, offset: f32) -> bool {
+        self.0.test(WebOp::SetLineDashOffset(offset))
+    }
+    pub fn get_line_dash(&self) -> Option<Vec<f32>> {
+        if let WebValue::Dash(v) = self.0.call(WebOp::GetLineDash) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn create_image_data(&self, size: [u32; 2]) -> Option<ImageData> {
+        ImageData::new(size)
+    }
+    pub fn get_image_data(&self, at: [i32; 2], size: [u32; 2]) -> Option<ImageData> {
+        ImageData::byte_len(size)?;
+        if let WebValue::Pixels(data) = self.0.call(WebOp::GetImageData(at, size)) {
+            Some(data)
+        } else {
+            None
+        }
+    }
+    pub fn put_image_data(&self, data: ImageData, at: [i32; 2]) -> bool {
+        data.valid() && self.0.test(WebOp::PutImageData(data, at))
+    }
+    /// Source is a mounted 2D canvas in this window.
+    pub fn draw_image(
+        &self,
+        source: &WebElement,
+        crop: Option<[f32; 4]>,
+        at: [f32; 2],
+        size: Option<[f32; 2]>,
+    ) -> bool {
+        Arc::ptr_eq(&self.0.host.0, &source.host.0)
+            && self
+                .0
+                .test(WebOp::DrawImage(source.instance, crop, at, size))
+    }
     pub fn fill_style(&self) -> Option<String> {
         if let WebValue::Text(s) = self.0.call(WebOp::FillStyle) {
             Some(s)

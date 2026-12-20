@@ -4,7 +4,45 @@ use super::*;
 #[serde(rename_all = "camelCase")]
 pub enum ObservationKind {
     Resize,
-    Intersection(Vec<f64>),
+    Intersection {
+        thresholds: Vec<f64>,
+        margin: [RootMargin; 4],
+    },
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RootMargin {
+    Px(f64),
+    Percent(f64),
+}
+impl RootMargin {
+    pub fn pixels(self, width: f64) -> f64 {
+        match self {
+            Self::Px(n) => n,
+            Self::Percent(n) => width * (n / 100.),
+        }
+    }
+}
+impl ObservationKind {
+    pub fn intersection(thresholds: Vec<f64>) -> Self {
+        Self::Intersection {
+            thresholds,
+            margin: [RootMargin::Px(0.); 4],
+        }
+    }
+    pub fn valid(&self) -> bool {
+        match self {
+            Self::Resize => true,
+            Self::Intersection { thresholds, margin } => {
+                thresholds.len() <= 128
+                    && thresholds.iter().all(|v| (0.0..=1.).contains(v))
+                    && margin.iter().all(|v| {
+                        let n = v.pixels(100.);
+                        n.is_finite() && n <= 0. && n >= -1e6
+                    })
+            }
+        }
+    }
 }
 #[doc(hidden)]
 pub struct LayoutSubscription {
@@ -22,9 +60,24 @@ impl LayoutSubscription {
             pending: None,
         }
     }
-    pub fn no_box(&mut self) {
+    pub fn root_bounds(&self, [w, h]: [f32; 2]) -> DomRect {
+        let (w, h) = (f64::from(w), f64::from(h));
+        let [top, right, bottom, left] = match &self.kind {
+            ObservationKind::Resize => [0.; 4],
+            ObservationKind::Intersection { margin, .. } => margin.map(|m| m.pixels(w)),
+        };
+        DomRect::new(
+            -left,
+            -top,
+            (w + left + right).max(0.),
+            (h + top + bottom).max(0.),
+        )
+    }
+    pub fn no_box(&mut self, time: f64, root_bounds: DomRect) {
         match self.kind {
-            ObservationKind::Intersection(_) => self.sample(LayoutObservation {
+            ObservationKind::Intersection { .. } => self.sample(LayoutObservation {
+                time,
+                root_bounds,
                 rect: None,
                 intersection_rect: DomRect::new(0., 0., 0., 0.),
                 intersection_ratio: 0.,
@@ -41,7 +94,7 @@ impl LayoutSubscription {
             ObservationKind::Resize => {
                 prev.rect.map(|r| (r.width, r.height)) != next.rect.map(|r| (r.width, r.height))
             }
-            ObservationKind::Intersection(thresholds) => {
+            ObservationKind::Intersection { thresholds, .. } => {
                 prev.is_intersecting != next.is_intersecting
                     || thresholds
                         .iter()
@@ -150,22 +203,22 @@ impl WebElement {
 }
 #[test]
 fn hidden_and_reentry() {
-    let mut sub = LayoutSubscription::new(5, ObservationKind::Intersection(vec![0.5]));
+    let mut sub = LayoutSubscription::new(5, ObservationKind::intersection(vec![0.5]));
     let rect = |x| LayoutObservation::clipped(DomRect::new(x, 1., 4., 4.), [10., 10.]);
     sub.sample(rect(9.));
     assert!(sub.pending.take().unwrap().is_intersecting);
     sub.sample(rect(8.));
     assert_eq!(sub.pending.take().unwrap().intersection_ratio, 0.5);
-    sub.no_box();
+    sub.no_box(0., DomRect::new(0., 0., 10., 10.));
     assert_eq!(sub.pending.take().unwrap().rect, None);
-    sub.no_box();
+    sub.no_box(0., DomRect::new(0., 0., 10., 10.));
     assert!(sub.pending.is_none());
     sub.sample(rect(8.));
     assert!(sub.pending.take().unwrap().is_intersecting);
 }
 #[test]
 fn sample_on_threshold_crossings() {
-    let mut sub = LayoutSubscription::new(2, ObservationKind::Intersection(vec![0.]));
+    let mut sub = LayoutSubscription::new(2, ObservationKind::intersection(vec![0.]));
     for (x, changed) in [
         (0., true),
         (2., false),

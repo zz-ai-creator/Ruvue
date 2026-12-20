@@ -57,11 +57,12 @@ fn eager_fields(plan: &Plan) -> BTreeMap<usize, BTreeSet<usize>> {
     sites
 }
 
-type Timer = (u64, Option<u64>, bool);
+type Timer = (u64, u64, bool);
+type ScriptPlan = (Vec<Timer>, u8);
 #[derive(serde::Deserialize)]
 struct Packet(
     Vec<(usize, serde_json::Value)>,
-    Vec<Timer>,
+    ScriptPlan,
     Vec<(usize, Vec<serde_json::Value>)>,
     #[serde(default)] Vec<u64>,
     #[serde(default)] bool,
@@ -94,15 +95,33 @@ fn scalar(v: serde_json::Value, ty: &Type) -> Result<Scalar> {
 #[derive(Default)]
 struct Timers {
     owner: Option<(TaskPort, Arc<(String, String)>)>,
-    initial: Vec<Timer>,
+    initial: ScriptPlan,
+    web: Option<(usize, u8)>,
     routes: BTreeMap<u64, usize>,
 }
 impl Timers {
-    fn sync(&mut self, timers: Vec<Timer>) -> Result<()> {
+    fn sync(&mut self, (timers, sources): ScriptPlan) -> Result<()> {
         let Some((port, key)) = &self.owner else {
-            self.initial = timers;
+            self.initial = (timers, sources);
             return Ok(());
         };
+        match self.web {
+            Some((id, _)) if sources == 0 => {
+                port.remove(id);
+                self.web = None;
+            }
+            Some((id, old)) if sources != old => {
+                port.update_web(id, sources);
+                self.web = Some((id, sources));
+            }
+            None if sources != 0 => {
+                let id = port
+                    .register_web(key, sources)
+                    .map_err(|_| error("Cannot subscribe to Web results"))?;
+                self.web = Some((id, sources));
+            }
+            _ => {}
+        }
         let live = timers.iter().map(|t| t.0).collect::<BTreeSet<_>>();
         self.routes.retain(|local, id| {
             if live.contains(local) {
@@ -125,6 +144,9 @@ impl Timers {
 impl Drop for Timers {
     fn drop(&mut self) {
         if let Some((port, _)) = &self.owner {
+            if let Some((id, _)) = self.web {
+                port.remove(id);
+            }
             for id in self.routes.values() {
                 port.remove(*id);
             }
@@ -413,6 +435,13 @@ impl Component for ScriptRoot {
     }
     fn detach_tasks(&mut self) {
         self.timers = Timers::default();
+    }
+    fn handle_web_ready(&mut self, id: usize, sources: u8) -> Result<bool> {
+        if self.timers.web.is_none_or(|(route, _)| id != route) {
+            return Ok(false);
+        }
+        self.dispatch(&[Value::Null, Value::Null, Value::Number(sources.into())])?;
+        Ok(true)
     }
     fn handle_task(&mut self, id: usize, clock: bool) -> Result<bool> {
         if clock

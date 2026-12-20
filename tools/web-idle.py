@@ -20,9 +20,9 @@ const view=document.defaultView
 view.addEventListener("resize",()=>{})
 setTimeout(()=>{
   const el=document.getElementById("probe")
-  const observer=new view.ResizeObserver(()=>{status.value="ready"})
+  const observer=new view.ResizeObserver(()=>{status.value="ready";throw Error("probe-layout")})
   observer.observe(el)
-  view.requestAnimationFrame(()=>{status.value="ready"})
+  view.requestAnimationFrame(()=>{status.value="ready";throw Error("probe-frame")})
 },50)
 setTimeout(()=>currentWindow("close"),1600)
 </script>'''
@@ -39,11 +39,16 @@ def check(cli, engine, entry):
     frames = [json.loads(line) for line in result.stderr.splitlines()
               if line.startswith("{") and '"ruvue.frame"' in line]
     assert frames, result.stderr
+    for marker in ("probe-layout","probe-frame"):
+        assert any("Ruvue Web callback:" in line and marker in line for line in result.stderr.splitlines()), result.stderr
+    stable = [f for f in frames if 400 < f["elapsedMs"] < 1400]
+    assert not any(f["worker"]["events"] or f["wakes"] for f in stable), stable
+    assert len(stable)<5, stable
     # Two explicit timeouts and one or two batches for frame/layout.
     # Shutdown may close before publishing the final batch.
     events = sum(frame["worker"]["events"] for frame in frames)
     assert 2 <= events <= 8, (engine, events)
-    print(engine, len(frames), "desktop frames,", events, "worker events in 1600 ms")
+    print(engine, len(stable),"stable frames,",len(frames), "desktop frames,", events, "worker events in 1600 ms")
 
 
 with tempfile.TemporaryDirectory() as folder:

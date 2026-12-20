@@ -19,6 +19,15 @@ function start() {
   if(!ctx || ctx !== el.getContext("2d")) return
   if(!ctx.save() || !ctx.reset() || !ctx.restore() || !ctx.setTransform(1,0,0,1,1,1) || !ctx.transform(1,0,0,1,0,0) || !ctx.resetTransform())return
   if(!ctx.beginPath() || !ctx.roundRect(2,2,10,10,[1,2]) || !ctx.arcTo(2,2,5,5,1) || !ctx.ellipse(5,5,2,1,0,0,3) || !ctx.setLineDash([2,3]) || !ctx.stroke())return
+  if(!ctx.beginPath()||!ctx.rect(1,1,20,20)||!ctx.isPointInPath(10,10)||!ctx.isPointInStroke(1,1))return
+  ctx.lineDashOffset=1
+  if(!ctx.save()||!ctx.setLineDash([2])||ctx.getLineDash().length!==2||!ctx.restore()||ctx.lineDashOffset!==1)return
+  if(!ctx.measureText("hello").width||ctx.getTransform().a!==1)return
+  const pixel=ctx.createImageData(1,1)
+  pixel.data[0]=123
+  pixel.data[3]=255
+  if(!ctx.putImageData(pixel,0,0)||ctx.getImageData(0,0,1,1).data[0]!==123)return
+  if(!ctx.drawImage(el,0,0,1,1,1,1,1,1)||ctx.getImageData(1,1,1,1).data[0]!==123)return
   ctx.fillStyle="#335599"
   if(ctx.fillStyle!=="#335599" || ctx.rotate(NaN))return
   ctx.strokeStyle="#abcdef"
@@ -29,7 +38,11 @@ function start() {
   if(!ctx.beginPath() || !ctx.arc(20,20,8,0,3) || !ctx.stroke())return
   if(!ctx.fillRect(1,1,20,20)) return
   const view=document.defaultView
+  if(document.querySelectorAll("#plot").item(0)!==el)return
+  if(view.DOMRect.fromRect({x:4,width:-2}).toJSON().left!==2)return
   const perf=view.performance
+  if(!view.PerformanceObserver.supportedEntryTypes.includes("mark"))return
+  if(!view.AbortSignal.any([view.AbortSignal.abort("done")]).aborted)return
   const controller=new view.AbortController()
   view.addEventListener("resize",()=>{status.value="unexpected"},{signal:controller.signal})
   controller.abort()
@@ -39,7 +52,7 @@ function start() {
     timing.disconnect()
   })
   timing.observe({entryTypes:["mark","measure"]})
-  perf.mark("start")
+  if(perf.mark("start",{detail:{ok:true}}).detail.ok!==true)return
   timing.observe({entryTypes:["measure"]})
   if(!perf.measure("paint","start") || perf.getEntriesByType("measure").length!==1)return
   perf.clearMarks()
@@ -51,11 +64,12 @@ function start() {
     resize.disconnect()
   })
   const intersection=new view.IntersectionObserver(entries=>{
-    if(entries[0].isIntersecting)done()
+    if(entries[0].isIntersecting && entries[0].time>=0 && entries[0].rootBounds.left===1)done()
     intersection.disconnect()
-  },{threshold:[0,0.5,1]})
+  },{threshold:[0,0.5,1],rootMargin:"-1px"})
   resize.observe(el)
   intersection.observe(el)
+  view.requestAnimationFrame(()=>{throw Error("isolated callback")})
   view.requestAnimationFrame(first=>{
     view.requestAnimationFrame(second=>{if(second>first)done()})
   })

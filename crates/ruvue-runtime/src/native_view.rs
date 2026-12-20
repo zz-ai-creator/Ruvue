@@ -190,6 +190,9 @@ pub trait Component {
         self.attach_tasks(port, key);
         Ok(())
     }
+    fn handle_web_ready(&mut self, id: usize, _sources: u8) -> Result<bool> {
+        Ok(self.deliver_task(id, true))
+    }
     fn handle_task(&mut self, id: usize, clock: bool) -> Result<bool> {
         Ok(self.deliver_task(id, clock))
     }
@@ -1688,6 +1691,14 @@ impl Behavior for NativeView {
         ) {
             let frame = name == "__rvFrameReady";
             let clock = name != "__rvTaskReady";
+            let (sources, args) = if name == "__rvWebReady" {
+                let [Value::Number(mask), ids @ ..] = args else {
+                    return Err(error("Invalid Web changes"));
+                };
+                (Some(*mask as u8), ids)
+            } else {
+                (None, args)
+            };
             if args.is_empty() || (name != "__rvWebReady" && args.len() != 1) {
                 return Err(error("Invalid task batch"));
             }
@@ -1708,7 +1719,10 @@ impl Behavior for NativeView {
                 };
                 if let Some(key) = owner
                     && let Some(instance) = self.instances.get_mut(key.as_ref())
-                    && instance.component.handle_task(id, clock)?
+                    && match sources {
+                        Some(mask) => instance.component.handle_web_ready(id, mask)?,
+                        None => instance.component.handle_task(id, clock)?,
+                    }
                 {
                     instance.cache.clear();
                     let events = instance.component.take_events();

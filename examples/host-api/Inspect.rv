@@ -2,6 +2,7 @@
   <window title="Inspect notes" width="420px" height="460px">
     <div id="panel" class="panel">
       <text id="caption">Notes</text>
+      <div id="marker" style="height: 12px; flex-shrink: 0;"/>
       <div class="gap"/>
       <button id="end" @click="read">Last</button>
     </div>
@@ -26,6 +27,12 @@ function probe() {
   const caption = document.getElementById("caption")
   measure.value = caption.native.measure(null) || ""
   const panel = document.getElementById("panel")
+  const marker = document.getElementById("marker")
+  if (!marker.scrollIntoView()) return
+  const first = panel.scrollTop
+  if (!(first > 0) || !marker.scrollIntoView() || panel.scrollTop !== first) return
+  if (!marker.scrollIntoView({block:"nearest"}) || panel.scrollTop !== first) return
+  panel.scrollTo({top:0})
   panel.addEventListener("scroll", event => {
     if (event.currentTarget === panel && panel.scrollTop > 0) status.value = "Scrolled"
   }, {once:true})

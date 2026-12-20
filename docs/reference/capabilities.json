@@ -9969,7 +9969,10 @@
         "AbortSignal": [
           "aborted",
           "reason",
-          "throwIfAborted"
+          "throwIfAborted",
+          "abort",
+          "timeout",
+          "any"
         ],
         "rust": "Subscription drop or remove_event_listener"
       },
@@ -10003,15 +10006,25 @@
           "arcTo",
           "ellipse",
           "roundRect",
+          "getLineDash",
+          "getTransform",
+          "measureText",
+          "isPointInPath",
+          "isPointInStroke",
+          "getImageData",
+          "createImageData",
+          "putImageData",
+          "drawImage",
           "fillText",
           "strokeText"
         ],
-        "scope": "initial logical size, exclusive, paths and #rrggbb fill",
+        "scope": "initial logical size, exclusive, paths and #rrggbb fill, drawImage from mounted 2D canvas, straight RGBA8 up to 262144 pixels, transform returns six coefficients",
         "state": [
           "globalAlpha",
           "strokeStyle",
           "lineWidth",
-          "fillStyle"
+          "fillStyle",
+          "lineDashOffset"
         ]
       },
       "clipboard": {
@@ -10024,7 +10037,7 @@
           "writeText"
         ]
       },
-      "collections": "live read-only, iteration snapshots membership",
+      "collections": "live read-only children with id-only namedItem, static NodeList.item, iteration snapshots membership",
       "commands": [
         "setPointerCapture",
         "hasPointerCapture",
@@ -10106,8 +10119,8 @@
         "synchronous worker cancellation"
       ],
       "observers": {
-        "IntersectionObserver": "rectangular clip, takeRecords, up to 128 thresholds",
-        "PerformanceObserver": "mark and measure, 512 pending",
+        "IntersectionObserver": "rectangular clip, takeRecords, time, rootBounds, inward rootMargin in px or %, up to 128 thresholds",
+        "PerformanceObserver": "mark and measure, supportedEntryTypes, JSON mark detail up to 65536 bytes, 512 pending",
         "ResizeObserver": "presented border box",
         "delivery": "coalesced worker"
       },
@@ -10142,7 +10155,7 @@
         "visibilityState"
       ],
       "returns": "synchronous boolean",
-      "selection": "UTF-16 offsets, anchor-derived direction, collapsed none, noncollapsed none reads forward",
+      "selection": "UTF-16 offsets, explicit direction retained while endpoints match",
       "selectorError": "Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
       "selectors": "ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
       "source": "UI thread Live / Scene",
@@ -10165,6 +10178,7 @@
         "afterAcceptance": "wait for UI result",
         "error": "takeWebError",
         "errors": [
+          "callbackException",
           "queueFull",
           "expired",
           "disconnected",

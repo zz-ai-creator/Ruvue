@@ -1,31 +1,40 @@
-fn web_intersection(scene:&Scene,h:Handle,rect:ruvue_runtime::app::DomRect)->ruvue_runtime::app::LayoutObservation{
-    use ruvue_runtime::app::LayoutObservation;
+fn web_intersection(scene:&Scene,h:Handle,rect:ruvue_runtime::app::DomRect,root:ruvue_runtime::app::DomRect,time:f64)->ruvue_runtime::app::LayoutObservation{
     let [w,height]=scene.logical_size().map(f64::from);
     let [pw,ph]=scene.physical_size().map(f64::from);
-    if let Ok(Some(clip))=scene.clip_bounds(h) && pw>0. && ph>0.{
+    let bounds=if let Ok(Some(clip))=scene.clip_bounds(h) && pw>0. && ph>0.{
         let [l,t,r,b]=clip.edges().map(f64::from);
-        LayoutObservation::intersect(rect,[(l*w/pw).max(0.),(t*height/ph).max(0.),(r*w/pw).min(w),(b*height/ph).min(height)])
-    }else{LayoutObservation::clipped(rect,scene.logical_size())}
+        [(l*w/pw).max(root.left),(t*height/ph).max(root.top),(r*w/pw).min(root.right),(b*height/ph).min(root.bottom)]
+    }else{[root.left,root.top,root.right,root.bottom]};
+    let mut record=ruvue_runtime::app::LayoutObservation::intersect(rect,bounds);
+    record.time=time;
+    record.root_bounds=root;
+    record
 }
 #[derive(Default)]
 struct WebEffects {
     serial:u32,
+    // First Web write since presentation, in the coordinate system of layout_bounds.
+    scroll_origins:BTreeMap<u64,[f64;2]>,
     directions:BTreeMap<u64,([usize;2],ruvue_runtime::app::SelectionDirection)>,
     observations:BTreeMap<u32,(u64,ruvue_runtime::app::LayoutSubscription)>,
     animations:BTreeMap<u32,(u64,ui::ClockId,u64,bool)>,
 }
 impl WebEffects {
-    fn presented(&mut self,live:&Live,scene:&Scene)->bool{
+    fn presented(&mut self,live:&Live,scene:&Scene,app:&ruvue_runtime::app::Host)->bool{
+        self.scroll_origins.clear();
         self.directions.retain(|&id,(offsets,_)|live.by_instance(id).and_then(|(_,node)|scene.editor(node.handle)).is_some_and(|ed|ed.selection_offsets()==*offsets));
+        if self.observations.is_empty(){return false}
+        let time=app.document().default_view().performance_now();
         let mut ready=false;
         self.observations.retain(|_,(owner,sub)|{
             let Some((_,node))=live.by_instance(sub.instance) else{ready|=*owner!=0;return *owner!=0};
             let pending=sub.pending.is_some();
+            let root=sub.root_bounds(scene.logical_size());
             if let Ok(Some(bounds))=scene.layout_bounds(node.handle){
                 use ruvue_runtime::app::DomRect;
                 let [x,y,w,h]=bounds.map(f64::from);
-                sub.sample(web_intersection(scene,node.handle,DomRect::new(x,y,w,h)));
-            }else{sub.no_box()}
+                sub.sample(web_intersection(scene,node.handle,DomRect::new(x,y,w,h),root,time));
+            }else{sub.no_box(time,root)}
             ready|=!pending&&sub.pending.is_some();
             true
         });
@@ -39,8 +48,7 @@ impl WebEffects {
         }
         match op{
             W::Observe(kind,owner)=>{
-                if let ruvue_runtime::app::ObservationKind::Intersection(values)=&kind
-                    && (values.len()>128||values.iter().any(|v|!(0.0..=1.).contains(v))){return V::Missing}
+                if !kind.valid(){return V::Missing}
                 self.observations.insert(self.serial,(owner,LayoutSubscription::new(instance,kind)));
                 V::Number(self.serial.into())
             }

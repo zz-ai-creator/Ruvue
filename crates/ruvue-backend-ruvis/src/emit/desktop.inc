@@ -1,7 +1,7 @@
 use ruvis::desktop;
 #[derive(Default)]
 struct FrameTrace {
-    window:u64, frame:u64, transaction:u64, last_record:u64,
+    started:Option<std::time::Instant>,window:u64, frame:u64, transaction:u64, last_record:u64,
     completed_batches:u64,
     syncs:u64, sync_ns:u64, wakes:Arc<std::sync::atomic::AtomicU64>,
 }
@@ -11,7 +11,7 @@ impl FrameTrace {
         static NEXT:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(1);
         scene.trace(2048);
         scene.set_render_timing(true);
-        Some(Self{window:NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed),..Self::default()})
+        Some(Self{started:Some(std::time::Instant::now()),window:NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed),..Self::default()})
     }
     fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize,submitted:u64,worker:ruvue_runtime::WorkerProfile,binding_ns:u64) {
         use ruvue_runtime::app::payload;
@@ -47,7 +47,7 @@ impl FrameTrace {
             "paths":stats.gpu_paths,"readbackBytes":stats.gpu_readback_bytes,"uploadBytes":stats.gpu_upload_bytes});
         #[cfg(not(feature = "gles"))]
         let gpu=payload!(null);
-        let entry=payload!({"kind":"ruvue.frame","version":1,"window":self.window,"frame":self.frame,
+        let entry=payload!({"kind":"ruvue.frame","elapsedMs":self.started.map(|t|t.elapsed().as_secs_f64()*1000.),"version":1,"window":self.window,"frame":self.frame,
             "transaction":self.transaction,"syncs":self.syncs,"mounted":mounted,
             "wakes":self.wakes.swap(0,std::sync::atomic::Ordering::Relaxed),
             "inputs":inputs,"scrolls":scrolls,"lost":lost,"ns":work,"worker":batches,"gpu":gpu,
@@ -64,7 +64,7 @@ struct WindowState {
     bridge: Bridge,
     live: Live,
     clipboard: Option<desktop::SystemClipboard>,
-    armed: bool,
+    watchdog: Option<(std::time::Instant,ui::ClockId)>,
     clocks: BTreeMap<usize, ui::ClockId>,
     failure: Option<String>,
 }
@@ -113,11 +113,10 @@ fn observe(view: &mut WindowState, scene: &mut Scene) {
 fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     let mut view = state.borrow_mut();
     observe(&mut view, scene);
-    if !view.bridge.mounted || view.failure.is_some() {
-        return;
-    }
-    // Native workers wake this loop on reply. Submit input on this pass and
-    // drain ready replies on wake. Keep arm() as the deadline watchdog.
+    if view.failure.is_some(){return}
+    // Mount hooks need the first captured viewport and a connected wake endpoint.
+    if !view.bridge.mounted && view.bridge.app.viewport().is_none(){return}
+    // Worker replies wake the desktop. Only a real deadline needs a timer.
     if view.bridge.session.worker.queued() != 0 || view.bridge.session.worker.busy() {
         match view.bridge.frame() {
             Ok(true) => view.sync(scene),
@@ -126,6 +125,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
         }
         if view.failure.is_some() { return; }
     }
+    if !view.bridge.mounted {drop(view);watchdog(scene,state);return}
     // @watch_update
     {
         let WindowState {
@@ -180,8 +180,9 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
             Err(e)=>{view.fail(e);return}
         }
     }
-    let schedule = view.bridge.timers.clone();
-    view.clocks.retain(|i, clock| {
+    let WindowState{bridge,clocks,..}=&mut *view;
+    let schedule=&bridge.routes.deadlines;
+    clocks.retain(|i, clock| {
         if schedule.contains_key(i) {
             true
         } else {
@@ -189,9 +190,8 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
             false
         }
     });
-    for (i, (ms, repeat)) in schedule {
-        let Some(ms)=ms else{continue};
-        if !view.clocks.contains_key(&i) {
+    for (&i, &(ms, repeat)) in schedule {
+        if !clocks.contains_key(&i) {
             let weak = Rc::downgrade(state);
             let clock = scene
                 .timer(
@@ -201,61 +201,54 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
                     move |s, _| {
                         let Some(state) = weak.upgrade() else { return };
                         let mut view = state.borrow_mut();
-                        if view.failure.is_some() || !view.bridge.timers.contains_key(&i) {
+                        if view.failure.is_some() || !view.bridge.routes.deadlines.contains_key(&i) {
                             return;
                         }
                         if let Err(e) = view.bridge.tick(i) {
                             view.fail(e);
                         }
                         drop(view);
-                        arm(s, state);
+                        submit(s,&state);
                     },
                 )
                 .unwrap();
-            view.clocks.insert(i, clock);
+            clocks.insert(i, clock);
         }
     }
-    if view.bridge.session.worker.queued() > 0 || view.bridge.session.worker.busy() {
-        drop(view);
-        arm(scene, state.clone());
-    }
+    drop(view);
+    watchdog(scene,state);
 }
-
-// Batch queued events without waiting for the script worker.
-fn arm(scene: &mut Scene, state: Rc<RefCell<WindowState>>) {
-    {
-        let mut view = state.borrow_mut();
-        if view.armed || view.failure.is_some() {
-            return;
+fn submit(scene:&mut Scene,state:&Rc<RefCell<WindowState>>){
+    let mut view=state.borrow_mut();
+    if view.failure.is_some(){return}
+    if !view.bridge.mounted && view.bridge.app.viewport().is_none(){return}
+    match view.bridge.frame(){
+        Ok(true)=>view.sync(scene),
+        Ok(false)=>{},
+        Err(e)=>view.fail(e)
+    }
+    drop(view);
+    watchdog(scene,state);
+}
+fn watchdog(scene:&mut Scene,state:&Rc<RefCell<WindowState>>){
+    let mut view=state.borrow_mut();
+    let deadline=view.bridge.deadline;
+    let busy=view.failure.is_none()&&view.bridge.session.worker.busy();
+    if busy && view.watchdog.is_some_and(|(d,_)|d==deadline){return}
+    if let Some((_,id))=view.watchdog.take(){scene.stop(id);}
+    if !busy{return}
+    let weak=Rc::downgrade(state);
+    let delay=deadline.saturating_duration_since(std::time::Instant::now()).max(Duration::from_micros(1));
+    match scene.timer(scene.root(),delay,false,move |scene,_|{
+        if let Some(state)=weak.upgrade(){
+            state.borrow_mut().watchdog=None;
+            submit(scene,&state);
         }
-        view.armed = true;
+    }){
+        Ok(id)=>view.watchdog=Some((deadline,id)),
+        Err(e)=>view.fail(format!("Worker deadline: {e:?}")),
     }
-    scene
-        .timer(
-            scene.root(),
-            Duration::from_millis(16),
-            false,
-            move |s, _| {
-                let mut view = state.borrow_mut();
-                view.armed = false;
-                if view.failure.is_some() {
-                    return;
-                }
-                observe(&mut view, s);
-                match view.bridge.frame() {
-                    Ok(true) => view.sync(s),
-                    Ok(false) => {}
-                    Err(e) => view.fail(e),
-                }
-                if view.bridge.session.worker.busy() {
-                    drop(view);
-                    arm(s, state.clone());
-                }
-            },
-        )
-        .unwrap();
 }
-
 
 use ruvue_runtime::app::{DesktopCommand,WindowLease};
 type Presentation=Box<dyn FnMut(&Scene,&ui::Stats,&desktop::Wake,&WindowState)>;
@@ -334,7 +327,7 @@ fn desktop_parts(
         frame_trace,
         // @watch_init
         clipboard: None,
-        armed: false,
+        watchdog: None,
         clocks: BTreeMap::new(),
         failure: None,
     }));
@@ -342,7 +335,7 @@ fn desktop_parts(
     state.borrow_mut().live.images.wake(move || {
         if let Some(w)=endpoint.get(){w.update(Vec::new);}
     });
-    arm(&mut scene, state.clone());
+    watchdog(&mut scene,&state);
     // @startup_window
     let input = state.clone();
     let presented = state.clone();
@@ -362,7 +355,7 @@ fn desktop_parts(
         let WindowState { bridge, live, .. } = &mut *view;
         if let Err(e)=bridge.keyboard(live, s) { view.fail(e); }
         drop(view);
-        arm(s, input.clone());
+        submit(s,&input);
     };
     let prepare_frame = move |s: &mut Scene| {
         before(s, &mut frame.borrow_mut());
@@ -410,7 +403,7 @@ fn desktop_parts(
             }
             match host.bridge.native_message(None){
                 Err(e)=>host.fail(e),
-                Ok(pending)=>if pending||host.live.images.pending()||host.live.has_bitmaps(){w.update(Vec::new);}
+                Ok(pending)=>if pending||!host.bridge.mounted||host.live.images.pending()||host.live.has_bitmaps(){w.update(Vec::new);}
             }
         }
         let mut view = presented.borrow_mut();
@@ -421,7 +414,7 @@ fn desktop_parts(
         }
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
         if view.bridge.mounted && !view.bridge.session.worker.busy() && view.bridge.app.web_ready(){
-            if view.bridge.timers.values().any(|(delay,_)|delay.is_none()){w.update(Vec::new);}
+            if view.bridge.routes.interested(){w.update(Vec::new);}
             else{view.bridge.app.take_web_ready();}
         }
         if view.failure.is_none() && view.bridge.mounted {

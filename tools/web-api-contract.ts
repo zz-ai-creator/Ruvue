@@ -20,7 +20,18 @@ if (editor) {
   ctx?.setTransform(1,0,0,1,10,20)
   ctx?.roundRect(0,0,10,20,[1,2])
   ctx?.ellipse(1,2,3,4,0,0,Math.PI)
+  const image=ctx?.createImageData(1,1)
+  if(image&&ctx)ctx.putImageData(image,0,0)
+  ctx?.measureText("abc")?.width
+  ctx?.getTransform()?.a
+  ctx?.isPointInPath(1,2,"evenodd")
+  view.DOMRect.fromRect({width:-1}).toJSON()
+  document.querySelectorAll("div").item(0)?.children.namedItem("field")
+  editor.scrollIntoView({block:"center",behavior:"smooth"})
+  view.PerformanceObserver.supportedEntryTypes.includes("mark")
+  view.performance.mark("detail",{detail:{a:1}})
   const controller=new view.AbortController()
+  view.AbortSignal.any([controller.signal,view.AbortSignal.timeout(10)])
   editor.addEventListener("click",()=>{}, {signal:controller.signal})
   controller.abort()
   const timing=new view.PerformanceObserver(list=>list.getEntriesByType("mark"))

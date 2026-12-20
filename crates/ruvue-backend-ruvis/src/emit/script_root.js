@@ -112,7 +112,7 @@
                 changes.push([index, value]);
             }
         }
-        const payload = [changes, __rvclock?.entries() ?? [], __rvqueue];
+        const payload = [changes, __rvclock?.entries() ?? [[],0], __rvqueue];
         const invalid = __rvchanged(__rvid);
         if (invalid.length) payload.push(invalid);
         const packet = JSON.stringify(payload);
@@ -127,7 +127,7 @@
         if (!frame.next().done) {
             __rvframe = frame;
             // Do not force computed(previous) or publish a partial render.
-            return JSON.stringify([[], __rvclock?.entries() ?? [], __rvqueue.splice(0), [], true]);
+            return JSON.stringify([[], __rvclock?.entries() ?? [[],0], __rvqueue.splice(0), [], true]);
         }
         return __rvsnapshot();
     }
@@ -136,7 +136,7 @@
             const [name, module, ...values] = args;
             __refs.update(name, module, values);
         } else if (target === null) {
-            __rvclock.tick(args[0]);
+            if(args[0]===null)__rvclock.flush(args[1]);else __rvclock.tick(args[0]);
         } else if (target === false) {
             __rvcontextUpdate?.(args);
             __rvupdate(args);
@@ -147,7 +147,7 @@
                 // this cell so unread computed(previous) keeps its history.
                 const value = __rvfields[target].value;
                 __rvlast[target] = value;
-                return JSON.stringify([[[target, value]], __rvclock?.entries() ?? [], []]);
+                return JSON.stringify([[[target, value]], __rvclock?.entries() ?? [[],0], []]);
             }
         } else {
             if (!Object.hasOwn(__rvactions, target)) throw TypeError("Unknown script action");

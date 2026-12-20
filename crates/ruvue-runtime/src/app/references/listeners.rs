@@ -93,7 +93,7 @@ impl Drop for Registration {
     fn drop(&mut self) {
         let mut state = self.host.0.lock().unwrap();
         if state.active_subscriptions.remove(&self.id) {
-            state.web_ready = true;
+            state.web_ready |= WebChanges::INPUT;
         }
     }
 }
@@ -164,7 +164,7 @@ impl Host {
             state.notices.pop_front();
         }
         let origin = state.origin;
-        state.web_ready = true;
+        state.web_ready |= WebChanges::INPUT;
         state.notices.push_back(EventNotice {
             subscription,
             bubbles: event.bubbles(),

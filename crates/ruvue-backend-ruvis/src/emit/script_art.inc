@@ -5,7 +5,9 @@ struct Art {
     ids: BTreeSet<u32>,
     paint: Vec<app::Paint>,
     context:Option<ui::Canvas2D>,
-    depth:i32,
+    // Ruvis keeps only normalized, opaque dash data. Retain the Web values across save/restore.
+    dash:(Vec<f32>,f32),
+    saved_dash:Vec<(Vec<f32>,f32)>,
     viewport: Option<([u32; 2], f32)>,
 }
 fn canvas(size: [u32; 2], scale: f32, commands: &[app::Paint]) -> Result<ui::Canvas2D, ui::Error> {
@@ -196,13 +198,55 @@ fn art_slot<'a>(s:&mut Scene,h:Handle,slot:&'a mut Slot,drawing:bool)->Option<&'
             camera: Default::default(),
             world: drawing.then(ui::Drawing::new),
             ids: BTreeSet::new(),
-            paint: vec![],context:None,depth:0,
+            paint: vec![],context:None,dash:Default::default(),saved_dash:vec![],
             viewport: None,
         });
     }
     slot.art.as_mut()
 }
 impl Ports{
+    pub(super) fn canvas_operation(&mut self,scene:&mut Scene,instance:u64,op:app::WebOp)->Option<app::WebValue>{
+        use app::{WebOp as W,WebValue as V};
+        let image=if let W::DrawImage(id,..)=&op{
+            Some(self.slots.get(id)?.art.as_ref()?.context.as_ref()?.snapshot())
+        }else{None};
+        let art=self.slots.get_mut(&instance)?.art.as_mut()?;
+        let c=art.context.as_mut()?;
+        let point=|p:[f32;2]|p.iter().all(|f|f.is_finite());
+        Some(match op{
+            W::GetTransform=>{let m=c.state.transform;V::Matrix([m.sx,m.ky,m.kx,m.sy,m.tx,m.ty])}
+            W::MeasureText(t) if t.len()<=65536=>{
+                let m=c.measure_text(&t);
+                V::Metrics(app::TextMetrics{width:m.width,font_bounding_box_ascent:m.ascent,font_bounding_box_descent:m.descent})
+            }
+            W::IsPointInPath(p,even)=>V::Bool(point(p)&&c.is_point_in_path(p,if even{ui::canvas::FillRule::EvenOdd}else{ui::canvas::FillRule::Winding})),
+            W::IsPointInStroke(p)=>V::Bool(point(p)&&c.is_point_in_stroke(p)),
+            W::LineDashOffset=>V::Number(art.dash.1.into()),
+            W::GetLineDash=>V::Dash(art.dash.0.clone()),
+            W::SetLineDashOffset(offset) if offset.is_finite()=>{
+                c.set_line_dash(&art.dash.0,offset).ok()?;
+                art.dash.1=offset;
+                V::Bool(true)
+            }
+            W::GetImageData(at,size)=>{
+                app::ImageData::byte_len(size)?;
+                V::Pixels(app::ImageData{width:size[0],height:size[1],data:c.get_image_data(at,size).ok()?})
+            }
+            W::PutImageData(data,at) if data.valid()=>{
+                c.put_image_data(at,[data.width,data.height],&data.data).ok()?;
+                c.sync(scene,art.host).ok()?;
+                V::Bool(true)
+            }
+            W::DrawImage(_,crop,[x,y],size)=>{
+                let image=image?;
+                let [w,h]=size.unwrap_or_else(||image.intrinsic_size());
+                c.draw_image(&image,crop,[x,y,w,h]).ok()?;
+                c.sync(scene,art.host).ok()?;
+                V::Bool(true)
+            }
+            _=>return None
+        })
+    }
     pub(super) fn canvas_state(&self,instance:u64,op:app::WebOp)->Option<app::WebValue>{
         use app::{WebOp as W,WebValue as V};
         let state=&self.slots.get(&instance)?.art.as_ref()?.context.as_ref()?.state;
@@ -225,11 +269,21 @@ impl Ports{
         let a=slot.art.as_mut()?;
         let c=a.context.as_mut()?;
         if let Some(cmd)=cmd{
-            let mut depth=a.depth;
+            let mut depth=a.saved_dash.len() as i32;
             if matches!(cmd,app::Paint::Restore)&&depth==0{return Some(())}
             if !cmd.validate(&mut depth,&mut 0){return None}
-            paint(c,&cmd,1.).ok()?;
-            a.depth=depth;
+            if let app::Paint::SetLineDash(d)=&cmd{
+                c.set_line_dash(d,a.dash.1).ok()?;
+                a.dash.0=if d.len()%2==1{d.repeat(2)}else{d.clone()};
+            }else{
+                paint(c,&cmd,1.).ok()?;
+                match cmd{
+                    app::Paint::Save=>a.saved_dash.push(a.dash.clone()),
+                    app::Paint::Restore=>a.dash=a.saved_dash.pop()?,
+                    app::Paint::Reset=>{a.dash=Default::default();a.saved_dash.clear()}
+                    _=>{}
+                }
+            }
             if matches!(cmd,app::Paint::Reset|app::Paint::FillRect(_)|app::Paint::StrokeRect(_)|app::Paint::ClearRect(_)|app::Paint::Fill|app::Paint::Stroke|app::Paint::FillText(..)|app::Paint::StrokeText(..)){
                 c.sync(s,a.host).ok()?;
             }

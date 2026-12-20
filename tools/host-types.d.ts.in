@@ -87,15 +87,17 @@ declare module "ruvue/host" {
     | {status:"text",value:string} | {status:"data",value:HostData}
   export interface DOMRect {
     x: number; y: number; width: number; height: number
-    top: number; right: number; bottom: number; left: number
+    readonly top: number; readonly right: number; readonly bottom: number; readonly left: number
+    toJSON():Omit<DOMRect,"toJSON">
   }
   export interface LayoutObservation {
+    time:number;rootBounds:DOMRect
     rect: DOMRect|null; intersectionRect: DOMRect
     intersectionRatio: number; isIntersecting: boolean
   }
   interface Queries {
     querySelector(selector:string): WebElement | null
-    querySelectorAll(selector:string): WebElement[]
+    querySelectorAll(selector:string): NodeList
   }
   export interface EventNotice {
     readonly type:string
@@ -151,7 +153,29 @@ declare module "ruvue/host" {
     unobserve(target:WebElement):void
     disconnect():void
   }
+  export interface NodeList extends LiveCollection<WebElement>{
+    keys():IterableIterator<number>
+    values():IterableIterator<WebElement>
+    entries():IterableIterator<[number,WebElement]>
+    forEach(fn:(value:WebElement,index:number,nodes:NodeList)=>void,thisArg?:unknown):void
+  }
+  export interface ImageData {readonly width:number;readonly height:number;readonly data:Uint8ClampedArray}
+  export interface TextMetrics {width:number;fontBoundingBoxAscent:number;fontBoundingBoxDescent:number}
+  export type ScrollAlignment="start"|"center"|"end"|"nearest"
   export interface CanvasRenderingContext2D {
+    measureText(text:string):TextMetrics|null
+    isPointInPath(x:number,y:number,rule?:"evenodd"|"nonzero"):boolean
+    isPointInStroke(x:number,y:number):boolean
+    getTransform():{a:number,b:number,c:number,d:number,e:number,f:number}|null
+    getLineDash():number[]|null
+    get lineDashOffset():number|null
+    set lineDashOffset(offset:number)
+    createImageData(width:number,height:number):ImageData|null
+    getImageData(x:number,y:number,width:number,height:number):ImageData|null
+    putImageData(data:ImageData,x:number,y:number):boolean
+    drawImage(canvas:WebElement,x:number,y:number):boolean
+    drawImage(canvas:WebElement,x:number,y:number,width:number,height:number):boolean
+    drawImage(canvas:WebElement,sx:number,sy:number,sw:number,sh:number,x:number,y:number,width:number,height:number):boolean
     readonly canvas:WebElement
     get fillStyle():string|null
     set fillStyle(value:string)
@@ -203,7 +227,7 @@ declare module "ruvue/host" {
     readonly isConnected:boolean
     readonly parentElement:WebElement | null
     readonly classList:LiveCollection<string> & {contains(name:string):boolean,readonly value:string,keys():IterableIterator<number>,values():IterableIterator<string>,entries():IterableIterator<[number,string]>,forEach(fn:(value:string,index:number,list:WebElement["classList"])=>void,thisArg?:unknown):void}
-    readonly children:LiveCollection<WebElement>
+    readonly children:LiveCollection<WebElement> & {namedItem(name:string):WebElement|null}
     readonly childElementCount:number
     readonly firstElementChild:WebElement|null
     readonly lastElementChild:WebElement|null
@@ -251,24 +275,24 @@ declare module "ruvue/host" {
     scrollTo(options:ScrollOptions):boolean
     scrollBy(x:number,y:number):boolean
     scrollBy(options:ScrollOptions):boolean
-    scrollIntoView():boolean
+    scrollIntoView(options?:boolean|{block?:ScrollAlignment,inline?:ScrollAlignment,behavior?:"auto"|"instant"|"smooth"}):boolean
     select():boolean
     setSelectionRange(start:number,end:number,direction?:"forward"|"backward"|"none"):boolean
     insertText(text:string):boolean
     undo():boolean
   }
-  export interface PerformanceEntry {name:string,entryType:"mark"|"measure",startTime:number,duration:number}
+  export interface PerformanceEntry {name:string,entryType:"mark"|"measure",startTime:number,duration:number,detail:unknown}
   export interface PerformanceObserver {
     observe(options:{entryTypes:("mark"|"measure")[]}):void
     takeRecords():PerformanceEntry[]
     disconnect():void
   }
-  export interface IntersectionEntry {target:WebElement,boundingClientRect:DOMRect|null,intersectionRect:DOMRect,intersectionRatio:number,isIntersecting:boolean}
-  export interface IntersectionObserver extends LayoutObserver {readonly thresholds:readonly number[],takeRecords():IntersectionEntry[]}
+  export interface IntersectionEntry {time:number,rootBounds:DOMRect,target:WebElement,boundingClientRect:DOMRect|null,intersectionRect:DOMRect,intersectionRatio:number,isIntersecting:boolean}
+  export interface IntersectionObserver extends LayoutObserver {readonly root:null,readonly rootMargin:string,readonly thresholds:readonly number[],takeRecords():IntersectionEntry[]}
   export interface Performance {
     now():number
     readonly timeOrigin:number
-    mark(name:string):PerformanceEntry|null
+    mark(name:string,options?:{detail:unknown}):PerformanceEntry|null
     measure(name:string,start?:string,end?:string):PerformanceEntry|null
     clearMarks(name?:string):void
     clearMeasures(name?:string):void
@@ -286,10 +310,12 @@ declare module "ruvue/host" {
   }
   export interface Document extends Queries,EnvironmentEvents<"visibilitychange"> {
     readonly defaultView:EnvironmentEvents<"resize"|"focus"|"blur"> & {
+      DOMRect:{new(x?:number,y?:number,width?:number,height?:number):DOMRect;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRect}
+      AbortSignal:{abort(reason?:unknown):AbortSignal;timeout(ms:number):AbortSignal;any(signals:Iterable<AbortSignal>):AbortSignal}
       AbortController:new()=>AbortController
-      PerformanceObserver:new(fn:(entries:Pick<Performance,"getEntries"|"getEntriesByName"|"getEntriesByType">,observer:PerformanceObserver)=>void)=>PerformanceObserver
+      PerformanceObserver:{readonly supportedEntryTypes:readonly ("mark"|"measure")[];new(fn:(entries:Pick<Performance,"getEntries"|"getEntriesByName"|"getEntriesByType">,observer:PerformanceObserver)=>void):PerformanceObserver}
       ResizeObserver:new(fn:(entries:{target:WebElement,borderBoxSize:{inlineSize:number,blockSize:number}[]}[],observer:LayoutObserver)=>void)=>LayoutObserver
-      IntersectionObserver:new(fn:(entries:IntersectionEntry[],observer:IntersectionObserver)=>void,options?:{threshold?:number|number[]})=>IntersectionObserver
+      IntersectionObserver:new(fn:(entries:IntersectionEntry[],observer:IntersectionObserver)=>void,options?:{threshold?:number|number[],rootMargin?:string,root?:null})=>IntersectionObserver
       requestAnimationFrame(fn:(time:number)=>void):number|null
       cancelAnimationFrame(id:number):void
       matchMedia(media:string):MediaQueryList|null
@@ -302,7 +328,7 @@ declare module "ruvue/host" {
   }
   export const document:Document
   export function getComputedStyle(element:WebElement):{opacity:number,zIndex:number} | null
-  export function takeWebError():"queueFull"|"expired"|"disconnected"|"unsupportedEvent"|"listenerLimit"|"unsupportedMedia"|"frameLimit"|"resourceLimit"|null
+  export function takeWebError():"callbackException"|"queueFull"|"expired"|"disconnected"|"unsupportedEvent"|"listenerLimit"|"unsupportedMedia"|"frameLimit"|"resourceLimit"|null
   export function takeResult(ticket:string): Reply | null
   export function watchHost<T>(read:()=>T,update:(value:T)=>void,ms:number):()=>void
 }

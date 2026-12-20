@@ -372,7 +372,9 @@ impl Host {
         });
         if before != self.web_environment() {
             let mut state = self.0.lock().unwrap();
-            if !std::mem::replace(&mut state.web_ready, true) {
+            let wake_needed = state.web_ready == 0;
+            state.web_ready |= super::WebChanges::WINDOW;
+            if wake_needed {
                 let wake = state.wake.clone();
                 drop(state);
                 if let Some(wake) = wake {

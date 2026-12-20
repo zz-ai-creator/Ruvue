@@ -53,6 +53,13 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         ) {
             entry["coordinates"] = json!("logical-px");
         }
+        if name == "scrollIntoView" {
+            entry["parameters"] = json!(["boolean", "{block?,inline?,behavior?}"]);
+            entry["alignment"] = json!(["start", "center", "end", "nearest"]);
+            entry["scope"] = json!(
+                "horizontal writing, non-default alignment and smooth motion require visible geometry"
+            );
+        }
         if matches!(name, "scrollTo" | "scrollBy") {
             entry["parameters"] = json!(["x,y", "{left?,top?,behavior?}"]);
             entry["behavior"] = json!(["auto", "instant", "smooth"]);
@@ -141,6 +148,36 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
                 json!({"name":name,"level":"partial","rust":"WebWindow::performance_now","jsTs":"document.defaultView.performance.now()"}),
             );
         }
+        "DOMRect"
+        | "DOMRect.fromRect"
+        | "DOMRect.toJSON"
+        | "NodeList.item"
+        | "HTMLCollection.namedItem"
+        | "IntersectionObserver.takeRecords"
+        | "PerformanceObserver.supportedEntryTypes"
+        | "AbortSignal.abort"
+        | "AbortSignal.timeout"
+        | "AbortSignal.any" => {
+            let (rust, scope) = match name {
+                "HTMLCollection.namedItem" => ("HtmlCollection::named_item", "id only"),
+                "NodeList.item" => ("slice::get", "static membership"),
+                "IntersectionObserver.takeRecords" => {
+                    ("LayoutObserver::take_record", "latest per target")
+                }
+                "PerformanceObserver.supportedEntryTypes" => {
+                    ("WebWindow::observe_performance", "mark and measure")
+                }
+                "DOMRect.toJSON" => ("DomRect via Serialize", "logical pixels"),
+                "DOMRect" | "DOMRect.fromRect" => ("DomRect::new", "signed extents"),
+                _ => (
+                    "Subscription drop or Tasks::cancel",
+                    "listener groups, timeout 0..2147483647 ms",
+                ),
+            };
+            return Ok(
+                json!({"name":name,"level":"partial","rust":rust,"jsTs":name,"scope":scope}),
+            );
+        }
         "PerformanceObserver" => {
             return Ok(
                 json!({"name":name,"level":"partial","rust":"WebWindow::observe_performance","jsTs":"document.defaultView.PerformanceObserver","entryTypes":["mark","measure"],"delivery":"on readiness, 512 pending per observer"}),
@@ -148,7 +185,7 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
         }
         "AbortController" | "AbortSignal" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"Subscription drop or WebElement::remove_event_listener","jsTs":"document.defaultView.AbortController","scope":"listener cancellation, reason, throwIfAborted"}),
+                json!({"name":name,"level":"partial","rust":"Subscription drop or WebElement::remove_event_listener","jsTs":format!("document.defaultView.{name}"),"scope":"listener cancellation, reason, throwIfAborted"}),
             );
         }
         "ResizeObserver" | "IntersectionObserver" => {

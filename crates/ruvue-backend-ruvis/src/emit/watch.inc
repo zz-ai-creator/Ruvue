@@ -140,7 +140,7 @@ impl WindowState {
             graphics: self.bridge.tasks.graphics().clone(),
             ..Default::default()
         };
-        let mut timers = BTreeMap::new();
+        let mut routes = Default::default();
         let decoded = start.elapsed();
         self.bridge
             .session
@@ -152,7 +152,7 @@ impl WindowState {
                 candidate(doc.clone(), || {
                     Bridge::project(
                         &mut model,
-                        &mut timers,
+                        &mut routes,
                         &slots,
                         (0..doc.kinds.len()).collect(),
                     )?;
@@ -177,7 +177,7 @@ impl WindowState {
         *DOCUMENT.get().unwrap().write().unwrap() = doc;
         self.bridge.slots = RefCell::new(slots);
         self.bridge.model = model;
-        self.bridge.tasks.update_clocks(&mut self.bridge.timers);
+        self.bridge.tasks.update_routes(&mut self.bridge.routes);
         self.bridge.mounted = true;
         self.live.revise(scene, next, &mapping)?;
         self.sync(scene);
@@ -195,7 +195,7 @@ impl WindowState {
                 prior.strong_count(),
                 retained,
                 self.live.mounted.len(),
-                self.bridge.timers.len()
+                self.bridge.routes.deadlines.len()
             );
         }
         if let Some(reason) = &self.failure {

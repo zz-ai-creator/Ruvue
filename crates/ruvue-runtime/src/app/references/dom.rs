@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum SelectionDirection {
     Forward,
@@ -32,6 +32,16 @@ impl HtmlCollection {
     }
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+    pub fn named_item(&self, name: &str) -> Option<WebElement> {
+        if name.is_empty() {
+            return None;
+        }
+        self.0
+            .host
+            .find(self.0.instance, WebOp::NamedItem(name.into()))
+            .ok()?
+            .pop()
     }
     pub fn item(&self, index: usize) -> Option<WebElement> {
         self.0
@@ -198,8 +208,12 @@ impl WebElement {
             None
         }
     }
-    pub fn selection_direction(&self) -> Option<String> {
-        self.string(WebOp::Direction)
+    pub fn selection_direction(&self) -> Option<SelectionDirection> {
+        if let WebValue::Direction(d) = self.call(WebOp::Direction) {
+            Some(d)
+        } else {
+            None
+        }
     }
 }
 #[derive(Clone)]

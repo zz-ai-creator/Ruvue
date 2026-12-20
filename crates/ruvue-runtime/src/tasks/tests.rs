@@ -73,9 +73,9 @@ fn cancellation_timeout_and_replacement_reject_late_returns() {
             )
             .unwrap();
         started.recv_timeout(Duration::from_secs(3)).unwrap();
-        let mut timers = BTreeMap::new();
-        port.update_clocks(&mut timers);
-        let old = *timers.keys().next().unwrap();
+        let mut timers = Routes::default();
+        port.update_routes(&mut timers);
+        let old = *timers.deadlines.keys().next().unwrap();
         match action {
             "cancel" => tasks.cancel("read"),
             "replace" => {
@@ -96,8 +96,8 @@ fn cancellation_timeout_and_replacement_reject_late_returns() {
         assert!(!tasks.deliver(&mut state, old, true));
         assert!(port.owner(old, false).is_none());
         assert_eq!(port.next(None).unwrap(), None);
-        port.update_clocks(&mut timers);
-        assert!(timers.is_empty());
+        port.update_routes(&mut timers);
+        assert!(timers.deadlines.is_empty());
         assert_eq!(
             state,
             match action {
@@ -354,28 +354,29 @@ fn notifier_coalesces_across_threads_and_invalidates_stale_handles() {
 fn web_ready_has_no_deadline_and_coalesces_window_changes() {
     let port = TaskPort::default();
     let mut tasks = scope::<usize>(&port);
-    tasks.on_web_ready("web", |count| *count += 1).unwrap();
-    let mut routes = BTreeMap::new();
-    port.update_clocks(&mut routes);
-    let (&id, route) = routes.first_key_value().unwrap();
-    assert_eq!(*route, (None, true));
+    tasks.on_web_ready("web", &[], |count| *count += 1).unwrap();
+    let mut routes = Routes::default();
+    port.update_routes(&mut routes);
+    let (&id, route) = routes.web.first_key_value().unwrap();
+    assert_eq!(*route, u8::MAX);
+    assert!(routes.deadlines.is_empty());
     let host = tasks.host();
     let mut view = crate::app::Viewport::default();
     host.present(view.clone());
-    assert!(host.take_web_ready());
+    assert_ne!(host.take_web_ready(), 0);
     for _ in 0..1000 {
         host.present(view.clone());
-        assert!(!host.take_web_ready());
+        assert_eq!(host.take_web_ready(), 0);
     }
     view.logical = [100., 200.];
     host.present(view);
-    host.mark_web_ready();
-    assert!(host.take_web_ready());
-    assert!(!host.take_web_ready());
+    host.mark_web_ready(crate::app::WebChanges::INPUT);
+    assert_ne!(host.take_web_ready(), 0);
+    assert_eq!(host.take_web_ready(), 0);
     let mut count = 0;
     assert!(tasks.deliver(&mut count, id, true));
     assert_eq!(count, 1);
     tasks.cancel("web");
-    port.update_clocks(&mut routes);
-    assert!(routes.is_empty());
+    port.update_routes(&mut routes);
+    assert!(routes.web.is_empty());
 }

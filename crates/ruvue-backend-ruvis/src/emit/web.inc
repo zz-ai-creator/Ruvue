@@ -37,7 +37,7 @@ fn request_web_frame(scene:&mut Scene,frames:WebFrames,id:u32,app:ruvue_runtime:
             }
         }else if let Some((_,slot))=frames.borrow_mut().get_mut(&id){
             *slot=Ok(app.frame_timestamp(time));
-            app.mark_web_ready();
+            app.mark_web_ready(ruvue_runtime::app::WebChanges::FRAME);
         }
     })
 }
@@ -138,6 +138,13 @@ impl Bridge {
                 return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
             };
             let h=node.handle;
+            if matches!(op,W::GetTransform|W::IsPointInStroke(_)|W::IsPointInPath(..)|W::MeasureText(_)|W::LineDashOffset|W::SetLineDashOffset(_)|W::GetLineDash|W::GetImageData(..)|W::PutImageData(..)|W::DrawImage(..)){
+                if let W::DrawImage(source,..)=&op && live.by_instance(*source).is_none(){return V::Missing}
+                let paint=matches!(op,W::PutImageData(..)|W::DrawImage(..));
+                let result=self.ports.borrow_mut().canvas_operation(scene,instance,op).unwrap_or(V::Missing);
+                if paint&&matches!(result,V::Bool(true)){self.web_dirty.set(true)}
+                return result
+            }
             if matches!(op,W::FillStyle|W::StrokeStyle|W::GlobalAlpha|W::LineWidth){return self.ports.borrow().canvas_state(instance,op).unwrap_or(V::Missing)}
             if let W::Context(cmd)=op{
                 let spec=&live.specs[key.0];
@@ -153,7 +160,7 @@ impl Bridge {
                 return result
             }
             match &op{
-                W::Children|W::ChildCount|W::ChildAt(_)|W::LastChild|W::Next|W::Previous=>{
+                W::Children|W::ChildCount|W::ChildAt(_)|W::NamedItem(_)|W::LastChild|W::Next|W::Previous=>{
                     // by_instance above resolves this position in the existing Live index.
                     let Some(&index)=live.positions.get().and_then(|map|map.get(&instance)) else{return V::Missing};
                     let before=live.order[..index].iter().rev().filter_map(|k|live.mounted.get(k));
@@ -165,6 +172,7 @@ impl Bridge {
                     let mut children=after.filter(|m|m.parent.as_ref()==Some(key));
                     return match op{
                         W::ChildCount=>V::Number(children.count() as f64),
+                        W::NamedItem(name)=>children.find(|m|!name.is_empty()&&m.semantics.element_id.as_deref()==Some(name.as_str())).map(one).unwrap_or(V::Missing),
                         W::ChildAt(i)=>children.nth(i).map(one).unwrap_or(V::Missing),
                         W::LastChild=>children.next_back().map(one).unwrap_or(V::Missing),
                         _=>V::Nodes(children.map(|m|m.instance).collect())
@@ -197,7 +205,7 @@ impl Bridge {
                                 Some((offsets,d)) if *offsets==[a,b]=>*d,
                                 _=>{effects.directions.remove(&instance);if a>b{Backward}else if a<b{Forward}else{None}}
                             };
-                            V::Text(match direction{Backward=>"backward",Forward=>"forward",None=>"none"}.into())
+                            V::Direction(direction)
                         }
                     }
                 }
@@ -231,7 +239,7 @@ impl Bridge {
                     let [x,y,w,height]=bounds.map(f64::from);
                     let rect=DomRect::new(x,y,w,height);
                     return if matches!(op,W::Rect){V::Rect(rect)}else{
-                        V::Layout(web_intersection(scene,h,rect))
+                        V::Layout(web_intersection(scene,h,rect,ruvue_runtime::app::DomRect::new(0.,0.,scene.logical_size()[0].into(),scene.logical_size()[1].into()),self.app.document().default_view().performance_now()))
                     }
                 }
                 W::ScrollTop=>return V::Number(scene.scroll_range(h).map_or(0.,|r|r.0)),
@@ -260,12 +268,16 @@ impl Bridge {
                     let x=position(options.left,scene.horizontal_range(h));
                     let y=position(options.top,scene.scroll_range(h));
                     if !x.is_finite()||!y.is_finite(){return V::Bool(false)}
+                    self.effects.borrow_mut().scroll_origins.entry(instance).or_insert_with(||[
+                        scene.horizontal_range(h).map_or(0.,|r|r.0),scene.scroll_range(h).map_or(0.,|r|r.0)
+                    ]);
                     scene.stop_scroll(h);
                     if options.behavior==ScrollBehavior::Smooth&&!live.reduce_motion{
                         scene.smooth_scroll(h,[x,y],[0.,0.],std::time::Duration::from_millis(250)).is_ok()
                     }else{scene.scroll_xy(h,x,y).is_ok()}
                 }
-                W::ScrollIntoView=>{
+                W::ScrollIntoView(options)=>{
+                    let smooth=options.behavior==ruvue_runtime::app::ScrollBehavior::Smooth&&!live.reduce_motion;
                     let mut next=tree.parent(key);
                     let mut found=false;
                     let mut child=h;
@@ -275,18 +287,24 @@ impl Bridge {
                         if let Some((y,_))=scene.scroll_range(p){
                             scene.stop_scroll(p);
                             let x=scene.horizontal_range(p).map_or(0.,|range|range.0);
+                            let [ox,oy]=*self.effects.borrow_mut().scroll_origins.entry(live.mounted[at].instance).or_insert([x,y]);
+                            let mut movement=None;
                             let result=if let (Some([l,t,w,height]),Ok(Some([px,py,pw,ph])))=(bounds,scene.layout_bounds(p)){
-                                let nearest=|start:f32,len:f32,size:f32| {
-                                    if start<0.&&start+len>size{0.}
-                                    else if start<0.{start}
-                                    else{(start+len-size).max(0.).min(start)}
-                                };
-                                scene.scroll_xy(p,x+f64::from(nearest(l-px,w,pw)),y+f64::from(nearest(t-py,height,ph)))
+                                let tx=(x+options.inline.distance(l-px+(ox-x) as f32,w,pw)).clamp(0.,scene.horizontal_range(p).map_or(0.,|r|r.1.max(0.)));
+                                let ty=(y+options.block.distance(t-py+(oy-y) as f32,height,ph)).clamp(0.,scene.scroll_range(p).unwrap().1.max(0.));
+                                if smooth{
+                                    movement=Some([tx-ox,ty-oy]);
+                                    scene.smooth_scroll(p,[tx,ty],[0.,0.],std::time::Duration::from_millis(250)).map(|_|true)
+                                }else{scene.scroll_xy(p,tx,ty)}
+                            }else if smooth||options.block==ruvue_runtime::app::ScrollAlignment::Center||options.block==ruvue_runtime::app::ScrollAlignment::End||options.inline!=ruvue_runtime::app::ScrollAlignment::Nearest{
+                                return V::Bool(false)
                             }else{scene.reveal(p,child)};
-                            found|=result.is_ok();
+                            if result.is_err(){return V::Bool(false)}
+                            found=true;
                             if let Some(rect)=bounds.as_mut(){
-                                rect[0]-=(scene.horizontal_range(p).map_or(0.,|r|r.0)-x) as f32;
-                                rect[1]-=(scene.scroll_range(p).map_or(0.,|r|r.0)-y) as f32;
+                                let [dx,dy]=movement.unwrap_or_else(||[scene.horizontal_range(p).map_or(0.,|r|r.0)-ox,scene.scroll_range(p).map_or(0.,|r|r.0)-oy]);
+                                rect[0]-=dx as f32;
+                                rect[1]-=dy as f32;
                             }else{bounds=scene.layout_bounds(p).ok().flatten();}
                             child=p;
                         }

@@ -11,6 +11,8 @@ pub struct StyleSnapshot {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LayoutObservation {
+    pub time: f64,
+    pub root_bounds: DomRect,
     pub rect: Option<DomRect>,
     pub intersection_rect: DomRect,
     pub intersection_ratio: f64,
@@ -31,6 +33,44 @@ pub struct ScrollOptions {
     pub left: Option<f64>,
     pub top: Option<f64>,
     pub behavior: ScrollBehavior,
+}
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ScrollAlignment {
+    Start,
+    Center,
+    End,
+    Nearest,
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScrollIntoViewOptions {
+    pub behavior: ScrollBehavior,
+    pub block: ScrollAlignment,
+    pub inline: ScrollAlignment,
+}
+impl Default for ScrollIntoViewOptions {
+    fn default() -> Self {
+        Self {
+            behavior: ScrollBehavior::Auto,
+            block: ScrollAlignment::Start,
+            inline: ScrollAlignment::Nearest,
+        }
+    }
+}
+impl ScrollAlignment {
+    #[doc(hidden)]
+    pub fn distance(self, start: f32, len: f32, size: f32) -> f64 {
+        let end = start + len - size;
+        f64::from(match self {
+            Self::Start => start,
+            Self::Center => (start + end) / 2.,
+            Self::End => end,
+            Self::Nearest if start * end <= 0. => 0.,
+            Self::Nearest if start.abs() < end.abs() => start,
+            Self::Nearest => end,
+        })
+    }
 }
 impl LayoutObservation {
     pub fn clipped(rect: DomRect, [width, height]: [f32; 2]) -> Self {
@@ -54,6 +94,8 @@ impl LayoutObservation {
             (intersection_rect.width * intersection_rect.height / area).clamp(0., 1.)
         };
         Self {
+            time: 0.,
+            root_bounds: DomRect::new(left, top, (right - left).max(0.), (bottom - top).max(0.)),
             rect: Some(rect),
             intersection_rect,
             intersection_ratio,

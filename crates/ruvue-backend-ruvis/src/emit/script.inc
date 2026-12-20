@@ -49,7 +49,7 @@ struct Bridge {
     ports:RefCell<script_tools::Ports>,
     // @task_field
     native: ruvue_runtime::NativeHub,
-    timers: BTreeMap<usize, (Option<u64>, bool)>,
+    routes: ruvue_runtime::tasks::Routes,
     session: HostSession<Host>,
     slots: RefCell<Slots>,
     model: Model,
@@ -84,7 +84,7 @@ impl Bridge {
             // @task_init
             native,
             session: HostSession { worker, host: Host },
-            timers: BTreeMap::new(),
+            routes: Default::default(),
             slots,
             model: Model::default(),
             mounted: false,
@@ -104,13 +104,13 @@ impl Bridge {
         let binding_start=self.binding_ns.map(|_|std::time::Instant::now());
         self.session.publish(&self.slots, patch)?;
         let slots = self.slots.borrow();
-        Self::project(&mut self.model,&mut self.timers,&slots,changed)?;
+        Self::project(&mut self.model,&mut self.routes,&slots,changed)?;
         if let (Some(start),Some(ns))=(binding_start,&mut self.binding_ns){*ns+=start.elapsed().as_nanos() as u64;}
         // @surface_publish
         self.mounted = true;
         Ok(true)
     }
-    fn project(model:&mut Model,timers:&mut BTreeMap<usize,(Option<u64>,bool)>,slots:&Slots,changed:BTreeSet<usize>)->ScriptResult<()> {
+    fn project(model:&mut Model,routes:&mut ruvue_runtime::tasks::Routes,slots:&Slots,changed:BTreeSet<usize>)->ScriptResult<()> {
         for i in changed {
             let name = SLOTS[i];
             let value = &slots.values[i];
@@ -126,12 +126,10 @@ impl Bridge {
                 Value::Number(n) => n.to_string(),
                 _ => return Err(ScriptError::Type(format!("Invalid value for {name}"))),
             };
-            if name == "__rvTimers" {
-                *timers = serde_json::from_str::<Vec<(usize, Option<u64>, bool)>>(&raw)
-                    .map_err(|e| ScriptError::Type(e.to_string()))?
-                    .into_iter()
-                    .map(|(id, ms, repeat)| (id, (ms, repeat)))
-                    .collect();
+            if name == "__rvSchedule" {
+                let (timers,sources):(Vec<(usize,u64,bool)>,u8)=serde_json::from_str(&raw).map_err(|e|ScriptError::Type(e.to_string()))?;
+                routes.deadlines=timers.into_iter().map(|(id,ms,repeat)|(id,(ms,repeat))).collect();
+                routes.script=sources;
                 continue;
             }
             if ARRAYS.contains(&name) {
@@ -166,12 +164,15 @@ impl Bridge {
         Ok(())
     }
     fn dispatch_ready(&mut self)->ScriptResult<bool>{
-        if self.session.worker.busy()||self.session.worker.pending_commit()||!self.app.take_web_ready(){return Ok(false)}
-        let routes:Vec<_>=self.timers.iter().filter_map(|(&id,(delay,_))|delay.is_none().then_some(Value::Number(id as f64))).collect();
-        if routes.is_empty(){return Ok(false)}
+        if self.session.worker.busy()||self.session.worker.pending_commit(){return Ok(false)}
+        let changes=self.app.take_web_ready();
+        if changes==0{return Ok(false)}
+        let mut routes=vec![Value::Number(changes.into())];
+        routes.extend(self.routes.web.iter().filter_map(|(&id,&mask)|(changes&mask!=0).then_some(Value::Number(id as f64))));
+        if routes.len()==1 && changes&self.routes.script==0{return Ok(false)}
         match self.session.worker.push("__rvWebReady",routes,Policy::Ordered){
             Ok(())=>Ok(true),
-            Err(ScriptError::Busy)=>{self.app.mark_web_ready();Ok(false)}
+            Err(ScriptError::Busy)=>{self.app.mark_web_ready(changes);Ok(false)}
             Err(e)=>Err(e)
         }
     }

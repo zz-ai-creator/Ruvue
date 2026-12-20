@@ -50,14 +50,14 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   for (const key of ["request","act","syntheticEvents","queueFocus"]) assert(!(key in a))
   assert(a.addEventListener("click", fn))
   assert(find(1).addEventListener("click", fn))
-  const internal=clock.entries()[0][0]
+  const internal=clock.entries()[1]
   scope.clearTimeout(internal)
   scope.clearInterval(internal)
   scope.cancel(internal)
-  assert.equal(clock.entries().length,1)
+  assert.notEqual(clock.entries()[1],0)
   const publicId=scope.setTimeout(fn,10)
   scope.clearInterval(publicId)
-  assert.equal(clock.entries().length,1)
+  assert.notEqual(clock.entries()[1],0)
   assert.equal(active.size, 1)
   assert.equal(children[0],find(2))
   assert(0 in children)
@@ -76,7 +76,7 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   assert.equal(active.size,1)
   disposed()
   assert.equal(active.size, 0)
-  assert.equal(clock.entries().length, 0)
+  assert.equal(clock.snapshot(),"[[],0]")
 }
 // Mixed scripts close the native scope even if their initial snapshot throws.
 function failedMount(){
@@ -102,7 +102,7 @@ function failedMount(){
   assert.throws(()=>context.__rvMount(1,0,null,0,false),/first snapshot failed/)
   assert.equal(context.__rvLiveInstances(),"[]")
   assert(cancelled)
-  assert.equal(clock.entries().length,0)
+  assert.equal(clock.snapshot(),"[[],0]")
 }
 failedMount()
 function batch(){
@@ -158,8 +158,8 @@ function batch(){
   mq.addEventListener("change",e=>{assert.equal(e.matches,true);changes++})
   doc.addEventListener("visibilitychange",()=>changes++)
   visible=false;media=true
-  assert.equal(clock.entries().length,1)
-  clock.tick(clock.entries()[0][0])
+  assert.notEqual(clock.entries()[1],0)
+  clock.flush(127)
   assert.equal(changes,2)
   assert.equal(drains,1)
   assert.equal(delivered,512)
@@ -167,7 +167,7 @@ function batch(){
   assert(!calls.includes(3))
   dispose()
   assert.equal(canvas.getContext("2d"),null)
-  assert.equal(clock.entries().length,0)
+  assert.equal(clock.snapshot(),"[[],0]")
 }
 batch()
 async function lifecycle(){
@@ -205,16 +205,16 @@ async function lifecycle(){
   const scope=clock.scope(fn=>{dispose=fn})
   const clipboard=scope.navigator.clipboard
   const read=clipboard.readText()
-  const timer=clock.entries()[0][0]
+  const timer=clock.entries()[1]
   scope.clearTimeout(timer)
   await assert.rejects(clipboard.readText(),/busy/)
   result={Ok:"hello"}
-  clock.tick(timer)
+  clock.flush(32)
   assert.equal(await read,"hello")
   const write=clipboard.writeText("done")
   assert.deepEqual(command,["writeText","done"])
   result={Ok:null}
-  clock.tick(clock.entries()[0][0])
+  clock.flush(127)
   assert.equal(await write,undefined)
   const pending=clipboard.readText()
   const el=scope.document.getElementById("1")
@@ -225,7 +225,7 @@ async function lifecycle(){
   assert.equal(command,null)
   assert.equal(frames.size,0)
   assert.deepEqual(releases,[23])
-  assert.equal(clock.entries().length,0)
+  assert.equal(clock.snapshot(),"[[],0]")
 }
 lifecycle().then(()=>console.log("Identity, timers, clipboard, animation and frame disposal passed"),e=>{
   console.error(e)
@@ -259,12 +259,12 @@ function readiness(){
   w.addEventListener("resize",again)
   const before=reads
   for(let i=0;i<1000;i++){
-    assert.equal(clock.entries().length,1)
-    assert.equal(clock.entries()[0][1],null)
+    assert.notEqual(clock.entries()[1],0)
+    assert.equal(clock.entries()[0].length,0)
   }
   assert.equal(reads,before)
   width++
-  clock.tick(0)
+  clock.flush(127)
   assert.equal(seen,1)
   const c=new w.AbortController()
   w.addEventListener("resize",()=>seen+=100,{signal:c.signal})
@@ -274,22 +274,22 @@ function readiness(){
   let after=0
   w.addEventListener("resize",()=>after++)
   width++
-  assert.throws(()=>clock.tick(0),/test/)
+  clock.flush(127)
   assert.equal(after,1)
   assert.equal(seen,2)
   w.removeEventListener("resize",again)
   w.addEventListener("resize",dispose)
   w.addEventListener("resize",()=>after+=10)
   width++
-  clock.tick(0)
+  clock.flush(127)
   assert.equal(after,2)
-  assert.equal(clock.entries().length,0)
+  assert.equal(clock.snapshot(),"[[],0]")
   const v=clock.scope(fn=>dispose=fn).document.defaultView
   v.requestAnimationFrame(function(){assert.equal(this,v);dispose()})
   v.requestAnimationFrame(()=>assert.fail("delivery after dispose"))
-  clock.tick(0)
+  clock.flush(127)
   assert.equal(pending.size,0)
-  assert.equal(clock.entries().length,0)
+  assert.equal(clock.snapshot(),"[[],0]")
 }
 readiness()
 
@@ -311,9 +311,85 @@ function takeDuringFrame(retired){
     assert.equal(observer.takeRecords().length,retired?0:1)
     assert.equal(observer.takeRecords().length,0)
   })
-  clock.tick(0)
-  if(retired)assert.equal(clock.entries().length,0)
+  clock.flush(127)
+  if(retired)assert.equal(clock.snapshot(),"[[],0]")
   observer.disconnect()
 }
 takeDuringFrame(true)
 takeDuringFrame(false)
+
+// Host-side counters avoid relying on assertions inside isolated user callbacks.
+function webReadyContract(){
+  const reports=[], active=new Set()
+  let media=0, sequence=0, disposed, retired=0, calls=0, reads=0, width=20
+  function host(name,token,raw){
+    if(name==="reportException"){reports.push(token);return null}
+    if(name==="subscription")return ++sequence
+    if(name==="unsubscribe")return active.delete(+token)
+    if(name==="viewport")return {logical:[width,20]}
+    if(name==="environment")return {focused:true}
+    if(name==="performance"){
+      const [op]=JSON.parse(token)
+      if(op==="observe")return ++sequence
+      if(op==="disconnect"){retired++;return null}
+      return []
+    }
+    const op=JSON.parse(raw)
+    if(op.byId)return ["1"]
+    if(op.subscribe){active.add(op.subscribe[3]);return true}
+    if(op.media){media++;return true}
+    if(op.requestFrame)return 42
+    if(op.drain)return [[[42,1]],[]]
+    throw Error("unexpected host request")
+  }
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{
+    __rvHost:(...args)=>JSON.stringify(host(...args))
+  })
+  const scope=clock.scope(fn=>disposed=fn),doc=scope.document,w=doc.defaultView
+  const el=doc.getElementById("1")
+  for(const [target,type] of [[el,"click"],[w,"resize"]]){
+    const c=new w.AbortController()
+    const added=target.addEventListener(type,()=>calls++,{
+      get signal(){reads++;return c.signal},
+      get once(){c.abort();return false}
+    })
+    assert(!added)
+  }
+  assert.equal(reads,2)
+  assert.equal(active.size,0)
+  const rootSignal=new w.AbortController()
+  let tail=rootSignal.signal
+  for(let i=0;i<10000;i++)tail=w.AbortSignal.any([tail])
+  const branch=w.AbortSignal.any([rootSignal.signal])
+  rootSignal.abort("chain")
+  assert.equal(tail.reason,"chain")
+  assert.equal(branch.reason,"chain")
+  const cancelled=w.AbortSignal.any([w.AbortSignal.abort("ended")])
+  assert.equal(cancelled.reason,"ended")
+  const later=w.AbortSignal.timeout(5)
+  clock.tick(clock.entries()[0][0][0])
+  assert.equal(later.reason.name,"TimeoutError")
+  const perf=new w.PerformanceObserver(()=>{})
+  perf.observe({entryTypes:["mark"]})
+  Object.freeze(perf)
+  for(let i=0;i<100;i++)w.matchMedia("(min-width: 10px)").addEventListener("change",()=>{})
+  media=0
+  w.requestAnimationFrame(()=>{throw 0})
+  clock.flush(1)
+  assert.equal(media,0)
+  assert.equal(reports[0].trim(),"0")
+  w.addEventListener("resize",()=>{throw false})
+  w.addEventListener("resize",()=>calls++)
+  width++
+  clock.flush(8)
+  assert.equal(media,1)
+  assert.equal(calls,1)
+  assert.equal(reports[1].trim(),"false")
+  const timer=scope.setTimeout(()=>calls++,10)
+  disposed()
+  clock.tick(timer)
+  assert.equal(retired,1)
+  assert.equal(calls,1)
+  assert.equal(clock.snapshot(),"[[],0]")
+}
+webReadyContract()

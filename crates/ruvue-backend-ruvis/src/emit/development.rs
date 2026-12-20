@@ -734,11 +734,11 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         .replace("// @task_field","tasks:ruvue_runtime::tasks::TaskPort,")
         .replace("model: Model::default(),","model: Model { graphics: tasks.graphics().clone(), ..Default::default() },")
         .replace("// @task_init","tasks:tasks.clone(),")
-        .replace("// @task_clocks","self.tasks.update_clocks(&mut self.timers);")
+        .replace("// @task_clocks","self.tasks.update_routes(&mut self.routes);")
         .replace("// @task_ready",r#"
         // Offline hosts only consume completions at an explicit checkpoint.
         if wait.is_none() && !self.session.worker.busy() {
-            self.tasks.update_clocks(&mut self.timers);
+            self.tasks.update_routes(&mut self.routes);
             if self.next_task(None)? {return Ok(true);}
         }"#)
         .replace("// @mount\n",r#"

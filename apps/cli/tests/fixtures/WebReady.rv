@@ -17,8 +17,14 @@ impl State {
         if !ctx.reset() || !ctx.set_transform([1.,0.,0.,1.,0.,0.]) || !ctx.reset_transform()
             || !ctx.round_rect([2.,2.,10.,10.],[1.,2.,1.,2.]) || !ctx.arc_to([2.,2.],[5.,5.],1.)
             || !ctx.ellipse([5.,5.],[2.,1.],0.,0.,3.,false) || !ctx.set_line_dash(&[2.,3.]) || !ctx.stroke(){return}
+        if !ctx.begin_path() || !ctx.rect(1.,1.,20.,20.) || !ctx.is_point_in_path([10.,10.],false) || !ctx.is_point_in_stroke([1.,1.]){return}
+        if !ctx.set_line_dash_offset(1.) || ctx.get_line_dash()!=Some(vec![2.,3.]) || ctx.line_dash_offset()!=Some(1.){return}
+        if ctx.get_transform().is_none_or(|m|m[0]!=1.) || ctx.measure_text("hello").is_none_or(|m|m.width<=0.){return}
+        let Some(mut pixel)=ctx.create_image_data([1,1]) else{return};
+        pixel.data.copy_from_slice(&[123,0,0,255]);
+        if !ctx.put_image_data(pixel,[0,0]) || !ctx.draw_image(&plot,Some([0.,0.,1.,1.]),[1.,1.],Some([1.,1.])) || ctx.get_image_data([1,1],[1,1]).is_none_or(|p|p.data[0]!=123){return}
         let Some(resize)=plot.observe(app::ObservationKind::Resize) else{return};
-        let Some(visibility)=plot.observe(app::ObservationKind::Intersection(vec![0.,0.5,1.])) else{return};
+        let Some(visibility)=plot.observe(app::ObservationKind::intersection(vec![0.,0.5,1.])) else{return};
         let Some(timing)=window.observe_performance(true,true) else{return};
         window.mark("start");
         window.measure("paint",Some("start"),None);
@@ -26,7 +32,7 @@ impl State {
         window.clear_measures(None);
         let Some(id)=window.request_animation_frame() else{return};
         self.count=0;
-        let _=tasks.on_web_ready("results",move |s|{
+        let _=tasks.on_web_ready("results",&[],move |s|{
             if timing.take_records().len()==2{s.count+=1}
             if window.take_animation_frame(&id).is_some(){s.count+=1}
             if resize.take_record().is_some(){s.count+=1}

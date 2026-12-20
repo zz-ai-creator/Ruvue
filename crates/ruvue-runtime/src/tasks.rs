@@ -15,7 +15,7 @@ mod tests;
 
 const MAX_SLOTS: usize = 1024;
 const MAX_RUNNING: usize = 16;
-// The legacy clock transport uses an exactly representable f64 integer.
+// The script binding uses an exactly representable f64 integer.
 const MAX_ID: u64 = (1 << 53) - 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,11 +42,39 @@ impl Cancellation {
 }
 
 type Key = (String, String);
-type Clock = (Option<u64>, bool);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum WebSource {
+    Frame = crate::app::WebChanges::FRAME,
+    Layout = crate::app::WebChanges::LAYOUT,
+    Input = crate::app::WebChanges::INPUT,
+    Viewport = crate::app::WebChanges::VIEWPORT,
+    Window = crate::app::WebChanges::WINDOW,
+    Clipboard = crate::app::WebChanges::CLIPBOARD,
+    Performance = crate::app::WebChanges::PERFORMANCE,
+}
+#[derive(Clone, Copy)]
+enum Schedule {
+    Deadline(u64, bool),
+    Web(u8),
+}
+
+#[doc(hidden)]
+#[derive(Default)]
+pub struct Routes {
+    pub deadlines: BTreeMap<usize, (u64, bool)>,
+    pub web: BTreeMap<usize, u8>,
+    pub script: u8,
+}
+impl Routes {
+    pub fn interested(&self) -> bool {
+        self.script != 0 || !self.web.is_empty()
+    }
+}
 
 struct Route {
     owner: Arc<Key>,
-    clock: Option<Clock>,
+    schedule: Option<Schedule>,
     waiting: bool,
     frame: bool,
     notification: Option<bool>,
@@ -96,7 +124,7 @@ impl TaskPort {
             wake: Box::new(wake),
         }))
     }
-    fn register(&self, owner: &Arc<Key>, clock: Option<Clock>, job: bool) -> Outcome<usize> {
+    fn register(&self, owner: &Arc<Key>, schedule: Option<Schedule>, job: bool) -> Outcome<usize> {
         let mut r = self.0.registry.lock().unwrap();
         if r.slots.len() >= MAX_SLOTS || (job && r.running >= MAX_RUNNING) {
             return Err(TaskError::Busy);
@@ -111,27 +139,31 @@ impl TaskPort {
             id,
             Route {
                 owner: owner.clone(),
-                clock,
+                schedule,
                 waiting: job,
-                frame: clock.is_none() && !job,
+                frame: schedule.is_none() && !job,
                 notification: None,
             },
         );
         if job {
             r.running += 1;
         }
-        if clock.is_some() {
+        if schedule.is_some() {
             self.0.dirty.store(true, Ordering::Release);
         }
         Ok(id)
     }
-    pub(crate) fn register_clock(
-        &self,
-        owner: &Arc<Key>,
-        ms: Option<u64>,
-        repeat: bool,
-    ) -> Outcome<usize> {
-        self.register(owner, Some((ms.map(delay).transpose()?, repeat)), false)
+    pub(crate) fn register_clock(&self, owner: &Arc<Key>, ms: u64, repeat: bool) -> Outcome<usize> {
+        self.register(owner, Some(Schedule::Deadline(delay(ms)?, repeat)), false)
+    }
+    pub(crate) fn register_web(&self, owner: &Arc<Key>, sources: u8) -> Outcome<usize> {
+        self.register(owner, Some(Schedule::Web(sources)), false)
+    }
+    pub(crate) fn update_web(&self, id: usize, sources: u8) {
+        if let Some(slot) = self.0.registry.lock().unwrap().slots.get_mut(&id) {
+            slot.schedule = Some(Schedule::Web(sources));
+            self.0.dirty.store(true, Ordering::Release);
+        }
     }
     pub(crate) fn remove(&self, id: usize) {
         let mut r = self.0.registry.lock().unwrap();
@@ -139,7 +171,7 @@ impl TaskPort {
             if route.frame {
                 r.frames.retain(|&x| x != id);
             }
-            if route.clock.is_some() {
+            if route.schedule.is_some() {
                 self.0.dirty.store(true, Ordering::Release);
             }
             if route.waiting || route.notification.is_some() {
@@ -168,11 +200,11 @@ impl TaskPort {
             (self.0.wake)();
         }
     }
-    pub(crate) fn owner(&self, id: usize, clock: bool) -> Option<Arc<Key>> {
+    pub(crate) fn owner(&self, id: usize, scheduled: bool) -> Option<Arc<Key>> {
         let r = self.0.registry.lock().unwrap();
         let route = r.slots.get(&id)?;
-        (if clock {
-            route.clock.is_some()
+        (if scheduled {
+            route.schedule.is_some()
         } else {
             route.waiting || route.notification == Some(true)
         })
@@ -184,21 +216,29 @@ impl TaskPort {
         let mut r = self.0.registry.lock().unwrap();
         if let Some(route) = r.slots.get_mut(&id) {
             route.waiting = false;
-            if route.clock.take().is_some() {
+            if route.schedule.take().is_some() {
                 self.0.dirty.store(true, Ordering::Release);
             }
             r.ready.retain(|&x| x != id);
             self.0.available.notify_all();
         }
     }
-    pub fn update_clocks(&self, clocks: &mut BTreeMap<usize, Clock>) {
+    pub fn update_routes(&self, routes: &mut Routes) {
         if self.0.dirty.swap(false, Ordering::AcqRel) {
-            let r = self.0.registry.lock().unwrap();
-            *clocks = r
-                .slots
-                .iter()
-                .filter_map(|(&id, route)| Some((id, route.clock?)))
-                .collect();
+            let registry = self.0.registry.lock().unwrap();
+            routes.web.clear();
+            routes.deadlines.clear();
+            for (&id, route) in &registry.slots {
+                match route.schedule {
+                    Some(Schedule::Deadline(ms, repeat)) => {
+                        routes.deadlines.insert(id, (ms, repeat));
+                    }
+                    Some(Schedule::Web(mask)) => {
+                        routes.web.insert(id, mask);
+                    }
+                    None => {}
+                }
+            }
         }
     }
     /// A deadline is only used by explicit offline checkpoints.
@@ -259,7 +299,7 @@ impl Notifier {
 type Apply<S> = Box<dyn FnOnce(&mut S, bool)>;
 enum Callback<S> {
     Notify(Box<dyn FnMut(&mut S)>),
-    Timer {
+    Scheduled {
         repeat: bool,
         tick: Box<dyn FnMut(&mut S)>,
     },
@@ -411,7 +451,7 @@ impl<S> Tasks<S> {
             id,
             Entry {
                 key,
-                callback: Callback::Timer {
+                callback: Callback::Scheduled {
                     repeat: false,
                     tick: Box::new(move |s| {
                         if let Some(f) = tick.take() {
@@ -432,7 +472,7 @@ impl<S> Tasks<S> {
         tick: impl FnOnce(&mut S) + 'static,
     ) -> Outcome<()> {
         let mut tick = Some(tick);
-        self.schedule(key, Some(delay(ms)?), false, move |s| {
+        self.schedule(key, Schedule::Deadline(delay(ms)?, false), move |s| {
             if let Some(f) = tick.take() {
                 f(s)
             }
@@ -444,32 +484,37 @@ impl<S> Tasks<S> {
         ms: u64,
         tick: impl FnMut(&mut S) + 'static,
     ) -> Outcome<()> {
-        self.schedule(key, Some(delay(ms)?), true, tick)
+        self.schedule(key, Schedule::Deadline(delay(ms)?, true), tick)
     }
     /// Run on the component worker when this window has Web results.
     /// Drain owned subscriptions here. Multiple changes can share one wake.
     pub fn on_web_ready(
         &mut self,
         key: &'static str,
+        sources: &[WebSource],
         deliver: impl FnMut(&mut S) + 'static,
     ) -> Outcome<()> {
-        self.schedule(key, None, true, deliver)
+        let mask = if sources.is_empty() {
+            u8::MAX
+        } else {
+            sources.iter().fold(0, |m, s| m | *s as u8)
+        };
+        self.schedule(key, Schedule::Web(mask), deliver)
     }
     fn schedule(
         &mut self,
         key: &'static str,
-        ms: Option<u64>,
-        repeat: bool,
+        schedule: Schedule,
         tick: impl FnMut(&mut S) + 'static,
     ) -> Outcome<()> {
-        let clock = (ms, repeat);
+        let repeat = !matches!(schedule, Schedule::Deadline(_, false));
         self.cancel(key);
-        let id = self.port.register(&self.owner, Some(clock), false)?;
+        let id = self.port.register(&self.owner, Some(schedule), false)?;
         self.entries.insert(
             id,
             Entry {
                 key,
-                callback: Callback::Timer {
+                callback: Callback::Scheduled {
                     repeat,
                     tick: Box::new(tick),
                 },
@@ -508,7 +553,10 @@ impl<S> Tasks<S> {
         job: impl FnOnce(Cancellation) -> T + Send + 'static,
         apply: impl FnOnce(&mut S, Outcome<T>) + 'static,
     ) -> Outcome<()> {
-        let clock = timeout.map(delay).transpose()?.map(|ms| (Some(ms), false));
+        let schedule = timeout
+            .map(delay)
+            .transpose()?
+            .map(|ms| Schedule::Deadline(ms, false));
         if !ordered
             || self
                 .entries
@@ -517,7 +565,7 @@ impl<S> Tasks<S> {
         {
             self.cancel(key);
         }
-        let id = self.port.register(&self.owner, clock, true)?;
+        let id = self.port.register(&self.owner, schedule, true)?;
         let token = Cancellation::default();
         let flag = token.clone();
         let session = Arc::downgrade(&self.port.0);
@@ -560,14 +608,14 @@ impl<S> Tasks<S> {
     }
 
     #[doc(hidden)]
-    pub fn deliver(&mut self, state: &mut S, id: usize, clock: bool) -> bool {
+    pub fn deliver(&mut self, state: &mut S, id: usize, scheduled: bool) -> bool {
         let Some(entry) = self.entries.get_mut(&id) else {
             return false;
         };
         let key = entry.key;
         match &mut entry.callback {
             Callback::Notify(callback) => {
-                if clock {
+                if scheduled {
                     return false;
                 }
                 let mut registry = self.port.0.registry.lock().unwrap();
@@ -586,8 +634,8 @@ impl<S> Tasks<S> {
                 callback(state);
                 return true;
             }
-            Callback::Timer { repeat, tick } => {
-                if !clock {
+            Callback::Scheduled { repeat, tick } => {
+                if !scheduled {
                     return false;
                 }
                 tick(state);
@@ -603,10 +651,10 @@ impl<S> Tasks<S> {
                 if timed_out.is_some() {
                     return false;
                 }
-                if clock {
+                if scheduled {
                     token.cancel();
                 }
-                *timed_out = Some(clock);
+                *timed_out = Some(scheduled);
                 self.port.completed(id);
             }
         }
