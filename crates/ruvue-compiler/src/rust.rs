@@ -70,6 +70,7 @@ pub(crate) struct Scope {
     pub rows: Vec<Loop>,
     pub guard: Option<usize>,
     pub payload: Option<Type>,
+    pub native_fields: Option<&'static [(&'static str, Type)]>,
     pub pointer_fields: Option<[&'static str; 2]>,
     pub click_modifiers: Option<std::cell::Cell<bool>>,
 }
@@ -902,6 +903,15 @@ impl Module {
                 .position(|k| *k == field)?;
             used.set(true);
             return Some(Expr::Local(self.local_count() + i, Type::Bool));
+        }
+        if let Some(fields) = self.scope.native_fields
+            && let Some(field) = name.strip_prefix("$event.")
+        {
+            let (i, (_, ty)) = fields
+                .iter()
+                .enumerate()
+                .find(|(_, (key, _))| *key == field)?;
+            return Some(Expr::Local(self.local_count() + i, *ty));
         }
         if let Some(fields) = self.scope.pointer_fields
             && let Some(field) = name.strip_prefix("$event.")

@@ -1,0 +1,14 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { count:i32 }
+impl State {
+ fn press(&mut self, x:f64,y:f64){self.count+=(x+y) as i32;}
+ fn summary(&self)->String{format!("Total {}",self.count)}
+}
+</script>
+<template>
+ <window width="240px" height="160px">
+  <div style="width:160px;height:80px;background-color:#3388cc" @pointerdown.once.prevent="press($event.clientX, $event.clientY)"/>
+  <text>{{ summary }}</text>
+ </window>
+</template>

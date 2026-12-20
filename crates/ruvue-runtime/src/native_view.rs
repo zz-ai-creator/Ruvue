@@ -1613,6 +1613,21 @@ impl Behavior for NativeView {
                 ],
             );
         }
+        if name == "__rvStandard" {
+            let [Value::String(event), Value::String(key), payload @ ..] = args else {
+                return Err(error("Invalid standard event"));
+            };
+            let values = payload
+                .iter()
+                .map(|v| match v {
+                    Value::Number(n) if n.is_finite() => Ok(Scalar::F64(*n)),
+                    Value::Bool(b) => Ok(Scalar::Bool(*b)),
+                    Value::String(s) => Ok(Scalar::String(s.clone())),
+                    _ => Err(error("Invalid event field")),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            return self.invoke(event, key, &values);
+        }
         if name == "__rvDrag" {
             return match args {
                 [

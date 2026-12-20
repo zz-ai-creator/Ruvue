@@ -104,6 +104,8 @@ pub struct Bindings {
     pub blur: Option<String>,
     pub pointer_enter: Option<String>,
     pub drag: [Option<String>; 3],
+    #[serde(default)]
+    pub standard: Vec<(String, String)>,
     pub gestures: Option<[Option<String>; 2]>,
     pub scrollbars: bool,
     #[serde(default)]

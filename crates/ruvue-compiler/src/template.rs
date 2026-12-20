@@ -1207,6 +1207,48 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
+                    if let Some(fields) = ruvue_view::event_binding::native_fields(&a.name) {
+                        use ruvue_view::event_binding::{Handler, lower};
+                        lower(&format!("@{}", a.name), Handler::Any, a.byte)
+                            .map_err(|d| Error::new(d.byte, d.reason))?;
+                        if let Some(m) = self.rust.as_deref_mut() {
+                            if !a.value.contains('(')
+                                || a.value
+                                    .split(|c: char| {
+                                        !c.is_alphanumeric() && c != '$' && c != '.' && c != '_'
+                                    })
+                                    .any(|v| v == "$event")
+                            {
+                                return Err(Error::new(
+                                    a.byte,
+                                    "Use an explicit Rust call with event field projections",
+                                ));
+                            }
+                            m.scope.native_fields = Some(fields);
+                            let registered = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.native_fields = None;
+                            a.value = registered?;
+                        } else {
+                            let method =
+                                self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                            if !ident(&method) || !self.setup.functions.contains_key(&method) {
+                                return Err(Error::new(a.byte, "Unknown event listener"));
+                            }
+                            let symbol =
+                                format!("__rvNativeListener{}", self.setup.functions.len());
+                            let kind = a.name.split('.').next().unwrap();
+                            let properties = fields
+                                .iter()
+                                .enumerate()
+                                .map(|(i, (field, _))| format!("{field}:args[{i}]"))
+                                .collect::<Vec<_>>()
+                                .join(",");
+                            writeln!(self.setup.code,";function {symbol}(id,...args){{const e={{type:{kind:?},{properties}}};return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}").unwrap();
+                            self.setup.functions.insert(symbol.clone(), vec![]);
+                            a.value = symbol;
+                        }
+                        continue;
+                    }
                     if let Some(m) = self.rust.as_deref_mut() {
                         if n.tag == "select" && a.name == "change" {
                             a.value = m.handler(

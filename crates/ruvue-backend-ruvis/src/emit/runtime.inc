@@ -238,6 +238,7 @@ impl LogicalKeyFallback for Scene {
 }
 enum RoutedCall {
     Keyboard(&'static str, String, ui::KeyInput, String),
+    // @dom_route_variant
     // @pick_variant
     Key(&'static str, String, Option<String>),
     Drag(&'static str, String, Option<[i32; 2]>),
@@ -477,6 +478,7 @@ struct TemplateBlock {
     blur: Option<&'static str>,
     pointer_enter: Option<&'static str>,
     drag: [Option<&'static str>; 3],
+    standard: ViewTable<(&'static str,&'static str)>,
     gestures: Option<[Option<&'static str>; 2]>,
     scrollbars: bool,
     windowed: bool,
@@ -657,7 +659,9 @@ impl RowWindow {
         ((top/h).floor() as usize, (((top+view)/h).ceil() as usize).min(self.len))
     }
 }
+// @dom_route_module
 struct Live {
+    // @dom_route_state
     window_id: Option<String>,
     window_parent: Option<usize>,
     row_window: Option<RowWindow>,
@@ -792,6 +796,7 @@ impl Live {
     fn new() -> Self {Self::with_specs(templates())}
     fn with_specs(specs:ViewTable<Template>) -> Self {
         Self {
+            // @dom_route_init
             flat:None,
             window_parent:specs.iter().position(|t|t.windowed),
             window_id:std::env::var("RUVUE_EXPERIMENTAL_WINDOW").ok().filter(|s|!s.is_empty()),
@@ -1509,6 +1514,8 @@ impl Live {
         if focus != scene.focused() && self.needs_refresh(scene, model) {
             self.sync_view(scene, model)?;
         }
+        // @dom_route_sync
+        if self.specs.iter().any(|s|!s.standard.is_empty()){return Err("Standard events require Ruvis raw-input, edit-preview and motion-events revision 1".into())}
         // @surface_sync
         // @graphics_sync
         // @image_sync

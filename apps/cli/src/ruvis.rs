@@ -726,6 +726,12 @@ pub fn execute(o: &Options) -> Result<Value> {
             }
             if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
                 code = ruvue_backend_ruvis::listener_host(&code);
+                if ["raw-input", "edit-preview", "motion-events"]
+                    .iter()
+                    .all(|cap| supports_renderer_capability(renderer.as_deref(), cap))
+                {
+                    code = ruvue_backend_ruvis::standard_input_host(&code);
+                }
             }
             if !supports_motion_tracks(renderer.as_deref()) {
                 code = ruvue_backend_ruvis::registry_02_host(&code);
@@ -1446,6 +1452,16 @@ fn build(
     let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
         upgraded = ruvue_backend_ruvis::listener_host(source);
         upgraded.as_str()
+    } else {
+        source
+    };
+    let standard;
+    let source = if ["raw-input", "edit-preview", "motion-events"]
+        .iter()
+        .all(|cap| supports_renderer_capability(ruvis.as_deref(), cap))
+    {
+        standard = ruvue_backend_ruvis::standard_input_host(source);
+        standard.as_str()
     } else {
         source
     };

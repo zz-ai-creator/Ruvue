@@ -304,6 +304,35 @@ pub fn list_navigation_host(source: &str) -> String {
     )
 }
 
+/// Enable input preview only when the selected renderer advertises the complete hook set.
+pub fn standard_input_host(source: &str) -> String {
+    if !source.contains("// @dom_route_module")
+        || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
+    {
+        return source.to_owned();
+    }
+    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} }}\n{}",include_str!("emit/raw_input.rs"),include_str!("emit/standard.inc")))
+    .replace("// @dom_route_state","native_events: NativeEvents,")
+    .replace("// @dom_route_init","native_events: Default::default(),")
+    .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")
+    .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,_name,values)=>{
+        let mut args=vec![Value::String(row)];
+        args.extend(values);
+        self.session.worker.push(handler(event),args,Policy::Ordered)?;
+        continue;
+    }"#)
+    .replace("// @standard_rust",r#"RoutedCall::Standard(event,row,_name,values)=>{
+        let mut args=vec![Value::String(event.into()),Value::String(row)];
+        args.extend(values);
+        self.session.worker.push("__rvStandard",args,Policy::Ordered)?;
+        continue;
+    }"#)
+    .replace(r#"if self.specs.iter().any(|s|!s.standard.is_empty()){return Err("Standard events require Ruvis raw-input, edit-preview and motion-events revision 1".into())}"#,"self.sync_standard(scene)?;")
+    .replace("self.scene.pointer_move(x, y);","if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Move,position:[x as f64,y as f64],pressure:None,tilt:None},-1,Default::default()){return;} self.scene.pointer_move(x,y);")
+    .replace("fn press_pointer(&mut self, x: i32, y: i32) {","fn press_pointer(&mut self, x: i32, y: i32) { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Start,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){return;}")
+    .replace("fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {","fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::End,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){self.scene.cancel_pointer_action();return Ok(());}")
+}
+
 /// Upgrade generated input bindings only for renderers advertising listener-lifecycle 1.
 pub fn listener_host(source: &str) -> String {
     source.replace(

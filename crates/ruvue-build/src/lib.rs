@@ -67,6 +67,12 @@ fn cargo_renderer(mut source: String) -> String {
     if supports("listener-lifecycle") {
         source = ruvue_backend_ruvis::listener_host(&source);
     }
+    if ["raw-input", "edit-preview", "motion-events"]
+        .iter()
+        .all(|cap| supports(cap))
+    {
+        source = ruvue_backend_ruvis::standard_input_host(&source);
+    }
     if supports("desktop-events") {
         source = ruvue_backend_ruvis::desktop_events_host(&source);
     }

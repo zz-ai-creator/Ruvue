@@ -35,6 +35,48 @@ pub struct Native {
     pub kind: Kind,
     pub binding: Binding,
 }
+/// Scalar projections carried by generated action plans.
+pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {
+    use crate::Type::{Bool, F64, String as Text};
+    let kind = Kind::parse(name.split('.').next()?)?;
+    Some(match kind {
+        Kind::Pointerdown
+        | Kind::Pointerup
+        | Kind::Pointermove
+        | Kind::Pointercancel
+        | Kind::Gotpointercapture
+        | Kind::Lostpointercapture => &[
+            ("clientX", F64),
+            ("clientY", F64),
+            ("pointerId", F64),
+            ("button", F64),
+            ("buttons", F64),
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
+            ("pointerType", Text),
+            ("isPrimary", Bool),
+            ("pressure", F64),
+        ],
+        Kind::Wheel => &[
+            ("clientX", F64),
+            ("clientY", F64),
+            ("deltaX", F64),
+            ("deltaY", F64),
+            ("deltaMode", F64),
+        ],
+        Kind::Scroll | Kind::Scrollend => &[],
+        Kind::Beforeinput => &[("inputType", Text), ("isComposing", Bool)],
+        Kind::Compositionstart | Kind::Compositionupdate | Kind::Compositionend => {
+            &[("data", Text)]
+        }
+        Kind::Dragover | Kind::Dragenter | Kind::Dragleave | Kind::Drop => {
+            &[("clientX", F64), ("clientY", F64)]
+        }
+        _ => return None,
+    })
+}
 pub fn lower(name: &str, handler: Handler, byte: usize) -> Result<Native, Diagnostic> {
     let error = |reason| Diagnostic { byte, reason };
     let name = name

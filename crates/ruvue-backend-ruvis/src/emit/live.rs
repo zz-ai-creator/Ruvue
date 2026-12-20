@@ -75,6 +75,7 @@ struct Link {
     blur: Option<String>,
     pointer_enter: Option<String>,
     drag: [Option<String>; 3],
+    standard: Vec<(String, String)>,
     gestures: Option<[Option<String>; 2]>,
     scrollbars: bool,
     windowed: bool,
@@ -1095,6 +1096,12 @@ impl Pass<'_> {
                             "Expected a single literal native-ref name".into(),
                         ));
                     }
+                }
+                Role::Event if ruvue_view::event_binding::native_fields(&a.name).is_some() => {
+                    if !name(&a.value) {
+                        return Err(error(a.byte, "Expected a native event handler".into()));
+                    }
+                    link.standard.push((a.name, a.value));
                 }
                 Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {
                     if link.viewport_event.replace(a.value).is_some() {
@@ -2783,8 +2790,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
-            link.pick,
+            "standard:&{:?},pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            link.standard,link.pick,
             link.graphics,
             link.drag,
             link.gestures,
@@ -3185,6 +3192,7 @@ fn script_module(
             .iter()
             .chain(l.form_events.iter().flatten())
             .chain(l.viewport_event.iter())
+            .chain(l.standard.iter().map(|entry| &entry.1))
             .chain(l.gestures.iter().flatten().flatten())
             .chain(l.close.iter())
             .chain(l.focus.iter())
@@ -3283,6 +3291,7 @@ fn script_module(
                 .into_iter()
                 .chain(l.form_events.iter().flatten().map(String::as_str))
                 .chain(l.viewport_event.as_deref())
+                .chain(l.standard.iter().map(|entry| entry.1.as_str()))
                 .chain(l.gestures.iter().flatten().flatten().map(String::as_str))
                 .chain(l.close.as_deref())
                 .chain(l.focus.as_deref())
