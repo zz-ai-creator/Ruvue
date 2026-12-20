@@ -5,14 +5,14 @@
       <img class="sun" src="./sun.svg" alt="" width="34px" height="34px" />
       <text class="brand">Still</text>
       <div class="modes flex">
-        <button :class="{ active: minutes === 25 }" @click="focus">Focus</button>
-        <button :class="{ active: minutes === 5 }" @click="short">Short break</button>
-        <button :class="{ active: minutes === 15 }" @click="long">Long break</button>
+        <button :class="{ active: minutes === 25 }" @click="focus()">Focus</button>
+        <button :class="{ active: minutes === 5 }" @click="short()">Short break</button>
+        <button :class="{ active: minutes === 15 }" @click="long()">Long break</button>
       </div>
       <text class="clock">{{ display }}</text>
       <div class="flex actions">
-        <button class="start" @click="toggle">{{ running ? 'Pause' : 'Start' }}</button>
-        <button class="reset" @click="reset">Reset</button>
+        <button class="start" @click="toggle()">{{ running ? 'Pause' : 'Start' }}</button>
+        <button class="reset" @click="reset()">Reset</button>
       </div>
     </div>
   </window>

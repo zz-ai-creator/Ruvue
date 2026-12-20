@@ -1,13 +1,13 @@
 <template>
   <window title="Motion lab" width="400px" height="420px">
-    <button id="play" @click="start">Play</button>
+    <button id="play" @click="start()">Play</button>
     <canvas native-ref="grid" class="tile"/>
     <drawing native-ref="art" class="tile"/>
-    <button @click="sample">Pause</button>
-    <button @click="inspect">Inspect</button>
-    <button @click="resume">Resume</button>
-    <button @click="finish">Finish</button>
-    <button @click="report">Report</button>
+    <button @click="sample()">Pause</button>
+    <button @click="inspect()">Inspect</button>
+    <button @click="resume()">Resume</button>
+    <button @click="finish()">Finish</button>
+    <button @click="report()">Report</button>
     <text>{{ status }}</text>
   </window>
 </template>

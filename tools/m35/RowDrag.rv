@@ -6,7 +6,7 @@
            @drag="dragging(item.id, $event.dx, $event.dy)" @dragend="finish(item.id, $event.x, $event.y)" @dragcancel="cancel(item.id)">
         <text>{{ item.name }}</text>
       </div>
-      <button @click="reuse">Reuse</button>
+      <button @click="reuse()">Reuse</button>
       <div class="entry" @drag="plain"><text>Plain</text></div>
       <text>{{ status }}</text>
     </div>

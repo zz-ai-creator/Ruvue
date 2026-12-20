@@ -128,8 +128,8 @@ output(ROOT / "types/events.d.ts", "\n".join(types))
 for lang in ("en", "zh"):
     zh = lang == "zh"
     lines = ["# E0 事件契约" if zh else "# E0 event contract", "",
-             "候选宿主仅部分接入。projected 表示编译器可投影列出的字段，modified-click 仅限带修饰符的点击，controlled-value 为受控输入。router-only 仅验证事件管线，details 仅验证折叠元素，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。" if zh else
-             "Partial integration. projected lists compiler projections, modified-click requires modifiers, controlled-value covers controlled editors. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.",
+             "候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素和原生控件，显式 ARIA 角色的无修饰点击仍待迁移，controlled-value 为受控输入。router-only 仅验证事件管线，details 仅验证折叠元素，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。" if zh else
+             "Partial integration. projected lists compiler projections, native-click covers ordinary elements and native controls, with plain clicks on explicit ARIA roles still pending, controlled-value covers controlled editors. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.",
              "", "| Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |", "|---|---|---|---|---|---|---|---|"]
     for e in events:
         lines.append("| " + " | ".join(str(e[k]).replace("|", " or ") for k in

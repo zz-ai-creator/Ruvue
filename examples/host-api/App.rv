@@ -1,9 +1,9 @@
 <template>
   <window title="Script host" width="400px" height="260px">
     <input id="note" aria-label="Note" v-model="note"/>
-    <button @click="edit">Replace emoji</button>
-    <button @click="undo">Undo</button>
-    <button @click="schedule">Schedule</button>
+    <button @click="edit()">Replace emoji</button>
+    <button @click="undo()">Undo</button>
+    <button @click="schedule()">Schedule</button>
     <text>Value {{ note }}</text>
     <text>{{ status }}</text>
   </window>

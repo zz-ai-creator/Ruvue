@@ -1,0 +1,18 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn record(&mut self, count:i32){ self.log.push_str(&count.to_string()) }
+    fn bad(&mut self){ self.log.push('X') }
+    fn message(&self)->String { format!("Log {}",self.log) }
+}
+</script>
+<template>
+  <window width="320px" height="220px" @click.capture="record(1)" @click="record(4)">
+    <div style="width:160px;height:128px" @click="record(3)">
+      <button type="button" style="width:160px;height:48px" @click="record(2)">Pass</button>
+      <button type="button" style="width:160px;height:48px" @click.stop="record(5)">Stop</button>
+    </div>
+    <text>{{ message }}</text>
+  </window>
+</template>

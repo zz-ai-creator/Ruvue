@@ -49,8 +49,8 @@ impl State {
         </div>
       </Frame>
       <div class="row">
-        <div class="action" aria-label="Update" @click="update"><text>Update</text></div>
-        <div class="action" aria-label="Clear" @click="clear"><text>Clear</text></div>
+        <div class="action" aria-label="Update" @click="update()"><text>Update</text></div>
+        <div class="action" aria-label="Clear" @click="clear()"><text>Clear</text></div>
       </div>
     </div>
   </window>

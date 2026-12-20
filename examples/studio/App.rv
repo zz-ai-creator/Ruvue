@@ -5,15 +5,15 @@
       <text class="wordmark">Forma Studio</text>
       <text class="file">Botanical study</text>
       <div class="spacer"/>
-      <button :disabled="undo_stack.length === 0" @click="undo">Undo</button>
-      <button :disabled="redo_stack.length === 0" @click="redo">Redo</button>
+      <button :disabled="undo_stack.length === 0" @click="undo()">Undo</button>
+      <button :disabled="redo_stack.length === 0" @click="redo()">Redo</button>
       <div class="divider"/>
-      <button @click="zoom_out" aria-label="Zoom out">−</button>
-      <button @click="fit" aria-label="Actual size">{{ zoom }}%</button>
-      <button @click="zoom_in" aria-label="Zoom in">+</button>
+      <button @click="zoom_out()" aria-label="Zoom out">−</button>
+      <button @click="fit()" aria-label="Actual size">{{ zoom }}%</button>
+      <button @click="zoom_in()" aria-label="Zoom in">+</button>
       <div class="divider"/>
-      <button @click="reset">Reset</button>
-      <button class="primary" @click="toggle">{{ preview ? 'Edit' : 'Preview' }}</button>
+      <button @click="reset()">Reset</button>
+      <button class="primary" @click="toggle()">{{ preview ? 'Edit' : 'Preview' }}</button>
     </div>
     <div class="workspace">
       <div class="layers">
@@ -49,16 +49,16 @@
           <text class="field">Y   {{ y }}</text>
         </div>
         <div class="pair">
-          <button class="key" aria-label="Move left" @click="left">←</button>
-          <button class="key" aria-label="Move up" @click="up">↑</button>
-          <button class="key" aria-label="Move down" @click="down">↓</button>
-          <button class="key" aria-label="Move right" @click="right">→</button>
+          <button class="key" aria-label="Move left" @click="left()">←</button>
+          <button class="key" aria-label="Move up" @click="up()">↑</button>
+          <button class="key" aria-label="Move down" @click="down()">↓</button>
+          <button class="key" aria-label="Move right" @click="right()">→</button>
         </div>
         <text class="caption">SCALE</text>
         <div class="pair">
-          <button class="key" aria-label="Shrink" @click="shrink">−</button>
+          <button class="key" aria-label="Shrink" @click="shrink()">−</button>
           <text class="scale">{{ scale }}%</text>
-          <button class="key" aria-label="Grow" @click="grow">+</button>
+          <button class="key" aria-label="Grow" @click="grow()">+</button>
         </div>
       </div>
     </div>

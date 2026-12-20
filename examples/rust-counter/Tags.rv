@@ -8,7 +8,7 @@
         <option disabled>Locked</option>
         <option value="fast">Fast</option>
       </select>
-      <nav aria-label="Actions"><button @click="increment">Increment</button></nav>
+      <nav aria-label="Actions"><button @click="increment()">Increment</button></nav>
     </section>
   </window>
 </template>

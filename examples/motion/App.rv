@@ -12,7 +12,7 @@ impl State {
     <div class="fade" />
     <div class="zoom" />
     <div class="slide" :class="{ on: active }" />
-    <button @click="toggle" aria-label="Reverse">Reverse</button>
+    <button @click="toggle()" aria-label="Reverse">Reverse</button>
   </window>
 </template>
 <style scoped>

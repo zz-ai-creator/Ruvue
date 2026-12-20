@@ -25,7 +25,7 @@ fn invalid_image_content(node: &UiNode, hidden: bool) -> bool {
             && !(hidden && node.tag == "div" && a.role == Role::Literal && a.value == "img"))
             || a.name == "tabindex"
             || a.role == Role::Reference
-            || (a.role == Role::Event
+            || (matches!(a.role, Role::Event | Role::NativeListener)
                 && !(node.tag == "img" && matches!(a.name.as_str(), "load" | "error")))
     }) || node
         .children
@@ -1874,7 +1874,7 @@ impl Pass<'_> {
         }
         if (link.expanded.is_some() || link.has_popup)
             && !button
-            && !(link.click.is_some()
+            && !((link.click.is_some() || link.standard.iter().any(|(name, _, _)| name == "click"))
                 && matches!(
                     role,
                     None | Some(
@@ -1893,7 +1893,12 @@ impl Pass<'_> {
                 "aria-disabled requires a clickable control".into(),
             ));
         }
-        if link.controls.is_some() && link.click.is_none() && !field && !button {
+        if link.controls.is_some()
+            && link.click.is_none()
+            && !link.standard.iter().any(|(name, _, _)| name == "click")
+            && !field
+            && !button
+        {
             return Err(error(
                 n.byte,
                 "aria-controls requires an interactive control".into(),
@@ -2682,14 +2687,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",
-            images::spec(link,node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click
+            "image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},standard:&{:?},switch:{switch:?},",
+            images::spec(link,node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click, link.standard
         )
         .unwrap();
         writeln!(
             attrs,
-            "standard:&{:?},graphics:{:?},drag:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},",
-            link.standard,
+            "graphics:{:?},drag:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},",
             link.graphics,
             link.drag,
             link.viewport_event,

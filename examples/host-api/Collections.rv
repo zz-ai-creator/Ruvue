@@ -1,13 +1,13 @@
 <template>
   <window title="Directory" width="420px" height="460px">
-    <button @click="populate">Load</button>
+    <button @click="populate()">Load</button>
     <div id="rows" class="view"/>
-    <button @click="locate">Locate</button>
+    <button @click="locate()">Locate</button>
     <div id="sheet" class="view"/>
-    <button @click="inspect">Inspect</button>
-    <button @click="report">Report</button>
-    <button @click="reset">Reset</button>
-    <button @click="verify">Verify</button>
+    <button @click="inspect()">Inspect</button>
+    <button @click="report()">Report</button>
+    <button @click="reset()">Reset</button>
+    <button @click="verify()">Verify</button>
     <text>{{ status }}</text>
   </window>
 </template>

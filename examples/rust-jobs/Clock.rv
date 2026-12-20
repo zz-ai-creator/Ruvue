@@ -1,7 +1,7 @@
 <template>
   <div class="clock">
-    <button @click="start">Start {{ label }}</button>
-    <button @click="stop">Stop {{ label }}</button>
+    <button @click="start()">Start {{ label }}</button>
+    <button @click="stop()">Stop {{ label }}</button>
     <text>{{ label }} ticks {{ ticks }} mark {{ mark }}</text>
   </div>
 </template>

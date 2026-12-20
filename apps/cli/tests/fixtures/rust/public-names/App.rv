@@ -2,7 +2,7 @@
   <window width="480px" height="320px">
     <div class="stack">
       <FileRow fileName="First" @urlChanged="opened">
-        <template #footer><button @click="clear">Clear {{ last }}</button></template>
+        <template #footer><button @click="clear()">Clear {{ last }}</button></template>
       </FileRow>
       <FileRow file-name="Second" @url-changed="opened"/>
       <text>Last {{ last }}</text>

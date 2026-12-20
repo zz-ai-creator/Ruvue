@@ -61,7 +61,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | --- | --- | --- |
 | `v-text` | `<text v-text="summary"/>` | 在空的文字元素上显示值。拼接固定文字可用 `<text>合计 {{ count }}</text>`。 |
 | `v-bind` | `v-bind:disabled="busy"`、`:disabled="busy"` | 同名可写 `:disabled`。对象写法 `v-bind="{ disabled: busy }"` 的键必须静态可知。 |
-| `v-on` | `v-on:click="save"`、`@click="save"` | 支持动作参数和 `v-on="{ click: save }"`。事件名和键盘修饰符取决于控件。 |
+| `v-on` | `v-on:click="save()"`、`@click="save()"` | 支持动作参数和 `v-on="{ click: () => save() }"`。事件名和键盘修饰符取决于控件。 |
 | `v-model` | `<input v-model="draft"/>`、`<Editor v-model:title="title"/>` | 目标可写且类型匹配。默认子模型对应 `Models.model_value`。具名模型需要子组件声明。 |
 | `v-if` | `<template v-if="ready">…</template>` | 条件为布尔值，分支退出时卸载。不能与 `v-for` 写在同一节点。 |
 | `v-else-if` | `<text v-else-if="busy">加载中</text>` | 紧跟 `v-if` 或上一个 `v-else-if`。 |
@@ -106,7 +106,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
       <text>{{ summary }}</text>
       <div class="row">
         <switch class="action" :class="{ on: enabled }" v-model="enabled" aria-label="Double"><text>Double</text></switch>
-        <div class="action flexLayout" @click="increment" aria-label="Increment"><text>Increment</text></div>
+        <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
   </window>

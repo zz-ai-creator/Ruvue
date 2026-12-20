@@ -2,11 +2,11 @@
   <window width="400px" height="280px" title="Graphics">
     <div class="page">
       <div class="tools">
-        <button @click="swap">Swap</button>
-        <button @click="pan">Pan</button>
-        <button @click="hide">Hide</button>
-        <button @click="toggle">Mount</button>
-        <button @click="zoom">Zoom</button>
+        <button @click="swap()">Swap</button>
+        <button @click="pan()">Pan</button>
+        <button @click="hide()">Hide</button>
+        <button @click="toggle()">Mount</button>
+        <button @click="zoom()">Zoom</button>
       </div>
       <div v-if="mounted" v-show="visible" class="images">
         <drawing class="box" :source="alternate ? second : first" aria-label="Artwork" id="poster" @dblclick="pick($event.clientX,$event.clientY)"/>

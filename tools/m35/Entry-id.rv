@@ -5,7 +5,7 @@
            @click="select(item.id)" @keydown.prevent="row_key($event.key)" @contextmenu="context(item.id)">
         <text>{{ item.name }}</text>
       </div>
-      <button @click="reuse">Reuse</button>
+      <button @click="reuse()">Reuse</button>
       <text>{{ status }}</text>
     </div>
   </window>

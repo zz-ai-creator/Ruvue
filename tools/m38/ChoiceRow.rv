@@ -1,5 +1,5 @@
 <template>
-  <div class="row"><button @click="toggle">{{ label }} selected {{ selected }}</button></div>
+  <div class="row"><button @click="toggle()">{{ label }} selected {{ selected }}</button></div>
 </template>
 <script lang="rust">
 struct Props { label:String }

@@ -3,9 +3,9 @@
     <div id="table" class="pane"/>
     <div id="hidden" v-show="visible" class="pane"/>
     <div id="occupied"><text>Content</text></div>
-    <button @click="mount">Mount</button>
-    <button @click="probe">Probe</button>
-    <button @click="read">Read</button>
+    <button @click="mount()">Mount</button>
+    <button @click="probe()">Probe</button>
+    <button @click="read()">Read</button>
     <text>{{ status }}</text>
   </window>
 </template>

@@ -2,7 +2,7 @@
   <div class="counter">
     <template v-if="$slots.hint"><slot name="hint" /></template>
     <text v-else>Without hint</text>
-    <button @click="increment">{{ label }} {{ count }}</button>
+    <button @click="increment()">{{ label }} {{ count }}</button>
   </div>
 </template>
 <script lang="rust">

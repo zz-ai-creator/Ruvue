@@ -61,7 +61,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | --- | --- | --- |
 | `v-text` | `<text v-text="summary"/>` | Display a value on an empty text-bearing element. Use `<text>Total {{ count }}</text>` for mixed text. |
 | `v-bind` | `v-bind:disabled="busy"` or `:disabled="busy"` | Use `:disabled` for a field of the same name. Object syntax such as `v-bind="{ disabled: busy }"` needs static keys. |
-| `v-on` | `v-on:click="save"` or `@click="save"` | Accepts action arguments and `v-on="{ click: save }"`. Events and keyboard modifiers depend on the control. |
+| `v-on` | `v-on:click="save()"` or `@click="save()"` | Accepts action arguments and `v-on="{ click: () => save() }"`. Events and keyboard modifiers depend on the control. |
 | `v-model` | `<input v-model="draft"/>` or `<Editor v-model:title="title"/>` | Bind a writable target of the expected type. The default child model maps to `Models.model_value`. Declare named models on the child. |
 | `v-if` | `<template v-if="ready">…</template>` | Requires a boolean. Leaving the branch unmounts its children. Keep `v-for` on a separate node. |
 | `v-else-if` | `<text v-else-if="busy">Loading</text>` | Place immediately after `v-if` or `v-else-if`. |
@@ -106,7 +106,7 @@ These excerpts come from the [Rust](../../examples/counter/Rust.rv) and [TypeScr
       <text>{{ summary }}</text>
       <div class="row">
         <switch class="action" :class="{ on: enabled }" v-model="enabled" aria-label="Double"><text>Double</text></switch>
-        <div class="action flexLayout" @click="increment" aria-label="Increment"><text>Increment</text></div>
+        <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
   </window>

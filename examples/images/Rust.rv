@@ -2,8 +2,8 @@
   <window title="Images" width="320px" height="300px" class="page">
     <img class="photo" src="./mark.svg" alt="Mark" width="80px" />
     <img class="photo" :src="source" alt="Preview" @load="loaded" @error="failed" />
-    <div class="flexLayout" @click="change" aria-label="Switch"><text>Switch</text></div>
-    <div class="flexLayout" @click="missing" aria-label="Missing"><text>Missing</text></div>
+    <div class="flexLayout" @click="change()" aria-label="Switch"><text>Switch</text></div>
+    <div class="flexLayout" @click="missing()" aria-label="Missing"><text>Missing</text></div>
     <text>{{ status }}</text>
   </window>
 </template>

@@ -1,8 +1,8 @@
 <template>
   <window title="Drawing query" width="360px" height="300px">
     <drawing id="art" class="art" :source="art" aria-label="Blue tile"/>
-    <button @click="query">Query center</button>
-    <button @click="result">Read result</button>
+    <button @click="query()">Query center</button>
+    <button @click="result()">Read result</button>
     <text>{{ status }}</text>
   </window>
 </template>

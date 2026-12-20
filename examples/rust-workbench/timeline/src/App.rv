@@ -1,7 +1,7 @@
 <template>
   <window title="Timeline" width="720px" height="420px">
     <div class="desk">
-      <button @click="toggle">Toggle timeline</button>
+      <button @click="toggle()">Toggle timeline</button>
       <Timeline v-if="shown"/>
     </div>
   </window>

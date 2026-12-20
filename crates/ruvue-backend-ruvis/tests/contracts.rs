@@ -133,7 +133,7 @@ impl State {
     assert!(compile(&source.replace("x: f64, _y", "x: String, _y")).is_err());
     assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_err());
     let button = source
-        .replace("<div ", r#"<button @click="next" @drag="open" "#)
+        .replace("<div ", r#"<button @click="next()" @drag="open" "#)
         .replace("</div>", "</button>");
     assert!(compile(&button).is_ok());
 }
@@ -141,7 +141,7 @@ impl State {
 #[test]
 fn captured_drag_has_typed_offsets_and_requires_a_move_handler() {
     let p = Project::new("native-drag");
-    let src = r#"<template><window><button @click="done" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>
+    let src = r#"<template><window><button @click="done()" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>
 <script lang="rust">
 #[derive(Default)]
 struct State { offset: f64 }

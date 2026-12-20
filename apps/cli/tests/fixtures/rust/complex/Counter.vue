@@ -1,4 +1,4 @@
-<template><button @click="increment">{{ label }} {{ count }}</button></template>
+<template><button @click="increment()">{{ label }} {{ count }}</button></template>
 <script lang="rust">
 struct Props {
     label: String,

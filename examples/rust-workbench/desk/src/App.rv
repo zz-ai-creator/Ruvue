@@ -4,7 +4,7 @@
       <div class="strip">
         <Counter label="A"/>
         <Counter v-if="shown" label="B"/>
-        <button @click="toggle">Toggle B</button>
+        <button @click="toggle()">Toggle B</button>
       </div>
       <div class="strip">
         <Field name="Name" v-model="title"/>

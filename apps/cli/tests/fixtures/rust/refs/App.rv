@@ -3,8 +3,8 @@
     <div>
       <text>Observed {{ observed }}</text>
       <text>Mounted {{ initial }}</text>
-      <button @click="toggle">Toggle</button>
-      <button @click="hide">Hide</button>
+      <button @click="toggle()">Toggle</button>
+      <button @click="hide()">Hide</button>
       <Counter v-if="live" v-show="shown" ref="counter"/>
     </div>
   </window>

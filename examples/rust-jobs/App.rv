@@ -2,12 +2,12 @@
   <window title="Rust jobs" width="430px" height="470px">
     <div class="jobs">
       <input aria-label="Message" v-model="message"/>
-      <button @click="convert">Convert</button>
-      <button @click="cancel">Cancel</button>
+      <button @click="convert()">Convert</button>
+      <button @click="cancel()">Cancel</button>
       <text>Result {{ result }}</text>
-      <button @click="toggle">Toggle visibility</button>
-      <button @click="mount">Toggle first</button>
-      <button @click="reverse">Reverse</button>
+      <button @click="toggle()">Toggle visibility</button>
+      <button @click="mount()">Toggle first</button>
+      <button @click="reverse()">Reverse</button>
       <div v-show="visible">
         <Clock v-for="name in clocks" :key="name" :label="name"/>
       </div>

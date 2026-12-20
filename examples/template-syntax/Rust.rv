@@ -22,7 +22,7 @@ impl State {
 <template>
 <window>
     <button v-on="{ click: save }" v-bind="{ disabled: busy }">Save</button>
-    <button :disabled @click="save">Again</button>
+    <button :disabled @click="save()">Again</button>
     <input aria-label="Draft" v-model="draft"/>
     <text v-text="summary"/>
     <template v-if="ready"><text>Ready</text></template>

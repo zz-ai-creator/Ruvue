@@ -695,7 +695,23 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
                 name: name.into(),
                 role,
                 spelling: format!("{}{name}", if events { '@' } else { ':' }),
-                value: p.value.span().source_text(&a.value).into(),
+                value: match &p.value {
+                    Expression::ArrowFunctionExpression(f)
+                        if events
+                            && f.body.as_expression().is_some()
+                            && !f.r#async
+                            && f.params.items.is_empty()
+                            && f.params.rest.is_none() =>
+                    {
+                        f.body
+                            .as_expression()
+                            .unwrap()
+                            .span()
+                            .source_text(&a.value)
+                            .into()
+                    }
+                    expr => expr.span().source_text(&a.value).into(),
+                },
                 byte: a.byte,
             });
         }
@@ -860,12 +876,11 @@ impl Pass<'_> {
                     a.value = format!("!rvBound{}", self.styles.len());
                     rule.class.clone_from(&a.value);
                     self.styles.push(rule);
-                } else if a.role == Role::Event {
-                    if root
-                        .attributes
-                        .iter()
-                        .any(|inner| inner.role == Role::Event && inner.name == a.name)
-                    {
+                } else if matches!(a.role, Role::Event | Role::NativeListener) {
+                    if root.attributes.iter().any(|inner| {
+                        matches!(inner.role, Role::Event | Role::NativeListener)
+                            && inner.name == a.name
+                    }) {
                         return Err(Error::new(
                             a.byte,
                             format!(
@@ -1031,7 +1046,12 @@ impl Pass<'_> {
             .any(|a| a.name == "role" && a.value == "checkbox");
         let mut extra = Vec::new();
         let mut attrs = BTreeSet::new();
-        let owns_activation = matches!(n.source_tag.as_str(), "summary" | "select")
+        // Components resolve listeners against their emit contract. Explicit
+        // ARIA controls still own a host command until their activation is split.
+        let dom_click = (!self.setup.imports.contains_key(&n.tag)
+            && n.attribute("role").is_none()
+            && n.source_tag != "switch")
+            || matches!(n.source_tag.as_str(), "summary" | "select")
             || n.attributes.iter().any(|a| a.role == Role::DefaultAction);
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
@@ -1223,7 +1243,7 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
-                    let authored_click = a.name == "click" && owns_activation;
+                    let authored_click = a.name == "click" && dom_click;
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
                     {
@@ -1234,7 +1254,12 @@ impl Pass<'_> {
                         let plan = lower(&format!("@{}", a.name), Handler::Any, a.byte)
                             .map_err(|d| Error::new(d.byte, d.reason))?;
                         if let Some(m) = self.rust.as_deref_mut() {
-                            if !a.value.contains('(')
+                            if (!a.value.contains('(')
+                                && !m
+                                    .current()
+                                    .script_args
+                                    .get(&a.value)
+                                    .is_some_and(Vec::is_empty))
                                 || a.value
                                     .split(|c: char| {
                                         !c.is_alphanumeric() && c != '$' && c != '.' && c != '_'

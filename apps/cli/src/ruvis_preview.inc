@@ -457,6 +457,7 @@ impl Preview {
                 .flatten()
                 .ok_or("Missing bounds")?
                 .edges();
+            // @logical_click
             h = self
                 .scene
                 .hit_test((l + r) / 2, (t + b) / 2)

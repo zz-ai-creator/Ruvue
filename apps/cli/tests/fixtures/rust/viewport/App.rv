@@ -1,7 +1,7 @@
 <template>
   <window title="Rust viewport" width="360px" height="280px">
     <div class="stack">
-      <button class="top" @click="change">Update first</button>
+      <button class="top" @click="change()">Update first</button>
       <div class="viewport">
         <Row v-for="item in items" :key="item.id" :label="item.label" :revision="item.revision"/>
       </div>

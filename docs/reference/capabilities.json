@@ -1359,7 +1359,7 @@
       "defaults": {
         "role": "link"
       },
-      "example": "<a href=\"help\" @click=\"openHelp\">Help</a>",
+      "example": "<a href=\"help\" @click=\"openHelp()\">Help</a>",
       "layoutTag": "a",
       "limitations": [
         "Standalone anchor with literal href. Handle navigation explicitly in the application.",
@@ -1969,7 +1969,7 @@
         "role": "button",
         "type": "submit"
       },
-      "example": "<button @click=\"save\">Save</button>",
+      "example": "<button @click=\"save()\">Save</button>",
       "layoutTag": "button",
       "limitations": [
         "Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.",
@@ -5699,6 +5699,7 @@
       },
       "attributes": [
         "type",
+        "@click",
         "@keydown",
         "@keyup",
         "disabled",
@@ -6424,7 +6425,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "Yes",
-        "candidateBinding": "modified-click",
+        "candidateBinding": "native-click",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"

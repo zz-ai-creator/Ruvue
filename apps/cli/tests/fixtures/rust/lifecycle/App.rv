@@ -2,9 +2,9 @@
   <window width="420px" height="380px">
     <div class="stack">
       <text>Root {{ status }}</text>
-      <button @click="edit">Edit</button>
-      <button @click="hide">Hide</button>
-      <button @click="toggle">Toggle</button>
+      <button @click="edit()">Edit</button>
+      <button @click="hide()">Hide</button>
+      <button @click="toggle()">Toggle</button>
       <Panel v-if="live" v-show="shown" :count="count" :name="name"/>
     </div>
   </window>

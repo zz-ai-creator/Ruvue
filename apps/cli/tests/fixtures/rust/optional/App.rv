@@ -3,7 +3,7 @@
     <div class="stack">
       <Choice label="Local" :tick="tick" @update:checked="observe"/>
       <Choice label="Bound" :tick="tick" :checked="locked" :amount="0" note="" @update:checked="deny"/>
-      <button @click="refresh">Refresh</button>
+      <button @click="refresh()">Refresh</button>
       <text>Log {{ log }}</text>
     </div>
   </window>

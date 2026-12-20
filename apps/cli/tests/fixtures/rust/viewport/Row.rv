@@ -1,6 +1,6 @@
 <template>
   <div class="row">
-    <button @click="schedule">{{ label }}</button>
+    <button @click="schedule()">{{ label }}</button>
     <text>{{ label }} edits {{ revision }} ticks {{ ticks }}</text>
   </div>
 </template>

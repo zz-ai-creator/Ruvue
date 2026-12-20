@@ -1,7 +1,7 @@
 <template>
   <window width="440px" height="480px">
     <div>
-      <button @click="show">Show</button>
+      <button @click="show()">Show</button>
       <Job v-if="visible" @done="record" @leave="hide"/>
       <text>Results {{ results }}</text>
     </div>

@@ -3,8 +3,8 @@
     <div>
       <Counter v-if="visible" :label="label"/>
       <Counter label="Second"/>
-      <button @click="rename">Rename</button>
-      <button @click="toggle">Toggle</button>
+      <button @click="rename()">Rename</button>
+      <button @click="toggle()">Toggle</button>
     </div>
   </window>
 </template>

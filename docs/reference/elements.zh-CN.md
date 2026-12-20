@@ -366,7 +366,7 @@ Standalone anchor with literal href. Handle navigation explicitly in the applica
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
-<a href="help" @click="openHelp">Help</a>
+<a href="help" @click="openHelp()">Help</a>
 ```
 
 ### text
@@ -852,7 +852,7 @@ Separate text from child elements using `<text>`.
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
-<button @click="save">Save</button>
+<button @click="save()">Save</button>
 ```
 
 ### switch
@@ -987,7 +987,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### summary
 
-属性 · `type` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+属性 · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 折叠触发器，自动管理激活和展开状态，暂无默认标记。
 

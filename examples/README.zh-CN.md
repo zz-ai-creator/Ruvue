@@ -86,7 +86,7 @@ Ruvue 支持部分 HTML 和 CSS。[六库展示](css-gallery/README.md)验证的
     <div class="stack">
       <text>Count {{ state }}</text>
       <text>Double {{ doubled }}</text>
-      <button @click="increment">Increment</button>
+      <button @click="increment()">Increment</button>
     </div>
   </window>
 </template>
@@ -118,7 +118,7 @@ fn doubled(n: &State) -> i32 {
 ```vue
 <template>
   <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
+    <button @click="add()">Count {{ count }}</button>
   </window>
 </template>
 <script lang="rust">

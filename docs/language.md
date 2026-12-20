@@ -15,7 +15,7 @@ Start with the same counter in both languages. Both files use [the same scenario
 ```vue
 <template>
   <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
+    <button @click="add()">Count {{ count }}</button>
   </window>
 </template>
 <script lang="rust">

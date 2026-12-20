@@ -14,8 +14,8 @@ impl State {
 </script>
 <template>
   <window width="240px" height="200px">
-    <button @click="request">Request</button>
-    <button @click="cancel">Cancel</button>
+    <button @click="request()">Request</button>
+    <button @click="cancel()">Cancel</button>
     <text>Frames {{ n }}</text>
   </window>
 </template>

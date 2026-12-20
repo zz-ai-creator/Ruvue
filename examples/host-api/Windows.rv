@@ -1,19 +1,19 @@
 <template>
   <window title="Windows lab" width="420px" height="440px">
-    <button @click="observe">Observe</button>
-    <button @click="query">Query</button>
-    <button @click="guard">Guard</button>
-    <button @click="request">Request</button>
-    <button @click="keep">Keep</button>
-    <button @click="approve">Approve</button>
-    <button @click="child">Child</button>
-    <button @click="modal">Modal</button>
-    <button @click="independent">Independent</button>
-    <button @click="send">Send</button>
-    <button @click="receive">Receive</button>
-    <button @click="increment">Count</button>
-    <button @click="resize">Resize</button>
-    <button @click="close">Close</button>
+    <button @click="observe()">Observe</button>
+    <button @click="query()">Query</button>
+    <button @click="guard()">Guard</button>
+    <button @click="request()">Request</button>
+    <button @click="keep()">Keep</button>
+    <button @click="approve()">Approve</button>
+    <button @click="child()">Child</button>
+    <button @click="modal()">Modal</button>
+    <button @click="independent()">Independent</button>
+    <button @click="send()">Send</button>
+    <button @click="receive()">Receive</button>
+    <button @click="increment()">Count</button>
+    <button @click="resize()">Resize</button>
+    <button @click="close()">Close</button>
     <text>Count {{ count }}</text>
   </window>
 </template>

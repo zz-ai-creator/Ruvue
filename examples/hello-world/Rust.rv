@@ -22,7 +22,7 @@ impl State {
       <text>Project name</text>
       <input class="field" aria-label="Project name" v-model="name"/>
       <text>{{ greeting }}</text>
-      <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
+      <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
     </div>
   </window>
 </template>

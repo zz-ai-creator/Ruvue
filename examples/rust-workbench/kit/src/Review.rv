@@ -1,20 +1,20 @@
 <template>
   <div>
-    <button @click="open">Review</button>
+    <button @click="open()">Review</button>
     <dialog v-model="visible" width="100%" height="100%">
       <div class="layer">
-        <div role="group" class="backdrop" dismiss-focus="clear" @click="close"/>
+        <div role="group" class="backdrop" dismiss-focus="clear" @click="close()"/>
         <div class="panel" role="dialog" aria-modal="true" aria-labelledby="review-title">
           <h2 id="review-title">Review tasks</h2>
           <slot/>
-          <button @click="confirm">Confirm</button>
-          <button @click="close">Back</button>
+          <button @click="confirm()">Confirm</button>
+          <button @click="close()">Back</button>
           <dialog v-model="inner" width="100%" height="100%">
             <div class="layer">
-              <div role="group" class="backdrop" dismiss-focus="clear" @click="finish"/>
+              <div role="group" class="backdrop" dismiss-focus="clear" @click="finish()"/>
               <div class="panel" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
                 <h2 id="confirm-title">Confirm review</h2>
-                <button @click="finish">Done</button>
+                <button @click="finish()">Done</button>
               </div>
             </div>
           </dialog>

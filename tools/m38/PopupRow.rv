@@ -1,5 +1,5 @@
 <template>
-  <div class="row"><button @click="show">{{ label }}</button></div>
+  <div class="row"><button @click="show()">{{ label }}</button></div>
 </template>
 <script lang="rust">
 struct Props { label:String }

@@ -1,10 +1,10 @@
 # E0 事件契约
 
-候选宿主仅部分接入。projected 表示编译器可投影列出的字段，modified-click 仅限带修饰符的点击，controlled-value 为受控输入。router-only 仅验证事件管线，details 仅验证折叠元素，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
+候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素和原生控件，显式 ARIA 角色的无修饰点击仍待迁移，controlled-value 为受控输入。router-only 仅验证事件管线，details 仅验证折叠元素，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
 
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
-| click | PointerEvent | element | Yes | Yes | E1 | modified-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| click | PointerEvent | element | Yes | Yes | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
 | auxclick | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
 | contextmenu | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
 | pointerdown | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |

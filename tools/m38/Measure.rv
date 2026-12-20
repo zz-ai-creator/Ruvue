@@ -1,11 +1,11 @@
 <template>
   <window width="500px" height="420px">
     <div id="rows" class="rows" @viewport="observe"/>
-    <button @click="load">Load</button>
-    <button @click="seek">Seek</button>
-    <button @click="measure">Measure</button>
-    <button @click="invalid">Invalid</button>
-    <button @click="report">Report</button>
+    <button @click="load()">Load</button>
+    <button @click="seek()">Seek</button>
+    <button @click="measure()">Measure</button>
+    <button @click="invalid()">Invalid</button>
+    <button @click="report()">Report</button>
     <text>{{ viewport }}</text>
     <text>{{ status }}</text>
   </window>

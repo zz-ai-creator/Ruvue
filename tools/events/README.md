@@ -65,7 +65,7 @@ The native joint test checks both ordinary panels and buttons, including the
 450 ms / 4 physical pixel boundary configured for the test. The template test
 checks pointerdown.prevent, suppression of mousedown, the click count and timeout.
 The Rust router dispatches dblclick after the second click. The template probe checks that the second press alone never dispatches
-dblclick. Unmodified click still requires migration. This test does
+dblclick. See Propagation for ordinary clicks. This test does
 not cover the control's default action after canceled pointerdown.
 
 ## Drawing and double activation
@@ -171,5 +171,13 @@ register both `@click` and `@click.prevent.once`. The first activation invokes
 both listeners and leaves the checkbox model or disclosure state unchanged.
 The next two activations each invoke the ordinary listener and toggle the
 control once. Toggle checks the independent state notifications. These cases
-check committed state only. Reading checked during preactivation and plain
-click migration on general elements still need separate verification.
+check committed state only. Reading checked during preactivation still needs verification.
+
+### Ordinary clicks
+
+Run `python tools/events/propagation.py --browser <chrome>` and the matrix
+with `--case Propagation`. The first button records capture, target, parent
+and root (1234). The second stops propagation at the target (15). In Rust
+use explicit calls such as `@click="save()"`. The registry renderer 0.2.3
+does not expose the required input hooks. Use `--ruvis-path` with a checkout
+such as 022d2b3. Explicit ARIA activation commands still need migration.

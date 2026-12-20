@@ -383,6 +383,7 @@ struct Template {
     condition: Option<&'static str>,
     text: Option<&'static str>,
     event: Option<&'static str>,
+    standard: ViewTable<(&'static str,&'static str,Option<&'static str>)>,
     switch: Option<(usize, &'static str)>,
     block: &'static TemplateBlock,
     // @instance_options
@@ -473,7 +474,6 @@ struct TemplateBlock {
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
     drag: [Option<&'static str>; 3],
-    standard: ViewTable<(&'static str,&'static str,Option<&'static str>)>,
     scrollbars: bool,
     windowed: bool,
     viewport_event: Option<&'static str>,

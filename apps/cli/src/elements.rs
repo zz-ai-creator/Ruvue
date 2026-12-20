@@ -106,7 +106,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             json!({
                 "defaults":{"role":"link"},"requiredAttributes":["href"],"activation":["click","Enter"],
                 "limitations":["Standalone anchor with literal href. Handle navigation explicitly in the application."],
-                "example":r#"<a href="help" @click="openHelp">Help</a>"#
+                "example":r#"<a href="help" @click="openHelp()">Help</a>"#
             }),
         ),
         "button" => (
@@ -117,7 +117,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                 "defaults":{"role":"button","type":"submit","disabled":false,"display":"flex","flexDirection":"row","alignItems":"center","justifyContent":"center"},
                 "activation":["click","Enter","Space"],
                 "limitations":["Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.","Do not nest interactive controls. Use aria-label or aria-labelledby without a single text label.","Separate text from child elements using <text>."],
-                "example":r#"<button @click="save">Save</button>"#
+                "example":r#"<button @click="save()">Save</button>"#
             }),
         ),
         "text" => (
@@ -423,7 +423,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         add("open");
     }
     if tag == "summary" {
-        attrs.retain(|v| v != "@click" && v != "aria-expanded" && v != ":aria-expanded");
+        attrs.retain(|v| v != "aria-expanded" && v != ":aria-expanded");
     }
     if tag == "fieldset" {
         attrs.retain(|v| v != "disabled" && v != ":disabled");

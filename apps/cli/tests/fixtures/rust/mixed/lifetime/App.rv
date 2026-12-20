@@ -2,7 +2,7 @@
   <window width="360px" height="300px">
     <div>
       <Job v-if="visible" @done="record"/>
-      <button @click="toggle">Toggle</button>
+      <button @click="toggle()">Toggle</button>
       <text>Results {{ count }}</text>
     </div>
   </window>

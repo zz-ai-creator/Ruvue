@@ -1,7 +1,7 @@
 <template>
   <div v-show="!hidden" class="panel">
     <text>Local {{ count }}</text>
-    <button @click="increment">Increment</button>
+    <button @click="increment()">Increment</button>
   </div>
 </template>
 <script lang="rust">

@@ -329,6 +329,24 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
             if let Some(el)=tree.element(node){return Some(el)}
             cursor=scene.node_parent(node);
         }"#}else{""})
+    .replace("// @logical_click",r#"
+        let (x,y)=((l+r)/2,(t+b)/2);
+        if self.scene.hit_test(x,y).is_none() {
+            let tree=&self.live.native_events.tree;
+            if let Some(el)=tree.element(h)
+                && tree.router.listens_on_path(el,&[ruvue_runtime::events::Kind::Click]) {
+                self.move_pointer(x,y);
+                let tree=&self.live.native_events.tree;
+                let hit=self.scene.hovered_node().and_then(|node|tree.element(node));
+                if hit.and_then(|at|tree.router.common_target(at,el))!=Some(el){
+                    return Err("Click target is outside the visible input scope".into())
+                }
+                self.press_pointer(x,y);
+                self.flush()?;
+                self.release_pointer(x,y,true)?;
+                return Ok(None)
+            }
+        }"#)
     .replace("} else if require_action {","} else if require_action && !self.live.native_events.tree.logical_activation() {")
     .replace("// @selection_config_changed","self.native_events.selection_configured=false;")
     .replace("// @install_selection",if selection {r#"

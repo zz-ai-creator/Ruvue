@@ -1,18 +1,18 @@
 <template>
   <div class="timeline">
     <text>Clip {{ selected }} / gain {{ gain }}</text>
-    <button class="scrub" @click="start" @drag="scrub" @dragend="commit" @dragcancel="revert">Scrub</button>
+    <button class="scrub" @click="start()" @drag="scrub" @dragend="commit" @dragcancel="revert">Scrub</button>
     <text>Preview {{ peak }}</text>
     <div class="row">
-      <button @click="start">First</button>
-      <button @click="end">Last</button>
-      <button @click="raise">Gain up</button>
-      <button @click="undo">Undo</button>
-      <button @click="redo">Redo</button>
+      <button @click="start()">First</button>
+      <button @click="end()">Last</button>
+      <button @click="raise()">Gain up</button>
+      <button @click="undo()">Undo</button>
+      <button @click="redo()">Redo</button>
     </div>
     <div class="row">
-      <button @click="preview">Preview peak</button>
-      <button @click="cancel">Cancel</button>
+      <button @click="preview()">Preview peak</button>
+      <button @click="cancel()">Cancel</button>
     </div>
     <drawing class="world" :source="world"/>
     <canvas class="meter" :source="meter"/>
