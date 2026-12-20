@@ -70,6 +70,7 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
     let effects=Effects{
         layers:css_layers(fx.layer_background.as_ref().map(layer),fx.layer_mask.as_ref().map(layer),
             fx.composite.filters.iter().map(|f|match f{
+                rvui::LayerFilter::Shadow(offset,sigma,rgba)=>ui::Effect::Shadow(*offset,2.*sigma,ui::Ink::Rgba(*rgba)),
                 rvui::LayerFilter::Blur(r)=>ui::Effect::Blur(*r),
                 rvui::LayerFilter::Matrix(m)=>ui::Effect::ColorMatrix(*m),
             }).collect(),fx.composite.backdrop,fx.composite.blend),

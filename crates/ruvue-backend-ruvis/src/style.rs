@@ -202,6 +202,9 @@ fn color_for_shadow(s: &str) -> Option<(u32, u8)> {
     color(s)
 }
 fn box_shadows(s: &str, dark: bool, current: u32) -> Option<Shadows> {
+    parse_shadows(s, dark, current, false)
+}
+fn parse_shadows(s: &str, dark: bool, current: u32, filter: bool) -> Option<Shadows> {
     let foreground = (current >> 8, current as u8);
     if s.eq_ignore_ascii_case("none") {
         return Some(Shadows::default());
@@ -281,7 +284,7 @@ fn box_shadows(s: &str, dark: bool, current: u32) -> Option<Shadows> {
                     lengths.push(n);
                 }
             }
-            if lengths.len() < 2 {
+            if lengths.len() < 2 || (filter && (inset || lengths.len() > 3)) {
                 return Err(error());
             }
             lengths.resize(4, 0.);
@@ -2924,7 +2927,10 @@ impl Style {
                 return Some(());
             }
             "filter" | "backdrop-filter" | "mix-blend-mode" if node.tag == "div" => {
-                return composite::apply(&mut self.effects.composite, key, v);
+                let current = self
+                    .text_alpha
+                    .unwrap_or((self.color.unwrap_or_default() << 8) | 255);
+                return composite::apply(&mut self.effects.composite, key, v, dark, current);
             }
             "text-wrap" | "text-wrap-mode" => {
                 self.wrap = match v {

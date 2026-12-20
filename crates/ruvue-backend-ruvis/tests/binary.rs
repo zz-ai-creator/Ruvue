@@ -260,7 +260,11 @@ fn compositing_roundtrip_and_bounds() {
     use binary::{Composite, LayerFilter};
     let mut view: View = binary::decode(&example()).unwrap();
     let value = Composite {
-        filters: vec![LayerFilter::Blur(2.), LayerFilter::Matrix([0.5; 20])],
+        filters: vec![
+            LayerFilter::Blur(2.),
+            LayerFilter::Matrix([0.5; 20]),
+            LayerFilter::Shadow([-2., 4.], 3., 0x12345678),
+        ],
         backdrop: 8.,
         blend: 1,
     };

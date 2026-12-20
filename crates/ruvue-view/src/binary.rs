@@ -249,6 +249,8 @@ impl LayerFill {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum LayerFilter {
+    /// Signed offset, CSS standard deviation and packed RGBA.
+    Shadow([f32; 2], f32, u32),
     Blur(f32),
     Matrix([f32; 20]),
 }
@@ -265,6 +267,9 @@ impl Composite {
             && (0.0..=128.).contains(&self.backdrop)
             && self.filters.len() <= 16
             && self.filters.iter().all(|f| match f {
+                LayerFilter::Shadow(offset, sigma, _) => {
+                    offset.iter().all(|n| n.abs() <= 4096.) && (0.0..=64.).contains(sigma)
+                }
                 LayerFilter::Blur(v) => (0.0..=128.).contains(v),
                 LayerFilter::Matrix(m) => m.iter().all(|x| x.is_finite()),
             })

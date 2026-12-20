@@ -466,7 +466,8 @@
         "saturate",
         "grayscale",
         "sepia",
-        "hue-rotate"
+        "hue-rotate",
+        "drop-shadow"
       ],
       "maxBlurPx": 128,
       "maxFilters": 16,

@@ -14,7 +14,7 @@
 
 - **物理和逻辑边框**。支持四边简写、分边 style、block / inline 和两个轴的 start / end 简写及 width、style、color。横排下按计算后的 direction 映射，支持双值、实体色、currentColor、solid、none、hidden 和非负像素宽度。短写允许顺序变化，省略宽度取 medium。dashed、dotted、double 等保留诊断。后端先合并各边级联，再决定实际宽度和颜色。相邻边不同颜色的斜接及圆角仍可能有差异。
 - **文本和布局**。`text-wrap` 与 `text-wrap-mode` 的 wrap / nowrap 复用 TextStyle.wrap。未实现 balance、pretty 或指定词内断行策略。`overflow-inline`、`overflow-block` 在横排下沿用物理 x、y 轴的裁剪及滚动。单元测试检查换行字段和布局轴。wrapping.py 检查背景盒高度 40→20→40 和裁剪区域 48×48→80×80→48×48。
-- **软件合成**。div 布局路径通过 Scene::set_layer_style 处理最多 16 个顺序滤镜。blur 支持 0 至 128 逻辑像素。brightness、contrast、invert、opacity、saturate、grayscale、hue-rotate 和 sepia 使用颜色矩阵。backdrop-filter 只接收单个 blur。mix-blend-mode 映射 normal、multiply、screen、overlay、darken、lighten、color-dodge、color-burn、hard-light、soft-light、difference、exclusion、hue、saturation、color、luminosity。none 或 normal 清除对应效果。非法组合整条拒绝，显式 GPU 不支持该图层时返回错误。RVUI Effects 的梯度选项扩展 tag 3，旧 0、1、2 编码保留。
+- **软件合成**。div 布局路径通过 Scene::set_layer_style 处理最多 16 个顺序滤镜。blur 支持 0 至 128 逻辑像素。brightness、contrast、invert、opacity、saturate、grayscale、hue-rotate 和 sepia 使用颜色矩阵。drop-shadow 使用子树的透明度轮廓，支持两轴有符号偏移（各不超过 4096px）、可选的 0 至 64px 标准差和前置或后置颜色，省略颜色时使用 currentColor。传入 Ruvis 的模糊宽度为标准差的两倍。拒绝 inset、扩张半径和逗号分隔的阴影列表，可按顺序串联多个滤镜。backdrop-filter 只接收单个 blur。mix-blend-mode 映射 normal、multiply、screen、overlay、darken、lighten、color-dodge、color-burn、hard-light、soft-light、difference、exclusion、hue、saturation、color、luminosity。none 或 normal 清除对应效果。非法组合整条拒绝，显式 GPU 不支持该图层时返回错误。RVUI Effects 的梯度选项扩展 tag 3，旧 0、1、2 编码保留。
 
 ## 验收
 
@@ -147,3 +147,5 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 脚本和 Rust 宿主在完整投影下使用同父节点重排。列表反转时保留具有稳定键的节点及焦点。存在弹层、身份变化或局部投影时仍走原有回退路径，不保证保留焦点。`tools/css-compat/contents_order.py` 对照 Chrome，检查 Enter 触发反转后按钮的位置、序号样式、焦点和后续 Tab 顺序。`--rust` 检查两种 Rust 宿主，`--boxed` 检查普通 Flex 容器。隐藏和恢复后的反向 Tab 顺序由 `contents.py` 验证。
 
 固定展平在 ae5b1ce 上的六库复测通过 101/101，59 个样本仍有警告，共 2033 条、52 组。
+
+`tools/css-compat/drop_shadow.py` 和 `drop_shadow_blur.py` 比较透明父盒中的子项轮廓、正负偏移、连续阴影、颜色反转顺序、4px 标准差及复选框切换后的清除和恢复。每个状态在 Chrome 与两种 Rust 宿主上对照三个 96×96 区域。零模糊用例还通过 `--script` 对照两个脚本宿主。RVUI LayerFilter 新增 tag 2，使用阴影的文档需要新版宿主。

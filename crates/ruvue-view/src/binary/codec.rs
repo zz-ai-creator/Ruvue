@@ -480,7 +480,7 @@ variants!(LayerField {
     1=>Radial(center,radii)
 });
 record!(LayerFill { field, stops });
-variants!(LayerFilter { 0=>Blur(radius),1=>Matrix(values) });
+variants!(LayerFilter { 0=>Blur(radius),1=>Matrix(values),2=>Shadow(offset,sigma,rgba) });
 record!(Composite {
     filters,
     backdrop,

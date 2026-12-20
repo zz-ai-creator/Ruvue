@@ -245,7 +245,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["cssLite"]["softwareComposite"] = json!({
         "tag":"div", "clipped":true,"maxFilters":16, "maxBlurPx":128,
-        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia","hue-rotate"],
+        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia","hue-rotate","drop-shadow"],
         "backdropFilter":["blur"], "mixBlendMode":"normal through luminosity"
     });
     capabilities["cssLite"]["textWrapMode"] = json!(["wrap", "nowrap"]);
