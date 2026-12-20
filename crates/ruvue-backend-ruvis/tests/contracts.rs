@@ -822,6 +822,43 @@ fn component_boundaries_are_checked_before_emission() {
     }
 }
 #[test]
+fn rust_native_method_receives_only_a_real_event_snapshot() {
+    let p = Project::new("event-snapshot");
+    for expr in [
+        "text",
+        "text($event)",
+        "record('fake')",
+        "record($event.type)",
+        "start",
+        "pair",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{
+ fn record(&mut self, e:EventSnapshot){{}}
+ fn pair(&mut self, e:EventSnapshot, value:String){{}}
+ fn start(&mut self){{}}
+ fn text(&mut self, value:String){{}}
+}}
+</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("invalid snapshot binding");
+        assert!(
+            error.message.contains("EventSnapshot"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
 fn event_path_requires_a_native_method_call_and_typed_destination() {
     let p = Project::new("event-path");
     for expr in [

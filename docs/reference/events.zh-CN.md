@@ -8,6 +8,8 @@
 模板中可独立同步调用 `$event.preventDefault()`, `$event.stopPropagation()`, `$event.stopImmediatePropagation()`。
 当前 isTrusted 为 false。composed 是事件标志。Chrome 的 submit 差异见[实测记录](../../tools/events/README.md#composed-flag)。
 
+Rust 方法引用 `@click="record"` 将公共事件字段传给 `fn record(&mut self, e: EventSnapshot)`。显式调用可写 `record($event)`，也可将快照与单独的字段组合。用 `e.target_id()`、`e.current_target_id()` 和 `e.composed_path()` 读取派发时的路径。快照不能取消默认动作。需要取消时使用 `.prevent` 或同步控制语句。参见 [Rust 示例](../../tools/events/Snapshot.rv) 和 [TypeScript 对照](../../tools/events/CommonTS.rv)。
+
 | Name | Interface | Target | Bubbles | Cancelable | Composed | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|---|
 | click | PointerEvent | element | Yes | Yes | True | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |

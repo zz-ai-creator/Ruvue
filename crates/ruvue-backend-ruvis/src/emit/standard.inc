@@ -34,7 +34,7 @@ fn project_native_fields(
         }
         Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
         Data::FormData(data)=>values.push(V::String(data.event_json())),
-        Data::Submit{submitter:Some(el)}=>values.push(V::String(router.id(*el).unwrap_or_default())),
+        Data::Submit{submitter}=>values.push(submitter.map_or_else(||/* @missing_target */V::Null,|el|V::String(router.id(el).unwrap_or_default()))),
         Data::Base if matches!(ctx.event.kind(),Kind::Scroll|Kind::Scrollend)=>{
             for node in [ctx.target(),ctx.current_target]{
                 values.extend(router.scroll_offset(node).unwrap_or_default().map(V::Number));
@@ -57,9 +57,12 @@ fn project_native_fields(
         _=>None,
     };
     if let Some(other)=related{
-        values.push(other.map_or_else(||/* @missing_related */V::Null,|el|V::String(router.id(el).unwrap_or_default())));
+        values.push(other.map_or_else(||/* @missing_target */V::Null,|el|V::String(router.id(el).unwrap_or_default())));
     }
-    if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) {
+    // Only choice elements reserve these Rust scalar slots. Script listeners
+    // also observe a descendant's checked state via the event target.
+    if (/* @script_payload */true || ctx.target()==ctx.current_target)
+        && matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) {
         if let Some(state)=router.checkbox(ctx.target()){
             values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);
         }else if let Some(checked)=router.radio_checked(ctx.target()){
@@ -322,7 +325,7 @@ impl Live {
                     if ctx.apply_controls(event){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    if /* @dynamic_payload */true && !project_native_fields(router,ctx,&input_tree,&mut values){return}
+                    if /* @script_payload */true && !project_native_fields(router,ctx,&input_tree,&mut values){return}
                     router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;

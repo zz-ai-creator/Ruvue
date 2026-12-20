@@ -441,9 +441,9 @@ pub fn standard_input_host(
                 tree.router.construct_form_data(el,entries).map_err(|e|ScriptError::Script(format!("Form data: {e:?}")))?;
             }
         }"#)
-    // Rust projects relatedTarget.id as a string. Script listeners keep the nullable object.
-    .replace("/* @dynamic_payload */true",if source.contains("// @standard_rust"){"false"}else{"true"})
-    .replace("/* @missing_related */V::Null",if source.contains("// @standard_rust"){"V::String(String::new())"}else{"V::Null"})
+    // Rust projects optional target IDs as strings. Script listeners keep the nullable object.
+    .replace("/* @script_payload */true",if source.contains("// @standard_rust"){"false"}else{"true"})
+    .replace("/* @missing_target */V::Null",if source.contains("// @standard_rust"){"V::String(String::new())"}else{"V::Null"})
     .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,_name,values)=>{
         let mut args=vec![Value::String(row)];
         args.extend(values);

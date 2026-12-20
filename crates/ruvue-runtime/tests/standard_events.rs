@@ -22,6 +22,22 @@ fn key(k: &str) -> Event {
     .unwrap()
 }
 #[test]
+fn snapshots_validate_phase_and_anonymous_path_positions() {
+    let path = r#"[1,["","","root"]]"#;
+    let flags = [true, true, false, false, true];
+    let make = |phase, time| EventSnapshot::from_projection("click", phase, time, flags, path);
+    let e = make(3., 0.).unwrap();
+    assert_eq!(e.kind, Kind::Click);
+    assert_eq!(e.phase, Phase::Bubble);
+    assert_eq!(e.current_target_id(), "");
+    assert_eq!(e.composed_path().current_index(), 1);
+    assert!(make(0., 0.).is_err());
+    assert!(make(2., 0.).is_err());
+    assert!(make(1., f64::NAN).is_err());
+    assert!(EventSnapshot::from_projection("bad", 1., 1., flags, path).is_err());
+}
+
+#[test]
 fn guarded_controls_read_current_flags_and_modifiers() {
     for (field, modifiers) in [
         (

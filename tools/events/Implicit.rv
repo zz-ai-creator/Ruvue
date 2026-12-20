@@ -1,0 +1,17 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, name:String }
+impl State {
+ fn record(&mut self,e:EventSnapshot,id:String){
+    if e.event_type()=="submit" && e.default_prevented && id.is_empty(){self.log.push_str("Submitted");}
+ }
+}
+</script>
+<template>
+ <window width="320px" height="180px">
+  <form aria-label="Entry" @submit.prevent="record($event,$event.submitter.id)">
+   <input aria-label="Name" v-model="name"/>
+  </form>
+  <text>Result {{ log }}</text>
+ </window>
+</template>

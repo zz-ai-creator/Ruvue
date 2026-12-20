@@ -985,6 +985,11 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
     } else {
         form_import.to_owned()
     };
+    let form_import = if m.actions.values().any(|a| a.event_snapshot.is_some()) {
+        format!("{form_import} use super::ruvue_runtime::events::EventSnapshot;")
+    } else {
+        form_import
+    };
     let form_import = if m.actions.values().any(|a| a.drag_data.is_some()) {
         format!("{form_import} use super::ruvue_runtime::events::DataTransfer;")
     } else {
@@ -1172,6 +1177,12 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .iter()
             .enumerate()
             .map(|(i, t)| format!("Scalar::{t:?}(arg{i})"))
+            .chain(
+                ruvue_compiler::rust::SNAPSHOT_FIELDS
+                    .iter()
+                    .filter(|_| a.event_snapshot.is_some())
+                    .map(|(_, key, t)| format!("Scalar::{t:?}({key})")),
+            )
             .collect::<Vec<_>>()
             .join(",");
         let locals = (0..a.args.len())

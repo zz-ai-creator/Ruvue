@@ -1,0 +1,15 @@
+<script setup lang="ts">
+const name=ref("")
+const log=ref("")
+function record(e){
+ if(e.type==="submit" && e.defaultPrevented && e.submitter===null) log.value+="Submitted"
+}
+</script>
+<template>
+ <window width="320px" height="180px">
+  <form aria-label="Entry" @submit.prevent="record">
+   <input aria-label="Name" v-model="name"/>
+  </form>
+  <text>Result {{ log }}</text>
+ </window>
+</template>

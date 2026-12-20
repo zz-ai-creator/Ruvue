@@ -120,6 +120,7 @@ assert len(names) == len(set(names)) == 68
 assert all(type(e["composed"]) is bool for e in events)
 snapshot = contract["standardListenerSnapshot"]
 assert "composed" in snapshot["fields"] and snapshot["dispatch"] == "queued"
+assert snapshot["rust"] == {"parameter":"EventSnapshot","methodReference":True,"explicitArgument":"$event","cancellation":False}
 common_fields = ", ".join(f"`{key}`" for key in snapshot["fields"])
 controls = ", ".join(f"`$event.{key}()`" for key in snapshot["synchronousTemplateControls"])
 assert {e["test"] for e in events} == {"E0.registry." + n for n in names}
@@ -146,6 +147,9 @@ for lang in ("en", "zh"):
              ("标准监听器的排队快照包含 " if zh else "Queued standard listener snapshots include ") + common_fields + ("。" if zh else "."),
              ("模板中可独立同步调用 " if zh else "Standalone synchronous template calls include ") + controls + ("。" if zh else "."),
              ("当前 isTrusted 为 false。composed 是事件标志。Chrome 的 submit 差异见[实测记录](../../tools/events/README.md#composed-flag)。" if zh else "Currently isTrusted is false. For the Chrome submit difference see [composed flag observations](../../tools/events/README.md#composed-flag)."),
+             "",
+             'Rust 方法引用 `@click="record"` 将公共事件字段传给 `fn record(&mut self, e: EventSnapshot)`。显式调用可写 `record($event)`，也可将快照与单独的字段组合。用 `e.target_id()`、`e.current_target_id()` 和 `e.composed_path()` 读取派发时的路径。快照不能取消默认动作。需要取消时使用 `.prevent` 或同步控制语句。参见 [Rust 示例](../../tools/events/Snapshot.rv) 和 [TypeScript 对照](../../tools/events/CommonTS.rv)。' if zh else
+             'The Rust method reference `@click="record"` passes common event fields to `fn record(&mut self, e: EventSnapshot)`. An explicit call may use `record($event)` or combine the snapshot with scalar projections. Read the dispatch path with `e.target_id()`, `e.current_target_id()` and `e.composed_path()`. A snapshot cannot cancel a default action. Use `.prevent` or synchronous control statements for cancellation. See the [Rust example](../../tools/events/Snapshot.rv) and [TypeScript equivalent](../../tools/events/CommonTS.rv).',
              "", "| Name | Interface | Target | Bubbles | Cancelable | Composed | Stage | Candidate | Projected fields |", "|---|---|---|---|---|---|---|---|---|"]
     for e in events:
         lines.append("| " + " | ".join(str(e[k]).replace("|", " or ") for k in

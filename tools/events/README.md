@@ -596,7 +596,10 @@ types. Consult projectedFields for the runtime binding subset.
 ### Declared component events
 
 Run `python tools/events/component_emit.py --browser <chrome>` with Vue 3.5.22,
-then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit --case ComponentOnce --case ObjectOn --case NamedOn --case DynamicOn --case Middle --case Common --case Controls --case Guard --case Path`.
+then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit --case ComponentOnce --case ObjectOn --case NamedOn --case DynamicOn --case Middle --case Common --case Controls --case Guard --case Path --case Snapshot --case SnapshotChoice --case Implicit`.
+Snapshot replays common.json with [Snapshot.rv](Snapshot.rv) for native Rust and CommonTS/CommonJS for the script engines. The Rust fixture uses a dynamic method reference, an explicit $event argument and a snapshot between two scalar parameters. It checks phase, timestamp, path, target identifiers and the change in defaultPrevented during propagation. EventSnapshot is an owned observation made at listener invocation. It contains no live scene handle. Only the synchronous router can cancel the default action.
+SnapshotChoice compares two checkbox activations with Vue. The Rust checkbox handler receives the snapshot plus a scalar checked value. Both ancestor listeners receive only their declared snapshot. JS and TS observe the checkbox through event.target in all three phases.
+Implicit presses Enter in a single-field form without a submit button. The Rust listener checks the snapshot and an empty submitter ID. Script listeners check submitter === null and defaultPrevented.
 Path checks target-first order through an anonymous parent, current index, fresh arrays, object identity within each callback and post-callback cleanup.
 Controls compares the same template and 24 steps against Vue. It checks stopPropagation, stopImmediatePropagation, preventDefault, passive cancellation and a dynamic listener with two synchronous calls.
 Guard repeats those steps with event predicates. [Rust](Guard.rv) uses inline controls and [TypeScript](GuardTS.rv) and [JavaScript](GuardJS.rv) use setup methods. For example:

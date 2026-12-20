@@ -158,12 +158,9 @@ impl Module {
         // The scalar event ABI is a prefix of the path-aware ABI. Opt out
         // explicitly so unmarked JS and mixed component handlers keep the path.
         let prefix = if self.scope.common_event
-            && self
-                .current()
-                .actions
-                .get(&name)
-                .is_some_and(|action| action.event_path.is_none())
-        {
+            && self.current().actions.get(&name).is_some_and(|action| {
+                action.event_path.is_none() && action.event_snapshot.is_none()
+            }) {
             "rvOnScalar"
         } else {
             "rvOn"
@@ -233,13 +230,33 @@ impl Module {
                 .args
                 .clone()
         };
-        let args = if let Some(args) = arguments {
+        let snapshot = self
+            .current()
+            .actions
+            .get(name)
+            .and_then(|a| a.event_snapshot);
+        if snapshot.is_some() && !self.scope.common_event {
+            return Err(Error::new(
+                at,
+                "EventSnapshot requires a native Event listener",
+            ));
+        }
+        let mut args = if let Some(args) = arguments {
             self.scope.payload = payload.first().copied();
             let args = args
                 .iter()
                 .enumerate()
                 .map(|(i,a)|{
                     let expr=a.as_expression().ok_or_else(bad)?;
+                    if snapshot==Some(i){
+                        if !matches!(expr,E::Identifier(id) if id.name=="$event"){
+                            return Err(Error::new(at,"Pass $event to the EventSnapshot parameter"));
+                        }
+                        return self.local("$event.composedPath()").ok_or_else(bad);
+                    }
+                    if self.scope.common_event && matches!(expr,E::Identifier(id) if id.name=="$event"){
+                        return Err(Error::new(at,"Use an EventSnapshot parameter for $event or project a scalar field"));
+                    }
                     let path_arg=self.current().actions.get(name).and_then(|a|a.event_path)==Some(i);
                     let path_call=matches!(expr,E::CallExpression(c) if !c.optional && c.arguments.is_empty() && c.type_arguments.is_none() && path(&c.callee).as_deref()==Some("$event.composedPath"));
                     if path_arg || path_call {
@@ -253,6 +270,14 @@ impl Module {
                 .collect::<Result<Vec<_>>>()?;
             self.scope.payload = None;
             args
+        } else if self.scope.common_event && !self.current().script_args.contains_key(name) {
+            if snapshot != Some(0) || expected.len() != 1 {
+                return Err(Error::new(
+                    at,
+                    "A native Rust method listener requires one EventSnapshot parameter. Use an explicit call for other arguments",
+                ));
+            }
+            vec![self.local("$event.composedPath()").ok_or_else(bad)?]
         } else {
             payload
                 .iter()
@@ -289,6 +314,13 @@ impl Module {
         }
         for (expr, ty) in args.iter().zip(expected) {
             self.check(expr, ty, at)?;
+        }
+        if snapshot.is_some() {
+            for &(field, _, ty) in SNAPSHOT_FIELDS {
+                let expr = self.local(field).ok_or_else(bad)?;
+                self.check(&expr, ty, at)?;
+                args.push(expr);
+            }
         }
         Ok(self.register(setup, name.into(), args, None, None))
     }

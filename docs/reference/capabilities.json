@@ -9899,6 +9899,12 @@
         "composedPath()"
       ],
       "isTrusted": false,
+      "rust": {
+        "cancellation": false,
+        "explicitArgument": "$event",
+        "methodReference": true,
+        "parameter": "EventSnapshot"
+      },
       "synchronousTemplateControls": [
         "preventDefault",
         "stopPropagation",

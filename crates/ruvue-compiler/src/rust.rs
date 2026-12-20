@@ -19,11 +19,24 @@ pub fn valid_marker(name: &str) -> bool {
 }
 pub(crate) use composition::value_type;
 use syn::Type as SynType;
+/// Trailing native snapshot fields. The authored parameter slot carries
+/// the same path as EventPath, including target and current target IDs.
+pub const SNAPSHOT_FIELDS: &[(&str, &str, Type)] = &[
+    ("$event.type", "event_type", Type::String),
+    ("$event.eventPhase", "event_phase", Type::F64),
+    ("$event.timeStamp", "event_time", Type::F64),
+    ("$event.bubbles", "event_bubbles", Type::Bool),
+    ("$event.cancelable", "event_cancelable", Type::Bool),
+    ("$event.defaultPrevented", "event_prevented", Type::Bool),
+    ("$event.isTrusted", "event_trusted", Type::Bool),
+    ("$event.composed", "event_composed", Type::Bool),
+];
 #[derive(Clone, Debug)]
 pub struct Action {
     pub form_data: Option<usize>,
     pub drag_data: Option<usize>,
     pub event_path: Option<usize>,
+    pub event_snapshot: Option<usize>,
     pub tasks: bool,
     pub args: Vec<Type>,
     pub code: String,
@@ -536,6 +549,7 @@ impl Module {
         let mut form_data = None;
         let mut drag_data = None;
         let mut event_path = None;
+        let mut event_snapshot = None;
         let mut args = vec![];
         let mut params = vec![];
         let mut mutable = false;
@@ -594,6 +608,19 @@ impl Module {
                                 continue;
                             }
                         }
+                    }
+                    if let SynType::Path(path) = &*p.ty
+                        && path.path.is_ident("EventSnapshot")
+                    {
+                        if event_snapshot.replace(args.len()).is_some() {
+                            return Err(Error::new(
+                                self.offset,
+                                "Expected one EventSnapshot parameter",
+                            ));
+                        }
+                        params.push(format!("super::EventSnapshot::from_projection(event_type,*event_phase,*event_time,[*event_bubbles,*event_cancelable,*event_prevented,*event_trusted,*event_composed],&arg{})?",args.len()));
+                        args.push(Type::String);
+                        continue;
                     }
                     if let SynType::Path(path) = &*p.ty
                         && path.path.is_ident("EventPath")
@@ -691,6 +718,7 @@ impl Module {
                             form_data,
                             drag_data,
                             event_path,
+                            event_snapshot,
                             args,
                             code,
                             emits,

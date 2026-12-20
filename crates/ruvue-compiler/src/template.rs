@@ -385,7 +385,7 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
     } else if kind == "formdata" {
         properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
     } else if kind == "submit" {
-        properties = "submitter:args[0]===undefined?null:{id:args[0]}".into();
+        properties = "submitter:args[0]==null?null:{id:args[0]}".into();
     } else if fields
         .first()
         .is_some_and(|(field, _)| *field == "target.id")
@@ -1808,23 +1808,6 @@ impl Pass<'_> {
                             }
                         }
                         if let Some(m) = self.rust.as_deref_mut() {
-                            if (!a.value.contains('(')
-                                && !m
-                                    .current()
-                                    .script_args
-                                    .get(&a.value)
-                                    .is_some_and(Vec::is_empty))
-                                || a.value
-                                    .split(|c: char| {
-                                        !c.is_alphanumeric() && c != '$' && c != '.' && c != '_'
-                                    })
-                                    .any(|v| v == "$event")
-                            {
-                                return Err(Error::new(
-                                    a.byte,
-                                    "Use an explicit Rust call with event field projections",
-                                ));
-                            }
                             m.scope.checkbox_event =
                                 notification || choice_input && plan.kind.spec().name == "click";
                             m.scope.common_event = true;

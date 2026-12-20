@@ -332,6 +332,7 @@ pub(super) fn capabilities() -> Value {
             "fields":ruvue_compiler::event_binding::COMMON.iter().map(|(name,_)|name).collect::<Vec<_>>(),
             "isTrusted":false,
             "dispatch":"queued",
+            "rust":{"parameter":"EventSnapshot","methodReference":true,"explicitArgument":"$event","cancellation":false},
             "synchronousTemplateControls":["preventDefault","stopPropagation","stopImmediatePropagation"]
         },
         "version": 1, "status": "partial",

@@ -253,6 +253,85 @@ impl EventPath {
         Ok(Self { ids, current })
     }
 }
+/// Owned common Event fields as seen by one native listener. No live handles
+/// or cancellation methods escape the synchronous UI dispatch.
+/// ```compile_fail
+/// use ruvue_runtime::events::EventSnapshot;
+/// fn too_late(e: EventSnapshot) { e.prevent_default(); }
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+pub struct EventSnapshot {
+    pub kind: Kind,
+    pub phase: Phase,
+    /// Milliseconds since the router's monotonic time origin.
+    pub time_stamp: f64,
+    pub bubbles: bool,
+    pub cancelable: bool,
+    pub default_prevented: bool,
+    pub is_trusted: bool,
+    pub composed: bool,
+    path: EventPath,
+}
+impl EventSnapshot {
+    pub fn target_id(&self) -> &str {
+        &self.path.ids[0]
+    }
+    pub fn current_target_id(&self) -> &str {
+        &self.path.ids[self.path.current]
+    }
+    pub fn composed_path(&self) -> &EventPath {
+        &self.path
+    }
+    pub fn event_type(&self) -> &'static str {
+        self.kind.spec().name
+    }
+    pub fn event_phase(&self) -> u8 {
+        match self.phase {
+            Phase::Capture => 1,
+            Phase::Target => 2,
+            Phase::Bubble => 3,
+        }
+    }
+    #[doc(hidden)]
+    pub fn from_projection(
+        name: &str,
+        phase: f64,
+        time_stamp: f64,
+        flags: [bool; 5],
+        path: &str,
+    ) -> crate::Result<Self> {
+        let bad = || crate::Error::Type("Invalid native event snapshot".into());
+        let kind = Kind::parse(name).ok_or_else(bad)?;
+        let phase = match phase {
+            1.0 => Phase::Capture,
+            2.0 => Phase::Target,
+            3.0 => Phase::Bubble,
+            _ => return Err(bad()),
+        };
+        let path = EventPath::from_event_json(path)?;
+        if !time_stamp.is_finite()
+            || time_stamp < 0.
+            || (phase == Phase::Target) != (path.current == 0)
+        {
+            return Err(bad());
+        }
+        let [bubbles, cancelable, default_prevented, is_trusted, composed] = flags;
+        if default_prevented && !cancelable {
+            return Err(bad());
+        }
+        Ok(Self {
+            kind,
+            phase,
+            time_stamp,
+            bubbles,
+            cancelable,
+            default_prevented,
+            is_trusted,
+            composed,
+            path,
+        })
+    }
+}
 /// A listener may retain copied payloads but cannot retain dispatch authority.
 /// ```compile_fail
 /// use ruvue_runtime::events::Context;
