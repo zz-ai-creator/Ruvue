@@ -913,6 +913,7 @@ impl<'a> Archive<'a> {
     fn style_value(&self, i: usize, budget: &mut usize) -> R<Paint> {
         let row = self.style(i).ok_or(BAD)?;
         let mut r = self.reader(row.payload, budget);
+        let scroll_flags;
         let v = Paint {
             transition: row.transition,
             important: r.get()?,
@@ -923,7 +924,14 @@ impl<'a> Archive<'a> {
             themed_button: r.get()?,
             cursor: r.get()?,
             selectable: r.get()?,
-            contain_scroll: r.get()?,
+            contain_scroll: {
+                scroll_flags = r.get::<u8>()?;
+                if scroll_flags & !3 != 0 {
+                    return Err(BAD);
+                }
+                scroll_flags & 1 != 0
+            },
+            hide_scrollbars: scroll_flags & 2 != 0,
             plain_control: r.get()?,
             hide_outline: r.get()?,
             inset_outline: r.get()?,
@@ -1154,7 +1162,8 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         v.themed_button.put(&mut w);
         v.cursor.put(&mut w);
         v.selectable.put(&mut w);
-        v.contain_scroll.put(&mut w);
+        // Legacy bool bytes 0/1 retain their meaning.
+        (u8::from(v.contain_scroll) | (u8::from(v.hide_scrollbars) << 1)).put(&mut w);
         v.plain_control.put(&mut w);
         v.hide_outline.put(&mut w);
         v.inset_outline.put(&mut w);

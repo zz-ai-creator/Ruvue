@@ -2,7 +2,7 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (82)
+## Documentation (83)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -13,6 +13,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [CSS libraries in native views](compatibility/libraries.md) · `compatibility/libraries.md`
 - [原生界面中的 CSS 库](compatibility/libraries.zh-CN.md) · `compatibility/libraries.zh-CN.md`
 - [CSS 通用能力问题记录](css-compat-issues.zh-CN.md) · `css-compat-issues.zh-CN.md`
+- [文件输入和范围滑块的接入契约](css-controls-contract.zh-CN.md) · `css-controls-contract.zh-CN.md`
 - [CSS Lite](css-lite.md) · `css-lite.md`
 - [CSS Lite](css-lite.zh-CN.md) · `css-lite.zh-CN.md`
 - [CSS 动画与过渡实施计划](css-motion-plan.zh-CN.md) · `css-motion-plan.zh-CN.md`

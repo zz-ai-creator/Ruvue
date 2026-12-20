@@ -11,9 +11,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("--browser", required=True)
 parser.add_argument("--script", action="store_true")
-parser.add_argument("--moz", action="store_true", help="Compare the native Gecko alias with Chrome’s equivalent fill selector")
+alias = parser.add_mutually_exclusive_group()
+alias.add_argument("--ms", action="store_true", help="Compare the MS fill alias with the equivalent WebKit selector in Chrome")
+alias.add_argument("--moz", action="store_true", help="Compare the native Gecko alias with Chrome’s equivalent fill selector")
 args = parser.parse_args()
-out = Path(__file__).resolve().parents[2] / ("target/css-progress-parts" + ("-script" if args.script else "") + ("-moz" if args.moz else ""))
+out = Path(__file__).resolve().parents[2] / ("target/css-progress-parts" + ("-script" if args.script else "") + ("-moz" if args.moz else "-ms" if args.ms else ""))
 out.mkdir(parents=True, exist_ok=True)
 markup = """<div class="stage">
 <progress aria-label="Load" :value="amount" :max="limit"></progress>
@@ -51,7 +53,7 @@ const limit=ref(0)
 function advance(){amount.value+=1}
 function resize(){limit.value=4}
 </script>"""
-native_css = css.replace("::-webkit-progress-value", "::-moz-progress-bar") if args.moz else css
+native_css = css.replace("::-webkit-progress-value", "::-moz-progress-bar" if args.moz else "::-ms-fill") if args.moz or args.ms else css
 (out/"App.rv").write_text('<template><window width="320px" height="240px">'+markup+
                          '</window></template>'+script+'<style>'+native_css+'</style>',encoding="utf8")
 steps = []

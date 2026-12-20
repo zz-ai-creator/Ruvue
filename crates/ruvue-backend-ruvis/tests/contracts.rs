@@ -2763,3 +2763,28 @@ fn progress_range_normalization_is_specific_to_html_controls() {
         assert_eq!(result.is_ok(), valid, "{body}: {:?}", result.as_ref().err());
     }
 }
+
+#[test]
+fn scrollbar_rules_never_apply_to_the_owner_box() {
+    let project = Project::new("scrollbar-parts");
+    for (css, valid) in [
+        (
+            ".pane::-webkit-scrollbar{display:none!important; display:block}",
+            true,
+        ),
+        (".pane::-webkit-scrollbar{display:flex}", false),
+        (".pane::-webkit-scrollbar{background:red}", false),
+        (".pane::-webkit-scrollbar{width:10px}", false),
+        (".pane:-webkit-scrollbar{display:none}", false),
+    ] {
+        project.write(
+            "App.rv",
+            &format!(
+                r#"<template><window><div class="pane" scrollbars="auto"/></window></template>
+<style>.pane{{overflow:auto}}{css}</style>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"));
+        assert_eq!(result.is_ok(), valid, "{css}: {:?}", result.as_ref().err());
+    }
+}

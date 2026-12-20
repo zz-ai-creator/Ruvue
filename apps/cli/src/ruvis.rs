@@ -242,8 +242,13 @@ pub(super) fn capabilities() -> Value {
         "minMaxBounds":false
     });
     capabilities["cssLite"]["pseudoClassAliases"] = json!({":-moz-focusring":":focus-visible"});
+    capabilities["cssLite"]["scrollbarParts"] = json!({
+        "selector":"::-webkit-scrollbar",
+        "display":["none","block","initial","unset"],
+        "limits":["only suppress or restore host overlay bars on scrollable panels","no track or thumb styling"]
+    });
     capabilities["cssLite"]["progressParts"] = json!({
-        "track":"::-webkit-progress-bar","value":["::-webkit-progress-value","::-moz-progress-bar"],
+        "track":"::-webkit-progress-bar","value":["::-webkit-progress-value","::-moz-progress-bar","::-ms-fill"],
         "appearance":"none","range":"HTML value/max, including bindings",
         "limits":["horizontal","no indeterminate fill animation","no inline-size transition"]
     });

@@ -35,6 +35,7 @@ pub(crate) struct Style {
     pub(crate) cursor: Option<String>,
     pub(crate) selectable: Option<bool>,
     pub(crate) contain_scroll: bool,
+    pub(crate) hide_scrollbars: bool,
     pub(crate) plain_control: bool,
     pub(crate) transition: u64,
     #[serde(skip)]
@@ -2029,6 +2030,25 @@ impl Style {
                     };
                     return Ok(());
                 }
+                if let Some(property) = d.name.strip_prefix("::-webkit-scrollbar/") {
+                    if property == "display" {
+                        match v.to_ascii_lowercase().as_str() {
+                            "none" => style.hide_scrollbars = true,
+                            "block" | "initial" | "unset" => style.hide_scrollbars = false,
+                            _ => {
+                                return Err((
+                                    d.byte,
+                                    format!("Unsupported scrollbar display: {v}"),
+                                ));
+                            }
+                        }
+                        return Ok(());
+                    }
+                    return Err((
+                        d.byte,
+                        format!("Unsupported scrollbar declaration: {property}: {v}"),
+                    ));
+                }
                 if d.name == "overscroll-behavior"
                     && node.tag != "text"
                     && let Some((x, y)) = logical_pair(v)
@@ -3758,6 +3778,7 @@ impl Style {
     pub fn needs_scene_style(&self) -> bool {
         self.cursor.is_some()
             || self.selectable.is_some()
+            || self.hide_scrollbars
             || self.contain_scroll
             || self.plain_control
             || self.effects != effects::Effects::default()

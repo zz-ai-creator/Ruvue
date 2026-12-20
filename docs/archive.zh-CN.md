@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (82)
+## 使用与工程文档 (83)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -13,6 +13,7 @@
 - [CSS libraries in native views](compatibility/libraries.md) · `compatibility/libraries.md`
 - [原生界面中的 CSS 库](compatibility/libraries.zh-CN.md) · `compatibility/libraries.zh-CN.md`
 - [CSS 通用能力问题记录](css-compat-issues.zh-CN.md) · `css-compat-issues.zh-CN.md`
+- [文件输入和范围滑块的接入契约](css-controls-contract.zh-CN.md) · `css-controls-contract.zh-CN.md`
 - [CSS Lite](css-lite.md) · `css-lite.md`
 - [CSS Lite](css-lite.zh-CN.md) · `css-lite.zh-CN.md`
 - [CSS 动画与过渡实施计划](css-motion-plan.zh-CN.md) · `css-motion-plan.zh-CN.md`

@@ -404,7 +404,7 @@ impl std::ops::Deref for Template {
 }
 struct TemplateBlock {
     outline_offsets: ViewTable<f32>,
-    interaction: ViewTable<(Option<&'static str>, Option<bool>, bool, bool)>,
+    interaction: ViewTable<(Option<&'static str>, Option<bool>, bool, bool, bool)>,
     typography: ViewTable<TypographySpec>,
     run_styles: ViewTable<ViewTable<RunPaint>>,
     placeholder_inks: ViewTable<ui::Ink>,
@@ -2619,7 +2619,7 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            let (cursor, selectable, contain_scroll, plain_control) = t.interaction[variant];
+            let (cursor, selectable, contain_scroll, plain_control, hide_scrollbars) = t.interaction[variant];
             if cursor.is_some() || prev.as_ref().is_some_and(|m| t.interaction.get(m.variant).is_some_and(|v| v.0.is_some())) {
                 let cursor = match cursor {
                     None => None,
@@ -2643,7 +2643,7 @@ impl Live {
             // non-scroll CSS box must not disable an attached keyed list or grid.
             let css_scroll=matches!(&extra,Extras::Panel(_,axes,..) if axes[0]||axes[1]);
             let sync_axes=css_scroll || prev.as_ref().is_none_or(|p|p.handle!=h || p.css_scroll);
-            extras.push((h, sync_axes, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll,t.scrollbars));
+            extras.push((h, sync_axes, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll,t.scrollbars && !hide_scrollbars));
             if !d.sections.is_empty() {
                 let mut word=false;
                 let sections=d.sections.iter().map(|s|css_case(s,case,&mut word)).collect::<Vec<_>>();

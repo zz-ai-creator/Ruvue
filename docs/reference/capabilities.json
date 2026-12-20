@@ -526,7 +526,8 @@
       "track": "::-webkit-progress-bar",
       "value": [
         "::-webkit-progress-value",
-        "::-moz-progress-bar"
+        "::-moz-progress-bar",
+        "::-ms-fill"
       ]
     },
     "pseudoClassAliases": {
@@ -552,6 +553,19 @@
       "font-variant-ligatures",
       "font-variant-caps"
     ],
+    "scrollbarParts": {
+      "display": [
+        "none",
+        "block",
+        "initial",
+        "unset"
+      ],
+      "limits": [
+        "only suppress or restore host overlay bars on scrollable panels",
+        "no track or thumb styling"
+      ],
+      "selector": "::-webkit-scrollbar"
+    },
     "selectorFunctions": {
       "compound": [
         ":is",

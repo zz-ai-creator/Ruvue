@@ -16,10 +16,22 @@ pub(super) fn expand(c: &mut Component) {
     let mut disclosures = Vec::new();
     let mut progress = false;
     for rule in &mut c.styles {
+        // Scrollbars are painted by the owner. Keep every declaration in
+        // a private namespace so it cannot hide or recolor the owner.
+        if let Some(base) = rule.class.strip_suffix("::-webkit-scrollbar") {
+            rule.class = base.to_owned();
+            for d in &mut rule.values {
+                d.name = format!("::-webkit-scrollbar/{}", d.name);
+            }
+            continue;
+        }
         if let Some((base, part)) = rule.class.rsplit_once("::")
             && matches!(
                 part,
-                "-webkit-progress-bar" | "-webkit-progress-value" | "-moz-progress-bar"
+                "-webkit-progress-bar"
+                    | "-webkit-progress-value"
+                    | "-moz-progress-bar"
+                    | "-ms-fill"
             )
         {
             progress |= possible(base);

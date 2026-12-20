@@ -375,6 +375,8 @@ pub struct Paint {
     pub cursor: Option<String>,
     pub selectable: Option<bool>,
     pub contain_scroll: bool,
+    #[serde(default)]
+    pub hide_scrollbars: bool,
     pub plain_control: bool,
     pub transition: u64,
     pub hide_outline: bool,

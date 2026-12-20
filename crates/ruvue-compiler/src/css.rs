@@ -2587,6 +2587,10 @@ fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
         Ok("::-webkit-progress-value")
     } else if double && side.eq_ignore_ascii_case("-moz-progress-bar") {
         Ok("::-moz-progress-bar")
+    } else if double && side.eq_ignore_ascii_case("-ms-fill") {
+        Ok("::-ms-fill")
+    } else if double && side.eq_ignore_ascii_case("-webkit-scrollbar") {
+        Ok("::-webkit-scrollbar")
     } else {
         Err(ParseError::unexpected_token())
     }
@@ -4084,7 +4088,7 @@ mod recovery_tests {
     #[test]
     fn progress_parts_keep_the_owner_and_require_double_colons() {
         let mut report = Recovery::default();
-        let rules=parse_rules("progress:-webkit-progress-value{color:red} progress::-webkit-progress-value{color:green} .bar{&::-webkit-progress-bar{background:blue}&::-moz-progress-bar{background:green}}",0,Some(&mut report)).unwrap();
+        let rules=parse_rules("progress:-webkit-progress-value{color:red} progress::-webkit-progress-value{color:green} .bar{&::-webkit-progress-bar{background:blue}&::-moz-progress-bar{background:green}&::-MS-FILL{background:blue}&:-ms-fill{background:red}}",0,Some(&mut report)).unwrap();
         assert_eq!(
             rules
                 .iter()
@@ -4094,7 +4098,8 @@ mod recovery_tests {
             [
                 "@progress::-webkit-progress-value",
                 "bar::-webkit-progress-bar",
-                "bar::-moz-progress-bar"
+                "bar::-moz-progress-bar",
+                "bar::-ms-fill"
             ]
         );
     }

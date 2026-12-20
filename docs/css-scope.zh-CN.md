@@ -31,6 +31,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - `display: none` 隐藏非根子树并保留实例状态。`v-if` 移除实例。容器支持 `display: block`。项目和自身对齐支持 `baseline`。Ruvis 使用排版后的文字基线。`window` 显式设置 `display: flex` 时默认横排，未声明时默认纵排。
 - `box-sizing` 在普通内容、文本输入框和多行文本框中默认为 `content-box`。窗口、按钮、下拉框和选择指示器保留 `border-box`。旧版固定尺寸面板若要将内边距和边框计入指定尺寸，请显式设置 `box-sizing: border-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，用 `border-color` 的一至四个颜色值按上右下左分配，或使用 `border-left-color` 等长属性。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
 - `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，显式 visible 允许子节点在对应轴越界绘制并接受命中。普通容器默认可见。另一轴为 hidden、auto 或 scroll 时，visible 计算为 auto，clip 计算为 hidden。需要裁剪时显式使用 hidden 或 clip。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
+- 滚动面板可通过 `::-webkit-scrollbar { display:none }` 隐藏浮动滚动条，保留滚动操作。block、initial 和 unset 恢复宿主设置（`scrollbars="auto"` 启用滚动条）。尚不支持轨道和滑块绘制样式。
 - [Tracks.rv](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.rv) 的原生几何测试覆盖跨列区域、命名线、隐式轨道、非对称边框与双轴预留。
 - 块布局的 `float` 支持 none、left、right，`clear` 另支持 both。在声明 `display: block` 的容器中，普通 `text` 设置 `white-space: normal` 后按同级浮动的边缘逐行绕排。显式布局、独立格式化上下文和绝对定位保留自身规则。
 - 普通 `text-align: start | end | left | center | right` 仅对齐文字并取消继承的块对齐。`-webkit-left`、`-webkit-center`、`-webkit-right` 及对应的 `-moz-` 值还启用传统块对齐。`auto` 恢复默认。
@@ -159,7 +160,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 相邻或后续兄弟选择器的每个来源分支可依赖一个简单后代或直接子元素条件，例如 `label:has(:checked) + .panel`。来源自身条件和后代条件必须在同一投影节点成立。相邻条件遇到下一元素即重置，后续兄弟范围限定在同一父节点。支持简单静态属性排除和嵌套单分支 :is() 的共享祖先路径。单个来源分支中的多个依赖仍会诊断。读取此类 RVUI v3 视图时，应同时处理兄弟行和祖先行上的类型 30 依赖。
 
-原生 progress 未提供值时匹配 `:indeterminate`，数值零为确定状态。自身、支持的祖先和兄弟条件均可使用。静态 value 和 max 保留作者指定值参与 CSS，宿主生成的范围属性和隐式角色不作为作者属性。横向进度条在 `appearance:none` 下支持轨道 `::-webkit-progress-bar` 和填充 `::-webkit-progress-value`、`::-moz-progress-bar`。填充比例为限幅后的值除以 max，缺省或非正的 max 按 1 处理。重要声明可覆盖自动尺寸。未定进度隐藏数值填充。原生外观和未定进度动画需独立验证。
+原生 progress 未提供值时匹配 `:indeterminate`，数值零为确定状态。自身、支持的祖先和兄弟条件均可使用。静态 value 和 max 保留作者指定值参与 CSS，宿主生成的范围属性和隐式角色不作为作者属性。横向进度条在 `appearance:none` 下支持轨道 `::-webkit-progress-bar` 和填充 `::-webkit-progress-value`、`::-moz-progress-bar`、`::-ms-fill`。填充比例为限幅后的值除以 max，缺省或非正的 max 按 1 处理。重要声明可覆盖自动尺寸。未定进度隐藏数值填充。原生外观和未定进度动画需独立验证。
 
 纯色 background 与 background-color 按最终文字颜色解析 currentColor，保留透明度并支持嵌套双端 color-mix()。不扩展插值空间和渐变支持。开启恢复的直引外部样式会单独诊断关键帧中未支持的属性，保留其他有效通道。内联关键帧仍按严格规则处理。
 
