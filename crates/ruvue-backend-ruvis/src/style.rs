@@ -2927,30 +2927,31 @@ impl Style {
             "background" | "background-image"
                 if node.tag == "div"
                     && !matches!(node.source_tag.as_str(), "html" | "body")
-                    && (v.starts_with("conic-gradient(")
+                    && (layers::multiple(v)
+                        || v.starts_with("conic-gradient(")
                         || v.starts_with("radial-gradient(")
                         || v.starts_with("linear-gradient(")
-                            && (layers::multiple(v)
-                                || (effects::gradient(v).is_none()
-                                    && effects::overlay(v, dark).is_none()))) =>
+                            && effects::gradient(v).is_none()
+                            && effects::overlay(v, dark).is_none()
+                        || key == "background"
+                            && css_components::<2>(v)
+                                .is_some_and(|[_, second]| !second.is_empty())) =>
             {
                 let current = self
                     .text_alpha
                     .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
-                let (fill, underlays) = if layers::multiple(v) {
-                    let mut layers = layers::stack(v, current)?;
-                    (layers.remove(0), layers)
-                } else {
-                    (layers::parse(v, current)?, vec![])
-                };
-                self.effects.underlays = underlays;
+                let stack = layers::stack(v, current, key == "background")?;
+                let mut images = stack.images.into_iter();
+                self.effects.layer_background = images.next();
+                self.effects.underlays = images.collect();
                 if key == "background" {
-                    self.background = None;
-                    self.alpha = None;
+                    self.background = stack.color.and_then(|(rgb, a)| (a == 255).then_some(rgb));
+                    self.alpha = stack
+                        .color
+                        .and_then(|(rgb, a)| (a < 255).then_some((rgb << 8) | u32::from(a)));
                 }
                 self.effects.gradient = None;
                 self.effects.overlay = None;
-                self.effects.layer_background = Some(fill);
                 return Some(());
             }
             "background" | "background-image"

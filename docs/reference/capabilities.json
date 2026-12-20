@@ -571,6 +571,8 @@
         "blur"
       ],
       "clipped": true,
+      "doublePositionStops": "strictly increasing",
+      "emptyImageSlots": true,
       "filter": [
         "blur",
         "brightness",
@@ -583,6 +585,7 @@
         "hue-rotate",
         "drop-shadow"
       ],
+      "finalBackgroundColor": true,
       "gradientImages": [
         "axis-aligned linear",
         "corner keyword linear",

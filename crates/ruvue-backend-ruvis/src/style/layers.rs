@@ -136,7 +136,7 @@ fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
             } else {
                 field(p, conic)?
             };
-            let mut stops = p.parse_comma_separated(|q| -> Parsed<_> {
+            let stops = p.parse_comma_separated(|q| -> Parsed<_> {
                 q.skip_whitespace();
                 let start = q.position();
                 if matches!(q.next()?, Token::Function(_)) {
@@ -148,17 +148,32 @@ fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
                 let (color, alpha) =
                     super::perceptual::parse_with_current(q.slice_from(start), current)
                         .ok_or_else(ParseError::unexpected_token)?;
-                let pos = if q.is_exhausted() {
-                    None
-                } else if let Ok(v) = q.try_parse(|x| x.expect_percentage()) {
-                    Some(v)
-                } else if conic {
-                    Some(turns(q)?)
-                } else {
-                    return Err(ParseError::unexpected_token());
+                let position = |q: &mut Parser<'_>| -> Parsed<Option<f32>> {
+                    if q.is_exhausted() {
+                        return Ok(None);
+                    }
+                    if let Ok(v) = q.try_parse(|x| x.expect_percentage()) {
+                        return Ok(Some(v));
+                    }
+                    if conic {
+                        return turns(q).map(Some);
+                    }
+                    if q.expect_number()? == 0. {
+                        Ok(Some(0.))
+                    } else {
+                        Err(ParseError::unexpected_token())
+                    }
                 };
-                Ok((pos, (color << 8) | u32::from(alpha)))
+                let rgba = (color << 8) | u32::from(alpha);
+                Ok((position(q)?, position(q)?, rgba))
             })?;
+            // A double-position stop is two consecutive stops of the same color.
+            let mut stops = stops
+                .into_iter()
+                .flat_map(|(a, b, rgba)| {
+                    std::iter::once((a, rgba)).chain(b.map(|v| (Some(v), rgba)))
+                })
+                .collect::<Vec<_>>();
             if !(2..=256).contains(&stops.len()) {
                 return Err(ParseError::unexpected_token());
             }
@@ -186,18 +201,53 @@ fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
 
 pub(super) fn multiple(value: &str) -> bool {
     let mut parser = Parser::new(value);
-    parser.expect_function().is_ok() && parser.expect_comma().is_ok()
+    parser.next().is_ok() && parser.expect_comma().is_ok()
 }
 
-pub(super) fn stack(value: &str, current: (u32, u8)) -> Option<Vec<LayerFill>> {
+#[derive(Default)]
+pub(super) struct Background {
+    pub images: Vec<LayerFill>,
+    pub color: Option<(u32, u8)>,
+}
+
+pub(super) fn stack(value: &str, current: (u32, u8), shorthand: bool) -> Option<Background> {
+    let mut result = Background::default();
     let mut parser = Parser::new(value);
-    let layers = parser
-        .parse_comma_separated(|p| -> Parsed<_> {
-            parse_one(p, current).ok_or_else(ParseError::unexpected_token)
+    parser
+        .parse_comma_separated(|p| -> Parsed<()> {
+            let error = ParseError::unexpected_token;
+            // A color terminates the list, even when the final image is none.
+            if result.color.is_some() {
+                return Err(error());
+            }
+            let start = p.position();
+            while p.next().is_ok() {}
+            let parts = super::css_components::<2>(p.slice_from(start).trim()).ok_or_else(error)?;
+            let mut image = false;
+            for part in parts.into_iter().filter(|v| !v.is_empty()) {
+                if part.eq_ignore_ascii_case("none") {
+                    if image {
+                        return Err(error());
+                    }
+                    image = true;
+                } else if let Some(fill) = parse(part, current) {
+                    if image || result.images.len() == 15 {
+                        return Err(error());
+                    }
+                    result.images.push(fill);
+                    image = true;
+                } else if shorthand && result.color.is_none() {
+                    result.color = Some(
+                        super::perceptual::parse_with_current(part, current).ok_or_else(error)?,
+                    );
+                } else {
+                    return Err(error());
+                }
+            }
+            Ok(())
         })
         .ok()?;
-    // Reserve the bottom slot for the independent background color.
-    (2..=15).contains(&layers.len()).then_some(layers)
+    Some(result)
 }
 
 pub(super) fn backgrounds(top: &Option<LayerFill>, underlays: &[LayerFill]) -> String {
@@ -294,7 +344,7 @@ fn image_lists_are_atomic_and_keep_css_order() {
     assert!(!multiple(ramp));
     let text = format!("{ramp}, radial-gradient(white, black)");
     assert!(multiple(&text));
-    let layers = stack(&text, current).unwrap();
+    let layers = stack(&text, current, false).unwrap().images;
     assert_eq!(layers[0].field, LayerField::Linear([1., 0.], [0., 0.]));
     assert_eq!(layers[0].stops, vec![(0., 0xff0000ff), (1., 0x123456ff)]);
     assert!(matches!(layers[1].field, LayerField::Radial(..)));
@@ -304,10 +354,10 @@ fn image_lists_are_atomic_and_keep_css_order() {
         "radial-gradient(red,blue 0%)",
         "",
     ] {
-        assert!(stack(&format!("{ramp},{invalid}"), current).is_none());
+        assert!(stack(&format!("{ramp},{invalid}"), current, false).is_none());
     }
-    assert!(stack(&[ramp; 15].join(","), current).is_some());
-    assert!(stack(&[ramp; 16].join(","), current).is_none());
+    assert!(stack(&[ramp; 15].join(","), current, false).is_some());
+    assert!(stack(&[ramp; 16].join(","), current, false).is_none());
 }
 
 #[test]
@@ -338,4 +388,41 @@ fn linear_directions_are_relative_to_the_box() {
     ] {
         assert!(field(dir).is_none(), "{dir}");
     }
+}
+
+#[test]
+fn transparent_slots_last_color_and_stop_pairs() {
+    let current = (0x112233, 255);
+    let ramp = "linear-gradient(red 0 25%,blue 75% 100%)";
+    let layers = stack(&format!("none,{ramp},none,currentColor"), current, true).unwrap();
+    assert_eq!(layers.color, Some(current));
+    assert_eq!(layers.images.len(), 1);
+    assert_eq!(
+        layers.images[0].stops,
+        vec![
+            (0., 0xff0000ff),
+            (0.25, 0xff0000ff),
+            (0.75, 0x0000ffff),
+            (1., 0x0000ffff)
+        ]
+    );
+    assert!(
+        stack("none,none", current, false)
+            .unwrap()
+            .images
+            .is_empty()
+    );
+    for css in [
+        "red,none",
+        "none none",
+        "red blue",
+        "none,",
+        "linear-gradient(red 30% 20%,blue)",
+        "linear-gradient(red 0% 20% 40%,blue)",
+        "none,linear-gradient(red 0% 50%,blue 50% 100%)",
+    ] {
+        assert!(stack(css, current, true).is_none(), "{css}");
+    }
+    assert!(stack("none,red", current, false).is_none());
+    assert!(parse("conic-gradient(red 0deg 30deg,blue 180deg 360deg)", current).is_some());
 }
