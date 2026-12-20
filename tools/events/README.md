@@ -60,6 +60,8 @@ methods do not receive system clipboard access or an editable DataTransfer.
 ```powershell
 python tools/events/selection.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
 python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/clip --case Selection
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/sel --case SelectionDrag
+python tools/events/joint.py ../Ruvis/target/sel --clipboard --selection --offline
 ```
 
 From the end of a three-character string (ASCII, one supplementary code point,
@@ -68,8 +70,7 @@ ArrowRight collapses at 4 and Home returns to 0. For these keyboard edits,
 nonempty selections emit select before selectionchange. Moving only the caret
 emits selectionchange. Repeating Home at 0 emits neither. The native joint
 test checks the UTF-16 offsets and propagation. The template scenario checks
-selected text and listener order. Pointer drag selection and document selection
-require separate probes.
+selected text and listener order. With selection-events revision 1, dragging emits selectionchange during movement and select on release. A canceled drag does not emit select. Plain document selection dispatches only a non-bubbling selectionchange on the root.
 
 ## 当前联验记录
 
@@ -83,4 +84,4 @@ require separate probes.
 
 Rust 事件树在 UI 线程同步执行监听器选项和修饰符，业务调用随后按序进入相应宿主。Rust 入口不启动脚本引擎。组件插槽必须传递行键和监听器所属组件的实例版本，避免把事件发送给回收后重建的组件。旧的焦点和指针边界监听已移除，RVUI 拒绝旧绑定位。
 
-当前 `selectionchange` 覆盖编辑器命令引起的选区变化。鼠标定位、程序化改选区、辅助功能操作、受控值回滚和普通文档文字仍需专门的通知与合并测试。仅在帧末比较两个选区会丢失同一帧中先改变又恢复的操作。事件接口定义、模板投影和实际平台行为应分别验收。
+Ruvis c64fb4d 的选区通知通过 9 项联合测试和 SelectionDrag 十组各 24 步。编辑器按逻辑节点合并，保留同帧往返，卸载后丢弃旧通知。普通文档跨叶反选和清空在原生层验证。未实测系统辅助功能操作和受控模型回滚。仅支持编辑命令的候选仍可运行 Selection 键盘用例。

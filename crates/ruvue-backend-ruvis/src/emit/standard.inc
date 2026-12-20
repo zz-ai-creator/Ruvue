@@ -3,6 +3,7 @@ struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
     ready:bool,
+    selection_configured:bool,
     motions:standard_input::MotionQueue,
 }
 impl Live {
@@ -18,6 +19,10 @@ impl Live {
             // @install_clipboard
             state.ready=true;
         }
+        if !state.selection_configured {
+            // @install_selection
+            state.selection_configured=true;
+        }
         state.bound.retain(|key,(h,id,old,versions,tokens)|{
             if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..]){return true}
             for token in tokens.drain(..){scene.unlisten(token);}
@@ -31,6 +36,7 @@ impl Live {
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
+            // @seed_selection
             let mut ids=Vec::new();
             let mut scroll=false;
             let mut drop_target=false;

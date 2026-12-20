@@ -46,6 +46,14 @@ def record(browser, vue):
         page.wait_for_function("events.some(e=>e.type==='selectionchange')")
         page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))")
         result.append(page.evaluate("events.splice(0)"))
+    page.mouse.move(10, 16)
+    page.mouse.down()
+    page.mouse.move(145, 16)
+    page.wait_for_function("events.some(e=>e.type==='selectionchange' && e.start===0 && e.end===4)")
+    result.append(page.evaluate("events.splice(0)"))
+    page.mouse.up()
+    page.wait_for_function("events.some(e=>e.type==='select')", timeout=3000)
+    result.append(page.evaluate("events.splice(0)"))
     page.close()
     return result
 
@@ -64,14 +72,17 @@ def main():
         },indent=2),encoding="utf8")
         if result!=vue:
             raise RuntimeError((result,vue))
-        for (start,end), batch in zip(EXPECTED,result,strict=True):
+        for (start,end), batch in zip(EXPECTED,result[:-2],strict=True):
             kinds = ["selectionchange"] if start==end else ["select","selectionchange"]
             if [e["type"] for e in batch]!=kinds or any(
                 (e["start"],e["end"])!=(start,end) or not e["trusted"] or
                 not e["bubbles"] or e["cancelable"] for e in batch
             ):
                 raise RuntimeError(batch)
-        print(browser.version, EXPECTED)
+        for batch,kind in zip(result[-2:],["selectionchange","select"],strict=True):
+            if [(e["type"],e["start"],e["end"],e["trusted"]) for e in batch]!=[(kind,0,4,True)]:
+                raise RuntimeError(batch)
+        print(browser.version, EXPECTED, "drag selectionchange -> release select")
         browser.close()
 
 

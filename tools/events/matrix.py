@@ -34,7 +34,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("ruvis", type=Path)
-    parser.add_argument("--case", action="append", choices=("Selection", "Clipboard", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"))
+    parser.add_argument("--case", action="append", choices=("SelectionDrag", "Selection", "Clipboard", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"))
     parser.add_argument("--scale", default="1", choices=("1", "1.25", "2"))
     args = parser.parse_args()
     out = OUT / f"scale-{args.scale}"
@@ -43,12 +43,12 @@ def main():
         folder = ROOT / "crates/ruvue-backend-ruvis/tests/fixtures/key-route" if case == "Hint" else HERE
         scenario = folder / f"{case.lower()}.json"
         actions = [next(iter(step)) for step in json.loads(scenario.read_text(encoding="utf8"))]
-        for entry, engine, mode, flags in hosts(case):
+        for entry, engine, mode, flags in hosts("Selection" if case == "SelectionDrag" else case):
             env = os.environ.copy()
             env.pop("RUVUE_DEV_HOST", None)
             if engine != "native":
                 env["RUVUE_DEV_HOST"] = "required" if mode == "shared" else "off"
-            path = out / f"{entry}-{engine}-{mode}.json"
+            path = out / f"{case}-{entry}-{engine}-{mode}.json"
             cmd = [args.cli.resolve(), "test", folder / f"{entry}.rv", "--scenario",
                    scenario, "--scale", args.scale, "--ruvis-path", args.ruvis.resolve(), "--json", *flags]
             with path.open("wb") as stream:

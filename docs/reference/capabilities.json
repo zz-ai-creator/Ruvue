@@ -8131,7 +8131,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "editor-commands; selection-events=1 for pointer and document",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8159,7 +8159,7 @@
       {
         "bubbles": "Conditional",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "editor-commands; selection-events=1 for pointer and document",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"

@@ -25,6 +25,10 @@ if "--clipboard" in sys.argv:
     sys.argv.remove("--clipboard")
     sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/clipboard.rs");')
     tests.append("clipboard")
+if "--selection" in sys.argv:
+    sys.argv.remove("--selection")
+    sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/selection.rs");')
+    tests.append("selection")
 modules = [f'#[cfg(test)] #[path="../../../tools/events/{name}.rs"] mod {name};' for name in tests]
 (out / "src/lib.rs").write_text(
     "\n".join(["pub mod input {", *sources, "}", *modules, ""]), encoding="utf-8"

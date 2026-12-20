@@ -334,6 +334,7 @@ impl Live {
         self.parked_selection = None;
         self.row_window = None;
         self.specs = next.specs;
+        // @selection_config_changed
         self.reduce_motion = next.reduce_motion;
         self.flat = None;
         self.interaction = None;

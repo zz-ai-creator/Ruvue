@@ -305,7 +305,7 @@ pub fn list_navigation_host(source: &str) -> String {
 }
 
 /// Enable input preview only when the selected renderer advertises the complete hook set.
-pub fn standard_input_host(source: &str, clipboard: bool) -> String {
+pub fn standard_input_host(source: &str, clipboard: bool, selection: bool) -> String {
     if !source.contains("// @dom_route_module")
         || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
     {
@@ -316,7 +316,19 @@ pub fn standard_input_host(source: &str, clipboard: bool) -> String {
     } else {
         ""
     };
-    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} }}\n{}",include_str!("emit/raw_input.rs"),clipboard_source,include_str!("emit/standard.inc")))
+    let selection_source = if selection {
+        include_str!("emit/selection.rs")
+    } else {
+        ""
+    };
+    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} }}\n{}",include_str!("emit/raw_input.rs"),clipboard_source,selection_source,include_str!("emit/standard.inc")))
+    .replace("// @selection_config_changed","self.native_events.selection_configured=false;")
+    .replace("// @install_selection",if selection {r#"
+            let observe=self.specs.iter().flat_map(|s|s.standard.iter()).any(|(name,_,_)|
+                matches!(name.split('.').next(),Some("select"|"selectionchange")));
+            tree.observe_selection(scene,observe);
+    "#}else{""})
+    .replace("// @seed_selection",if selection {"tree.seed_selection(scene,h,el);"}else{""})
     .replace("// @install_clipboard",if clipboard {"tree.install_clipboard(scene);"}else{""})
     .replace("// @check_clipboard",if clipboard {""}else{r#"if matches!(plan.kind,Kind::Copy|Kind::Cut|Kind::Paste){return Err("Clipboard events require Ruvis clipboard-preview revision 1".into())}"#})
     .replace("// @clipboard_command",if clipboard {r#"
@@ -332,7 +344,8 @@ pub fn standard_input_host(source: &str, clipboard: bool) -> String {
     "#}else{""})
     .replace("// @dom_route_start","if !self.native_events.ready && self.specs.iter().any(|s|!s.standard.is_empty()){self.native_events.motions.install(scene);}")
     .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
-    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);sent|=!live.keys.borrow().is_empty();}")
+    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
+    .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
     .replace("// @dom_route_state","native_events: NativeEvents,")
     .replace("// @dom_route_init","native_events: Default::default(),")
     .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")

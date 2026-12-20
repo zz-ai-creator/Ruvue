@@ -37,8 +37,8 @@
 | beforeinput | InputEvent | editing | Yes | Conditional | E2 | projected | inputType, isComposing |
 | input | InputEvent or Event | editing | Yes | No | E2 | controlled-value | target.value |
 | change | Event | control | Yes | No | E2 | unverified |  |
-| select | Event | control | Yes | No | E2 | projected |  |
-| selectionchange | Event | selection | Conditional | No | E2 | projected |  |
+| select | Event | control | Yes | No | E2 | editor-commands; selection-events=1 for pointer and document |  |
+| selectionchange | Event | selection | Conditional | No | E2 | editor-commands; selection-events=1 for pointer and document |  |
 | compositionstart | CompositionEvent | editing | Yes | Yes | E2 | projected | data |
 | compositionupdate | CompositionEvent | editing | Yes | No | E2 | projected | data |
 | compositionend | CompositionEvent | editing | Yes | No | E2 | projected | data |

@@ -6,6 +6,8 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 #[derive(Default)]
 pub struct InputTree {
     pub router: Router,
+    selections: RefCell<Selections>,
+    selection_observed: std::cell::Cell<bool>,
     last_release: std::cell::Cell<Option<Pointer>>,
     focus: std::cell::Cell<Option<Element>>,
     elements: RefCell<HashMap<Handle, Element>>,
@@ -30,6 +32,12 @@ impl InputTree {
         };
         self.reverse.borrow_mut().remove(&at);
         self.router.unmount(at);
+        let mut selections = self.selections.borrow_mut();
+        selections.offsets.retain(|el, _| self.router.mounted(*el));
+        selections
+            .pending
+            .retain(|(el, _, _)| self.router.mounted(*el));
+        selections.prune(&self.router);
         self.elements
             .borrow_mut()
             .retain(|_, e| self.router.mounted(*e));
@@ -259,6 +267,22 @@ impl InputTree {
                             reply.prevent_default |= tree.fire(dest, mk, Data::Mouse(p), true);
                         }
                     }
+                    if mouse && tree.selection_observed.get() {
+                        let mut q = tree.selections.borrow_mut();
+                        match contact.phase {
+                            Edge::Start if *button == 0 => {
+                                q.drag = (!reply.prevent_default && q.offsets.contains_key(&dest))
+                                    .then_some((dest, false));
+                            }
+                            Edge::End if *button == 0 => {
+                                if let Some((target, true)) = q.drag.take() {
+                                    q.released.push(target);
+                                }
+                            }
+                            Edge::Cancel => q.drag = None,
+                            _ => {}
+                        }
+                    }
                     if matches!(kind, Kind::Pointerup | Kind::Pointercancel) {
                         suppress.remove(&id);
                         if !mouse || kind == Kind::Pointercancel {
@@ -393,7 +417,7 @@ impl InputTree {
                 tree.fire(el, Kind::Compositionend, Data::Composition(text), false);
             }
             let next = editor.selection_offsets();
-            if prior != next {
+            if !tree.selection_observed.get() && prior != next {
                 if next[0] != next[1] {
                     tree.fire(el, Kind::Select, Data::Base, false);
                 }
@@ -549,6 +573,61 @@ impl MotionQueue {
                 }
             }
             t.last = Some(e);
+        }
+    }
+}
+
+/// Remember direction and identity, never selected text. One pending task per
+/// logical target until the host has delivered the input and composition events.
+#[derive(Default)]
+struct Selections {
+    offsets: HashMap<Element, [usize; 2]>,
+    pending: Vec<(Element, bool, bool)>,
+    drag: Option<(Element, bool)>,
+    released: Vec<Element>,
+}
+impl Selections {
+    fn prune(&mut self, router: &Router) {
+        self.drag = self.drag.filter(|(at, _)| router.mounted(*at));
+        self.released.retain(|at| router.mounted(*at));
+    }
+    fn queue(&mut self, el: Element, editor: bool, mut selected: bool) {
+        if let Some((owner, nonempty)) = &mut self.drag
+            && *owner == el
+        {
+            *nonempty = selected;
+            selected = false;
+        }
+        if let Some(previous) = self.pending.iter_mut().find(|(at, _, _)| *at == el) {
+            previous.2 |= selected;
+        } else {
+            self.pending.push((el, editor, selected));
+        }
+    }
+}
+impl InputTree {
+    pub fn flush_selection(&self) {
+        let (batch, released) = {
+            let mut q = self.selections.borrow_mut();
+            (
+                std::mem::take(&mut q.pending),
+                std::mem::take(&mut q.released),
+            )
+        };
+        for (target, editor, selected) in batch {
+            if !self.router.mounted(target) {
+                continue;
+            }
+            if selected {
+                self.fire(target, Kind::Select, Data::Base, false);
+            }
+            let event = Event::new(Kind::Selectionchange, Data::Base, editor, false).unwrap();
+            let _ = self.router.dispatch(target, &event);
+        }
+        for target in released {
+            if self.router.mounted(target) {
+                self.fire(target, Kind::Select, Data::Base, false);
+            }
         }
     }
 }

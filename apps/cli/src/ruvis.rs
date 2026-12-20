@@ -285,6 +285,8 @@ pub(super) fn capabilities() -> Value {
             let projection = ruvue_compiler::event_binding::native_fields(binding);
             entry["candidateBinding"] = json!(match name {
                 "copy" | "cut" | "paste" => "clipboard-preview=1",
+                "selectionchange" | "select" =>
+                    "editor-commands; selection-events=1 for pointer and document",
                 "click" => "modified-click",
                 "input" => "controlled-value",
                 _ if projection.is_some() => "projected",
@@ -760,6 +762,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                     code = ruvue_backend_ruvis::standard_input_host(
                         &code,
                         supports_renderer_capability(renderer.as_deref(), "clipboard-preview"),
+                        supports_renderer_capability(renderer.as_deref(), "selection-events"),
                     );
                 }
             }
@@ -1498,6 +1501,7 @@ fn build(
         standard = ruvue_backend_ruvis::standard_input_host(
             source,
             supports_renderer_capability(ruvis.as_deref(), "clipboard-preview"),
+            supports_renderer_capability(ruvis.as_deref(), "selection-events"),
         );
         standard.as_str()
     } else {
