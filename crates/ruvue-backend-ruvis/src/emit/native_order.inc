@@ -1,4 +1,4 @@
-    // Called only for a complete Rust projection. A partial branch cannot prove
+    // Called only for a complete projection. A partial branch cannot prove
     // that it owns all siblings of an affected parent.
     fn plan_child_order(
         &mut self,

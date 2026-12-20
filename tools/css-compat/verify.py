@@ -89,6 +89,9 @@ def main():
     for name, flags in [("popover", []), ("popover-rust", ["--rust"]), ("popover-autofocus", ["--autofocus"])]:
         run(name, *python, HERE / "popover.py", cli, "--browser", browser, *flags)
     run("contents", *python, HERE / "contents.py", cli, "--browser", browser)
+    run("contents-order", *python, HERE / "contents_order.py", cli, "--browser", browser)
+    run("boxed-order", *python, HERE / "contents_order.py", cli, "--browser", browser, "--boxed")
+    run("contents-order-rust", *python, HERE / "contents_order.py", cli, "--browser", browser, "--rust")
     run("contents-grid", *python, HERE / "contents.py", cli, "--browser", browser, "--grid")
     run("details-content", *python, HERE / "details_content.py", cli, "--browser", browser)
     run("details-content-owner", *python, HERE / "details_content.py", cli, "--browser", browser, "--owner-state")

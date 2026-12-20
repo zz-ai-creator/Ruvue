@@ -44,9 +44,10 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)
     page = browser.new_page(viewport={"width":320,"height":180})
     page.set_content(f"<!doctype html><style>{css}</style>{html}")
-    for visible in [True,False,True]:
+    for cycle, visible in enumerate([True,False,True]):
         if steps:
             steps.append({"click":"Toggle"})
+            page.get_by_text("Toggle").click()
             page.locator(".group").evaluate("(el,v)=>el.style.display=v?'':'none'", visible)
         for label in ["First","Middle","Next","Last"]:
             box = page.get_by_text(label, exact=True).bounding_box()
@@ -56,6 +57,13 @@ with sync_playwright() as pw:
             else:
                 assert box and box["width"] == dict(First=50,Middle=70,Next=60,Last=80)[label], box
                 steps.append({"assertBounds":dict(box,label=label,tolerance=0)})
+        if cycle:
+            # Reverse traversal from Toggle crosses the flattened group only
+            # when it is visible, including after a hide/show cycle.
+            for expected in ("Last", "Next" if visible else "First"):
+                page.keyboard.press("Shift+Tab")
+                assert page.evaluate("document.activeElement.textContent") == expected
+                steps.extend([{"key":"Shift+Tab"}, {"assertFocused":expected}])
     browser.close()
 (out / "steps.json").write_text(json.dumps(steps),encoding="utf8")
 hosts = NativeHosts()

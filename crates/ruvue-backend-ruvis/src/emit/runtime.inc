@@ -1609,7 +1609,7 @@ impl Live {
                 profile.moved += order.iter().zip(previous).filter(|(a,b)|**a!=*b).count();
             }
         }
-        let batch = false /* @native_order_plan */;
+        let batch = !branch && self.plan_child_order(scene,desired,&positions,_orders)?;
         let mut cursor = BTreeMap::new();
         let mut keep = BTreeSet::new();
         for d in desired {
@@ -1617,7 +1617,7 @@ impl Live {
                 if positions.contains_key(&d.key) { keep.insert(d.key.clone()); }
                 continue;
             }
-            // Prefix fallback for partial branches, scripts and independent floating roots.
+            // Prefix fallback for partial branches and independent floating roots.
             let start = cursor.entry(d.layout_parent.clone()).or_insert(0);
             if d.layout_parent.as_ref().is_none_or(|k| keep.contains(k))
                 && let Some(pos) = positions.get(&d.key).filter(|pos| **pos >= *start)
@@ -2853,7 +2853,7 @@ impl Live {
             self.watched.sort_by_key(|k| k.0);
             self.layout_keys.sort_by_key(|k| k.0);
         }
-        // @native_order_apply
+        self.apply_child_order(scene, orders)?;
         // Preserve the original keyed editor notification order, independently of layout order.
         self.editors.sort_unstable();
         if !changes.is_empty() {
