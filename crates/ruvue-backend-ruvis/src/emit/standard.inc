@@ -28,11 +28,13 @@ fn project_native_fields(
             values.extend([V::String(p.pointer_type.into()),V::Bool(p.is_primary),V::Number(p.pressure as f64),V::Number(p.detail as f64)]);
         }
         Data::Wheel{mouse,delta,mode}=>values.extend([mouse.client_x,mouse.client_y,delta[0],delta[1],*mode as u8 as f64].map(V::Number)),
-        Data::Input{..} if input_tree.is_some()=>{
+        Data::Input{input_type,is_composing,data} if input_tree.is_some()=>{
             let Some(value)=input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.edited_value(ctx.target())) else{return false};
-            values.push(V::String(value));
+            values.extend([V::String(value),V::String(input_type.clone()),V::Bool(*is_composing),
+                data.clone().map_or_else(||/* @missing_target */V::Null,V::String)]);
         }
-        Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
+        Data::Input{input_type,is_composing,data}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing),
+            data.clone().map_or_else(||/* @missing_target */V::Null,V::String)]),
         Data::FormData(data)=>values.push(V::String(data.event_json())),
         Data::Submit{submitter}=>values.push(submitter.map_or_else(||/* @missing_target */V::Null,|el|V::String(router.id(el).unwrap_or_default()))),
         Data::Base if matches!(ctx.event.kind(),Kind::Scroll|Kind::Scrollend)=>{
@@ -250,7 +252,7 @@ impl Live {
                 if name.starts_with('['){continue}
                 let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
-                if plan.kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el);}
+                if matches!(plan.kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
                 if plan.kind==Kind::Resize {
                     if spec.source_tag!="window"{return Err("resize targets window only".into())}
                     state.resize=Some((el,None));
@@ -260,7 +262,7 @@ impl Live {
                 drop_target |= matches!(plan.kind,Kind::Dragenter|Kind::Dragleave|Kind::Dragover|Kind::Drop);
                 let row=key.1.clone();
                 let queue=self.keys.clone();
-                let input_tree=(plan.kind==Kind::Input && spec.lazy_editor).then(||std::rc::Rc::downgrade(tree));
+                let input_tree=(plan.kind==Kind::Input && spec.editor.is_some()).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
                 site.install(&tree.router,el,plan,move|router,ctx|{
                     if ctx.apply_controls(event){return}
@@ -319,8 +321,8 @@ impl Live {
                 let queue=self.keys.clone();
                 let row=key.1.clone();
                 let version=m.versions[spec.keys.len()+i].clone();
-                if kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el);}
-                let input_tree=(kind==Kind::Input && spec.lazy_editor).then(||std::rc::Rc::downgrade(tree));
+                if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
+                let input_tree=(kind==Kind::Input && spec.editor.is_some()).then(||std::rc::Rc::downgrade(tree));
                 site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,byte,move|router,ctx|{
                     if ctx.apply_controls(event){return}
                     let mut values=Vec::new();

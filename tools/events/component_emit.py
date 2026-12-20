@@ -6,6 +6,7 @@ from boundary import OUT, VUE, sync_playwright
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--browser", required=True)
+parser.add_argument("--reactive-capture",action="store_true")
 args = parser.parse_args()
 OUT.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:
@@ -187,7 +188,10 @@ with sync_playwright() as pw:
     (OUT / "vue-path.json").write_text(json.dumps(trace))
     assert trace == [[at,["leaf","","panel"],True,True] for at in [2,0,1,2]*2],trace
     # Use actual mouse edges. A programmatic click has no pointer coordinates.
-    for fixture in ("DynamicOn", "Middle", "SnapshotChoice", "Implicit"):
+    cases=["DynamicOn", "Middle", "SnapshotChoice", "Implicit", "ModelInput", "InputVeto"]
+    if args.reactive_capture:
+        cases.append("ReactiveCapture")
+    for fixture in cases:
         page = browser.new_page()
         page.set_content("<style>body{margin:0}window,button{display:block}</style><main></main>")
         page.add_script_tag(path=str(VUE))
@@ -195,16 +199,19 @@ with sync_playwright() as pw:
         setup = source.split("</script>")[0].split(">", 1)[1]
         template = source.split("<template>")[1].split("</template>")[0]
         exports = {"DynamicOn":"name,log,toggle,record,once", "Middle":"count,press",
-                   "SnapshotChoice":"log,accepted,record,choice","Implicit":"name,log,record"}[fixture]
+                   "SnapshotChoice":"log,accepted,record,choice","Implicit":"name,log,record","ModelInput":"title,log,before,capture,see","ReactiveCapture":"title,log,see","InputVeto":"title,log,block,seen"}[fixture]
         page.evaluate(r"""([script,template,names])=>{
             const setup=new Function("const {ref}=Vue;"+script+"\nreturn {"+names+"}")
             Vue.createApp({setup,template}).mount("main")
         }""",[setup,template,exports])
         trace=[]
-        for action in json.loads(Path(__file__).with_name(fixture.lower()+".json").read_bytes()):
+        scenario="modelinput" if fixture=="ReactiveCapture" else fixture.lower()
+        for action in json.loads(Path(__file__).with_name(scenario+".json").read_bytes()):
             key,value=next(iter(action.items()))
             if key=="focus":
                 page.get_by_label(value).focus()
+            elif key=="type":
+                page.keyboard.type(value)
             elif key=="key":
                 page.keyboard.press(value)
             elif key=="pointerDown":
@@ -219,9 +226,9 @@ with sync_playwright() as pw:
                 page.get_by_role(role,name=value).click()
             else:
                 assert key=="assertVisible"
-                text=page.locator("main text").inner_text()
-                assert text==value,(fixture,action,text)
-                trace.append(text)
+                texts=page.locator("main text").all_inner_texts()
+                assert value in texts,(fixture,action,texts)
+                trace.append(value)
         (OUT / f"vue-{fixture}.json").write_text(json.dumps(trace))
         page.close()
     browser.close()

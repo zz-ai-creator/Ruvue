@@ -8253,7 +8253,8 @@
         "name": "beforeinput",
         "projectedFields": [
           "inputType",
-          "isComposing"
+          "isComposing",
+          "data"
         ],
         "requires": "editing-form",
         "stage": "E2",
@@ -8273,6 +8274,12 @@
         "corePayloads": [
           "InputEvent",
           "Event"
+        ],
+        "editorModelFields": [
+          "target.value",
+          "inputType",
+          "isComposing",
+          "data"
         ],
         "fields": [
           "type",

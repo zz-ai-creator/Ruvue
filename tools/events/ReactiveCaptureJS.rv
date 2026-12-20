@@ -1,0 +1,17 @@
+<script setup lang="js">
+const title=ref("")
+const log=ref("")
+function see(e){
+ if(e.type==="input" && !e.cancelable && !e.isComposing && e.target && "value" in e.target){
+   if(e.inputType==="deleteContentBackward" && e.data!==null) log.value+="bad"
+   log.value+=" "+e.inputType+":"+(e.data??"")+":"+e.target.value+"/"+title.value
+ }
+}
+</script>
+<template>
+ <window width="920px" height="180px">
+  <input aria-label="Title" @input.capture="see" @input="see" v-model="title"/>
+  <text>Title:{{ title }}</text>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

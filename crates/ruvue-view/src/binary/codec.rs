@@ -442,7 +442,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if result.default_value.is_some() && result.editor.is_none() &&
     !(matches!(result.role.as_deref(),Some("checkbox"|"radio")) && result.default_value.as_deref()==Some("checked")){return Err(BAD)}
  if result.lazy_editor && (result.editor.is_none() || !result.standard.iter().any(|(name,_,_)|name=="change")){return Err(BAD)}
- if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name) && ((result.role.as_deref()==Some("combobox") && result.selection.is_none()) || (result.editor.is_some() && !result.lazy_editor && name.split('.').next()==Some("input")))){return Err(BAD)}
+ if result.role.as_deref()==Some("combobox") && result.selection.is_none()
+    && result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name)){return Err(BAD)}
+ // A routed eager model installs its input setter first, before authored listeners.
+ if result.editor.is_some() && !result.lazy_editor
+    && result.standard.iter().any(|(name,_,_)|name.split('.').next()==Some("input"))
+    && (result.editor_input.is_some() || !matches!(result.standard.first(),Some((name,_,_)) if name=="input")){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
  Ok(result)
  }

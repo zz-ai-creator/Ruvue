@@ -10,6 +10,8 @@ Currently isTrusted is false. For the Chrome submit difference see [composed fla
 
 The Rust method reference `@click="record"` passes common event fields to `fn record(&mut self, e: EventSnapshot)`. An explicit call may use `record($event)` or combine the snapshot with scalar projections. Read the dispatch path with `e.target_id()`, `e.current_target_id()` and `e.composed_path()`. A snapshot cannot cancel a default action. Use `.prevent` or synchronous control statements for cancellation. See the [Rust example](../../tools/events/Snapshot.rv) and [TypeScript equivalent](../../tools/events/CommonTS.rv).
 
+Text editors with `v-model` and `@input` expose `target.value`, `inputType`, `isComposing` and `data`. Deletion projects `data` as an empty Rust string or JS/TS null. The model updates after target capture and before ordinary input listeners. The `.lazy` modifier waits for change. See [Rust](../../tools/events/ModelInput.rv), [TS](../../tools/events/ModelInputTS.rv) and the [reactive capture timing difference](../../tools/events/README.md#text-input-and-model-listeners).
+
 | Name | Interface | Target | Bubbles | Cancelable | Composed | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|---|
 | click | PointerEvent | element | Yes | Yes | True | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
@@ -42,7 +44,7 @@ The Rust method reference `@click="record"` passes common event fields to `fn re
 | focusout | FocusEvent | focus | Yes | No | True | E1 | projected | relatedTarget.id |
 | scroll | Event | scroll | No | No | False | E1 | projected | target.scrollLeft, target.scrollTop, target.id, currentTarget.scrollLeft, currentTarget.scrollTop, currentTarget.id |
 | scrollend | Event | scroll | No | No | False | E1 | projected | target.scrollLeft, target.scrollTop, target.id, currentTarget.scrollLeft, currentTarget.scrollTop, currentTarget.id |
-| beforeinput | InputEvent | editing | Yes | Conditional | True | E2 | projected | inputType, isComposing |
+| beforeinput | InputEvent | editing | Yes | Conditional | True | E2 | projected | inputType, isComposing, data |
 | input | InputEvent or Event | editing | Yes | No | True | E2 | controlled-value | target.value |
 | change | Event | control | Yes | No | False | E2 | checkbox-radio-editor-single-select | target.value |
 | select | Event | control | Yes | No | False | E2 | editor-commands; selection-events=1 for pointer and document |  |

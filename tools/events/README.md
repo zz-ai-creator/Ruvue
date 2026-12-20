@@ -323,6 +323,16 @@ draft, submit via other-send, submit via save, then invalid on first after
 reset. This test covers literal attributes and mounted controls. It does not
 exercise dynamic reassociation or serialization of successful controls.
 
+## Text input and model listeners
+
+Run `python tools/events/component_emit.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case ModelInput --case InputVeto --case ReactiveCapture --case Lazy --case Edit --case Commit --case Choice`.
+InputVeto checks a textarea where `@beforeinput.prevent.once` rejects the first keystroke without an input notification and lets the second update the model.
+ModelInput checks insertion and Backspace in a text editor. The beforeinput payload matches the input operation. Capture sees the changed editor value and the old model. The ordinary listener sees the new model. The capture trace is buffered outside reactive state. See [Rust](ModelInput.rv) and [TypeScript](ModelInputTS.rv).
+The eager setter runs on input, while the lazy setter waits for change. The generated host skips polling for a routed model to avoid a second write. For input.data, absent data is an empty Rust string and JS null. This test covers committed edits, not IME preedit, password access or arbitrary ancestor listeners.
+
+Keep the separate strict `component_emit.py --browser <chrome> --reactive-capture` probe. ReactiveCapture writes directly to a rendered log during capture. Chrome 159 with Vue 3.5.22 shows `Title:` and `Log insertText:a:a/ insertText:a:/` on the first insertion where the native scenario expects `Title:a` and `Log insertText:a:a/ insertText:a:a/a`. The browser probe exits nonzero. Do not treat this case as cross-host parity. Ruvue queues worker updates and does not rerender between these two listeners.
+
 ## Text controls and form reset
 
 Run `reset.py --browser <chrome>` with the same Vue installation as

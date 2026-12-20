@@ -10,6 +10,8 @@
 
 Rust 方法引用 `@click="record"` 将公共事件字段传给 `fn record(&mut self, e: EventSnapshot)`。显式调用可写 `record($event)`，也可将快照与单独的字段组合。用 `e.target_id()`、`e.current_target_id()` 和 `e.composed_path()` 读取派发时的路径。快照不能取消默认动作。需要取消时使用 `.prevent` 或同步控制语句。参见 [Rust 示例](../../tools/events/Snapshot.rv) 和 [TypeScript 对照](../../tools/events/CommonTS.rv)。
 
+文本框上同时使用 `v-model` 和 `@input` 时，可读取 `target.value`、`inputType`、`isComposing`、`data`。删除时 `data` 在 Rust 字符串投影中为空，在 JS/TS 中为 null。普通模型在目标捕获监听后、普通输入监听前更新，`.lazy` 等到 change。参见 [Rust](../../tools/events/ModelInput.rv) 和 [TS](../../tools/events/ModelInputTS.rv)。[捕获阶段触发界面刷新](../../tools/events/README.md#text-input-and-model-listeners) 仍有时序差异。
+
 | Name | Interface | Target | Bubbles | Cancelable | Composed | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|---|
 | click | PointerEvent | element | Yes | Yes | True | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
@@ -42,7 +44,7 @@ Rust 方法引用 `@click="record"` 将公共事件字段传给 `fn record(&mut 
 | focusout | FocusEvent | focus | Yes | No | True | E1 | projected | relatedTarget.id |
 | scroll | Event | scroll | No | No | False | E1 | projected | target.scrollLeft, target.scrollTop, target.id, currentTarget.scrollLeft, currentTarget.scrollTop, currentTarget.id |
 | scrollend | Event | scroll | No | No | False | E1 | projected | target.scrollLeft, target.scrollTop, target.id, currentTarget.scrollLeft, currentTarget.scrollTop, currentTarget.id |
-| beforeinput | InputEvent | editing | Yes | Conditional | True | E2 | projected | inputType, isComposing |
+| beforeinput | InputEvent | editing | Yes | Conditional | True | E2 | projected | inputType, isComposing, data |
 | input | InputEvent or Event | editing | Yes | No | True | E2 | controlled-value | target.value |
 | change | Event | control | Yes | No | False | E2 | checkbox-radio-editor-single-select | target.value |
 | select | Event | control | Yes | No | False | E2 | editor-commands; selection-events=1 for pointer and document |  |

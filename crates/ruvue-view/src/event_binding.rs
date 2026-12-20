@@ -35,6 +35,13 @@ pub struct Native {
     pub kind: Kind,
     pub binding: Binding,
 }
+/// Text editor input payload. The model setter consumes the leading value.
+pub const EDITOR_INPUT: &[(&str, crate::Type)] = &[
+    ("target.value", crate::Type::String),
+    ("inputType", crate::Type::String),
+    ("isComposing", crate::Type::Bool),
+    ("data", crate::Type::String),
+];
 /// Checkbox input and change are plain Events, unlike editor InputEvents.
 pub fn choice_notification(name: &str) -> bool {
     matches!(name.split('.').next(), Some("input" | "change"))
@@ -224,7 +231,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
         Kind::Invalid | Kind::Load | Kind::Error | Kind::Abort => &[("target.id", Text)],
         Kind::Reset | Kind::Cancel | Kind::Close => &[],
         Kind::Beforetoggle | Kind::Toggle => &[("oldState", Text), ("newState", Text)],
-        Kind::Beforeinput => &[("inputType", Text), ("isComposing", Bool)],
+        Kind::Beforeinput => &[("inputType", Text), ("isComposing", Bool), ("data", Text)],
         Kind::Compositionstart | Kind::Compositionupdate | Kind::Compositionend => {
             &[("data", Text)]
         }

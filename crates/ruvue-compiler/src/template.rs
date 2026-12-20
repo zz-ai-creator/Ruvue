@@ -432,8 +432,9 @@ fn dynamic_event_helper(setup: &mut Setup) {
     setup.code.push_str(
         r#"
         case 'input':case 'change':
+          if(type==='input' && args.length===4)return {target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]};
           if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1]}};
-          if(typeof args[1]==='boolean')return {inputType:args[0],isComposing:args[1]};
+          if(typeof args[1]==='boolean')return {inputType:args[0],isComposing:args[1],data:args[2]};
           if(typeof args[0]==='string')return {target:{value:args[0]}};
     }return {}}
 "#,
@@ -1423,10 +1424,16 @@ impl Pass<'_> {
         let mut attrs = BTreeSet::new();
         // Keep component emits separate from listeners on the concrete root.
         let lazy_editor = n.attribute_node("v-model.lazy").is_some();
-        let mut lazy_listener = None;
+        let mut model_listener = None;
         let choice_input =
             n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
         let text_control = Self::is_text_control(n);
+        let routed_model = text_control
+            && n.attribute_node("v-model").is_some()
+            && n.attributes.iter().any(|a| {
+                a.role == Role::Event
+                    && (a.name.starts_with('[') || a.name.split('.').next() == Some("input"))
+            });
         let select_path = n.source_tag == "select"
             || n.attributes.iter().any(|a| {
                 a.role == Role::Event && ruvue_view::event_binding::choice_notification(&a.name)
@@ -1624,7 +1631,7 @@ impl Pass<'_> {
                     }
                     a.value = format!("{{{}}}", fields.join(","));
                 }
-                Role::Model if a.spelling == "v-model.lazy" => {
+                Role::Model if a.spelling == "v-model.lazy" || routed_model => {
                     let handler = if let Some(m) = self.rust.as_deref_mut() {
                         let h = m.lazy_assignment(self.setup, a)?;
                         a.value = m.model(self.setup, a, ruvue_view::Type::String)?;
@@ -1635,7 +1642,7 @@ impl Pass<'_> {
                         {
                             return Err(Error::new(a.byte, "Expected a writable text model"));
                         }
-                        let h = format!("__rvLazy{}", self.setup.functions.len());
+                        let h = format!("__rvTextModel{}", self.setup.functions.len());
                         writeln!(
                             self.setup.code,
                             ";function {h}(_row,text){{{}.value=text;}}",
@@ -1645,11 +1652,12 @@ impl Pass<'_> {
                         self.setup.functions.insert(h.clone(), vec![]);
                         h
                     };
-                    lazy_listener = Some(Attribute {
+                    let trigger = if lazy_editor { "change" } else { "input" };
+                    model_listener = Some(Attribute {
                         role: Role::NativeListener,
-                        name: "change".into(),
+                        name: trigger.into(),
                         value: handler,
-                        spelling: "@change".into(),
+                        spelling: format!("@{trigger}"),
                         byte: a.byte,
                     });
                 }
@@ -1760,13 +1768,17 @@ impl Pass<'_> {
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
                         choice_input && ruvue_view::event_binding::choice_notification(&a.name);
-                    let commit = select_path
-                        && ruvue_view::event_binding::choice_notification(&a.name)
-                        || text_control
-                            && (a.name.split('.').next() == Some("change")
-                                || lazy_editor && a.name.split('.').next() == Some("input"));
+                    let input_value = text_control
+                        && (lazy_editor || routed_model)
+                        && a.name.split('.').next() == Some("input");
+                    let commit = input_value
+                        || select_path && ruvue_view::event_binding::choice_notification(&a.name)
+                        || text_control && a.name.split('.').next() == Some("change");
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
+                            .or_else(|| {
+                                input_value.then_some(ruvue_view::event_binding::EDITOR_INPUT)
+                            })
                             .or_else(|| notification.then_some(&[][..]))
                             .or_else(|| {
                                 commit.then_some(&[("target.value", ruvue_view::Type::String)][..])
@@ -1829,6 +1841,8 @@ impl Pass<'_> {
                                     ty != "_"
                                         && ty != "Event"
                                         && ty != plan.kind.spec().interface
+                                        && !(input_value
+                                            && matches!(ty.as_str(), "InputEvent" | "UIEvent"))
                                         && !(ty == "MouseEvent"
                                             && matches!(
                                                 plan.kind.spec().interface,
@@ -1850,7 +1864,9 @@ impl Pass<'_> {
                             let spec = plan.kind.spec();
                             let mut properties =
                                 listener_properties(spec.name, spec.interface, fields);
-                            if commit {
+                            if input_value {
+                                properties = "target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]".into();
+                            } else if commit {
                                 properties = "target:{value:args[0]}".into();
                             }
                             if notification || plan.kind.spec().name == "click" {
@@ -2085,7 +2101,7 @@ impl Pass<'_> {
         n.attributes
             .retain(|a| !matches!(a.role, Role::Class | Role::Style) || a.value != "{}");
         n.attributes.extend(extra);
-        if let Some(listener) = lazy_listener {
+        if let Some(listener) = model_listener {
             n.attributes.insert(0, listener);
         }
         self.children(n, row)?;

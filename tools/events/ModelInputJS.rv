@@ -1,0 +1,27 @@
+<script setup lang="js">
+const title=ref("")
+const log=ref("")
+let pending=""
+function before(e){
+ if(e.cancelable && !e.isComposing) pending=e.inputType+":"+(e.data??"")
+}
+let captured=""
+function capture(e){
+ if(e.target && "value" in e.target) captured=" "+e.inputType+":"+(e.data??"")+":"+e.target.value+"/"+title.value
+}
+function see(e){
+ if(e.type==="input" && !e.cancelable && !e.isComposing && e.target && "value" in e.target){
+   if(e.inputType==="deleteContentBackward" && e.data!==null) log.value+="bad"
+   if(pending!==e.inputType+":"+(e.data??"")) log.value+="mismatch"
+   pending=""
+   log.value+=captured+" "+e.inputType+":"+(e.data??"")+":"+e.target.value+"/"+title.value
+ }
+}
+</script>
+<template>
+ <window width="920px" height="180px">
+  <input aria-label="Title" @beforeinput="before" @input.capture="capture" @input="see" v-model="title"/>
+  <text>Title:{{ title }}</text>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

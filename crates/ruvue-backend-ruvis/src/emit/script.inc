@@ -446,7 +446,9 @@ impl Bridge {
                 if text==live.specs[key.0].default_value.unwrap_or("") {continue;}
                 node.reset_editor.set(false);
             }
-            if live.specs[key.0].lazy_editor {continue;}
+            // A routed model commits in listener order. Polling again would
+            // bypass capture cancellation and overwrite listener assignments.
+            if live.specs[key.0].lazy_editor || live.specs[key.0].standard.iter().any(|(name,_,_)|*name=="input"){continue;}
             // @native_input
             if node.text.as_deref() == Some(text) {
                 continue;

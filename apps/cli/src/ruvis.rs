@@ -295,6 +295,14 @@ pub(super) fn capabilities() -> Value {
             if matches!(name, "input" | "click" | "change") {
                 entry["choiceFields"] = json!(["target.checked", "target.indeterminate"]);
             }
+            if name == "input" {
+                entry["editorModelFields"] = json!(
+                    ruvue_compiler::event_binding::EDITOR_INPUT
+                        .iter()
+                        .map(|(name, _)| name)
+                        .collect::<Vec<_>>()
+                );
+            }
             entry["projectedFields"] = if matches!(name, "input" | "change") {
                 json!(["target.value"])
             } else {
