@@ -255,16 +255,16 @@ impl Sheet<'_> {
         let mut class = String::new();
         loop {
             let sibling = if self.allow_media
-                && let Ok((source, op)) = p.try_parse(|q| -> Parsed<_> {
-                    let source = relative_atom(q)?;
+                && let Ok((sources, op)) = p.try_parse(|q| -> Parsed<_> {
+                    let sources = relative_compound(q, false)?.alternatives;
                     let op = match q.next()? {
                         Token::Delim('+') => "prev",
                         Token::Delim('~') => "earlier",
                         _ => return Err(ParseError::unexpected_token()),
                     };
-                    Ok((source, op))
+                    Ok((sources, op))
                 }) {
-                Some(format!(".@{op}({source})"))
+                Some(format!(".{}", sibling_choices(op, sources)))
             } else {
                 None
             };
@@ -604,16 +604,14 @@ fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<Relativ
     let mut position = None;
     let mut alternatives = Vec::new();
     while !q.is_exhausted() {
-        if allow_position {
-            let start = q.state();
-            let boundary = matches!(
-                q.next_including_whitespace_and_comments()?,
-                Token::WhiteSpace(_) | Token::Delim('>')
-            );
-            q.reset(&start);
-            if boundary {
-                break;
-            }
+        let start = q.state();
+        let boundary = matches!(
+            q.next_including_whitespace_and_comments()?,
+            Token::WhiteSpace(_) | Token::Delim('>' | '+' | '~')
+        );
+        q.reset(&start);
+        if boundary {
+            break;
         }
         if let Ok(atom) = q.try_parse(relative_predicate) {
             common.push(atom);
@@ -745,6 +743,69 @@ fn relative_subject(q: &mut Parser<'_>, op: &str) -> Parsed<String> {
 
 // Keep the original :where wrapper for specificity. The runtime query
 // only needs its single compound predicate.
+fn sibling_choices(op: &str, sources: Vec<String>) -> String {
+    let mut branches = sources
+        .into_iter()
+        .map(|source| format!("@{op}({source})"))
+        .collect::<Vec<_>>();
+    if branches.len() == 1 {
+        branches.pop().unwrap()
+    } else {
+        format!("@is({})", branches.join(","))
+    }
+}
+
+// Logical and nested selectors have already encoded the source compound.
+// Distribute one simple list while keeping each alternative on one sibling.
+fn sibling_condition(op: &str, atoms: &[String]) -> Parsed<String> {
+    let mut common = Vec::new();
+    let mut choices = None;
+    for atom in atoms {
+        if let Some((func, args)) = atom.split_once('(')
+            && matches!(func, "@is" | "@where")
+        {
+            if choices.is_some() {
+                return Err(ParseError::unexpected_token());
+            }
+            let args = args
+                .strip_suffix(')')
+                .ok_or_else(ParseError::unexpected_token)?;
+            let mut alternatives = Vec::new();
+            for branch in args.split(',') {
+                if alternatives.len() >= 64 {
+                    return Err(ParseError::unexpected_token());
+                }
+                let mut parts = Vec::new();
+                for part in branch.split('&') {
+                    let test = sibling_source(part)?;
+                    parts.push(if func == "@where" {
+                        format!("@where({test})")
+                    } else {
+                        test
+                    });
+                }
+                alternatives.push(parts.join("&"));
+            }
+            choices = Some(alternatives);
+        } else {
+            common.push(sibling_source(atom)?);
+        }
+    }
+    let base = common.join("&");
+    let Some(mut choices) = choices else {
+        return Ok(format!("@{op}({base})"));
+    };
+    if base.len().saturating_mul(choices.len()) > 65536 {
+        return Err(ParseError::unexpected_token());
+    }
+    if !base.is_empty() {
+        for choice in &mut choices {
+            *choice = format!("{base}&{choice}");
+        }
+    }
+    Ok(sibling_choices(op, choices))
+}
+
 fn sibling_source(atom: &str) -> Parsed<String> {
     if let Some(name) = atom
         .strip_prefix("@state(")
@@ -935,12 +996,7 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
                         }
                     })
                 {
-                    let source = atoms
-                        .iter()
-                        .map(|a| sibling_source(a))
-                        .collect::<Parsed<Vec<_>>>()?
-                        .join("&");
-                    sibling = Some(format!("@{op}({source})"));
+                    sibling = Some(sibling_condition(op, &atoms)?);
                     continue;
                 }
                 if arg.is_exhausted() {
@@ -1988,19 +2044,15 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
                 if base.contains("@!") {
                     return Err(ParseError::unexpected_token());
                 }
-                let mut atoms = base
-                    .split('.')
-                    .map(sibling_source)
-                    .collect::<Parsed<Vec<_>>>()?;
+                let mut atoms = base.split('.').map(str::to_owned).collect::<Vec<_>>();
                 if !state.is_empty() {
-                    atoms.push(sibling_source(&format!("@state({state})"))?);
+                    atoms.push(format!("@state({state})"));
                 }
-                let mut source = atoms.join("&");
                 if let Some(extra) = &extra {
-                    source.push('&');
-                    source.push_str(extra);
+                    atoms.extend(extra.split('&').map(str::to_owned));
                 }
-                Ok((format!("{prefix}{subject}.@{op}({source}){tail}"), *scope))
+                let condition = sibling_condition(op, &atoms)?;
+                Ok((format!("{prefix}{subject}.{condition}{tail}"), *scope))
             })
             .collect();
     }
@@ -2817,6 +2869,24 @@ mod recovery_tests {
         );
     }
 
+    #[test]
+    fn sibling_lists_preserve_source_conjunction_and_target() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".group { &>input:is([type=checkbox],[type=radio]):checked~.title:after, &:where(input:is(.a,.b):checked~.body) {color:red} & input:is(:checked,:indeterminate) {&~.off {opacity:0}} } .bad:is(.a,:unknown) + .x {color:red}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "group> title.@is(@earlier(@input&@checked&@[type=checkbox]),@earlier(@input&@checked&@[type=radio]))::after",
+                "group.@where(body&@is(@earlier(@input&@checked&a),@earlier(@input&@checked&b)))",
+                "group off.@is(@earlier(@input&@checked),@earlier(@input&@indeterminate))"
+            ]
+        );
+    }
     #[test]
     fn nested_sibling_prefix_and_zero_weight_are_independent() {
         let mut report = Recovery::default();

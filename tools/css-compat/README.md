@@ -168,3 +168,9 @@ The browser-backed state suite also runs `filter.py <cli> --browser <chrome> --d
 ### Shadow color and reset
 
 [shadows.py](shadows.py) checks inherited color, a later local color override, omitted color, explicit currentColor and clearing the inset on a checked-state change. The 104 × 56 region includes the full panel and its shadow, separated from the checkbox focus ring. Every RGB pixel must match Chrome on both native execution paths across all three frames. Add `--spread` to compare a square box with 4 px outer spread instead of horizontal offset. This separate strict probe fails on registry Ruvis 0.2.2 with 32 different pixels per frame.
+
+### Sibling state lists and Swap
+
+[siblings.py](siblings.py) verifies the digest of daisyUI 5.8.3 swap.css and loads it unchanged. The four frames exercise initial state, an unrelated checked input, the actual source and reset. Both native executions must match each other exactly. Chrome and native renders must each contain the expected areas of both swap markers, the generated decoration and the following sibling. The browser mirrors the two inputs sharing a Rust model field.
+
+Run `python tools/css-compat/siblings.py <cli> --browser <chrome> --strict` for the full RGB comparison with the original parent. Registry Ruvis 0.2.2 retains a layout difference because inline-grid in normal flow is unsupported. The separate `--flex --strict` control changes only the parent formatting context and requires exact full-frame parity. Its successful blockification does not establish normal inline layout support.
