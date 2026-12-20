@@ -253,6 +253,25 @@ fn edit_edges() {
     assert_eq!(s.editor(field).unwrap().text(), "");
     assert_eq!(*log.borrow(), [Beforeinput]);
     log.borrow_mut().clear();
+    let finished = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let endings = finished.clone();
+    t.router
+        .listen(el, Compositionend, Options::default(), move |_, c| {
+            let Data::Composition(text) = c.event.data() else {
+                panic!()
+            };
+            endings.borrow_mut().push(text.clone());
+        })
+        .unwrap();
+    s.edit(Preedit("ni".into(), None));
+    s.edit(Cancel);
+    assert_eq!(s.editor(field).unwrap().text(), "");
+    assert_eq!(
+        *log.borrow(),
+        [Compositionstart, Compositionupdate, Compositionend]
+    );
+    assert_eq!(*finished.borrow(), [""]);
+    log.borrow_mut().clear();
     s.edit(Preedit("zh".into(), None));
     s.edit(Preedit("中".into(), None));
     s.edit(Commit("中".into()));
@@ -268,6 +287,7 @@ fn edit_edges() {
             Selectionchange
         ]
     );
+    assert_eq!(*finished.borrow(), ["", "中"]);
     s.edit(Type("😀".into()));
     assert_eq!(InputTree::selection(&s, field), Some((3, 3, false)));
     s.edit(All);
@@ -280,7 +300,17 @@ fn edit_edges() {
     assert_eq!(s.editor(field).unwrap().text(), "中😀");
     s.set_editor_read_only(field, false).unwrap();
     s.set_password(field, true).unwrap();
+    for kind in [Beforeinput, Input] {
+        t.router
+            .listen(el, kind, Options::default(), |_, c| {
+                assert!(matches!(c.event.data(), Data::Input { data: None, .. }));
+            })
+            .unwrap();
+    }
     s.edit(Type("private".into()));
+    s.edit(Preedit("密码".into(), None));
+    s.edit(Commit("密码".into()));
+    assert_eq!(*finished.borrow(), ["", "中", ""]);
     assert!(log.borrow().contains(&Input));
 }
 
