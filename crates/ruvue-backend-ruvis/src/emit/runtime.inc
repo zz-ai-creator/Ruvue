@@ -375,6 +375,7 @@ struct Template {
     href: Option<&'static str>,
     image: Option<ImageSpec>,
     literal_text: Option<usize>,
+    query_classes: ViewTable<(&'static str,usize,usize)>,
     class_fields: ViewTable<&'static str>,
     parent: Option<usize>,
     fragments: ViewTable<(usize, bool, &'static str)>,

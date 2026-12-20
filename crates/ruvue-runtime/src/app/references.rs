@@ -5,6 +5,9 @@ use super::*;
 pub struct MountedElement {
     pub id: String,
     pub is_alias: bool,
+    pub tag: String,
+    pub classes: Vec<String>,
+    pub style: Option<StyleSnapshot>,
     pub node: Element,
     pub parents: Vec<u64>,
 }
@@ -118,62 +121,84 @@ impl<T> Default for Changes<T> {
 /// Read-only queries against the latest published mount index. No layout flush.
 pub struct MountedDocument(Host);
 
+mod geometry;
+mod observation;
+pub use observation::{LayoutObservation, StyleSnapshot};
+mod selectors;
+pub use geometry::DomRect;
+
+impl Host {
+    pub(super) fn synthetic_plan(
+        &self,
+        token: &str,
+        bubbles: bool,
+    ) -> Option<Vec<(String, String, bool, u8)>> {
+        use crate::events::{Phase, propagation};
+        let instance = token.parse::<u64>().ok()?;
+        let state = self.0.lock().unwrap();
+        let target = state
+            .index
+            .iter()
+            .find(|m| !m.is_alias && m.node.instance == instance)?;
+        let mut path = vec![target];
+        for parent in &target.parents {
+            path.push(
+                state
+                    .index
+                    .iter()
+                    .find(|m| !m.is_alias && m.node.instance == *parent)?,
+            );
+        }
+        Some(
+            propagation(path.len(), bubbles)
+                .map(|(i, capture, phase)| {
+                    let m = path[i];
+                    (
+                        m.id.clone(),
+                        m.node.instance.to_string(),
+                        capture,
+                        match phase {
+                            Phase::Capture => 1,
+                            Phase::Target => 2,
+                            Phase::Bubble => 3,
+                        },
+                    )
+                })
+                .collect(),
+        )
+    }
+    pub(super) fn pinned(&self, id: &str, token: &str) -> Option<ElementRef> {
+        Some(ElementRef {
+            host: self.clone(),
+            id: id.into(),
+            instance: token.parse().ok()?,
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnsupportedSelector;
 
 impl MountedDocument {
-    fn matches(&self, id: &str, limit: usize) -> Vec<ElementRef> {
-        if id.is_empty() {
-            return vec![];
-        }
-        self.0
-            .0
-            .lock()
-            .unwrap()
-            .index
-            .iter()
-            .filter(|m| !m.is_alias && m.id == id)
-            .take(limit)
-            .map(|m| ElementRef {
-                host: self.0.clone(),
-                id: m.id.clone(),
-                instance: m.node.instance,
-            })
-            .collect()
+    fn first(&self, test: impl Fn(&MountedElement) -> bool) -> Option<ElementRef> {
+        let host = &self.0;
+        let state = host.0.lock().unwrap();
+        let m = state.index.iter().find(|m| !m.is_alias && test(m))?;
+        Some(ElementRef {
+            host: host.clone(),
+            id: m.id.clone(),
+            instance: m.node.instance,
+        })
     }
-
+    /// Focus in the last published frame. No implicit body fallback.
+    pub fn active_element(&self) -> Option<ElementRef> {
+        self.first(|m| m.node.focused)
+    }
     pub fn get_element_by_id(&self, id: &str) -> Option<ElementRef> {
-        self.matches(id, 1).pop()
-    }
-
-    /// Only simple, unescaped ASCII ID selectors are supported.
-    fn selector_id(selector: &str) -> Result<&str, UnsupportedSelector> {
-        let id = selector
-            .trim_matches([' ', '\t', '\n', '\r', '\x0c'])
-            .strip_prefix('#')
-            .ok_or(UnsupportedSelector)?;
-        if !id.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-            || !id
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
-        {
-            return Err(UnsupportedSelector);
+        if id.is_empty() {
+            return None;
         }
-        Ok(id)
-    }
-
-    pub fn query_selector(
-        &self,
-        selector: &str,
-    ) -> Result<Option<ElementRef>, UnsupportedSelector> {
-        Ok(self.get_element_by_id(Self::selector_id(selector)?))
-    }
-
-    pub fn query_selector_all(
-        &self,
-        selector: &str,
-    ) -> Result<Vec<ElementRef>, UnsupportedSelector> {
-        Ok(self.matches(Self::selector_id(selector)?, usize::MAX))
+        self.first(|m| m.id == id)
     }
 }
 
@@ -187,6 +212,9 @@ impl Host {
         self.0.lock().unwrap().revision
     }
     pub fn elements(&self, id: &str, scope: Option<u64>) -> Vec<ElementRef> {
+        if id.is_empty() {
+            return vec![];
+        }
         let s = self.0.lock().unwrap();
         s.index
             .iter()
@@ -240,11 +268,63 @@ mod tests {
         MountedElement {
             id: "item".into(),
             is_alias: false,
+            tag: String::new(),
+            classes: vec![],
+            style: None,
             parents: vec![parent],
             node: Element {
                 instance: i,
                 ..Default::default()
             },
+        }
+    }
+    #[test]
+    fn selector_tree_order_scope_and_rect() {
+        let h = Host::default();
+        let doc = h.mounted_document();
+        let mut root = row(1, 0);
+        root.tag = "div".into();
+        root.classes = vec!["root".into()];
+        let mut child = row(2, 1);
+        child.tag = "button".into();
+        child.id.clear();
+        child.node.focused = true;
+        child.classes = vec!["choice".into(), "selected".into()];
+        child.node.bounds = Some([1.5, 3., 20., 10.]);
+        let mut leaf = row(3, 2);
+        leaf.parents.push(1);
+        leaf.tag = "span".into();
+        h.publish_frame(
+            Viewport::default(),
+            BTreeMap::new(),
+            vec![root, child, leaf],
+        );
+        let list = doc
+            .query_selector_all("span, div > button.selected.choice, *[id]")
+            .unwrap();
+        assert_eq!(
+            list.iter().map(ElementRef::instance).collect::<Vec<_>>(),
+            [1, 2, 3]
+        );
+        assert_eq!(doc.active_element().unwrap().instance(), 2);
+        assert_eq!(list[0].query_selector_all("*").unwrap().len(), 2);
+        assert!(list[1].matches("DIV.root > .choice").unwrap());
+        assert!(list[1].query_selector("div > span").unwrap().is_none());
+        assert_eq!(list[2].closest(".root").unwrap().unwrap().instance(), 1);
+        assert_eq!(list[2].parent_element().unwrap().instance(), 2);
+        assert_eq!(list[1].layout_rect().unwrap().right, 21.5);
+        assert!(list[0].layout_rect().is_none());
+        for invalid in [
+            "",
+            "div >",
+            "div++span",
+            "span,",
+            "#1",
+            "a:first-child",
+            "button:has(*)",
+            "é",
+        ] {
+            assert!(doc.query_selector_all(invalid).is_err());
         }
     }
     #[test]
@@ -265,7 +345,7 @@ mod tests {
             doc.query_selector(" #item ").unwrap().unwrap().instance(),
             9
         );
-        for invalid in ["#", "div", "#item.x", "#1", "[id]", "#item, #item"] {
+        for invalid in ["#", "div:", "#item.", "#1", "[name]", "#item,"] {
             assert!(doc.query_selector_all(invalid).is_err());
         }
         let args = ["mountedQuery", "all", "#item"].map(|v| crate::Value::String(v.into()));

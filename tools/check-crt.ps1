@@ -24,13 +24,13 @@ try {
             $viewBytes = 0
             if ($DynamicView) {
                 $view = [IO.Path]::ChangeExtension($exe, "rvui")
-                if ($result.viewFormat -ne "rvui-binary-v2" -or $result.view -ne $view) { throw "Expected paired RVUI v2" }
+                if ($result.viewFormat -notmatch "^rvui-binary-v[234]$" -or $result.view -ne $view) { throw "Expected paired RVUI file" }
                 $viewBytes = (Get-Item -LiteralPath $view).Length
                 $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($view))
                 try {
                     if ([Text.Encoding]::ASCII.GetString($reader.ReadBytes(4)) -ne "RVUI" -or
-                        $reader.ReadUInt16() -ne 2 -or $reader.ReadUInt16() -ne 0 -or
-                        $reader.ReadUInt32() -ne $viewBytes) { throw "Invalid RVUI v2 header" }
+                        "rvui-binary-v$($reader.ReadUInt16())" -ne $result.viewFormat -or $reader.ReadUInt16() -ne 0 -or
+                        $reader.ReadUInt32() -ne $viewBytes) { throw "Invalid RVUI header" }
                 } finally { $reader.Dispose() }
                 $hash = (Get-FileHash -LiteralPath $view).Hash
                 if ($viewHash -and $hash -ne $viewHash) { throw "CRT or profile changed the view document" }

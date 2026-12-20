@@ -4,6 +4,45 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
+#[test]
+fn mounted_api_is_project_independent() {
+    let dir = fixture("api");
+    let api = cli(&dir, &["api"], true);
+    for key in ["queries", "elementQueries", "style", "commands"] {
+        for name in api[key].as_array().unwrap() {
+            let record = cli(&dir, &["api", name.as_str().unwrap()], true);
+            assert_eq!(record["name"], *name);
+        }
+    }
+    for name in [
+        "addEventListener",
+        "dispatchEvent",
+        "removeEventListener",
+        "layoutRect",
+        "observeLayout",
+        "watchLayout",
+        "setTimeout",
+        "clearInterval",
+    ] {
+        let entry = cli(&dir, &["api", name], true);
+        assert_eq!(entry["name"], name);
+        assert!(entry["rust"].is_string() && entry["jsTs"].is_string());
+    }
+    let selector = cli(&dir, &["api", "querySelector"], true);
+    assert_eq!(selector["level"], "partial");
+    assert!(
+        selector["selectorError"]
+            .as_str()
+            .unwrap()
+            .contains("RUVUE-DOM-0012")
+    );
+    assert_eq!(
+        cli(&dir, &["api", "getBoundingClientRect"], true)["level"],
+        "unsupported"
+    );
+    cli(&dir, &["api", "querySelectorr"], false);
+    fs::remove_dir(&dir).unwrap();
+}
 fn fixture(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "ruvue-{name}-{}-{}",
@@ -144,11 +183,11 @@ fn new_application_uses_default_commands() {
     assert!(source.contains("fn binding_plan()"));
     assert!(!source.contains("decode_document"));
     let prepared = cli(&dir, &["prepare"], true);
-    assert_eq!(prepared["viewFormat"], "rvui-binary-v2");
+    assert_eq!(prepared["viewFormat"], "rvui-binary-v4");
     assert!(
         fs::read(generated.join("app.rvui"))
             .unwrap()
-            .starts_with(b"RVUI")
+            .starts_with(b"RVUI\x04\0\0\0")
     );
     let selector = fs::read_to_string(generated.join("app.rs")).unwrap();
     assert!(selector.contains("dynamic.rs") && selector.contains("static.rs"));

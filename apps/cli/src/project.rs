@@ -197,7 +197,7 @@ impl Options {
                     explicit = true;
                 }
                 _ if !arg.starts_with('-')
-                    && matches!(command.as_str(), "inspect" | "task" | "exports")
+                    && matches!(command.as_str(), "inspect" | "api" | "task" | "exports")
                     && opts.tag.is_none() =>
                 {
                     opts.tag = Some(arg)

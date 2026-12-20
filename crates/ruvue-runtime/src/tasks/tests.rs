@@ -222,6 +222,49 @@ fn keyed_timing_helpers_replace_suppress_and_retire() {
 }
 
 #[test]
+fn layout_subscription_tracks_one_mount() {
+    use crate::app::{Element, Viewport};
+    let port = TaskPort::default();
+    let mut tasks = scope::<Vec<Option<f64>>>(&port);
+    let mut state = vec![];
+    let frame = |instance, width| {
+        port.host().publish(
+            Viewport {
+                logical: [8., 8.],
+                ..Default::default()
+            },
+            BTreeMap::from([(
+                "item".into(),
+                Element {
+                    instance,
+                    bounds: Some([0., 0., width, 4.]),
+                    ..Default::default()
+                },
+            )]),
+        )
+    };
+    frame(1, 4.);
+    let node = port
+        .host()
+        .mounted_document()
+        .get_element_by_id("item")
+        .unwrap();
+    tasks
+        .watch_layout("box", &node, 16, |s, v| {
+            s.push(v.map(|v| v.intersection_ratio))
+        })
+        .unwrap();
+    tasks.deliver(&mut state, 1, true);
+    tasks.deliver(&mut state, 1, true);
+    frame(1, 16.);
+    tasks.deliver(&mut state, 1, true);
+    frame(2, 16.);
+    tasks.deliver(&mut state, 1, true);
+    assert_eq!(state, [Some(1.), Some(0.5), None]);
+    tasks.cancel("box");
+    assert!(!tasks.deliver(&mut state, 1, true));
+}
+#[test]
 fn host_watch_coalesces_and_cancels() {
     let port = TaskPort::default();
     let mut t = scope::<Vec<usize>>(&port);

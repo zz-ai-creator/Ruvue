@@ -4,6 +4,7 @@
     "context",
     "editor",
     "capabilities",
+    "api",
     "list",
     "inspect",
     "themes",
@@ -9815,10 +9816,11 @@
       "native": "static",
       "size": "--size",
       "staticCrt": "--static-crt",
-      "viewFormat": "rvui-binary-v2",
+      "viewFormat": "rvui-binary-v4",
       "viewFormats": [
         "rvui-binary-v2",
-        "rvui-binary-v3"
+        "rvui-binary-v3",
+        "rvui-binary-v4"
       ]
     },
     "scalars": [
@@ -10091,17 +10093,78 @@
         "queueFocus",
         "queueScrollTo",
         "queueScrollBy",
-        "queueSelection"
+        "queueSelection",
+        "queueAnimation",
+        "queueMotion"
       ],
+      "compatibility": {
+        "animation": "native",
+        "eventTarget": "partial",
+        "layout": "native",
+        "observer": "native",
+        "query": "partial",
+        "style": "native"
+      },
+      "elementQueries": [
+        "querySelector",
+        "querySelectorAll",
+        "matches",
+        "closest",
+        "parentElement"
+      ],
+      "events": {
+        "jsTs": "ElementRef.syntheticEvents, worker-local only",
+        "methods": [
+          "addEventListener",
+          "removeEventListener",
+          "dispatchEvent"
+        ],
+        "nativeInput": "template listeners",
+        "rust": "events::Router"
+      },
+      "geometry": {
+        "layoutRect": "logical viewport, pre-transform, nullable",
+        "observeLayout": "viewport intersection only"
+      },
+      "level": "partial",
       "queries": [
         "getElementById",
         "querySelector",
-        "querySelectorAll"
+        "querySelectorAll",
+        "activeElement"
       ],
-      "returns": "ticket or null",
+      "returns": "commands return ticket or null",
       "selection": "UTF-16 offsets",
-      "selectors": "ASCII #[A-Za-z_][A-Za-z0-9_-]*",
-      "source": "last published mounts with id"
+      "selectorError": "Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
+      "selectors": "ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
+      "source": "last published mounts",
+      "style": [
+        "classListSnapshot",
+        "styleSnapshot"
+      ],
+      "timers": {
+        "jsTs": "ruvue/timers",
+        "rust": [
+          "Tasks::after",
+          "Tasks::every",
+          "Tasks::cancel",
+          "Tasks::after_frame"
+        ]
+      },
+      "unsupported": [
+        "synchronous document",
+        "getBoundingClientRect",
+        "live CSSOM",
+        "native input callbacks on worker"
+      ],
+      "watchLayout": {
+        "clock": "component polling",
+        "delayMs": [
+          1,
+          2147483647
+        ],
+        "stop": "returned function / Tasks::cancel"
+      }
     },
     "references": {
       "attribute": "native-ref",

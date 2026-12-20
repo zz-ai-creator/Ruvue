@@ -7,6 +7,7 @@ mod packages;
 mod project;
 mod ruvis;
 mod toolchain;
+mod web_api;
 use project::Options;
 use serde_json::{Value, json};
 use std::{
@@ -17,7 +18,7 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const USAGE: &str =
     "ruvue new DIR [--lang rust|ts|js] [--engine native|quickjs|v8] [--git URL] | init [DIR] | metadata | schema | task NAME | inspect project|assets\nCargo selection: --manifest-path Cargo.toml, -p NAME, --workspace\nruvue cache info|list|prune|clean [--dry-run] [--json] (prune also accepts --legacy)
-ruvue exports [PACKAGE] [--json]\nruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
+ruvue exports [PACKAGE] [--json]\nruvue context [FILE] | capabilities | api [METHOD] [--json] | list | themes | inspect TAG [--entry FILE]
 Use inspect TAG --json for defaults, content rules, attributes and limitations.\nExample: ruvue inspect textarea --json. Use input for single-line text and textarea for multiline text.
 ruvue ir|check|emit|prepare|build|run|preview|tree|render|test [FILE] [--json]
 ruvue editor FILE [--stdin] [--format] --json returns a mapped Rust module and optional edit.\ncheck --ui [--expect-host SHA256] compares development host source without building.\ncheck --mount runs an offline application tree. check --scenario FILE.json mounts and replays a scenario. Both execute application code.\ncheck --strict fails on reported CSS and layout warnings.\ncheck --fast validates structure and contracts only. Plain check also type-checks Rust with Cargo.

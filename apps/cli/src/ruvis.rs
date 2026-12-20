@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "context",
     "editor",
     "capabilities",
+    "api",
     "list",
     "inspect",
     "themes",
@@ -26,7 +27,7 @@ pub(super) use crate::elements::TAGS;
 
 fn view_format(header: &[u8]) -> Result<String> {
     match header.get(..8) {
-        Some([b'R', b'V', b'U', b'I', v @ (2 | 3), 0, 0, 0]) => Ok(format!("rvui-binary-v{v}")),
+        Some([b'R', b'V', b'U', b'I', v @ 2..=4, 0, 0, 0]) => Ok(format!("rvui-binary-v{v}")),
         _ => Err("Unsupported RVUI header".into()),
     }
 }
@@ -130,8 +131,9 @@ pub(super) fn capabilities() -> Value {
     rust_view["externalRows"] =
         json!({"macro":"view_columns!","readOnly":true,"aliases":true,"types":"scalar"});
     rust_view["check"] = json!({"strict":"--strict","warningCodes":["RV9101","RV9102"],"modes":["full","fast","ui","mount","scenario"]});
-    rust_view["release"] = json!({"viewFormat":"rvui-binary-v2","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size","staticCrt":"--static-crt"});
-    rust_view["release"]["viewFormats"] = json!(["rvui-binary-v2", "rvui-binary-v3"]);
+    rust_view["release"] = json!({"viewFormat":"rvui-binary-v4","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size","staticCrt":"--static-crt"});
+    rust_view["release"]["viewFormats"] =
+        json!(["rvui-binary-v2", "rvui-binary-v3", "rvui-binary-v4"]);
     let mut capabilities = json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}});
     capabilities["cssLite"]["documentCascade"] = json!({
         "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
@@ -236,7 +238,22 @@ pub(super) fn capabilities() -> Value {
     ]);
     capabilities["scriptHost"] = json!({
         "revision":5,"rust":"Tasks::host",
-        "mountedDocument":{"queries": ["getElementById", "querySelector", "querySelectorAll"], "selectors": "ASCII #[A-Za-z_][A-Za-z0-9_-]*", "source": "last published mounts with id", "aliases": false, "commands": ["queueFocus", "queueScrollTo", "queueScrollBy", "queueSelection"], "returns": "ticket or null", "selection": "UTF-16 offsets"},
+        "mountedDocument":{
+            "level":"partial","source":"last published mounts","aliases":false,
+            "queries":["getElementById","querySelector","querySelectorAll","activeElement"],
+            "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement"],
+            "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
+            "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
+            "geometry":{"layoutRect":"logical viewport, pre-transform, nullable","observeLayout":"viewport intersection only"},
+            "style":["classListSnapshot","styleSnapshot"],
+            "watchLayout":{"clock":"component polling","delayMs":[1,2147483647],"stop":"returned function / Tasks::cancel"},
+            "timers":{"rust":["Tasks::after","Tasks::every","Tasks::cancel","Tasks::after_frame"],"jsTs":"ruvue/timers"},
+            "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"native","observer":"native"},
+            "commands":["queueFocus","queueScrollTo","queueScrollBy","queueSelection","queueAnimation","queueMotion"],
+            "returns":"commands return ticket or null","selection":"UTF-16 offsets",
+            "events":{"rust":"events::Router","jsTs":"ElementRef.syntheticEvents, worker-local only","methods":["addEventListener","removeEventListener","dispatchEvent"],"nativeInput":"template listeners"},
+            "unsupported":["synchronous document","getBoundingClientRect","live CSSOM","native input callbacks on worker"]
+        },
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":false,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
@@ -398,6 +415,12 @@ pub fn execute(o: &Options) -> Result<Value> {
     match cmd {
         "editor" => return editor::module(o),
         "capabilities" => return Ok(capabilities()),
+        "api" => {
+            return web_api::lookup(
+                o.tag.as_deref(),
+                &capabilities()["scriptHost"]["mountedDocument"],
+            );
+        }
         "list" => {
             return Ok(if o.json {
                 json!({"backend":"ruvis","registered":TAGS})

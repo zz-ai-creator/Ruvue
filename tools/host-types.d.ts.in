@@ -103,7 +103,44 @@ declare module "ruvue/host" {
   export type Reply = {status:"applied"|"unchanged"|"rejected"|"cancelled"|"unsupported"}
     | {status:"point",value:Pair} | {status:"metrics",value:[number,number,number]}
     | {status:"text",value:string} | {status:"data",value:HostData}
+  export interface LayoutRect {
+    x: number; y: number; width: number; height: number
+    top: number; right: number; bottom: number; left: number
+  }
+  export interface LayoutObservation {
+    rect: LayoutRect; intersectionRect: LayoutRect
+    intersectionRatio: number; isIntersecting: boolean
+  }
+  export interface SyntheticEventInit { type: string; bubbles?: boolean; cancelable?: boolean }
+  export interface SyntheticEvent {
+    readonly type: string; readonly target: ElementRef; readonly currentTarget: ElementRef | null
+    readonly isTrusted: false; readonly eventPhase: number; readonly defaultPrevented: boolean
+    readonly bubbles: boolean; readonly cancelable: boolean
+    preventDefault(): void
+    stopPropagation(): void
+    stopImmediatePropagation(): void
+  }
+  export type SyntheticListener = (this: ElementRef, event: SyntheticEvent) => void
+  export interface SyntheticTarget {
+    addEventListener(type: string, callback: SyntheticListener, options?: boolean | {capture?: boolean; passive?: boolean; once?: boolean}): void
+    removeEventListener(type: string, callback: SyntheticListener, options?: boolean | {capture?: boolean}): void
+    dispatchEvent(init: SyntheticEventInit): boolean
+  }
   export interface ElementRef {
+    /** Worker-local dispatch only. Real input uses template listeners. */
+    readonly syntheticEvents: SyntheticTarget
+    classListSnapshot(): string[] | null
+    styleSnapshot(): { opacity: number; zIndex: number } | null
+    watchLayout(update: (value: LayoutObservation | null) => void, ms: number): () => void
+    observeLayout(): LayoutObservation | null
+    queueAnimation(animation: Animation): string | null
+    queueMotion(motion: Motion): string | null
+    querySelector(selector: string): ElementRef | null
+    querySelectorAll(selector: string): ElementRef[]
+    closest(selector: string): ElementRef | null
+    matches(selector: string): boolean
+    readonly parentElement: ElementRef | null
+    layoutRect(): LayoutRect | null
     readonly token: string
     /** Returns a ticket for takeResult, or null if not queued. */
     queueFocus(): string | null
@@ -114,8 +151,9 @@ declare module "ruvue/host" {
     children(id:string): ElementRef[]
     request(action:Action): string | null
   }
-  /** Latest published mounts. Selectors support only simple ASCII #id. */
+  /** Latest published mounts. Selectors support ASCII tag, *, #id, .class, [id], space, > and comma. */
   export interface MountedDocument {
+    readonly activeElement: ElementRef | null
     getElementById(id: string): ElementRef | null
     querySelector(selector: string): ElementRef | null
     querySelectorAll(selector: string): ElementRef[]

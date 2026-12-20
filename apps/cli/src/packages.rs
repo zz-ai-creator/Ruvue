@@ -478,8 +478,10 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
     if o.command == "schema" {
         return Ok(serde_json::from_str(include_str!("../ruvue.schema.json"))?);
     }
-    if matches!(o.command.as_str(), "list" | "capabilities" | "themes")
-        || (o.command == "inspect" && o.tag.as_deref().is_none_or(|s| ruvis::TAGS.contains(&s)))
+    if matches!(
+        o.command.as_str(),
+        "list" | "capabilities" | "api" | "themes"
+    ) || (o.command == "inspect" && o.tag.as_deref().is_none_or(|s| ruvis::TAGS.contains(&s)))
     {
         return ruvis::execute(&o);
     }

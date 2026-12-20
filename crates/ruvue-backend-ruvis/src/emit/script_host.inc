@@ -13,9 +13,6 @@ impl Bridge {
                 continue;
             };
             let alias=live.specs[key.0].native_ref;
-            if alias.is_none() && n.semantics.element_id.is_none() {
-                continue;
-            };
             let h = n.handle;
             let editor = scene.editor(h);
             let selection = editor.filter(|e| !e.is_password()).map(|e| {
@@ -50,10 +47,20 @@ impl Bridge {
                 next=p.parent.as_ref();
             }
             if let Some(id)=alias && n.semantics.element_id.as_deref()!=Some(id){
-                index.push(ruvue_runtime::app::MountedElement{is_alias:true,id:id.to_owned(),node:node.clone(),parents:parents.clone()});
+                index.push(ruvue_runtime::app::MountedElement{tag:String::new(),classes:vec![],style:None,is_alias:true,id:id.to_owned(),node:node.clone(),parents:parents.clone()});
             }
+            let spec=&live.specs[key.0];
+            let fx=(spec.effects)(n.variant);
+            let style=Some(ruvue_runtime::app::StyleSnapshot{opacity:fx.opacity,z_index:fx.z});
+            let classes=spec.query_classes.iter()
+                .filter(|&&(_,global,local)| (global==0 || self.model.switches & global != 0)
+                    && (local==0 || n.classes & local != 0))
+                .map(|&(name,_,_)| name.to_owned()).collect();
+            index.push(ruvue_runtime::app::MountedElement{
+                tag:spec.source_tag.to_owned(),classes,style,is_alias:false,
+                id:n.semantics.element_id.clone().unwrap_or_default(),node:node.clone(),parents
+            });
             let Some(id)=n.semantics.element_id.as_ref() else {continue};
-            index.push(ruvue_runtime::app::MountedElement{is_alias:false,id:id.clone(),node:node.clone(),parents});
             if nodes.insert(id.clone(), node).is_some() {
                 duplicates.insert(id.clone());
             }
@@ -96,7 +103,7 @@ impl Bridge {
             let mut deferred=false;
             let result=(|| -> Option<R>{
             let Some((_key, n)) = live.mounted.iter().find(|(key, n)| {
-                n.instance == instance && (n.semantics.element_id.as_ref() == Some(&id)||live.specs[key.0].native_ref==Some(id.as_str()))
+                n.instance == instance && (n.semantics.element_id.as_deref().unwrap_or_default() == id.as_str()||live.specs[key.0].native_ref==Some(id.as_str()))
             }) else {
                 return Some(R::Cancelled);
             };

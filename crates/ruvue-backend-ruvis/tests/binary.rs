@@ -149,7 +149,7 @@ fn compact_and_debug_tables_agree() {
 #[test]
 fn indexed_rows_borrow_a_single_utf8_pool() {
     let bytes = example();
-    assert_eq!(&bytes[..8], b"RVUI\x02\0\0\0");
+    assert_eq!(&bytes[..8], b"RVUI\x04\0\0\0");
     let a = binary::Archive::open(&bytes).unwrap();
     let view = binary::decode(&bytes).unwrap();
     let unique: std::collections::BTreeSet<_> = (0..a.string_count())
@@ -180,9 +180,42 @@ fn indexed_rows_borrow_a_single_utf8_pool() {
 }
 
 #[test]
+fn reject_invalid_query_bindings() {
+    for (global, local) in [(1, 8192), (3, 0), (0, 1), (0, 16384), (0, 24576), (16, 0)] {
+        let mut view = binary::decode(&example()).unwrap();
+        view.nodes[1].classes = vec![".active".into()];
+        view.nodes[1].query_classes = vec![("active".into(), global, local)];
+        assert!(binary::encode(view).is_err());
+    }
+}
+
+#[test]
+fn query_classes_round_trip_with_fractional_viewports() {
+    let mut view = binary::decode(&example()).unwrap();
+    view.breakpoints = vec![575.98];
+    view.switches = view.switches.max(1);
+    view.nodes[1].classes = vec![".active".into()];
+    view.nodes[1].query_classes = vec![
+        ("literal".into(), 0, 0),
+        ("switch".into(), 1, 0),
+        ("local".into(), 0, 8192),
+    ];
+    let bytes = binary::encode(view).unwrap();
+    assert_eq!(bytes[4..8], 4u32.to_le_bytes());
+    let decoded = binary::decode(&bytes).unwrap();
+    assert_eq!(decoded.nodes[1].query_classes[2], ("local".into(), 0, 8192));
+    assert_eq!(decoded.breakpoints, [575.98]);
+    assert_eq!(binary::encode(decoded).unwrap(), bytes);
+}
+
+#[test]
 fn viewport_widths_keep_integer_wire_compatibility_and_fractional_precision() {
     for (widths, version) in [(vec![480., 576.], 2u32), (vec![575.98, 576.], 3)] {
         let mut view = binary::decode(&example()).unwrap();
+        // Without v4 class metadata, integer and fractional widths still emit v2 and v3.
+        for node in &mut view.nodes {
+            node.query_classes.clear();
+        }
         view.breakpoints = widths.clone();
         let bytes = binary::encode(view).unwrap();
         assert_eq!(bytes[4..8], version.to_le_bytes());

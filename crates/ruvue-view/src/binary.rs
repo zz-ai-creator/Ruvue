@@ -1,4 +1,4 @@
-//! Native RVUI v2 (integer widths) and v3 (fractional widths and live selector dependencies). Field order, table widths and enum tags are wire ABI.
+//! Native RVUI v2 (integer widths) and v3 (fractional widths and live selector dependencies), v4 adds queryable class tokens. Field order, table widths and enum tags are wire ABI.
 pub mod motion;
 pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
 mod codec;
@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 const FORMAT: u16 = 2;
 const EXTENDED_FORMAT: usize = 3;
+const QUERY_FORMAT: usize = 4;
 const HEADER: usize = 44;
 pub const LIMIT: usize = 128 << 20;
 pub const MAGIC: &[u8; 4] = b"RVUI";
@@ -54,6 +55,8 @@ pub struct Node {
     pub parent: Option<usize>,
     pub literal: Option<usize>,
     pub classes: Vec<String>,
+    #[serde(default)]
+    pub query_classes: Vec<(String, usize, usize)>,
     pub mask: usize,
     #[serde(default)]
     pub relations: Vec<[usize; 4]>,
@@ -377,6 +380,23 @@ impl View {
             }
         }
         for (i, node) in self.nodes.iter().enumerate() {
+            // Query metadata is independent of style pooling. A conditional
+            // class refers to exactly one global switch or local field.
+            if node.query_classes.iter().any(|(name, global, local)| {
+                name.is_empty()
+                    || name.bytes().any(|c| c.is_ascii_whitespace())
+                    || (*global != 0
+                        && (*local != 0
+                            || !global.is_power_of_two()
+                            || *global >= 1 << self.switches))
+                    || (*local != 0
+                        && (!local.is_power_of_two()
+                            || *local < 1 << 13
+                            || *local >= 1 << 21
+                            || local.trailing_zeros() as usize - 13 >= node.classes.len()))
+            }) {
+                return Err(error("invalid query class binding"));
+            }
             // Ten predicate bits. Each filtered rank can carry up to 64 alternatives.
             if node.relations.len() > 10 * 66
                 || node.relations.iter().any(|&[bit, kind, checked, classes]| {

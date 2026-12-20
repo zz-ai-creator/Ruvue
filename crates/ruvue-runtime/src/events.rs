@@ -1,4 +1,7 @@
 //! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
+mod event_target;
+pub use event_target::EventListener;
+pub(crate) use event_target::propagation;
 mod clipboard;
 mod drag;
 pub use drag::DragDecision;
@@ -411,6 +414,15 @@ impl Router {
         options: Options,
         callback: impl Fn(&Router, &Context<'_>) + 'static,
     ) -> Result<Token, Error> {
+        self.insert_listener(at, kind, options, Rc::new(callback))
+    }
+    fn insert_listener(
+        &self,
+        at: Element,
+        kind: Kind,
+        options: Options,
+        callback: Callback,
+    ) -> Result<Token, Error> {
         let id = Token(unique());
         self.nodes
             .borrow_mut()
@@ -422,7 +434,7 @@ impl Router {
                 id,
                 kind,
                 options,
-                callback: Rc::new(callback),
+                callback,
             }));
         Ok(id)
     }
@@ -470,61 +482,49 @@ impl Router {
         let _guard = Reset(&event.active);
         let stopped = Cell::new(false);
         let immediate = Cell::new(false);
-        for capture in [true, false] {
-            for i in 0..path.len() {
-                if stopped.get() {
+        for (i, capture, phase) in propagation(path.len(), event.bubbles) {
+            if stopped.get() {
+                break;
+            }
+            let at = path[i];
+            // Keep the common single listener on the stack. Snapshot the
+            // rest before invoking user code so nested dispatch can mutate the tree.
+            let (first, rest) = {
+                let nodes = self.nodes.borrow();
+                let Some(n) = nodes.get(&at) else { continue };
+                let mut matching = n
+                    .listeners
+                    .iter()
+                    .filter(|l| l.kind == event.kind && l.options.capture == capture)
+                    .cloned();
+                let Some(first) = matching.next() else {
+                    continue;
+                };
+                (first, matching.collect::<Vec<_>>())
+            };
+            for l in std::iter::once(first).chain(rest) {
+                if immediate.get() {
                     break;
                 }
-                let at = path[if capture { path.len() - 1 - i } else { i }];
-                if !capture && at != target && !event.bubbles {
-                    break;
+                if l.removed.get() {
+                    continue;
                 }
-                let phase = if at == target {
-                    Phase::Target
-                } else if capture {
-                    Phase::Capture
-                } else {
-                    Phase::Bubble
-                };
-                // Keep the common single listener on the stack. Snapshot the
-                // rest before invoking user code so nested dispatch can mutate the tree.
-                let (first, rest) = {
-                    let nodes = self.nodes.borrow();
-                    let Some(n) = nodes.get(&at) else { continue };
-                    let mut matching = n
-                        .listeners
-                        .iter()
-                        .filter(|l| l.kind == event.kind && l.options.capture == capture)
-                        .cloned();
-                    let Some(first) = matching.next() else {
-                        continue;
-                    };
-                    (first, matching.collect::<Vec<_>>())
-                };
-                for l in std::iter::once(first).chain(rest) {
-                    if immediate.get() {
-                        break;
-                    }
-                    if l.removed.get() {
-                        continue;
-                    }
-                    if l.options.once {
-                        self.remove(at, l.id);
-                    }
-                    (l.callback)(
-                        self,
-                        &Context {
-                            event,
-                            current_target: at,
-                            phase,
-                            path: &path,
-                            transfer_output,
-                            passive: l.options.passive,
-                            stopped: &stopped,
-                            immediate: &immediate,
-                        },
-                    );
+                if l.options.once {
+                    self.remove(at, l.id);
                 }
+                (l.callback)(
+                    self,
+                    &Context {
+                        event,
+                        current_target: at,
+                        phase,
+                        path: &path,
+                        transfer_output,
+                        passive: l.options.passive,
+                        stopped: &stopped,
+                        immediate: &immediate,
+                    },
+                );
             }
         }
         Ok(Outcome {

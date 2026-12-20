@@ -1,5 +1,7 @@
 # CLI workflow
 
+Run `ruvue api --json` to list mounted APIs or `ruvue api querySelector --json` to inspect the Rust and JS/TS bindings, limitations and errors. No project is required. Known unavailable browser methods return `unsupported`. Unknown names produce a diagnostic.
+
 Use `.rv` for new components. Existing `.vue` and `.ruvue` files remain supported. See [Native Rust views, components and live updates](native-views.md) or run `ruvue run examples/rust-tasks/App.rv --watch`.
 
 English · [Chinese (Simplified)](cli.zh-CN.md)

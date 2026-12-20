@@ -56,6 +56,12 @@ types = types.replace("@ACTIONS@", "\n    | ".join(union))
 for name in cap["modules"]["ruvue/host"]:
     if not re.search(r"\b" + name + r"\b", types):
         raise SystemExit(f"Missing host export {name}")
+document = host["mountedDocument"]
+for method in (document["queries"] + document["elementQueries"] + document["style"]
+               + list(document["geometry"]) + document["events"]["methods"]
+               + document["commands"] + ["watchLayout"]):
+    if not re.search(r"\b" + re.escape(method) + r"\b", types):
+        raise SystemExit(f"Missing mounted API declaration {method}")
 output(ROOT / "types/ruvue.d.ts", types)
 contracts = cap["elementContracts"]
 if set(cap["elements"]) != set(contracts) or cli("list")["registered"] != cap["elements"]:

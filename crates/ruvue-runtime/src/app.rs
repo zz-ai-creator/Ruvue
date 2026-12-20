@@ -340,6 +340,9 @@ impl Host {
             .map(|(id, node)| MountedElement {
                 id: id.clone(),
                 is_alias: false,
+                tag: String::new(),
+                classes: vec![],
+                style: None,
                 node: node.clone(),
                 parents: vec![],
             })
@@ -422,6 +425,7 @@ impl Host {
             ("mountedQuery", [Text(mode), Text(input)]) => {
                 let doc = self.mounted_document();
                 let found = match mode.as_str() {
+                    "active" => Ok(doc.active_element().into_iter().collect()),
                     "id" => Ok(doc.get_element_by_id(input).into_iter().collect()),
                     "first" => doc
                         .query_selector(input)
@@ -433,6 +437,42 @@ impl Host {
                     items
                         .iter()
                         .map(|item| (item.id.clone(), item.instance().to_string()))
+                        .collect::<Vec<_>>()
+                }))
+            }
+            ("syntheticPlan", [Text(token), Text(bubbles)]) => {
+                serde_json::json!(self.synthetic_plan(token, bubbles == "true"))
+            }
+            ("classList", [Text(id), Text(token)]) => {
+                serde_json::json!(self.pinned(id, token).and_then(|el| el.class_list()))
+            }
+            ("styleSnapshot", [Text(id), Text(token)]) => {
+                serde_json::json!(self.pinned(id, token).and_then(|el| el.style_snapshot()))
+            }
+            ("observeLayout", [Text(id), Text(token)]) => {
+                serde_json::json!(self.pinned(id, token).and_then(|el| el.observe_layout()))
+            }
+            ("layoutRect", [Text(id), Text(token)]) => {
+                serde_json::json!(self.pinned(id, token).and_then(|el| el.layout_rect()))
+            }
+            ("elementQuery", [Text(id), Text(token), Text(mode), Text(input)]) => {
+                let el = self
+                    .pinned(id, token)
+                    .ok_or_else(|| crate::Error::Type("Invalid element token".into()))?;
+                let result: Result<Vec<ElementRef>, UnsupportedSelector> = match mode.as_str() {
+                    "first" => el.query_selector(input).map(|n| n.into_iter().collect()),
+                    "all" => el.query_selector_all(input),
+                    "parent" => Ok(el.parent_element().into_iter().collect()),
+                    "closest" => el.closest(input).map(|n| n.into_iter().collect()),
+                    "matches" => el
+                        .matches(input)
+                        .map(|yes| if yes { vec![el] } else { vec![] }),
+                    _ => return Err(crate::Error::Type("Unknown element query".into())),
+                };
+                serde_json::json!(result.ok().map(|items| {
+                    items
+                        .into_iter()
+                        .map(|m| (m.id.clone(), m.instance().to_string()))
                         .collect::<Vec<_>>()
                 }))
             }

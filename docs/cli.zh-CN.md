@@ -1,5 +1,7 @@
 # 命令行工作流
 
+用 `ruvue api --json` 列出挂载 API，用 `ruvue api querySelector --json` 查询单项的 Rust、JS 和 TS 入口、支持范围和错误。无需项目。已知但未实现的浏览器接口会返回 `unsupported`，未知名称返回诊断。详见[脚本 API](script-api.zh-CN.md)。
+
 新组件使用 `.rv`，兼容 `.vue` 与旧版 `.ruvue`。参阅[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)，或运行 `ruvue run examples/rust-tasks/App.rv --watch`。
 
 [English](cli.md) · 简体中文

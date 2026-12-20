@@ -282,6 +282,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         relations: table(node.relations.iter().copied()),
         runs: table(b.runs.iter().map(Bind::bind)),
         href: b.href.bind(),
+        query_classes: table(node.query_classes.iter().map(|(name,g,l)|(name.bind(),*g,*l))),
         class_fields: table(node.classes.iter().map(Bind::bind)),
         inline: table(b.inline.iter().map(Bind::bind)),
         keys: table(b.keys.iter().map(|k| KeyBinding {

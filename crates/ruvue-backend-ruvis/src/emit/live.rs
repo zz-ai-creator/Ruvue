@@ -2746,7 +2746,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         writeln!(attrs, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(
             out,
-            "class_fields:&{:?},relations:&{:?},text_case:&{:?},",
+            "query_classes:&{:?},class_fields:&{:?},relations:&{:?},text_case:&{:?},",
+            node.query_classes,
             node.class_fields,
             node.relations,
             node.live_styles
@@ -3198,7 +3199,11 @@ fn script_module(
     let mut bootstrap = graph.bootstrap();
     let mut init = String::from("const __clock=null;");
     if graph.timers {
-        bootstrap.push_str(include_str!("timers.js"));
+        bootstrap.push_str(concat!(
+            include_str!("synthetic_events.js"),
+            "\n",
+            include_str!("timers.js")
+        ));
         let imports = c.setup.timers.iter().cloned().collect::<Vec<_>>().join(",");
         init = format!(
             "const __clock=__newTimers(),__plan=__rv.ref('__rvTimers','[]');const {{{imports}}}=__clock.scope();"

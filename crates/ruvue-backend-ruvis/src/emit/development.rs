@@ -148,7 +148,11 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
             .join(",");
         format!(
             "{}\nconst __rvclock = __newTimers(__rvobserve); const {{{imports}}} = __rvclock.scope();",
-            include_str!("timers.js")
+            concat!(
+                include_str!("synthetic_events.js"),
+                "\n",
+                include_str!("timers.js")
+            )
         )
     };
     let references = if m.script_refs.is_empty() {
@@ -290,7 +294,7 @@ impl Program {
             }
             let mut record = json!({
                 "source_tag":node.source_tag,"tag":node.primitive,"parent":node.parent,"literal":node.resource("text"),
-                "classes":node.class_fields,"mask":node.state_mask,"relations":node.relations,"switch":switch,
+                "classes":node.class_fields,"query_classes":node.query_classes,"mask":node.state_mask,"relations":node.relations,"switch":switch,
                 "bindings":data
             });
             if node.live_styles.iter().any(|s| s.text_case != 0) {

@@ -1,7 +1,7 @@
 <template>
   <window title="Scoped notes" width="400px" height="380px">
     <div id="first"><input native-ref="note" aria-label="First" v-model="first" /></div>
-    <div id="second"><input native-ref="note" aria-label="Second" v-model="second" /></div>
+    <div id="second" class="panel"><input class="editor" native-ref="note" aria-label="Second" v-model="second" /></div>
     <button @click="edit()">Select emoji</button>
     <button @click="read()">Read result</button>
     <text id="summary">{{ status }}</text>
@@ -16,7 +16,9 @@ impl State {
         let host=tasks.host();
         if host.elements("note",None).len()!=2 {return}
         let Some(root)=host.mounted_document().get_element_by_id("second") else {return};
-        let [editor]=&root.children("note")[..] else {return};
+        let Ok(Some(editor))=root.query_selector(".panel > input.editor") else {return};
+        if editor.layout_rect().is_none() || !editor.matches("input.editor").unwrap_or(false) {return}
+        if editor.style_snapshot().is_none() || !editor.observe_layout().is_some_and(|v|v.is_intersecting) {return}
         editor.focus();
         editor.queue_selection(1,3);
         self.ticket=editor.request(app::Action::Selected).unwrap_or_default();

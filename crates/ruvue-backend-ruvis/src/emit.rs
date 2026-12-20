@@ -55,6 +55,7 @@ pub struct StaticNode {
     #[serde(skip)]
     relations: Vec<[usize; 4]>,
     class_fields: Vec<String>,
+    query_classes: Vec<(String, usize, usize)>,
     pub properties: BTreeMap<String, StaticProperty>,
     pub byte: usize,
 }
@@ -393,6 +394,15 @@ impl StaticUi {
                 self.resources.len() - 1
             }))
         };
+        // (class name, global switch mask, local state mask). Zero masks
+        // denote a literal. Attribute predicates share local slots but are not classes.
+        let mut query_classes: Vec<_> = node
+            .attributes
+            .iter()
+            .filter(|a| a.role == Role::Literal && a.name == "class")
+            .flat_map(|a| a.value.split_ascii_whitespace())
+            .map(|name| (name.to_owned(), 0, 0))
+            .collect();
         let mut bindings = vec![];
         let mut local = vec![];
         for attr in &node.attributes {
@@ -437,6 +447,7 @@ impl StaticUi {
                     }
                     if let Some(i) = self.switches.iter().position(|s| s == flag.trim()) {
                         bindings.push((class, 1usize << i));
+                        query_classes.push((class.to_owned(), 1usize << i, 0));
                     } else {
                         if local.len() >= 8 {
                             return Err((
@@ -444,6 +455,7 @@ impl StaticUi {
                                 "At most eight local class conditions per node".into(),
                             ));
                         }
+                        query_classes.push((class.to_owned(), 0, 1 << (local.len() + 13)));
                         local.push((class, flag.trim().to_owned()));
                     }
                 }
@@ -794,6 +806,7 @@ impl StaticUi {
             lookup,
             state_mask,
             relations: relations::sources(node, relations, &local),
+            query_classes,
             class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
             parent,
@@ -1085,6 +1098,9 @@ mod reuse_tests {
         let n = &ui.nodes;
         assert!(Arc::ptr_eq(&n[2].live_styles, &n[4].live_styles));
         assert!(Arc::ptr_eq(&n[2].lookup, &n[4].lookup));
+        assert_eq!(n[1].query_classes, [("red".into(), 0, 0)]);
+        assert_eq!(n[2].query_classes, [("active".into(), 0, 1 << 13)]);
+        assert_eq!(n[8].query_classes, [("other".into(), 0, 1 << 13)]);
         assert_eq!(n[2].class_fields, [".first"]);
         assert_eq!(n[4].class_fields, [".second"]);
         assert_ne!(n[2].live_styles, n[6].live_styles);

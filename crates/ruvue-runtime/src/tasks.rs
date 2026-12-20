@@ -304,6 +304,20 @@ impl<S> Tasks<S> {
             }
         })
     }
+    /// Poll a pinned mount on the component clock. Cancel with Tasks::cancel.
+    pub fn watch_layout(
+        &mut self,
+        key: &'static str,
+        element: &crate::app::ElementRef,
+        ms: u32,
+        update: impl FnMut(&mut S, Option<crate::app::LayoutObservation>) + 'static,
+    ) -> Outcome<()> {
+        if ms > i32::MAX as u32 {
+            return Err(TaskError::InvalidDelay);
+        }
+        let element = element.clone();
+        self.watch_host(key, ms.into(), move |_| element.observe_layout(), update)
+    }
     pub fn pending(&self, key: &str) -> bool {
         self.entries.values().any(|e| e.key == key)
     }

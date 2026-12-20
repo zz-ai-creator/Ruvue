@@ -1,7 +1,7 @@
 <template>
   <window title="Scoped notes" width="400px" height="380px">
     <div id="first"><input native-ref="note" aria-label="First" v-model="first" /></div>
-    <div id="second"><input native-ref="note" aria-label="Second" v-model="second" /></div>
+    <div id="second" class="panel"><input class="editor" native-ref="note" aria-label="Second" v-model="second" /></div>
     <button @click="edit">Select emoji</button>
     <button @click="read">Read result</button>
     <text id="summary">{{ status }}</text>
@@ -19,7 +19,22 @@ function edit() {
   if (mountedDocument.getElementById("note") !== null) return
   const root = mountedDocument.querySelector("#second")
   if (!root || mountedDocument.querySelectorAll("#second").length !== 1) return
-  const editor = root.children("note")[0]
+  const editor = root.querySelector(".panel > input.editor")
+  if (!editor || !editor.matches("input.editor") || !editor.layoutRect()) return
+  if (editor.closest(".panel")?.token !== root.token || editor.parentElement?.token !== root.token) return
+  if (!editor.classListSnapshot()?.includes("editor") || !editor.styleSnapshot()) return
+  if (!editor.observeLayout()?.isIntersecting) return
+  const outer = root.syntheticEvents
+  const inner = editor.syntheticEvents
+  let trace = ""
+  const capture = () => { trace += "C" }
+  const cancel = event => { trace += "T"; event.preventDefault() }
+  outer.addEventListener("click", capture, true)
+  outer.addEventListener("click", capture, {capture:true})
+  inner.addEventListener("click", cancel, {once:true})
+  const accepted = inner.dispatchEvent({type:"click", bubbles:true, cancelable:true})
+  outer.removeEventListener("click", capture, true)
+  if (accepted || !inner.dispatchEvent({type:"click", bubbles:true, cancelable:true}) || trace !== "CT") return
   editor.queueFocus()
   editor.queueSelection(1,3)
   ticket.value = editor.request("selected") || ""
