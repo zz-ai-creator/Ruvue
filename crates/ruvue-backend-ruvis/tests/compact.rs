@@ -51,3 +51,10 @@ fn repeated_component_keeps_distinct_sites_in_both_hosts() {
     assert_eq!(pool.slots().count(), wire.nodes.len());
     assert_eq!(ruvue_view::binary::encode(wire).unwrap(), bytes);
 }
+
+#[test]
+fn lowered_radio_literals_remain_available_to_selectors() {
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../apps/cli/tests/fixtures/rust/complex/App.rv");
+    compile_program(&entry).unwrap();
+}

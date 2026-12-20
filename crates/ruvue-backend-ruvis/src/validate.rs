@@ -67,6 +67,11 @@ fn properties(
             }
             Role::Literal
                 if matches!(name, "class" | "lang" | "dir")
+                    // Keep the original choice attributes for CSS matching
+                    // after the Rust model has lowered the control to a div.
+                    || (node.source_tag == "input"
+                        && matches!(node.attribute("type"), Some("radio" | "checkbox"))
+                        && matches!(name, "value" | "name"))
                     || ruvue_compiler::metadata_attribute(&node.source_tag, name)
                     || (crate::style::is_editor_node(node)
                         && ruvue_compiler::intrinsic_count(&node.source_tag, name))
