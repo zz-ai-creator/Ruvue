@@ -602,3 +602,116 @@ fn utf16_selection_matches_keyboard_boundaries() {
     scene.edit(Home(false));
     assert!(calls.take().is_empty());
 }
+
+#[test]
+fn primary_sequence_matches_browser() {
+    use Kind::{Click, Dblclick, Mousedown, Mouseup, Pointerdown, Pointerup};
+    use std::time::{Duration, Instant};
+    for control in [true, false] {
+        for prevent in [
+            None,
+            Some(Pointerdown),
+            Some(Mousedown),
+            Some(Pointerup),
+            Some(Click),
+        ] {
+            let mut s = ui::Scene::new(200, 120, 1.).unwrap();
+            let h = s
+                .append(
+                    s.root(),
+                    Style {
+                        size: Size {
+                            width: length(100.),
+                            height: length(48.),
+                        },
+                        ..Default::default()
+                    },
+                    ui::Visual::Panel(ui::Ink::Rgb(0x446688), 0.),
+                )
+                .unwrap();
+            if control {
+                s.control(h, "Select", ui::Role::Button).unwrap();
+            }
+            s.set_double_click_settings(Some(ui::DoubleClickSettings {
+                interval: Duration::from_millis(450),
+                radius: [4; 2],
+            }));
+            s.render().unwrap();
+            let tree = Rc::new(InputTree::default());
+            let root = tree.mount(s.root(), None).unwrap();
+            let el = tree.mount(h, Some(root)).unwrap();
+            tree.install(&mut s);
+            let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+            for k in [Pointerdown, Mousedown, Pointerup, Mouseup, Click, Dblclick] {
+                let log = log.clone();
+                tree.router
+                    .listen(el, k, Options::default(), move |_, ctx| {
+                        if prevent == Some(k) {
+                            ctx.prevent_default()
+                        }
+                        let (Data::Pointer(p) | Data::Mouse(p)) = ctx.event.data() else {
+                            panic!()
+                        };
+                        log.borrow_mut().push((k, p.detail));
+                    })
+                    .unwrap();
+            }
+            let start = Instant::now();
+            for (elapsed, x, count) in [(0, 40, 1), (450, 44, 2), (901, 44, 1), (902, 49, 1)] {
+                let now = start + Duration::from_millis(elapsed);
+                s.set_clock_time(Some(now));
+                for down in [true, false] {
+                    let cancel = s.preview_pointer(
+                        ui::Contact {
+                            id: u64::MAX,
+                            device: ui::PointerDevice::Mouse,
+                            phase: if down {
+                                ui::PointerPhase::Start
+                            } else {
+                                ui::PointerPhase::End
+                            },
+                            position: [x as f64, 20.],
+                            pressure: None,
+                            tilt: None,
+                        },
+                        0,
+                        Default::default(),
+                    );
+                    if !cancel {
+                        let fired = s.dispatch_at(
+                            if down {
+                                ui::Input::Down(x, 20)
+                            } else {
+                                ui::Input::Up(x, 20)
+                            },
+                            now,
+                        );
+                        if prevent == Some(Click) {
+                            assert!(fired.is_none())
+                        }
+                    } else if !down {
+                        s.cancel_pointer_action();
+                    }
+                }
+                let mut expected = vec![
+                    (Pointerdown, 0),
+                    (Mousedown, count),
+                    (Pointerup, 0),
+                    (Mouseup, count),
+                    (Click, count),
+                ];
+                if prevent == Some(Pointerdown) {
+                    expected.retain(|(k, _)| !matches!(k, Mousedown | Mouseup))
+                }
+                if count == 2 {
+                    expected.push((Dblclick, 2));
+                }
+                assert_eq!(
+                    log.take(),
+                    expected,
+                    "control={control}, prevent={prevent:?}"
+                );
+            }
+        }
+    }
+}

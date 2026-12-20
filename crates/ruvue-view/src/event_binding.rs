@@ -69,6 +69,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("ctrlKey", Bool),
             ("altKey", Bool),
             ("metaKey", Bool),
+            ("detail", F64),
         ],
         Kind::Animationstart
         | Kind::Animationend
@@ -111,6 +112,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("pointerType", Text),
             ("isPrimary", Bool),
             ("pressure", F64),
+            ("detail", F64),
         ],
         Kind::Wheel => &[
             ("clientX", F64),

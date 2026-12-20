@@ -58,6 +58,7 @@ impl Live {
                         Data::Mouse(p)=>{
                             values.extend([p.client_x,p.client_y,p.button as f64,p.buttons as f64].map(V::Number));
                             values.extend([p.modifiers.shift_key,p.modifiers.ctrl_key,p.modifiers.alt_key,p.modifiers.meta_key].map(V::Bool));
+                            values.push(V::Number(p.detail as f64));
                         }
                         Data::Keyboard(k)=>{
                             values.extend([V::String(k.key.clone()),V::String(k.code.clone())]);
@@ -66,7 +67,7 @@ impl Live {
                         Data::Pointer(p)=>{
                             values.extend([p.client_x,p.client_y,p.pointer_id as f64,p.button as f64,p.buttons as f64].map(V::Number));
                             values.extend([p.modifiers.shift_key,p.modifiers.ctrl_key,p.modifiers.alt_key,p.modifiers.meta_key].map(V::Bool));
-                            values.extend([V::String(p.pointer_type.into()),V::Bool(p.is_primary),V::Number(p.pressure as f64)]);
+                            values.extend([V::String(p.pointer_type.into()),V::Bool(p.is_primary),V::Number(p.pressure as f64),V::Number(p.detail as f64)]);
                         }
                         Data::Wheel{mouse,delta,mode}=>values.extend([mouse.client_x,mouse.client_y,delta[0],delta[1],*mode as u8 as f64].map(V::Number)),
                         Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),

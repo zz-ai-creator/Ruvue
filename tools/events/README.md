@@ -56,6 +56,18 @@ or cut. A staged write takes effect only when default processing is canceled.
 The template checks cover notification, once, and cancellation. Queued script
 methods do not receive system clipboard access or an editable DataTransfer.
 
+## Primary activation
+
+Run `python tools/events/activation.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"`
+and `python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/sel --case Activation`.
+The browser probe compares five cancellation variants on real HTML and Vue buttons.
+The native joint test checks both ordinary panels and buttons, including the
+450 ms / 4 physical pixel boundary configured for the test. The template test
+checks pointerdown.prevent, suppression of mousedown, the click count and timeout.
+The Rust router dispatches dblclick after the second click. The older template
+dblclick and unmodified click paths still require migration. This test does
+not cover the control's default action after canceled pointerdown.
+
 ## Auxiliary buttons
 
 The Pointer scenario includes middle and secondary button presses through

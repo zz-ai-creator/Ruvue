@@ -2,12 +2,54 @@ use ruvis::ui::{self, Handle, PointerDevice, PointerPhase as Edge, RawInput, Raw
 use ruvue_runtime::events::*;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
+#[derive(Clone, Copy)]
+struct PrimaryPress {
+    at: Element,
+    position: [f64; 2],
+    time: std::time::Instant,
+    count: i32,
+    native: bool,
+}
+#[derive(Default)]
+struct Activations {
+    pending: std::cell::Cell<Option<PrimaryPress>>,
+    completed: std::cell::Cell<Option<PrimaryPress>>,
+    fallback: std::cell::Cell<Option<bool>>,
+}
+impl Activations {
+    fn begin(&self, scene: &ui::Scene, at: Element, position: [f64; 2]) -> i32 {
+        self.fallback.set(None);
+        let time = scene.clock_time().unwrap_or_else(std::time::Instant::now);
+        let mut count = 1;
+        if let Some(prev) = self.completed.take().filter(|p| p.at == at) {
+            let settings = scene.double_click_settings();
+            if time
+                .checked_duration_since(prev.time)
+                .is_some_and(|d| d <= settings.interval)
+                && (0..2).all(|i| {
+                    (prev.position[i] - position[i]).abs() <= f64::from(settings.radius[i])
+                })
+            {
+                count = prev.count.saturating_add(1);
+            }
+        }
+        self.pending.set(Some(PrimaryPress {
+            at,
+            position,
+            time,
+            count,
+            native: false,
+        }));
+        count
+    }
+}
 /// One binding per window. Keep the map independent from the native scene borrow.
 #[derive(Default)]
 pub struct InputTree {
     pub router: Router,
     selections: RefCell<Selections>,
     selection_observed: std::cell::Cell<bool>,
+    activations: Activations,
     last_release: std::cell::Cell<Option<Pointer>>,
     focus: std::cell::Cell<Option<Element>>,
     elements: RefCell<HashMap<Handle, Element>>,
@@ -93,6 +135,24 @@ impl InputTree {
             }
         }
     }
+    fn primary_click(&self, target: Element, mut p: Pointer) -> bool {
+        if let Some(press) = self.activations.pending.take() {
+            p.detail = if press.at == target { press.count } else { 1 };
+            self.activations.completed.set(Some(PrimaryPress {
+                at: target,
+                count: p.detail,
+                ..press
+            }));
+        }
+        p.button = 0;
+        p.client_x = p.client_x.floor();
+        p.client_y = p.client_y.floor();
+        let veto = self.fire(target, Kind::Click, Data::Pointer(p), true);
+        if p.detail == 2 && self.router.mounted(target) {
+            self.fire(target, Kind::Dblclick, Data::Mouse(p), true);
+        }
+        veto
+    }
     pub fn install(self: &Rc<Self>, scene: &mut ui::Scene) {
         let tree = self.clone();
         let mut contacts = HashMap::new();
@@ -116,6 +176,12 @@ impl InputTree {
                     ..point([0.; 2], 1., mods)
                 },
             };
+            if matches!(edge, ui::Input::Up(..)) {
+                if let Some(veto) = activation.activations.fallback.take() {
+                    return veto;
+                }
+                return activation.primary_click(at, p);
+            }
             p.button = 0;
             p.client_x = p.client_x.floor();
             p.client_y = p.client_y.floor();
@@ -275,6 +341,12 @@ impl InputTree {
                         .pointer_edge(el, kind, p)
                         .is_ok_and(|o| o.default_prevented);
                     if mouse {
+                        let mut compat = p;
+                        if *button == 0 && matches!(contact.phase, Edge::Start) {
+                            compat.detail = tree.activations.begin(scene, dest, contact.position);
+                        } else if *button == 0 && matches!(contact.phase, Edge::End) {
+                            compat.detail = tree.activations.pending.get().map_or(1, |a| a.count);
+                        }
                         if kind == Kind::Pointerdown && reply.prevent_default {
                             suppress.insert(id);
                         }
@@ -284,7 +356,40 @@ impl InputTree {
                                 Edge::End => Kind::Mouseup,
                                 _ => Kind::Mousemove,
                             };
-                            reply.prevent_default |= tree.fire(dest, mk, Data::Mouse(p), true);
+                            reply.prevent_default |= tree.fire(dest, mk, Data::Mouse(compat), true);
+                        }
+                        let candidates = &tree.activations;
+                        match contact.phase {
+                            Edge::Start if *button == 0 => {
+                                let [x, y] = contact.position;
+                                if hit.is_some_and(|h| {
+                                    scene.control_state(h).is_ok_and(|c| c.disabled)
+                                }) {
+                                    candidates.pending.set(None);
+                                } else if let Some(mut press) = candidates.pending.get() {
+                                    press.native = !reply.prevent_default
+                                        && scene.hit_test(x as i32, y as i32).is_some();
+                                    candidates.pending.set(Some(press));
+                                }
+                            }
+                            Edge::Cancel => {
+                                candidates.pending.set(None);
+                                candidates.completed.set(None);
+                                candidates.fallback.set(None);
+                            }
+                            Edge::End if *button == 0 => {
+                                if scene.drag_offer().is_some() {
+                                    candidates.pending.set(None);
+                                } else if let Some(press) = candidates.pending.get()
+                                    && (!press.native || reply.prevent_default)
+                                    && let Some(at) = tree.router.common_target(press.at, dest)
+                                {
+                                    let veto = tree.primary_click(at, p);
+                                    candidates.fallback.set(Some(veto));
+                                    reply.prevent_default |= veto;
+                                }
+                            }
+                            _ => {}
                         }
                     }
                     if mouse {

@@ -1,0 +1,18 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn record(&mut self, count:f64){ self.log.push_str(&count.to_string()) }
+    fn bad(&mut self){ self.log.push('X') }
+    fn message(&self)->String { format!("Log {}",self.log) }
+}
+</script>
+<template>
+  <window width="240px" height="160px">
+    <div style="width:160px;height:64px;background-color:#3388cc"
+         @pointerdown.prevent="record($event.detail)"
+         @mousedown="bad()"
+         @click.prevent="record($event.detail)"/>
+    <text>{{ message }}</text>
+  </window>
+</template>

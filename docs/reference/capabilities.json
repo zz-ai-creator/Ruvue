@@ -6478,7 +6478,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6545,7 +6546,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6612,7 +6614,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6679,7 +6682,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6746,7 +6750,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6813,7 +6818,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6880,7 +6886,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6947,7 +6954,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7014,7 +7022,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7081,7 +7090,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7148,7 +7158,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7215,7 +7226,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7282,7 +7294,8 @@
           "metaKey",
           "pointerType",
           "isPrimary",
-          "pressure"
+          "pressure",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7387,7 +7400,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7444,7 +7458,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7501,7 +7516,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7558,7 +7574,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7615,7 +7632,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7672,7 +7690,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7729,7 +7748,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "detail"
         ],
         "requires": "native-input",
         "stage": "E1",
