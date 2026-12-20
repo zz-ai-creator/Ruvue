@@ -1,0 +1,47 @@
+"""Check dynamic readonly, disabled and editable state on both hosts."""
+import json
+from pathlib import Path
+import sys
+
+from native_hosts import NativeHosts
+
+out = Path(__file__).resolve().parents[2] / "target/css-editable"
+out.mkdir(exist_ok=True, parents=True)
+(out / "App.rv").write_text("""<script setup lang="ts">
+const locked=ref(false)
+const inactive=ref(false)
+const text=ref("")
+function lock() { locked.value=!locked.value }
+function disable() { inactive.value=!inactive.value }
+</script>
+<template><window width="400px" height="300px">
+<input aria-label="Field" v-model="text" :readonly="locked" :disabled="inactive"/>
+<button @click="lock">Lock</button>
+<button @click="disable">Disable</button>
+</window></template>
+<style>
+input,button {box-sizing:border-box;width:120px;height:36px}
+:read-only {width:140px}
+:read-write {width:160px}
+input[readonly] {height:44px}
+</style>""", encoding="utf8")
+
+
+def state(locked, disabled):
+    return [
+        {"assertBounds": {"label": "Field", "width": 140 if locked or disabled else 160,
+                          "height": 44 if locked else 36, "tolerance": 0}},
+        {"assertBounds": {"label": "Lock", "width": 140, "tolerance": 0}},
+    ]
+
+
+steps = [*state(False, False), {"click": "Lock"}, *state(True, False),
+         {"click": "Disable"}, *state(True, True), {"click": "Lock"},
+         *state(False, True), {"click": "Disable"}, *state(False, False)]
+(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+hosts = NativeHosts()
+for mode in ("required", "off"):
+    result = hosts.run(Path(sys.argv[1]).resolve(), out, mode)
+    if result.returncode:
+        raise RuntimeError((result.stdout + result.stderr)[:1300])
+    print(mode, "editable states passed")

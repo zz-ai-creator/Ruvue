@@ -1483,6 +1483,7 @@ impl Pass<'_> {
                         && matches!(
                             a.name.as_str(),
                             "aria-invalid"
+                                | "readonly"
                                 | "aria-disabled"
                                 | "aria-expanded"
                                 | "aria-required"
@@ -2005,6 +2006,15 @@ impl Pass<'_> {
                 n.byte,
                 "A host switch cannot also own a click listener".into(),
             ));
+        }
+        if field {
+            attrs.push(ruvue_compiler::Attribute {
+                name: "$editor".into(),
+                role: Role::Selector,
+                value: String::new(),
+                byte: n.byte,
+                spelling: "@[$editor]".into(),
+            });
         }
         n.attributes = attrs;
         for child in &mut n.children {

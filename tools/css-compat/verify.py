@@ -82,7 +82,7 @@ def main():
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")
     run("siblings-flex", *python, HERE / "siblings.py", cli, "--browser", browser, "--flex", "--strict")
     run("gallery", *python, GALLERY / "gallery.py", "--cli", cli, "--browser", browser)
-    for name in ("interaction", "text_case", "open_state", "overlay_state"):
+    for name in ("interaction", "text_case", "open_state", "overlay_state", "editable"):
         run(name, *python, HERE / (name + ".py"), cli)
     run("release", *python, ROOT / "tools/motion/release.py", cli)
     if digest(cli) != fingerprint:

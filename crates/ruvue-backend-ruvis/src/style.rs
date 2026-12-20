@@ -3544,6 +3544,13 @@ pub(crate) fn boolean_selector<'a>(node: &'a UiNode, attr: &str) -> Option<(&'a 
         .attributes
         .iter()
         .find(|a| a.role == Role::SelectorBool && a.name.eq_ignore_ascii_case(name))?;
+    if name == "readonly" {
+        // HTML boolean attributes disappear when false.
+        return Some((
+            &binding.spelling,
+            [false, attribute_matches(attr, name, "")],
+        ));
+    }
     if let Some((_, excluded)) = attr.split_once("!=") {
         return Some((
             &binding.spelling,

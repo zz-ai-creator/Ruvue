@@ -1070,6 +1070,14 @@ fn logical(
         return Ok("@[$link]".into());
     }
     for (name, predicate) in [
+        (
+            "read-write",
+            "@is(@[$editor]&@where(@[$enabled]&@not(@[readonly])))",
+        ),
+        (
+            "read-only",
+            "@not(@[$editor]&@where(@[$enabled]&@not(@[readonly])))",
+        ),
         ("popover-open", "@[$popover=true]"),
         ("modal", "@[$modal=true]"),
     ] {
