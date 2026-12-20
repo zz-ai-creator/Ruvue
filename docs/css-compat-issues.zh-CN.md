@@ -140,6 +140,6 @@ CSS UI 独立分支报告已在 style/defaults.rs 按 layout_tag 统一普通盒
 
 CSS UI 在原版 daisyUI collapse.css 中观察到 Chrome 首次 Tab 聚焦容器，再按 Tab 到 After。原样本位于 Ruvue 本地 target/css-postmerge-b6/target/css-collapse/App.rv。去除第三方 CSS 后，独立样例 `<template><window><div tabindex="0"><div>Expand</div></div><button>After</button></window></template>` 执行 `ruvue check App.rv --fast --json` 仍在 emit/live.rs 报 RV9001 tabindex requires a focusable control。改为 -1 也被拒绝。
 
-核对 Ruvis v0.2.2 和本地候选 14f447e 的 ui/input.rs。Role::Group 被 interactive 排除。sequential 与 focus_preserving_modality 都依赖 eligible，set_tab_stop 只管理顺序排除。该需求适用于有尺寸的普通容器，与 CSS-27 的零面积交互控件分开。已请 Ruvis 评估独立焦点资格接口。
+核对 Ruvis v0.2.2 和本地候选 14f447e 的 ui/input.rs。Role::Group 被 interactive 排除。sequential 与 focus_preserving_modality 都依赖 eligible，set_tab_stop 只管理顺序排除。该需求适用于有尺寸的普通容器，与 CSS-27 的零面积交互控件分开。关联 Ruvis CSS-35。双方建议为 Group 显式启用独立聚焦资格，再用 set_tab_stop 区分 0 和 -1。该接口仍在设计阶段，当前候选未实现。
 
 排入键盘导航阶段。待底层支持后，Ruvue 按能力接入 tabindex。0 允许顺序和程序聚焦，-1 仅允许程序聚焦，省略时保留默认行为。回归正反向 Tab、子控件与 :focus-within、动态属性、隐藏、卸载和模态作用域，检查无障碍角色以及 Enter 和 Space 不产生额外激活动作。保持旧版明确诊断，不伪造按钮或点击。
