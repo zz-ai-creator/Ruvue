@@ -1132,6 +1132,7 @@ impl Live {
             let mut siblings = BTreeMap::new();
             let mut bits = vec![0usize; result.len()];
             let mut pending_paths=Vec::new();
+            let mut pending_siblings=Vec::new();
             // A following sibling contributes to earlier subjects. Keep a separate
             // adjacent and cumulative mask per parent, even across nested rows.
             if self.specs.iter().any(|t|t.relations.iter().any(|r|matches!(r[1],16|17))) {
@@ -1192,6 +1193,11 @@ impl Live {
                 // A link may only propagate after its suffix has matched
                 // on this exact node. Resolve deepest projected nodes first.
                 for &[bit,kind,dependency,_] in self.specs[d.key.0].relations.iter(){
+                    if kind==30 && (sources[3]|sources[4]) & bit != 0 {
+                        pending_siblings.push((i,bit,dependency,sources[3]&bit!=0));
+                        sources[3]&=!bit;
+                        sources[4]&=!bit;
+                    }
                     if kind==30 && (sources[1]|sources[2]) & bit != 0 {
                         pending_paths.push((i,bit,dependency,sources[2]&bit!=0));
                         sources[1]&=!bit;
@@ -1223,6 +1229,22 @@ impl Live {
                     bits[index]|=bit;
                     if direct {break;}
                     parent=result[index].parent.as_ref();
+                }
+            }
+            // Descendant evidence is complete now. Distribute only from
+            // siblings whose own tests and relative predicate both matched.
+            if !pending_siblings.is_empty() {
+                siblings.clear();
+                let mut pending=pending_siblings.into_iter().peekable();
+                for (i,d) in result.iter().enumerate() {
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
+                    let previous=siblings.entry(d.parent.as_ref()).or_default();
+                    bits[i]|=previous.0|previous.1;
+                    previous.0=0;
+                    while let Some((_,bit,dependency,adjacent))=pending.next_if(|row|row.0==i) {
+                        if bits[i]&dependency==0 {continue;}
+                        if adjacent {previous.0|=bit;} else {previous.1|=bit;}
+                    }
                 }
             }
             for (d,flags) in result.iter_mut().zip(bits){

@@ -32,7 +32,7 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
     if scope.is_some_and(|scope| !node.scopes.contains(&scope)) {
         return false;
     }
-    source.split('&').all(|atom| {
+    branches(source, '&').all(|atom| {
         if let Some(("@not", args)) = crate::style::alternatives(atom) {
             // Static matches disqualify the source permanently. Dynamic
             // class and interaction exclusions are checked on projection.
@@ -237,21 +237,48 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     _ => continue,
                 };
                 let source = arg.strip_suffix(')').unwrap_or(arg);
-                let q = Query {
+                let mut dependency = None;
+                let mut own = Vec::new();
+                for part in branches(source, '&') {
+                    if matches!(kind, 3 | 4)
+                        && let Some((op @ ("@has" | "@child"), arg)) = part.split_once('(')
+                    {
+                        dependency = Some(Query {
+                            kind: if op == "@has" { 1 } else { 2 },
+                            dependency: 0,
+                            source: normalize(arg.trim_end_matches(')')),
+                            scope: rule.scope,
+                        });
+                    } else {
+                        own.push(part);
+                    }
+                }
+                let mut q = Query {
                     kind,
                     dependency: 0,
-                    source: normalize(source),
+                    source: if own.is_empty() {
+                        "@*".to_string()
+                    } else {
+                        normalize(&own.join("&"))
+                    },
                     scope: if (5..=12).contains(&kind) {
                         None
                     } else {
                         rule.scope
                     },
                 };
-                if !available(root, &q) {
+                if !available(root, &q)
+                    || dependency
+                        .as_ref()
+                        .is_some_and(|inner| !available(root, inner))
+                {
                     // An impossible branch is false. Its siblings can still match,
                     // and inside :not() that false result must be inverted.
                     r.class = r.class.replace(atom, &format!("@absent({source})"));
                     continue;
+                }
+                if let Some(inner) = dependency {
+                    q.dependency = 1 << (21 + intern(&mut queries, inner, r.byte)?);
                 }
                 let id = intern(&mut queries, q, r.byte)?;
                 r.class = r.class.replace(atom, &format!("@rel{id}({source})"));
@@ -312,6 +339,9 @@ pub(super) fn sources(
             }
         } else if let Some(row) = condition(node, local, bit, q.kind, &q.source) {
             rows.push(row);
+            if q.dependency != 0 {
+                rows.push([bit, 30, q.dependency, 0]);
+            }
         }
     }
     rows
@@ -324,10 +354,7 @@ fn condition(
     source: &str,
 ) -> Option<[usize; 4]> {
     let mut required = 0;
-    for atom in source
-        .split('&')
-        .filter(|s| !s.starts_with('@') && !class(node, s))
-    {
+    for atom in branches(source, '&').filter(|s| !s.starts_with('@') && !class(node, s)) {
         required |= 1usize << (13 + local.iter().position(|(name, _)| *name == atom)?);
     }
     let flag = |atom: &str| match atom {
@@ -354,7 +381,7 @@ fn condition(
         _ => 0,
     };
     let mut flags = 0;
-    for atom in source.split('&') {
+    for atom in branches(source, '&') {
         if let Some(("@not", args)) = crate::style::alternatives(atom) {
             for part in branches(args, ',') {
                 if let Some(name) = part

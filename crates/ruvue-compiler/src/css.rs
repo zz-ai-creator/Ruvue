@@ -779,6 +779,19 @@ fn sibling_choices(op: &str, sources: Vec<String>) -> String {
     }
 }
 
+// Separators inside a nested predicate belong to that predicate.
+fn selector_parts(input: &str, delimiter: char) -> impl Iterator<Item = &str> {
+    let mut depth = 0usize;
+    input.split(move |c| {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth == 0 && c == delimiter
+    })
+}
+
 // Logical and nested selectors have already encoded the source compound.
 // Distribute one simple list while keeping each alternative on one sibling.
 fn sibling_condition(op: &str, atoms: &[String]) -> Parsed<String> {
@@ -795,13 +808,16 @@ fn sibling_condition(op: &str, atoms: &[String]) -> Parsed<String> {
                 .strip_suffix(')')
                 .ok_or_else(ParseError::unexpected_token)?;
             let mut alternatives = Vec::new();
-            for branch in args.split(',') {
+            for branch in selector_parts(args, ',') {
                 if alternatives.len() >= 64 {
                     return Err(ParseError::unexpected_token());
                 }
                 let mut parts = Vec::new();
-                for part in branch.split('&') {
+                for part in selector_parts(branch, '&') {
                     let test = sibling_source(part)?;
+                    if func == "@where" && test.contains('(') {
+                        return Err(ParseError::unexpected_token());
+                    }
                     parts.push(if func == "@where" {
                         format!("@where({test})")
                     } else {
@@ -816,21 +832,49 @@ fn sibling_condition(op: &str, atoms: &[String]) -> Parsed<String> {
         }
     }
     let base = common.join("&");
-    let Some(mut choices) = choices else {
-        return Ok(format!("@{op}({base})"));
-    };
+    let mut choices = choices.unwrap_or_else(|| vec![String::new()]);
     if base.len().saturating_mul(choices.len()) > 65536 {
         return Err(ParseError::unexpected_token());
     }
     if !base.is_empty() {
         for choice in &mut choices {
-            *choice = format!("{base}&{choice}");
+            *choice = if choice.is_empty() {
+                base.clone()
+            } else {
+                format!("{base}&{choice}")
+            };
         }
+    }
+    if choices.iter().any(|choice| {
+        selector_parts(choice, '&')
+            .filter(|part| part.starts_with("@has(") || part.starts_with("@child("))
+            .count()
+            > 1
+    }) {
+        return Err(ParseError::unexpected_token());
     }
     Ok(sibling_choices(op, choices))
 }
 
 fn sibling_source(atom: &str) -> Parsed<String> {
+    if let Some(args) = atom.strip_prefix("@not(").and_then(|s| s.strip_suffix(')'))
+        && args.split(',').all(|v| {
+            v.starts_with("@[")
+                && v.ends_with(']')
+                && !v.contains('&')
+                && !v.starts_with("@[disabled")
+        })
+    {
+        return Ok(atom.to_owned());
+    }
+    if let Some(args) = atom
+        .strip_prefix("@has(")
+        .or_else(|| atom.strip_prefix("@child("))
+        .and_then(|s| s.strip_suffix(')'))
+        && !args.contains(['(', ')', ','])
+    {
+        return Ok(atom.to_owned());
+    }
     if atom == "@position(11,0,0)" {
         return Ok("@empty".into());
     }
@@ -1953,7 +1997,11 @@ fn nested_has(p: &mut Parser<'_>, parent: &str, zero: bool) -> Parsed<String> {
             let (compound, state) = base.split_once(':').unwrap_or((base, ""));
             let mut atoms = Vec::new();
             for atom in compound.split('.') {
-                if atom.is_empty() || atom.starts_with("@!") {
+                if atom.is_empty()
+                    || atom.starts_with("@!")
+                    || atom.starts_with("@has(")
+                    || atom.starts_with("@child(")
+                {
                     return Err(ParseError::unexpected_token());
                 }
                 atoms.push(sibling_source(atom)?);
@@ -2139,8 +2187,31 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
                 if let Some(extra) = &extra {
                     atoms.extend(extra.split('&').map(str::to_owned));
                 }
-                let condition = sibling_condition(op, &atoms)?;
-                Ok((format!("{prefix}{subject}.{condition}{tail}"), *scope))
+                // One-branch :is() is a compound. Its ancestor predicates also
+                // hold for the target because both have the same parent.
+                let mut tests = Vec::new();
+                let mut paths = String::new();
+                for atom in &atoms {
+                    if let Some(args) = atom.strip_prefix("@is(").and_then(|v| v.strip_suffix(')'))
+                        && selector_parts(args, ',').count() == 1
+                    {
+                        for part in selector_parts(args, '&') {
+                            if part.starts_with("@via(") {
+                                paths.push('.');
+                                paths.push_str(part);
+                            } else {
+                                tests.push(part.to_string());
+                            }
+                        }
+                    } else {
+                        tests.push(atom.clone());
+                    }
+                }
+                let condition = sibling_condition(op, &tests)?;
+                Ok((
+                    format!("{prefix}{subject}{paths}.{condition}{tail}"),
+                    *scope,
+                ))
             })
             .collect();
     }
@@ -3095,6 +3166,24 @@ mod recovery_tests {
                 "next.@prev(container)"
             ]
         );
+    }
+
+    #[test]
+    fn sibling_sources_keep_descendant_evidence_on_one_element() {
+        let mut report = Recovery::default();
+        let css = ".tab { &:is(.tabs > .tab) { &:is(label:has(:checked)) { & + .panel {display:block} } } }
+                   .box:has(.x):has(.y) + .target {width:40px}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        let selectors = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            selectors,
+            ["panel.@via(tabs>).@prev(tab&tab&@label&@has(@checked))"]
+        );
+        assert_eq!(report.rules, 1);
     }
 
     #[test]

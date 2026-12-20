@@ -3075,6 +3075,15 @@ fn specificity(atom: &str) -> (usize, usize) {
             .map(specificity)
             .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
     }
+    if let Some(args) = atom
+        .strip_prefix("@has(")
+        .or_else(|| atom.strip_prefix("@child("))
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        return branches(args, '&')
+            .map(specificity)
+            .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+    }
     if logical_state(atom).is_some() || atom.starts_with("@dir(") {
         return (1, 0);
     }
@@ -3118,8 +3127,7 @@ fn specificity(atom: &str) -> (usize, usize) {
                 .unwrap_or_default();
             return (1 + classes, tags);
         }
-        return args
-            .split('&')
+        return branches(args, '&')
             .map(specificity)
             .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
     }

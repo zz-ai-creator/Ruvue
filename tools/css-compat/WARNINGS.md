@@ -4,11 +4,11 @@
 
 The separate [filter reset probe](filter.py) fails on registry Ruvis 0.2.2 in both hosts. A zero-width transformed button crashes software painting before the first screenshot. Run it separately with the same CLI and `--browser` arguments as the floating-label probe. The reduced warning count does not imply successful rendering.
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 43 categories and 3,188 diagnostics. The six primary sheets produced 27 (Pure), 89 (Pico), 76 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,152 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 43 categories and 3,138 diagnostics. The six primary sheets produced 27 (Pure), 89 (Pico), 76 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,127 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
-Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 468 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,197), forced-color queries (504), relational selectors (476), pseudo-classes (373) and logical selectors (102). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
+Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 465 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,197), forced-color queries (504), relational selectors (476), pseudo-classes (373) and logical selectors (90). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
 
-A location-sensitive comparison counts 6,886 removed events and 319 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
+A location-sensitive comparison counts 6,922 removed events and 305 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
 
 Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button and browser-specific control parts), two :host selectors, two browser-specific states, two vendor declarations and tab sizing. The primary daisyUI sheet still has 460 pseudo-element, 277 relational, 252 forced-color and 193 logical diagnostics. The relation tests cover actual focus, checked state and reset on supported nodes. Neither test suite implies support for native control parts.
 
@@ -24,9 +24,8 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `parse/@media-forced-colors` | 328 | 504 | +176 |
 | `selector/relational` | 1539 | 476 | -1063 |
 | `selector/pseudo-class` | 1329 | 373 | -956 |
-| `selector/logical` | 1802 | 102 | -1700 |
+| `selector/logical` | 1802 | 90 | -1712 |
 | `selector/attribute` | 454 | 72 | -382 |
-| `selector/sibling` | 186 | 52 | -134 |
 | `parse/@starting-style` | 36 | 48 | +12 |
 | `style/vendor` | 44 | 44 | +0 |
 | `value/variable-or-expression` | 33 | 34 | +1 |
@@ -37,6 +36,7 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `value/animation-reference` | 0 | 24 | +24 |
 | `style/text-box` | 17 | 18 | +1 |
 | `style/vertical-align` | 17 | 17 | +0 |
+| `selector/sibling` | 186 | 14 | -172 |
 | `style/display` | 14 | 14 | +0 |
 | `selector/other` | 24 | 12 | -12 |
 | `style/background` | 11 | 11 | +0 |
@@ -200,3 +200,9 @@ Parser categories are syntax-based triage. A compound branch with multiple unsup
 ### Generic container focus (CSS-35)
 
 Run [collapse.py](collapse.py) separately with the same arguments as menu.py. Both native modes reject the original focusable div before drawing. Chrome moves focus from the page to the container and then to the following button. The marker covers 0, 1120 and 0 pixels. The 24 removed diagnostics cover selector parsing alone.
+
+### Tab panel visibility
+
+[tabs.py](tabs.py) imports the pinned daisyUI tab.css unchanged. The explicit span fixture checks the marker area (0, 1120, 0 pixels) and asserts full RGB equality in Chrome, rust-view and static-rust for initial, selected and reset states. This tests selection and visibility, not the entire tab component family. Run the same command with `--mixed` for a separate fixture with bare text after a checkbox. Both native paths reject this inline mix with RV9001.
+
+The remaining 14 sibling diagnostics come from Bootstrap selectors using :valid, :invalid or :-webkit-autofill. The final condition is missing even where the sibling combinator is supported. Validator attribute matching does not supply native form validation.

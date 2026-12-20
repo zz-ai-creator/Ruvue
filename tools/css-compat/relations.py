@@ -677,3 +677,38 @@ for i in range(4):
         steps.append({"assertBounds":dict(label=label, width=w, height=h, tolerance=0)})
 check_hosts(steps, "nested focus and compound exclusions passed")
 compare_browser(steps, "nested focus and compound exclusions")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="tabs">
+    <div class="source"><input type="checkbox" aria-label="Toggle" v-model="state"/></div>
+    <button class="panel">Adjacent</button>
+    <button class="panel">Later</button>
+    <button class="source" aria-current="page">Source</button>
+    <button class="panel">Current</button>
+    <button class="source" aria-current="false">Source</button>
+    <button class="panel">Excluded</button>
+  </div>
+  <button class="source" aria-current="page">Source</button>
+  <button class="panel">Outside</button>
+</window></template>
+<script lang="rust">type State=bool;</script>
+<style>
+window,.tabs {display:flex;flex-direction:column;align-items:flex-start;}
+.panel {width:80px;height:30px;}
+.source { &:is(.tabs > .source) {
+    &:has(:checked), &:is(.chosen,[aria-current]:not([aria-current=false],[aria-current=""])) {
+        & + .panel {width:136px;}
+    }
+    &:has(> input:checked) { & ~ .panel {height:40px;} }
+} }
+</style>""", encoding="utf8")
+steps = []
+for keys, on in [([],False), (["Tab","Space"],True), (["Space"],False)]:
+    steps.extend({"key": key} for key in keys)
+    for label in ("Adjacent", "Later", "Current", "Excluded", "Outside"):
+        width = 136 if label == "Current" or (on and label == "Adjacent") else 80
+        height = 40 if on and label != "Outside" else 30
+        steps.append({"assertBounds":dict(label=label, width=width, height=height, tolerance=0)})
+check_hosts(steps, "dependent sibling source and rollback passed")
+compare_browser(steps, "dependent sibling source")
