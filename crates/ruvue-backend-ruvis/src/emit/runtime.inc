@@ -380,6 +380,7 @@ type TypographySpec = (f32, ViewTable<([u8;4],u16)>, ViewTable<([u8;4],f32)>);
 struct Template {
     text_case: ViewTable<u8>,
     relations: ViewTable<[usize; 4]>,
+    contents: bool,
     source_tag: &'static str,
     runs: ViewTable<(u8, &'static str)>,
     href: Option<&'static str>,
@@ -534,6 +535,7 @@ struct Desired {
 
     key: Key,
     parent: Option<Key>,
+    layout_parent: Option<Key>,
     text: Option<String>,
     sections: Vec<String>,
     inline: Vec<Inline>,
@@ -573,6 +575,7 @@ struct Mounted {
     handle: Handle,
     instance: u64,
     parent: Option<Key>,
+    layout_parent: Option<Key>,
     variant: usize,
     text: Option<String>,
     sections: Vec<String>,
@@ -1125,6 +1128,7 @@ impl Live {
                             .or_else(|| range.and_then(|(_, _, n)| n.map(|x| x.to_string()))),
                         key,
                         parent: parent.clone(),
+                        layout_parent: None,
                         text,
                         sections,
                         inline,
@@ -1420,6 +1424,16 @@ impl Live {
                 }
             }
         }
+        // Preserve logical parentage for cascade, events and focus. Only native
+        // sibling order and scene attachment use the flattened layout tree.
+        let mut projections = BTreeMap::new();
+        for d in &mut result {
+            d.layout_parent = d.parent.as_ref().map(|p|projections.get(p).unwrap_or(p).clone());
+            if self.specs[d.key.0].contents {
+                let owner = d.layout_parent.clone().ok_or("Root cannot have display:contents")?;
+                projections.insert(d.key.clone(), owner);
+            }
+        }
         Ok(result)
     }
     fn style_states(scene: &Scene, mounted: &BTreeMap<Key, Mounted>) -> BTreeMap<Key, usize> {
@@ -1583,10 +1597,10 @@ impl Live {
             let mut groups = BTreeMap::new();
             for d in desired {
                 if let Some(old) = self.mounted.get(&d.key)
-                    && old.parent == d.parent && old.generation == d.generation
+                    && old.layout_parent == d.layout_parent && old.generation == d.generation
                     && let Some(&index) = positions.get(&d.key)
                 {
-                    groups.entry(&d.parent).or_insert_with(Vec::new).push(index);
+                    groups.entry(&d.layout_parent).or_insert_with(Vec::new).push(index);
                 }
             }
             for order in groups.values().filter(|v|!v.is_sorted()) {
@@ -1604,8 +1618,8 @@ impl Live {
                 continue;
             }
             // Prefix fallback for partial branches, scripts and independent floating roots.
-            let start = cursor.entry(d.parent.clone()).or_insert(0);
-            if d.parent.as_ref().is_none_or(|k| keep.contains(k))
+            let start = cursor.entry(d.layout_parent.clone()).or_insert(0);
+            if d.layout_parent.as_ref().is_none_or(|k| keep.contains(k))
                 && let Some(pos) = positions.get(&d.key).filter(|pos| **pos >= *start)
             {
                 keep.insert(d.key.clone());
@@ -1638,7 +1652,7 @@ impl Live {
             std::mem::take(&mut self.mounted)
         };
         for (k, m) in &old {
-            if !keep.contains(k) && m.parent.as_ref().is_some_and(|p| keep.contains(p)) {
+            if !keep.contains(k) && m.layout_parent.as_ref().is_some_and(|p| keep.contains(p)) {
                 if scene.properties(m.handle).is_ok() {
                     scene.remove(m.handle).map_err(|e| format!("{e:?}"))?;
                 }
@@ -2181,8 +2195,10 @@ impl Live {
             ];
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
             // A projected box no longer has a native parent to suppress its paint.
-            if ancestor_hidden && is_popover {layout.display=ui::taffy::Display::None;}
-            let hidden = ancestor_hidden || layout.display == ui::taffy::Display::None;
+            if ancestor_hidden && (is_popover || d.layout_parent!=d.parent) {layout.display=ui::taffy::Display::None;}
+            let hidden = ancestor_hidden || if t.contents {
+                d.inline.iter().any(|v|matches!(v,Inline::Hidden))
+            } else {layout.display == ui::taffy::Display::None};
             if t.autofocus && prev.is_none() && !hidden && !d.disabled {autofocus_target=Some(d.key.clone());}
             let tracked=|name:&str|CSS_TRACKS && fx.plan.as_ref().is_some_and(|p|
                 p.transitions.iter().any(|t|t.name=="all"||t.name==name)
@@ -2332,7 +2348,7 @@ impl Live {
             } else {
                 scene
                     .append(
-                        if is_popover {scene.root()} else {self.mounted[d.parent.as_ref().unwrap()].handle},
+                        if is_popover {scene.root()} else {self.mounted[d.layout_parent.as_ref().unwrap()].handle},
                         layout,
                         visual,
                     )
@@ -2805,6 +2821,7 @@ impl Live {
                     }),
                     handle: h,
                     parent: d.parent,
+                    layout_parent: d.layout_parent,
                     instance,
                     variant,
                     text: d.text,

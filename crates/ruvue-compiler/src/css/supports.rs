@@ -140,8 +140,8 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
             }
             "display" => match lower.as_str() {
                 "flex" | "grid" | "block" | "none" | "inline-block" | "inline-flex"
-                | "inline-grid" => true,
-                "inline" | "table" | "contents" => false,
+                | "inline-grid" | "contents" => true,
+                "inline" | "table" => false,
                 _ => return Err(ParseError::unexpected_token()),
             },
             "box-sizing" => matches!(lower.as_str(), "border-box" | "content-box"),

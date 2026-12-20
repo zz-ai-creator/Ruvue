@@ -2854,7 +2854,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             .iter()
             .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
         let row_start = out.len();
-        writeln!(out, "Template{{source_tag:{:?},", node.source_tag).unwrap();
+        writeln!(
+            out,
+            "Template{{contents:{},source_tag:{:?},",
+            node.primitive == "contents",
+            node.source_tag
+        )
+        .unwrap();
         let mut attrs = String::new();
         writeln!(
             attrs,

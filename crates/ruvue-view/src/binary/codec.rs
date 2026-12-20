@@ -958,7 +958,7 @@ impl<'a> Archive<'a> {
             switches: r.get()?,
             motion_media: {
                 media_flags = r.get()?;
-                if media_flags > 7 {
+                if media_flags > 15 {
                     return Err(BAD);
                 }
                 media_flags & 1 != 0
@@ -1056,7 +1056,9 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     let extra = view.extra_axes.iter().any(|v| !v.is_empty());
     (u8::from(view.motion_media)
         | (u8::from(view.orientation_media) << 1)
-        | (u8::from(extra) << 2))
+        | (u8::from(extra) << 2)
+        // Older hosts must not mount a flattened subtree as display:none.
+        | (u8::from(view.nodes.iter().any(|node|node.tag=="contents")) << 3))
         .put(&mut w);
     if extra {
         for axis in &view.extra_axes {

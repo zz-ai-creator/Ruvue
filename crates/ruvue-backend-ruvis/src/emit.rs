@@ -885,6 +885,13 @@ impl StaticUi {
             }
             (styles, Arc::from(live_styles), Arc::new(lookup))
         };
+        let contents = live_styles.iter().any(|style| style.contents);
+        if contents && live_styles.iter().any(|style| !style.contents) {
+            return Err((
+                node.byte,
+                "Changing display:contents requires dynamic layout reparenting".into(),
+            ));
+        }
         self.nodes.push(StaticNode {
             style_owner: owner,
             motion_sensitive: lookup
@@ -902,6 +909,7 @@ impl StaticUi {
             parent: parents.map(|(source, _)| source),
             source_tag: node.source_tag.clone(),
             primitive: match node.source_tag.as_str() {
+                _ if contents => "contents".into(),
                 "p" | "hr" | "a" | "span" | "br" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                     node.source_tag.clone()
                 }
@@ -1029,7 +1037,10 @@ fn build() -> (Scene, Vec<ui::Handle>) {{
         );
         for n in &self.nodes[1..] {
             let id = n.id;
-            let parent = n.parent.unwrap();
+            let mut parent = n.parent.unwrap();
+            while self.nodes[parent].primitive == "contents" {
+                parent = self.nodes[parent].parent.unwrap();
+            }
             let (layout, visual) = n.values(0);
             writeln!(
                 out,

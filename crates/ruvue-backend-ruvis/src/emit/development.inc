@@ -269,6 +269,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
     }else{None};
     Template {
         block,
+        contents: node.tag == "contents",
         source_tag: node.source_tag.bind(),
         image,
         role,

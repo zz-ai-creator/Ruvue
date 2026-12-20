@@ -14,6 +14,8 @@ pub(crate) struct Style {
     animation_input: Option<std::sync::Arc<motion::AnimationInput>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) important: Vec<String>,
+    #[serde(skip)]
+    pub(crate) contents: bool,
     pub(crate) layout: BTreeMap<String, String>,
     #[serde(skip)]
     pub(crate) flex_declaration: Option<usize>,
@@ -936,6 +938,7 @@ impl Style {
             style.scope_hops.clone_from(&owner.scope_hops);
         }
         if node.attribute("hidden").is_some() {
+            style.contents = false;
             style
                 .layout
                 .insert("display".into(), "Display::None".into());
@@ -2552,6 +2555,7 @@ impl Style {
             self.themed_button = false;
         }
         if key == "display" {
+            self.contents = false;
             self.atomic_inline = matches!(v, "inline-block" | "inline-flex" | "inline-grid");
         }
         let field = key.replace('-', "_");
@@ -2977,6 +2981,18 @@ impl Style {
             }
             "display" if v == "none" && !node.root => "Display::None".into(),
             "display" => match v {
+                "contents"
+                    if node.tag == "div"
+                        && !node.root
+                        && !matches!(
+                            node.source_tag.as_str(),
+                            "html" | "body" | "window" | "dialog"
+                        )
+                        && node.attribute("popover").is_none() =>
+                {
+                    self.contents = true;
+                    "Display::None"
+                }
                 "inline-block" if node.source_tag == "button" => "Display::Flex",
                 "inline-block" => "Display::Block",
                 "inline-flex" | "flex" => "Display::Flex",
