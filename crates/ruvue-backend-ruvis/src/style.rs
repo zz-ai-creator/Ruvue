@@ -310,8 +310,30 @@ fn apply_tokens<'a>(
 
 // Only reset properties whose unset value is implemented on this node.
 // An unsupported declaration must retain its original recovery diagnostic.
+fn spacing_property(key: &str) -> bool {
+    matches!(key, "gap" | "row-gap" | "column-gap" | "margin" | "padding")
+        || matches!(
+            key.split_once('-'),
+            Some((
+                "margin" | "padding",
+                "left"
+                    | "right"
+                    | "top"
+                    | "bottom"
+                    | "inline"
+                    | "block"
+                    | "inline-start"
+                    | "inline-end"
+                    | "block-start"
+                    | "block-end"
+            ))
+        )
+}
+
 fn has_computed_reset(key: &str, node: &UiNode) -> bool {
     match key {
+        k if spacing_property(k) => node.tag != "text" || !k.ends_with("gap"),
+        "inset" => true,
         "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
         "background" | "background-color" | "background-image" => node.tag != "text",
         "inset-inline" | "inset-inline-start" | "inset-inline-end" | "inset-block"
@@ -1310,7 +1332,8 @@ impl Style {
                         "width" | "height" | "min-width" | "min-height" | "top" | "right"
                         | "bottom" | "left" | "inset-inline" | "inset-inline-start"
                         | "inset-inline-end" | "inset-block" | "inset-block-start"
-                        | "inset-block-end" => v = "auto",
+                        | "inset-block-end" | "inset" => v = "auto",
+                        key if spacing_property(key) => v = "0",
                         "max-width" | "max-height" => v = "none",
                         "opacity" => v = "1",
                         "background" | "background-image" => v = "none",
@@ -3509,6 +3532,35 @@ mod selector_list_tests {
         let style = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
         assert_eq!(style.color, Some(0xff0000));
         assert_eq!(style.outer_outline, Some((2., style.text_ink())));
+    }
+
+    #[test]
+    fn computed_spacing_resets_only_the_affected_axes() {
+        let mut c = ruvue_compiler::compile(
+            r#"<template><window><div class="box"/></window></template>
+            <style>.box {direction:rtl; margin:10px; padding:12px; gap:4px 8px; --blank: ;}
+            .box {margin-inline-start:var(--missing); padding-block:var(--blank); row-gap:unset; padding-left:initial}</style>"#,
+            std::path::Path::new("."),
+        ).unwrap();
+        for rule in &mut c.styles {
+            rule.origin = Some("external.css".into());
+            rule.css_warnings = Some(Default::default());
+        }
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let root = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        let child = Style::lower(&c.root.children[0], &refs, Some(&root), &[], 0, 640.).unwrap();
+        for key in [
+            "margin.right",
+            "padding.top",
+            "padding.bottom",
+            "padding.left",
+            "gap.height",
+        ] {
+            assert_eq!(child.layout[key], "length(0.0)", "{key}");
+        }
+        assert_eq!(child.layout["margin.left"], "length(10.0)");
+        assert_eq!(child.layout["padding.right"], "length(12.0)");
+        assert_eq!(child.layout["gap.width"], "length(8.0)");
     }
 
     #[test]
