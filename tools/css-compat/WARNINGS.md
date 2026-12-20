@@ -1,6 +1,29 @@
 # Six-library warning audit
 
-The latest six-library run has 88 warning cases, 55 categories and 13,283 expanded events. Against the independent document layout baseline of 13,372, the changes remove 36 vendor alias, 28 cursor, 15 user-select, 8 outline and 2 flex-flow events. The document boxes removed three min-width diagnostics from Bulma and three duplicate background-repeat diagnostics from Pico. The latter declaration still produces a warning on the layout primitive. Earlier runs had 14,417 events after the first Ruvis integration and 15,080 before the parser work. Tailwind 5 and 11 each have 34 parser recoveries. Document font rules now reach the native viewport. Three previously unmatched declarations per sheet are now reported (text size adjustment, tab size and tap highlight). The daisyUI distribution has 28 backend warnings. Expanded counts change as nested rules become reachable.
+## S0–S5 audit with registry Ruvis 0.2.2
+
+The original 101 imports pass check and emit, including 11 independent effect assertions. From the 83f8b4e audit, warning-bearing cases move from 88 to 85, groups from 54 to 47 and expanded events from 13,182 to 9,755. Counts include repeated variants. They measure diagnostics, not rendering accuracy. Use the current warning-detail.json under results for byte locations.
+
+| Group | Before | After |
+|---|---:|---:|
+| Width media | 624 | 36 |
+| Color-mix feature query | 540 | 0 |
+| Compound nesting | 278 | 20 |
+| Attribute selectors | 949 | 454 |
+| Logical selectors | 2,435 | 1,802 |
+| Relative selectors | 1,755 | 1,539 |
+| Sibling selectors | 316 | 186 |
+| Variable or expression | 54 | 33 |
+| Pseudo-elements | 2,863 | 3,513 |
+| Forced colors | 196 | 328 |
+
+The six main sheets in sample order report 32, 227, 256, 268, 32 and 3,789 events. Admitting more rules exposes additional unsupported nodes, notably pseudo-elements and forced colors. Feature queries evaluate their conditions. The paint parser currently rejects Lab interpolation, so a feature guard for that color space selects the fallback. Zero query warnings does not mean support for all color spaces.
+
+An empty custom property is valid. Missing scroll-lock tokens still produce computed-value warnings on the original daisyUI sheet. Scroll timelines, generated boxes and full general relational chains remain outside the tested subset. See [CSS scope](../../docs/css-scope.md).
+
+## Earlier integration
+
+The earlier six-library run has 88 warning cases, 55 categories and 13,283 expanded events. Against the independent document layout baseline of 13,372, the changes remove 36 vendor alias, 28 cursor, 15 user-select, 8 outline and 2 flex-flow events. The document boxes removed three min-width diagnostics from Bulma and three duplicate background-repeat diagnostics from Pico. The latter declaration still produces a warning on the layout primitive. Earlier runs had 14,417 events after the first Ruvis integration and 15,080 before the parser work. Tailwind 5 and 11 each have 34 parser recoveries. Document font rules now reach the native viewport. Three previously unmatched declarations per sheet are now reported (text size adjustment, tab size and tap highlight). The daisyUI distribution has 28 backend warnings. Expanded counts change as nested rules become reachable.
 
 ## Earlier parser and inheritance snapshot
 

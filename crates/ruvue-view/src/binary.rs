@@ -57,6 +57,8 @@ pub struct Node {
     pub mask: usize,
     #[serde(default)]
     pub relations: Vec<[usize; 4]>,
+    #[serde(default)]
+    pub text_case: Vec<u8>,
     pub switch: Option<(usize, String)>,
     pub bindings: Bindings,
     #[serde(rename = "styleOwner")]
@@ -325,6 +327,12 @@ impl View {
                 || node.lookup.windows(2).any(|w| w[0].0 >= w[1].0)
             {
                 return Err(error("invalid style table"));
+            }
+            if !node.text_case.is_empty()
+                && (node.text_case.len() != self.nodes[node.style_owner.unwrap_or(i)].styles.len()
+                    || node.text_case.iter().any(|&v| v > 3))
+            {
+                return Err(error("invalid text transform table"));
             }
         }
         if let Some(b) = &self.bridge

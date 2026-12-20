@@ -730,6 +730,11 @@ impl<'a> Archive<'a> {
             literal: row.literal,
             classes: r.get()?,
             mask: r.get()?,
+            text_case: if word(self.bytes, 4) == EXTENDED_FORMAT {
+                r.get()?
+            } else {
+                vec![]
+            },
             relations: if word(self.bytes, 4) == EXTENDED_FORMAT {
                 r.get()?
             } else {
@@ -831,7 +836,10 @@ impl<'a> Archive<'a> {
             .collect::<R<_>>()?;
         if word(self.bytes, 4) == EXTENDED_FORMAT
             && !view.breakpoints.iter().any(|n| n.fract() != 0.)
-            && view.nodes.iter().all(|n| n.relations.is_empty())
+            && view
+                .nodes
+                .iter()
+                .all(|n| n.relations.is_empty() && n.text_case.is_empty())
         {
             return Err("missing extended viewport features");
         }
@@ -868,7 +876,10 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     w.bytes.resize(HEADER, 0);
     w.bytes[..4].copy_from_slice(MAGIC);
     let extended = view.breakpoints.iter().any(|n| n.fract() != 0.)
-        || view.nodes.iter().any(|n| !n.relations.is_empty());
+        || view
+            .nodes
+            .iter()
+            .any(|n| !n.relations.is_empty() || !n.text_case.is_empty());
     w.patch(
         4,
         if extended {
@@ -915,6 +926,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         v.classes.put(&mut w);
         v.mask.put(&mut w);
         if extended {
+            v.text_case.put(&mut w);
             v.relations.put(&mut w);
         }
         v.switch.put(&mut w);

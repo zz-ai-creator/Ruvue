@@ -102,3 +102,15 @@ Each frame compares the exact sampled fill and background. The solid-fill edges 
 ## Native interaction probe
 
 Run `python tools/css-compat/interaction.py <path-to-ruvue>` from the repository root. The probe emits Interaction.rv and Elements.rv, appends Rust tests to both generated programs and runs Cargo against registry Ruvis 0.2.2 in the ignored results directory. It checks the scene cursor, programmatic selection of ordinary text, wheel chaining across two nested viewports, and progress paint before, during and after hover. The elements probe also checks native list, item, group and heading roles, initial focus, accessible description, hidden geometry, aria-hidden, inline run styles and type selectors. No external stylesheet or reference image is rewritten. The probe needs the desktop build dependencies but opens no window.
+
+## Live CSS relations and typography
+
+Run these checks from the repository root with the same CLI and renderer as the visual suite.
+
+```sh
+python tools/css-compat/relations.py target/debug/ruvue
+python tools/css-compat/text_case.py target/debug/ruvue
+python tools/motion/release.py target/debug/ruvue
+```
+
+The relation probe toggles a checkbox twice. It checks a non-adjacent control, sibling widths, ancestor and root tokens, and a narrow fractional media interval in both native hosts. The text probe compares rendered Unicode case transformations against literal text and verifies that each reference differs from the unchanged source. The release probe checks immediate and settled transform reset. The Chrome suite retains the original 64 frames and adds five document cases covering conditions, compound matching, live relations and cascade layers. The gallery retains its 12 immediate comparisons and adds six settled comparisons after 1,000 ms of virtual time.

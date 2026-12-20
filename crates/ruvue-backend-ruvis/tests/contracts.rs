@@ -413,7 +413,7 @@ fn style_diagnostics_are_local_and_fail_closed() {
         "height: calc(2px * 3px)",
         "transform: scale(2) translateX(1bad)",
         "transform: rotate(8px)",
-        "background: linear-gradient(red, green, blue)",
+        "background: linear-gradient(red, green 50px, blue)",
         "transition: opacity -1ms",
         "z-index: 1.5",
         "color: rgb(1, red, 4)",

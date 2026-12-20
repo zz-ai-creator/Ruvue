@@ -405,6 +405,9 @@ impl StaticUi {
             let key = attr.name.as_str();
             if attr.role == Role::Literal
                 && (matches!(key, "class" | "lang" | "dir")
+                    || (node.source_tag == "input"
+                        && matches!(node.attribute("type"), Some("radio" | "checkbox"))
+                        && matches!(key, "value" | "name"))
                     || (ruvue_compiler::metadata_attribute(&node.source_tag, key)
                         && !(node.root && key == "title"))
                     || (crate::style::is_editor_node(node)

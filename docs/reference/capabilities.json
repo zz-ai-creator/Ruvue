@@ -66,6 +66,38 @@
         "null"
       ]
     },
+    "cascade": {
+      "emptyCustomProperties": true,
+      "exactProperty": true,
+      "rollback": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    "conditions": {
+      "supports": {
+        "families": [
+          "color",
+          "background-color",
+          "appearance",
+          "display",
+          "overflow"
+        ],
+        "operators": [
+          "not",
+          "and",
+          "or"
+        ],
+        "partial": true
+      },
+      "width": {
+        "and": true,
+        "fractional": true,
+        "maxBreakpoints": 32,
+        "nested": true,
+        "screen": true
+      }
+    },
     "documentCascade": {
       "independentLayout": true,
       "order": [
@@ -149,6 +181,11 @@
         ]
       }
     },
+    "itemBlockification": [
+      "inline-block",
+      "inline-grid",
+      "inline-flex"
+    ],
     "layoutShorthands": [
       "place-items",
       "place-content",
@@ -156,10 +193,30 @@
       "flex-flow",
       "gap"
     ],
+    "liveRelations": {
+      "maxPredicates": 10,
+      "operators": [
+        ":checked",
+        ":has(compound)",
+        ":has(> compound)",
+        "+",
+        "~"
+      ],
+      "projectedRows": true,
+      "sources": [
+        "type",
+        "class",
+        "static-attribute",
+        "input:checked"
+      ]
+    },
     "logicalSelectorAtoms": [
       "type",
+      "class",
       "static-attribute",
-      ":root"
+      ":root",
+      "universal",
+      "compound"
     ],
     "media": [
       "min-width",
@@ -188,8 +245,20 @@
     "sceneTypography": [
       "letter-spacing",
       "font-feature-settings",
-      "font-variation-settings"
+      "font-variation-settings",
+      "font-kerning",
+      "font-variant-numeric",
+      "font-variant-ligatures",
+      "font-variant-caps"
     ],
+    "selectorFunctions": {
+      "compound": [
+        ":is",
+        ":where",
+        ":not"
+      ],
+      "depth": 16
+    },
     "selectorLists": true,
     "selectors": [
       "element",
@@ -198,6 +267,21 @@
       "descendant",
       ":root"
     ],
+    "staticAttributes": {
+      "flags": [
+        "i",
+        "s"
+      ],
+      "operators": [
+        "=",
+        "~=",
+        "|=",
+        "^=",
+        "$=",
+        "*="
+      ],
+      "values": "ASCII word, hyphen, underscore or empty"
+    },
     "staticMath": [
       "calc",
       "min",
@@ -228,6 +312,12 @@
       ],
       "src": true
     },
+    "textTransform": [
+      "none",
+      "uppercase",
+      "lowercase",
+      "capitalize"
+    ],
     "transitions": [
       "opacity",
       "translate",
@@ -659,11 +749,9 @@
       "value": "rgba(0,0,0,0.5)"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "background-image",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "linear-gradient(to right, red, transparent, blue)"
     },
@@ -682,11 +770,9 @@
       "value": "1px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-style",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "solid"
     },
@@ -6268,7 +6354,11 @@
       "native": "static",
       "size": "--size",
       "staticCrt": "--static-crt",
-      "viewFormat": "rvui-binary-v2"
+      "viewFormat": "rvui-binary-v2",
+      "viewFormats": [
+        "rvui-binary-v2",
+        "rvui-binary-v3"
+      ]
     },
     "scalars": [
       "i32",

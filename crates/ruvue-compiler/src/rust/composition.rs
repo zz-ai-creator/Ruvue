@@ -336,12 +336,8 @@ impl Module {
             };
             n.attributes.push(attr(":$radio", &group, n.byte));
         }
-        n.attributes.retain(|a| {
-            !matches!(
-                a.spelling.as_str(),
-                "v-model" | "value" | ":value" | "name" | "@change"
-            )
-        });
+        n.attributes
+            .retain(|a| !matches!(a.spelling.as_str(), "v-model" | ":value" | "@change"));
         n.tag = "div".into();
         if role != "switch" {
             let class = if radio {

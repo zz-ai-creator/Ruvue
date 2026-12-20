@@ -288,6 +288,14 @@ impl Program {
                 "classes":node.class_fields,"mask":node.state_mask,"relations":node.relations,"switch":switch,
                 "bindings":data
             });
+            if node.live_styles.iter().any(|s| s.text_case != 0) {
+                record["text_case"] = json!(
+                    node.live_styles
+                        .iter()
+                        .map(|s| s.text_case)
+                        .collect::<Vec<_>>()
+                );
+            }
             if shared {
                 record["styleOwner"] = json!(owner);
             } else {

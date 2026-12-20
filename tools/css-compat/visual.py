@@ -37,6 +37,15 @@ FONTS = {
 ROOT_RULE = "html {font: inherit; font-family: Arial; font-size: 125%; color: #102030; --tone: #b2d9fc;}"
 BODY_RULE = "body {font-size: 75%; color: #321020; --tone: #bcebdd;}"
 DOCUMENTS = {
+    "fraction": (ROOT_RULE + "@media only screen and (min-width:319.98px) and (max-width:320.02px)"
+                 " { body {font-size:75%;color:#321020} }", (120, 30), (50, 16, 32)),
+    "conditional": (ROOT_RULE + "@supports (display:flex) and (color:color-mix(in oklab, red, blue))"
+                    " { body {font-size:75%;color:#321020} }", (120, 30), (50, 16, 32)),
+    "logical": (ROOT_RULE + ".stage:where(:not([title],.other)) > :is(div.target, .other)"
+                " {font-size:75%;color:#321020}", (120, 30), (50, 16, 32)),
+    "relation": (ROOT_RULE + ".stage:has(> .target) {font-size:75%;color:#321020}", (120, 30), (50, 16, 32)),
+    "layer": (ROOT_RULE + "@layer base, override; @layer base {body{color:#321020;font-size:75%}}"
+              "@layer override {body{color:red;color:revert-layer}}", (120, 30), (50, 16, 32)),
     "relative": (ROOT_RULE + BODY_RULE, (120, 30), (50, 16, 32)),
     "reversed": (BODY_RULE + ROOT_RULE, (120, 30), (50, 16, 32)),
     "inherit": (ROOT_RULE + "body {font-size: inherit; color: inherit;}", (120, 40), (16, 32, 48)),

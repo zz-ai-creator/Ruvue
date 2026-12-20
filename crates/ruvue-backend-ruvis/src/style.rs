@@ -35,6 +35,8 @@ pub(crate) struct Style {
     pub(crate) inset_shadows: Vec<(f32, String)>,
     pub(crate) outline_offset: Option<f32>,
     pub(crate) typography: typography::Typography,
+    #[serde(skip)]
+    pub(crate) text_case: u8,
     radii: [f32; 4],
     image_radius: Option<f32>,
     object_fit: Option<String>,
@@ -625,6 +627,7 @@ impl Style {
             style.text_alpha = p.text_alpha;
             style.families.clone_from(&p.families);
             style.typography.clone_from(&p.typography);
+            style.text_case = p.text_case;
             style.line = p.line;
             style.line_factor = p.line_factor;
             style.align.clone_from(&p.align);
@@ -1083,6 +1086,8 @@ impl Style {
         let mut outline_width = None;
         let mut outline_color = None;
         let mut solid_outline = false;
+        let mut solid_border = None;
+        let mut border_current = false;
         for &(_, d, hint, origin) in cascade
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
@@ -1179,15 +1184,25 @@ impl Style {
                             style.local_color = true;
                             return Ok(());
                         }
+                        "text-transform" => {
+                            style.text_case = src.text_case;
+                            return Ok(());
+                        }
                         "letter-spacing" => {
                             style.typography.spacing = src.typography.spacing;
+                            return Ok(());
+                        }
+                        "font-kerning"
+                        | "font-variant-ligatures"
+                        | "font-variant-numeric"
+                        | "font-variant-caps" => {
+                            style.typography.copy_group(&src.typography, &d.name);
                             return Ok(());
                         }
                         "font-feature-settings" => {
                             style
                                 .typography
-                                .features
-                                .clone_from(&src.typography.features);
+                                .copy_group(&src.typography, "font-feature-settings");
                             return Ok(());
                         }
                         "font-variation-settings" => {
@@ -1198,10 +1213,7 @@ impl Style {
                             return Ok(());
                         }
                         "font" => {
-                            style
-                                .typography
-                                .features
-                                .clone_from(&src.typography.features);
+                            style.typography.copy_all_features(&src.typography);
                             style
                                 .typography
                                 .variations
@@ -1371,9 +1383,16 @@ impl Style {
                     let color = tail
                         .trim()
                         .strip_prefix("solid")
-                        .filter(|s| s.starts_with(char::is_whitespace))
+                        .filter(|s| s.is_empty() || s.starts_with(char::is_whitespace))
                         .ok_or_else(bad)?
                         .trim();
+                    if color.is_empty() || color.eq_ignore_ascii_case("currentcolor") {
+                        outline_width = Some(width);
+                        outline_color = Some(None);
+                        solid_outline = true;
+                        style.hide_outline = true;
+                        return Ok(());
+                    }
                     let value = if let Some(pair) = color
                         .strip_prefix("light-dark(")
                         .and_then(|v| v.strip_suffix(')'))
@@ -1422,15 +1441,19 @@ impl Style {
                         Some(ink(v).ok_or((d.byte, "Expected a placeholder color".to_owned()))?);
                     return Ok(());
                 }
-                // Inline flex containers are blockified when they are flex/grid items.
+                // Inline outer display is blockified on flex and grid items.
                 let v = if d.name == "display"
-                    && v == "inline-flex"
                     && parent.is_some_and(|p| {
                         p.layout.get("display").is_some_and(|mode| {
                             matches!(mode.as_str(), "Display::Flex" | "Display::Grid")
                         })
                     }) {
-                    "flex"
+                    match v {
+                        "inline-flex" => "flex",
+                        "inline-grid" => "grid",
+                        "inline-block" => "block",
+                        _ => v,
+                    }
                 } else {
                     v
                 };
@@ -1443,6 +1466,38 @@ impl Style {
                         ),
                     )
                 };
+                if d.name == "border-style"
+                    && matches!(v, "solid" | "none" | "hidden" | "initial" | "unset")
+                {
+                    solid_border = Some(v == "solid");
+                    style.themed_button = false;
+                    return Ok(());
+                }
+                if d.name == "border-color" && v.eq_ignore_ascii_case("currentcolor") {
+                    style.sides = Default::default();
+                    border_current = true;
+                    style.themed_button = false;
+                    return Ok(());
+                }
+                if d.name == "border"
+                    && let Some((width, tail)) = v.split_once(char::is_whitespace)
+                    && matches!(
+                        tail.trim().to_ascii_lowercase().as_str(),
+                        "solid" | "solid currentcolor"
+                    )
+                {
+                    let width = px(width).ok_or_else(bad)?;
+                    for side in ["left", "top", "right", "bottom"] {
+                        style
+                            .layout
+                            .insert(format!("border.{side}"), format!("length({width:?})"));
+                    }
+                    style.sides = Default::default();
+                    solid_border = Some(true);
+                    border_current = true;
+                    style.themed_button = false;
+                    return Ok(());
+                }
                 let handled = motion.apply(d, v).ok_or_else(bad)?;
                 if handled {
                     motion_at = Some(d.byte);
@@ -1474,6 +1529,12 @@ impl Style {
                     style.set(d, end, b, node, use_dark).ok_or_else(bad)?;
                 } else {
                     style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
+                }
+                if d.name == "border" {
+                    solid_border = Some(v.split_whitespace().any(|word| word == "solid"));
+                }
+                if matches!(d.name.as_str(), "border" | "border-color") {
+                    border_current = false;
                 }
                 Ok(())
             })();
@@ -1614,6 +1675,27 @@ impl Style {
                         )
                     });
                 }
+            }
+        }
+        if solid_border == Some(false) {
+            for edge in ["left", "top", "right", "bottom"] {
+                style
+                    .layout
+                    .insert(format!("border.{edge}"), "length(0.0)".into());
+            }
+            style.border = None;
+            style.sides = Default::default();
+        } else {
+            if solid_border == Some(true) {
+                for edge in ["left", "top", "right", "bottom"] {
+                    style
+                        .layout
+                        .entry(format!("border.{edge}"))
+                        .or_insert_with(|| "length(3.0)".into());
+                }
+            }
+            if border_current || (solid_border == Some(true) && style.border.is_none()) {
+                style.border = Some(style.text_ink());
             }
         }
         if let Some(at) = motion_at {
@@ -1759,10 +1841,26 @@ impl Style {
         }
         let field = key.replace('-', "_");
         let value = match key {
-            "letter-spacing" | "font-feature-settings" | "font-variation-settings"
+            "letter-spacing"
+            | "font-feature-settings"
+            | "font-variation-settings"
+            | "font-kerning"
+            | "font-variant-ligatures"
+            | "font-variant-numeric"
+            | "font-variant-caps"
                 if !matches!(node.source_tag.as_str(), "input" | "textarea") =>
             {
                 return self.typography.apply(key, v);
+            }
+            "text-transform" if !matches!(node.source_tag.as_str(), "input" | "textarea") => {
+                self.text_case = match v {
+                    "none" => 0,
+                    "uppercase" => 1,
+                    "lowercase" => 2,
+                    "capitalize" => 3,
+                    _ => return None,
+                };
+                return Some(());
             }
             "direction" => direction(v)?,
             "outline-offset" if panel => {
@@ -2586,6 +2684,7 @@ impl Style {
             || self.has_side_colors()
             || !self.shadows.is_empty()
             || self.radii.iter().any(|x| *x != self.radii[0])
+            || self.text_case != 0
             || self.typography != typography::Typography::default()
             || !self.families.is_empty()
             || self.line.is_some()
@@ -2789,6 +2888,41 @@ fn match_tree(
     }
     matches_simple(node, atom, state, has)
 }
+fn attribute_matches(attr: &str, name: &str, actual: &str) -> bool {
+    let Some((key, raw)) = attr.split_once('=') else {
+        return attr.eq_ignore_ascii_case(name);
+    };
+    let (expected, flag) = raw.split_once(';').unwrap_or((raw, ""));
+    let key_name = key.trim_end_matches(['~', '|', '^', '$', '*']);
+    if !key_name.eq_ignore_ascii_case(name) {
+        return false;
+    }
+    let ignore = flag == "i" || (flag.is_empty() && matches!(name, "type" | "dir" | "lang"));
+    let (left, right);
+    let (value, expected) = if ignore {
+        left = actual.to_ascii_lowercase();
+        right = expected.to_ascii_lowercase();
+        (left.as_str(), right.as_str())
+    } else {
+        (actual, expected)
+    };
+    match &key[key_name.len()..] {
+        "" => value == expected,
+        "|" => {
+            value == expected
+                || value
+                    .strip_prefix(expected)
+                    .is_some_and(|s| s.starts_with('-'))
+        }
+        _ if expected.is_empty() => false,
+        "~" => value.split_ascii_whitespace().any(|v| v == expected),
+        "^" => value.starts_with(expected),
+        "$" => value.ends_with(expected),
+        "*" => value.contains(expected),
+        _ => false,
+    }
+}
+
 fn matches_simple(
     node: &UiNode,
     atom: &str,
@@ -2817,12 +2951,10 @@ fn matches_simple(
         }
         Some(attr) if attr.starts_with('[') && attr.ends_with(']') => {
             let attr = &attr[1..attr.len() - 1];
-            let (key, value) = attr
-                .split_once('=')
-                .map_or((attr, None), |(k, v)| (k, Some(v)));
-            node.attributes.iter().any(|a| {
-                a.role == Role::Literal && a.name == key && value.is_none_or(|v| a.value == v)
-            }) || (key.starts_with("data-") && has(atom))
+            node.attributes
+                .iter()
+                .any(|a| a.role == Role::Literal && attribute_matches(attr, &a.name, &a.value))
+                || (attr.starts_with("data-") && has(atom))
         }
         Some(exclude) if exclude.starts_with('!') => !exclude[1..].split(',').any(|part| {
             let Some(attr) = part.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
@@ -3021,6 +3153,33 @@ mod selector_list_tests {
         assert!(!style.layout.contains_key("padding.left"));
     }
     #[test]
+    fn late_border_color_and_item_blockification() {
+        let c=ruvue_compiler::compile(r#"<template><window><div class="item"/></window></template>
+            <style>window {display:grid} .item {display:inline-grid;border-width:2px;border-color:currentColor;
+            border-style:solid;color:blue} .item:hover { border-style:none }</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let parent = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
+        for (flags, width) in [(0, "length(2.0)"), (1, "length(0.0)")] {
+            let style =
+                Style::lower(&c.root.children[0], &refs, Some(&parent), &[], flags, 800.).unwrap();
+            assert_eq!(style.layout["display"], "Display::Grid");
+            assert_eq!(style.layout["border.top"], width);
+            assert_eq!(style.border, (flags == 0).then(|| style.text_ink()));
+        }
+    }
+    #[test]
+    fn static_attribute_operators_and_flags() {
+        let c=ruvue_compiler::compile(r#"<template><div class="x card" data-ui="Menu-top"/></template>
+           <style>[class~=card][data-ui^=menu i][data-ui$=top][data-ui*=nu][data-ui|=Menu]{color:blue}
+           [data-ui^=menu s]{color:green} [data-ui*=""]{background-color:red}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let style = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        assert_eq!(style.color, Some(0x0000ff));
+        assert_eq!(style.background, None);
+        assert!(!attribute_matches("data-ui^=menu;s", "data-ui", "Menu-top"));
+        assert!(!attribute_matches("class~=car", "class", "x card"));
+    }
+    #[test]
     fn nested_compound_logic_preserves_specificity() {
         let c = ruvue_compiler::compile(
             r#"<template><window><button class="sample" disabled>OK</button></window></template>
@@ -3108,6 +3267,32 @@ mod selector_list_tests {
         assert!(effects::translation("0 10%").is_none());
     }
 
+    #[test]
+    fn substituted_animation_name_and_timing_bind_after_cascade() {
+        let c = ruvue_compiler::compile(
+            r#"<template><div class="item"/></template>
+            <style>@keyframes pulse {from {opacity:0} to {opacity:1}}
+            .item {animation:var(--empty) var(--name) calc(var(--time) * 2) linear forwards;
+             --empty:; --time:125ms; --name:pulse;outline:2px solid currentColor;color:#f00;}
+            .item:hover {animation:initial;}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let base = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        let anim = &base.effects.motion.as_ref().unwrap().animations[0];
+        assert_eq!(anim.timing.name, "pulse");
+        assert_eq!(anim.timing.duration, 250_000_000);
+        assert_eq!(base.outer_outline, Some((2., base.text_ink())));
+        let reset = Style::lower(&c.root, &refs, None, &[], 1, 640.).unwrap();
+        assert!(
+            reset
+                .effects
+                .motion
+                .as_ref()
+                .is_none_or(|m| m.animations.is_empty())
+        );
+    }
     #[test]
     fn measured_transitions_follow_the_final_cascade() {
         for (suffix, ns) in [

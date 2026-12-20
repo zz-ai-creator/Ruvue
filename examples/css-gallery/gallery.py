@@ -41,7 +41,7 @@ def compare(cli, browser, name):
     html += '<style>body{margin:0}window{display:block}</style>' + markup
     reference = folder / "reference.html"
     reference.write_text(html, encoding="utf8")
-    for state in ("base", "focus"):
+    for state in ("base", "focus", "settled"):
         (folder / (state + ".png")).unlink(missing_ok=True)
     result = subprocess.run([cli, "test", app, "--engine", "native", "--scenario",
                              ROOT / "smoke.json", "--json"], cwd=folder, capture_output=True, timeout=480)
@@ -75,8 +75,19 @@ def compare(cli, browser, name):
                 ("x", 0), ("y", 0), ("x", box["width"]), ("y", box["height"])))
             label = row.locator(".exhibit-label").inner_text()
             row_errors[label] = round(sum(ImageStat.Stat(diff.crop(rect)).mean) / 3, 3)
-        yield dict(library=name, state=state, mae=round(mae, 3), within_mae=mae <= 1.5,
-                   row_mae=row_errors), (chrome, native, diff)
+        result = dict(library=name, state=state, mae=round(mae, 3), within_mae=mae <= 1.5,
+                      row_mae=row_errors)
+        if state == "focus":
+            # Chromium fast-forwards finite animations. Retain the original
+            # immediate comparison and also check the native settled state.
+            settled = Image.open(folder / "settled.png").convert("RGB")
+            if settled.size != chrome.size:
+                raise ValueError("Settled viewport mismatch")
+            delta = ImageChops.difference(chrome, settled)
+            delta.save(folder / "diff-settled.png")
+            error = sum(ImageStat.Stat(delta).mean) / 3
+            result.update(settled_mae=round(error, 3), settled_pass=error <= 1.5)
+        yield result, (chrome, native, diff)
     page.close()
 
 
@@ -115,6 +126,7 @@ def main():
     report.save(OUT / "comparison.png")
     (OUT / "summary.json").write_text(json.dumps(rows, indent=2), encoding="utf8")
     failures = [r["library"] + "-" + r["state"] for r in rows if not r["within_mae"]]
+    failures.extend(r["library"] + "-settled" for r in rows if not r.get("settled_pass", True))
     if failures:
         raise SystemExit("Gallery frames above MAE 1.5: " + ", ".join(failures))
 

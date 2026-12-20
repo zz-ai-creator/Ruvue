@@ -24,6 +24,12 @@ const COMMANDS: &[&str] = &[
 ];
 pub(super) use crate::elements::TAGS;
 
+fn view_format(header: &[u8]) -> Result<String> {
+    match header.get(..8) {
+        Some([b'R', b'V', b'U', b'I', v @ (2 | 3), 0, 0, 0]) => Ok(format!("rvui-binary-v{v}")),
+        _ => Err("Unsupported RVUI header".into()),
+    }
+}
 pub(super) fn capabilities() -> Value {
     let protocol: Value =
         serde_json::from_str(include_str!("ruvis_protocol.json")).expect("valid protocol");
@@ -122,6 +128,7 @@ pub(super) fn capabilities() -> Value {
         },
     });
     rust_view["release"] = json!({"viewFormat":"rvui-binary-v2","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size","staticCrt":"--static-crt"});
+    rust_view["release"]["viewFormats"] = json!(["rvui-binary-v2", "rvui-binary-v3"]);
     let mut capabilities = json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}});
     capabilities["cssLite"]["documentCascade"] = json!({
         "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
@@ -148,12 +155,40 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["cssLite"]["fontRelativeLengths"] = json!(["em", "rem"]);
     capabilities["cssLite"]["fontPercentages"] = json!(["font-size", "line-height"]);
-    capabilities["cssLite"]["logicalSelectorAtoms"] = json!(["type", "static-attribute", ":root"]);
+    capabilities["cssLite"]["logicalSelectorAtoms"] = json!([
+        "type",
+        "class",
+        "static-attribute",
+        ":root",
+        "universal",
+        "compound"
+    ]);
+    capabilities["cssLite"]["staticAttributes"] = json!({"operators":["=","~=","|=","^=","$=","*="],"flags":["i","s"],"values":"ASCII word, hyphen, underscore or empty"});
+    capabilities["cssLite"]["selectorFunctions"] =
+        json!({"compound":[":is",":where",":not"],"depth":16});
+    capabilities["cssLite"]["liveRelations"] = json!({
+        "operators":[":checked",":has(compound)",":has(> compound)","+", "~"],
+        "sources":["type","class","static-attribute","input:checked"],
+        "maxPredicates":10,"projectedRows":true
+    });
+    capabilities["cssLite"]["conditions"] = json!({
+        "width":{"fractional":true,"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
+        "supports":{"operators":["not","and","or"],"partial":true,"families":["color","background-color","appearance","display","overflow"]}
+    });
+    capabilities["cssLite"]["cascade"] = json!({"rollback":["revert","revert-layer"],"exactProperty":true,"emptyCustomProperties":true});
+    capabilities["cssLite"]["textTransform"] =
+        json!(["none", "uppercase", "lowercase", "capitalize"]);
+    capabilities["cssLite"]["itemBlockification"] =
+        json!(["inline-block", "inline-grid", "inline-flex"]);
     capabilities["cssLite"]["outlineOffset"] = json!("signed-px");
     capabilities["cssLite"]["sceneTypography"] = json!([
         "letter-spacing",
         "font-feature-settings",
-        "font-variation-settings"
+        "font-variation-settings",
+        "font-kerning",
+        "font-variant-numeric",
+        "font-variant-ligatures",
+        "font-variant-caps"
     ]);
     let motion = json!([
         "opacity",
@@ -591,7 +626,12 @@ pub fn execute(o: &Options) -> Result<Value> {
                 )?;
                 result["source"] = json!(path);
                 result["view"] = json!(path.with_extension("rvui"));
-                result["viewFormat"] = json!("rvui-binary-v2");
+                let mut header = [0; 8];
+                std::io::Read::read_exact(
+                    &mut std::fs::File::open(path.with_extension("rvui"))?,
+                    &mut header,
+                )?;
+                result["viewFormat"] = json!(view_format(&header)?);
             }
         }
         "emit" => {
@@ -636,8 +676,9 @@ pub fn execute(o: &Options) -> Result<Value> {
                 let renderer = if offline { "software" } else { &o.renderer };
                 // Watch uses line-framed JSON. Packaged views never pass through UTF-8.
                 let bytes = if !o.watch && o.dynamic_view {
-                    result["viewFormat"] = json!("rvui-binary-v2");
-                    program.binary_view(engine, renderer, mode)?
+                    let bytes = program.binary_view(engine, renderer, mode)?;
+                    result["viewFormat"] = json!(view_format(&bytes)?);
+                    bytes
                 } else {
                     serde_json::to_vec(&program.development_ir(engine, renderer, mode)?)?
                 };

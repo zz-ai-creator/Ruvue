@@ -207,7 +207,7 @@ fn bind_frames_with(
             if !matches!(d.name.as_str(), "animation" | "animation-name")
                 || matches!(
                     d.source.to_ascii_lowercase().as_str(),
-                    "none" | "revert" | "revert-layer"
+                    "none" | "initial" | "unset" | "revert" | "revert-layer"
                 )
             {
                 return true;
@@ -436,20 +436,17 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
     } else if p.try_parse(|q| q.expect_delim('*')).is_ok() {
         atoms.push("@*".into());
     }
-    loop {
-        let Ok(atom) = p.try_parse(|q| -> Parsed<String> {
-            match q.next_including_whitespace_and_comments()? {
-                Token::Delim('.') => simple_name(q),
-                Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
-                Token::Colon => {
-                    q.expect_ident_matching("checked")?;
-                    Ok("@checked".into())
-                }
-                _ => Err(ParseError::unexpected_token()),
+    while let Ok(atom) = p.try_parse(|q| -> Parsed<String> {
+        match q.next_including_whitespace_and_comments()? {
+            Token::Delim('.') => simple_name(q),
+            Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
+            Token::Colon => {
+                q.expect_ident_matching("checked")?;
+                Ok("@checked".into())
             }
-        }) else {
-            break;
-        };
+            _ => Err(ParseError::unexpected_token()),
+        }
+    }) {
         atoms.push(atom);
     }
     if atoms.is_empty() {
@@ -509,16 +506,32 @@ fn attribute_atom(p: &mut Parser<'_>) -> Parsed<String> {
     if p.is_exhausted() {
         return Ok(format!("@[{name}]"));
     }
-    p.expect_delim('=')?;
-    let value = p.expect_ident_or_string()?;
-    if value.is_empty()
-        || !value
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    let op = match p.next()? {
+        Token::Delim('=') => "=",
+        Token::IncludeMatch => "~=",
+        Token::DashMatch => "|=",
+        Token::PrefixMatch => "^=",
+        Token::SuffixMatch => "$=",
+        Token::SubstringMatch => "*=",
+        _ => return Err(ParseError::unexpected_token()),
+    };
+    let value = p.expect_ident_or_string()?.to_string();
+    if !value
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
     {
         return Err(ParseError::unexpected_token());
     }
-    Ok(format!("@[{name}={value}]"))
+    let flag = if p.is_exhausted() {
+        ""
+    } else {
+        match p.expect_ident_cloned()?.to_ascii_lowercase().as_ref() {
+            "i" => ";i",
+            "s" => ";s",
+            _ => return Err(ParseError::unexpected_token()),
+        }
+    };
+    Ok(format!("@[{name}{op}{value}{flag}]"))
 }
 fn simple_name(p: &mut Parser<'_>) -> Parsed<String> {
     let name = p.expect_ident_cloned()?;
@@ -1191,6 +1204,33 @@ fn exclusion(p: &mut Parser<'_>) -> Parsed<String> {
 
 fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
     p.expect_delim('&')?;
+    if p.is_exhausted() {
+        return Ok(parents.clone());
+    }
+    if let Ok(op) = p.try_parse(|q| -> Parsed<_> {
+        match q.next()? {
+            Token::Delim('+') => Ok("prev"),
+            Token::Delim('~') => Ok("earlier"),
+            _ => Err(ParseError::unexpected_token()),
+        }
+    }) {
+        let subject = relative_atom(p)?
+            .replace('&', ".")
+            .replace("@checked", "@self(@checked)");
+        return parents
+            .iter()
+            .map(|(name, scope)| {
+                let simple = name.replace("@self(@checked)", "@checked");
+                if simple.contains([' ', ':', '(', ')', '>']) {
+                    return Err(ParseError::unexpected_token());
+                }
+                Ok((
+                    format!("{subject}.@{op}({})", simple.replace('.', "&")),
+                    *scope,
+                ))
+            })
+            .collect();
+    }
     let child = p.try_parse(|q| q.expect_delim('>')).is_ok();
     if child || p.try_parse(|q| q.expect_whitespace().map(|_| ())).is_ok() {
         let (tail, _) = sheet.selector(p, false)?;
@@ -1205,6 +1245,17 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             })
             .collect();
     }
+    let mut compound = String::new();
+    while let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
+        let atom = attached_atom(q, 0)?;
+        if atom.starts_with("@not(") {
+            return Err(ParseError::unexpected_token());
+        }
+        Ok(atom)
+    }) {
+        compound.push('.');
+        compound.push_str(&atom);
+    }
     let state = p.try_parse(state_name).ok();
     let guards = if p
         .try_parse(|q| {
@@ -1218,20 +1269,22 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     } else {
         String::new()
     };
-    if state.is_none() && guards.is_empty() {
+    if compound.is_empty() && state.is_none() && guards.is_empty() {
         return Err(ParseError::unexpected_token());
     }
     parents
         .iter()
         .map(|(name, scope)| {
-            let (base, old) = name.split_at(name.find(':').unwrap_or(name.len()));
-            if name.contains(' ') || (!old.is_empty() && state.is_some()) {
+            let last = name.rsplit(' ').next().unwrap_or_default();
+            let (base, old) =
+                name.split_at(name.len() - last.len() + last.find(':').unwrap_or(last.len()));
+            if name.contains("::") || (!old.is_empty() && state.is_some()) {
                 return Err(ParseError::unexpected_token());
             }
             let suffix = state
                 .as_ref()
                 .map_or_else(|| old.to_string(), |s| format!(":{s}"));
-            Ok((format!("{base}{guards}{suffix}"), *scope))
+            Ok((format!("{base}{compound}{guards}{suffix}"), *scope))
         })
         .collect()
 }
@@ -1677,10 +1730,23 @@ mod recovery_tests {
     }
 
     #[test]
+    fn nested_atoms_and_siblings_keep_their_subject() {
+        let rules=parse(".bar { & {color:blue} &.selected[title] { color:red } &:checked { & + .next { color:green } } }",0).unwrap();
+        let names = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            ["bar", "bar.selected.@[title]", "next.@prev(bar&@checked)"]
+        );
+    }
+    #[test]
     fn nested_edges_preserve_relation_and_focus_state() {
         let mut report = Recovery::default();
         let rules = parse_rules(
-            ".container { & > .item, & .deep, &>*, &:focus-within, & + .next {color:red} }",
+            ".container { & > .item, & .deep, &>*, &:focus-within, & + .next, & + + .bad {color:red} }",
             0,
             Some(&mut report),
         )
@@ -1692,7 +1758,8 @@ mod recovery_tests {
                 "container> item",
                 "container deep",
                 "container> @*",
-                "container:focus-within"
+                "container:focus-within",
+                "next.@prev(container)"
             ]
         );
     }

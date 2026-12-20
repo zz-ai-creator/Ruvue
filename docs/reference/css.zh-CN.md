@@ -13,6 +13,8 @@
 - angles · `deg` `grad` `rad` `turn`
 - animations · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
+- cascade · `{"emptyCustomProperties": true, "exactProperty": true, "rollback": ["revert", "revert-layer"]}`
+- conditions · `{"supports": {"families": ["color", "background-color", "appearance", "display", "overflow"], "operators": ["not", "and", "or"], "partial": true}, "width": {"and": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "screen": true}}`
 - documentCascade · `{"independentLayout": true, "order": ["html", "body", "window"], "remRoot": "html"}`
 - fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`
 - fontPercentages · `font-size` `line-height`
@@ -20,18 +22,23 @@
 - gridGapAliases · `grid-gap` `grid-row-gap` `grid-column-gap`
 - individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`
 - interaction · `{"appearance": ["button", "checkbox", "radio", "progress", "select-indicator"], "cursor": ["auto", "default", "pointer", "text", "grab", "grabbing", "crosshair", "move", "col-resize", "row-resize", "ew-resize", "ns-resize", "not-allowed", "no-drop", "none"], "overscrollBehavior": {"scope": "wheel-chain-both-axes", "values": ["auto", "contain", "none"]}, "userSelect": {"target": "scene-text", "values": ["auto", "text", "none"]}}`
+- itemBlockification · `inline-block` `inline-grid` `inline-flex`
 - layoutShorthands · `place-items` `place-content` `place-self` `flex-flow` `gap`
-- logicalSelectorAtoms · `type` `static-attribute` `:root`
+- liveRelations · `{"maxPredicates": 10, "operators": [":checked", ":has(compound)", ":has(> compound)", "+", "~"], "projectedRows": true, "sources": ["type", "class", "static-attribute", "input:checked"]}`
+- logicalSelectorAtoms · `type` `class` `static-attribute` `:root` `universal` `compound`
 - media · `min-width` `max-width` `prefers-reduced-motion`
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
 - outlineOffset · `signed-px`
 - parser · `cssparser`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
-- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings`
+- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
+- selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
+- staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
+- textTransform · `none` `uppercase` `lowercase` `capitalize`
 - transitions · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
 - units · `px` `%` `rem` `vw` `vh`
 - dynamicStyles · `{"arrays": true, "keys": ["camelCase", "kebab-case"], "lengthUnits": ["px", "%"], "numericLength": "logical-px", "paint": ["color", "background", "background-color"]}`
@@ -49,14 +56,14 @@
 | div | `aspect-ratio` | `2 / 1` | 接受  |
 | div | `background` | `#123456` | 接受  |
 | div | `background-color` | `rgba(0,0,0,0.5)` | 接受  |
-| div | `background-image` | `linear-gradient(to right, red, transparent, blue)` | 拒绝 RV9001 |
+| div | `background-image` | `linear-gradient(to right, red, transparent, blue)` | 接受  |
 | div | `border` | `1px solid #000` | 接受  |
 | div | `border-bottom` | `1px solid #000` | 拒绝 RV9001 |
 | div | `border-color` | `#123456` | 接受  |
 | div | `border-left` | `1px solid #000` | 拒绝 RV9001 |
 | div | `border-radius` | `6px` | 接受  |
 | div | `border-right` | `1px solid #000` | 拒绝 RV9001 |
-| div | `border-style` | `solid` | 拒绝 RV9001 |
+| div | `border-style` | `solid` | 接受  |
 | div | `border-top` | `1px solid #000` | 拒绝 RV9001 |
 | div | `border-width` | `1px` | 接受  |
 | div | `bottom` | `0` | 接受  |

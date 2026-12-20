@@ -2533,8 +2533,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         writeln!(out, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(
             out,
-            "class_fields:&{:?},relations:&{:?},",
-            node.class_fields, node.relations
+            "class_fields:&{:?},relations:&{:?},text_case:&{:?},",
+            node.class_fields,
+            node.relations,
+            node.live_styles
+                .iter()
+                .map(|s| s.text_case)
+                .collect::<Vec<_>>()
         )
         .unwrap();
         writeln!(

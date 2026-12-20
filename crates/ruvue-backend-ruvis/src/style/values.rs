@@ -47,18 +47,24 @@ impl Length {
 #[derive(Clone, Copy)]
 enum Term {
     Number(f32),
+    Time(f32),
+    Angle(f32),
     Length(Length),
 }
 impl Term {
     fn scale(self, f: f32) -> Self {
         match self {
             Self::Number(n) => Self::Number(n * f),
+            Self::Time(n) => Self::Time(n * f),
+            Self::Angle(n) => Self::Angle(n * f),
             Self::Length(l) => Self::Length(l.times(f)),
         }
     }
     fn sum(self, r: Self) -> Option<Self> {
         match (self, r) {
             (Self::Number(a), Self::Number(b)) => Some(Self::Number(a + b)),
+            (Self::Time(a), Self::Time(b)) => Some(Self::Time(a + b)),
+            (Self::Angle(a), Self::Angle(b)) => Some(Self::Angle(a + b)),
             (Self::Length(a), Self::Length(b)) => Some(Self::Length(a.plus(b))),
             _ => None,
         }
@@ -74,6 +80,9 @@ fn term(p: &mut Parser, depth: u8) -> Parsed<Term> {
         Token::Number { value, .. } => return Ok(Number(*value)),
         Token::Percentage { unit_value, .. } => l.percent = *unit_value,
         Token::Dimension { value, unit, .. } => match &**unit {
+            "ms" => return Ok(Time(*value)),
+            "s" => return Ok(Time(*value * 1000.)),
+            "deg" => return Ok(Angle(*value)),
             "px" => l.px = *value,
             "vw" => l.vw = *value / 100.,
             "vh" => l.vh = *value / 100.,
@@ -90,7 +99,9 @@ fn term(p: &mut Parser, depth: u8) -> Parsed<Term> {
                 let invalid = ParseError::unexpected_token;
                 let choose = |a: Term, b: Term, min: bool| {
                     let (x, y) = match (a, b) {
-                        (Number(x), Number(y)) => (x, y),
+                        (Number(x), Number(y)) | (Time(x), Time(y)) | (Angle(x), Angle(y)) => {
+                            (x, y)
+                        }
                         (Length(x), Length(y))
                             if x.vw == y.vw && x.vh == y.vh && x.percent == y.percent =>
                         {
@@ -158,7 +169,7 @@ fn numeric(s: &str) -> Option<Term> {
     let result = term(&mut p, 0).ok()?;
     p.expect_exhausted().ok()?;
     match result {
-        Term::Number(n) if n.is_finite() => Some(result),
+        Term::Number(n) | Term::Time(n) | Term::Angle(n) if n.is_finite() => Some(result),
         Term::Length(l) if [l.px, l.percent, l.vw, l.vh].iter().all(|v| v.is_finite()) => {
             Some(result)
         }
@@ -222,6 +233,8 @@ fn expand(
             Token::Dimension { value, unit, .. } if units.is_some() => {
                 let (factor, suffix) = match unit.to_ascii_lowercase().as_str() {
                     "px" => (1., "px"),
+                    "ms" => (1., "ms"),
+                    "s" => (1., "s"),
                     "in" => (96., "px"),
                     "cm" => (96. / 2.54, "px"),
                     "mm" => (96. / 25.4, "px"),
@@ -283,6 +296,8 @@ fn expand(
                 {
                     match numeric(&raw).ok_or_else(ParseError::unexpected_token)? {
                         Term::Number(n) => out.push_str(&n.to_string()),
+                        Term::Time(n) => out.push_str(&format!("{n}ms")),
+                        Term::Angle(n) => out.push_str(&format!("{n}deg")),
                         Term::Length(l) if l.percent == 0. && l.vw == 0. && l.vh == 0. => {
                             out.push_str(&format!("{}px", l.px))
                         }
@@ -387,4 +402,28 @@ pub fn resolve(
     units: Option<FontUnits>,
 ) -> Option<String> {
     expand(&mut Parser::new(raw), tokens, &mut vec![], units, 0).ok()
+}
+
+#[test]
+fn substituted_motion_preserves_dimensions_and_rejects_incompatible_sums() {
+    let tokens = BTreeMap::from([
+        ("--delay".into(), "0.25s".into()),
+        ("--turn".into(), "0.5turn".into()),
+    ]);
+    let units = Some(FontUnits {
+        rem: 16.,
+        em: 16.,
+        font_percentage: false,
+    });
+    let eval = |value| resolve(value, &tokens, units);
+    assert_eq!(
+        eval("opacity clamp(50ms, calc(var(--delay) / 2), 2s) ease").as_deref(),
+        Some("opacity 125ms ease")
+    );
+    assert_eq!(
+        eval("rotate(calc(var(--turn) - 45deg))").as_deref(),
+        Some("rotate(135deg)")
+    );
+    assert!(eval("calc(1ms + 2deg)").is_none());
+    assert!(eval("min(20px,1s)").is_none());
 }

@@ -309,6 +309,24 @@ fn shape_content(
     }
     Ok(pieces)
 }
+// Change only presentation, leaving model values and editor text intact.
+fn css_case(text:&str,mode:u8,word:&mut bool)->String{
+    match mode{
+        1=>text.to_uppercase(),
+        2=>text.to_lowercase(),
+        3=>{
+            let mut out=String::new();
+            for ch in text.chars(){
+                if !*word && ch.is_alphabetic(){out.extend(ch.to_uppercase());}
+                else{out.push(ch);}
+                if ch.is_alphanumeric(){*word=true;}
+                else if ch!='\'' && ch!='’'{*word=false;}
+            }
+            out
+        }
+        _=>text.to_owned(),
+    }
+}
 fn names_from_content(role: Option<&str>) -> bool {
     matches!(role, Some("alert" | "tooltip" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
@@ -374,6 +392,7 @@ struct Template {
     inline: ViewTable<(&'static str, &'static str)>,
     disabled: Option<&'static str>,
     mask: usize,
+    text_case: ViewTable<u8>,
     relations: ViewTable<[usize; 4]>,
     class_fields: ViewTable<&'static str>,
     system: bool,
@@ -1641,6 +1660,10 @@ impl Live {
             if let (Some(text), Visual::Text(value, ..)) = (&d.text, &mut visual) {
                 value.clone_from(text);
             }
+            let case=t.text_case.get(variant).copied().unwrap_or_default();
+            if case!=0 && t.editor.is_none() && let Visual::Text(value, ..)=&mut visual{
+                *value=css_case(value,case,&mut false);
+            }
             let clip_children = layout.overflow.x != ui::taffy::Overflow::Visible
                 && layout.overflow.y != ui::taffy::Overflow::Visible;
             let width = layout.size.width;
@@ -1989,11 +2012,13 @@ impl Live {
             let selectable = selectable.or_else(|| prev.as_ref().and_then(|m| t.interaction.get(m.variant)?.1.map(|_|false)));
             extras.push((h, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll));
             if !d.sections.is_empty() {
-                styled_text.push((h, d.sections.clone(), t.run_styles[variant].as_ref()));
+                let mut word=false;
+                let sections=d.sections.iter().map(|s|css_case(s,case,&mut word)).collect::<Vec<_>>();
+                styled_text.push((h, sections, t.run_styles[variant].as_ref()));
             } else if t.run_styles.iter().any(|runs| !runs.is_empty())
                 && let Some(text) = d.text.clone().or_else(|| t.literal_text.map(|i| STRINGS[i].to_owned()))
             {
-                styled_text.push((h, vec![text], t.run_styles[variant].as_ref()));
+                styled_text.push((h, vec![css_case(&text,case,&mut false)], t.run_styles[variant].as_ref()));
             }
             if t.editor.is_some() {
                 let value = d.text.as_deref().unwrap();
