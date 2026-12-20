@@ -2,7 +2,7 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (78)
+## Documentation (79)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -54,6 +54,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [在 VS Code 预览 .rv](guide/vscode.zh-CN.md) · `guide/vscode.zh-CN.md`
 - [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
 - [构建并验证任务列表](guide/workflow.zh-CN.md) · `guide/workflow.zh-CN.md`
+- [可选宿主功能与体积实测](host-features-plan.zh-CN.md) · `host-features-plan.zh-CN.md`
 - [Ruvue 可选国际化模块计划](i18n-plan.zh-CN.md) · `i18n-plan.zh-CN.md`
 - [Ruvue language and components](language.md) · `language.md`
 - [Ruvue 语言与组件](language.zh-CN.md) · `language.zh-CN.md`

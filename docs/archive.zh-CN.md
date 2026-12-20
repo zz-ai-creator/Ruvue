@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (78)
+## 使用与工程文档 (79)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -54,6 +54,7 @@
 - [在 VS Code 预览 .rv](guide/vscode.zh-CN.md) · `guide/vscode.zh-CN.md`
 - [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
 - [构建并验证任务列表](guide/workflow.zh-CN.md) · `guide/workflow.zh-CN.md`
+- [可选宿主功能与体积实测](host-features-plan.zh-CN.md) · `host-features-plan.zh-CN.md`
 - [Ruvue 可选国际化模块计划](i18n-plan.zh-CN.md) · `i18n-plan.zh-CN.md`
 - [Ruvue language and components](language.md) · `language.md`
 - [Ruvue 语言与组件](language.zh-CN.md) · `language.zh-CN.md`

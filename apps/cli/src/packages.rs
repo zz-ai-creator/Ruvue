@@ -283,6 +283,19 @@ impl Commands for Project {
         let c = &p.config;
         o.project = Some(self.clone());
         o.manifest = Some(p.root.join("Cargo.toml"));
+        if let Some(request) = &c.runtime.host_features {
+            let normalized = ruvue_build::host_features::normalize(request.iter().cloned())?;
+            if o.host_features
+                .as_ref()
+                .is_some_and(|cli| cli != &normalized)
+            {
+                return Err(
+                    "--host-features conflicts with package.metadata.ruvue.runtime.host-features"
+                        .into(),
+                );
+            }
+            o.host_features = Some(normalized);
+        }
         if o.ruvis_path.is_none() {
             o.ruvis_path = c.ruvis_path.as_ref().map(|s| p.root.join(s))
         }
@@ -306,6 +319,31 @@ impl Commands for Project {
             )
         {
             o.texture |= c.renderer.texture.is_some();
+        }
+        if o.command == "prepare"
+            && let Some(selected) = &o.host_features
+        {
+            let selected = ruvue_build::host_features::resolve(selected, false)?;
+            let data = metadata(&p.root.join("Cargo.toml"), true)?;
+            let nodes = data["resolve"]["nodes"]
+                .as_array()
+                .ok_or("Missing Cargo resolution")?;
+            let root = nodes
+                .iter()
+                .find(|v| v["id"] == self.id)
+                .ok_or("Missing Cargo root")?;
+            let edge = root["deps"]
+                .as_array()
+                .and_then(|edges| edges.iter().find(|d| d["name"] == "ruvis"))
+                .ok_or(
+                    "Modular prepare requires a direct ruvis dependency with matching features",
+                )?;
+            let renderer = nodes
+                .iter()
+                .find(|v| v["id"] == edge["pkg"])
+                .ok_or("Missing Ruvis package")?;
+            let actual: Vec<String> = serde_json::from_value(renderer["features"].clone())?;
+            ruvue_build::host_features::verify(&selected, &actual)?;
         }
         o.validate()?;
         if let Some(entry) = &c.entry

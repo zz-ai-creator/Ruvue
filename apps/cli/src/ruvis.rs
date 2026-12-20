@@ -491,6 +491,12 @@ pub fn execute(o: &Options) -> Result<Value> {
             eprintln!("warning RV9101: {warning}. Set display: flex or remove the declaration.");
         }
     }
+    if let Some(request) = &o.host_features {
+        ruvue_build::host_features::check_program(&program, request)?;
+        if cmd == "render" && !request.iter().any(|f| f == "png") {
+            return Err("PNG output requires host feature png".into());
+        }
+    }
     let offline = matches!(cmd, "tree" | "render" | "test");
     let assets = if matches!(
         cmd,
@@ -557,6 +563,11 @@ pub fn execute(o: &Options) -> Result<Value> {
                 desktop_script_host(&program, engine, &o.renderer)
             };
             let mut hash = Sha256::new();
+            if let Some(request) = &o.host_features {
+                hash.update(serde_json::to_vec(&ruvue_build::host_features::resolve(
+                    request, false,
+                )?)?);
+            }
             for field in [engine, &o.renderer, &host] {
                 hash.update(field.as_bytes());
                 hash.update([0]);
@@ -589,7 +600,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             }
             result["checkMode"] = json!(if o.fast { "contracts" } else { "full" });
             result["nativeChecked"] = json!(false);
-            if !o.fast && (rust || has_rs || o.complex_scripts) {
+            if !o.fast && (rust || has_rs || o.complex_scripts || o.host_features.is_some()) {
                 let mut code = source(&program, true, false, "software", engine, o.release, false);
                 ruvue_build::bindings::install(
                     o.project.as_ref(),
@@ -1391,6 +1402,39 @@ fn build(
     } else {
         None
     };
+    let ui_only = offline && imports.is_none_or(|i| i.is_empty());
+    let mut api = if ui_only {
+        vec!["ui".to_string()]
+    } else {
+        vec!["desktop".to_string()]
+    };
+    let explicit = o.host_features.is_some();
+    let specialized;
+    let source = if let Some(request) = &o.host_features {
+        if o.renderer == "gles" || o.texture || o.complex_scripts {
+            return Err(
+                "Explicit --host-features currently requires software without --complex-scripts"
+                    .into(),
+            );
+        }
+        let root = ruvis.as_ref().ok_or(
+            "--host-features requires a modular --ruvis-path. Omit it to keep the full registry defaults.",
+        )?;
+        let table = fs::read_to_string(root.join("Cargo.toml"))?.parse::<toml::Table>()?;
+        api = ruvue_build::host_features::resolve(request, ui_only)?;
+        for f in &api {
+            if table.get("features").and_then(|v| v.get(f)).is_none() {
+                return Err(format!(
+                    "Selected Ruvis lacks feature {f}. Use a modular --ruvis-path"
+                )
+                .into());
+            }
+        }
+        specialized = ruvue_build::host_features::specialize(source, &api);
+        specialized.as_str()
+    } else {
+        source
+    };
     let mut target = policy.target(engine);
     if o.static_crt {
         target.push("static-crt");
@@ -1416,6 +1460,10 @@ fn build(
         &target,
         &policy.root,
     ))?);
+    if explicit {
+        digest.update(b"host-features-v1");
+        digest.update(serde_json::to_vec(&api)?);
+    }
     if o.complex_scripts {
         digest.update(b"complex-scripts");
     }
@@ -1462,11 +1510,12 @@ fn build(
     if o.complex_scripts {
         features.push("ruvis/complex-scripts");
     }
-    let api = if offline && imports.is_none_or(|i| i.is_empty()) {
-        "ui"
+    let defaults = if explicit {
+        "default-features=false,"
     } else {
-        "desktop"
+        ""
     };
+    let feature_list = serde_json::to_string(&api)?;
     let mut manifest = format!(
         r#"[workspace]
 [package]
@@ -1481,7 +1530,7 @@ path="main.rs"
 debug=0
 incremental=false
 [dependencies]
-ruvis={{{},features=["{api}"]}}
+ruvis={{{},{defaults}features={feature_list}}}
 "#,
         match &ruvis {
             Some(path) => format!("path={}", toml_path(path)?),
@@ -1672,8 +1721,22 @@ ruvis={{{},features=["{api}"]}}
         }
         return Err(err.trim().to_owned().into());
     }
+    if explicit {
+        let mut artifacts = messages()
+            .filter(|m| m["reason"] == "compiler-artifact" && m["target"]["name"] == "ruvis");
+        let first = artifacts.next().ok_or("Missing Ruvis feature report")?;
+        if artifacts.next().is_some() {
+            return Err("Multiple Ruvis artifacts. Check application dependencies with cargo tree -e features".into());
+        }
+        let actual: Vec<String> = serde_json::from_value(first["features"].clone())?;
+        ruvue_build::host_features::verify(&api, &actual)?;
+    }
     let report = if o.json {
-        toolchain::host(messages())
+        let mut report = toolchain::host(messages());
+        if explicit {
+            report["hostFeatures"] = json!(api);
+        }
+        report
     } else {
         Value::Null
     };

@@ -84,6 +84,7 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
             );
         }
         if target == "ruvis" {
+            record["features"] = msg["features"].clone();
             let manifest = msg["manifest_path"]
                 .as_str()
                 .and_then(|p| fs::read_to_string(p).ok())

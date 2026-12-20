@@ -45,6 +45,14 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "host-features": {
+          "description": "Explicit modular Ruvis features. Omit for the full legacy UI or desktop host.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": ["ui-core", "window", "svg", "png", "jpeg", "webp", "clipboard", "clipboard-files", "clipboard-image", "accessibility"]
+          }
+        },
         "engine": {
           "enum": [
             "quickjs",

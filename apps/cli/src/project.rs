@@ -13,6 +13,7 @@ pub struct Options {
     pub texture: bool,
     pub network_images: bool,
     pub complex_scripts: bool,
+    pub host_features: Option<Vec<String>>,
     pub backend: String,
     pub ruvis_path: Option<PathBuf>,
     pub entry: PathBuf,
@@ -82,6 +83,16 @@ impl Options {
                     ) =>
                 {
                     opts.texture = true
+                }
+                "--host-features"
+                    if matches!(
+                        command.as_str(),
+                        "check" | "run" | "build" | "preview" | "render" | "test" | "tree"
+                    ) && opts.host_features.is_none() =>
+                {
+                    opts.host_features = Some(ruvue_build::host_features::normalize(
+                        value()?.split(',').map(str::to_owned),
+                    )?);
                 }
                 "--complex-scripts"
                     if matches!(
@@ -215,6 +226,9 @@ impl Options {
         }
         if opts.mount && (opts.fast || opts.workspace) {
             return Err("Mounted checks require one application without --fast or --ui".into());
+        }
+        if opts.host_features.is_some() && opts.fast {
+            return Err("--host-features requires a generated host".into());
         }
         if opts.complex_scripts && opts.fast {
             return Err(

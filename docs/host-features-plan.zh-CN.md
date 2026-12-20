@@ -1,40 +1,86 @@
-# Ruvue 宿主与可选能力设计（提案）
+# 可选宿主功能与体积实测
 
-目标是让应用按交付需求选择依赖。模板和 CSS 热更新沿用已有宿主能力，不能因页面内容变化自动切换 Cargo 特性。默认兼容已有应用。本文新增的配置名均为提案。
+本地实现，尚未发布。新配置依赖支持细分特性的 Ruvis，本次核验 `a47a5d889c5fbc7c65c2d86c25dbfb1e9a996e4c`。未配置时生成清单仍使用原来的 `ui` 或 `desktop`，可继续用 crates.io 的 Ruvis 0.2.2 和原有 ruvue 依赖。请勿将候选的同名版本号当作功能依据。
 
-## 两层选择
+## CLI
 
-1. 宿主由入口决定。纯离线检查、测试或渲染且无需桌面导入时使用 UI。运行窗口、预览或依赖桌面桥接时使用 Desktop。Desktop 包含 UI。离线入口若需桌面桥接，应在构建报告解释升级原因。显式限定 UI 时报告冲突。
-2. 按功能声明能力。full 保留旧入口，精简组合只是推荐起点，各能力可单独选配。仅在明确选择时关闭无障碍，去除无障碍的实验组只用于测量。clipboard-files 隐含 clipboard。
+在仓库根执行，路径指向支持细分特性的 Ruvis 检出目录。交付桌面应用建议保留 accessibility。
 
-| 宿主 | 默认完整特性 | 精简组合 | 独立对照 |
-|---|---|---|---|
-| UI | ui | ui-core、svg、png | 去掉 png |
-| Desktop | desktop | window、svg、png、clipboard-files、accessibility | 单独去掉 png 或 accessibility |
-
-功能名以 Ruvis 新候选清单为准。旧预演使用的 ui-svg 和 desktop-svg 不作为正式入口。其他格式、图片剪贴板及 GPU 组合先检查候选清单和实际依赖树。脚本引擎、网络取图、静态 UI、CRT 及体积优化分别处理。
-
-## 配置与依赖归属
-
-建议应用入口在 Cargo.toml 中声明一次，CLI 与 ruvue-build 共用解析器。单文件可用提议的 --host-features 指定功能列表。已有工程显式配置与 CLI 冲突时报告两处来源。没有配置时沿用 full。
-
-~~~toml
-[package.metadata.ruvue.runtime]
-host-features = ["window", "svg", "png", "clipboard-files", "accessibility"]
+~~~powershell
+$renderer = "../Ruvis/target/p12"
+ruvue build examples/counter/Rust.rv --release --ruvis-path $renderer --host-features "window,svg,png,clipboard-files,accessibility" --json
+ruvue test examples/counter/Rust.rv --scenario examples/counter/smoke.json --ruvis-path $renderer --host-features "ui-core,svg,png" --json
 ~~~
 
-Cargo metadata 不会设置依赖特性。直接使用 ruvue 的应用还须显式选择 facade 特性。当前 default-features=false 仍强制 desktop，不能仅靠关闭默认特性瘦身。建议 facade 保留原有无参数桌面行为，另提供逐项特性转发。若 Cargo 无法在同一依赖边兼顾旧版和新版，采用单独的精简入口包共享宿主实现，避免把互斥行为编码成负向特性。纯 UI 入口必须先隔离依赖 desktop::Wake 的 Context、prepared! 和窗口桥接。默认包与旧注册表组合单独回归。未提供新版特性的 Ruvis 不得接收未知 feature。
+| 功能 | 启用方式及边界 |
+|---|---|
+| 基础界面 | ui-core 包含布局、文本和绘制。window 包含 ui-core 和桌面窗口 |
+| 图片 | svg、png、jpeg、webp 可分别开启。内联 SVG 需要 svg，render 导出需要 png。动态 img 的解码失败走 error 路径 |
+| 剪贴板 | clipboard 支持文字。clipboard-files 和 clipboard-image 各自包含 clipboard。图片剪贴板是底层能力，不增加脚本方法 |
+| 系统无障碍 | accessibility 启用平台适配。关闭后场景语义仍在，系统读屏无法使用该树 |
 
-## 解析与验收
+`--host-features` 接受逗号列表。显式列表开启软件宿主选择，空列表及未知名字报错。build、run、preview 需要窗口。常规 check、test、tree、render 选择 ui-core 并剔除桌面项，原生导入要求桌面时沿用桌面路径。显式仅选 ui-core 的配置不能用于桌面。暂不与 gles、纹理或 complex-scripts 组合。保留原完整配置可用这些功能。
 
-- 构建前按目标平台、实际 Cargo 参数和准确的 Ruvis 包 ID 核对声明和解析结果。跟踪应用、组件、生成宿主和驱动的特性合并。显式精简组合 遇到 ui、desktop 或未请求能力时给出依赖链和修复建议，阻止无提示扩包。缺失能力报出所需特性，不静默跳过资源。
-- 构建报告区分请求、实际启用和来源。缓存键包含宿主、规范化特性、依赖来源与目标。换能力须重建，改模板、CSS 或脚本内容不自动扩包。动态资源按运行时可用能力诊断。
-- 第一阶段验证离线和软件桌面底座、旧默认及反向依赖树。第二阶段接入 facade、CLI、prepare 和构建报告，覆盖旧依赖、冲突和缓存互切。第三阶段验证 SVG/PNG、JPEG/WebP、剪贴板与可选渲染器组合，比较同源 Release 体积、启动和实际渲染，分别报告成功与拒绝用例。
+生成清单关闭 Ruvis 默认特性。CLI 校验本地清单和 Cargo 实际产物，JSON 的 toolchain.host.hostFeatures 为入口筛选后的选择，packages 中 ruvis 的 features 为实际启用项。若依赖额外打开完整包或未请求功能，使用 `cargo tree -e features -i ruvis` 定位来源。相同列表的重排和重复项共用缓存。改变有效功能集合会更换宿主。模板、CSS 和脚本的内容变化不会自动增加能力，热更新仍受原有契约限制。
 
-## 同参数体积联验
+## Cargo 应用
 
-固定同一 Ruvis 提交、工具链、Windows x64 MSVC 目标、Cargo release 默认优化与 CRT。分别冻结离屏及桌面 Counter 的生成源码，各组只改 Ruvis 特性，保存锁、特性树、构建日志及可执行文件。比较同一宿主内相对 full 的 EXE 字节差和百分比，另列 RVUI 文件大小。去除单项时以对应精简组合为基线。构建失败单列，不沿用旧产物。离屏重跑七步场景，桌面核验窗口创建及关闭。功能缺失时应明确拒绝，不能将成功链接当作功能通过。
+单文件可以只用命令行。项目可在 Cargo.toml 声明下列配置。元数据与命令行均提供时，两份列表规范化后必须相同。元数据不会自动修改 Cargo 依赖。
 
-## 历史隔离联验证据（已替代）
+~~~toml
+[package.metadata.ruvue]
+entry = "src/Counter.rv"
 
-Ruvue a42f7c2 归档搭配 Ruvis a3c5dcc，本地 target/lean-a3c5 仅在归档内替换生成清单的特性及 facade 依赖。Windows、独立空宿主缓存、原 examples/counter/Rust.rv。离线 ui-svg 通过 smoke.json 7 步，rust-view、requiresVm=false。桌面 desktop-svg 成功构建，实测 Counter 窗口创建、正常关闭、退出码 0。两个生成清单的 cargo tree --locked -e features 均含 resvg，桌面含 arboard，均未引入 image、moxcms。examples/rust-app 的精简 facade 仅检查依赖树。记录见 test.log、desktop.log、两份 .tree 和 facade.txt。未验证图片解码、剪贴板读写、GPU、体积收益或正式 CLI 选项。主工作树未切换依赖。
+[package.metadata.ruvue.runtime]
+engine = "native"
+host-features = ["window", "svg", "png", "clipboard-files", "accessibility"]
+
+[dependencies]
+ruvis = { path = "../Ruvis/crates/ruvis", default-features = false, features = ["window", "svg", "png", "clipboard-files", "accessibility"] }
+ruvue-runtime = { path = "../Ruvue/crates/ruvue-runtime" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+~~~
+
+替换相对路径并保留业务依赖。精简 Cargo 应用直接依赖上述包。旧 ruvue 门面即使设置 default-features=false 也会启用完整 desktop，因此保留原项目时无需迁移，选择精简时才更换入口。将 src/main.rs 的 `ruvue::prepared!();` 改为下列写法，保留自己的 main 逻辑。
+
+~~~rust
+include!("../target/ruvue/app.rs");
+
+fn main() {
+    run();
+}
+~~~
+
+将 RUVIS_PATH 指向同一检出目录，再执行 `ruvue prepare` 和 `cargo check`。prepare 会验证当前平台 Cargo 解析出的直接 ruvis 依赖，支持动态及 --release 静态入口。仅调用 build.rs 时应用需自行核验 Cargo 特性合并。依赖旧门面重导出 API 的代码需要同步调整导入。本轮未验证跨目标构建、系统图片剪贴板读写或其他操作系统。
+
+## Windows x64 实测
+
+Ruvue Rust Counter，rustc 1.100.1，x86_64-pc-windows-msvc，Cargo 默认 release，动态 CRT。通过 CLI 生成两套可重用宿主，分别冻结 main.rs 后以相同参数构建。离屏源码 SHA256 前缀 100edbf1e976，桌面 3fbef1f90e44。每个系列只换 Ruvis 特性。桌面另有完全相同的 30,204 字节 RVUI 文件。这里比较 EXE，不能直接外推到静态 UI、体积优化档、安装包或其他应用。
+
+| 组合 | EXE 字节 | 相对本组完整配置减少 |
+|---|---:|---:|
+| 离屏 ui | 11,495,424 | — |
+| 离屏 ui-core、svg、png | 10,550,784 | 8.22% |
+| 离屏精简去 png | 10,542,080 | 8.29% |
+| 桌面 desktop | 14,203,904 | — |
+| 桌面 window、svg、png、clipboard-files、accessibility | 13,103,104 | 7.75% |
+| 桌面精简去 png | 12,914,688 | 9.08% |
+| 桌面精简去 accessibility | 12,593,152 | 11.34% |
+
+三组离屏各过 7 步。完整与精简 PNG 字节相同，关闭 png 后拒绝保存。离屏工具自身的基准图比较依赖 tiny-skia/png-format，故关闭 Ruvis 的 png 不会删除所有 PNG 代码。四组桌面均能创建并正常关闭。三组提供无障碍的窗口均通过 UI Automation 调用 Increment，读到 Value: 1。关闭适配时未找到 Increment，509,952 字节的节省伴随实际功能损失，不推荐作为默认值。
+
+独立动态图片实验使用相对路径加载 SVG、JPEG、PNG 和 WebP。只选 ui-core 全部报告 Failed，选 svg、png 仅对应两项 Loaded，开启四种格式后全部 Loaded。初次用错误的 @assets 路径未将资源纳入表中，该次不用于判定格式能力。
+
+另测普通 CLI 静态 Rust Release 五项组合及注册表默认桌面，两者均经 UI Automation 读到更新并正常退出。原版图片示例 5 步通过，QuickJS 和 V8 的 TypeScript Counter 各 7 步通过。七组数据只统计纯 Rust，使用联验时工作树生成的源码，包含尚未提交的视口调度改动。初版候选在联编中发生变更，其数据未纳入表格。
+
+## 复测
+
+先以同一空缓存分别运行上文的 test 和 build，生成用于体积测量的桌面宿主时**去掉 --release**，保留动态视图。取两份 JSON 的 executable 父目录作为下列参数。脚本随后统一执行 Cargo release，要求 Ruvis 工作树干净。输出目录须为新目录。
+
+~~~powershell
+python tools/host-size.py --ui $uiDir --desktop $desktopDir --renderer $renderer --out target/host-comparison
+python tools/host-size-check.py target/host-comparison --cli target/debug/ruvue.exe
+~~~
+
+第二条命令需要 Windows、PowerShell 7 和 UI Automation。检查 report.json、各目录的 Cargo.lock、features.txt、build.log、测试日志和 window.json。此次测量原始文件在本地 target/host-matrix/final。历史 desktop-svg 和 ui-svg 只用于早期预演，已由按功能组合取代。
