@@ -170,3 +170,9 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 宿主契约允许的 `aria-invalid`、`aria-expanded`、`aria-disabled`、`aria-hidden`、`aria-pressed`、`aria-required` 和 `aria-modal` 布尔绑定可驱动 CSS。存在性判断对 true 和 false 都成立。同一属性的值比较共用一个条件位，局部类与属性合计最多八个。相对选择器支持对这些属性取反。表单约束验证仍需单独实现。
 
 嵌套规则开头的 `:is()`、`:where()` 可包含显式父引用和独立祖先路径。相邻或后续同级来源支持单独否定首尾位置，或否定一个类名与首尾位置组成的条件。子元素和同类型位置按挂载顺序计算。
+
+### 标量自定义属性注册
+
+外部和内嵌样式支持 @property 注册。syntax 使用带引号的单一类型 `<number>`、`<percentage>` 或 `<angle>`，initial-value 为同类型字面量，inherits 显式指定布尔值。注册先于级联生效。计算值类型错误时先继承或恢复注册初值，再供其他变量读取。角度统一为度。其他语法和需要计算的初值保留诊断。注册本身不提供动画轨道、渐变或遮罩。
+
+computed.py 以复选框切换继承百分比和非继承数值，覆盖显式继承及取消勾选后的恢复。外部间距声明遇到缺失变量或空替换时复位相应轴并保留诊断。

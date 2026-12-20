@@ -18,8 +18,13 @@ markup = """<div class="parent">
   <button class="probe">Probe</button>
   <span class="label">Legend</span>
 <button class="empty">Empty</button>
+<button class="typed">Typed</button>
 </div>"""
-css = """.parent {display:flex;flex-direction:column;align-items:flex-start;font-size:20px;color:blue;}
+css = """@property --ratio { syntax:"<percentage>"; inherits:true; initial-value:10%; }
+@property --depth { syntax:"<number>"; inherits:false; initial-value:32; }
+.parent {width:300px;--ratio:50%;--depth:44;display:flex;flex-direction:column;align-items:flex-start;font-size:20px;color:blue;}
+.typed {--ratio:bad;--copy:var(--ratio);width:var(--copy);height:calc(var(--depth) * 1px);box-sizing:border-box;}
+.parent:has(> input:checked) .typed {--ratio:calc(30 * 1%);--depth:inherit;}
 .probe {box-sizing:border-box;font-size:16px;width:6em;max-width:82px;height:34px;}
 .label {color:red;font-size:16px;}
 .empty {--blank: ;font-size:14px;width:5em;height:26px;max-width:60px;box-sizing:border-box;}
@@ -52,6 +57,10 @@ with sync_playwright() as pw:
         width, height, size = (120, 42, 20) if i == 1 else (82, 34, 16)
         box = page.get_by_role("button", name="Probe").bounding_box()
         assert box and (box["width"], box["height"]) == (width, height), box
+        typed = page.get_by_role("button", name="Typed").bounding_box()
+        tw, th = (90, 44) if i == 1 else (150, 32)
+        assert typed and (typed["width"], typed["height"]) == (tw, th), typed
+        steps.append({"assertBounds": dict(label="Typed", width=tw, height=th, tolerance=0)})
         width_empty = 100 if i == 1 else 60
         empty = page.get_by_role("button", name="Empty").bounding_box()
         assert empty and (empty["width"],empty["height"]) == (width_empty,26), empty

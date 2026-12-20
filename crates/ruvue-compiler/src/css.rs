@@ -1433,9 +1433,77 @@ fn append_rules(
         });
     }
 }
+// A typed initial value must be independent of layout and inherited variables.
+// Keep the supported grammar identical for registrations and computed tokens.
+pub(super) fn typed_scalar(syntax: &str, raw: &str) -> Option<String> {
+    let mut p = Parser::new(raw);
+    let value = match (syntax, p.next().ok()?) {
+        ("<number>", Token::Number { value, .. }) if value.is_finite() => value.to_string(),
+        ("<percentage>", Token::Percentage { unit_value, .. }) if unit_value.is_finite() => {
+            raw.trim().to_string()
+        }
+        ("<angle>", Token::Dimension { value, unit, .. }) => {
+            let degrees = match unit.to_ascii_lowercase().as_str() {
+                "deg" => *value,
+                "rad" => value.to_degrees(),
+                "turn" => value * 360.,
+                "grad" => value * 0.9,
+                _ => return None,
+            };
+            if !degrees.is_finite() {
+                return None;
+            }
+            format!("{degrees}deg")
+        }
+        _ => return None,
+    };
+    p.is_exhausted().then_some(value)
+}
+fn property_registration(p: &mut Parser<'_>) -> Parsed<PropertyRegistration> {
+    let (mut syntax, mut inherits, mut initial) = (None, None, None);
+    while !p.is_exhausted() {
+        if p.try_parse(|p| p.expect_semicolon()).is_ok() {
+            continue;
+        }
+        let key = p.expect_ident_cloned()?;
+        p.expect_colon()?;
+        match key.to_ascii_lowercase().as_str() {
+            "syntax" => syntax = Some(p.expect_string_cloned()?.to_string()),
+            "inherits" => {
+                inherits = Some(
+                    match p.expect_ident_cloned()?.to_ascii_lowercase().as_str() {
+                        "true" => true,
+                        "false" => false,
+                        _ => return Err(ParseError::unexpected_token()),
+                    },
+                )
+            }
+            "initial-value" => {
+                p.skip_whitespace();
+                let start = p.position();
+                p.next()?;
+                initial = Some(p.slice_from(start).to_string());
+            }
+            _ => return Err(ParseError::unexpected_token()),
+        }
+        if !p.is_exhausted() {
+            p.expect_semicolon()?;
+        }
+    }
+    let syntax = syntax.ok_or_else(ParseError::unexpected_token)?;
+    let initial = typed_scalar(&syntax, &initial.ok_or_else(ParseError::unexpected_token)?)
+        .ok_or_else(ParseError::unexpected_token)?;
+    Ok(PropertyRegistration {
+        syntax,
+        initial,
+        inherits: inherits.ok_or_else(ParseError::unexpected_token)?,
+    })
+}
+
 enum Group {
     Query(Vec<Conditions>),
     Keyframes(String),
+    Property(String),
 
     Layers(Vec<Vec<String>>),
 }
@@ -1674,6 +1742,13 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             let names = p.parse_comma_separated(layer_name)?;
             return Ok(Group::Layers(names));
         }
+        if name.eq_ignore_ascii_case("property") {
+            let id = p.expect_ident_cloned()?;
+            if id.starts_with("--") && id.len() > 2 {
+                return Ok(Group::Property(id.to_string()));
+            }
+            return Err(ParseError::unexpected_token());
+        }
         if name.eq_ignore_ascii_case("keyframes") {
             return Ok(Group::Keyframes(p.expect_ident_cloned()?.to_string()));
         }
@@ -1708,6 +1783,16 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         if matches!(&media, Group::Query(query) if query.iter().all(|q|q.impossible)) {
             while p.next().is_ok() {}
             return Ok(result);
+        }
+        if let Group::Property(name) = &media {
+            let byte = self.base + start.position().byte_index();
+            let registration = property_registration(p)?;
+            let mut d = Declaration::new(name, &registration.initial, byte);
+            d.registration = Some(registration);
+            let mut rule = marker(vec![], byte);
+            rule.class = "@*".into();
+            rule.values.push(d);
+            return Ok(vec![rule]);
         }
         if let Group::Keyframes(name) = &media {
             let mut frames = vec![];
@@ -1809,7 +1894,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             for r in &mut rules {
                 match &media {
                     Group::Query(_) => {}
-                    Group::Keyframes(_) => unreachable!(),
+                    Group::Keyframes(_) | Group::Property(_) => unreachable!(),
 
                     Group::Layers(names) => {
                         r.layer.splice(0..0, names[0].clone());
@@ -1841,7 +1926,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 Group::Layers(names) => {
                     set.layer.splice(0..0, names[0].clone());
                 }
-                Group::Keyframes(_) => unreachable!(),
+                Group::Keyframes(_) | Group::Property(_) => unreachable!(),
             }
             self.animations.push(set);
         }

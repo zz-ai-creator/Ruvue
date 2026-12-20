@@ -429,7 +429,22 @@ pub struct Keyframes {
     pub byte: usize,
 }
 #[derive(Debug, Clone, Serialize)]
+pub struct PropertyRegistration {
+    pub syntax: String,
+    pub inherits: bool,
+    pub initial: String,
+}
+
+impl PropertyRegistration {
+    pub fn compute(&self, value: &str) -> Option<String> {
+        css::typed_scalar(&self.syntax, value)
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct Declaration {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub registration: Option<PropertyRegistration>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub keyframes: Option<Vec<Keyframes>>,
     pub important: bool,
@@ -468,6 +483,7 @@ impl Declaration {
         };
         Self {
             important: false,
+            registration: None,
             keyframes: None,
             name: name.into(),
             domain,

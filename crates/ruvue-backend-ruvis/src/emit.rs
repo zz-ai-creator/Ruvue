@@ -199,7 +199,8 @@ fn document_boxes(c: &mut Component) {
         let Some(subject) = rule.class.split_whitespace().next_back() else {
             return false;
         };
-        !subject.ends_with("::placeholder")
+        rule.values.iter().any(|d| d.registration.is_none())
+            && !subject.ends_with("::placeholder")
             && rule.scope.is_none_or(|id| root.scopes.contains(&id))
             && [&html, &body].into_iter().any(|node| {
                 crate::style::selector(subject)

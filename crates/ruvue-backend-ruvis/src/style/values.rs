@@ -83,6 +83,9 @@ fn term(p: &mut Parser, depth: u8) -> Parsed<Term> {
             "ms" => return Ok(Time(*value)),
             "s" => return Ok(Time(*value * 1000.)),
             "deg" => return Ok(Angle(*value)),
+            "turn" => return Ok(Angle(*value * 360.)),
+            "grad" => return Ok(Angle(*value * 0.9)),
+            "rad" => return Ok(Angle(value.to_degrees())),
             "px" => l.px = *value,
             "vw" => l.vw = *value / 100.,
             "vh" => l.vh = *value / 100.,
@@ -419,13 +422,36 @@ pub(super) fn token_reads(value: &str, names: &mut Vec<String>) -> bool {
 
 // References in an unused fallback also participate in CSS cycle detection.
 // Resolve dependencies first so a dependent can fall back from an invalid token.
-pub(super) fn compute_tokens(tokens: &mut BTreeMap<String, String>, locals: &[&str]) {
+fn percentage_math(p: &mut Parser<'_>, depth: u8) -> Parsed<()> {
+    if depth > 64 {
+        return Err(ParseError::unexpected_token());
+    }
+    while !p.is_exhausted() {
+        match p.next()? {
+            Token::Dimension { .. } => return Err(ParseError::unexpected_token()),
+            Token::Function(_) | Token::ParenthesisBlock => {
+                p.parse_nested_block(|q| percentage_math(q, depth + 1))?
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn compute_tokens(
+    tokens: &mut BTreeMap<String, String>,
+    locals: &[&str],
+    registrations: &Registrations<'_>,
+    defaults: &BTreeMap<&str, &String>,
+) {
     use std::collections::BTreeSet;
     fn visit(
         name: &str,
         tokens: &mut BTreeMap<String, String>,
         pending: &mut BTreeSet<&str>,
         stack: &mut Vec<String>,
+        registrations: &Registrations<'_>,
+        defaults: &BTreeMap<&str, &String>,
     ) {
         if let Some(start) = stack.iter().position(|k| k == name) {
             for key in &stack[start..] {
@@ -436,33 +462,57 @@ pub(super) fn compute_tokens(tokens: &mut BTreeMap<String, String>, locals: &[&s
         if !pending.remove(name) {
             return;
         }
-        let Some(value) = tokens.get(name) else {
-            return;
-        };
-        if !value.contains('(') {
-            return;
-        }
-        let mut refs = Vec::new();
-        if stack.len() >= 64 || edges(&mut Parser::new(value), &mut refs, 0).is_err() {
-            tokens.remove(name);
-            return;
-        }
-        stack.push(name.to_string());
-        for key in refs {
-            visit(&key, tokens, pending, stack)
-        }
-        stack.pop();
-        if let Some(raw) = tokens.get(name) {
-            if let Some(value) = resolve(raw, tokens, None) {
-                tokens.insert(name.into(), value);
-            } else {
+        if let Some(value) = tokens.get(name).filter(|v| v.contains('(')) {
+            let mut refs = Vec::new();
+            if stack.len() >= 64 || edges(&mut Parser::new(value), &mut refs, 0).is_err() {
                 tokens.remove(name);
+            } else {
+                stack.push(name.to_string());
+                for key in refs {
+                    visit(&key, tokens, pending, stack, registrations, defaults)
+                }
+                stack.pop();
+                if let Some(value) = tokens.get(name).and_then(|raw| resolve(raw, tokens, None)) {
+                    tokens.insert(name.into(), value);
+                } else {
+                    tokens.remove(name);
+                }
             }
+        }
+        if let Some(reg) = registrations.get(name) {
+            let computed = tokens
+                .get(name)
+                .and_then(|raw| {
+                    reg.compute(raw)
+                        .or_else(|| match (reg.syntax.as_str(), numeric(raw)?) {
+                            ("<number>", Term::Number(n)) => Some(n.to_string()),
+                            ("<angle>", Term::Angle(n)) => Some(format!("{n}deg")),
+                            ("<percentage>", Term::Length(l))
+                                if raw.contains('%')
+                                    && percentage_math(&mut Parser::new(raw), 0).is_ok()
+                                    && l.px == 0.
+                                    && l.vw == 0.
+                                    && l.vh == 0. =>
+                            {
+                                Some(format!("{}%", l.percent * 100.))
+                            }
+                            _ => None,
+                        })
+                })
+                .unwrap_or_else(|| defaults[name].clone());
+            tokens.insert(name.to_owned(), computed);
         }
     }
     let mut pending = locals.iter().copied().collect();
     for key in locals {
-        visit(key, tokens, &mut pending, &mut Vec::new())
+        visit(
+            key,
+            tokens,
+            &mut pending,
+            &mut Vec::new(),
+            registrations,
+            defaults,
+        )
     }
 }
 

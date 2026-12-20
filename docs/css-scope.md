@@ -173,3 +173,9 @@ An empty custom property suppresses the fallback in `var()`. An empty result for
 Boolean bindings on `aria-invalid`, `aria-expanded`, `aria-disabled`, `aria-hidden`, `aria-pressed`, `aria-required` and `aria-modal` can drive CSS selectors where permitted by the host contract. Presence matches both true and false. Comparisons for the same attribute share one of the eight local class and attribute conditions. Relative selectors can negate these attribute tests. This does not compute constraint validity.
 
 A nested leading `:is()` or `:where()` may contain explicit parent references and independent ancestor paths. An adjacent or general sibling source can be a single negated first/last position, optionally qualified by one class. Child and of-type positions use mounted element order.
+
+### Registered scalar properties
+
+External and embedded styles can register custom properties with @property using a single `<number>`, `<percentage>` or `<angle>` syntax (quoted), a literal initial value of the declared type and an explicit boolean inherits descriptor. Registration precedes cascade. Invalid computed values use inheritance or the registered initial value before other variables read them. Angles normalize to degrees. Other grammars and computed initial values retain diagnostics. Registration does not add animation tracks, gradients or masks.
+
+The computed.py gate checks a checkbox changing inherited percentages and a non-inherited number, including explicit inheritance and rollback. Missing and empty variables in external spacing declarations reset affected axes and retain diagnostics.

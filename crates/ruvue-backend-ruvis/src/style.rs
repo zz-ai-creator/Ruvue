@@ -279,20 +279,46 @@ fn box_shadows(s: &str, dark: bool, current: u32) -> Option<Shadows> {
 
 // Compute the element and pseudo-element custom properties separately.
 // Inherited variables are already computed in the originating scope.
+type Registrations<'a> = BTreeMap<&'a str, &'a ruvue_compiler::PropertyRegistration>;
+
 fn apply_tokens<'a>(
     tokens: &mut Arc<BTreeMap<String, String>>,
     inherited: Option<&BTreeMap<String, String>>,
     declarations: impl Iterator<Item = &'a Declaration>,
+    registrations: &Registrations<'_>,
 ) -> bool {
+    let mut defaults = BTreeMap::new();
+    for (&name, reg) in registrations {
+        let default = if reg.inherits {
+            inherited.and_then(|m| m.get(name))
+        } else {
+            None
+        }
+        .unwrap_or(&reg.initial);
+        defaults.insert(name, default);
+        if tokens.get(name) != Some(default) {
+            Arc::make_mut(tokens).insert(name.to_owned(), default.clone());
+        }
+    }
     let mut locals = Vec::new();
     for d in declarations.filter(|d| d.name.starts_with("--")) {
         locals.push(d.name.as_str());
         let value = d.source.trim();
         let map = Arc::make_mut(tokens);
-        if value.eq_ignore_ascii_case("initial") {
-            map.remove(&d.name);
+        let registration = registrations.get(d.name.as_str());
+        if value.eq_ignore_ascii_case("initial")
+            || (value.eq_ignore_ascii_case("unset") && registration.is_some_and(|r| !r.inherits))
+        {
+            if let Some(reg) = registration {
+                map.insert(d.name.clone(), reg.initial.clone());
+            } else {
+                map.remove(&d.name);
+            }
         } else if value.eq_ignore_ascii_case("inherit") || value.eq_ignore_ascii_case("unset") {
-            if let Some(v) = inherited.and_then(|m| m.get(&d.name)) {
+            if let Some(v) = inherited
+                .and_then(|m| m.get(&d.name))
+                .or_else(|| registration.map(|r| &r.initial))
+            {
                 map.insert(d.name.clone(), v.clone());
             } else {
                 map.remove(&d.name);
@@ -302,9 +328,9 @@ fn apply_tokens<'a>(
         }
     }
     if locals.is_empty() {
-        return false;
+        return !registrations.is_empty();
     }
-    values::compute_tokens(Arc::make_mut(tokens), &locals);
+    values::compute_tokens(Arc::make_mut(tokens), &locals, registrations, &defaults);
     true
 }
 
@@ -1028,6 +1054,7 @@ impl Style {
             }
         }
         let mut cascade = Vec::new();
+        let mut registrations = Registrations::new();
         for r in matched {
             if r.class.ends_with("::placeholder")
                 && !matches!(node.source_tag.as_str(), "input" | "textarea")
@@ -1050,6 +1077,10 @@ impl Style {
                 }
             }
             for d in &r.values {
+                if let Some(reg) = &d.registration {
+                    registrations.insert(&d.name, reg);
+                    continue;
+                }
                 let layer = if d.important {
                     usize::MAX - r.layer_rank
                 } else {
@@ -1114,6 +1145,7 @@ impl Style {
             &mut style.tokens,
             parent.map(|p| p.tokens.as_ref()),
             declarations.iter().copied(),
+            &registrations,
         ) {
             style.hash_tokens();
         }
@@ -1122,6 +1154,7 @@ impl Style {
             &mut hint_tokens,
             Some(style.tokens.as_ref()),
             cascade.iter().filter(|v| v.2).map(|v| v.1),
+            &registrations,
         );
         let mut hint_color = None;
         let mut hint_opacity = None;
@@ -3532,6 +3565,50 @@ mod selector_list_tests {
         let style = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
         assert_eq!(style.color, Some(0xff0000));
         assert_eq!(style.outer_outline, Some((2., style.text_ink())));
+    }
+
+    #[test]
+    fn registered_properties_compute_before_dependents_and_reset_on_descendants() {
+        let c=ruvue_compiler::compile(r#"<template><window><div class="box"><div class="inner"/></div></window></template>
+        <style>
+        window {--angle:.5turn;--amount:75%;--count:6}
+        .box {--amount:bad; --ref:var(--amount,20%); width:var(--ref);--angle:inherit;--count:var(--count)}
+        .inner {--amount:calc(var(--count) * 1%);width:var(--amount);--mixed:calc(5% + 0px)}
+        @property --mixed {syntax:"<percentage>"; inherits:false; initial-value:20%}
+        @property --angle {syntax:"<angle>"; inherits:false; initial-value:1turn}
+        @property --amount {syntax:"<percentage>"; inherits:true; initial-value:10%}
+        @property --count {syntax:"<number>"; inherits:false; initial-value:4}
+        </style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let root = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        let node = &c.root.children[0];
+        let child = Style::lower(node, &refs, Some(&root), &[], 0, 640.).unwrap();
+        assert_eq!(child.tokens["--angle"], "180deg");
+        assert_eq!(child.tokens["--count"], "4");
+        assert_eq!(child.tokens["--ref"], "75%");
+        assert_eq!(child.layout["size.width"], "percent(0.75)");
+        let inner = Style::lower(&node.children[0], &refs, Some(&child), &[], 0, 640.).unwrap();
+        assert_eq!(inner.tokens["--angle"], "360deg");
+        assert_eq!(inner.tokens["--mixed"], "20%");
+        assert_eq!(inner.layout["size.width"], "percent(0.04)");
+    }
+
+    #[test]
+    fn registered_properties_reject_invalid_descriptors() {
+        for invalid in [
+            r#"syntax:"<angle>";inherits:true;initial-value:12px"#,
+            r#"syntax:"<number>";inherits:yes;initial-value:4"#,
+            r#"syntax:"<percentage>";inherits:true;initial-value:var(--n)"#,
+            r#"syntax:"<number>";inherits:false"#,
+        ] {
+            let source = format!(
+                "<template><window/></template><style>@property --value {{{invalid}}}</style>"
+            );
+            assert!(
+                ruvue_compiler::compile(&source, std::path::Path::new(".")).is_err(),
+                "{invalid}"
+            );
+        }
     }
 
     #[test]
