@@ -638,29 +638,51 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     }
     let choices = p.parse_nested_block(|args| {
         args.parse_comma_separated(|arg| {
-            arg.skip_whitespace();
-            let mut atoms = vec![];
-            if let Ok(tag) = arg.try_parse(simple_name) {
-                atoms.push(format!("@{tag}"));
-            } else if arg.try_parse(|q| q.expect_delim('*')).is_ok() {
-                atoms.push("@*".into());
-            }
-            while !arg.is_exhausted() {
-                let atom = match arg.next_including_whitespace_and_comments()?.clone() {
-                    Token::Delim('.') => simple_name(arg)?,
-                    Token::SquareBracketBlock => arg.parse_nested_block(attribute_atom)?,
-                    Token::Colon if arg.try_parse(|q| q.expect_ident_matching("root")).is_ok() => {
-                        "@root".into()
+            // A logical branch has its own ancestor chain. It can overlap the
+            // outer selector, so concatenating the two paths would be incorrect.
+            let mut path = Vec::new();
+            loop {
+                arg.skip_whitespace();
+                let mut atoms = Vec::new();
+                if let Ok(tag) = arg.try_parse(simple_name) {
+                    atoms.push(format!("@{tag}"));
+                } else if arg.try_parse(|q| q.expect_delim('*')).is_ok() {
+                    atoms.push("@*".into());
+                }
+                while let Ok(atom) = arg.try_parse(|q| -> Parsed<_> {
+                    match q.next_including_whitespace_and_comments()?.clone() {
+                        Token::Delim('.') => simple_name(q),
+                        Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
+                        Token::Colon
+                            if q.try_parse(|q| q.expect_ident_matching("root")).is_ok() =>
+                        {
+                            Ok("@root".into())
+                        }
+                        Token::Colon => logical(q, depth + 1),
+                        _ => Err(ParseError::unexpected_token()),
                     }
-                    Token::Colon => logical(arg, depth + 1)?,
-                    _ => return Err(ParseError::unexpected_token()),
-                };
-                atoms.push(atom);
+                }) {
+                    atoms.push(atom);
+                }
+                if atoms.is_empty() {
+                    return Err(ParseError::unexpected_token());
+                }
+                if arg.is_exhausted() {
+                    if !path.is_empty() {
+                        atoms.push(format!("@via({})", path.join("/")));
+                    }
+                    return Ok(atoms.join("&"));
+                }
+                let direct = arg.try_parse(|q| q.expect_delim('>')).is_ok();
+                if !direct {
+                    arg.expect_whitespace()?;
+                }
+                let mut part = atoms.join("&");
+                if direct {
+                    part.push('>');
+                }
+                path.push(part);
             }
-            if atoms.is_empty() {
-                return Err(ParseError::unexpected_token());
-            }
-            Ok(atoms.join("&"))
         })
     })?;
     Ok(format!("@{func}({})", choices.join(",")))
@@ -2086,6 +2108,21 @@ mod cache_tests {
 #[cfg(test)]
 mod recovery_tests {
     use super::*;
+
+    #[test]
+    fn logical_paths_keep_inner_edges_local() {
+        let mut report = Recovery::default();
+        let css = ".menu :where(li:not(.title) > details > summary:not(.muted)),.menu :is(.a >),.menu :not(> .b),.menu :is(.a .b, .c) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 2);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "menu @where(@summary&@not(muted)&@via(@li&@not(title)>/@details>))",
+                "menu @is(b&@via(a),c)",
+            ]
+        );
+    }
 
     #[test]
     fn subject_ordinals_do_not_filter_the_counted_siblings() {

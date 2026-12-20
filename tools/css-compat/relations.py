@@ -9,8 +9,19 @@ out = Path(__file__).resolve().parents[2] / "target/css-relations"
 out.mkdir(exist_ok=True, parents=True)
 
 
+def check_hosts(steps, label, *options):
+    (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+    for mode in ("required", "off"):
+        run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario",
+                              "steps.json", *options, "--json"], cwd=out,
+                             env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+        if run.returncode:
+            raise RuntimeError((mode, label, (run.stdout + run.stderr)[:2200]))
+        print(mode, label)
+
+
 # Optional independent browser oracle. Preserve all source nodes and selectors.
-def compare_browser(steps, conditional=False):
+def compare_browser(steps, label, conditional=False):
     if "--browser" not in sys.argv:
         return
     from playwright.sync_api import sync_playwright
@@ -42,7 +53,7 @@ def compare_browser(steps, conditional=False):
             box = page.get_by_role("button", name=ref["label"], exact=True).bounding_box()
             assert box and all(box[key] == ref[key] for key in ("width","height")), (ref, box)
         browser.close()
-    print("Chrome conditional child bounds passed" if conditional else "Chrome filtered ordinal and sibling bounds passed")
+    print("Chrome", label, "bounds passed")
 
 (out / "App.rv").write_text("""<template>
 <window width="400px" height="400px">
@@ -90,13 +101,7 @@ for index in range(3):
     for i, label in enumerate(("Near", "Far", "Theme", "Inherited")):
         steps.append({"assertBounds": {"label": label, "width": 101+i if checked else 80,
                                        "height": 42 if checked and i == 2 else 36, "tolerance": 0}})
-(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
-for mode in ("required", "off"):
-    run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
-    if run.returncode:
-        raise RuntimeError((run.stdout + run.stderr)[:2200])
-    print(mode, "checked, adjacent, subsequent, child, descendant and rollback passed")
+check_hosts(steps, "checked, adjacent, subsequent, child, descendant and rollback passed")
 
 # Geometry must track keyboard focus entering and leaving the group without
 # changing any model values. Verify both direct and inherited dependencies.
@@ -135,13 +140,7 @@ for label in (None, "One", "Two", "Three"):
         {"assertBounds":{"label":"One","height":37,"width":93 if label in ("One","Two") else 70,
                          "tolerance":0}},
     ])
-(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
-for mode in ("required", "off"):
-    run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
-    if run.returncode:
-        raise RuntimeError((run.stdout + run.stderr)[:2200])
-    print(mode, "focus-visible child, descendant, adjacent and rollback passed")
+check_hosts(steps, "focus-visible child, descendant, adjacent and rollback passed")
 
 # The system preference remains independent of an author-specified color-scheme.
 (out / "App.rv").write_text("""<template>
@@ -158,16 +157,8 @@ for mode in ("required", "off"):
 }
 </style>""", encoding="utf8")
 for theme, width in (("light",111),("dark",122)):
-    (out / "steps.json").write_text(json.dumps([
-        {"assertBounds":{"label":"Theme","width":width,"tolerance":0}}
-    ]), encoding="utf8")
-    for mode in ("required", "off"):
-        run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json",
-                              "--theme", theme, "--json"], cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode),
-                             capture_output=True)
-        if run.returncode:
-            raise RuntimeError((run.stdout + run.stderr)[:2200])
-        print(mode, theme, "system preference with local color-scheme passed")
+    check_hosts([{"assertBounds":dict(label="Theme",width=width,tolerance=0)}],
+                f"{theme} preference with local color-scheme passed", "--theme", theme)
 
 # The input changes the filtered ordinal of later siblings. Matching both
 # alternatives must not count First twice. A nonmember still occupies a DOM slot.
@@ -208,15 +199,9 @@ for index in range(3):
         steps.append({"assertBounds":dict(label=name, width=117 if even else 80,
                                          height=41 if pos==2 else (44 if index==1 and pos==1 else 36),tolerance=0)})
     steps.append({"assertBounds":dict(label="Skip", width=130 if index==1 else 105,height=42 if index==1 else 39,tolerance=0)})
-(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
-for mode in ("required", "off"):
-    run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
-    if run.returncode:
-        raise RuntimeError((run.stdout + run.stderr)[:2000])
-    print(mode, "filtered forward and reverse indices, duplicate alternatives and rollback passed")
+check_hosts(steps, "filtered forward and reverse indices, duplicate alternatives and rollback passed")
 
-compare_browser(steps)
+compare_browser(steps, "filtered ordinal and sibling")
 
 # Rank in the complete sibling set, then apply the subject condition. A
 # conditional sibling changes child ranks but leaves button type ranks intact.
@@ -250,12 +235,39 @@ for index in range(3):
     steps.append({"assertBounds":dict(label="Start", width=122 if index==1 else 99,
                                      height=38,tolerance=0)})
     steps.append({"assertBounds":dict(label="End", width=111,height=42,tolerance=0)})
-(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
-for mode in ("required", "off"):
-    run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
-    if run.returncode:
-        raise RuntimeError((run.stdout + run.stderr)[:2000])
-    print(mode, "child and descendant subjects, type ranks and conditional projection passed")
+check_hosts(steps, "child and descendant subjects, type ranks and conditional projection passed")
 
-compare_browser(steps, conditional=True)
+compare_browser(steps, "conditional child", conditional=True)
+
+# The inner path shares its first ancestor with the outer selector. Child
+# edges must expire, and :where must not add the specificity of its path.
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="360px">
+  <div class="tree">
+    <input type="checkbox" aria-label="Toggle" v-model="state"/>
+    <div class="branch"><button class="item">Direct</button>
+      <div class="wrap"><button class="item">Deep</button></div>
+    </div>
+    <button class="item">Outside</button>
+  </div>
+</window></template>
+<script lang="rust">type State=bool;</script>
+<style>
+.tree,.branch,.wrap {display:flex;flex-direction:column;align-items:flex-start;}
+.item {width:80px;height:30px;}
+.tree :where(.tree > .branch > .item) {width:102px;}
+.tree :is(.tree:has(> input:checked) .branch > .item) {width:132px;}
+.tree button:not(.branch > .item) {height:37px;}
+.tree .item {min-width:75px;}
+.tree :where(.tree .branch .item) {min-width:180px;}
+.tree .item:is(.branch .wrap > button) {width:111px;}
+</style>""", encoding="utf8")
+steps = []
+for index in range(3):
+    if index:
+        steps.append({"click":"Toggle"})
+    for name, width, height in (("Direct",132 if index==1 else 102,30),
+                                ("Deep",111,37),("Outside",80,37)):
+        steps.append({"assertBounds":dict(label=name,width=width,height=height,tolerance=0)})
+check_hosts(steps, "logical ancestor overlap, specificity and invalidation passed")
+compare_browser(steps, "logical ancestor")

@@ -70,7 +70,14 @@ fn available(node: &UiNode, q: &Query) -> bool {
             .any(|c| available(c, q))
 }
 fn collect_atoms<'a>(atom: &'a str, out: &mut Vec<&'a str>) {
-    if let Some((_, args)) = crate::style::alternatives(atom) {
+    if let Some(path) = atom.strip_prefix("@via(").and_then(|s| s.strip_suffix(')')) {
+        out.push(atom);
+        for segment in crate::style::branches(path, '/') {
+            for item in crate::style::branches(segment.trim_end_matches('>'), '&') {
+                collect_atoms(item, out);
+            }
+        }
+    } else if let Some((_, args)) = crate::style::alternatives(atom) {
         for branch in crate::style::branches(args, ',') {
             for part in crate::style::branches(branch, '&') {
                 collect_atoms(part, out);
@@ -85,6 +92,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
     let possible = template_classes(root);
     let mut queries = vec![];
     let mut bound = vec![];
+    let mut auxiliary = std::collections::BTreeSet::new();
     for rule in rules {
         let mut r = rule.clone();
         // Unreachable rules must not consume one of the live predicate slots.
@@ -162,6 +170,26 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     queries.len() - 1
                 };
                 r.class = r.class.replace(atom, &format!("@rel{id}({source})"));
+            }
+        }
+        // Reuse ordinary path propagation, including expiration of direct
+        // edges. An empty rule records a prefix without contributing values.
+        if r.class.contains("@via(") {
+            let mut atoms = Vec::new();
+            for part in r.class.split_whitespace() {
+                for atom in crate::style::selector(part).0.split('.') {
+                    collect_atoms(atom, &mut atoms);
+                }
+            }
+            for atom in atoms {
+                if let Some(path) = crate::style::logical_path(atom)
+                    && auxiliary.insert((r.scope, r.local_prefix, path.clone()))
+                {
+                    let mut tracker = r.clone();
+                    tracker.class = format!("{path} @*");
+                    tracker.values.clear();
+                    bound.push(tracker);
+                }
             }
         }
         bound.push(r);

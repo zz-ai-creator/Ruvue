@@ -897,7 +897,13 @@ impl Style {
                 let (class, flag) = selector(part);
                 if (local || rule.local_prefix.is_some_and(|count| index >= count))
                     && class.split('.').all(|atom| {
-                        matches_at_state(node, atom, Some(state), |v| classes.contains(&v))
+                        matches_at_state(node, atom, Some(state), |v| {
+                            if let Some(path) = logical_path(v) {
+                                parent.is_some_and(|p| p.paths.contains(&path_key(rule, &path)))
+                            } else {
+                                classes.contains(&v)
+                            }
+                        })
                     })
                     && (state & flag == flag)
                 {
@@ -2902,7 +2908,25 @@ pub(crate) fn predicate_mask(atom: &str) -> usize {
         .or_else(|| logical_state(atom))
         .unwrap_or(0)
 }
+// "/" and "&" separate path segments and atoms only at the current
+// nesting depth. Leave inner predicates intact for their own evaluation.
+pub(crate) fn logical_path(atom: &str) -> Option<String> {
+    let path = atom.strip_prefix("@via(")?.strip_suffix(')')?;
+    Some(
+        branches(path, '/')
+            .map(|part| branches(part, '&').collect::<Vec<_>>().join("."))
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
 fn specificity(atom: &str) -> (usize, usize) {
+    if let Some(path) = logical_path(atom) {
+        return path
+            .split_whitespace()
+            .flat_map(|part| part.trim_end_matches('>').split('.'))
+            .map(specificity)
+            .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+    }
     if logical_state(atom).is_some() {
         return (1, 0);
     }
@@ -2973,6 +2997,9 @@ fn match_tree(
     state: Option<usize>,
     has: &mut dyn FnMut(&str) -> bool,
 ) -> bool {
+    if atom.starts_with("@via(") {
+        return state.is_none() || has(atom);
+    }
     if atom.starts_with("@absent(") {
         return false;
     }
