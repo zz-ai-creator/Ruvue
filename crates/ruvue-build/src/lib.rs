@@ -76,7 +76,7 @@ fn cargo_renderer(mut source: String) -> String {
     .iter()
     .all(|cap| supports(cap))
     {
-        source = ruvue_backend_ruvis::standard_input_host(&source);
+        source = ruvue_backend_ruvis::standard_input_host(&source, supports("clipboard-preview"));
     }
     if supports("desktop-events") {
         source = ruvue_backend_ruvis::desktop_events_host(&source);

@@ -305,13 +305,31 @@ pub fn list_navigation_host(source: &str) -> String {
 }
 
 /// Enable input preview only when the selected renderer advertises the complete hook set.
-pub fn standard_input_host(source: &str) -> String {
+pub fn standard_input_host(source: &str, clipboard: bool) -> String {
     if !source.contains("// @dom_route_module")
         || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
     {
         return source.to_owned();
     }
-    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} }}\n{}",include_str!("emit/raw_input.rs"),include_str!("emit/standard.inc")))
+    let clipboard_source = if clipboard {
+        include_str!("emit/clipboard.rs")
+    } else {
+        ""
+    };
+    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} }}\n{}",include_str!("emit/raw_input.rs"),clipboard_source,include_str!("emit/standard.inc")))
+    .replace("// @install_clipboard",if clipboard {"tree.install_clipboard(scene);"}else{""})
+    .replace("// @check_clipboard",if clipboard {""}else{r#"if matches!(plan.kind,Kind::Copy|Kind::Cut|Kind::Paste){return Err("Clipboard events require Ruvis clipboard-preview revision 1".into())}"#})
+    .replace("// @clipboard_command",if clipboard {r#"
+        if matches!(name.as_str(),"c"|"x"|"v") {
+            use ui::{Clipboard,ClipboardCommand};
+            let mut memory=ui::MemoryClipboard::default();
+            memory.write(ui::Transfer::Text(self.input.clipboard.clone()))?;
+            let command=match name.as_str(){"c"=>ClipboardCommand::Copy,"x"=>ClipboardCommand::Cut,_=>ClipboardCommand::Paste};
+            self.scene.dispatch_clipboard(command,&mut memory)?;
+            if let ui::Transfer::Text(text)=memory.read("text/plain")?{self.input.clipboard=text;}
+            return Ok(());
+        }
+    "#}else{""})
     .replace("// @dom_route_start","if !self.native_events.ready && self.specs.iter().any(|s|!s.standard.is_empty()){self.native_events.motions.install(scene);}")
     .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
     .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);sent|=!live.keys.borrow().is_empty();}")

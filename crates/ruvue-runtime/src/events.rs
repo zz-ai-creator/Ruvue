@@ -1,4 +1,6 @@
 //! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
+mod clipboard;
+pub use clipboard::{ClipboardAction, ClipboardDecision};
 mod pointer;
 pub use ruvue_view::events::{Flag, Kind};
 use std::{
@@ -225,6 +227,7 @@ pub struct Context<'a> {
     pub phase: Phase,
     path: &'a [Element],
     passive: bool,
+    clipboard_output: Option<&'a RefCell<Option<String>>>,
     stopped: &'a Cell<bool>,
     immediate: &'a Cell<bool>,
 }
@@ -354,6 +357,14 @@ impl Router {
         true
     }
     pub fn dispatch(&self, target: Element, event: &Event) -> Result<Outcome, Error> {
+        self.dispatch_scoped(target, event, None)
+    }
+    fn dispatch_scoped(
+        &self,
+        target: Element,
+        event: &Event,
+        clipboard_output: Option<&RefCell<Option<String>>>,
+    ) -> Result<Outcome, Error> {
         let mut path = vec![];
         let mut next = Some(target);
         {
@@ -417,6 +428,7 @@ impl Router {
                             current_target: at,
                             phase,
                             path: &path,
+                            clipboard_output,
                             passive: l.options.passive,
                             stopped: &stopped,
                             immediate: &immediate,

@@ -15,6 +15,7 @@ impl Live {
         if !state.ready {
             tree.install(scene);
             tree.install_editor(scene);
+            // @install_clipboard
             state.ready=true;
         }
         state.bound.retain(|key,(h,id,old,versions,tokens)|{
@@ -37,6 +38,7 @@ impl Live {
             for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
                 let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
+                // @check_clipboard
                 scroll |= matches!(plan.kind,Kind::Scroll|Kind::Scrollend);
                 drop_target |= matches!(plan.kind,Kind::Dragenter|Kind::Dragleave|Kind::Dragover|Kind::Drop);
                 let row=key.1.clone();

@@ -38,3 +38,19 @@ visibility flag.
 
 These checks do not establish OS-level pointer capture, IME behavior in a real
 window, or synchronous cancellation from arbitrary script callback bodies.
+
+## Clipboard preview
+
+Use a renderer with the additional `clipboard-preview = 1` capability
+(tested with `b7871b01c7e589390f48a9510fba649b94bae758`).
+
+```powershell
+python tools/events/joint.py ../Ruvis/target/clip --offline --clipboard
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/clip --case Clipboard
+```
+
+All checks use an in-memory adapter or an adapter that refuses reads and writes.
+The synchronous Rust listener can read paste text and stage plain text for copy
+or cut. A staged write takes effect only when default processing is canceled.
+The template checks cover notification, once, and cancellation. Queued script
+methods do not receive system clipboard access or an editable DataTransfer.

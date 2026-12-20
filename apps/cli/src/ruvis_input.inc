@@ -404,6 +404,7 @@ impl Preview {
         if editor.composing() {
             return Ok(());
         }
+        // @clipboard_command
         let edit = match name.as_str() {
             "x" | "v" if editor.is_read_only() => return Ok(()),
             "a" => Edit::All,

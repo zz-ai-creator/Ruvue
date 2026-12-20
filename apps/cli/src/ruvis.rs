@@ -284,6 +284,7 @@ pub(super) fn capabilities() -> Value {
             let binding = if name == "click" { "click.once" } else { name };
             let projection = ruvue_compiler::event_binding::native_fields(binding);
             entry["candidateBinding"] = json!(match name {
+                "copy" | "cut" | "paste" => "clipboard-preview=1",
                 "click" => "modified-click",
                 "input" => "controlled-value",
                 _ if projection.is_some() => "projected",
@@ -756,7 +757,10 @@ pub fn execute(o: &Options) -> Result<Value> {
                 .iter()
                 .all(|cap| supports_renderer_capability(renderer.as_deref(), cap))
                 {
-                    code = ruvue_backend_ruvis::standard_input_host(&code);
+                    code = ruvue_backend_ruvis::standard_input_host(
+                        &code,
+                        supports_renderer_capability(renderer.as_deref(), "clipboard-preview"),
+                    );
                 }
             }
             if !supports_motion_tracks(renderer.as_deref()) {
@@ -1491,7 +1495,10 @@ fn build(
     .iter()
     .all(|cap| supports_renderer_capability(ruvis.as_deref(), cap))
     {
-        standard = ruvue_backend_ruvis::standard_input_host(source);
+        standard = ruvue_backend_ruvis::standard_input_host(
+            source,
+            supports_renderer_capability(ruvis.as_deref(), "clipboard-preview"),
+        );
         standard.as_str()
     } else {
         source

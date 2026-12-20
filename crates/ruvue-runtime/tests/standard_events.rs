@@ -555,3 +555,79 @@ fn boundary_events_keep_the_common_ancestor_and_report_the_opposite_target() {
         ]
     );
 }
+
+#[test]
+fn clipboard_authority_is_scoped_to_the_current_dispatch() {
+    let r = Router::default();
+    let parent = r.mount(None).unwrap();
+    let field = r.mount(Some(parent)).unwrap();
+    r.listen(field, Kind::Paste, Options::default(), |_, c| {
+        assert_eq!(c.paste_text(), Some("incoming"));
+        assert!(!c.set_clipboard_text("forbidden"));
+        c.prevent_default();
+    })
+    .unwrap();
+    r.listen(field, Kind::Cut, Options::default(), move |r, c| {
+        assert_eq!(c.paste_text(), None);
+        assert!(c.set_clipboard_text("first"));
+        assert_eq!(
+            r.clipboard(field, ClipboardAction::Paste("incoming")),
+            Ok(ClipboardDecision::Cancel)
+        );
+        c.prevent_default();
+    })
+    .unwrap();
+    r.listen(parent, Kind::Cut, Options::default(), |_, c| {
+        assert!(c.set_clipboard_text("final"));
+    })
+    .unwrap();
+    assert_eq!(
+        r.clipboard(field, ClipboardAction::Cut),
+        Ok(ClipboardDecision::Write("final".into()))
+    );
+    r.listen(
+        field,
+        Kind::Copy,
+        Options {
+            passive: true,
+            once: true,
+            ..Default::default()
+        },
+        |_, c| {
+            assert!(c.set_clipboard_text("ignored"));
+            c.prevent_default();
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        r.clipboard(field, ClipboardAction::Copy),
+        Ok(ClipboardDecision::Default)
+    );
+    r.listen(
+        field,
+        Kind::Copy,
+        Options {
+            once: true,
+            ..Default::default()
+        },
+        |_, c| {
+            assert!(!c.set_clipboard_text("synthetic"));
+        },
+    )
+    .unwrap();
+    r.dispatch(
+        field,
+        &Event::new(Kind::Copy, Data::Clipboard(Transfer::default()), true, true).unwrap(),
+    )
+    .unwrap();
+    r.listen(field, Kind::Copy, Options::default(), move |r, c| {
+        assert!(c.set_clipboard_text("stale"));
+        c.prevent_default();
+        r.unmount(field);
+    })
+    .unwrap();
+    assert_eq!(
+        r.clipboard(field, ClipboardAction::Copy),
+        Ok(ClipboardDecision::Cancel)
+    );
+}

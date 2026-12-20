@@ -42,9 +42,9 @@ Partial integration. projected lists compiler projections, modified-click requir
 | compositionstart | CompositionEvent | editing | Yes | Yes | E2 | projected | data |
 | compositionupdate | CompositionEvent | editing | Yes | No | E2 | projected | data |
 | compositionend | CompositionEvent | editing | Yes | No | E2 | projected | data |
-| copy | ClipboardEvent | editing | Yes | Yes | E2 | unverified |  |
-| cut | ClipboardEvent | editing | Yes | Yes | E2 | unverified |  |
-| paste | ClipboardEvent | editing | Yes | Yes | E2 | unverified |  |
+| copy | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
+| cut | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
+| paste | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
 | submit | SubmitEvent | form | Yes | Yes | E2 | unverified |  |
 | reset | Event | form | Yes | Yes | E2 | unverified |  |
 | invalid | Event | control | No | Yes | E2 | unverified |  |

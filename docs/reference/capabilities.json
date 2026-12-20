@@ -8280,7 +8280,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "Yes",
-        "candidateBinding": "unverified",
+        "candidateBinding": "clipboard-preview=1",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -8309,7 +8309,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "Yes",
-        "candidateBinding": "unverified",
+        "candidateBinding": "clipboard-preview=1",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -8338,7 +8338,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "Yes",
-        "candidateBinding": "unverified",
+        "candidateBinding": "clipboard-preview=1",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
