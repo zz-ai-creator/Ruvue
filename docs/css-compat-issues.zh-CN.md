@@ -121,3 +121,11 @@ CSS UI 报告 96×48 白底面板、零圆角、`box-shadow:0 0 0 4px #195db1` �
 已核查 v0.2.2 的 ui/paint.rs 第 1931、1963 行。零模糊不走 RectShadow 路径，另一条路径从原始轮廓距离中扣除扩张量。Ruvis CSS-33 在 14f447e 以纯 Rust 软件绘制对照直角扩张矩形，确认此计算导致外角圆化。扩张 2、4、6 px 时整图分别差 12、32、56 像素，每角分别差 3、8、14 像素。水平偏移 −4 px、扩张 0 的对照零差。已核对 Ruvis 本地日志 `target/reviewtmp/shadow33/result.log`。Ruvue 集成时保留 style/motion/value.rs 向 box_shadows 传入 current 的改动，颜色解析与轮廓几何分开验收。
 
 复测入口为 CSS 分支的 `python tools/css-compat/shadows.py <cli> --browser <chrome> --spread`。保留严格失败和无扩张对照，不增加圆角或像素补偿。
+
+## CSS-30 行内原子盒与网格重叠（P1，开放）
+
+关联 CSS-19 的行内格式化缺口。CSS UI 报告原版 daisyUI swap.css 在普通父容器下未映射 display:inline-grid。图案切换正确，网格子项未按预期重叠，四帧相对 Chrome 分别差 1024、1024、896、1024 像素。仅将父容器改为 flex 的对照中，两条原生路径四帧均与 Chrome 整图零差。该对照只用于定位，保留普通父容器的严格失败。
+
+排入通用行内布局阶段。先用不含第三方样式的文本、行内网格和同格子项复现，分别验证外部原子盒的固有尺寸、换行、基线与行高，以及内部网格轨道、同格重叠与绘制顺序。核对 Ruvue 的 display 计算和下发，若缺少原生布局接口，再凭独立样例与 Ruvis 协调。与 inline-block 共用外部行内布局测试。
+
+CSS 分支复测入口为 `python tools/css-compat/siblings.py <cli> --browser <chrome> --strict`，再追加 `--flex` 运行对照。分别留存两条执行路径、四帧像素差和元素几何，不能用 flex 对照代替普通父容器验收。
