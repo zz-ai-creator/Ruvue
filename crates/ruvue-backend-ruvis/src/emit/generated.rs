@@ -4,11 +4,22 @@ use super::*;
 pub(super) fn expand(c: &mut Component) {
     let mut generators = Vec::new();
     let available = template_classes(&c.root);
+    let possible = |base: &str| {
+        !base.split_whitespace().any(|part| {
+            crate::style::selector(part).0.split('.').any(|atom| {
+                !atom.is_empty()
+                    && !atom.starts_with('@')
+                    && !crate::style::matches_atom(&c.root, atom, |name| available.contains(name))
+            })
+        })
+    };
     let mut disclosures = Vec::new();
     for rule in &mut c.styles {
         if let Some(base) = rule.class.strip_suffix("::details-content") {
             let subject = base.split_whitespace().next_back().unwrap_or_default();
-            disclosures.push((crate::style::selector(subject).0.to_owned(), rule.scope));
+            if possible(base) {
+                disclosures.push((crate::style::selector(subject).0.to_owned(), rule.scope));
+            }
             rule.class = format!("{base}> @$details-content");
             continue;
         }
@@ -17,15 +28,7 @@ pub(super) fn expand(c: &mut Component) {
                 continue;
             };
             if let Some(d) = rule.values.iter().find(|d| d.name == "content")
-                && !base.split_whitespace().any(|part| {
-                    crate::style::selector(part).0.split('.').any(|atom| {
-                        !atom.is_empty()
-                            && !atom.starts_with('@')
-                            && !crate::style::matches_atom(&c.root, atom, |name| {
-                                available.contains(name)
-                            })
-                    })
-                })
+                && possible(base)
             {
                 let subject = base.split_whitespace().next_back().unwrap_or_default();
                 generators.push((

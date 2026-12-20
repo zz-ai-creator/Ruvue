@@ -9,20 +9,26 @@ from playwright.sync_api import sync_playwright
 parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("--browser", type=Path, required=True)
+parser.add_argument("--owner-state", action="store_true")
 args = parser.parse_args()
 out = Path(__file__).resolve().parents[2] / "target/css-details-content"
+if args.owner_state:
+    out = out.with_name(out.name + "-owner")
 out.mkdir(exist_ok=True, parents=True)
 markup = """<details><summary>Toggle</summary><button>One</button><button>Two</button></details>"""
 css = """
 body {margin:0}
 details {display:block;width:240px}
 summary {height:32px}
-details[open]::details-content {display:flex;flex-direction:column;padding:10px;gap:8px;padding-left:20px}
+details::details-content {display:flex;flex-direction:column;padding:10px;gap:8px;padding-left:20px}
 button {box-sizing:border-box;height:32px;width:90px}
-details > button:nth-child(2) {width:100px}
+details[open] > button:nth-child(2) {width:100px}
 summary + button {height:40px}
 details > button:last-child {width:120px}
 """
+if not args.owner_state:
+    css = css.replace("details::details-content", "details[open]::details-content")
+    css = css.replace("details[open] > button", "details > button")
 source = f'<template><window width="320px" height="240px">{markup}</window></template><style>{css}</style>'
 (out / "App.rv").write_text(source, encoding="utf8")
 steps = []

@@ -1494,6 +1494,17 @@ impl Live {
     fn has_transient_relations(&self) -> bool {
         self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && (r[2] | (r[2]>>9)) & 0xdc != 0))
     }
+    // Selector tables are indexed by the template parent. Anonymous layout
+    // boxes have their own, independently deduplicated variant indices.
+    fn selector_parent_variant(&self, parent: Option<&Key>) -> usize {
+        let Some(key) = parent else { return 0 };
+        let mounted = &self.mounted[key];
+        if self.specs[key.0].source_tag == "$details-content" {
+            mounted.parent.as_ref().map_or(0, |owner| self.mounted[owner].variant)
+        } else {
+            mounted.variant
+        }
+    }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
             && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
@@ -1519,7 +1530,7 @@ impl Live {
                 flags
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
-            let parent = m.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
+            let parent = self.selector_parent_variant(m.parent.as_ref());
             m.variant
                 != (t.select)(
                     style_group(self.reduce_motion && t.motion_sensitive, scene.logical_size(), model.switches, theme),
@@ -1986,7 +1997,7 @@ impl Live {
                 flags
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
-            let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
+            let parent = self.selector_parent_variant(d.parent.as_ref());
             let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
             let variant = (t.select)(
                 style_group(self.reduce_motion && t.motion_sensitive, scene.logical_size(), model.switches, theme),

@@ -778,4 +778,27 @@ mod tests {
             assert!(error.contains(message), "{error}");
         }
     }
+
+    #[test]
+    fn absent_ancestor_class_does_not_project_disclosure_content() {
+        for (class, expected) in [("other", false), ("group", true)] {
+            let src = format!(
+                r#"<template><window><div class="{class}"><details>
+                <summary>Toggle</summary><button>Child</button>
+                </details></div></window></template>
+                <style>.group details[open]::details-content {{ padding:10px }}</style>"#
+            );
+            let mut c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            disclosures(&mut c).unwrap();
+            crate::emit::generated::expand(&mut c);
+            let details = &c.root.children[0].children[0];
+            assert_eq!(
+                details
+                    .children
+                    .iter()
+                    .any(|n| n.source_tag == "$details-content"),
+                expected
+            );
+        }
+    }
 }
