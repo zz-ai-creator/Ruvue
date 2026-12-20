@@ -499,8 +499,19 @@ impl Declaration {
 pub type CssWarnings =
     std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<(usize, String)>>>;
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CssScope {
+    pub root: String,
+    pub limit: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct StyleRule {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub css_scope: Option<CssScope>,
+    /// Boundary markers enter (true) or leave (false) a CSS scope.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope_boundary: Option<bool>,
     /// Number of local selector compounds before an explicit scope escape.
     pub local_prefix: Option<usize>,
     pub layer: Vec<String>,

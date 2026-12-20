@@ -179,3 +179,9 @@ A nested leading `:is()` or `:where()` may contain explicit parent references an
 External and embedded styles can register custom properties with @property using a single `<number>`, `<percentage>` or `<angle>` syntax (quoted), a literal initial value of the declared type and an explicit boolean inherits descriptor. Registration precedes cascade. Invalid computed values use inheritance or the registered initial value before other variables read them. Angles normalize to degrees. Other grammars and computed initial values retain diagnostics. Registration does not add animation tracks, gradients or masks.
 
 The computed.py gate checks a checkbox changing inherited percentages and a non-inherited number, including explicit inheritance and rollback. Missing and empty variables in external spacing declarations reset affected axes and retain diagnostics.
+
+### CSS scope boundaries
+
+Use `@scope (.root) to (.limit)` with a single compound per boundary, or `@scope (&)` inside a style rule with one parent selector. The limit excludes itself and its descendants until a new root matches. Use `:scope` to match the root. For equal origin, importance, layer and specificity, the closest live root takes precedence over a farther root or an unscoped rule before source order. A scoped style block on a component still has its own independent boundary.
+
+The computed.py gate covers a checked-state root, a nested child tested through :where(), proximity, exclusion and rollback. This subset does not implement arbitrary nested scope blocks, boundary lists, implicit roots, scoped keyframes or scoped property registrations. A hover media condition can only be inferred for selectors requiring a positive hover state on every alternative. Device capability queries still need host evidence.

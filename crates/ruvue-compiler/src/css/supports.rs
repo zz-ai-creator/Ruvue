@@ -42,6 +42,7 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
     {
         return p.parse_nested_block(|q| {
             let sheet = Sheet {
+                in_scope: false,
                 recovery: None,
                 source: "",
                 animations: vec![],

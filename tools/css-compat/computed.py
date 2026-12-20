@@ -19,10 +19,19 @@ markup = """<div class="parent">
   <span class="label">Legend</span>
 <button class="empty">Empty</button>
 <button class="typed">Typed</button>
+<div class="inner"><button class="scoped">Scoped</button>
+<div class="stop"><button class="scoped">Limited</button></div></div>
 </div>"""
 css = """@property --ratio { syntax:"<percentage>"; inherits:true; initial-value:10%; }
 @property --depth { syntax:"<number>"; inherits:false; initial-value:32; }
 .parent {width:300px;--ratio:50%;--depth:44;display:flex;flex-direction:column;align-items:flex-start;font-size:20px;color:blue;}
+.inner,.stop {display:flex;flex-direction:column;align-items:flex-start;}
+.inner {@scope (&) { & :where(:scope > :first-child) {height:28px} }}
+@scope (.inner) to (.stop) { .scoped {width:96px} }
+@scope (.parent) { .scoped {width:64px} }
+@scope (.parent:has(> input:checked)) { .scoped {width:80px} }
+.scoped {box-sizing:border-box;width:32px;}
+:where(.scoped) {height:24px;}
 .typed {--ratio:bad;--copy:var(--ratio);width:var(--copy);height:calc(var(--depth) * 1px);box-sizing:border-box;}
 .parent:has(> input:checked) .typed {--ratio:calc(30 * 1%);--depth:inherit;}
 .probe {box-sizing:border-box;font-size:16px;width:6em;max-width:82px;height:34px;}
@@ -57,6 +66,10 @@ with sync_playwright() as pw:
         width, height, size = (120, 42, 20) if i == 1 else (82, 34, 16)
         box = page.get_by_role("button", name="Probe").bounding_box()
         assert box and (box["width"], box["height"]) == (width, height), box
+        for label, sw, sh in (("Scoped", 96, 28), ("Limited", 80 if i == 1 else 64, 24)):
+            bounds = page.get_by_role("button", name=label).bounding_box()
+            assert bounds and (bounds["width"], bounds["height"]) == (sw, sh), bounds
+            steps.append({"assertBounds": dict(label=label, width=sw, height=sh, tolerance=0)})
         typed = page.get_by_role("button", name="Typed").bounding_box()
         tw, th = (90, 44) if i == 1 else (150, 32)
         assert typed and (typed["width"], typed["height"]) == (tw, th), typed

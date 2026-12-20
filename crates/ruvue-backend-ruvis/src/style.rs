@@ -77,6 +77,8 @@ pub(crate) struct Style {
     #[serde(skip)]
     paths: std::collections::BTreeSet<String>,
     #[serde(skip)]
+    scope_hops: BTreeMap<(Option<usize>, ruvue_compiler::CssScope), usize>,
+    #[serde(skip)]
     token_hash: u64,
     tokens: Arc<BTreeMap<String, String>>,
 }
@@ -458,7 +460,14 @@ pub(super) fn prepare(rules: &mut Vec<StyleRule>) {
     rules.reverse();
 }
 fn path_key(rule: &StyleRule, prefix: &str) -> String {
-    format!("{:?}/{:?}:{prefix}", rule.scope, rule.local_prefix)
+    if let Some(bounds) = &rule.css_scope {
+        format!(
+            "{:?}/{:?}/{bounds:?}:{prefix}",
+            rule.scope, rule.local_prefix
+        )
+    } else {
+        format!("{:?}/{:?}:{prefix}", rule.scope, rule.local_prefix)
+    }
 }
 
 // A string binding may name any scoped class, including unrelated layout
@@ -736,6 +745,10 @@ impl Style {
             style.cursor.clone_from(&p.cursor);
             style.selectable = p.selectable;
             style.paths.clone_from(&p.paths);
+            style.scope_hops.clone_from(&p.scope_hops);
+            for hops in style.scope_hops.values_mut() {
+                *hops += 1;
+            }
             style.rem = p.rem;
             style.basis = p.content;
             style.tokens.clone_from(&p.tokens);
@@ -1017,6 +1030,20 @@ impl Style {
                 continue;
             }
             let local = rule.scope.is_none_or(|id| node.scopes.contains(&id));
+            let boundary = rule
+                .css_scope
+                .as_ref()
+                .map(|scope| (rule.scope, scope.clone()));
+            let distance = if let Some(key) = &boundary
+                && rule.scope_boundary.is_none()
+            {
+                let Some(hops) = style.scope_hops.get(key) else {
+                    continue;
+                };
+                *hops
+            } else {
+                usize::MAX
+            };
             let mut prefix = String::new();
             for (index, part) in rule.class.split_whitespace().enumerate() {
                 // A direct-child edge expires after one level. Its longer
@@ -1034,7 +1061,9 @@ impl Style {
                 if (local || rule.local_prefix.is_some_and(|count| index >= count))
                     && class.split('.').all(|atom| {
                         matches_at_state(node, atom, Some(state), |v| {
-                            if matches!(v, "@dir(rtl)" | "@dir(ltr)") {
+                            if matches!(v, "@scope" | "@scope-self") {
+                                distance == 0 || boundary.is_none()
+                            } else if matches!(v, "@dir(rtl)" | "@dir(ltr)") {
                                 style.html_rtl == (v == "@dir(rtl)")
                             } else if let Some(path) = logical_path(v) {
                                 parent.is_some_and(|p| p.paths.contains(&path_key(rule, &path)))
@@ -1046,7 +1075,17 @@ impl Style {
                     && (state & flag == flag)
                 {
                     if prefix == rule.class {
-                        matched.push(rule);
+                        if let (Some(key), Some(enter)) = (&boundary, rule.scope_boundary) {
+                            if enter {
+                                style.scope_hops.insert(key.clone(), 0);
+                            } else if style.scope_hops.get(key) != Some(&0) {
+                                style.scope_hops.remove(key);
+                                let key_prefix = path_key(rule, "");
+                                style.paths.retain(|p| !p.starts_with(&key_prefix));
+                            }
+                        } else {
+                            matched.push((rule, usize::MAX - distance));
+                        }
                     } else {
                         style.paths.insert(path_key(rule, &prefix));
                     }
@@ -1055,7 +1094,7 @@ impl Style {
         }
         let mut cascade = Vec::new();
         let mut registrations = Registrations::new();
-        for r in matched {
+        for (r, proximity) in matched {
             if r.class.ends_with("::placeholder")
                 && !matches!(node.source_tag.as_str(), "input" | "textarea")
             {
@@ -1066,7 +1105,7 @@ impl Style {
             for part in r.class.split_whitespace() {
                 for atom in selector(part).0.split('.') {
                     let (class, tag) = specificity(atom);
-                    classes += class;
+                    classes += class + usize::from(r.css_scope.is_some() && atom == "@scope");
                     tags += tag;
                 }
                 if part.contains("::") {
@@ -1093,6 +1132,7 @@ impl Style {
                     layer,
                     classes,
                     tags,
+                    proximity,
                 );
                 cascade.push((
                     priority,
@@ -1116,7 +1156,7 @@ impl Style {
             let mut layers = std::collections::BTreeSet::new();
             cascade.reverse();
             cascade.retain(
-                |&((author, important, inline, rank, _, _), d, placeholder, _)| {
+                |&((author, important, inline, rank, _, _, _), d, placeholder, _)| {
                     let property = (author, placeholder, d.name.as_str());
                     let layer = (
                         property,
@@ -3308,7 +3348,7 @@ fn specificity(atom: &str) -> (usize, usize) {
             .max()
             .unwrap_or_default();
     }
-    if matches!(atom, "@scope" | "@*") {
+    if matches!(atom, "@scope" | "@scope-self" | "@*") {
         (0, 0)
     } else if atom.starts_with('@')
         && !atom.starts_with("@[")
@@ -3339,7 +3379,10 @@ fn match_tree(
     state: Option<usize>,
     has: &mut dyn FnMut(&str) -> bool,
 ) -> bool {
-    if atom.starts_with("@via(") || atom.starts_with("@dir(") {
+    if matches!(atom, "@scope" | "@scope-self")
+        || atom.starts_with("@via(")
+        || atom.starts_with("@dir(")
+    {
         return state.is_none() || has(atom);
     }
     if atom.starts_with("@absent(") {
@@ -3444,7 +3487,7 @@ fn matches_simple(
             state.is_none()
         }
         Some("root") => node.root || node.source_tag == "html",
-        Some("scope" | "*") => true,
+        Some("scope" | "scope-self" | "*") => true,
         // The live host moves the disabled attribute into its state table.
         // Keep candidates during filtering, then test the actual variant.
         Some("[disabled]")
@@ -3565,6 +3608,47 @@ mod selector_list_tests {
         let style = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
         assert_eq!(style.color, Some(0xff0000));
         assert_eq!(style.outer_outline, Some((2., style.text_ink())));
+    }
+
+    #[test]
+    fn scoped_rules_use_proximity_after_specificity_and_exclude_the_limit() {
+        let c=ruvue_compiler::compile(r#"<template><window><div class="outer"><div class="inner"><div class="box"/><div class="stop box"><div class="box"/><div class="inner"><div class="box"/></div></div>
+        </div></div></window></template><style>
+        @scope (.inner) to (.stop) {
+            :scope {padding-top:8px}
+            :where(:scope) {padding-left:11px}
+            :scope > .box {margin:6px}
+            .box {width:96px;height:25px}
+        }
+        @scope (.outer) {.box {width:64px}}
+        .box {width:32px}
+        div.box {height:42px}
+        </style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let lower = |node: &UiNode, parent: Option<&Style>| {
+            Style::lower(node, &refs, parent, &[], 0, 640.).unwrap()
+        };
+        let root = lower(&c.root, None);
+        let outer = &c.root.children[0];
+        let a = lower(outer, Some(&root));
+        let inner = &outer.children[0];
+        let b = lower(inner, Some(&a));
+        assert_eq!(b.layout["padding.top"], "length(8.0)");
+        assert_eq!(b.layout["padding.left"], "length(11.0)");
+        let child = lower(&inner.children[0], Some(&b));
+        assert!(!child.layout.contains_key("padding.left"));
+        assert_eq!(child.layout["size.width"], "length(96.0)");
+        assert_eq!(child.layout["size.height"], "length(42.0)");
+        assert_eq!(child.layout["margin.top"], "length(6.0)");
+        let stop = &inner.children[1];
+        let d = lower(stop, Some(&b));
+        assert_eq!(d.layout["size.width"], "length(64.0)");
+        assert!(!d.layout.contains_key("margin.top"));
+        let e = lower(&stop.children[0], Some(&d));
+        assert_eq!(e.layout["size.width"], "length(64.0)");
+        let f = lower(&stop.children[1], Some(&d));
+        let g = lower(&stop.children[1].children[0], Some(&f));
+        assert_eq!(g.layout["size.width"], "length(96.0)");
     }
 
     #[test]

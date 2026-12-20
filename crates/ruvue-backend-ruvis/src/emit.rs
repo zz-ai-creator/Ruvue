@@ -559,15 +559,24 @@ impl StaticUi {
                 // A universal descendant cannot activate a state if a required
                 // class anywhere in its selector is absent from the entire template.
                 // Keep the unfiltered rules for class binding validation.
-                if rule.class.split_whitespace().any(|part| {
-                    crate::style::selector(part).0.split('.').any(|atom| {
-                        !atom.is_empty()
-                            && !atom.starts_with('@')
-                            && !crate::style::matches_atom(node, atom, |name| {
-                                possible.contains(name)
-                            })
+                if rule
+                    .class
+                    .split_whitespace()
+                    .chain(
+                        rule.css_scope
+                            .iter()
+                            .flat_map(|bounds| bounds.root.split_whitespace()),
+                    )
+                    .any(|part| {
+                        crate::style::selector(part).0.split('.').any(|atom| {
+                            !atom.is_empty()
+                                && !atom.starts_with('@')
+                                && !crate::style::matches_atom(node, atom, |name| {
+                                    possible.contains(name)
+                                })
+                        })
                     })
-                }) {
+                {
                     return false;
                 }
                 let mut matched = false;

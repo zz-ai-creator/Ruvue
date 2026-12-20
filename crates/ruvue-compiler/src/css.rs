@@ -29,6 +29,7 @@ impl Recovery {
 }
 
 struct Sheet<'a> {
+    in_scope: bool,
     recovery: Option<&'a mut Recovery>,
     source: &'a str,
     animations: Vec<Keyframes>,
@@ -170,6 +171,7 @@ fn collect_rules(
     let mut parser = Parser::new(css);
     let mut rules = vec![];
     let mut sheet = Sheet {
+        in_scope: false,
         recovery,
         source: css,
         animations: Default::default(),
@@ -339,10 +341,12 @@ impl Sheet<'_> {
             } else if p.try_parse(|q| q.expect_square_bracket_block()).is_ok() {
                 class.push_str(&p.parse_nested_block(attribute_atom)?);
             } else if p.try_parse(|q| q.expect_colon()).is_ok() {
-                if p.try_parse(|q| q.expect_ident_matching("root")).is_ok() {
+                if self.in_scope && p.try_parse(|q| q.expect_ident_matching("scope")).is_ok() {
+                    class.push_str("@scope");
+                } else if p.try_parse(|q| q.expect_ident_matching("root")).is_ok() {
                     class.push_str("@root");
                 } else {
-                    class.push_str(&logical(p, 0, None)?);
+                    class.push_str(&logical(p, 0, None, self.in_scope)?);
                 }
             } else {
                 let is_class = p.try_parse(|p| p.expect_delim('.')).is_ok();
@@ -487,7 +491,7 @@ fn attached_atom(p: &mut Parser<'_>, parents: Option<&LogicalParents<'_>>) -> Pa
             }) {
                 return Ok(atom);
             }
-            logical(p, 0, parents)
+            logical(p, 0, parents, false)
         }
         _ => Err(ParseError::unexpected_token()),
     }
@@ -1024,7 +1028,11 @@ fn logical(
     p: &mut Parser<'_>,
     depth: usize,
     parents: Option<&LogicalParents<'_>>,
+    in_scope: bool,
 ) -> Parsed<String> {
+    if in_scope && p.try_parse(|q| q.expect_ident_matching("scope")).is_ok() {
+        return Ok("@scope".into());
+    }
     if depth >= 16 {
         return Err(ParseError::unexpected_token());
     }
@@ -1168,7 +1176,7 @@ fn logical(
                         {
                             Ok("@root".into())
                         }
-                        Token::Colon => logical(q, depth + 1, parents),
+                        Token::Colon => logical(q, depth + 1, parents, in_scope),
                         _ => Err(ParseError::unexpected_token()),
                     }
                 }) {
@@ -1411,6 +1419,8 @@ fn append_rules(
     let mut selectors = selectors.into_iter().peekable();
     while let Some((class, local_prefix)) = selectors.next() {
         rules.push(StyleRule {
+            css_scope: None,
+            scope_boundary: None,
             class,
             local_prefix,
             layer: vec![],
@@ -1500,10 +1510,27 @@ fn property_registration(p: &mut Parser<'_>) -> Parsed<PropertyRegistration> {
     })
 }
 
+// Boundary rules use the normal selector and state machinery. Keeping them
+// ahead of the body makes their state available on the root itself.
+fn scope_boundaries(out: &mut Vec<StyleRule>, bounds: &CssScope, byte: usize) {
+    for (index, class) in std::iter::once(&bounds.root)
+        .chain(bounds.limit.iter())
+        .enumerate()
+    {
+        let mut rule = marker(vec![], byte);
+        rule.scope = Some(0);
+        rule.class = class.clone();
+        rule.scope_boundary = Some(index == 0);
+        rule.css_scope = Some(bounds.clone());
+        out.push(rule);
+    }
+}
+
 enum Group {
     Query(Vec<Conditions>),
     Keyframes(String),
     Property(String),
+    Scope(CssScope),
 
     Layers(Vec<Vec<String>>),
 }
@@ -1530,6 +1557,8 @@ pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
 }
 pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
     StyleRule {
+        css_scope: None,
+        scope_boundary: None,
         layer,
         byte,
         layer_rank: 0,
@@ -1742,6 +1771,26 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             let names = p.parse_comma_separated(layer_name)?;
             return Ok(Group::Layers(names));
         }
+        if name.eq_ignore_ascii_case("scope") && !self.in_scope {
+            let boundary = |p: &mut Parser<'_>| -> Parsed<String> {
+                p.expect_parenthesis_block()?;
+                p.parse_nested_block(|q| {
+                    let (class, escape) = self.selector(q, false)?;
+                    if escape.is_some() || class.contains("::") || class.contains(' ') {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    Ok(class)
+                })
+            };
+            let root = boundary(p)?;
+            let limit = if p.is_exhausted() {
+                None
+            } else {
+                p.expect_ident_matching("to")?;
+                Some(boundary(p)?)
+            };
+            return Ok(Group::Scope(CssScope { root, limit }));
+        }
         if name.eq_ignore_ascii_case("property") {
             let id = p.expect_ident_cloned()?;
             if id.starts_with("--") && id.len() > 2 {
@@ -1856,6 +1905,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             return Ok(result);
         }
         let mut nested = Sheet {
+            in_scope: self.in_scope || matches!(media, Group::Scope(_)),
             source: self.source,
             recovery: self.recovery.as_deref_mut(),
             animations: Default::default(),
@@ -1871,6 +1921,13 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 names[0].clone(),
                 self.base + start.position().byte_index(),
             ));
+        }
+        if let Group::Scope(bounds) = &media {
+            scope_boundaries(
+                &mut result,
+                bounds,
+                self.base + start.position().byte_index(),
+            );
         }
         let mut iter = StyleSheetParser::new(p, &mut nested);
         while let Some(item) = iter.next() {
@@ -1894,6 +1951,14 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             for r in &mut rules {
                 match &media {
                     Group::Query(_) => {}
+                    Group::Scope(bounds) => {
+                        if r.css_scope.is_some()
+                            || r.values.iter().any(|d| d.registration.is_some())
+                        {
+                            return Err(ParseError::unexpected_token());
+                        }
+                        r.css_scope = Some(bounds.clone());
+                    }
                     Group::Keyframes(_) | Group::Property(_) => unreachable!(),
 
                     Group::Layers(names) => {
@@ -1923,6 +1988,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                     continue;
                 }
 
+                Group::Scope(_) => return Err(ParseError::unexpected_token()),
                 Group::Layers(names) => {
                     set.layer.splice(0..0, names[0].clone());
                 }
@@ -1953,7 +2019,31 @@ impl Properties<'_, '_> {
         result
     }
 }
+// Each alternative must independently require a positive hover state.
+// Functional negation and structural filters cannot prove device capability.
+fn requires_hover(selector: &str) -> bool {
+    fn positive(atom: &str, relative: bool) -> bool {
+        if atom == "@state(hover)" || (relative && atom == "@hover") {
+            return true;
+        }
+        let Some((op, args)) = atom.strip_suffix(')').and_then(|x| x.split_once('(')) else {
+            return false;
+        };
+        let relative = match op {
+            "@where" | "@is" => relative,
+            "@child" | "@has" | "@prev" | "@earlier" | "@next" | "@later" => true,
+            _ => return false,
+        };
+        selector_parts(args, ',')
+            .all(|branch| selector_parts(branch, '&').any(|item| positive(item, relative)))
+    }
+    selector.split_whitespace().any(|part| {
+        let part = part.trim_end_matches('>');
+        part.ends_with(":hover") || selector_parts(part, '.').any(|atom| positive(atom, false))
+    })
+}
 enum NestedGroup {
+    Scope,
     Layer(Vec<String>),
     Hover,
     Query(Group),
@@ -1964,6 +2054,19 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
     type AtRule = Vec<Declaration>;
     type Error = Error;
     fn parse_prelude(&mut self, name: CowRcStr<'i>, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        if name.eq_ignore_ascii_case("scope")
+            && self
+                .parent
+                .as_ref()
+                .is_some_and(|(sheet, _)| !sheet.in_scope)
+        {
+            p.expect_parenthesis_block()?;
+            p.parse_nested_block(|q| -> Parsed<()> {
+                q.expect_delim('&')?;
+                Ok(())
+            })?;
+            return Ok(NestedGroup::Scope);
+        }
         if name.eq_ignore_ascii_case("layer") {
             return layer_name(p).map(NestedGroup::Layer);
         }
@@ -2012,8 +2115,35 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
             while p.next().is_ok() {}
             return Ok(vec![]);
         }
+        if matches!(group, NestedGroup::Scope) {
+            let [(root, None)] = selectors.as_slice() else {
+                return Err(ParseError::unexpected_token());
+            };
+            if root.contains("::") {
+                return Err(ParseError::unexpected_token());
+            }
+            let bounds = CssScope {
+                root: root.clone(),
+                limit: None,
+            };
+            self.parent.as_mut().unwrap().0.in_scope = true;
+            let result = self.nested_rules(vec![("@scope-self".into(), None)], start, p);
+            self.parent.as_mut().unwrap().0.in_scope = false;
+            let mut scoped = result?;
+            scope_boundaries(
+                &mut self.nested,
+                &bounds,
+                self.base + start.position().byte_index(),
+            );
+            for rule in &mut scoped {
+                rule.css_scope = Some(bounds.clone());
+            }
+            self.nested.extend(scoped);
+            return Ok(vec![]);
+        }
         let mut rules = self.nested_rules(selectors, start, p)?;
         match group {
+            NestedGroup::Scope => unreachable!(),
             NestedGroup::Layer(layer) => {
                 self.nested.push(marker(
                     layer.clone(),
@@ -2026,7 +2156,7 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
             NestedGroup::Hover => {
                 // A hover event itself supplies evidence only for a matching hover
                 // state. Do not activate unrelated declarations on all devices.
-                if rules.iter().any(|rule| !rule.class.ends_with(":hover")) {
+                if rules.iter().any(|rule| !requires_hover(&rule.class)) {
                     return Err(ParseError::unexpected_token());
                 }
             }
@@ -2329,7 +2459,7 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
                 selectors: parents,
                 reference: Default::default(),
             };
-            let subject = logical(q, 0, Some(&refs))?;
+            let subject = logical(q, 0, Some(&refs), sheet.in_scope)?;
             if refs.reference.get().is_none()
                 || !subject.starts_with("@is(") && !subject.starts_with("@where(")
             {
@@ -2990,6 +3120,20 @@ mod recovery_tests {
             ]
         );
     }
+    #[test]
+    fn scoped_hover_requires_evidence_in_every_alternative() {
+        let source = ".list{@scope(&){@media (hover:hover){& :where(:scope>.item:hover,:scope>:has(.item:hover)){color:red}}}}";
+        let rules = parse_rules(source, 0, None).unwrap();
+        assert!(
+            rules
+                .iter()
+                .any(|r| r.css_scope.is_some() && !r.values.is_empty())
+        );
+        for branch in [".item", ":not(:hover)", ":has(.item)"] {
+            assert!(parse_rules(&source.replace(":has(.item:hover)", branch), 0, None).is_err());
+        }
+    }
+
     #[test]
     fn nested_exclusions_do_not_consume_the_following_predicates() {
         let css = ".panel { &:not(.closed):has(>input:checked), &:not(input):empty, &:not(.disabled):focus {color:red} }";

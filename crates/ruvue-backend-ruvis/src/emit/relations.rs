@@ -187,13 +187,22 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
     for rule in rules {
         let mut r = rule.clone();
         // Unreachable rules must not consume one of the live predicate slots.
-        if rule.class.split_whitespace().any(|part| {
-            crate::style::selector(part).0.split('.').any(|atom| {
-                !atom.is_empty()
-                    && !atom.starts_with('@')
-                    && !crate::style::matches_atom(root, atom, |name| possible.contains(name))
+        if rule
+            .class
+            .split_whitespace()
+            .chain(
+                rule.css_scope
+                    .iter()
+                    .flat_map(|bounds| bounds.root.split_whitespace()),
+            )
+            .any(|part| {
+                crate::style::selector(part).0.split('.').any(|atom| {
+                    !atom.is_empty()
+                        && !atom.starts_with('@')
+                        && !crate::style::matches_atom(root, atom, |name| possible.contains(name))
+                })
             })
-        }) {
+        {
             bound.push(r);
             continue;
         }
@@ -378,10 +387,16 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
             }
             for atom in atoms {
                 if let Some(path) = crate::style::logical_path(atom)
-                    && auxiliary.insert((r.scope, r.local_prefix, path.clone()))
+                    && auxiliary.insert((
+                        r.scope,
+                        r.local_prefix,
+                        r.css_scope.clone(),
+                        path.clone(),
+                    ))
                 {
                     let mut tracker = r.clone();
                     tracker.class = format!("{path} @*");
+                    tracker.scope_boundary = None;
                     tracker.values.clear();
                     bound.push(tracker);
                 }
