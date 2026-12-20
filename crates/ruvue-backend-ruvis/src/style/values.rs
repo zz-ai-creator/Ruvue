@@ -70,6 +70,104 @@ impl Term {
         }
     }
 }
+pub const STATIC_MATH_FUNCTIONS: &[&str] = &[
+    "calc", "min", "max", "clamp", "abs", "sign", "sqrt", "pow", "hypot", "exp", "log", "sin",
+    "cos", "tan", "asin", "acos", "atan", "atan2", "mod", "rem",
+];
+
+// Only fold dimensions whose scale is known. Percentages can have a
+// negative basis and viewport terms must survive until layout.
+fn math(name: &str, args: &[Term]) -> Parsed<Term> {
+    use Term::*;
+    let invalid = ParseError::unexpected_token;
+    let first = args.first().ok_or_else(invalid)?;
+    let values = args
+        .iter()
+        .map(|arg| {
+            let value = match *arg {
+                Number(n) | Angle(n) | Time(n) => n,
+                Length(l) if l.percent == 0. && l.vw == 0. && l.vh == 0. => l.px,
+                _ => return Err(invalid()),
+            };
+            if !value.is_finite() || std::mem::discriminant(arg) != std::mem::discriminant(first) {
+                return Err(invalid());
+            }
+            Ok(value)
+        })
+        .collect::<Parsed<Vec<_>>>()?;
+    let make = match first {
+        Number(_) => Number(1.),
+        Angle(_) => Angle(1.),
+        Time(_) => Time(1.),
+        Length(_) => Length(super::values::Length {
+            px: 1.,
+            ..Default::default()
+        }),
+    };
+    let numbers = matches!(args[0], Number(_));
+    let (make, value) = match (name, values.as_slice()) {
+        ("abs", &[x]) => (make, x.abs()),
+        ("sign", &[x]) => (Number(1.), if x == 0. { x } else { x.signum() }),
+        ("hypot", xs) => (make, xs.iter().copied().fold(0f32, f32::hypot)),
+        ("rem", &[x, y]) => (make, x % y),
+        ("mod", &[x, y]) => {
+            let r = x % y;
+            (
+                make,
+                if r == 0. {
+                    0f32.copysign(y)
+                } else if r.is_sign_negative() != y.is_sign_negative() {
+                    r + y
+                } else {
+                    r
+                },
+            )
+        }
+        ("atan2", &[y, x]) => (Angle(1.), y.atan2(x).to_degrees()),
+        ("asin" | "acos" | "atan", &[x]) if numbers => (
+            Angle(1.),
+            match name {
+                "asin" => x.asin(),
+                "acos" => x.acos(),
+                _ => x.atan(),
+            }
+            .to_degrees(),
+        ),
+        ("sin" | "cos" | "tan", &[x]) if numbers || matches!(args[0], Angle(_)) => {
+            if !numbers {
+                match (name, x.abs() % 180.) {
+                    ("tan", 90.) => return Err(invalid()),
+                    ("cos", 90.) | ("sin" | "tan", 0.) => return Ok(Number(0.)),
+                    _ => {}
+                }
+            }
+            let r = if numbers {
+                x as f64
+            } else {
+                ((x % 360.) as f64).to_radians()
+            };
+            (
+                Number(1.),
+                match name {
+                    "sin" => r.sin(),
+                    "cos" => r.cos(),
+                    _ => r.tan(),
+                } as f32,
+            )
+        }
+        ("sqrt", &[x]) if numbers => (make, x.sqrt()),
+        ("pow", &[x, y]) if numbers => (make, x.powf(y)),
+        ("exp", &[x]) if numbers => (make, x.exp()),
+        ("log", &[x]) if numbers => (make, x.ln()),
+        ("log", &[x, y]) if numbers => (make, x.log(y)),
+        _ => return Err(invalid()),
+    };
+    value
+        .is_finite()
+        .then(|| make.scale(value))
+        .ok_or_else(invalid)
+}
+
 fn term(p: &mut Parser, depth: u8) -> Parsed<Term> {
     use Term::*;
     if depth > 32 {
@@ -77,6 +175,12 @@ fn term(p: &mut Parser, depth: u8) -> Parsed<Term> {
     }
     let mut l = super::values::Length::default();
     match p.next()? {
+        Token::Ident(n) if depth > 0 && n.eq_ignore_ascii_case("pi") => {
+            return Ok(Number(std::f32::consts::PI));
+        }
+        Token::Ident(n) if depth > 0 && n.eq_ignore_ascii_case("e") => {
+            return Ok(Number(std::f32::consts::E));
+        }
         Token::Number { value, .. } => return Ok(Number(*value)),
         Token::Percentage { unit_value, .. } => l.percent = *unit_value,
         Token::Dimension { value, unit, .. } => match &**unit {
@@ -132,6 +236,13 @@ fn term(p: &mut Parser, depth: u8) -> Parsed<Term> {
         Token::ParenthesisBlock => return p.parse_nested_block(|q| sum(q, depth + 1)),
         Token::Function(n) if n.eq_ignore_ascii_case("calc") => {
             return p.parse_nested_block(|q| sum(q, depth + 1));
+        }
+        Token::Function(n) if STATIC_MATH_FUNCTIONS.contains(&n.to_ascii_lowercase().as_str()) => {
+            let name = n.to_ascii_lowercase();
+            return p.parse_nested_block(|q| {
+                let args = q.parse_comma_separated(|arg| sum(arg, depth + 1))?;
+                math(&name, &args)
+            });
         }
         _ => return Err(ParseError::unexpected_token()),
     }
@@ -356,12 +467,8 @@ fn expand(
                 let inner =
                     p.parse_nested_block(|q| expand(q, tokens, stack, units, depth + 1, reason))?;
                 let raw = format!("{name}({inner})");
-                if units.is_some()
-                    && matches!(
-                        name.to_ascii_lowercase().as_str(),
-                        "calc" | "min" | "max" | "clamp"
-                    )
-                {
+                let lower = name.to_ascii_lowercase();
+                if units.is_some() && STATIC_MATH_FUNCTIONS.contains(&lower.as_str()) {
                     let parsed = numeric(&raw);
                     if parsed.is_none() && comparison(&raw).is_some() {
                         out.push_str(&raw);
@@ -591,4 +698,59 @@ fn substituted_motion_preserves_dimensions_and_rejects_incompatible_sums() {
     );
     assert!(eval("calc(1ms + 2deg)").is_none());
     assert!(eval("min(20px,1s)").is_none());
+}
+
+#[test]
+fn fold_dimensioned_math_after_variable_resolution() {
+    let tokens = BTreeMap::from([("--step".into(), "2em".into())]);
+    let eval = |raw| {
+        resolve(
+            raw,
+            &tokens,
+            Some(FontUnits {
+                rem: 16.,
+                em: 12.,
+                font_percentage: false,
+            }),
+        )
+    };
+    for (raw, expected) in [
+        ("hypot(var(--step), 10px)", "26px"),
+        ("abs(-2s)", "2000ms"),
+        ("mod(-7px, 3px)", "2px"),
+        ("rem(-7px, 3px)", "-1px"),
+        ("mod(7deg,-3deg)", "-2deg"),
+        ("sign(-45deg)", "-1"),
+        ("atan2(1px,1px)", "45deg"),
+        ("acos(0)", "90deg"),
+        ("asin(1)", "90deg"),
+        ("atan(1)", "45deg"),
+        ("calc(SIN(pi / 2) * 8px + cos(0deg) * 2px)", "10px"),
+        ("tan(45deg)", "1"),
+        ("pow(2,3)", "8"),
+        ("exp(0)", "1"),
+        ("sqrt(16)", "4"),
+        ("log(8,2)", "3"),
+        ("log(1)", "0"),
+    ] {
+        assert_eq!(eval(raw).as_deref(), Some(expected), "{raw}");
+    }
+    let logarithm = eval("log(e)").unwrap().parse::<f32>().unwrap();
+    assert!((logarithm - 1.).abs() <= f32::EPSILON);
+    for raw in [
+        "abs(1vw - 2px)",
+        "sign(20%)",
+        "mod(2s,1px)",
+        "sqrt(-1)",
+        "asin(2)",
+        "pow(1px,2)",
+        "log(10,1)",
+        "rem(4,0)",
+        "sin(1ms)",
+        "tan(90deg)",
+        "hypot()",
+        "atan2(3deg,1)",
+    ] {
+        assert!(eval(raw).is_none(), "{raw}");
+    }
 }

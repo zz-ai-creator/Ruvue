@@ -138,7 +138,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["cssLite"]["fixedLengths"] = json!(["px", "in", "cm", "mm", "q", "pt", "pc"]);
     capabilities["cssLite"]["angles"] = json!(["deg", "grad", "rad", "turn"]);
-    capabilities["cssLite"]["staticMath"] = json!(["calc", "min", "max", "clamp"]);
+    capabilities["cssLite"]["staticMath"] = json!(ruvue_backend_ruvis::STATIC_MATH_FUNCTIONS);
     capabilities["cssLite"]["layoutShorthands"] = json!([
         "place-items",
         "place-content",

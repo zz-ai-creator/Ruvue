@@ -611,6 +611,7 @@ const CONTROL_SIZE: f32 = 853. / 64.;
 type RunPaint = (f32, u16, u32, bool, bool, bool);
 mod values;
 use values::Length;
+pub use values::STATIC_MATH_FUNCTIONS;
 
 // Resolve first appearances across the complete graph, before dropping repeated
 // imports. A parent's direct declarations follow all its named sublayers.
@@ -5130,6 +5131,21 @@ mod selector_list_tests {
             0,
             800.,
         )
+    }
+    #[test]
+    fn static_math_reaches_layout_after_substitution() {
+        let style = css_box("--step:3px; padding:hypot(var(--step),4px) abs(-6px);margin-left:calc(sin(90deg) * pow(2,3) * 1px);margin-top:mod(-5px,4px)").unwrap();
+        assert_eq!(style.layout["padding.top"], "length(5.0)");
+        assert_eq!(style.layout["padding.right"], "length(6.0)");
+        assert_eq!(style.layout["margin.left"], "length(8.0)");
+        assert_eq!(style.layout["margin.top"], "length(3.0)");
+        for invalid in [
+            "padding:pow(2px,2)",
+            "margin-left:hypot(1s,2px)",
+            "margin-top:calc(sqrt(-1) * 1px)",
+        ] {
+            assert!(css_box(invalid).is_err(), "{invalid}");
+        }
     }
     #[test]
     fn inherited_flex_shorthands_keep_longhand_cascade() {

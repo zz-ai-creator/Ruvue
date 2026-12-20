@@ -56,7 +56,7 @@
 - spacingKeywords · `{"families": ["margin", "padding", "inset", "gap"], "logicalAliases": true, "scope": "supported physical and logical edges, row and column gaps on panels", "values": ["initial", "inherit", "unset"]}`
 - startingStyle · `{"entry": ["mount", "own or ancestor display:none to visible"], "legacy": ["opacity", "independent scale, rotate and absolute translate with common timing"], "limitations": ["hosts without motion-tracks 1 require zero delay and no combined transform list", "no discrete display transitions"], "registry": ["opacity", "scale", "rotate", "translate", "transform"], "syntax": ["top-level", "nested"], "tracks": ["opacity", "scale", "rotate", "translate", "transform"]}`
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
-- staticMath · `calc` `min` `max` `clamp`
+- staticMath · `calc` `min` `max` `clamp` `abs` `sign` `sqrt` `pow` `hypot` `exp` `log` `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `mod` `rem`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
 - textBackground · `{"inlineRuns": false, "renderer": "software", "target": "rectangular clipped text boxes", "values": "solid colors including alpha", "visibleOverflow": false}`
 - textTransform · `none` `uppercase` `lowercase` `capitalize`

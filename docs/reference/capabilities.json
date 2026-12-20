@@ -672,7 +672,23 @@
       "calc",
       "min",
       "max",
-      "clamp"
+      "clamp",
+      "abs",
+      "sign",
+      "sqrt",
+      "pow",
+      "hypot",
+      "exp",
+      "log",
+      "sin",
+      "cos",
+      "tan",
+      "asin",
+      "acos",
+      "atan",
+      "atan2",
+      "mod",
+      "rem"
     ],
     "stylesheets": {
       "blocks": [
