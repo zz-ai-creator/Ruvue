@@ -65,6 +65,8 @@ pub(crate) struct Style {
     underline: bool,
     pub(crate) runs: Vec<RunPaint>,
     white_space: Option<bool>,
+    #[serde(skip)]
+    pub(crate) atomic_inline: bool,
     ellipsis: bool,
     scheme: Option<String>,
     alpha: Option<u32>,
@@ -724,6 +726,56 @@ impl Style {
         self.layout
             .get("display")
             .is_some_and(|d| d == "Display::Block")
+    }
+
+    // A homogeneous line of atomic boxes can use Taffy's intrinsic flex
+    // measurement. Do this after cascading so children keep their original
+    // parent selectors, inheritance and block/inline classification.
+    pub(crate) fn inline_line(&mut self) {
+        if !self.block_container() {
+            return;
+        }
+        let justify = match self.resolved_align() {
+            "Center" => "CENTER",
+            "Right"
+                if !self
+                    .layout
+                    .get("direction")
+                    .is_some_and(|d| d.ends_with("::Rtl")) =>
+            {
+                "END"
+            }
+            "Left"
+                if self
+                    .layout
+                    .get("direction")
+                    .is_some_and(|d| d.ends_with("::Rtl")) =>
+            {
+                "END"
+            }
+            _ => "START",
+        };
+        for (key, value) in [
+            ("display", "Display::Flex"),
+            ("flex_direction", "FlexDirection::Row"),
+            (
+                "flex_wrap",
+                if self.white_space == Some(false) {
+                    "FlexWrap::NoWrap"
+                } else {
+                    "FlexWrap::Wrap"
+                },
+            ),
+            ("align_items", "AlignItems::BASELINE"),
+            ("align_content", "AlignContent::START"),
+        ] {
+            self.layout.insert(key.into(), value.into());
+        }
+        self.layout
+            .insert("justify_content".into(), format!("AlignContent::{justify}"));
+        for key in ["gap.width", "gap.height"] {
+            self.layout.remove(key);
+        }
     }
 
     fn column_alignment(&self) -> Option<bool> {
@@ -2000,7 +2052,8 @@ impl Style {
         }
         style.finish_document_style(node);
         // A normal-flow auto block fills its containing block after margins.
-        let fills = !node.root
+        let fills = !style.atomic_inline
+            && !node.root
             && matches!(node.tag.as_str(), "div" | "window" | "form")
             && (node.source_tag == "html" || parent.is_some_and(Self::block_container))
             && style.layout.get("size.width").is_none_or(|x| x == "auto()")
@@ -2258,6 +2311,9 @@ impl Style {
         let panel = node.tag != "text";
         if key.starts_with("background") || key.starts_with("border") {
             self.themed_button = false;
+        }
+        if key == "display" {
+            self.atomic_inline = matches!(v, "inline-block" | "inline-flex" | "inline-grid");
         }
         let field = key.replace('-', "_");
         let value = match key {
@@ -2674,7 +2730,10 @@ impl Style {
             }
             "display" if v == "none" && !node.root => "Display::None".into(),
             "display" => match v {
-                "flex" => "Display::Flex",
+                "inline-block" if node.source_tag == "button" => "Display::Flex",
+                "inline-block" => "Display::Block",
+                "inline-flex" | "flex" => "Display::Flex",
+                "inline-grid" => "Display::Grid",
                 "block" => "Display::Block",
                 "grid" => "Display::Grid",
                 _ => return None,

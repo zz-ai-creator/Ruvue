@@ -302,6 +302,7 @@ fn lower(
             }
         }
     }
+    ui.inline_lines();
     let root = &ui.nodes[0];
     if root.px("width", 480.) * root.px("height", 240.) > 32_000_000. {
         return Err(error(
@@ -351,6 +352,42 @@ fn template_classes(root: &UiNode) -> std::collections::BTreeSet<&str> {
 }
 
 impl StaticUi {
+    fn inline_lines(&mut self) {
+        let mut groups = vec![(false, true); self.nodes.len()];
+        for child in &self.nodes {
+            let Some(parent) = child.parent else { continue };
+            for s in child.live_styles.iter().chain(&child.styles) {
+                if s.layout
+                    .get("display")
+                    .is_some_and(|d| d == "Display::None")
+                    || s.layout
+                        .get("position")
+                        .is_some_and(|v| v == "Position::Absolute")
+                {
+                    continue;
+                }
+                groups[parent].0 |= s.atomic_inline;
+                groups[parent].1 &= s.atomic_inline;
+            }
+        }
+        // The style cache key deliberately excludes children. Partition
+        // owners before changing layout to avoid leaking the line format.
+        let mut owners = BTreeMap::new();
+        for (n, (any, all)) in self.nodes.iter_mut().zip(groups) {
+            let line = any
+                && all
+                && n.live_styles
+                    .iter()
+                    .any(crate::style::Style::block_container);
+            n.style_owner = *owners.entry((n.style_owner, line)).or_insert(n.id);
+            if line {
+                for s in n.styles.iter_mut().chain(Arc::make_mut(&mut n.live_styles)) {
+                    s.inline_line();
+                }
+            }
+        }
+    }
+
     fn tab_boundary(&self) -> &'static str {
         match self
             .nodes
@@ -995,6 +1032,41 @@ impl StaticNode {
 #[cfg(test)]
 mod reuse_tests {
     use super::*;
+
+    #[test]
+    fn atomic_lines_partition_style_owners_without_changing_selector_parents() {
+        let src = r#"<template><window>
+            <div class="wrap"><div class="a"/><div class="b"/></div>
+            <div class="wrap"><div/></div>
+            <div class="wrap"><div class="a"/></div>
+            </window></template><style>
+            .wrap>.a {display:inline-block;color:red} .b {display:inline-grid}
+            </style>"#;
+        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut c.styles);
+        let ui = lower(&c, &[], |at, m| {
+            Diagnostic::new(Path::new("Lines.rv"), src, at, m)
+        })
+        .unwrap();
+        let parents = ui
+            .nodes
+            .iter()
+            .filter(|n| n.parent == Some(0))
+            .collect::<Vec<_>>();
+        assert_eq!(parents.len(), 3);
+        assert_eq!(
+            parents[0].live_styles[0].layout["flex_wrap"],
+            "FlexWrap::Wrap"
+        );
+        assert_eq!(parents[0].styles[0].layout["display"], "Display::Flex");
+        assert!(parents[1].live_styles[0].block_container());
+        assert_ne!(parents[0].style_owner, parents[1].style_owner);
+        assert_eq!(parents[0].style_owner, parents[2].style_owner);
+        assert_eq!(
+            ui.nodes[2].live_styles[0].text_ink(),
+            "ui::Ink::Rgb(16711680)"
+        );
+    }
 
     #[test]
     fn document_canvas_retains_both_body_paint_variants() {
