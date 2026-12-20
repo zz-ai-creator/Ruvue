@@ -1,0 +1,8 @@
+<template><window width="400px" height="200px">
+<div class="filter">
+  <input type="checkbox" aria-label="Option" v-model="state"/>
+  <button class="filter-reset" style="background-color:#b51781">Reset</button>
+</div>
+</window></template>
+<script lang="rust">type State=bool;</script>
+<style src="library.css"></style>

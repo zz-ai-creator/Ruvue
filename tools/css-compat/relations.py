@@ -21,7 +21,7 @@ def check_hosts(steps, label, *options):
 
 
 # Optional independent browser oracle. Preserve all source nodes and selectors.
-def compare_browser(steps, label, conditional=False):
+def compare_browser(steps, label, conditional=False, class_binding=False):
     if "--browser" not in sys.argv:
         return
     from playwright.sync_api import sync_playwright
@@ -33,6 +33,12 @@ def compare_browser(steps, label, conditional=False):
         browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
         page = browser.new_page(viewport={"width":400, "height":400})
         page.set_content("<!doctype html><style>" + css + "</style>" + markup)
+        if class_binding:
+            page.evaluate("""() => {
+                const toggle = document.querySelector('input')
+                toggle.addEventListener('change', () =>
+                    document.querySelector('.item').classList.toggle('muted', toggle.checked))
+            }""")
         if conditional:
             # Reproduce v-if by mounting the same element at its original
             # position. The browser receives no additional CSS.
@@ -465,3 +471,33 @@ for width in (100, 100, 150, 100):
     steps.append({"assertBounds": dict(label="Result", width=width, height=56, tolerance=0)})
 check_hosts(steps, "relative exclusions with focus and filtered ranks passed")
 compare_browser(steps, "relative exclusions")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="group">
+    <input type="checkbox" aria-label="Toggle" v-model="state"/>
+    <button class="item" :class="{ muted: state }">Item</button>
+    <button class="probe">Result</button>
+  </div>
+</window>
+</template>
+<script lang="rust">type State=bool;</script>
+<style>
+.group {display:flex;flex-direction:column;align-items:flex-start;}
+.probe {width:80px;height:32px;}
+.item {width:90px;height:36px;}
+.group:has(>input:not(:checked)) .item {width:120px;}
+.group:has(.item:not(.muted,:focus)) .probe {height:48px;}
+.probe:nth-child(3 of :not(:checked)) {width:140px;}
+</style>""", encoding="utf8")
+steps = []
+for key, item, width, height in [
+    (None, 120, 140, 48), ("Tab", 120, 140, 48), ("Space", 90, 80, 32),
+    ("Space", 120, 140, 48), ("Tab", 120, 140, 32), ("Tab", 120, 140, 48),
+]:
+    if key:
+        steps.append({"key": key})
+    steps.append({"assertBounds": dict(label="Item", width=item, height=36, tolerance=0)})
+    steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
+check_hosts(steps, "negated state and local class changes passed")
+compare_browser(steps, "negated relative states", class_binding=True)

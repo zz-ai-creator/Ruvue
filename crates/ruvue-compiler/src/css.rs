@@ -544,8 +544,8 @@ fn ordinal(q: &mut Parser<'_>) -> Parsed<(usize, i32, i32)> {
     Ok((axis, a, b))
 }
 
-// Evaluate immutable tests at source binding. A negative live predicate
-// cannot use the positive flags of a relation row.
+// Keep exclusions separate from positive requirements. Each argument is a
+// single test so its negation can be checked independently on the source.
 fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
     if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
         return Err(ParseError::unexpected_token());
@@ -556,6 +556,17 @@ fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
             if let Ok(tag) = p.try_parse(simple_name) {
                 return Ok(format!("@{tag}"));
             }
+            if p.try_parse(|q| q.expect_delim('.')).is_ok() {
+                return simple_name(p);
+            }
+            p.skip_whitespace();
+            let start = p.state();
+            if matches!(p.next_including_whitespace_and_comments()?, Token::Colon) {
+                p.reset(&start);
+                let pred = relative_predicate(p)?;
+                return Ok(format!("@state({})", &pred[1..]));
+            }
+            p.reset(&start);
             p.expect_square_bracket_block()?;
             p.parse_nested_block(|attr| {
                 let start = attr.state();
@@ -2383,13 +2394,14 @@ mod recovery_tests {
     #[test]
     fn relative_exclusions_are_one_predicate() {
         let mut report = Recovery::default();
-        let rules=parse_rules(".a:has(input:not([type=submit],[type=button]):focus,select:focus),.b:nth-child(2 of :not(button,input)),.c:has(:not(:checked)),.d:has(:not([disabled])),.e:has(:not(.dynamic)) {color:red}",0,Some(&mut report)).unwrap();
+        let rules=parse_rules(".a:has(input:not([type=submit],[type=button]):focus,select:focus),.b:nth-child(2 of :not(button,input)),.c:has(:not(:checked,.dynamic)),.d:has(:not([disabled])),.e:has(:not(.dynamic:focus)),.f:has(:not(:unknown)) {color:red}",0,Some(&mut report)).unwrap();
         assert_eq!(report.rules, 3);
         assert_eq!(
             rules[0].class,
             "a.@is(@has(@input&@not(@[type=submit],@[type=button])&@focus),@has(@select&@focus))"
         );
         assert_eq!(rules[1].class, "b.@position(13,0,2,@not(@button,@input))");
+        assert_eq!(rules[2].class, "c.@has(@not(@state(checked),dynamic))");
     }
     #[test]
     fn relative_compounds_keep_logical_state_and_scope() {

@@ -1077,6 +1077,15 @@ impl Live {
                 let hint=d.placeholder.is_some() && d.text.as_deref()==Some("") && self.specs[d.key.0].editor.is_some();
                 (flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1) | (usize::from(hint)<<8)
             };
+            // Rows carry required and forbidden states in two nine-bit
+            // fields. Forbidden local classes occupy bits 0..7 of the last
+            // column, separate from the positive class bits at 13..20.
+            let satisfies=|actual:usize,active:usize,states:usize,classes:usize|{
+                let positive=states & 511;
+                let required=classes & (255<<13);
+                actual & positive == positive && actual & (states>>9) == 0
+                    && active & required == required && active & ((classes & 255)<<13) == 0
+            };
             // Filter against all projected siblings before applying the subject selector.
             let mut filtered=BTreeMap::new();
             let mut filtered_counts=BTreeMap::new();
@@ -1089,7 +1098,7 @@ impl Live {
                     if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){ranks.push([0,0]);continue;}
                     let actual=relation_state(d);
                     for &[bit,kind,states,classes] in self.specs[d.key.0].relations.iter(){
-                        if kind==15 && actual&states==states && d.classes&classes==classes {
+                        if kind==15 && satisfies(actual,d.classes,states,classes) {
                             filtered.entry((i,bit)).or_insert_with(||{
                                 let n=filtered_counts.entry((d.parent.as_ref(),bit)).or_insert(0i64);
                                 *n+=1;
@@ -1121,7 +1130,7 @@ impl Live {
                     pair.0=0;
                     let actual=relation_state(d);
                     for &[bit,kind,states,classes] in t.relations.iter(){
-                        if matches!(kind,16|17) && actual&states==states && d.classes&classes==classes {
+                        if matches!(kind,16|17) && satisfies(actual,d.classes,states,classes) {
                             if kind==16 {pair.0|=bit;} else {pair.1|=bit;}
                         }
                     }
@@ -1167,7 +1176,7 @@ impl Live {
                         }
                         continue;
                     }
-                    if actual & checked == checked && d.classes & classes == classes { sources[kind]|=bit; }
+                    if satisfies(actual,d.classes,checked,classes) { sources[kind]|=bit; }
                 }
                 bits[i]|=sources[0];
                 let previous=siblings.entry(d.parent.as_ref()).or_insert((0usize,0usize));
@@ -1222,7 +1231,7 @@ impl Live {
         states
     }
     fn has_transient_relations(&self) -> bool {
-        self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && r[2] & 0xdc != 0))
+        self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && (r[2] | (r[2]>>9)) & 0xdc != 0))
     }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {

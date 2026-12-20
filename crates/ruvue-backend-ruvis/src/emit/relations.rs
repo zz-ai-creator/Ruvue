@@ -33,10 +33,16 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
     }
     source.split('&').all(|atom| {
         if let Some(("@not", args)) = crate::style::alternatives(atom) {
-            // These tests contain only tags and literal attributes. Unlike
-            // candidate filtering we can decide their negation exactly here.
-            return !branches(args, ',')
-                .any(|part| crate::style::matches_atom(node, part, |_| false));
+            // Static matches disqualify the source permanently. Dynamic
+            // class and interaction exclusions are checked on projection.
+            return !branches(args, ',').any(|part| {
+                if !part.starts_with('@') {
+                    class(node, part)
+                } else {
+                    !part.starts_with("@state(")
+                        && crate::style::matches_atom(node, part, |_| false)
+                }
+            });
         }
         if matches!(
             atom,
@@ -265,30 +271,48 @@ fn condition(
     {
         required |= 1usize << (13 + local.iter().position(|(name, _)| *name == atom)?);
     }
-    let flags = source.split('&').fold(0, |flags, atom| {
-        flags
-            | match atom {
-                "@checked" => 1,
-                "@indeterminate" => 2,
-                "@placeholder-shown" => 256,
-                "@hover" => 4,
-                "@active" => 8,
-                "@focus-visible" => 16,
-                "@disabled" => 32,
-                // Candidate selection accepts controls before their disabled
-                // binding is projected. Require the actual flag at match time.
-                "@[disabled]"
-                    if matches!(
-                        node.source_tag.as_str(),
-                        "button" | "input" | "textarea" | "select"
-                    ) =>
+    let flag = |atom: &str| match atom {
+        "@checked" => 1,
+        "@indeterminate" => 2,
+        "@placeholder-shown" => 256,
+        "@hover" => 4,
+        "@active" => 8,
+        "@focus-visible" => 16,
+        "@disabled" => 32,
+        // Candidate selection accepts controls before their disabled
+        // binding is projected. Require the actual flag at match time.
+        "@[disabled]"
+            if matches!(
+                node.source_tag.as_str(),
+                "button" | "input" | "textarea" | "select"
+            ) =>
+        {
+            32
+        }
+        "@focus-within" => 64,
+        "@focus" => 128,
+        _ => 0,
+    };
+    let mut flags = 0;
+    for atom in source.split('&') {
+        if let Some(("@not", args)) = crate::style::alternatives(atom) {
+            for part in branches(args, ',') {
+                if let Some(name) = part
+                    .strip_prefix("@state(")
+                    .and_then(|s| s.strip_suffix(')'))
                 {
-                    32
+                    let test = format!("@{name}");
+                    if matches_source(node, &test, None, true) {
+                        flags |= flag(&test) << 9;
+                    }
+                } else if let Some(index) = local.iter().position(|(name, _)| *name == part) {
+                    required |= 1 << index;
                 }
-                "@focus-within" => 64,
-                "@focus" => 128,
-                _ => 0,
             }
-    });
+        } else {
+            flags |= flag(atom);
+        }
+    }
+
     Some([bit, kind, flags, required])
 }
