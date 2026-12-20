@@ -16,6 +16,11 @@ pub struct NativeProfile {
     pub cached_reads: usize,
     pub rows: usize,
     pub reused_rows: usize,
+    /// Key changes relative to the preceding projection (including intermediate settlements).
+    pub inserted_rows: usize,
+    pub removed_rows: usize,
+    /// Surviving keys whose ordinal changed within the same parent.
+    pub moved_rows: usize,
     pub updates: usize,
     pub skipped_lists: usize,
     pub list_deltas: usize,
@@ -45,6 +50,9 @@ impl std::ops::AddAssign for NativeProfile {
         self.cached_reads += rhs.cached_reads;
         self.rows += rhs.rows;
         self.reused_rows += rhs.reused_rows;
+        self.inserted_rows += rhs.inserted_rows;
+        self.removed_rows += rhs.removed_rows;
+        self.moved_rows += rhs.moved_rows;
         self.updates += rhs.updates;
         self.skipped_lists += rhs.skipped_lists;
         self.list_deltas += rhs.list_deltas;
@@ -291,7 +299,7 @@ struct Row {
     levels: Vec<Level>,
     locals: Vec<Scalar>,
     flags: Vec<bool>,
-    cells: BTreeMap<String, String>,
+    cells: Arc<BTreeMap<String, String>>,
     bytes: usize,
     mounted: Vec<Key>,
 }
@@ -1018,6 +1026,8 @@ impl NativeView {
                 if slot.each.is_some() {
                     if let Some(previous) = self.rows.remove(&i) {
                         self.dirty.lists.insert(i);
+                        self.profile
+                            .record(|p| p.removed_rows += previous.order.len());
                         self.pending.entry(i).or_insert(Some(previous));
                     } else if self.last.is_empty() || self.full {
                         self.pending.entry(i).or_default();
@@ -1099,6 +1109,7 @@ impl NativeView {
         let empty = Table::default();
         let old = previous.as_ref().unwrap_or(&empty);
         let mut table = Table::default();
+        let mut retained = 0;
         for parent in parents {
             if each
                 .parent_guard
@@ -1159,6 +1170,7 @@ impl NativeView {
                         .and_then(|published| published.keyed.get(&key))
                         .is_some_and(|r| r.born != born);
                 let mut row = Row {
+                    cells: previous_row.map(|r| r.cells.clone()).unwrap_or_default(),
                     born,
                     recreated,
                     levels: parent.levels.clone(),
@@ -1175,6 +1187,16 @@ impl NativeView {
                     key: key.clone(),
                     end: row.locals.len(),
                 });
+                self.profile.record(|p| {
+                    if let Some(prev) = previous_row {
+                        retained += 1;
+                        if prev.locals.last() != row.locals.last() {
+                            p.moved_rows += 1;
+                        }
+                    } else {
+                        p.inserted_rows += 1;
+                    }
+                });
                 table.order.push(key.clone());
                 if !self.full
                     && !self.last.is_empty()
@@ -1184,11 +1206,22 @@ impl NativeView {
                             .in_row(&self.dirty, &self.plan, &row))
                     && let Some(prev) = previous_row
                     && prev.born == row.born
-                    && prev.locals == row.locals
+                    && self.deps[index]
+                        .columns
+                        .same_inputs(&prev.locals, &row.locals)
                 {
                     self.active.extend(prev.mounted.iter().cloned());
                     table.mounted.extend(prev.mounted.iter().cloned());
-                    table.keyed.insert(key, prev.clone());
+                    // Events and nested loops always see current locals, even on a pure move.
+                    let reused = if prev.locals == row.locals {
+                        prev.clone()
+                    } else {
+                        row.flags.clone_from(&prev.flags);
+                        row.mounted.clone_from(&prev.mounted);
+                        row.bytes = prev.bytes;
+                        Arc::new(row)
+                    };
+                    table.keyed.insert(key, reused);
                     self.profile.record(|p| p.reused_rows += 1);
                     continue;
                 }
@@ -1217,11 +1250,18 @@ impl NativeView {
                 if self.deltas {
                     row.bytes = lists::row_bytes(&item)?;
                 }
-                row.cells = item;
+                if let Some(cells) = Arc::get_mut(&mut row.cells) {
+                    *cells = item;
+                } else {
+                    row.cells = Arc::new(item);
+                }
                 table.mounted.extend(row.mounted.iter().cloned());
                 table.keyed.insert(key, Arc::new(row));
             }
         }
+        self.profile.record(|p| {
+            p.removed_rows += old.order.len() - retained;
+        });
         table.revision = old.revision;
         self.pending.entry(index).or_insert(previous);
         self.rows.insert(index, table);

@@ -170,20 +170,26 @@ impl Expr {
     /// Visit every possible component read, including short-circuited arms.
     /// Row locals are supplied separately by the keyed iteration.
     pub fn visit_reads(&self, visit: &mut impl FnMut(usize)) {
+        self.visit_inputs(visit, &mut |_| {});
+    }
+
+    /// Visit component fields and lexical row operands separately, including conditional arms.
+    pub fn visit_inputs(&self, visit: &mut impl FnMut(usize), local: &mut impl FnMut(usize)) {
         match self {
             Self::Select { field, .. } => visit(*field),
             Self::Read(i) => visit(*i),
-            Self::Const(_) | Self::Local(..) => {}
-            Self::Length(x) | Self::Not(x) | Self::HasClass(x, _) => x.visit_reads(visit),
-            Self::Text(parts) => parts.iter().for_each(|x| x.visit_reads(visit)),
+            Self::Const(_) => {}
+            Self::Local(i, _) => local(*i),
+            Self::Length(x) | Self::Not(x) | Self::HasClass(x, _) => x.visit_inputs(visit, local),
+            Self::Text(parts) => parts.iter().for_each(|x| x.visit_inputs(visit, local)),
             Self::Index(a, b, ..) | Self::Binary(_, a, b) => {
-                a.visit_reads(visit);
-                b.visit_reads(visit);
+                a.visit_inputs(visit, local);
+                b.visit_inputs(visit, local);
             }
             Self::Choose(c, a, b) => {
-                c.visit_reads(visit);
-                a.visit_reads(visit);
-                b.visit_reads(visit);
+                c.visit_inputs(visit, local);
+                a.visit_inputs(visit, local);
+                b.visit_inputs(visit, local);
             }
         }
     }

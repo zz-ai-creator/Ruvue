@@ -146,6 +146,9 @@ impl Component for State {
             "remove" => self.items.retain(|v| v != "a"),
             "add" => self.items.push("a".into()),
             "reverse" => self.items.reverse(),
+            "batch" => self
+                .items
+                .extend((self.items.len()..self.items.len() + 5000).map(|i| i.to_string())),
             "hide" => self.hidden = true,
             "show" => self.hidden = false,
             "burst" => return Ok(vec![("tick", vec![]); 2]),
@@ -321,6 +324,7 @@ fn plan() -> Plan {
         ("remove", 0, "remove"),
         ("add", 0, "add"),
         ("reverse", 0, "reverse"),
+        ("batch", 0, "batch"),
         ("hide", 0, "hide"),
         ("show", 0, "show"),
         ("inc", 1, "inc"),
@@ -383,9 +387,21 @@ fn nested_emissions_share_one_budget_per_input() {
     }
 }
 fn mount() -> Worker {
-    let plan = Box::leak(Box::new(plan()));
+    mount_with(plan())
+}
+fn mount_with(plan: Plan) -> Worker {
+    mount_mode(plan, false)
+}
+fn mount_mode(plan: Plan, deltas: bool) -> Worker {
+    let plan = Box::leak(Box::new(plan));
     let mut w = Worker::mount(
-        move |_| NativeView::mount(plan, &[create, create, create]),
+        move |_| {
+            if deltas {
+                NativeView::mount_host(plan, &[create, create, create], false)
+            } else {
+                NativeView::mount(plan, &[create, create, create])
+            }
+        },
         TYPES,
         vec![
             Value::Bool(false),
@@ -730,4 +746,101 @@ fn failed_output_and_ui_validation_keep_the_old_private_instance_and_handlers() 
     assert_eq!(entry(&p, 2), &text("xx"));
     w.push_to(&old, "inc", vec![], Policy::Ordered).unwrap();
     assert!(flush(&mut w).is_empty());
+}
+
+#[test]
+fn moved_rows_reuse_rendered_cells_but_events_get_the_latest_ordinal() {
+    let mut w = mount();
+    queue(&mut w, "reverse");
+    flush(&mut w);
+    let p = w.take_profile().native;
+    assert_eq!(
+        (
+            p.rows,
+            p.reused_rows,
+            p.moved_rows,
+            p.inserted_rows,
+            p.removed_rows
+        ),
+        (0, 2, 2, 0, 0)
+    );
+    queue(&mut w, "index");
+    assert_eq!(entry(&flush(&mut w), 4), &text("1"));
+    w.take_profile();
+    queue(&mut w, "remove");
+    flush(&mut w);
+    assert_eq!(w.take_profile().native.removed_rows, 1);
+    queue(&mut w, "add");
+    flush(&mut w);
+    assert_eq!(w.take_profile().native.inserted_rows, 1);
+}
+
+#[test]
+fn moves_recompute_columns_that_interpolate_the_index() {
+    let mut p = plan();
+    let each = p.slots[3].each.as_mut().unwrap();
+    each.columns.push(slot(
+        0,
+        Type::String,
+        Expr::Text(vec![Expr::Local(1, Type::Int)]),
+    ));
+    let mut w = mount_with(p);
+    queue(&mut w, "reverse");
+    let out = flush(&mut w);
+    let p = w.take_profile().native;
+    assert_eq!((p.rows, p.reused_rows, p.moved_rows), (2, 0, 2));
+    assert!(matches!(entry(&out,3), Value::String(value) if value.contains("v2")));
+}
+
+#[test]
+fn batch_append_and_reverse_reuse_keyed_output() {
+    batch_reverse(2, false);
+    batch_reverse(2, true);
+}
+
+#[test]
+#[ignore = "100k rows in 20 published batches"]
+fn hundred_thousand_row_reorder() {
+    batch_reverse(20, false);
+    batch_reverse(20, true);
+}
+
+fn batch_reverse(batches: usize, deltas: bool) {
+    let mut p = plan();
+    let each = p.slots[3].each.as_mut().unwrap();
+    each.columns = vec![slot(0, Type::String, Expr::Local(0, Type::String))];
+    let mut w = mount_mode(p, deltas);
+    for retained in (0..batches).map(|i| 2 + i * 5000) {
+        queue(&mut w, "batch");
+        flush(&mut w);
+        let p = w.take_profile().native;
+        assert_eq!(
+            (
+                p.inserted_rows,
+                p.moved_rows,
+                p.removed_rows,
+                p.rows,
+                p.reused_rows
+            ),
+            (5000, 0, 0, 5000, retained)
+        );
+    }
+    queue(&mut w, "reverse");
+    flush(&mut w);
+    let p = w.take_profile().native;
+    assert_eq!(
+        (
+            p.inserted_rows,
+            p.moved_rows,
+            p.removed_rows,
+            p.rows,
+            p.reused_rows
+        ),
+        (0, batches * 5000 + 2, 0, 0, batches * 5000 + 2)
+    );
+    queue(&mut w, "index");
+    assert_eq!(
+        entry(&flush(&mut w), 4),
+        &text(&(batches * 5000 + 1).to_string())
+    );
 }

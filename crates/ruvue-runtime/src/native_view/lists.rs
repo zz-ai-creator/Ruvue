@@ -36,7 +36,13 @@ pub(super) fn row_bytes(row: &Cells) -> Result<usize> {
     Ok(count.0)
 }
 fn json(v: &impl serde::Serialize) -> Result<String> {
-    serde_json::to_string(v).map_err(|e| error(&e.to_string()))
+    // The worker charges retained capacity, including spare space from serde's
+    // geometric growth. Release it before a large snapshot enters the queue.
+    let mut raw = serde_json::to_string(v).map_err(|e| error(&e.to_string()))?;
+    if raw.capacity() >= crate::MAX_BYTES / 2 {
+        raw.shrink_to_fit();
+    }
+    Ok(raw)
 }
 impl Table {
     fn difference(&self, old: &Self, revision: u64) -> Option<Delta> {
@@ -54,7 +60,7 @@ impl Table {
         for (i, key) in self.order.iter().enumerate() {
             let row = &self.keyed[key];
             let Some(previous) = old.keyed.get(key) else {
-                changes.insert.push((i, row.cells.clone()));
+                changes.insert.push((i, (*row.cells).clone()));
                 continue;
             };
             if row.born != previous.born {
@@ -64,7 +70,7 @@ impl Table {
             if old.order.get(i) != Some(key) {
                 changes.moves.push((i, key.clone()));
             }
-            if Arc::ptr_eq(row, previous) {
+            if Arc::ptr_eq(&row.cells, &previous.cells) {
                 continue;
             }
             let columns: Cells = row
@@ -111,7 +117,11 @@ impl Table {
         if delta || old.is_none() {
             self.revision = 0;
         }
-        let items: Vec<_> = self.order.iter().map(|k| &self.keyed[k].cells).collect();
+        let items: Vec<_> = self
+            .order
+            .iter()
+            .map(|k| self.keyed[k].cells.as_ref())
+            .collect();
         Ok(Some(json(&items)?))
     }
 }
@@ -216,6 +226,15 @@ pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn large_json_releases_spare_capacity_without_truncating() {
+        let value = "x".repeat(crate::MAX_BYTES / 2 + 1);
+        let raw = json(&value).unwrap();
+        assert_eq!(raw.len(), value.len() + 2);
+        assert!(raw.capacity() < crate::MAX_BYTES);
+        assert_eq!(serde_json::from_str::<String>(&raw).unwrap(), value);
+    }
+
     fn table(order: &[&str]) -> Table {
         let mut out = Table::default();
         for &key in order {
@@ -229,7 +248,7 @@ mod tests {
             out.keyed.insert(
                 key.into(),
                 Arc::new(Row {
-                    cells,
+                    cells: Arc::new(cells),
                     bytes,
                     ..Default::default()
                 }),
@@ -241,7 +260,7 @@ mod tests {
     fn snapshot(t: &Table) -> Vec<Cells> {
         t.order
             .iter()
-            .map(|key| t.keyed[key].cells.clone())
+            .map(|key| (*t.keyed[key].cells).clone())
             .collect()
     }
     #[test]
@@ -250,10 +269,12 @@ mod tests {
         let mut rows = snapshot(&original);
         let mut revision = 0;
         let mut next = table(&["c", "a", "d", "e"]);
-        Arc::get_mut(next.keyed.get_mut("c").unwrap())
-            .unwrap()
-            .cells
-            .insert("v1".into(), "1".into());
+        Arc::make_mut(
+            &mut Arc::get_mut(next.keyed.get_mut("c").unwrap())
+                .unwrap()
+                .cells,
+        )
+        .insert("v1".into(), "1".into());
         let raw = next.encode(Some(&original), 7, true).unwrap().unwrap();
         assert!(raw.starts_with('{'));
         assert_eq!(apply(&raw, &mut revision, &mut rows).unwrap(), None);
