@@ -3257,9 +3257,13 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
             if relative {
                 n
             } else {
-                n.checked_sub(start)
-                    .filter(|s| *s > 0)
-                    .ok_or_else(invalid)?
+                // Equal or reversed lines are valid CSS but cannot be
+                // represented by the positive-span metadata.
+                if n <= start {
+                    push(key, val);
+                    return Ok(values);
+                }
+                n - start
             }
         };
         (start - 1).checked_add(span).ok_or_else(invalid)?;

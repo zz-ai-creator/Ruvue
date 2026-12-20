@@ -316,6 +316,23 @@
       "grid-row-gap",
       "grid-column-gap"
     ],
+    "gridKeywords": {
+      "families": [
+        "grid",
+        "grid-template",
+        "grid-auto-*",
+        "grid-area",
+        "grid-row",
+        "grid-column"
+      ],
+      "namedLinesAndAreas": "specialized host",
+      "placement": "explicit lines, including equal and reversed lines, remain separate from spans",
+      "values": [
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    },
     "gridShorthands": {
       "grid": "explicit or one auto-flow axis",
       "grid-template": "explicit rows / columns"

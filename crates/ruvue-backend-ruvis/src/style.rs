@@ -1,5 +1,5 @@
 //! Lower scoped class rules to checked Ruvis style assignments at compile time.
-use ruvue_compiler::{Declaration, Measure, Role, StyleRule, UiNode};
+use ruvue_compiler::{Declaration, Role, StyleRule, UiNode};
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -391,6 +391,53 @@ fn dimension_property(key: &str) -> bool {
 
 fn layout_defaults(key: &str) -> (&'static str, &'static [&'static str]) {
     match key {
+        "grid" => (
+            "none",
+            &[
+                "grid_template_columns",
+                "grid_template_column_names",
+                "grid_template_rows",
+                "grid_template_row_names",
+                "grid_template_areas",
+                "grid_auto_flow",
+                "grid_auto_columns",
+                "grid_auto_rows",
+            ],
+        ),
+        "grid-template" => (
+            "none",
+            &[
+                "grid_template_columns",
+                "grid_template_column_names",
+                "grid_template_rows",
+                "grid_template_row_names",
+                "grid_template_areas",
+            ],
+        ),
+        "grid-template-columns" => (
+            "none",
+            &["grid_template_columns", "grid_template_column_names"],
+        ),
+        "grid-template-rows" => ("none", &["grid_template_rows", "grid_template_row_names"]),
+        "grid-template-areas" => ("none", &["grid_template_areas"]),
+        "grid-auto-flow" => ("row", &["grid_auto_flow"]),
+        "grid-auto-rows" => ("auto", &["grid_auto_rows"]),
+        "grid-auto-columns" => ("auto", &["grid_auto_columns"]),
+        "grid-area" => (
+            "auto",
+            &[
+                "grid_row.start",
+                "grid_row.end",
+                "grid_column.start",
+                "grid_column.end",
+            ],
+        ),
+        "grid-column" => ("auto", &["grid_column.start", "grid_column.end"]),
+        "grid-row" => ("auto", &["grid_row.start", "grid_row.end"]),
+        "grid-row-start" => ("auto", &["grid_row.start"]),
+        "grid-row-end" => ("auto", &["grid_row.end"]),
+        "grid-column-start" => ("auto", &["grid_column.start"]),
+        "grid-column-end" => ("auto", &["grid_column.end"]),
         "place-content" => ("normal", &["align_content", "justify_content"]),
         "place-items" => ("normal", &["align_items", "justify_items"]),
         "place-self" => ("auto", &["align_self", "justify_self"]),
@@ -2311,6 +2358,14 @@ impl Style {
                         "font-variant-alternates",
                     ],
                     "font-variant" => typography::VARIANTS,
+                    "grid-area" => &[
+                        "grid-row-start",
+                        "grid-row-end",
+                        "grid-column-start",
+                        "grid-column-end",
+                    ],
+                    "grid-row" => &["grid-row-start", "grid-row-end"],
+                    "grid-column" => &["grid-column-start", "grid-column-end"],
                     "grid" => &[
                         "grid-template-rows",
                         "grid-template-columns",
@@ -3294,7 +3349,12 @@ impl Style {
             ),
             "grid-column" | "grid-row" | "grid-area" | "grid-column-start" | "grid-column-end"
             | "grid-row-start" | "grid-row-end" => {
-                return grid::place(&mut self.layout, key, v, &d.value);
+                if let ruvue_compiler::Measure::GridPlacement { start, span } = d.value
+                    && u32::from(start) + u32::from(span) > 32768
+                {
+                    return None;
+                }
+                return grid::place(&mut self.layout, key, v);
             }
             "padding" | "margin" | "inset" | "border-width" => {
                 let sides = match css_components::<4>(v)? {
@@ -5105,6 +5165,37 @@ mod selector_list_tests {
         assert_eq!(style.layout["inset.left"], "length(-4.0)");
         assert_eq!(style.layout["inset.top"], "length(18.0)");
         assert_eq!(style.layout["inset.bottom"], "auto()");
+    }
+
+    #[test]
+    fn grid_keywords_keep_line_identity_names_and_implicit_tracks() {
+        let c=ruvue_compiler::compile(r#"<template><window><div class="outer"><div class="inner"/></div></window></template>
+        <style>.outer{display:grid;grid-template-columns:[a] 20px [b] 40px;grid-template-areas:"left right";grid-auto-flow:column dense;grid-auto-rows:24px;grid-column:1 / 4;grid-row:1 / span 3}
+        .inner{display:grid;grid:inherit;grid-column:inherit;grid-column-start:2;grid-row:inherit;grid-row-start:2}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let outer = &c.root.children[0];
+        let a = Style::lower(outer, &refs, None, &[], 0, 800.).unwrap();
+        let b = Style::lower(&outer.children[0], &refs, Some(&a), &[], 0, 800.).unwrap();
+        for field in [
+            "grid_template_columns",
+            "grid_template_column_names",
+            "grid_template_areas",
+            "grid_auto_flow",
+            "grid_auto_rows",
+        ] {
+            assert_eq!(a.layout[field], b.layout[field], "{field}");
+        }
+        assert_eq!(b.layout["grid_column.start"], "line(2)");
+        assert_eq!(b.layout["grid_column.end"], "line(4)");
+        assert_eq!(b.layout["grid_row.end"], "span(3)");
+        let reset=css_box("display:grid;grid-template-columns:[slot] 8px;grid-template-columns:unset;grid-area:1 / 2 / 3 / 4;grid-area:initial!important;grid-column-start:2").unwrap();
+        assert_eq!(reset.layout["grid_template_column_names"], "vec![]");
+        assert_eq!(reset.layout["grid_column.start"], "GridPlacement::Auto");
+        assert!(reset.important.contains(&"grid-row-end".into()));
+        assert!(css_box("grid-column:32767 / span 2").is_err());
+        let reverse = css_box("grid-row:4 / 1;grid-column:2 / 2").unwrap();
+        assert_eq!(reverse.layout["grid_row.end"], "line(1)");
+        assert_eq!(reverse.layout["grid_column.end"], "line(2)");
     }
 
     #[test]

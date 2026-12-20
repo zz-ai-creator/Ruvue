@@ -1,5 +1,5 @@
 //! Grid syntax is tokenized at compile time. Generated applications only construct Taffy values.
-use super::{BTreeMap, Measure, track};
+use super::{BTreeMap, track};
 use cssparser::{ParseError, Parser, Token};
 
 fn valid(name: &str) -> bool {
@@ -269,21 +269,10 @@ fn placement(raw: &str) -> Option<(String, bool)> {
     };
     Some((value, bare))
 }
-pub(super) fn place(
-    layout: &mut BTreeMap<String, String>,
-    key: &str,
-    v: &str,
-    m: &Measure,
-) -> Option<()> {
+pub(super) fn place(layout: &mut BTreeMap<String, String>, key: &str, v: &str) -> Option<()> {
+    // An explicit end line must remain fixed when a later longhand
+    // overrides the start. Only an authored span moves with the start.
     let axis = key.replace('-', "_");
-    if let Measure::GridPlacement { start, span } = *m {
-        if u32::from(start) + u32::from(span) > 32768 {
-            return None;
-        }
-        layout.insert(format!("{axis}.start"), format!("line({start})"));
-        layout.insert(format!("{axis}.end"), format!("span({span})"));
-        return Some(());
-    }
     if let Some((axis, end @ ("start" | "end"))) = axis.rsplit_once('_') {
         layout.insert(format!("{axis}.{end}"), placement(v)?.0);
         return Some(());

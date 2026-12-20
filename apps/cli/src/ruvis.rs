@@ -241,6 +241,12 @@ pub(super) fn capabilities() -> Value {
         "gridTracks":["min-content","max-content","fit-content(px or %)"],
         "minMaxBounds":false
     });
+    capabilities["cssLite"]["gridKeywords"] = json!({
+        "values":["initial","inherit","unset"],
+        "families":["grid","grid-template","grid-auto-*","grid-area","grid-row","grid-column"],
+        "placement":"explicit lines, including equal and reversed lines, remain separate from spans",
+        "namedLinesAndAreas":"specialized host"
+    });
     capabilities["cssLite"]["gridShorthands"] = json!({
         "grid-template":"explicit rows / columns","grid":"explicit or one auto-flow axis"
     });
