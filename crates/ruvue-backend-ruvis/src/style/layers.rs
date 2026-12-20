@@ -17,6 +17,56 @@ fn turns(p: &mut Parser<'_>) -> Parsed<f32> {
     Ok(n)
 }
 
+fn linear_field(p: &mut Parser<'_>) -> Parsed<LayerField> {
+    if p.try_parse(|q| q.expect_ident_matching("to")).is_ok() {
+        // CSS corner keywords point along the normal of the opposite
+        // diagonal. In normalized box coordinates both axes contribute
+        // equally even on a non-square box.
+        let mut start = [0.; 2];
+        let mut end = [0.; 2];
+        for _ in 0..2 {
+            let (axis, positive) = match p.expect_ident_cloned()?.to_ascii_lowercase().as_str() {
+                "right" => (0, true),
+                "left" => (0, false),
+                "bottom" => (1, true),
+                "top" => (1, false),
+                _ => return Err(ParseError::unexpected_token()),
+            };
+            if start[axis] != end[axis] {
+                return Err(ParseError::unexpected_token());
+            }
+            if positive {
+                end[axis] = 1.
+            } else {
+                start[axis] = 1.
+            }
+            if p.try_parse(|q| q.expect_comma()).is_ok() {
+                return Ok(LayerField::Linear(start, end));
+            }
+        }
+        return Err(ParseError::unexpected_token());
+    }
+    let angle = if let Ok(n) = p.try_parse(turns) {
+        p.expect_comma()?;
+        n.rem_euclid(1.)
+    } else if let Ok(n) = p.try_parse(|q| q.expect_number()) {
+        if n != 0. {
+            return Err(ParseError::unexpected_token());
+        }
+        p.expect_comma()?;
+        0.
+    } else {
+        0.5
+    };
+    match angle {
+        0. => Ok(LayerField::Linear([0., 1.], [0., 0.])),
+        0.25 => Ok(LayerField::Linear([0., 0.], [1., 0.])),
+        0.5 => Ok(LayerField::Linear([0., 0.], [0., 1.])),
+        0.75 => Ok(LayerField::Linear([1., 0.], [0., 0.])),
+        _ => Err(ParseError::unexpected_token()),
+    }
+}
+
 fn position(p: &mut Parser<'_>) -> Parsed<[f32; 2]> {
     if p.try_parse(|q| q.expect_ident_matching("center")).is_ok() {
         return Ok([0.5; 2]);
@@ -82,29 +132,7 @@ fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
     let fill = parser
         .parse_nested_block(|p| -> Parsed<_> {
             let field = if name == "linear-gradient" {
-                let direction = if p.try_parse(|q| q.expect_ident_matching("to")).is_ok() {
-                    let side = p.expect_ident_cloned()?.to_ascii_lowercase();
-                    p.expect_comma()?;
-                    match side.as_str() {
-                        "top" => 0.,
-                        "right" => 0.25,
-                        "bottom" => 0.5,
-                        "left" => 0.75,
-                        _ => return Err(ParseError::unexpected_token()),
-                    }
-                } else if let Ok(angle) = p.try_parse(turns) {
-                    p.expect_comma()?;
-                    angle.rem_euclid(1.)
-                } else {
-                    0.5
-                };
-                match direction {
-                    0. => LayerField::Linear([0., 1.], [0., 0.]),
-                    0.25 => LayerField::Linear([0., 0.], [1., 0.]),
-                    0.5 => LayerField::Linear([0., 0.], [0., 1.]),
-                    0.75 => LayerField::Linear([1., 0.], [0., 0.]),
-                    _ => return Err(ParseError::unexpected_token()),
-                }
+                linear_field(p)?
             } else {
                 field(p, conic)?
             };
@@ -280,4 +308,34 @@ fn image_lists_are_atomic_and_keep_css_order() {
     }
     assert!(stack(&[ramp; 15].join(","), current).is_some());
     assert!(stack(&[ramp; 16].join(","), current).is_none());
+}
+
+#[test]
+fn linear_directions_are_relative_to_the_box() {
+    let field = |dir: &str| {
+        parse(
+            &format!("linear-gradient({dir},black,transparent)"),
+            (0, 255),
+        )
+        .map(|f| f.field)
+    };
+    for dir in ["to bottom left", "to left bottom", "to LEFT BOTTOM"] {
+        assert_eq!(field(dir), Some(LayerField::Linear([1., 0.], [0., 1.])));
+    }
+    assert_eq!(
+        field("to top right"),
+        Some(LayerField::Linear([0., 1.], [1., 0.]))
+    );
+    assert_eq!(field("0"), field("to top"));
+    assert_eq!(field("-90deg"), field("to left"));
+    for dir in [
+        "to right left",
+        "to top top",
+        "to top right left",
+        "1",
+        "to center",
+        "45deg",
+    ] {
+        assert!(field(dir).is_none(), "{dir}");
+    }
 }

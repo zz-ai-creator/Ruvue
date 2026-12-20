@@ -471,6 +471,7 @@
       ],
       "gradientImages": [
         "axis-aligned linear",
+        "corner keyword linear",
         "radial",
         "square conic"
       ],
@@ -478,6 +479,12 @@
       "maxFilters": 16,
       "maxGradientImages": 15,
       "mixBlendMode": "normal through luminosity",
+      "singleAlphaMask": [
+        "axis-aligned linear",
+        "corner keyword linear",
+        "radial",
+        "square conic"
+      ],
       "tag": "div"
     },
     "startingStyle": {

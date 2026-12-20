@@ -2651,7 +2651,10 @@ impl Style {
                     && !matches!(node.source_tag.as_str(), "html" | "body")
                     && (v.starts_with("conic-gradient(")
                         || v.starts_with("radial-gradient(")
-                        || v.starts_with("linear-gradient(") && layers::multiple(v)) =>
+                        || v.starts_with("linear-gradient(")
+                            && (layers::multiple(v)
+                                || (effects::gradient(v).is_none()
+                                    && effects::overlay(v, dark).is_none()))) =>
             {
                 let current = self
                     .text_alpha

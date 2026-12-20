@@ -45,7 +45,7 @@
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
-- softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia", "hue-rotate", "drop-shadow"], "gradientImages": ["axis-aligned linear", "radial", "square conic"], "maxBlurPx": 128, "maxFilters": 16, "maxGradientImages": 15, "mixBlendMode": "normal through luminosity", "tag": "div"}`
+- softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia", "hue-rotate", "drop-shadow"], "gradientImages": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "maxBlurPx": 128, "maxFilters": 16, "maxGradientImages": 15, "mixBlendMode": "normal through luminosity", "singleAlphaMask": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "tag": "div"}`
 - startingStyle · `{"entry": ["mount", "own or ancestor display:none to visible"], "legacy": ["opacity", "independent scale, rotate and absolute translate with common timing"], "limitations": ["hosts without motion-tracks 1 require zero delay and no combined transform list", "no discrete display transitions"], "registry": ["opacity", "scale", "rotate", "translate", "transform"], "syntax": ["top-level", "nested"], "tracks": ["opacity", "scale", "rotate", "translate", "transform"]}`
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp`

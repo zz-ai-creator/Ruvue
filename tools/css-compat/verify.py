@@ -76,8 +76,9 @@ def main():
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check")
     run("imports", *python, HERE / "run.py", cli, out / "imports")
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
-    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
+    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
+    run("linear-masks-script", *python, HERE / "linear_masks.py", cli, "--browser", browser, "--script")
     run("background-stack-script", *python, HERE / "background_stack_bytes.py", cli, "--browser", browser, "--script")
     run("drop-shadow-script", *python, HERE / "drop_shadow.py", cli, "--browser", browser, "--script")
     run("starting-style", *python, HERE / "starting_style.py", cli, "--browser", browser)
