@@ -358,3 +358,69 @@ fn background_layers_round_trip_in_order_and_validate_together() {
     decoded.styles[0].effects.layer_background = None;
     assert!(decoded.validate_tables().is_err());
 }
+
+#[test]
+fn named_grid_metadata_roundtrips_and_rejects_invalid_geometry() {
+    use binary::{GridValue as G, LayoutValue};
+    let mut view: View = binary::decode(&example()).unwrap();
+    let areas = "grid_template_areas";
+    let names = "grid_template_row_names";
+    let line = "grid_column.start";
+    for (key, value, ok) in [
+        (names, G::Names(vec![vec!["列".into()], vec![]]), true),
+        (names, G::Names(vec![vec![]; 258]), false),
+        (names, G::Names(vec![vec![String::new()], vec![]]), false),
+        (line, G::Line("a".into(), -2), true),
+        (line, G::Span("a".into(), 2), true),
+        (line, G::Line("a".into(), 32768), false),
+        (line, G::Span("b".into(), 65535), false),
+        (names, G::Line("a".into(), 1), false),
+        (
+            areas,
+            G::Areas(1, 2, vec![("a".into(), [1, 1, 2, 3])]),
+            true,
+        ),
+        (
+            areas,
+            G::Areas(1, 2, vec![("a".into(), [1, 1, 2, 4])]),
+            false,
+        ),
+        (
+            areas,
+            G::Areas(1, 2, vec![("a".into(), [0, 1, 2, 3])]),
+            false,
+        ),
+        (
+            areas,
+            G::Areas(
+                1,
+                2,
+                vec![("a".into(), [1, 1, 2, 3]), ("b".into(), [1, 2, 2, 3])],
+            ),
+            false,
+        ),
+        (
+            areas,
+            G::Areas(
+                1,
+                2,
+                vec![("a".into(), [1, 1, 2, 2]), ("a".into(), [1, 2, 2, 3])],
+            ),
+            false,
+        ),
+    ] {
+        let expected = serde_json::to_value(&value).unwrap();
+        view.styles[0]
+            .layout
+            .insert(key.into(), LayoutValue::Grid(value));
+        assert_eq!(view.validate_tables().is_ok(), ok, "{expected}");
+        if ok {
+            view = binary::decode(&binary::encode(view).unwrap()).unwrap();
+            assert_eq!(
+                serde_json::to_value(&view.styles[0].layout[key]).unwrap(),
+                expected
+            );
+        }
+        view.styles[0].layout.remove(key);
+    }
+}

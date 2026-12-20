@@ -224,6 +224,39 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
     for (key,value) in input {
         let computed;
         let v:&str=match value {
+            rvui::LayoutValue::Grid(grid)=>{
+                use rvui::GridValue;
+                match grid {
+                    GridValue::Names(groups)=>{
+                        let names=groups.iter().map(|g|g.iter().map(|name|name.as_str().into()).collect()).collect();
+                        if key=="grid_template_row_names"{s.grid_template_row_names=names;}
+                        else{s.grid_template_column_names=names;}
+                    }
+                    GridValue::Areas(rows,cols,areas)=>{
+                        s.grid_template_areas=Some(ui::taffy::GridTemplateAreas{
+                            row_count:*rows,column_count:*cols,
+                            areas:areas.iter().map(|(name,[t,l,b,r])|ui::taffy::GridTemplateArea{
+                                name:name.as_str().into(),row_start:*t,column_start:*l,row_end:*b,column_end:*r
+                            }).collect()
+                        });
+                    }
+                    GridValue::Line(..)|GridValue::Span(..)=>{
+                        let placement=match grid {
+                            GridValue::Line(n,i)=>GridPlacement::NamedLine(n.as_str().into(),*i as i16),
+                            GridValue::Span(n,i)=>GridPlacement::NamedSpan(n.as_str().into(),*i),
+                            _=>unreachable!()
+                        };
+                        match key.as_str(){
+                            "grid_column.start"=>s.grid_column.start=placement,
+                            "grid_column.end"=>s.grid_column.end=placement,
+                            "grid_row.start"=>s.grid_row.start=placement,
+                            "grid_row.end"=>s.grid_row.end=placement,
+                            _=>unreachable!()
+                        }
+                    }
+                }
+                continue;
+            }
             rvui::LayoutValue::Literal(raw)=>raw,
             rvui::LayoutValue::Comparison(op,terms)=>{
                 let mut values=terms.iter().map(|f| f.px+vp[0]*f.vw+vp[1]*f.vh);

@@ -2772,7 +2772,11 @@ fn layout_bases(ui: &StaticUi) -> (Vec<String>, Vec<String>) {
         if !base.is_empty() {
             declarations[id].push(base);
         }
-        declarations[id].extend(fields.iter().map(|(k, v)| format!("s.{k} = {v};")));
+        declarations[id].extend(
+            fields
+                .iter()
+                .map(|(k, v)| format!("s.{k} = {};", crate::style::grid::rust(v))),
+        );
     }
     let lengths = ruvue_view::pool::bases(&declarations);
     let mut bases = BTreeMap::new();

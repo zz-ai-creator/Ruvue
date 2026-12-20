@@ -325,7 +325,12 @@
         "grid-row",
         "grid-column"
       ],
-      "namedLinesAndAreas": "specialized host",
+      "namedLinesAndAreas": [
+        "shared",
+        "compiled",
+        "rust-view",
+        "static-rust"
+      ],
       "placement": "explicit lines, including equal and reversed lines, remain separate from spans",
       "values": [
         "initial",

@@ -197,7 +197,7 @@ fn track(s: &str, allow_fr: bool) -> Option<String> {
     }
     length(s, true)
 }
-mod grid;
+pub(crate) mod grid;
 #[derive(Default)]
 struct Shadows {
     motion: Vec<([f32; 4], u32)>,
@@ -3541,7 +3541,7 @@ impl Style {
         }
         let mut code = format!("{{ let mut s = Style::default(); {base}");
         for (key, value) in &self.layout {
-            code.push_str(&format!("s.{key} = {value};"));
+            code.push_str(&format!("s.{key} = {};", grid::rust(value)));
         }
         code.push_str("s }");
         code
