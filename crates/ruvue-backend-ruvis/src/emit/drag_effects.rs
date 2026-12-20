@@ -38,7 +38,11 @@ fn install_end(scene: &mut ui::Scene, tree: Rc<InputTree>) {
             && let Some(el) = tree.element(h)
         {
             session.set_operation(effect_name(effect));
-            let mouse = point(xy.map(f64::from), tree.drag_scale.get(), Default::default());
+            let mouse = point(
+                xy.map(f64::from),
+                tree.drag_scale.get(),
+                tree.drag_modifiers.get(),
+            );
             let _ = session.dispatch(&tree.router, el, Kind::Dragend, mouse);
         }
     });

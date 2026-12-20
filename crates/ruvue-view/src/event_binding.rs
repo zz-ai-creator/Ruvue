@@ -262,6 +262,10 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("dataTransfer", Text),
             ("dataTransfer.effectAllowed", Text),
             ("dataTransfer.dropEffect", Text),
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
         ],
         _ => return None,
     })

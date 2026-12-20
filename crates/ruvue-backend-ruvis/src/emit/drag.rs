@@ -33,7 +33,11 @@ impl InputTree {
                     _ => return true,
                 }
             }
-            let mouse = point(xy.map(f64::from), tree.drag_scale.get(), Default::default());
+            let mouse = point(
+                xy.map(f64::from),
+                tree.drag_scale.get(),
+                tree.drag_modifiers.get(),
+            );
             let session = Rc::new(DragSession::new(transfer));
             if !session
                 .dispatch(&tree.router, el, Kind::Dragstart, mouse)
@@ -53,7 +57,11 @@ impl InputTree {
             if let Some((_, session)) = source
                 && let Some(el) = tree.element(h)
             {
-                let mouse = point(xy.map(f64::from), tree.drag_scale.get(), Default::default());
+                let mouse = point(
+                    xy.map(f64::from),
+                    tree.drag_scale.get(),
+                    tree.drag_modifiers.get(),
+                );
                 let _ = session.dispatch(&tree.router, el, Kind::Drag, mouse);
             }
         });

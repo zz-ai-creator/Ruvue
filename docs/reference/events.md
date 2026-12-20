@@ -63,13 +63,13 @@ The Rust method reference `@click="record"` passes common event fields to `fn re
 | toggle | ToggleEvent | disclosure | No | No | False | E3 | details-anchored-popup | oldState, newState |
 | cancel | Event | dialog | No | Conditional | False | E3 | dialog popup-events=1 |  |
 | close | Event | dialog | No | No | False | E3 | dialog popup-events=1 |  |
-| dragstart | DragEvent | drag-source | Yes | Yes | True | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, x, y |
-| drag | DragEvent | drag-source | Yes | Yes | True | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, x, y |
-| dragend | DragEvent | drag-source | Yes | No | True | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, x, y |
-| dragenter | DragEvent | drop-target | Yes | Yes | True | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, x, y |
-| dragover | DragEvent | drop-target | Yes | Yes | True | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, x, y |
-| drop | DragEvent | drop-target | Yes | Yes | True | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, x, y |
-| dragleave | DragEvent | drop-target | Yes | No | True | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, x, y |
+| dragstart | DragEvent | drag-source | Yes | Yes | True | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, x, y |
+| drag | DragEvent | drag-source | Yes | Yes | True | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, x, y |
+| dragend | DragEvent | drag-source | Yes | No | True | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, x, y |
+| dragenter | DragEvent | drop-target | Yes | Yes | True | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, x, y |
+| dragover | DragEvent | drop-target | Yes | Yes | True | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, x, y |
+| drop | DragEvent | drop-target | Yes | Yes | True | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, x, y |
+| dragleave | DragEvent | drop-target | Yes | No | True | E3 | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, x, y |
 | load | Event | resource | No | No | False | E4 | img-request | target.id |
 | error | Event | resource | No | No | False | E4 | img-request | target.id |
 | abort | Event | resource | No | No | False | E4 | router-only | target.id |

@@ -66,6 +66,7 @@ pub struct InputTree {
     activations: Activations,
     drag_source: RefCell<Option<(ui::DragOffer, Rc<DragSession>)>>,
     drag_scale: std::cell::Cell<f64>,
+    drag_modifiers: std::cell::Cell<ui::ActivationModifiers>,
     drag_defaults: RefCell<HashMap<Handle, (bool, String)>>,
     last_release: std::cell::Cell<Option<Pointer>>,
     focus: std::cell::Cell<Option<Element>>,
@@ -306,6 +307,12 @@ impl InputTree {
                     let Some(el) = lookup(Some(*target)) else {
                         return reply;
                     };
+                    tree.drag_modifiers.set(ui::ActivationModifiers {
+                        shift: event.shift,
+                        ctrl: event.ctrl,
+                        alt: event.alt,
+                        meta: event.meta,
+                    });
                     let data = Data::Keyboard(Key {
                         key: if event.key == "Space" {
                             " ".into()
@@ -399,6 +406,7 @@ impl InputTree {
                     ..
                 } => {
                     let Some(el) = lookup(*hit) else { return reply };
+                    tree.drag_modifiers.set(*modifiers);
                     let mouse = contact.device == PointerDevice::Mouse;
                     let id = if mouse {
                         1

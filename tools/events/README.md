@@ -477,6 +477,14 @@ can read the two payloads. This exercises the scene API independently of
 the desktop window loop. The earlier 67bb1e0 transport can negotiate within
 one InputTree. A boolean cross-window confirmation cannot identify a move.
 
+DragMods checks modifier snapshots on both sides of a same-window drag.
+Hold Ctrl on entry, release it, then press Shift without another mouse move.
+The target must propose copy, the final source drag must pass the Shift guard,
+and both drop and dragend must report move. The second sequence checks Meta
+on entry and Alt at release for link. Run with a renderer that provides
+`drag-effects` and `drag-empty` using `--case DragMods`. These are Ruvis
+operation preferences. The test does not assume all browsers use those defaults.
+
 Data toggles a bound source on and off and tests target protection and a
 confirmed move. AutoDrag tests authored link and image URIs and explicit
 false. The image probe uses a checked-in SVG. Browser HTML, native image

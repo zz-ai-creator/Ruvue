@@ -12,7 +12,11 @@ fn install_end(scene: &mut ui::Scene, tree: Rc<InputTree>) {
             if !accepted {
                 session.cancel()
             }
-            let mouse = point(xy.map(f64::from), tree.drag_scale.get(), Default::default());
+            let mouse = point(
+                xy.map(f64::from),
+                tree.drag_scale.get(),
+                tree.drag_modifiers.get(),
+            );
             let _ = session.dispatch(&tree.router, el, Kind::Dragend, mouse);
         }
     });

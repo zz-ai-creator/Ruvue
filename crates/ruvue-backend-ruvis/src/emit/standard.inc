@@ -51,6 +51,7 @@ fn project_native_fields(
             let Some(store)=ctx.data_transfer() else{return false};
             values.extend([mouse.client_x,mouse.client_y].map(V::Number));
             values.extend([V::String(store.event_json()),V::String(store.effect_allowed().into()),V::String(store.drop_effect().into())]);
+            values.extend([mouse.modifiers.shift_key,mouse.modifiers.ctrl_key,mouse.modifiers.alt_key,mouse.modifiers.meta_key].map(V::Bool));
         }
         _=>{}
     }

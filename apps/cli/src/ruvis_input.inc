@@ -337,18 +337,21 @@ impl Preview {
         Err("auxClick requires raw-input revision 1".into())
     }
     fn move_pointer(&mut self, x: i32, y: i32) {
+        // @drag_modifiers
         self.scene.pointer_move(x, y);
         if self.scene.captured().is_some() && self.current_editor().is_ok() {
             self.scene.place_caret_at(x, y, true);
         }
     }
     fn press_pointer(&mut self, x: i32, y: i32) {
+        // @drag_modifiers
         self.scene.dispatch_at(
             Input::Down(x, y),
             self.input.origin + std::time::Duration::from_millis(self.now),
         );
     }
     fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {
+        // @drag_modifiers
         let time = self.input.origin + std::time::Duration::from_millis(self.now);
         if let Some(h) = self.scene.dispatch_at(Input::Up(x, y), time) {
             self.activate(h)?;

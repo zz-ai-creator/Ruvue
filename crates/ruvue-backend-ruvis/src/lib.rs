@@ -466,6 +466,7 @@ pub fn standard_input_host(
         }
         Ok(())"#)
     .replace("impl ScenarioInput {", "impl Preview { fn pointer_modifiers(&self)->ui::ActivationModifiers { let [shift,ctrl,alt,meta]=self.input.modifiers(); ui::ActivationModifiers{shift,ctrl,alt,meta} } } impl ScenarioInput {")
+    .replace("// @drag_modifiers", if drag && drag_effects.0 {"self.scene.set_drag_modifiers(self.pointer_modifiers());"} else {""})
     .replace("false /* @contact_preview */", "self.scene.preview_pointer(sample,if phase==ui::PointerPhase::Move{-1}else{0},self.pointer_modifiers())")
     .replace("None /* @wheel_preview */",r#"Some({
                     let [shift,ctrl,alt,meta]=keys;
