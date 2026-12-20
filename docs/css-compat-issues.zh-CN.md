@@ -72,7 +72,7 @@ CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 R
 
 排入下一轮模板交互工作。先由 Ruvue 验证目标 ID 解析、初始隐藏、按钮激活与关闭、Escape、外击、焦点和卸载。再将实际打开状态接入选择器失效和重算。双宿主与浏览器分别对照静态属性匹配、打开行为及关闭后样式恢复，保留原有 dialog 回归。尚未确认需要新增 Ruvis 接口。
 
-## CSS-25 零尺寸变换祖先导致软件绘制崩溃（P0，开放）
+## CSS-25 零尺寸变换祖先导致软件绘制崩溃（P0，本地候选通过，注册表仍受影响）
 
 在隔离目录复制 CSS UI 的原版 daisyUI 5.8.3 filter.css 场景，仅重定向截图路径。用 CSS 分支 negated/ruvue.exe、注册表 Ruvis 0.2.2 和 RUVUE_DEV_HOST=required 执行 test。首张 empty.png 尚未写出即报 RV0001，ui/paint.rs:1868:45 读取变换祖先的 a.local 时 unwrap 到 None。已交 Ruvis 核查零尺寸布局、变换、裁剪与子节点收集。
 
@@ -83,6 +83,8 @@ CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 R
 ~~~
 
 两个宿主在 scale 为 0、0.5 时均崩溃，1 时正常。required 单独 scale:0 或保留默认边框未触发。修复后保留这些对照并增加零高、父子变换和裁剪测试，再用原版样式复测初始、勾选、取消。禁止在上层改尺寸或移除变换掩盖故障。
+
+联验采用 CSS 分支 negated/ruvue.exe、隔离缓存与显式 --ruvis-path。Ruvis 工作树基于 29a04d6，paint.rs SHA256 为 7378e449d566c61da836f8dbf9f6f84c5de08d7f5df8690eab31a67826bb9316。开发与静态宿主各通过零宽三档和原版 filter.css 九步，六对 PNG 字节相同。对照 CSS UI 保存的 400×200 Chrome 三态，初始和取消整图 RGB 零差，选中态仍有 439 个像素不同，通道峰值 255，范围 [1,72) × [0,21)。保留失败，不据此判定原因。两条 CSS-26 警告仍在。原始报告位于本地 target/css25/candidate，摘要见 target/css25/comparison.log。待正式依赖复测。
 
 ## CSS-26 可见性与离散过渡（开放）
 
