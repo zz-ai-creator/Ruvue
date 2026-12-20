@@ -1,6 +1,6 @@
 # E0 event contract
 
-Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked and target.indeterminate via choiceFields. router-only verifies dispatch alone and details-anchored-popup covers toggle on disclosures and anchored popups. Modal cancel and close require popup-events 1. Formdata handlers in templates receive ordered string snapshots. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
+Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For focus and pointer boundary events, Rust projects `$event.relatedTarget.id` as an empty string if the node is absent or has no ID. In JS/TS methods, use `event.relatedTarget?.id` to distinguish a null target from an empty ID. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked and target.indeterminate via choiceFields. router-only verifies dispatch alone and details-anchored-popup covers toggle on disclosures and anchored popups. Modal cancel and close require popup-events 1. Formdata handlers in templates receive ordered string snapshots. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
 
 img-request delivers load or error for the current image. Replacing the source or unmounting discards stale results without synthesizing abort. window-size covers the window only. css-motion covers CSS animations and transitions on elements. Generated ::before and ::after boxes target the originating element. See the [delayed cancellation discrepancy](../../tools/events/README.md#generated-boxes).
 
@@ -10,34 +10,34 @@ Currently isTrusted is false. For the Chrome submit difference see [composed fla
 
 | Name | Interface | Target | Bubbles | Cancelable | Composed | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|---|
-| click | PointerEvent | element | Yes | Yes | True | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| auxclick | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| contextmenu | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| pointerdown | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| pointermove | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| pointerup | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| pointerover | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| pointerout | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| pointercancel | PointerEvent | element | Yes | No | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| gotpointercapture | PointerEvent | element | Yes | No | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| lostpointercapture | PointerEvent | element | Yes | No | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| pointerenter | PointerEvent | element | No | No | False | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| pointerleave | PointerEvent | element | No | No | False | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
-| dblclick | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
-| mousedown | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
-| mouseup | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
-| mousemove | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
-| mouseover | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
-| mouseout | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
-| mouseenter | MouseEvent | element | No | No | False | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
-| mouseleave | MouseEvent | element | No | No | False | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| click | PointerEvent | element | Yes | Yes | True | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| auxclick | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| contextmenu | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| pointerdown | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| pointermove | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| pointerup | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| pointerover | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| pointerout | PointerEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| pointercancel | PointerEvent | element | Yes | No | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| gotpointercapture | PointerEvent | element | Yes | No | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| lostpointercapture | PointerEvent | element | Yes | No | True | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| pointerenter | PointerEvent | element | No | No | False | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| pointerleave | PointerEvent | element | No | No | False | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail, relatedTarget.id |
+| dblclick | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id |
+| mousedown | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id |
+| mouseup | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id |
+| mousemove | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id |
+| mouseover | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id |
+| mouseout | MouseEvent | element | Yes | Yes | True | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id |
+| mouseenter | MouseEvent | element | No | No | False | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id |
+| mouseleave | MouseEvent | element | No | No | False | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id |
 | wheel | WheelEvent | element | Yes | Conditional | True | E1 | projected | clientX, clientY, deltaX, deltaY, deltaMode |
 | keydown | KeyboardEvent | focus | Yes | Yes | True | E1 | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey |
 | keyup | KeyboardEvent | focus | Yes | Yes | True | E1 | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey |
-| focus | FocusEvent | focus | No | No | True | E1 | projected |  |
-| blur | FocusEvent | focus | No | No | True | E1 | projected |  |
-| focusin | FocusEvent | focus | Yes | No | True | E1 | projected |  |
-| focusout | FocusEvent | focus | Yes | No | True | E1 | projected |  |
+| focus | FocusEvent | focus | No | No | True | E1 | projected | relatedTarget.id |
+| blur | FocusEvent | focus | No | No | True | E1 | projected | relatedTarget.id |
+| focusin | FocusEvent | focus | Yes | No | True | E1 | projected | relatedTarget.id |
+| focusout | FocusEvent | focus | Yes | No | True | E1 | projected | relatedTarget.id |
 | scroll | Event | scroll | No | No | False | E1 | projected | target.scrollLeft, target.scrollTop, target.id, currentTarget.scrollLeft, currentTarget.scrollTop, currentTarget.id |
 | scrollend | Event | scroll | No | No | False | E1 | projected | target.scrollLeft, target.scrollTop, target.id, currentTarget.scrollLeft, currentTarget.scrollTop, currentTarget.id |
 | beforeinput | InputEvent | editing | Yes | Conditional | True | E2 | projected | inputType, isComposing |

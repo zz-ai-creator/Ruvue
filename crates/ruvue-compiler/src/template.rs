@@ -1702,7 +1702,15 @@ impl Pass<'_> {
                             let mut properties = fields
                                 .iter()
                                 .enumerate()
-                                .map(|(i, (field, _))| format!("{field}:args[{i}]"))
+                                .map(|(i, (field, _))| {
+                                    if *field == "relatedTarget.id" {
+                                        format!(
+                                            "relatedTarget:args[{i}]==null?null:{{id:args[{i}]}}"
+                                        )
+                                    } else {
+                                        format!("{field}:args[{i}]")
+                                    }
+                                })
                                 .collect::<Vec<_>>()
                                 .join(",");
                             if matches!(kind, "scroll" | "scrollend") {

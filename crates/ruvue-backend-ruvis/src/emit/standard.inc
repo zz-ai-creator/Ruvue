@@ -255,6 +255,14 @@ impl Live {
                         }
                         _=>{}
                     }
+                    let related=match ctx.event.data(){
+                        Data::Pointer(p)|Data::Mouse(p)=>Some(p.related_target),
+                        Data::Focus{related_target}=>Some(*related_target),
+                        _=>None,
+                    };
+                    if let Some(other)=related{
+                        values.push(other.map_or_else(||/* @missing_related */V::Null,|el|V::String(router.id(el).unwrap_or_default())));
+                    }
                     if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) {
                         if let Some(state)=router.checkbox(ctx.target()){
                             values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);

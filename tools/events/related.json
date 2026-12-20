@@ -1,0 +1,1 @@
+[{"pointerMove":[20,20]},{"pointerMove":[20,60]},{"assertVisible":"Order PPoneMtwo"},{"focus":"One"},{"focus":"Two"},{"assertVisible":"Order PPoneMtwoFBtwoFone"},{"focus":"Three"},{"assertVisible":"Order PPoneMtwoFBtwoFoneA"}]

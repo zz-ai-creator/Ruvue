@@ -1,0 +1,17 @@
+<script setup lang="js">
+const trace=ref("")
+function mark(code){trace.value+=code}
+function over(e){mark("P"+(e.relatedTarget===null?"":e.relatedTarget.id))}
+function out(e){mark("M"+e.relatedTarget.id)}
+function enter(e){mark("F"+(e.relatedTarget===null?"":e.relatedTarget.id))}
+function leave(e){mark("B"+e.relatedTarget.id)}
+function check(e){mark(e.relatedTarget!==null && e.relatedTarget.id===""?"A":"bad")}
+</script>
+<template>
+ <window width="320px" height="260px">
+  <button id="one" style="width:120px;height:40px" @pointerover="over" @mouseout="out" @focus="enter" @blur="leave">One</button>
+  <button id="two" style="width:120px;height:40px" @pointerover="over" @focus="enter" @blur="check">Two</button>
+  <button>Three</button>
+  <text>Order {{ trace }}</text>
+ </window>
+</template>

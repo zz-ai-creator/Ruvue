@@ -6543,7 +6543,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6612,7 +6613,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6681,7 +6683,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6750,7 +6753,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6819,7 +6823,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6888,7 +6893,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6957,7 +6963,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7026,7 +7033,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7095,7 +7103,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7164,7 +7173,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7233,7 +7243,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7302,7 +7313,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7371,7 +7383,8 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7430,7 +7443,8 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7489,7 +7503,8 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7548,7 +7563,8 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7607,7 +7623,8 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7666,7 +7683,8 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7725,7 +7743,8 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7784,7 +7803,8 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7843,7 +7863,8 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8027,7 +8048,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focus",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8057,7 +8080,9 @@
         ],
         "interface": "FocusEvent",
         "name": "blur",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8087,7 +8112,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focusin",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8117,7 +8144,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focusout",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",

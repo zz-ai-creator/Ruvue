@@ -105,7 +105,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
     use crate::Type::{Bool, F64, String as Text};
     let kind = Kind::parse(name.split('.').next()?)?;
     Some(match kind {
-        Kind::Focus | Kind::Blur | Kind::Focusin | Kind::Focusout => &[],
+        Kind::Focus | Kind::Blur | Kind::Focusin | Kind::Focusout => &[("relatedTarget.id", Text)],
         Kind::Keydown | Kind::Keyup => &[
             ("key", Text),
             ("code", Text),
@@ -133,6 +133,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("altKey", Bool),
             ("metaKey", Bool),
             ("detail", F64),
+            ("relatedTarget.id", Text),
         ],
         Kind::Animationstart
         | Kind::Animationend
@@ -176,6 +177,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("isPrimary", Bool),
             ("pressure", F64),
             ("detail", F64),
+            ("relatedTarget.id", Text),
         ],
         Kind::Wheel => &[
             ("clientX", F64),
