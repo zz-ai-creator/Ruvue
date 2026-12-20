@@ -12,6 +12,7 @@ npm ci
 npx --no-install @tailwindcss/cli -i tw.css -o output.css
 npx --no-install @tailwindcss/cli -i tw.css -o output.min.css --minify
 npx --no-install @tailwindcss/cli -i responsive.css -o output-responsive.css
+npx --no-install @tailwindcss/cli -i gallery.css -o output-gallery.css --minify
 python run.py ../../target/debug/ruvue
 ```
 
