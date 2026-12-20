@@ -392,7 +392,11 @@ impl InputTree {
                 };
                 tree.fire(el, Kind::Compositionend, Data::Composition(text), false);
             }
-            if prior != editor.selection_offsets() {
+            let next = editor.selection_offsets();
+            if prior != next {
+                if next[0] != next[1] {
+                    tree.fire(el, Kind::Select, Data::Base, false);
+                }
                 tree.fire(el, Kind::Selectionchange, Data::Base, false);
             }
         });

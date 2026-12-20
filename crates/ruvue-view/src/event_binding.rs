@@ -117,7 +117,13 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("deltaY", F64),
             ("deltaMode", F64),
         ],
-        Kind::Scroll | Kind::Scrollend | Kind::Copy | Kind::Cut | Kind::Paste => &[],
+        Kind::Select
+        | Kind::Selectionchange
+        | Kind::Scroll
+        | Kind::Scrollend
+        | Kind::Copy
+        | Kind::Cut
+        | Kind::Paste => &[],
         Kind::Beforeinput => &[("inputType", Text), ("isComposing", Bool)],
         Kind::Compositionstart | Kind::Compositionupdate | Kind::Compositionend => {
             &[("data", Text)]

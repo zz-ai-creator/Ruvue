@@ -37,8 +37,8 @@ Partial integration. projected lists compiler projections, modified-click requir
 | beforeinput | InputEvent | editing | Yes | Conditional | E2 | projected | inputType, isComposing |
 | input | InputEvent or Event | editing | Yes | No | E2 | controlled-value | target.value |
 | change | Event | control | Yes | No | E2 | unverified |  |
-| select | Event | control | Yes | No | E2 | unverified |  |
-| selectionchange | Event | selection | Conditional | No | E2 | unverified |  |
+| select | Event | control | Yes | No | E2 | projected |  |
+| selectionchange | Event | selection | Conditional | No | E2 | projected |  |
 | compositionstart | CompositionEvent | editing | Yes | Yes | E2 | projected | data |
 | compositionupdate | CompositionEvent | editing | Yes | No | E2 | projected | data |
 | compositionend | CompositionEvent | editing | Yes | No | E2 | projected | data |

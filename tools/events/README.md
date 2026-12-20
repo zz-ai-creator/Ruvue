@@ -29,7 +29,7 @@ listener order. See `target/event-matrix` for per-run traces.
 | BO | Child blur followed by bubbling focusout |
 
 The matrix checks the engine, VM requirement, execution mode, action sequence,
-and each assertion. Boundary, Pointer and Edit run on static Rust, Rust view,
+and each assertion. Boundary, Pointer, Selection and Edit run on static Rust, Rust view,
 TS and JS on both QuickJS and V8 with shared and compiled hosts. Keys and
 Animation exercise the two Rust hosts. Hint exercises slot projection on the
 four TS hosts and retains the 249/250 ms timer boundary. It tracks the active
@@ -54,3 +54,33 @@ The synchronous Rust listener can read paste text and stage plain text for copy
 or cut. A staged write takes effect only when default processing is canceled.
 The template checks cover notification, once, and cancellation. Queued script
 methods do not receive system clipboard access or an editable DataTransfer.
+
+## Selection
+
+```powershell
+python tools/events/selection.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/clip --case Selection
+```
+
+From the end of a three-character string (ASCII, one supplementary code point,
+one Chinese character), Shift+Left selects UTF-16 ranges [3,4] then [1,4].
+ArrowRight collapses at 4 and Home returns to 0. For these keyboard edits,
+nonempty selections emit select before selectionchange. Moving only the caret
+emits selectionchange. Repeating Home at 0 emits neither. The native joint
+test checks the UTF-16 offsets and propagation. The template scenario checks
+selected text and listener order. Pointer drag selection and document selection
+require separate probes.
+
+## 当前联验记录
+
+以下结果按复测批次记录。候选使用本地路径，公开发布的 Ruvis 0.2.3 尚不提供这些预处理接口。每次复测都应核对 CLI 输出中的 execution、engine 和 requiresVm。
+
+| Ruvue | Ruvis | 已核实 | 未覆盖 |
+|---|---|---|---|
+| b839f78 | 3541092 | 基础 38 组 316 步。Boundary 在 1.25×、2× 各追加 10 组 100 步。Chrome 159.0.8154.108 与 Vue 3.5.22 三档轨迹一致 | 生成宿主比较监听顺序，未逐字段复核真实系统窗口 |
+| 6dcd14e | 3541092 | 中文预编取消、提交、密码载荷脱敏及 UTF-16 选区 | 操作通过 Scene 编辑命令注入，未测试系统输入法候选窗口 |
+| e3f2d95 | b7871b0 | Clipboard 10 组各 21 步。联合测试 6 项通过，包含读写失败、替代写入、取消、只读与密码。3541092 明确报告缺少 clipboard-preview | 不含系统剪贴板实写、脚本同步修改载荷、图片和文件 |
+
+Rust 事件树在 UI 线程同步执行监听器选项和修饰符，业务调用随后按序进入相应宿主。Rust 入口不启动脚本引擎。组件插槽必须传递行键和监听器所属组件的实例版本，避免把事件发送给回收后重建的组件。旧的焦点和指针边界监听已移除，RVUI 拒绝旧绑定位。
+
+当前 `selectionchange` 覆盖编辑器命令引起的选区变化。鼠标定位、程序化改选区、辅助功能操作、受控值回滚和普通文档文字仍需专门的通知与合并测试。仅在帧末比较两个选区会丢失同一帧中先改变又恢复的操作。事件接口定义、模板投影和实际平台行为应分别验收。

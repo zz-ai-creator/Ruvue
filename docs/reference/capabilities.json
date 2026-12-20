@@ -8131,7 +8131,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8159,7 +8159,7 @@
       {
         "bubbles": "Conditional",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"

@@ -34,12 +34,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("ruvis", type=Path)
-    parser.add_argument("--case", action="append", choices=("Clipboard", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"))
+    parser.add_argument("--case", action="append", choices=("Selection", "Clipboard", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"))
     parser.add_argument("--scale", default="1", choices=("1", "1.25", "2"))
     args = parser.parse_args()
     out = OUT / f"scale-{args.scale}"
     out.mkdir(parents=True, exist_ok=True)
-    for case in args.case or ["Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"]:
+    for case in args.case or ["Selection", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"]:
         folder = ROOT / "crates/ruvue-backend-ruvis/tests/fixtures/key-route" if case == "Hint" else HERE
         scenario = folder / f"{case.lower()}.json"
         actions = [next(iter(step)) for step in json.loads(scenario.read_text(encoding="utf8"))]

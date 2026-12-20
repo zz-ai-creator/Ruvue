@@ -483,3 +483,61 @@ fn motion_edges() {
         ]
     );
 }
+
+#[test]
+fn utf16_selection_matches_keyboard_boundaries() {
+    let mut scene = ui::Scene::new(240, 100, 1.).unwrap();
+    let h = scene
+        .append(
+            scene.root(),
+            Style {
+                size: Size {
+                    width: length(200.),
+                    height: length(36.),
+                },
+                ..Default::default()
+            },
+            ui::Visual::Empty,
+        )
+        .unwrap();
+    scene.text_field(h, "Unicode", "A😀中").unwrap();
+    scene.render().unwrap();
+    scene.focus_preserving_modality(h).unwrap();
+    scene.edit(ui::Edit::Home(false));
+    let tree = Rc::new(InputTree::default());
+    let root = tree.mount(scene.root(), None).unwrap();
+    let field = tree.mount(h, Some(root)).unwrap();
+    tree.install_editor(&mut scene);
+    let calls = Rc::new(std::cell::RefCell::new(Vec::new()));
+    use Kind::{Select, Selectionchange};
+    for kind in [Select, Selectionchange] {
+        let calls = calls.clone();
+        tree.router
+            .listen(root, kind, Options::default(), move |_, ctx| {
+                assert_eq!(ctx.target(), field);
+                assert!(!ctx.event.cancelable());
+                calls.borrow_mut().push(kind);
+            })
+            .unwrap();
+    }
+    use ui::Edit::{End, Home, Left, Right};
+    for (command, range) in [
+        (End(false), (4, 4)),
+        (Left(true), (3, 4)),
+        (Left(true), (1, 4)),
+        (Right(false), (4, 4)),
+        (Home(false), (0, 0)),
+    ] {
+        scene.edit(command);
+        let (start, end, _) = InputTree::selection(&scene, h).unwrap();
+        assert_eq!((start, end), range);
+        let expected = if start == end {
+            vec![Selectionchange]
+        } else {
+            vec![Select, Selectionchange]
+        };
+        assert_eq!(calls.take(), expected);
+    }
+    scene.edit(Home(false));
+    assert!(calls.take().is_empty());
+}
