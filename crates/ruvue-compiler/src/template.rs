@@ -1425,6 +1425,65 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
+                    if let Some(rest) = a.name.strip_prefix('[') {
+                        let (expr, suffix) = rest
+                            .split_once(']')
+                            .ok_or_else(|| Error::new(a.byte, "Unclosed event argument"))?;
+                        if !ident(expr)
+                            || !suffix.is_empty() && !suffix.starts_with('.')
+                            || api.is_some()
+                        {
+                            return Err(Error::new(a.byte, "Expected a native event name binding"));
+                        }
+                        if ruvue_view::event_binding::dynamic_path(&a.name).is_none() {
+                            return Err(Error::new(a.byte, "Invalid dynamic event modifiers"));
+                        }
+                        if self.rust.is_none()
+                            && !self
+                                .setup
+                                .interface
+                                .properties
+                                .get(expr)
+                                .is_some_and(|prop| prop.ty == ValueType::String)
+                        {
+                            return Err(Error::new(
+                                a.byte,
+                                "Expected a string field for the event name",
+                            ));
+                        }
+                        let path = self.expression(expr, a.byte, Some(ValueType::String))?;
+                        a.name = format!("[{path}]{suffix}");
+                        a.role = Role::NativeListener;
+                        if let Some(m) = self.rust.as_deref_mut() {
+                            m.scope.native_fields = Some(&[("type", ruvue_view::Type::String)]);
+                            let handler = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.native_fields = None;
+                            a.value = handler?;
+                        } else {
+                            let method =
+                                self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                            let signature =
+                                self.setup.functions.get(&method).ok_or_else(|| {
+                                    Error::new(a.byte, "Unknown dynamic listener")
+                                })?;
+                            if signature.len() > 1
+                                || signature
+                                    .first()
+                                    .is_some_and(|ty| ty != "_" && ty != "Event")
+                            {
+                                return Err(Error::new(
+                                    a.byte,
+                                    "Dynamic listeners require a common Event",
+                                ));
+                            }
+                            let symbol =
+                                format!("__rvDynamicListener{}", self.setup.functions.len());
+                            writeln!(self.setup.code,"\n;function {symbol}(id,type){{const e={{type}};return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}").unwrap();
+                            self.setup.functions.insert(symbol.clone(), vec![]);
+                            a.value = symbol;
+                        }
+                        continue;
+                    }
                     // A declared component emit has its own payload, even when the
                     // spelling is also a DOM event. Native fallthrough comes later.
                     if api

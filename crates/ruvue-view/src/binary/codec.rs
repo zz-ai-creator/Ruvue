@@ -413,7 +413,14 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let selection=if flags&128!=0{Some(r.get::<[String;3]>()?)}else{None};
  let reset_action=if flags&64!=0{Some(r.get::<String>()?)}else{None};
  let standard:Vec<(String,String,Option<String>)>=if flags&8!=0{r.get()?}else{vec![]};
- if standard.iter().any(|(name,handler,_)|handler.is_empty() || (crate::event_binding::native_fields(name).is_none() && !crate::event_binding::choice_notification(name)) || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
+ if standard.iter().any(|(name,handler,_)|{
+    use crate::event_binding::{choice_notification,dynamic_path,lower,native_fields,Handler};
+    handler.is_empty() || if name.starts_with('[') {
+        dynamic_path(name).is_none()
+    } else {
+        (native_fields(name).is_none() && !choice_notification(name)) || lower(&format!("@{name}"),Handler::Any,0).is_err()
+    }
+ }){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;

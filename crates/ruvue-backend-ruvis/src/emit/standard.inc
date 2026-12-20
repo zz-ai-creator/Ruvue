@@ -2,6 +2,7 @@
 struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
+    dynamic:std::collections::HashMap<(Handle,usize),(String,ruvue_runtime::events::Site)>,
     scrolling:std::collections::HashMap<Handle,[ui::ListenerId;2]>,
     sources:std::collections::HashMap<Handle,ui::ListenerId>,
     ready:bool,
@@ -66,18 +67,19 @@ impl Live {
         }
         state.motions.flush_removed(tree,scene);
         state.bound.retain(|key,(h,id,old,versions,tokens)|{
-            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..]){return true}
+            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions.starts_with(versions) && self.specs[key.0].standard[..]==old[..]){return true}
             for token in tokens.drain(..){scene.unlisten(token);}
             if let Some(token)=state.sources.remove(h){scene.unlisten(token);tree.drag_defaults_remove(*h);}
             if let Some(ids)=state.scrolling.remove(h){for token in ids{scene.unlisten(token);}}
             state.pseudo_origins.remove(h);
+            state.dynamic.retain(|(owner,_),_|owner!=h);
             tree.remove(*h);
             false
         });
         state.proposals.retain(|el,_|tree.router.mounted(*el));
         let captures_scroll=self.specs.iter().any(|s|s.standard.iter().any(|(name,_,_)|{
             let mut parts=name.split('.');
-            matches!(parts.next(),Some("scroll"|"scrollend"))&&parts.any(|p|p=="capture")
+            (name.starts_with('[') || matches!(parts.next(),Some("scroll"|"scrollend")))&&parts.any(|p|p=="capture")
         }));
         let mut selected=Vec::new();
         state.disclosures.retain(|el,_| tree.router.mounted(*el));
@@ -112,7 +114,8 @@ impl Live {
             // @drag_source
             // A capture listener needs the descendant's native notification even
             // when no handler is declared on that scroller. Recheck changing CSS axes.
-            let observe_scroll=spec.standard.iter().any(|(name,_,_)| matches!(name.split('.').next(),Some("scroll"|"scrollend")))
+            let dynamic=&m.versions[spec.keys.len()+spec.standard.len()..];
+            let observe_scroll=dynamic.iter().any(|name|matches!(name.as_deref(),Some("scroll"|"scrollend"))) || spec.standard.iter().any(|(name,_,_)| matches!(name.split('.').next(),Some("scroll"|"scrollend")))
                 || captures_scroll && (m.css_scroll || spec.editor.is_some() || spec.native_ref.is_some() || m.semantics.element_id.is_some());
             let mut sync_scroll=|scene:&mut Scene|->Result<(),String>{
                 if observe_scroll && !state.scrolling.contains_key(&h){
@@ -171,6 +174,7 @@ impl Live {
             sync_scroll(scene)?;
             let mut drop_target=false;
             for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
+                if name.starts_with('['){continue}
                 let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
                 if plan.kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el);}
@@ -264,7 +268,46 @@ impl Live {
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
                 state.toggles.push(tree,h,true,None);
             }
-            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids));
+            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions[..spec.keys.len()+spec.standard.len()].to_vec(),ids));
+        }
+        for key in &self.order{
+            let Some(m)=self.mounted.get(key) else{continue};
+            let spec=&self.specs[key.0];
+            if m.versions.len()==spec.keys.len()+spec.standard.len(){continue}
+            let Some(el)=tree.element(m.handle) else{continue};
+            let mut names=m.versions[spec.keys.len()+spec.standard.len()..].iter().flatten();
+            let mut drop_target=false;
+            for (i,&(name,event,_)) in spec.standard.iter().enumerate(){
+                let Some((_,mods))=name.strip_prefix('[').and_then(|s|s.split_once(']')) else{
+                    drop_target|=matches!(name.split('.').next(),Some("dragover"|"dragenter"|"dragleave"|"drop"));
+                    continue
+                };
+                let ty=names.next().ok_or("Missing dynamic event binding")?;
+                drop_target|=matches!(ty.as_str(),"dragover"|"dragenter"|"dragleave"|"drop");
+                let (previous,site)=state.dynamic.entry((m.handle,i)).or_default();
+                if ty==previous{continue}
+                if ty.is_empty(){site.clear(&tree.router);previous.clear();continue}
+                let kind=Kind::parse(ty).ok_or_else(||format!("Unknown dynamic event {ty}"))?;
+                if kind==Kind::Resize && spec.source_tag!="window"{return Err("resize targets window only".into())}
+                if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}
+                let queue=self.keys.clone();
+                let row=key.1.clone();
+                let version=m.versions[spec.keys.len()+i].clone();
+                site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,0,move|_,ctx|{
+                    let mut values=Vec::new();
+                    if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
+                    values.push(V::String(ctx.event.kind().spec().name.into()));
+                    queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
+                }).map_err(|e|format!("Dynamic listener: {}",e.reason))?;
+                previous.clone_from(ty);
+            }
+            if let Some((_,_,_,_,tokens))=state.bound.get_mut(key){
+                if drop_target && tokens.is_empty(){
+                    tokens.push(tree.observe_drop(scene,m.handle).map_err(|e|format!("Drop: {e:?}"))?);
+                }else if !drop_target{
+                    for token in tokens.drain(..){scene.unlisten(token);}
+                }
+            }
         }
         // Finish mounting the path before publishing the two independent events.
         for key in &self.order {

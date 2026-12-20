@@ -39,6 +39,29 @@ pub struct Native {
 pub fn choice_notification(name: &str) -> bool {
     matches!(name.split('.').next(), Some("input" | "change"))
 }
+/// Validate a dynamic listener before its concrete event name is available.
+/// The resolved name must still pass lower() at registration time.
+pub fn dynamic_path(name: &str) -> Option<&str> {
+    let (path, suffix) = name.strip_prefix('[')?.split_once(']')?;
+    let field = path.strip_prefix('.').unwrap_or(path);
+    if field.is_empty()
+        || !field
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return None;
+    }
+    if suffix.is_empty()
+        || suffix.starts_with('.')
+            && crate::events::ALL
+                .iter()
+                .any(|spec| lower(&format!("@{}{suffix}", spec.name), Handler::Any, 0).is_ok())
+    {
+        Some(path)
+    } else {
+        None
+    }
+}
 /// Scalar projections carried by generated action plans.
 pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {
     use crate::Type::{Bool, F64, String as Text};
@@ -290,6 +313,20 @@ impl Call {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dynamic_arguments() {
+        assert_eq!(dynamic_path("[name].once.capture"), Some("name"));
+        assert_eq!(dynamic_path("[.kind].enter"), Some(".kind"));
+        for name in [
+            "[]",
+            "[x]extra",
+            "[x].prevent.passive",
+            "[a+b]",
+            "[x].unknown",
+        ] {
+            assert_eq!(dynamic_path(name), None, "{name}");
+        }
+    }
     #[test]
     fn contracts() {
         let a = lower("@click.self.prevent.once", Handler::Any, 5).unwrap();

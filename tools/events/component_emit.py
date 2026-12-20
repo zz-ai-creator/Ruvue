@@ -1,6 +1,7 @@
 """Use Vue to check declared component events that share DOM event names."""
 import argparse
 import json
+from pathlib import Path
 from boundary import OUT, VUE, sync_playwright
 
 parser = argparse.ArgumentParser()
@@ -95,4 +96,28 @@ with sync_playwright() as pw:
     trace = page.evaluate("window.namedTrace")
     (OUT / "vue-named-on.json").write_text(json.dumps(trace))
     assert trace == [[42, True], [True, 42]]
+    page.evaluate("""()=>{
+        Vue.createApp({
+            data:()=>({name:"",log:""}),
+            methods:{
+                toggle(){this.name=this.name==="click"?"pointerdown":"click"},
+                record(e){this.log+=e.type},
+                once(){this.log+="!"}
+            },
+            template:`<button @click="toggle()">Switch</button>
+                      <button @click.capture.once="once()" v-on:[name].once="record">Target</button>
+                      <output>Log{{ log }}</output>`
+        }).mount(document.body.appendChild(document.createElement("footer")))
+    }""")
+    footer = page.locator("footer")
+    trace = []
+    for step in json.loads(Path(__file__).with_name("dynamicon.json").read_text()):
+        if "click" in step:
+            footer.get_by_role("button",name=step["click"]).click()
+        if "pointerUp" in step:
+            footer.get_by_role("button",name="Target").click()
+        if "assertVisible" in step:
+            trace.append(footer.locator("output").inner_text())
+            assert trace[-1] == step["assertVisible"], trace
+    (OUT / "vue-dynamic-on.json").write_text(json.dumps(trace))
     browser.close()

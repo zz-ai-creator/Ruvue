@@ -1,0 +1,23 @@
+[
+  {"pointerDown": [20, 60]},
+  {"pointerUp": [20, 60]},
+  {"assertVisible": "Log!"},
+  {"click": "Switch"},
+  {"pointerDown": [20, 60]},
+  {"pointerUp": [20, 60]},
+  {"assertVisible": "Log!click"},
+  {"pointerDown": [20, 60]},
+  {"pointerUp": [20, 60]},
+  {"assertVisible": "Log!click"},
+  {"click": "Switch"},
+  {"pointerDown": [20, 60]},
+  {"pointerUp": [20, 60]},
+  {"assertVisible": "Log!clickpointerdown"},
+  {"pointerDown": [20, 60]},
+  {"pointerUp": [20, 60]},
+  {"assertVisible": "Log!clickpointerdown"},
+  {"click": "Switch"},
+  {"pointerDown": [20, 60]},
+  {"pointerUp": [20, 60]},
+  {"assertVisible": "Log!clickpointerdownclick"}
+]

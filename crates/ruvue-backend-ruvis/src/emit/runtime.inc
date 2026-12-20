@@ -391,7 +391,7 @@ struct Template {
 }
 impl Template {
     fn has_activation(&self)->bool {
-        self.event.is_some() || self.standard.iter().any(|(name,_,_)| name.split('.').next()==Some("click") && !name.split('.').any(|m| matches!(m,"right"|"middle")))
+        self.event.is_some() || self.standard.iter().any(|(name,_,_)| name.starts_with('[') || name.split('.').next()==Some("click") && !name.split('.').any(|m| matches!(m,"right"|"middle")))
     }
 }
 impl std::ops::Deref for Template {
@@ -1120,6 +1120,12 @@ impl Live {
                             .iter()
                             .map(|b| b.generation.map(read).transpose())
                             .chain(t.standard.iter().map(|b| b.2.map(read).transpose()))
+                            // Append reactive names after the fixed generation slots. Changing
+                            // just the name must not remount the element or reset other sites.
+                            .chain(t.standard.iter().filter_map(|(name,_,_)| {
+                                let (field,_)=name.strip_prefix('[')?.split_once(']')?;
+                                Some(read(field).map(Some))
+                            }))
                             .collect::<Result<_, _>>()?,
                         label,
                     });

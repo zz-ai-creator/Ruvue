@@ -822,6 +822,39 @@ fn component_boundaries_are_checked_before_emission() {
     }
 }
 #[test]
+fn dynamic_native_listener_contract() {
+    let p = Project::new("dynamic-native");
+    let src = r#"<script setup lang="ts">
+const name=ref("")
+function record(e:Event){}
+</script>
+<template><window><button @[name].once="record">Target</button></window></template>"#;
+    for (before, after, expected) in [
+        (
+            "e:Event",
+            "e:KeyboardEvent",
+            "Dynamic listeners require a common Event",
+        ),
+        (
+            "name=ref(\"\")",
+            "name=ref(false)",
+            "Expected a string field for the event name",
+        ),
+        (
+            "[name].once",
+            "[name].passive.prevent",
+            "Invalid dynamic event modifiers",
+        ),
+    ] {
+        p.write("App.rv", &src.replace(before, after));
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("expected dynamic listener error");
+        assert!(error.message.contains(expected), "{}", error.message);
+    }
+}
+
+#[test]
 fn component_payloads_win_over_native_names() {
     let p = Project::new("component-payloads");
     let entry = p.0.join("App.rv");

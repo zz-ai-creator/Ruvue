@@ -1087,7 +1087,14 @@ impl Pass<'_> {
                                 .into(),
                         ));
                     }
-                    link.standard.push((a.name, a.value, None));
+                    let listener = if let Some((path, mods)) =
+                        a.name.strip_prefix('[').and_then(|s| s.split_once(']'))
+                    {
+                        format!("[{}]{mods}", binding(path, a.byte)?)
+                    } else {
+                        a.name
+                    };
+                    link.standard.push((listener, a.value, None));
                 }
                 Role::Literal if a.name == "windowing" && n.source_tag == "div" => {
                     link.windowed = match a.value.as_str() {
@@ -1641,8 +1648,9 @@ impl Pass<'_> {
         }
         let activation = link.click.is_some()
             || link.standard.iter().any(|(name, _, _)| {
-                matches!(name.split('.').next(), Some("click"))
-                    && !name.split('.').any(|m| matches!(m, "right" | "middle"))
+                name.starts_with('[')
+                    || matches!(name.split('.').next(), Some("click"))
+                        && !name.split('.').any(|m| matches!(m, "right" | "middle"))
             });
         if label_element && (activation || link.role.is_some()) {
             return Err(error(
