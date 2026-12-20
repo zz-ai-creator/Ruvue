@@ -147,3 +147,5 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 嵌套后缀中的逻辑分支可引用同一作用域中的父选择器列表，例如 `&:not(&:active)` 和 `&:not(&:first-of-type, &:last-of-type)`。内部引用保留父级复合选择器、祖先路径及优先级。内外两处引用均采用列表的最高优先级。该展开暂不处理混合作用域、生成侧、紧凑排除条件和编码超过 4,096 字节的父选择器。无父级的引用仍会诊断。
 
 映射到 div 和 span 的语义标签共享对应布局类型的默认可见溢出和内容盒尺寸计算。作者样式可以覆盖这两项默认值。
+
+嵌套交互状态后可接复合排除、类及属性条件。宿主绑定提取后，为 CSS 保留已验证的 id、tabindex、role、aria-label、aria-current 和已支持的编辑器属性等字面值。Role::Selector 仅由后端标记，不从模板解析。动态绑定表达式不作为字面值，普通容器焦点仍受限。

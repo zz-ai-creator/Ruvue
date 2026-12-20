@@ -441,6 +441,9 @@ impl StaticUi {
                 continue;
             }
             let key = attr.name.as_str();
+            if attr.role == Role::Selector {
+                continue;
+            }
             if attr.role == Role::Literal
                 && (matches!(key, "class" | "lang" | "dir")
                     || (node.source_tag == "input"

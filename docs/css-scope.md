@@ -150,3 +150,5 @@ Relative :empty and :not(:empty) predicates use projected children and retained 
 Nested suffixes such as `&:not(&:active)` and `&:not(&:first-of-type, &:last-of-type)` can reference same-scope parent selector lists in logical branches. The inner reference retains the parent compound, ancestor path and specificity. Both references use the highest specificity in the parent list. Mixed scopes, generated sides, compact exclusion guards and parent encodings over 4,096 bytes are outside this expansion. Unbound references remain diagnostic.
 
 Semantic aliases of div and span share their layout type’s visible overflow and content-box defaults. Author rules can override both properties.
+
+Nested interaction states can precede compound exclusions and additional class and attribute tests. The backend retains validated literals for CSS after constructing host links, including id, tabindex, role, aria-label, aria-current and supported editor metadata. Role::Selector marks these copies and is never parsed from user input. Binding expressions are excluded. This does not enable focus on arbitrary containers.

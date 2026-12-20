@@ -524,6 +524,8 @@ pub enum Role {
     Style,
     Reference,
     Translation,
+    /// A validated host literal retained only for CSS matching after lowering.
+    Selector,
 }
 #[derive(Debug, Serialize, Clone)]
 pub struct Attribute {

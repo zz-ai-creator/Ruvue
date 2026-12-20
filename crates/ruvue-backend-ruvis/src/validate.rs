@@ -76,7 +76,12 @@ fn properties(
             {
                 continue;
             }
-            Role::Condition | Role::Repeat | Role::Reference | Role::Class | Role::Style => {
+            Role::Selector
+            | Role::Condition
+            | Role::Repeat
+            | Role::Reference
+            | Role::Class
+            | Role::Style => {
                 continue;
             }
             Role::Model if name.is_empty() => {

@@ -442,10 +442,33 @@ fn attached_atom(p: &mut Parser<'_>, parents: Option<&LogicalParents<'_>>) -> Pa
             if let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
                 let name = state_ident(q)?;
                 let end = q.state();
-                if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
-                    return Err(ParseError::unexpected_token());
+                match q.next_including_whitespace_and_comments()? {
+                    Token::Colon => {
+                        // Keep existing terminal exclusion guards compact. Other
+                        // nested predicates still belong to this compound.
+                        if parents.is_some()
+                            && q.try_parse(|v| -> Parsed<_> {
+                                v.expect_function_matching("not")?;
+                                v.parse_nested_block(|args| args.parse_comma_separated(exclusion))?;
+                                v.expect_exhausted()?;
+                                Ok(())
+                            })
+                            .is_ok()
+                        {
+                            return Err(ParseError::unexpected_token());
+                        }
+                        if parents.is_none() {
+                            state_ident(q)?;
+                        } else if !matches!(
+                            q.next_including_whitespace_and_comments()?,
+                            Token::Ident(_) | Token::Function(_)
+                        ) {
+                            return Err(ParseError::unexpected_token());
+                        }
+                    }
+                    Token::Delim('.') | Token::SquareBracketBlock if parents.is_some() => {}
+                    _ => return Err(ParseError::unexpected_token()),
                 }
-                state_ident(q)?;
                 q.reset(&end);
                 Ok(format!("@state({name})"))
             }) {
@@ -3072,6 +3095,22 @@ mod recovery_tests {
                 "next.@prev(container)"
             ]
         );
+    }
+
+    #[test]
+    fn nested_focus_accepts_compound_exclusions_and_chained_states() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(".item { &[tabindex]:focus:not(.closed,.item[open]) {width:10px} &:focus-within:not(.closed):hover {height:20px} &:active.foo[data-x] {color:red} &:focus:unknown {color:red} }",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules[0].class,
+            "item.@[tabindex].@state(focus).@not(closed,item&@[open])"
+        );
+        assert_eq!(
+            rules[1].class,
+            "item.@state(focus-within).@not(closed):hover"
+        );
+        assert_eq!(rules[2].class, "item.@state(active).foo.@[data-x]");
     }
 
     #[test]

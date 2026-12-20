@@ -651,3 +651,29 @@ for action, height in [("pointerMove", 50), ("pointerDown", 40), ("pointerUp", 5
         steps.append({"assertBounds": dict(label=label, width=w, height=h, tolerance=0)})
 check_hosts(steps, "logical nesting references and specificity passed")
 compare_browser(steps, "logical nesting references")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="group"><button class="item" id="primary" aria-label="First" aria-current="page" tabindex="0">First</button></div>
+  <div class="group" data-lock="yes"><button class="item" aria-current="false" data-lock="yes" tabindex="0">Second</button></div>
+  <button class="item closed" tabindex="0">Third</button>
+</window></template>
+<style>
+window,.group {display:flex;flex-direction:column;align-items:flex-start;}
+.item {width:90px;height:40px;}
+.item { &[tabindex]:focus:not(.closed,.item[data-lock]) {width:140px;} }
+.item[id=primary][aria-label=First][aria-current=page]:not(:focus) {width:106px;}
+.item[aria-current=false] {height:44px;}
+.group { &:focus-within:not(.closed,.group[data-lock]) > .item {height:56px;} }
+</style>""", encoding="utf8")
+steps = []
+for i in range(4):
+    if i:
+        steps.append({"key":"Tab"})
+    for label in ("First", "Second", "Third"):
+        enabled = label == "First" and i == 1
+        w = 140 if enabled else 106 if label == "First" else 90
+        h = 56 if enabled else 44 if label == "Second" else 40
+        steps.append({"assertBounds":dict(label=label, width=w, height=h, tolerance=0)})
+check_hosts(steps, "nested focus and compound exclusions passed")
+compare_browser(steps, "nested focus and compound exclusions")

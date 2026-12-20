@@ -3265,10 +3265,10 @@ fn matches_simple(
         }
         Some(attr) if attr.starts_with('[') && attr.ends_with(']') => {
             let attr = &attr[1..attr.len() - 1];
-            node.attributes
-                .iter()
-                .any(|a| a.role == Role::Literal && attribute_matches(attr, &a.name, &a.value))
-                || (attr.starts_with("data-") && has(atom))
+            node.attributes.iter().any(|a| {
+                matches!(a.role, Role::Literal | Role::Selector)
+                    && attribute_matches(attr, &a.name, &a.value)
+            }) || (attr.starts_with("data-") && has(atom))
         }
         Some(exclude) if exclude.starts_with('!') => !exclude[1..].split(',').any(|part| {
             let Some(attr) = part.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
@@ -3277,11 +3277,14 @@ fn matches_simple(
             node.attributes.iter().any(|a| {
                 if let Some((key, exclusions)) = attr.split_once("!=") {
                     return a.name == key
-                        && (a.role != Role::Literal
+                        && (!matches!(a.role, Role::Literal | Role::Selector)
                             || !exclusions.split('|').any(|v| v == a.value));
                 }
                 match attr.split_once('=') {
-                    Some((key, v)) => a.name == key && (a.role != Role::Literal || a.value == v),
+                    Some((key, v)) => {
+                        a.name == key
+                            && (!matches!(a.role, Role::Literal | Role::Selector) || a.value == v)
+                    }
                     None => a.name == attr,
                 }
             })

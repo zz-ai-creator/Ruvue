@@ -4,11 +4,11 @@
 
 The separate [filter reset probe](filter.py) fails on registry Ruvis 0.2.2 in both hosts. A zero-width transformed button crashes software painting before the first screenshot. Run it separately with the same CLI and `--browser` arguments as the floating-label probe. The reduced warning count does not imply successful rendering.
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 43 categories and 3,212 diagnostics. The six primary sheets produced 27 (Pure), 89 (Pico), 76 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,164 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 43 categories and 3,188 diagnostics. The six primary sheets produced 27 (Pure), 89 (Pico), 76 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,152 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
-Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 470 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,197), forced-color queries (504), relational selectors (476), pseudo-classes (373) and logical selectors (126). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
+Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 468 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,197), forced-color queries (504), relational selectors (476), pseudo-classes (373) and logical selectors (102). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
 
-A location-sensitive comparison counts 6,862 removed events and 319 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
+A location-sensitive comparison counts 6,886 removed events and 319 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
 
 Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button and browser-specific control parts), two :host selectors, two browser-specific states, two vendor declarations and tab sizing. The primary daisyUI sheet still has 460 pseudo-element, 277 relational, 252 forced-color and 193 logical diagnostics. The relation tests cover actual focus, checked state and reset on supported nodes. Neither test suite implies support for native control parts.
 
@@ -24,7 +24,7 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `parse/@media-forced-colors` | 328 | 504 | +176 |
 | `selector/relational` | 1539 | 476 | -1063 |
 | `selector/pseudo-class` | 1329 | 373 | -956 |
-| `selector/logical` | 1802 | 126 | -1676 |
+| `selector/logical` | 1802 | 102 | -1700 |
 | `selector/attribute` | 454 | 72 | -382 |
 | `selector/sibling` | 186 | 52 | -134 |
 | `parse/@starting-style` | 36 | 48 | +12 |
@@ -196,3 +196,7 @@ Parser categories are syntax-based triage. A compound branch with multiple unsup
 ### Menu shadow state
 
 [menu.py](menu.py) loads the original daisyUI component sheet with a fixed hash. The gate compares both native frames in full and checks all pixels below the button against Chrome at rest, hover, press and release. The shadow disappears during press and returns on release. Run with `--strict` for the additional whole-frame Chrome comparison. That comparison fails on 902 pixels per frame inside the button, including the border and text.
+
+### Generic container focus (CSS-35)
+
+Run [collapse.py](collapse.py) separately with the same arguments as menu.py. Both native modes reject the original focusable div before drawing. Chrome moves focus from the page to the container and then to the following button. The marker covers 0, 1120 and 0 pixels. The 24 removed diagnostics cover selector parsing alone.
