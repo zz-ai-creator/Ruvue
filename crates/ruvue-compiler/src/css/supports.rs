@@ -136,10 +136,22 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
                 lower == "currentcolor" || perceptual::parse(value).is_some()
             }
             "display" => match lower.as_str() {
-                "flex" | "grid" | "block" | "none" => true,
+                "flex" | "grid" | "block" | "none" | "inline-block" | "inline-flex"
+                | "inline-grid" => true,
                 "inline" | "table" | "contents" => false,
                 _ => return Err(ParseError::unexpected_token()),
             },
+            "box-sizing" => matches!(lower.as_str(), "border-box" | "content-box"),
+            "flex-direction" => matches!(
+                lower.as_str(),
+                "row" | "row-reverse" | "column" | "column-reverse"
+            ),
+            "flex-wrap" => matches!(
+                lower.split_whitespace().collect::<Vec<_>>().as_slice(),
+                ["wrap" | "nowrap" | "wrap-reverse" | "balance"]
+                    | ["wrap" | "wrap-reverse", "balance"]
+                    | ["balance", "wrap" | "wrap-reverse"]
+            ),
             "appearance" | "-webkit-appearance" | "-moz-appearance" => {
                 matches!(lower.as_str(), "none" | "auto" | "button")
             }
@@ -219,4 +231,18 @@ fn size_and_system_font_queries_distinguish_known_fallbacks() {
             "{test}"
         );
     }
+}
+
+#[test]
+fn supports_atomic_and_flex_layout_values() {
+    let rules = parse("@supports (display:inline-grid) and (box-sizing:border-box) and (flex-direction:column-reverse) and (flex-wrap:wrap-reverse) {.a { color:red }}
+    @supports (flex-wrap:nowrap balance) or (box-sizing:padding-box) {.b {color:blue}}", 0).unwrap();
+    assert_eq!(
+        rules
+            .iter()
+            .flat_map(|r| &r.values)
+            .map(|v| v.source.as_str())
+            .collect::<Vec<_>>(),
+        ["red"]
+    );
 }

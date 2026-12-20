@@ -12,15 +12,18 @@
 
 - angles · `deg` `grad` `rad` `turn`
 - animations · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
+- atomicLines · `{"children": ["inline-block", "inline-flex", "inline-grid"], "parentFontStrut": false, "scope": "homogeneous in-flow children of blocks"}`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
 - cascade · `{"emptyCustomProperties": true, "exactProperty": true, "rollback": ["revert", "revert-layer"]}`
-- conditions · `{"supports": {"families": ["color", "background-color", "appearance", "display", "overflow"], "operators": ["not", "and", "or"], "partial": true}, "width": {"and": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "screen": true}}`
+- conditions · `{"supports": {"families": ["color", "background-color", "appearance", "display", "overflow", "box-sizing", "flex-direction", "flex-wrap", "text-wrap", "text-wrap-mode"], "operators": ["not", "and", "or"], "partial": true}, "width": {"and": true, "chained": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "operators": ["<", "<=", "=", ">=", ">"], "screen": true}}`
 - documentCascade · `{"independentLayout": true, "order": ["html", "body", "window"], "remRoot": "html"}`
 - edgeBorders · `{"edges": ["top", "right", "bottom", "left", "block", "inline", "block-start", "block-end", "inline-start", "inline-end"], "parts": ["width", "style", "color"], "style": ["solid", "none", "hidden"], "writingMode": "horizontal-tb"}`
+- elementPredicates · `{"controls": [":enabled"], "dialogs": [":modal", ":open", ":popover-open"], "editors": [":read-only", ":read-write", "[readonly]"], "language": "inherited literal :lang with subtag prefix", "links": [":any-link"]}`
 - fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`
 - fontPercentages · `font-size` `line-height`
 - fontRelativeLengths · `em` `rem`
 - gridGapAliases · `grid-gap` `grid-row-gap` `grid-column-gap`
+- gridShorthands · `{"grid": "explicit or one auto-flow axis", "grid-template": "explicit rows / columns"}`
 - individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`
 - interaction · `{"appearance": ["button", "checkbox", "radio", "progress", "select-indicator"], "cursor": ["auto", "default", "pointer", "text", "grab", "grabbing", "crosshair", "move", "col-resize", "row-resize", "ew-resize", "ns-resize", "not-allowed", "no-drop", "none"], "overscrollBehavior": {"scope": "wheel-chain-both-axes", "values": ["auto", "contain", "none"]}, "userSelect": {"target": "scene-text", "values": ["auto", "text", "none"]}}`
 - itemBlockification · `inline-block` `inline-grid` `inline-flex`

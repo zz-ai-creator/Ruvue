@@ -58,6 +58,15 @@
       "d",
       "offset-distance"
     ],
+    "atomicLines": {
+      "children": [
+        "inline-block",
+        "inline-flex",
+        "inline-grid"
+      ],
+      "parentFontStrut": false,
+      "scope": "homogeneous in-flow children of blocks"
+    },
     "bindings": {
       "class": [
         "string",
@@ -87,7 +96,12 @@
           "background-color",
           "appearance",
           "display",
-          "overflow"
+          "overflow",
+          "box-sizing",
+          "flex-direction",
+          "flex-wrap",
+          "text-wrap",
+          "text-wrap-mode"
         ],
         "operators": [
           "not",
@@ -98,9 +112,17 @@
       },
       "width": {
         "and": true,
+        "chained": true,
         "fractional": true,
         "maxBreakpoints": 32,
         "nested": true,
+        "operators": [
+          "<",
+          "<=",
+          "=",
+          ">=",
+          ">"
+        ],
         "screen": true
       }
     },
@@ -138,6 +160,25 @@
       ],
       "writingMode": "horizontal-tb"
     },
+    "elementPredicates": {
+      "controls": [
+        ":enabled"
+      ],
+      "dialogs": [
+        ":modal",
+        ":open",
+        ":popover-open"
+      ],
+      "editors": [
+        ":read-only",
+        ":read-write",
+        "[readonly]"
+      ],
+      "language": "inherited literal :lang with subtag prefix",
+      "links": [
+        ":any-link"
+      ]
+    },
     "fixedLengths": [
       "px",
       "in",
@@ -160,6 +201,10 @@
       "grid-row-gap",
       "grid-column-gap"
     ],
+    "gridShorthands": {
+      "grid": "explicit or one auto-flow axis",
+      "grid-template": "explicit rows / columns"
+    },
     "individualTransforms": {
       "dimensions": 2,
       "order": [
