@@ -3394,6 +3394,21 @@ fn specificity(atom: &str) -> (usize, usize) {
             .map(specificity)
             .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
     }
+    if let Some(rank) = atom
+        .strip_prefix("@rank(")
+        .and_then(|s| s.strip_suffix(')'))
+        && let Some(filters) = rank.splitn(4, ',').nth(3)
+    {
+        let (classes, tags) = branches(filters, ',')
+            .map(|f| {
+                branches(f, '&')
+                    .map(specificity)
+                    .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+            })
+            .max()
+            .unwrap_or_default();
+        return (classes + 1, tags);
+    }
     if logical_state(atom).is_some()
         || atom.starts_with("@lang(")
         || atom.starts_with("@dir(")

@@ -633,6 +633,7 @@ fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
                         | "id"
                         | "name"
                         | "for"
+                        | "popover"
                         | "popovertarget"
                         | "aria-invalid"
                         | "aria-disabled"
@@ -661,6 +662,37 @@ struct RelativeCompound {
 }
 
 fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<RelativeCompound> {
+    parse_compound(q, allow_position, false)
+}
+fn filtered_ordinal(q: &mut Parser<'_>) -> Parsed<String> {
+    if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
+        return Err(ParseError::unexpected_token());
+    }
+    let axis = match q.expect_function()?.to_ascii_lowercase().as_ref() {
+        "nth-child" => 13,
+        "nth-last-child" => 14,
+        _ => return Err(ParseError::unexpected_token()),
+    };
+    q.parse_nested_block(|v| {
+        let (a, b) = cssparser::parse_nth(v)?;
+        v.expect_ident_matching("of")?;
+        let filters = v
+            .parse_comma_separated(|arg| relative_compound(arg, false))?
+            .into_iter()
+            .flat_map(|c| c.alternatives)
+            .collect::<Vec<_>>();
+        if filters.is_empty() || filters.len() > 64 {
+            return Err(ParseError::unexpected_token());
+        }
+        Ok(format!("@rank({axis},{a},{b},{})", filters.join(",")))
+    })
+}
+fn parse_compound(
+    q: &mut Parser<'_>,
+    allow_position: bool,
+    mut filtered: bool,
+) -> Parsed<RelativeCompound> {
+    let mut ranked = false;
     q.skip_whitespace();
     let mut common = Vec::new();
     if let Ok(tag) = q.try_parse(simple_name) {
@@ -684,11 +716,19 @@ fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<Relativ
             common.push(atom);
             continue;
         }
+        if filtered && let Ok(rank) = q.try_parse(filtered_ordinal) {
+            common.push(rank);
+            ranked = true;
+            filtered = false;
+            continue;
+        }
         if position.is_none()
             && allow_position
+            && !ranked
             && let Ok(rank) = q.try_parse(ordinal)
         {
             position = Some(rank);
+            filtered = false;
             continue;
         }
         if let Ok(exclusion) = q.try_parse(relative_exclusion) {
@@ -745,7 +785,10 @@ fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<Relativ
 
 fn relative_subject(q: &mut Parser<'_>, op: &str) -> Parsed<String> {
     let path = matches!(op, "child" | "has");
-    let first = relative_compound(q, path)?;
+    let first = parse_compound(q, path, path)?;
+    if !q.is_exhausted() && first.alternatives.iter().any(|s| s.contains("@rank(")) {
+        return Err(ParseError::unexpected_token());
+    }
     if path && !q.is_exhausted() {
         // Each link gets one predicate slot. An unranked link uses all
         // sibling positions and contributes no ordinal specificity.
@@ -3473,6 +3516,27 @@ mod recovery_tests {
                 "a @*:hover"
             ]
         );
+    }
+
+    #[test]
+    fn relative_filtered_rank_separates_subject_and_counted_siblings() {
+        let rule = parse(
+            ".x:has(>button:nth-child(2 of .member, input:checked):hover){color:red}",
+            0,
+        )
+        .unwrap();
+        assert_eq!(
+            rule[0].class,
+            "x.@child(@button&@rank(13,0,2,member,@input&@checked)&@hover)"
+        );
+        for query in [
+            "button:nth-of-type(2 of .member)",
+            "button:nth-child(1 of .a):nth-child(2)",
+            "button:nth-child(1 of .a) .other",
+            "button:nth-child(1 of )",
+        ] {
+            assert!(parse(&format!(".x:has({query}){{color:red}}"), 0).is_err());
+        }
     }
 
     #[test]

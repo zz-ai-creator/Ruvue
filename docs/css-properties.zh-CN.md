@@ -54,3 +54,11 @@ Pure 按钮组的初始、聚焦和稳定帧仍有局部差异。原始规则给
 - `editable.py` 对两个脚本宿主切换 readonly 和 disabled，检查编辑器、按钮的 :read-write、:read-only 与 [readonly]。不涵盖 contenteditable。
 - `hue.py` 检查软件颜色矩阵，含角度、负转数、百分度与清除后恢复。硬件渲染能力未扩展。
 - 宽度媒体条件支持正反向比较、等号及同向链式区间。严格边界用宿主逻辑宽度相邻浮点值表示，媒体条件中的 em 与 rem 仍按初始字号计算。
+
+### 弹层与过滤序号
+
+`overlay_state.py` 与 `overlay_relations.py` 验证已有 dialog 的 :modal、:popover-open、相邻触发器及父节点的 :has()。支持单段子代或后代查询中 :nth-child 和 :nth-last-child 的 of 列表，筛选计数和目标条件独立，沿用十个动态关系谓词上限。复杂路径与多重序号仍会诊断。此项未实现普通元素的 popovertarget 默认动作。
+
+六库 101 例通过，有警告的仍为 61 例。按每条原始诊断计数，首轮 2638 条，加入相邻弹层匹配后 2566 条，加入关系中的过滤序号后 2206 条，分为 54 个排查组。Tailwind 主样本 28 条不变，daisyUI 主样本从 961 降到 745。以上不表示完整组件还原率。
+
+独立严格对照 `rank_filter.py` 在 Chrome 159.0.8154.108 的 changed 帧失败。勾选后等待 250ms，三个选择器的 querySelectorAll 数量从 1/0/0 变成 0/1/1，getComputedStyle 与截图仍显示原色。重新解析同一份样式后颜色更新，两宿主直接显示更新后的灰、绿、蓝。保留三块各 9216 个差异像素的原始比较，未在测试中强制样式刷新。
