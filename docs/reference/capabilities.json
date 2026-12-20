@@ -481,6 +481,22 @@
       "requires": "Ruvis motion-tracks 1",
       "revision": 1
     },
+    "outline": {
+      "defaultColor": "currentColor",
+      "shorthandOrder": "any solid components",
+      "styles": [
+        "none",
+        "solid",
+        "auto (native focus)"
+      ],
+      "textBox": true,
+      "width": [
+        "px",
+        "thin",
+        "medium",
+        "thick"
+      ]
+    },
     "outlineOffset": "signed-px",
     "parser": "cssparser",
     "progressParts": {

@@ -49,7 +49,8 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 
 - `outline: auto` 保留原生键盘焦点环。提供可见的 `:focus-visible` 替代样式后可用 `outline: none`。已获键盘焦点的控件在同目标按压时保留焦点样式。
 - 兼容伪类 `:-moz-focusring` 复用 `:focus-visible` 的输入方式判定和焦点状态。`::-moz-focus-inner`、`::-moz-focus-outer` 两种绘制盒仍未支持。
-- 面板实线轮廓支持带符号的逻辑像素偏移。正值留出间距，负值向内绘制，省略或设为零时紧贴边缘。不改变布局或命中范围。
+- 实线轮廓的宽度、样式、颜色可任意排序。宽度缺省为 medium，thin、medium、thick 分别为 1、3、5 逻辑像素。颜色缺省为 currentColor，样式缺省为 none。简写重置三项，独立偏移保持不变。支持分项 inherit、initial、unset。仅支持原生焦点环形式的 auto，不支持虚线或点线。
+- 面板和普通文本盒的实线轮廓支持带符号的逻辑像素偏移。正值留出间距，负值向内绘制，省略或设为零时紧贴边缘。不改变布局或命中范围。
 - 普通文本支持实线边框、带符号的像素字距、四字节 OpenType 特性和可变字体轴。字距和字体设置可继承，使用 `normal` 重置。编辑器不支持这些排版扩展。按钮的 `appearance: button` 使用按钮主题，显式背景和边框仍由作者控制。
 - 非模态文档的 Tab 导航到达边界时移出焦点，模态范围内保持循环。
 - 使用 `.field::placeholder { color: var(--hint); }` 单独设置输入提示的颜色。伪元素前可带状态，如 `.field:disabled::placeholder`。颜色可使用 currentColor 或从编辑器继承，opacity 与颜色自身的透明度相乘。占位符局部自定义属性不影响输入正文。暂不支持单独修改占位符字体及布局。

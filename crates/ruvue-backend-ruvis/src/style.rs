@@ -37,6 +37,8 @@ pub(crate) struct Style {
     pub(crate) contain_scroll: bool,
     pub(crate) plain_control: bool,
     pub(crate) transition: u64,
+    #[serde(skip)]
+    outline: Outline,
     pub(crate) hide_outline: bool,
     pub(crate) inset_outline: Option<(f32, String)>,
     pub(crate) outer_outline: Option<(f32, String)>,
@@ -122,6 +124,77 @@ fn css_components<const N: usize>(value: &str) -> Option<[&str; N]> {
         *part = parser.slice_from(start);
     }
     parser.is_exhausted().then_some(parts)
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Outline {
+    width: Option<f32>,
+    color: Option<String>,
+    line: Option<OutlineLine>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum OutlineLine {
+    None,
+    Solid,
+    Auto,
+}
+
+impl Outline {
+    fn width(v: &str) -> Option<f32> {
+        match v {
+            "thin" => Some(1.),
+            "medium" => Some(3.),
+            "thick" => Some(5.),
+            _ => px(v),
+        }
+    }
+    fn color(v: &str, dark: bool) -> Option<Option<String>> {
+        if v.eq_ignore_ascii_case("currentcolor") {
+            return Some(None);
+        }
+        if let Some(pair) = v
+            .strip_prefix("light-dark(")
+            .and_then(|s| s.strip_suffix(')'))
+        {
+            let (a, b) = pair.split_once(',')?;
+            let (a, b) = (ink(a.trim())?, ink(b.trim())?);
+            return Some(Some(if dark { b } else { a }));
+        }
+        ink(v).map(Some)
+    }
+    fn parse(v: &str, dark: bool) -> Option<Self> {
+        let mut result = Self::default();
+        let mut color = false;
+        for part in css_components::<3>(v)?
+            .into_iter()
+            .filter(|p| !p.is_empty())
+        {
+            let lower = part.to_ascii_lowercase();
+            match lower.as_str() {
+                "solid" | "none" | "auto" if result.line.is_none() => {
+                    result.line = Some(match lower.as_str() {
+                        "solid" => OutlineLine::Solid,
+                        "auto" => OutlineLine::Auto,
+                        _ => OutlineLine::None,
+                    });
+                }
+                _ if result.width.is_none() && Self::width(&lower).is_some() => {
+                    result.width = Self::width(&lower)
+                }
+                _ if !color => {
+                    result.color = Self::color(part, dark)?;
+                    color = true;
+                }
+                _ => return None,
+            }
+        }
+        if result.line == Some(OutlineLine::Auto) && (color || result.width.is_some()) {
+            return None;
+        }
+        result.line.get_or_insert(OutlineLine::None);
+        Some(result)
+    }
 }
 
 fn number(s: &str) -> Option<f32> {
@@ -662,15 +735,11 @@ fn candidate_property(tag: &str, name: &str) -> bool {
                     | "column-gap"
                     | "box-shadow"
                     | "scrollbar-width"
-            ) && ![
-                "background",
-                "border",
-                "outline",
-                "grid-template",
-                "grid-auto",
-            ]
-            .iter()
-            .any(|key| name == *key || name.strip_prefix(key).is_some_and(|s| s.starts_with('-')))
+            ) && !["background", "border", "grid-template", "grid-auto"]
+                .iter()
+                .any(|key| {
+                    name == *key || name.strip_prefix(key).is_some_and(|s| s.starts_with('-'))
+                })
         }
         _ => name != "text-overflow",
     }
@@ -1608,9 +1677,6 @@ impl Style {
                     "transform-origin" | "offset-path" | "offset-distance"
                 )
         });
-        let mut outline_width = None;
-        let mut outline_color = None;
-        let mut solid_outline = false;
         let mut edges = edges::Edges::default();
         let mut border_current = false;
         let mut generated = false;
@@ -1773,9 +1839,6 @@ impl Style {
                     && v.split_whitespace().count() == 2
                     && v.split_whitespace().all(|x| values::measure(x).is_some())
                 {
-                    v = "none";
-                }
-                if d.name == "outline" && px(v) == Some(0.) {
                     v = "none";
                 }
                 if !hint && d.name == "box-sizing" && v.eq_ignore_ascii_case("inherit") {
@@ -1983,70 +2046,69 @@ impl Style {
                     translation = delta;
                     return Ok(());
                 }
-                if node.tag != "text" {
-                    match d.name.as_str() {
-                        "outline-width" if px(v).is_some() => {
-                            outline_width = px(v);
-                            return Ok(());
-                        }
-                        "outline-color" if v.eq_ignore_ascii_case("currentcolor") => {
-                            outline_color = Some(None);
-                            return Ok(());
-                        }
-                        "outline-color" if ink(v).is_some() => {
-                            outline_color = Some(ink(v));
-                            return Ok(());
-                        }
-                        "outline-style" if matches!(v, "solid" | "none") => {
-                            solid_outline = v == "solid";
-                            return Ok(());
-                        }
-                        "outline" if matches!(v, "none" | "auto") => {
-                            outline_width = None;
-                            outline_color = None;
-                            solid_outline = false;
-                        }
-                        _ => {}
-                    }
-                }
-                if d.name == "outline" && node.tag != "text" && !matches!(v, "none" | "auto") {
+                if matches!(
+                    d.name.as_str(),
+                    "outline"
+                        | "outline-style"
+                        | "outline-width"
+                        | "outline-color"
+                        | "outline-offset"
+                ) {
                     let bad = || {
                         (
                             d.byte,
-                            "Expected a solid outline with a positive pixel width and color"
-                                .to_string(),
+                            format!(
+                                "Expected a solid outline, none or native auto, got {}: {v}",
+                                d.name
+                            ),
                         )
                     };
-                    let (width, tail) = v.split_once(char::is_whitespace).ok_or_else(bad)?;
-                    let width = px(width).filter(|n| *n > 0.).ok_or_else(bad)?;
-                    let color = tail
-                        .trim()
-                        .strip_prefix("solid")
-                        .filter(|s| s.is_empty() || s.starts_with(char::is_whitespace))
-                        .ok_or_else(bad)?
-                        .trim();
-                    if color.is_empty() || color.eq_ignore_ascii_case("currentcolor") {
-                        outline_width = Some(width);
-                        outline_color = Some(None);
-                        solid_outline = true;
-                        style.hide_outline = true;
-                        return Ok(());
+                    let reset = matches!(v, "initial" | "unset");
+                    let inherited = parent.map(|p| &p.outline);
+                    match d.name.as_str() {
+                        "outline" => {
+                            style.outline = match v {
+                                "inherit" => inherited.cloned().unwrap_or_default(),
+                                _ if reset => Outline::default(),
+                                _ => Outline::parse(v, use_dark).ok_or_else(bad)?,
+                            }
+                        }
+                        "outline-width" => {
+                            style.outline.width = match v {
+                                "inherit" => inherited.and_then(|o| o.width),
+                                _ if reset => None,
+                                _ => Some(Outline::width(v).ok_or_else(bad)?),
+                            }
+                        }
+                        "outline-style" => {
+                            style.outline.line = Some(match v {
+                                "solid" => OutlineLine::Solid,
+                                "auto" => OutlineLine::Auto,
+                                "none" | "initial" | "unset" => OutlineLine::None,
+                                "inherit" => {
+                                    inherited.and_then(|o| o.line).unwrap_or(OutlineLine::None)
+                                }
+                                _ => return Err(bad()),
+                            })
+                        }
+                        "outline-color" => {
+                            style.outline.color = match v {
+                                "inherit" => inherited.and_then(|o| o.color.clone()),
+                                _ if reset => None,
+                                _ => Outline::color(v, use_dark).ok_or_else(bad)?,
+                            }
+                        }
+                        _ => {
+                            style.outline_offset = Some(match v {
+                                "inherit" => parent.and_then(|p| p.outline_offset).unwrap_or(0.),
+                                _ if reset => 0.,
+                                _ => signed_px(v).ok_or_else(bad)?,
+                            })
+                        }
                     }
-                    let value = if let Some(pair) = color
-                        .strip_prefix("light-dark(")
-                        .and_then(|v| v.strip_suffix(')'))
-                    {
-                        let (a, b) = pair.split_once(',').ok_or_else(bad)?;
-                        let a = ink(a.trim()).ok_or_else(bad)?;
-                        let b = ink(b.trim()).ok_or_else(bad)?;
-                        if use_dark { b } else { a }
-                    } else {
-                        ink(color).ok_or_else(bad)?
-                    };
-                    outline_width = Some(width);
-                    outline_color = Some(Some(value));
-                    solid_outline = true;
-                    style.hide_outline = true;
+                    if d.name == "outline" && style.outline.line.is_none() {
+                        style.outline.line = Some(OutlineLine::None);
+                    }
                     return Ok(());
                 }
                 if d.name != "box-shadow"
@@ -2580,14 +2642,20 @@ impl Style {
                 return Err((scale_source.map_or(node.byte, |v| v.0), message));
             }
         }
-        if solid_outline
-            && let (Some(width), Some(color)) = (outline_width, outline_color)
-            && width > 0.
-        {
-            style.inset_outline = Some((width, color.unwrap_or_else(|| style.text_ink())));
-            style.hide_outline = true;
+        if let Some(line) = style.outline.line {
+            style.hide_outline = line != OutlineLine::Auto;
+            let width = style.outline.width.unwrap_or(3.);
+            if line == OutlineLine::Solid && width > 0. {
+                style.outer_outline = Some((
+                    width,
+                    style
+                        .outline
+                        .color
+                        .clone()
+                        .unwrap_or_else(|| style.text_ink()),
+                ));
+            }
         }
-        style.outer_outline = style.inset_outline.take();
         // A flex leaf would avoid the entire float. Let Taffy share the parent
         // block context and leave explicit formatting contexts untouched.
         if node.tag == "text"
@@ -2821,19 +2889,6 @@ impl Style {
                 return Some(());
             }
             "direction" => direction(v)?,
-            "outline-offset" if panel => {
-                self.outline_offset = Some(signed_px(v)?);
-                return Some(());
-            }
-            "outline" if panel => {
-                self.inset_outline = None;
-                self.hide_outline = match v {
-                    "auto" => false,
-                    "none" => true,
-                    _ => return None,
-                };
-                return Some(());
-            }
             "mask-image" | "mask" if node.tag != "window" => {
                 let current = self
                     .text_alpha
@@ -4230,6 +4285,65 @@ mod selector_list_tests {
         assert_eq!(placeholder_opacity("-20%"), Some(0.));
         assert_eq!(placeholder_opacity("2"), Some(1.));
         assert_eq!(placeholder_opacity("1px"), None);
+    }
+
+    #[test]
+    fn outline_components_cascade_and_invalid_shorthands_fail_atomically() {
+        for (css, width) in [
+            ("outline: solid", 3.),
+            ("outline: currentColor thick solid", 5.),
+            (
+                "outline: 2px solid;outline-style:none;outline-style:solid",
+                2.,
+            ),
+            ("outline-width:thin!important;outline:solid 8px", 1.),
+            ("outline:medium solid red;outline-color:unset", 3.),
+            (
+                "outline:solid 8px red;outline:solid;outline-offset:-2px",
+                3.,
+            ),
+        ] {
+            let style = css_box(&format!("{css};color:blue")).unwrap();
+            assert_eq!(
+                style.outer_outline,
+                Some((width, style.text_ink())),
+                "{css}"
+            );
+        }
+        for value in ["0", "none", "unset", "initial", "solid 0 red", "red 4px"] {
+            let style = css_box(&format!("outline:solid 2px;outline:{value}")).unwrap();
+            assert!(
+                style.outer_outline.is_none() && style.hide_outline,
+                "{value}"
+            );
+        }
+        for value in [
+            "solid solid",
+            "2px 3px",
+            "red blue",
+            "solid -1px",
+            "dotted",
+            "auto 3px",
+        ] {
+            assert!(css_box(&format!("outline:{value}")).is_err(), "{value}");
+        }
+    }
+
+    #[test]
+    fn outline_inheritance_preserves_offset_and_current_color() {
+        let c = ruvue_compiler::compile(
+            r#"<template><div class="parent"><text class="child">Hi</text></div></template>
+        <style>.parent{outline:solid 4px;outline-offset:2px;color:red}
+        .child{outline:inherit;outline-offset:inherit;color:blue}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let parent = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        let child = Style::lower(&c.root.children[0], &refs, Some(&parent), &[], 0, 640.).unwrap();
+        assert_eq!(child.outer_outline, Some((4., child.text_ink())));
+        assert_ne!(child.outer_outline, parent.outer_outline);
+        assert_eq!(child.outline_offset, Some(2.));
     }
 
     #[test]
