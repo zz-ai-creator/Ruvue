@@ -244,7 +244,7 @@ pub(super) fn capabilities() -> Value {
         "style":["solid","none","hidden"],"parts":["width","style","color"],"writingMode":"horizontal-tb"
     });
     capabilities["cssLite"]["softwareComposite"] = json!({
-        "tag":"div", "clipped":true,"maxFilters":16, "maxBlurPx":128,
+        "tag":"div", "clipped":true,"maxGradientImages":15,"gradientImages":["axis-aligned linear","radial","square conic"],"maxFilters":16, "maxBlurPx":128,
         "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia","hue-rotate","drop-shadow"],
         "backdropFilter":["blur"], "mixBlendMode":"normal through luminosity"
     });

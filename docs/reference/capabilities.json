@@ -469,8 +469,14 @@
         "hue-rotate",
         "drop-shadow"
       ],
+      "gradientImages": [
+        "axis-aligned linear",
+        "radial",
+        "square conic"
+      ],
       "maxBlurPx": 128,
       "maxFilters": 16,
+      "maxGradientImages": 15,
       "mixBlendMode": "normal through luminosity",
       "tag": "div"
     },

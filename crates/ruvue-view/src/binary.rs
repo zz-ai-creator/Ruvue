@@ -223,6 +223,7 @@ pub type Layout = BTreeMap<String, LayoutValue>;
 /// Relative geometry in the border box. Conic turns start on the positive x axis.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum LayerField {
+    Linear([f32; 2], [f32; 2]),
     Conic([f32; 2], f32),
     Radial([f32; 2], [f32; 2]),
 }
@@ -235,6 +236,7 @@ impl LayerFill {
     pub fn valid(&self) -> bool {
         let finite = |point: [f32; 2]| point.into_iter().all(f32::is_finite);
         let geometry = match self.field {
+            LayerField::Linear(a, b) => finite(a) && finite(b) && a != b,
             LayerField::Conic(center, turns) => finite(center) && turns.is_finite(),
             LayerField::Radial(center, radii) => {
                 finite(center) && finite(radii) && radii.iter().all(|v| *v > 0.)
@@ -286,6 +288,8 @@ pub struct Effects {
     pub z: i32,
     pub gradient: Option<Gradient>,
     pub layer_background: Option<LayerFill>,
+    #[serde(default)]
+    pub underlays: Vec<LayerFill>,
     #[serde(default)]
     pub composite: Composite,
     pub layer_mask: Option<LayerFill>,
@@ -399,12 +403,15 @@ impl View {
         }
         for paint in &self.styles {
             let fx = &paint.effects;
-            if !fx.composite.valid()
+            if fx.underlays.len() > 14
+                || (!fx.underlays.is_empty() && fx.layer_background.is_none())
+                || !fx.composite.valid()
                 || fx.layer_background.is_some() && (fx.gradient.is_some() || fx.overlay.is_some())
                 || fx.layer_mask.is_some() && fx.mask.is_some()
                 || fx
                     .layer_background
                     .iter()
+                    .chain(&fx.underlays)
                     .chain(&fx.layer_mask)
                     .any(|fill| !fill.valid())
             {

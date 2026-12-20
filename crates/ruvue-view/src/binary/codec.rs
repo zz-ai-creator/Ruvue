@@ -477,7 +477,7 @@ record!(Length {
 });
 variants!(LayerField {
     0=>Conic(center,turns),
-    1=>Radial(center,radii)
+    1=>Radial(center,radii),2=>Linear(start,end)
 });
 record!(LayerFill { field, stops });
 variants!(LayerFilter { 0=>Blur(radius),1=>Matrix(values),2=>Shadow(offset,sigma,rgba) });
@@ -498,7 +498,11 @@ impl Wire for Effects {
         self.z.put(w);
         let composite = self.composite != Composite::default();
         if composite || self.layer_background.is_some() || self.layer_mask.is_some() {
-            if composite {
+            if !self.underlays.is_empty() {
+                4u8.put(w);
+                self.underlays.put(w);
+                self.composite.put(w);
+            } else if composite {
                 3u8.put(w);
                 self.composite.put(w);
             } else {
@@ -531,20 +535,29 @@ impl Wire for Effects {
         let opacity = r.get()?;
         let z = r.get()?;
         let mut composite = Composite::default();
+        let mut underlays: Vec<LayerFill> = Vec::new();
         let (gradient, layer_background, layer_mask) = match r.get::<u8>()? {
             0 => (None, None, None),
             1 => (Some(r.get()?), None, None),
-            tag @ (2 | 3) => {
-                if tag == 3 {
+            tag @ (2..=4) => {
+                if tag == 4 {
+                    underlays = r.get()?;
+                    if !(1..=14).contains(&underlays.len()) || underlays.iter().any(|f| !f.valid())
+                    {
+                        return Err(BAD);
+                    }
+                }
+                if tag >= 3 {
                     composite = r.get()?;
-                    if !composite.valid() || composite == Composite::default() {
+                    if !composite.valid() || tag == 3 && composite == Composite::default() {
                         return Err(BAD);
                     }
                 }
                 let gradient: Option<Gradient> = r.get()?;
                 let bg: Option<LayerFill> = r.get()?;
                 let alpha: Option<LayerFill> = r.get()?;
-                if tag == 2 && bg.is_none() && alpha.is_none()
+                if tag == 4 && bg.is_none()
+                    || tag == 2 && bg.is_none() && alpha.is_none()
                     || bg.is_some() && (gradient.is_some() || Option::is_some(&overlay))
                     || alpha.is_some() && Option::is_some(&mask)
                     || bg.iter().chain(&alpha).any(|v| !v.valid())
@@ -564,6 +577,7 @@ impl Wire for Effects {
             z,
             gradient,
             layer_background,
+            underlays,
             layer_mask,
             composite,
             transform: r.get()?,

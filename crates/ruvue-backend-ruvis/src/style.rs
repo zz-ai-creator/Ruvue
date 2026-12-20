@@ -956,6 +956,7 @@ impl Style {
             style.background = None;
             style.alpha = None;
             style.effects.gradient = None;
+            style.effects.underlays.clear();
             style.effects.layer_background = None;
             style.effects.overlay = None;
             motion::partition_canvas(&mut style.effects.motion, false);
@@ -2452,7 +2453,13 @@ impl Style {
         {
             let Some(fill) = layer else { continue };
             let reason =
-                if !square && matches!(fill.field, ruvue_view::binary::LayerField::Conic(..)) {
+                if !square
+                    && (matches!(fill.field, ruvue_view::binary::LayerField::Conic(..))
+                        || index == 0
+                            && style.effects.underlays.iter().any(|f| {
+                                matches!(f.field, ruvue_view::binary::LayerField::Conic(..))
+                            }))
+                {
                     "conic-gradient requires equal definite dimensions"
                 } else if index == 0
                     && (style.radii.iter().any(|v| *v != 0.) || !style.shadows.is_empty())
@@ -2469,6 +2476,9 @@ impl Style {
                         "warning: {}:{offset}: skipped declaration: {reason}",
                         file.display()
                     );
+                }
+                if index == 0 {
+                    style.effects.underlays.clear();
                 }
                 *layer = None;
             } else {
@@ -2639,12 +2649,20 @@ impl Style {
             "background" | "background-image"
                 if node.tag == "div"
                     && !matches!(node.source_tag.as_str(), "html" | "body")
-                    && (v.starts_with("conic-gradient(") || v.starts_with("radial-gradient(")) =>
+                    && (v.starts_with("conic-gradient(")
+                        || v.starts_with("radial-gradient(")
+                        || v.starts_with("linear-gradient(") && layers::multiple(v)) =>
             {
                 let current = self
                     .text_alpha
                     .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
-                let fill = layers::parse(v, current)?;
+                let (fill, underlays) = if layers::multiple(v) {
+                    let mut layers = layers::stack(v, current)?;
+                    (layers.remove(0), layers)
+                } else {
+                    (layers::parse(v, current)?, vec![])
+                };
+                self.effects.underlays = underlays;
                 if key == "background" {
                     self.background = None;
                     self.alpha = None;
@@ -2661,6 +2679,7 @@ impl Style {
                     self.background = None;
                     self.alpha = None
                 }
+                self.effects.underlays.clear();
                 self.effects.layer_background = None;
                 self.effects.overlay = effects::overlay(v, dark);
                 self.effects.gradient = if v == "none" || self.effects.overlay.is_some() {
@@ -2678,6 +2697,7 @@ impl Style {
             "background" | "background-color" => {
                 if key == "background" {
                     self.effects.overlay = None;
+                    self.effects.underlays.clear();
                     self.effects.layer_background = None;
                     self.effects.gradient = None
                 }

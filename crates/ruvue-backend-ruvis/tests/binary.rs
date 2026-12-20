@@ -337,3 +337,24 @@ fn starting_values_roundtrip_and_reject_mismatched_tracks() {
             .is_err()
     );
 }
+
+#[test]
+fn background_layers_round_trip_in_order_and_validate_together() {
+    use binary::{LayerField, LayerFill};
+    let mut view = binary::decode(&example()).unwrap();
+    let fill = LayerFill {
+        field: LayerField::Linear([0., 0.], [0., 1.]),
+        stops: vec![(0., 0x11223344), (1., 0xff0000ff)],
+    };
+    let fx = &mut view.styles[0].effects;
+    fx.layer_background = Some(fill.clone());
+    fx.underlays = vec![fill.clone(); 14];
+    let mut decoded = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    let fx = &mut decoded.styles[0].effects;
+    assert_eq!(fx.underlays, vec![fill.clone(); 14]);
+    fx.underlays.push(fill);
+    assert!(decoded.validate_tables().is_err());
+    decoded.styles[0].effects.underlays.truncate(1);
+    decoded.styles[0].effects.layer_background = None;
+    assert!(decoded.validate_tables().is_err());
+}

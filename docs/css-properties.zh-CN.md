@@ -149,3 +149,11 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 固定展平在 ae5b1ce 上的六库复测通过 101/101，59 个样本仍有警告，共 2033 条、52 组。
 
 `tools/css-compat/drop_shadow.py` 和 `drop_shadow_blur.py` 比较透明父盒中的子项轮廓、正负偏移、连续阴影、颜色反转顺序、4px 标准差及复选框切换后的清除和恢复。每个状态在 Chrome 与两种 Rust 宿主上对照三个 96×96 区域。零模糊用例还通过 `--script` 对照两个脚本宿主。RVUI LayerFilter 新增 tag 2，使用阴影的文档需要新版宿主。
+
+### 软件多层背景
+
+矩形 div 布局盒支持由 2 至 15 张渐变图组成的 background-image 列表或纯图像 background 简写。第一张位于最上方，独立 background-color 位于最下方。使用横向或纵向线性渐变、椭圆径向渐变和等宽高盒中的锥形渐变。各图必须使用 2 至 256 个严格递增的归一化色标。单独使用 background-image:none 保留底色，background 简写会重置旧图层。不支持混入 URL、重复图案、同位置硬色标或为每层单独指定尺寸及位置。图层需要软件渲染，延续 CSS-43 的可见溢出限制，当前对照均使用 overflow:hidden。RVUI 使用 Effects 的图像标记 4 和 LayerField 的线性标记 2，旧标记不变。
+
+`tools/css-compat/background_stack_bytes.py` 验证显式 8 位颜色的叠放顺序、透明底图、清除与恢复。独立严格探针 `background_stack.py` 保留百分比透明度差异。第三个 96×96 区域在初始和恢复状态下，Chrome 将 50% 红色渐变叠在蓝底上，红通道 127 和 128 各占一半。Ruvis 0.2.3 以 8 位颜色绘制，红通道为 128。两种 Rust 宿主各有 4608 个差异像素，区域 MAE 为 0.1667，清除后恢复一致。此探针当前未通过。
+
+Ruvis 已登记 CSS-47。`tools/css-compat/background_precision.py` 独立比较 Chrome 中 50% 和 128/255 透明度、纯色、单层渐变和透明上层叠加。只有 50% 渐变出现两个红通道值，移除透明上层或横移 1px 均不改变两种像素的数量。没有在 Ruvue 添加颜色补偿。

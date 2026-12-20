@@ -62,13 +62,14 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
     });
     let layer=|fill:&rvui::LayerFill|ui::LayerFill{
         field:match fill.field{
+            rvui::LayerField::Linear(start,end)=>ui::Field::Linear{start,end},
             rvui::LayerField::Conic(center,turns)=>ui::Field::Conic{center,turns},
             rvui::LayerField::Radial(center,radii)=>ui::Field::Radial{center,radii},
         },
         stops:fill.stops.iter().map(|&(pos,rgba)|(pos,ui::Ink::Rgba(rgba))).collect(),
     };
     let effects=Effects{
-        layers:css_layers(fx.layer_background.as_ref().map(layer),fx.layer_mask.as_ref().map(layer),
+        layers:css_layers(fx.underlays.iter().rev().chain(&fx.layer_background).map(layer).collect(),fx.layer_mask.as_ref().map(layer),
             fx.composite.filters.iter().map(|f|match f{
                 rvui::LayerFilter::Shadow(offset,sigma,rgba)=>ui::Effect::Shadow(*offset,2.*sigma,ui::Ink::Rgba(*rgba)),
                 rvui::LayerFilter::Blur(r)=>ui::Effect::Blur(*r),

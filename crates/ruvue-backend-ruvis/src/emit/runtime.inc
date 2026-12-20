@@ -177,11 +177,11 @@ impl Inline {
     }
 }
 // @css_motion
-fn css_layers(background:Option<ui::LayerFill>,mask:Option<ui::LayerFill>,filters:Vec<ui::Effect>,backdrop_blur:f32,blend:u8)->Option<ui::LayerStyle>{
+fn css_layers(background:Vec<ui::LayerFill>,mask:Option<ui::LayerFill>,filters:Vec<ui::Effect>,backdrop_blur:f32,blend:u8)->Option<ui::LayerStyle>{
     use ui::BlendMode::*;
-    if background.is_none() && mask.is_none() && filters.is_empty() && backdrop_blur==0. && blend==0 {return None;}
+    if background.is_empty() && mask.is_none() && filters.is_empty() && backdrop_blur==0. && blend==0 {return None;}
     let blend=[SourceOver,Multiply,Screen,Overlay,Darken,Lighten,ColorDodge,ColorBurn,HardLight,SoftLight,Difference,Exclusion,Hue,Saturation,Color,Luminosity][blend as usize];
-    Some(ui::LayerStyle{backgrounds:background.into_iter().collect(),mask,filters,backdrop_blur,blend})
+    Some(ui::LayerStyle{backgrounds:background,mask,filters,backdrop_blur,blend})
 }
 #[derive(Clone)]
 struct Effects {
