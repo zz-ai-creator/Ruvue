@@ -531,7 +531,9 @@
       ]
     },
     "pseudoClassAliases": {
-      ":-moz-focusring": ":focus-visible"
+      ":-moz-focusring": ":focus-visible",
+      ":-moz-placeholder": ":placeholder-shown",
+      ":-ms-input-placeholder": ":placeholder-shown"
     },
     "pseudoClasses": [
       "hover",

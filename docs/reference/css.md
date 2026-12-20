@@ -46,7 +46,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - outlineOffset · `signed-px`
 - parser · `cssparser`
 - progressParts · `{"appearance": "none", "limits": ["horizontal", "no indeterminate fill animation", "no inline-size transition"], "range": "HTML value/max, including bindings", "track": "::-webkit-progress-bar", "value": ["::-webkit-progress-value", "::-moz-progress-bar", "::-ms-fill"]}`
-- pseudoClassAliases · `{":-moz-focusring": ":focus-visible"}`
+- pseudoClassAliases · `{":-moz-focusring": ":focus-visible", ":-moz-placeholder": ":placeholder-shown", ":-ms-input-placeholder": ":placeholder-shown"}`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
 - sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant` `font-variant-alternates` `font-variant-east-asian` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
 - scrollbarParts · `{"display": ["none", "block", "initial", "unset"], "limits": ["only suppress or restore host overlay bars on scrollable panels", "no track or thumb styling"], "selector": "::-webkit-scrollbar"}`

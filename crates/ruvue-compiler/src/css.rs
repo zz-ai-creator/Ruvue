@@ -1152,10 +1152,21 @@ fn logical(
         // boolean attributes, but is not an author-supplied ARIA attribute.
         return Ok("@[$open=true]".into());
     }
+    if p.try_parse(|q| {
+        let name = pseudo_name(q)?;
+        if name == "placeholder-shown" {
+            Ok(())
+        } else {
+            Err(ParseError::unexpected_token())
+        }
+    })
+    .is_ok()
+    {
+        return Ok("@self(@placeholder-shown)".into());
+    }
     for name in [
         "checked",
         "indeterminate",
-        "placeholder-shown",
         "valid",
         "invalid",
         "required",
@@ -1398,10 +1409,10 @@ fn state_name(p: &mut Parser<'_>) -> Parsed<String> {
 }
 fn pseudo_name(p: &mut Parser<'_>) -> Parsed<String> {
     let name = simple_name(p)?.to_ascii_lowercase();
-    Ok(if name == "-moz-focusring" {
-        "focus-visible".into()
-    } else {
-        name
+    Ok(match name.as_str() {
+        "-moz-focusring" => "focus-visible".into(),
+        "-moz-placeholder" | "-ms-input-placeholder" => "placeholder-shown".into(),
+        _ => name,
     })
 }
 
@@ -4002,7 +4013,7 @@ mod recovery_tests {
         );
     }
     #[test]
-    fn placeholder_aliases_keep_state_and_reject_legacy_control_selectors() {
+    fn placeholder_aliases_separate_owner_states_from_hint_paint() {
         let mut report = Recovery::default();
         let rules = parse_rules(
             "::-WEBKIT-input-placeholder {color:red}
@@ -4019,7 +4030,7 @@ mod recovery_tests {
             Some(&mut report),
         )
         .unwrap();
-        assert_eq!(report.rules, 3);
+        assert_eq!(report.rules, 1);
         assert_eq!(
             rules
                 .iter()
@@ -4031,7 +4042,9 @@ mod recovery_tests {
                 "@input::placeholder",
                 "field:focus::placeholder",
                 "field:focus::placeholder",
-                "field @*::placeholder"
+                "field @*::placeholder",
+                "field.@self(@placeholder-shown)",
+                "field.@self(@placeholder-shown)"
             ]
         );
     }

@@ -20,3 +20,9 @@
 - Ruvis 提供独立 Slider 角色、最小值、最大值、当前值、方向、值文本和辅助技术的增减及设值请求。Ruvue 统一处理 min、max、step、值清洗、键盘及指针捕获、轨道与手柄。
 - 变更后才派发 input，手势提交时派发 change。键盘和辅助技术请求走同一个值更新入口，每次提交只派发一次。验证越界、相同值、取消捕获、禁用及重置。
 - 以 Chrome 作为交互基准，额外检查无障碍树和动态样式。进度条不能代替交互滑块。
+
+## 候选接口与验收边界
+
+- 平台候选入口为 `desktop::Wake::pick_files`。请求携带 id、带点扩展名列表和 multiple，回调区分 Selected、Cancelled 和 Failed。排队失败单独报告。MIME 到扩展名的转换由宿主处理。Selected 返回的路径只能留在受信宿主，不能序列化给模板或写入普通事件日志。
+- 滑块候选入口为 `Role::Slider`、`Scene::set_slider` 和 `on_slider_request`。SliderValue 传 min、max、now、vertical、value_text。Increment、Decrement、SetValue 请求均经过当前逻辑源和数值清洗后才能提交。销毁时解除监听。
+- 候选能力按版本探测，缺少平台服务或语义接口时应保留诊断。上述契约与默认注册表依赖的能力分开验收。

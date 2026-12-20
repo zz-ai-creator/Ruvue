@@ -241,7 +241,7 @@ pub(super) fn capabilities() -> Value {
         "gridTracks":["min-content","max-content","fit-content(px or %)"],
         "minMaxBounds":false
     });
-    capabilities["cssLite"]["pseudoClassAliases"] = json!({":-moz-focusring":":focus-visible"});
+    capabilities["cssLite"]["pseudoClassAliases"] = json!({":-moz-focusring":":focus-visible",":-moz-placeholder":":placeholder-shown",":-ms-input-placeholder":":placeholder-shown"});
     capabilities["cssLite"]["scrollbarParts"] = json!({
         "selector":"::-webkit-scrollbar",
         "display":["none","block","initial","unset"],

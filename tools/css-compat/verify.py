@@ -84,6 +84,8 @@ def main():
     run("media-logic", *python, HERE / "orientation.py", cli, "--browser", browser, "--logical")
     run("outline-script", *python, HERE / "outline.py", cli, "--browser", browser, "--script")
     run("progress-parts-script", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--script")
+    run("hint-state", *python, HERE / "hint_state.py", cli, "--browser", browser)
+    run("hint-state-script", *python, HERE / "hint_state.py", cli, "--browser", browser, "--script")
     run("scrollbar-parts", *python, HERE / "scrollbar_parts.py", cli, "--browser", browser)
     run("scrollbar-parts-script", *python, HERE / "scrollbar_parts.py", cli, "--browser", browser, "--script")
     run("progress-parts-ms", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--ms")
