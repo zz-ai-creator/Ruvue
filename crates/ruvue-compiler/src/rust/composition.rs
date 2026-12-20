@@ -150,17 +150,7 @@ impl Module {
         assign: Option<Target>,
         next: Option<String>,
     ) -> String {
-        let prefix = if self
-            .scope
-            .click_modifiers
-            .as_ref()
-            .is_some_and(std::cell::Cell::get)
-        {
-            "rvOnModifiers"
-        } else {
-            "rvOn"
-        };
-        let key = format!("{prefix}{}", self.plan.events.len());
+        let key = format!("rvOn{}", self.plan.events.len());
         self.plan.events.insert(
             key.clone(),
             Event {

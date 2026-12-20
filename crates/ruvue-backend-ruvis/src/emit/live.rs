@@ -1632,7 +1632,12 @@ impl Pass<'_> {
             }
             link.role = Some("group".into());
         }
-        if label_element && (link.click.is_some() || link.role.is_some()) {
+        let activation = link.click.is_some()
+            || link.standard.iter().any(|(name, _, _)| {
+                matches!(name.split('.').next(), Some("click"))
+                    && !name.split('.').any(|m| matches!(m, "right" | "middle"))
+            });
+        if label_element && (activation || link.role.is_some()) {
             return Err(error(
                 n.byte,
                 "A label delegates activation to its target".into(),
@@ -1662,7 +1667,7 @@ impl Pass<'_> {
         let mut document_role = inline::semantics(n, &mut link).map_err(|m| error(n.byte, m))?;
         if link.role.as_deref() == Some("heading") {
             if n.source_tag != "div"
-                || link.click.is_some()
+                || activation
                 || link.tab_index.is_some()
                 || !link.keys.is_empty()
             {
@@ -1688,6 +1693,10 @@ impl Pass<'_> {
             && link.label_field.is_none()
             && link.labelled_by.is_none()
             && !implicit_label;
+        // A focusable generic box remains a group, never a synthetic button.
+        if n.source_tag == "div" && link.tab_index.is_some() && link.role.is_none() {
+            link.role = Some("group".into());
+        }
         let role = link.role.as_deref();
         if (link.aria_required.is_some() || link.invalid.is_some())
             && !field
@@ -1715,7 +1724,7 @@ impl Pass<'_> {
             }
         } else if matches!(role, Some("alert" | "tooltip")) {
             if n.source_tag != "div"
-                || link.click.is_some()
+                || activation
                 || !link.keys.is_empty()
                 || link.tab_index.is_some()
             {
@@ -1725,7 +1734,7 @@ impl Pass<'_> {
                 ));
             }
         } else if role == Some("img") {
-            if link.click.is_some()
+            if activation
                 || !link.keys.is_empty()
                 || n.tag != "div"
                 || field
@@ -1750,7 +1759,7 @@ impl Pass<'_> {
             }
         } else if matches!(role, Some("navigation" | "list" | "listitem" | "dialog")) {
             if ruvue_compiler::layout_tag(&n.source_tag) != "div"
-                || link.click.is_some()
+                || activation
                 || !link.keys.is_empty()
                 || link.tab_index.is_some()
             {
@@ -1760,29 +1769,29 @@ impl Pass<'_> {
                 ));
             }
         } else if role == Some("group") {
-            if (link.click.is_some() || link.drag[0].is_some())
-                && (n.source_tag != "div"
-                    || link.tab_index.is_some()
-                    || !link.keys.is_empty()
-                    || link.aria_disabled.is_some())
+            if (activation || link.drag[0].is_some())
+                && (n.source_tag != "div" || link.aria_disabled.is_some())
             {
-                return Err(error(n.byte, "Use a pointer-only group on a div without focus or keyboard bindings. Use disabled to suppress clicks".into()));
+                return Err(error(
+                    n.byte,
+                    "Use a group on a div. Use disabled to suppress clicks".into(),
+                ));
             }
         } else if matches!(role, Some("menu" | "form" | "separator")) {
-            if link.click.is_some() {
+            if activation {
                 return Err(error(
                     n.byte,
                     "Menu, form and separator are noninteractive roles".into(),
                 ));
             }
         } else if passive {
-            if link.click.is_some() || unnamed {
+            if activation || unnamed {
                 return Err(error(
                     n.byte,
                     "Group and progress roles require aria-label and do not accept @click".into(),
                 ));
             }
-        } else if role.is_some() && !document_role && !button && (link.click.is_none() || unnamed) {
+        } else if role.is_some() && !document_role && !button && (!activation || unnamed) {
             return Err(error(
                 n.byte,
                 "Interactive roles require @click and aria-label".into(),
@@ -1808,10 +1817,10 @@ impl Pass<'_> {
             ));
         }
         if link.tab_index.is_some()
-            && role != Some("link")
+            && !matches!(role, Some("link" | "group"))
             && !field
             && !button
-            && link.click.is_none()
+            && !activation
             && !attrs.iter().any(|a| a.role == Role::Reference)
         {
             return Err(error(
@@ -1854,7 +1863,7 @@ impl Pass<'_> {
         if role == Some("tab") && link.selected.is_none() {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
         }
-        if link.aria_current.is_some() && role.is_none() && !field && link.click.is_none() {
+        if link.aria_current.is_some() && role.is_none() && !field && !activation {
             return Err(error(
                 n.byte,
                 "aria-current requires a semantic target".into(),
@@ -1863,7 +1872,7 @@ impl Pass<'_> {
         if link.aria_modal.is_some() && role != Some("dialog") {
             return Err(error(n.byte, "aria-modal requires role=dialog".into()));
         }
-        if link.dismiss_clear && (role != Some("group") || link.click.is_none()) {
+        if link.dismiss_clear && (role != Some("group") || !activation) {
             return Err(error(
                 n.byte,
                 "dismiss-focus requires a pointer-only group".into(),
@@ -1874,7 +1883,7 @@ impl Pass<'_> {
         }
         if (link.expanded.is_some() || link.has_popup)
             && !button
-            && !((link.click.is_some() || link.standard.iter().any(|(name, _, _)| name == "click"))
+            && !(activation
                 && matches!(
                     role,
                     None | Some(
@@ -1887,18 +1896,13 @@ impl Pass<'_> {
                 "aria-expanded and aria-haspopup require a button, combobox or menu item".into(),
             ));
         }
-        if link.aria_disabled.is_some() && link.click.is_none() && !button {
+        if link.aria_disabled.is_some() && !activation && !button {
             return Err(error(
                 n.byte,
                 "aria-disabled requires a clickable control".into(),
             ));
         }
-        if link.controls.is_some()
-            && link.click.is_none()
-            && !link.standard.iter().any(|(name, _, _)| name == "click")
-            && !field
-            && !button
-        {
+        if link.controls.is_some() && !activation && !field && !button {
             return Err(error(
                 n.byte,
                 "aria-controls requires an interactive control".into(),

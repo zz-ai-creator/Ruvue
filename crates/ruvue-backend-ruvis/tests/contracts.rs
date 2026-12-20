@@ -131,7 +131,8 @@ impl State {
     assert_eq!(bindings["standard"][1][0], "contextmenu");
     assert!(compile(&source.replace("open($event.clientX,$event.clientY)", "open")).is_err());
     assert!(compile(&source.replace("x: f64, _y", "x: String, _y")).is_err());
-    assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_err());
+    assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_ok());
+    assert!(compile(&source.replace("<div ", r#"<div tabindex="1" "#)).is_err());
     let button = source
         .replace("<div ", r#"<button @click="next()" @drag="open" "#)
         .replace("</div>", "</button>");
@@ -1615,7 +1616,7 @@ function toggle() {{ opened.value = !opened.value }}
     compile(r#"<div aria-label="Example" role="group" @click="toggle" @keydown.enter.prevent="toggle"><button>Child</button></div>"#).unwrap();
     for attrs in [
         r#"role="separator" @click="toggle""#,
-        r#"role="group" @click="toggle" tabindex="0""#,
+        r#"role="group" @click="toggle" tabindex="1""#,
         r#"role="menu" @click="toggle""#,
         r#"role="menuitem""#,
         r#"role="menuitemcheckbox" @click="toggle""#,

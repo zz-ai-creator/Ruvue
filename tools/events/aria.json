@@ -1,0 +1,10 @@
+[
+  {"key":"Tab"},{"assertFocused":"Region"},
+  {"key":"Tab"},{"assertFocused":"Custom"},
+  {"key":"Enter"},{"key":"Space"},{"assertVisible":"Log "},
+  {"key":"Tab"},{"assertFocused":"Native"},
+  {"key":"Enter"},{"assertVisible":"Log 1N34"},
+  {"key":"Space"},{"assertVisible":"Log 1N341N34"},
+  {"click":{"label":"Choose","ctrl":true,"shift":true}},{"assertVisible":"Log 1N341N341M34"},
+  {"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Log 1N341N341M341N34"}
+]

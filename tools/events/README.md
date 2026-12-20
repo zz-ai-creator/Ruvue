@@ -180,4 +180,16 @@ with `--case Propagation`. The first button records capture, target, parent
 and root (1234). The second stops propagation at the target (15). In Rust
 use explicit calls such as `@click="save()"`. The registry renderer 0.2.3
 does not expose the required input hooks. Use `--ruvis-path` with a checkout
-such as 022d2b3. Explicit ARIA activation commands still need migration.
+such as 022d2b3. For explicit roles use the newer checkout described below.
+
+### ARIA and HTML activation
+
+Run `python tools/events/aria.py --browser <chrome>` and replay
+`--case Aria` on a renderer with element-behavior revision 1 (tested with dc384e3). The unindexed
+div with role=button and the div with tabindex=-1 are skipped. Tab visits
+Region, Custom and Native. Enter and Space on Custom have no click default.
+On the actual button, both keys produce a single click. The last two
+activations cover modifier forwarding and a primary mouse release on Choose.
+The modified click in the host uses the explicit CLI input command, not
+a system keyboard or a screen reader. The earlier 022d2b3 renderer gave
+the unindexed div implicit focus and keyboard activation.

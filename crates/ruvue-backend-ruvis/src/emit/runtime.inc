@@ -219,13 +219,12 @@ trait ActivationFallback {
     fn dispatch_with_modifiers(&mut self,_:ui::Input,_:LegacyActivation)->Option<Handle>{None}
 }
 impl ActivationFallback for Scene {}
-fn modifier_handler(name:&str)->bool {
-    false /* @native_click_fields */ && name.starts_with("rvOnModifiers")
+#[allow(dead_code)]
+trait ElementBehaviorFallback {
+    fn set_focusable(&mut self,_:Handle,_:Option<bool>)->Result<(),&'static str>{Err("Requires Ruvis element-behavior 1")}
+    fn set_keyboard_activation(&mut self,_:Handle,_:bool)->Result<(),&'static str>{Err("Requires Ruvis element-behavior 1")}
 }
-fn activation_flags(scene:&Scene)->[bool;4] {
-    let m=scene.activation_modifiers();
-    [m.shift,m.ctrl,m.alt,m.meta]
-}
+impl ElementBehaviorFallback for Scene {}
 // Older renderers supply the logical edge but no physical code.
 #[allow(dead_code)]
 trait LogicalKeyFallback {
@@ -387,6 +386,11 @@ struct Template {
     switch: Option<(usize, &'static str)>,
     block: &'static TemplateBlock,
     // @instance_options
+}
+impl Template {
+    fn has_activation(&self)->bool {
+        self.event.is_some() || self.standard.iter().any(|(name,_,_)| name.split('.').next()==Some("click") && !name.split('.').any(|m| matches!(m,"right"|"middle")))
+    }
 }
 impl std::ops::Deref for Template {
     type Target=TemplateBlock;
@@ -1705,10 +1709,6 @@ impl Live {
         Ok(())
     }
     fn sync_view(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
-        if self.mounted.is_empty() && self.specs.iter().any(|t|t.event.is_some_and(modifier_handler))
-            && !ui::CAPABILITIES.iter().any(|&(k,v)| k=="activation-modifiers" && v>=1) {
-            return Err("Click modifiers require Ruvis activation-modifiers 1".into());
-        }
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
@@ -1805,7 +1805,7 @@ impl Live {
                         associations.push((d.key.clone(), None));
                         continue;
                     }
-                    if t.event.is_none() && !t.native_choice && t.role != Some("button") && t.editor.is_none() && t.switch.is_none() {
+                    if !t.has_activation() && !t.native_choice && t.role != Some("button") && t.editor.is_none() && t.switch.is_none() {
                         return Err(format!("Label target {id} is not a control"));
                     }
                 }
@@ -2543,7 +2543,14 @@ impl Live {
                         },
                     )
                     .map_err(|e| format!("Control: {e:?}"))?;
-                if t.role == Some("group") && (t.event.is_some() || t.drag[0].is_some()) {
+                // ARIA describes the accessible role; it does not give a div
+                // implicit focusability or a native keyboard default action.
+                if t.source_tag=="div" && (d.semantics.index.is_some() ||
+                    matches!(t.role, Some("button"|"combobox"|"option"|"menuitem"|"menuitemcheckbox"|"menuitemradio"|"tab"|"checkbox"|"switch"|"radio"))) {
+                    scene.set_focusable(h,Some(d.semantics.index.is_some())).map_err(|e|format!("Element focus: {e:?}"))?;
+                    scene.set_keyboard_activation(h,false).map_err(|e|format!("Element keyboard activation: {e:?}"))?;
+                }
+                if t.role == Some("group") && (t.has_activation() || t.drag[0].is_some()) {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
                     if t.dismiss_clear {
@@ -2552,7 +2559,7 @@ impl Live {
                     }
                 }
             }
-            if t.editor.is_some() || t.switch.is_some() || (t.event.is_some() && t.role != Some("group")) || matches!(t.role, Some("button" | "link")) {
+            if d.semantics.index.is_some() || t.editor.is_some() || t.switch.is_some() || (t.role.is_some() && t.has_activation() && t.role != Some("group")) || matches!(t.role, Some("button" | "link")) {
                 scene
                     .set_focus_ring(h, t.outlines[variant])
                     .map_err(|e| format!("Focus outline: {e:?}"))?;

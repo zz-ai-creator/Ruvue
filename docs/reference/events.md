@@ -1,6 +1,6 @@
 # E0 event contract
 
-Partial integration. projected lists compiler projections, native-click covers ordinary elements and native controls, with plain clicks on explicit ARIA roles still pending, controlled-value covers controlled editors. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
+Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
 
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|

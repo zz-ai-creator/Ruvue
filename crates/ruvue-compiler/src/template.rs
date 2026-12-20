@@ -1046,13 +1046,8 @@ impl Pass<'_> {
             .any(|a| a.name == "role" && a.value == "checkbox");
         let mut extra = Vec::new();
         let mut attrs = BTreeSet::new();
-        // Components resolve listeners against their emit contract. Explicit
-        // ARIA controls still own a host command until their activation is split.
-        let dom_click = (!self.setup.imports.contains_key(&n.tag)
-            && n.attribute("role").is_none()
-            && n.source_tag != "switch")
-            || matches!(n.source_tag.as_str(), "summary" | "select")
-            || n.attributes.iter().any(|a| a.role == Role::DefaultAction);
+        // Keep component emits separate from listeners on the concrete root.
+        let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
             // lowered host property. It is not a second template binding.
@@ -1322,13 +1317,6 @@ impl Pass<'_> {
                                 &[ruvue_view::Type::String],
                                 a.byte,
                             )?;
-                            continue;
-                        }
-                        if a.name == "click" {
-                            m.scope.click_modifiers = Some(std::cell::Cell::new(false));
-                            let registered = m.handler(self.setup, &a.value, &[], a.byte);
-                            m.scope.click_modifiers = None;
-                            a.value = registered?;
                             continue;
                         }
                         if a.name == "viewport" && n.tag == "div" {

@@ -326,9 +326,6 @@ impl Bridge {
         Ok(())
     }
     fn input(&mut self, live: &Live, h: Handle) -> ScriptResult<bool> {
-        self.activate_with(live,h,[false;4])
-    }
-    fn activate_with(&mut self, live:&Live,h:Handle,flags:[bool;4])->ScriptResult<bool> {
         if live.listeners.get(&h).is_some_and(|k| {
             !live.mounted[k].disabled && matches!(live.specs[k.0].button_action,Some("submit"|"reset")) && live.form_owner(k).is_some()
         }) {
@@ -341,12 +338,6 @@ impl Bridge {
             return Ok(false);
         }
         if let Some((name, key)) = call {
-            if modifier_handler(name) {
-                let mut args=vec![Value::String(key)];
-                args.extend(flags.map(Value::Bool));
-                self.session.worker.push(name,args,Policy::Ordered)?;
-                return Ok(false);
-            }
             let version = live
                 .listeners
                 .get(&h)
