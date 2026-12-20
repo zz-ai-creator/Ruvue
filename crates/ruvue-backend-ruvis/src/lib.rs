@@ -312,7 +312,7 @@ pub fn standard_input_host(
     parent: bool,
     popup: bool,
     drag: bool,
-    drag_effects: bool,
+    drag_effects: (bool, bool),
 ) -> String {
     if !source.contains("// @dom_route_module")
         || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
@@ -329,7 +329,16 @@ pub fn standard_input_host(
     } else {
         ""
     };
-    let drag_module = if drag && drag_effects {
+    let transport = match (drag, drag_effects) {
+        (true, (true, true)) => include_str!("emit/drag_empty.rs"),
+        (true, (true, false)) => concat!(
+            include_str!("emit/drag_primary.rs"),
+            include_str!("emit/drag_required.rs")
+        ),
+        (true, _) => include_str!("emit/drag_primary.rs"),
+        _ => "",
+    };
+    let drag_module = if drag && drag_effects.0 {
         concat!(
             include_str!("emit/drag.rs"),
             "\n",
@@ -346,7 +355,7 @@ pub fn standard_input_host(
     } else {
         include_str!("emit/drag_target.rs")
     };
-    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,drag_module,include_str!("emit/standard.inc")))
+    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}"),include_str!("emit/standard.inc")))
     .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
         self.before_toggle(h,false,None);
         self.queue_toggle(h,false,None);

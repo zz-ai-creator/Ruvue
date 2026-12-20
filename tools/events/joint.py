@@ -23,6 +23,13 @@ sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs"
 sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
 tests = ["joint", "toggle"]
 effects = "--effects" in sys.argv
+empty = "--empty" in sys.argv
+if empty:
+    sys.argv.remove("--empty")
+    assert effects
+    tests.append("empty")
+for module in (["drag_empty"] if empty else ["drag_primary", "drag_required"] if effects else ["drag_primary"] if "--drag" in sys.argv else []):
+    sources.append(f'include!("../../../crates/ruvue-backend-ruvis/src/emit/{module}.rs");')
 if effects:
     sys.argv.remove("--effects")
     sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_effects.rs");')

@@ -2,7 +2,7 @@ use crate::input::InputTree;
 use ruvis::ui::{self, taffy::prelude::*};
 use ruvue_runtime::events::*;
 use std::{cell::Cell, rc::Rc};
-fn area() -> (ui::Scene, Rc<InputTree>, ui::Handle, Element) {
+pub(super) fn area() -> (ui::Scene, Rc<InputTree>, ui::Handle, Element) {
     let mut scene = ui::Scene::new(320, 160, 1.25).unwrap();
     let tree = Rc::new(InputTree::default());
     tree.install_drag(&mut scene);

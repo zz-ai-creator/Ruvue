@@ -24,11 +24,12 @@ impl InputTree {
                     }
                 }
             } else {
-                match offer.data() {
-                    ui::Transfer::Text(text) => {
+                match primary(offer) {
+                    None => {}
+                    Some(ui::Transfer::Text(text)) => {
                         transfer.strings.push(("text/plain".into(), text.clone()))
                     }
-                    ui::Transfer::Files(files) => transfer.files.clone_from(files),
+                    Some(ui::Transfer::Files(files)) => transfer.files.clone_from(files),
                     _ => return true,
                 }
             }

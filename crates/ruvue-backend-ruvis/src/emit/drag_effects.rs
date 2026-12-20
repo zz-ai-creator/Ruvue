@@ -29,13 +29,7 @@ fn configure_offer(session: &DragSession, offer: &mut ui::DragOffer) -> Result<(
             _ => ui::Transfer::Custom(name, text.into_bytes().into()),
         });
     }
-    let mut formats = formats.into_iter();
-    let first = formats
-        .next()
-        .unwrap_or_else(|| ui::Transfer::Text(String::new()));
-    *offer = ui::DragOffer::new(first, offer.preview().cloned())?
-        .with_formats(formats.collect())?
-        .with_allowed(allowed);
+    build_offer(offer, formats, allowed, session.explicit_effects())?;
     Ok(())
 }
 fn install_end(scene: &mut ui::Scene, tree: Rc<InputTree>) {
@@ -86,6 +80,7 @@ impl InputTree {
                 data,
                 files,
                 [allowed.copy, allowed.link, allowed.move_],
+                explicit_effects(&view),
                 effect_name(view.suggested),
             );
             let mouse = point(xy.map(f64::from), tree.drag_scale.get(), view.modifiers);

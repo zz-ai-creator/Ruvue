@@ -404,6 +404,7 @@ reports failure, Escape has no drop, and a source write only affects one drag.
 
 ```powershell
 python tools/events/joint.py ../Ruvis/target/effects --drag --effects --selection --clipboard
+python tools/events/joint.py ../Ruvis/target/empty --drag --effects --empty --selection --clipboard
 python tools/events/matrix.py $cli ../Ruvis/target/effects --case AutoDrag --case Data --case Transfer --scale 1.25
 ```
 
@@ -421,3 +422,8 @@ files and selected text as automatic sources remain separate gaps.
 Queued methods read snapshots. Inline literal setters and synchronous Rust
 listeners can mutate an active drag. Use the typed Rust API for computed
 values. No OS drag protocol or file deletion is performed by these tests.
+
+With Ruvis 872a25b (drag-empty 1), the two-scene test also distinguishes
+an empty format list from an empty text/plain value and uninitialized from
+explicit all. The earlier drag-effects transport requires a primary format
+and only communicates the effective operation mask.

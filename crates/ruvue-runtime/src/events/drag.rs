@@ -226,6 +226,9 @@ impl DragSession {
         }
     }
     /// Source allowance in copy, link, move order.
+    pub fn explicit_effects(&self) -> bool {
+        !matches!(self.allowed.get(), Allowed::Uninitialized)
+    }
     pub fn allowed_effects(&self) -> [bool; 3] {
         [Effect::Copy, Effect::Link, Effect::Move].map(|effect| self.allowed.get().permits(effect))
     }
@@ -248,13 +251,18 @@ impl DragSession {
         data: Transfer,
         files_present: bool,
         [copy, link, mov]: [bool; 3],
+        explicit: bool,
         suggested: &str,
     ) -> Self {
         let mask = u8::from(copy) | (u8::from(link) << 1) | (u8::from(mov) << 2);
         let session = Self {
             files_present,
             suggestion: Some(Effect::parse(suggested).unwrap_or_default()),
-            allowed: Cell::new(Allowed::Mask(mask)),
+            allowed: Cell::new(if explicit || mask != 7 {
+                Allowed::Mask(mask)
+            } else {
+                Allowed::Uninitialized
+            }),
             ..Self::new(data)
         };
         session.set_operation(suggested);
