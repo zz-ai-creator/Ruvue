@@ -169,6 +169,12 @@ impl Bridge {
         for routed in live.keys.borrow_mut().drain(..) {
             let (event, key, version) = match routed {
                 // @pick_dispatch
+                RoutedCall::Keyboard(event, row, edge, code) => {
+                    let mut args=vec![Value::String(event.into()),Value::String(row),Value::String(edge.key),Value::String(code)];
+                    args.extend([edge.shift,edge.ctrl,edge.alt,edge.meta,edge.repeat].map(Value::Bool));
+                    // @keyboard_payload
+                    continue;
+                }
                 RoutedCall::Key(event, key, version) => (event, key, version),
                 RoutedCall::Drag(event, key, delta) => {
                     let mut args = vec![Value::String(event.into()), Value::String(key)];

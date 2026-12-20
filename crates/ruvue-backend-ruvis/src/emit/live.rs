@@ -132,14 +132,22 @@ struct KeyBinding {
 }
 impl KeyBinding {
     fn parse(event: &str, handler: String) -> Option<Self> {
-        let (phase, rest) = event.split_once('.')?;
+        let (phase, rest) = event.split_once('.').unwrap_or((event, ""));
         let pressed = match phase {
             "keydown" => true,
             "keyup" => false,
             _ => return None,
         };
-        let prevent = rest.ends_with(".prevent");
+        let prevent = rest == "prevent" || rest.ends_with(".prevent");
         let key = match rest.strip_suffix(".prevent").unwrap_or(rest) {
+            "" | "prevent"
+                if matches!(
+                    event,
+                    "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
+                ) =>
+            {
+                "*"
+            }
             "arrow-down" | "down" => "ArrowDown",
             "arrow-up" | "up" => "ArrowUp",
             "arrow-left" | "left" => "ArrowLeft",
@@ -1426,7 +1434,11 @@ impl Pass<'_> {
                             .to_owned(),
                     );
                 }
-                Role::Event if a.name.starts_with("keydown.") || a.name.starts_with("keyup.") => {
+                Role::Event
+                    if matches!(a.name.as_str(), "keydown" | "keyup")
+                        || a.name.starts_with("keydown.")
+                        || a.name.starts_with("keyup.") =>
+                {
                     let b = KeyBinding::parse(&a.name, a.value)
                         .filter(|b| name(&b.handler))
                         .ok_or_else(|| {
@@ -1459,10 +1471,14 @@ impl Pass<'_> {
                 }
                 Role::Event
                     if (button || n.source_tag == "div")
-                        && name(&a.value) && matches!(a.name.as_str(), "dblclick" | "contextmenu") =>
+                        && name(&a.value)
+                        && matches!(a.name.as_str(), "dblclick" | "contextmenu") =>
                 {
                     let index = usize::from(a.name == "contextmenu");
-                    if link.gestures.get_or_insert([None, None])[index].replace(a.value).is_some() {
+                    if link.gestures.get_or_insert([None, None])[index]
+                        .replace(a.value)
+                        .is_some()
+                    {
                         return Err(error(a.byte, "Duplicate pointer gesture".into()));
                     }
                 }
@@ -1544,7 +1560,10 @@ impl Pass<'_> {
         }
         if !button && link.gestures.is_some() {
             if link.role.as_deref().is_some_and(|role| role != "group") {
-                return Err(error(n.byte, "Pointer gestures require a button or pointer-only group".into()));
+                return Err(error(
+                    n.byte,
+                    "Pointer gestures require a button or pointer-only group".into(),
+                ));
             }
             link.role = Some("group".into());
         }
@@ -2122,6 +2141,26 @@ fn compile_inner(
             ));
         }
         for b in &mut link.keys {
+            if b.key == "*" {
+                let types = [
+                    "string", "string", "boolean", "boolean", "boolean", "boolean", "boolean",
+                ];
+                if !c.setup.functions.get(&b.handler).is_some_and(|args| {
+                    args.len() <= types.len()
+                        && args
+                            .iter()
+                            .zip(types)
+                            .all(|(a, t)| a == "_" || a == t || a == "bool" && t == "boolean")
+                }) {
+                    return Err(Diagnostic::new(
+                        path,
+                        &src,
+                        link.byte,
+                        "Expected key, code and shift, ctrl, alt, meta, repeat flags".into(),
+                    ));
+                }
+                continue;
+            }
             if !c.setup.functions.get(&b.handler).is_some_and(Vec::is_empty) {
                 return Err(Diagnostic::new(
                     path,

@@ -1222,6 +1222,19 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
+                        if matches!(
+                            a.name.as_str(),
+                            "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
+                        ) {
+                            use ruvue_view::Type::{Bool, String as Text};
+                            a.value = m.handler(
+                                self.setup,
+                                &a.value,
+                                &[Text, Text, Bool, Bool, Bool, Bool, Bool],
+                                a.byte,
+                            )?;
+                            continue;
+                        }
                         if (a.name == "drag" && n.tag == "button")
                             || (matches!(a.name.as_str(), "dblclick" | "contextmenu")
                                 && matches!(n.tag.as_str(), "div" | "button"))

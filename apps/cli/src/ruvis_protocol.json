@@ -54,6 +54,12 @@
       20,
       30
     ],
+    "keyEdge": {
+      "key": "Z",
+      "code": "KeyY",
+      "pressed": true,
+      "shift": true
+    },
     "doubleClick": [
       20,
       30

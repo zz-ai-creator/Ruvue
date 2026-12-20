@@ -17,6 +17,21 @@ impl Preview {
     fn input_step(&mut self, op: &str, arg: &Json) -> Check<bool> {
         let text = || arg.as_str().ok_or_else(|| format!("{op} expects a string"));
         match op {
+            "keyEdge" => {
+                let data=arg.as_object().ok_or("Expected a keyboard edge")?;
+                let flag=|name:&str| match data.get(name) {
+                    None=>Ok(false),Some(v)=>v.as_bool().ok_or("Expected boolean modifier")
+                };
+                if data.keys().any(|k|!matches!(k.as_str(),"key"|"code"|"pressed"|"shift"|"ctrl"|"alt"|"meta"|"repeat")){return Err("Unexpected keyboard field".into())}
+                let edge=ui::KeyInput {
+                    key:arg["key"].as_str().filter(|s|!s.is_empty()).ok_or("Expected key")?.into(),
+                    pressed:arg["pressed"].as_bool().ok_or("Expected pressed")?,
+                    repeat:flag("repeat")?,shift:flag("shift")?,ctrl:flag("ctrl")?,alt:flag("alt")?,meta:flag("meta")?
+                };
+                if edge.repeat && !edge.pressed{return Err("Only presses repeat".into())}
+                let code=data.get("code").map(|v|v.as_str().ok_or("Expected physical code")).transpose()?;
+                self.scene.route_physical_key(&edge,code);
+            }
             "key" | "keyDown" | "keyUp" => self.input_key(op, text()?)?,
             "focus" => {
                 let label = text()?;

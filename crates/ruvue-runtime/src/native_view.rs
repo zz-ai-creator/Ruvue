@@ -1457,6 +1457,35 @@ impl Behavior for NativeView {
             }
             return Err(error("Invalid drawing hit payload"));
         }
+        if name == "__rvKeyboard" {
+            let [
+                Value::String(event),
+                Value::String(row),
+                Value::String(key),
+                Value::String(code),
+                Value::Bool(shift),
+                Value::Bool(ctrl),
+                Value::Bool(alt),
+                Value::Bool(meta),
+                Value::Bool(repeat),
+            ] = args
+            else {
+                return Err(error("Invalid keyboard payload"));
+            };
+            return self.invoke(
+                event,
+                row,
+                &[
+                    Scalar::String(key.clone()),
+                    Scalar::String(code.clone()),
+                    Scalar::Bool(*shift),
+                    Scalar::Bool(*ctrl),
+                    Scalar::Bool(*alt),
+                    Scalar::Bool(*meta),
+                    Scalar::Bool(*repeat),
+                ],
+            );
+        }
         if name == "__rvDrag" {
             return match args {
                 [

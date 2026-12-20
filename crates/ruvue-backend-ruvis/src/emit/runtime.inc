@@ -202,7 +202,18 @@ struct KeyBinding {
     handler: &'static str,
     generation: Option<&'static str>,
 }
+// Older renderers supply the logical edge but no physical code.
+#[allow(dead_code)]
+trait LogicalKeyFallback {
+    fn on_physical_key(&mut self, h:Handle, mut_handler:impl FnMut(Handle,&ui::KeyInput,Option<&str>)->bool+'static)->Result<(),ui::Error>;
+}
+impl LogicalKeyFallback for Scene {
+    fn on_physical_key(&mut self,h:Handle,mut handler:impl FnMut(Handle,&ui::KeyInput,Option<&str>)->bool+'static)->Result<(),ui::Error>{
+        self.on_key(h,move |target,edge| handler(target,edge,None))
+    }
+}
 enum RoutedCall {
+    Keyboard(&'static str, String, ui::KeyInput, String),
     // @pick_variant
     Key(&'static str, String, Option<String>),
     Drag(&'static str, String, Option<[i32; 2]>),
@@ -1929,12 +1940,16 @@ impl Live {
                 // the next Tab traverses focus. The JS close action is queued.
                 let expanded_select = t.role == Some("combobox") && d.state;
                 scene
-                    .on_key(h, move |_, event| {
+                    .on_physical_key(h, move |_, event, code| {
                         if disabled {
                             return nav.borrow_mut().route(h, event);
                         }
+                        if let Some(b)=handlers.iter().find(|b|b.key=="*" && b.pressed==event.pressed) {
+                            queue.borrow_mut().push(RoutedCall::Keyboard(b.handler,row.clone(),event.clone(),code.unwrap_or_default().to_owned()));
+                            if b.prevent {return true}
+                        }
                         for (i, b) in handlers.iter().enumerate() {
-                            if b.pressed == event.pressed && b.key == event.key {
+                            if b.key != "*" && b.pressed == event.pressed && b.key == event.key {
                                 queue.borrow_mut().push(RoutedCall::Key(
                                     b.handler,
                                     row.clone(),

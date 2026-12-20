@@ -1,0 +1,17 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { message: String }
+impl State {
+    fn next(&mut self) {}
+    fn down(&mut self, key: String, code: String, shift: bool, ctrl: bool, alt: bool, meta: bool, repeat: bool) {
+        self.message = format!("{key}/{code}/{shift}/{ctrl}/{alt}/{meta}/{repeat}");
+    }
+    fn up(&mut self, key: String) { self.message = format!("up {key}"); }
+}
+</script>
+<template>
+  <window width="600px" height="200px">
+    <button @click="next" @keydown.prevent="down" @keyup="up">Next</button>
+    <text>{{ message }}</text>
+  </window>
+</template>
