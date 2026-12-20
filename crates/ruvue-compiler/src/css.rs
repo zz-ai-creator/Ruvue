@@ -323,7 +323,7 @@ impl Sheet<'_> {
                 if p.try_parse(|q| q.expect_ident_matching("root")).is_ok() {
                     class.push_str("@root");
                 } else {
-                    class.push_str(&logical(p, 0)?);
+                    class.push_str(&logical(p, 0, None)?);
                 }
             } else {
                 let is_class = p.try_parse(|p| p.expect_delim('.')).is_ok();
@@ -337,7 +337,7 @@ impl Sheet<'_> {
                 // Keep escaped class colons distinct from pseudo-class separators in the IR.
                 class.push_str(&ident.replace(':', "\u{1f}"));
             }
-            while let Ok(atom) = p.try_parse(|q| attached_atom(q, 0)) {
+            while let Ok(atom) = p.try_parse(|q| attached_atom(q, None)) {
                 class.push('.');
                 class.push_str(&atom);
             }
@@ -370,7 +370,7 @@ impl Sheet<'_> {
                 }
                 // The state suffix is stored after the compound even when
                 // attribute or class tests follow it in the source.
-                while let Ok(atom) = p.try_parse(|q| attached_atom(q, 0)) {
+                while let Ok(atom) = p.try_parse(|q| attached_atom(q, None)) {
                     class.push('.');
                     class.push_str(&atom);
                 }
@@ -426,7 +426,7 @@ impl Sheet<'_> {
         Ok((class, None))
     }
 }
-fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
+fn attached_atom(p: &mut Parser<'_>, parents: Option<&Selectors>) -> Parsed<String> {
     match p.next_including_whitespace_and_comments()? {
         Token::Delim('.') => {
             let atom = p.expect_ident_cloned()?;
@@ -436,7 +436,7 @@ fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
             Ok(atom.replace(':', "\u{1f}"))
         }
         Token::SquareBracketBlock => p.parse_nested_block(attribute_atom),
-        Token::Colon if depth == 0 => {
+        Token::Colon => {
             // Keep the terminal state in suffix form (including keyboard
             // modality). Earlier states are ordinary conjunctive predicates.
             if let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
@@ -451,9 +451,8 @@ fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
             }) {
                 return Ok(atom);
             }
-            logical(p, depth)
+            logical(p, 0, parents)
         }
-        Token::Colon => logical(p, depth),
         _ => Err(ParseError::unexpected_token()),
     }
 }
@@ -840,7 +839,43 @@ fn sibling_source(atom: &str) -> Parsed<String> {
     Err(ParseError::unexpected_token())
 }
 
-fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
+fn logical_segment(segment: &str) -> Parsed<(String, &str)> {
+    let edge = if segment.ends_with('>') { ">" } else { "" };
+    let base = segment.trim_end_matches('>');
+    let (compound, state) = base.split_once(':').unwrap_or((base, ""));
+    if state.contains([':', '(']) || compound.is_empty() || compound.contains("@!") {
+        return Err(ParseError::unexpected_token());
+    }
+    let mut atoms = compound.replace('.', "&");
+    if !state.is_empty() {
+        atoms.push_str(&format!("&@state({state})"));
+    }
+    Ok((atoms, edge))
+}
+
+// A nested & inside a logical branch contributes the whole parent's
+// specificity. Keep its ancestry independent of the branch's own path.
+fn logical_parent(parents: Option<&Selectors>) -> Parsed<String> {
+    let Some([(name, _)]) = parents.map(Vec::as_slice) else {
+        return Err(ParseError::unexpected_token());
+    };
+    if name.len() > 4096 || name.contains("::") {
+        return Err(ParseError::unexpected_token());
+    }
+    let mut path = name
+        .split_whitespace()
+        .map(|segment| {
+            let (atoms, edge) = logical_segment(segment)?;
+            Ok(format!("{atoms}{edge}"))
+        })
+        .collect::<Parsed<Vec<_>>>()?;
+    let mut subject = path.pop().ok_or_else(ParseError::unexpected_token)?;
+    if !path.is_empty() {
+        subject.push_str(&format!("&@via({})", path.join("/")));
+    }
+    Ok(subject)
+}
+fn logical(p: &mut Parser<'_>, depth: usize, parents: Option<&Selectors>) -> Parsed<String> {
     if depth >= 16 {
         return Err(ParseError::unexpected_token());
     }
@@ -955,7 +990,9 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
             loop {
                 arg.skip_whitespace();
                 let mut atoms = Vec::new();
-                if let Ok(tag) = arg.try_parse(simple_name) {
+                if arg.try_parse(|q| q.expect_delim('&')).is_ok() {
+                    atoms.push(logical_parent(parents)?);
+                } else if let Ok(tag) = arg.try_parse(simple_name) {
                     atoms.push(format!("@{tag}"));
                 } else if arg.try_parse(|q| q.expect_delim('*')).is_ok() {
                     atoms.push("@*".into());
@@ -978,7 +1015,7 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
                         {
                             Ok("@root".into())
                         }
-                        Token::Colon => logical(q, depth + 1),
+                        Token::Colon => logical(q, depth + 1, parents),
                         _ => Err(ParseError::unexpected_token()),
                     }
                 }) {
@@ -1953,16 +1990,7 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
                     let path = name
                         .split(' ')
                         .map(|part| {
-                            let edge = if part.ends_with('>') { ">" } else { "" };
-                            let part = part.trim_end_matches('>');
-                            let (compound, state) = part.split_once(':').unwrap_or((part, ""));
-                            if compound.contains("@!") || state.contains([':', '(']) {
-                                return Err(ParseError::unexpected_token());
-                            }
-                            let mut atoms = compound.replace('.', "&");
-                            if !state.is_empty() {
-                                atoms.push_str(&format!("&@state({state})"));
-                            }
+                            let (atoms, edge) = logical_segment(part)?;
                             Ok(format!("@where({atoms}){edge}"))
                         })
                         .collect::<Parsed<Vec<_>>>()?;
@@ -2075,7 +2103,7 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     }
     let mut compound = String::new();
     while let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
-        let atom = attached_atom(q, 0)?;
+        let atom = attached_atom(q, Some(parents))?;
         // Retain the compact terminal class exclusion form. In other
         // positions :not() is an ordinary compound predicate and can be
         // followed by another condition or a state on the same element.
@@ -2590,6 +2618,23 @@ mod recovery_tests {
             ]
         );
     }
+    #[test]
+    fn logical_nesting_keeps_parent_path_and_rejects_unbound_references() {
+        let mut report = Recovery::default();
+        let css = ".row { & > .item { &:not(&:active,&:last-of-type) {color:red} } } .outside:not(&:hover) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        let matched = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .collect::<Vec<_>>();
+        assert_eq!(matched.len(), 1);
+        assert_eq!(
+            matched[0].class,
+            "row> item.@not(item&@via(row>)&@state(active),item&@via(row>)&@state(last-of-type))"
+        );
+    }
+
     #[test]
     fn structural_logical_arguments_keep_their_position_queries() {
         let mut report = Recovery::default();

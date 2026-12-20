@@ -624,3 +624,30 @@ for keys, w, h in [([],120,36), (["Tab","Space"],80,48), (["Space"],120,36)]:
     steps.append({"assertBounds": dict(label="Contents", width=w, height=h, tolerance=0)})
 check_hosts(steps, "projected empty relations passed")
 compare_browser(steps, "projected empty relations", conditional=True)
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="strip">
+    <button class="cell">First</button>
+    <button class="cell">Middle</button>
+    <button class="cell">Last</button>
+  </div>
+</window></template>
+<style>
+.strip {display:flex;flex-direction:column;align-items:flex-start;}
+.cell {width:90px;height:40px;}
+.strip { & > .cell {
+    &:not(&:last-of-type) {width:120px;}
+    &:not(&:first-of-type,&:last-of-type) {width:160px;}
+} }
+.strip > .cell.cell.cell {width:90px;}
+.cell { &:not(&:active) {height:50px;} }
+.cell.cell {height:40px;}
+</style>""", encoding="utf8")
+steps = []
+for action, height in [("pointerMove", 50), ("pointerDown", 40), ("pointerUp", 50)]:
+    steps.append({action: [32, 30]})
+    for label, w, h in [("First",120,height), ("Middle",160,50), ("Last",90,50)]:
+        steps.append({"assertBounds": dict(label=label, width=w, height=h, tolerance=0)})
+check_hosts(steps, "logical nesting references and specificity passed")
+compare_browser(steps, "logical nesting references")
