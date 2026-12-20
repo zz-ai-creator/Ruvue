@@ -108,10 +108,34 @@ if not any(p["status"] == "rejected" for p in probes) or not any(
         p["property"] == "width" and p["status"] == "accepted" for p in probes):
     raise SystemExit("CSS probe controls failed")
 
-keys = "schemaVersion contract elements elementContracts directives cssLite dynamicStyles commands rustView modules scriptHost keyboard complexScripts".split()
+keys = "schemaVersion contract eventContract elements elementContracts directives cssLite dynamicStyles commands rustView modules scriptHost keyboard complexScripts".split()
 data = {k: cap[k] for k in keys}
 data["cssProbes"] = probes
 output(REF / "capabilities.json", dump(data))
+# Keep the target contract separate from currently usable template bindings.
+contract = data["eventContract"]
+events = contract["events"]
+names = [e["name"] for e in events]
+assert len(names) == len(set(names)) == 68
+assert {e["test"] for e in events} == {"E0.registry." + n for n in names}
+assert not {"dragcancel", "viewport", "layout"} & set(names)
+assert contract["templateReady"] is False and contract["nativeRouting"] is False
+types = ["// E0 contract only. No ambient host bindings. Requires lib.dom.", "export interface NativeEventMap {"]
+for e in events:
+    types.append(f'  {e["name"]}: {e["interface"]};')
+types.extend(["}", "export type NativeListener<K extends keyof NativeEventMap> = (event: NativeEventMap[K]) => void;"])
+output(ROOT / "types/events.d.ts", "\n".join(types))
+for lang in ("en", "zh"):
+    zh = lang == "zh"
+    lines = ["# E0 事件契约" if zh else "# E0 event contract", "",
+             "仅内核契约。模板和原生设备尚未接入。Conditional 取决于事件来源。" if zh else
+             "Core contract only. Template and native device delivery are pending. Conditional flags depend on the producer.",
+             "", "| Name | Interface | Target | Bubbles | Cancelable | Stage |", "|---|---|---|---|---|---|"]
+    for e in events:
+        lines.append("| " + " | ".join(str(e[k]).replace("|", " or ") for k in
+                     ("name", "interface", "target", "bubbles", "cancelable", "stage")) + " |")
+    output(REF / ("events.zh-CN.md" if zh else "events.md"), "\n".join(lines))
+
 print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p in probes)
       for s in ("accepted", "warning", "rejected")})
 

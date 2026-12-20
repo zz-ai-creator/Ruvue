@@ -1,4 +1,5 @@
 //! Owned scalar ABI. Each engine instance belongs to its creating thread.
+pub mod events;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Undefined,

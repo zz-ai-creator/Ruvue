@@ -1,5 +1,7 @@
 //! Typed view expressions. Only data crosses the compiler/host boundary.
 pub mod binary;
+pub mod event_binding;
+pub mod events;
 pub mod pool;
 use serde::{Deserialize, Serialize};
 

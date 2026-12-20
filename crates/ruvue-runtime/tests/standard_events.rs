@@ -1,0 +1,319 @@
+use ruvue_runtime::events::*;
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+fn click() -> Event {
+    Event::new(Kind::Click, Data::Pointer(Pointer::default()), true, true).unwrap()
+}
+fn key(k: &str) -> Event {
+    Event::new(
+        Kind::Keyup,
+        Data::Keyboard(Key {
+            key: k.into(),
+            code: String::new(),
+            repeat: false,
+            is_composing: false,
+            modifiers: Modifiers::default(),
+        }),
+        true,
+        true,
+    )
+    .unwrap()
+}
+#[test]
+fn route_and_unmount() {
+    let r = Router::default();
+    let root = r.mount(None).unwrap();
+    let child = r.mount(Some(root)).unwrap();
+    let log = Rc::new(RefCell::new(vec![]));
+    for (at, capture, n) in [
+        (root, true, 1),
+        (child, true, 2),
+        (child, false, 3),
+        (root, false, 4),
+    ] {
+        let log = log.clone();
+        r.listen(
+            at,
+            Kind::Click,
+            Options {
+                capture,
+                ..Default::default()
+            },
+            move |tree, c| {
+                assert_eq!(c.composed_path(), [child, root]);
+                assert_eq!(c.current_target, at);
+                log.borrow_mut().push(n);
+                if n == 3 {
+                    tree.unmount(child);
+                }
+            },
+        )
+        .unwrap();
+    }
+    let outcome = r.dispatch(child, &click()).unwrap();
+    assert!(!outcome.target_alive);
+    assert_eq!(*log.borrow(), [1, 2, 3, 4]);
+    assert_ne!(r.mount(Some(root)).unwrap(), child);
+    assert_eq!(r.dispatch(child, &click()), Err(Error::Unmounted));
+}
+#[test]
+fn nested_once_and_passive() {
+    let r = Router::default();
+    let a = r.mount(None).unwrap();
+    r.listen(
+        a,
+        Kind::Click,
+        Options {
+            once: true,
+            passive: true,
+            ..Default::default()
+        },
+        move |tree, c| {
+            c.prevent_default();
+            assert!(!c.event.default_prevented());
+            assert_eq!(tree.dispatch(a, c.event), Err(Error::Reentrant));
+            tree.dispatch(a, &click()).unwrap();
+        },
+    )
+    .unwrap();
+    let n = Rc::new(Cell::new(0));
+    let hits = n.clone();
+    r.listen(a, Kind::Click, Options::default(), move |_, _| {
+        hits.set(hits.get() + 1)
+    })
+    .unwrap();
+    r.dispatch(a, &click()).unwrap();
+    assert_eq!(n.get(), 2);
+}
+#[test]
+fn stop_is_not_cancel() {
+    let r = Router::default();
+    let a = r.mount(None).unwrap();
+    let b = r.mount(Some(a)).unwrap();
+    let count = Rc::new(Cell::new(0));
+    let n = count.clone();
+    r.listen(b, Kind::Click, Options::default(), |_, c| {
+        c.stop_propagation()
+    })
+    .unwrap();
+    r.listen(b, Kind::Click, Options::default(), move |_, _| n.set(1))
+        .unwrap();
+    r.listen(a, Kind::Click, Options::default(), |_, _| panic!())
+        .unwrap();
+    assert!(!r.dispatch(b, &click()).unwrap().default_prevented);
+    assert_eq!(count.get(), 1);
+}
+#[test]
+fn dynamic_and_once_filter() {
+    let r = Router::default();
+    let a = r.mount(None).unwrap();
+    let mut s = Site::default();
+    s.bind(
+        &r,
+        a,
+        "@keyup.enter.once",
+        Handler::Typed("KeyboardEvent"),
+        4,
+        |_, _| panic!(),
+    )
+    .unwrap();
+    r.dispatch(a, &key("Escape")).unwrap();
+    r.dispatch(a, &key("Enter")).unwrap();
+    s.bind(
+        &r,
+        a,
+        "@click",
+        Handler::Typed("PointerEvent"),
+        6,
+        |_, _| panic!(),
+    )
+    .unwrap();
+    assert_eq!(
+        s.bind(
+            &r,
+            a,
+            "@keydown",
+            Handler::Typed("PointerEvent"),
+            7,
+            |_, _| panic!()
+        )
+        .unwrap_err()
+        .byte,
+        7
+    );
+    r.dispatch(a, &click()).unwrap();
+    s.bind(&r, a, "@keyup.enter.prevent", Handler::Any, 8, |_, _| {})
+        .unwrap();
+    assert!(r.dispatch(a, &key("Enter")).unwrap().default_prevented);
+    assert!(s.clear(&r));
+    assert!(!s.clear(&r));
+}
+#[test]
+fn ordered_guards_and_rollback() {
+    let r = Router::default();
+    let a = r.mount(None).unwrap();
+    let b = r.mount(Some(a)).unwrap();
+    let mut site = Site::default();
+    for (name, canceled) in [
+        ("@click.self.prevent", false),
+        ("@click.prevent.self", true),
+    ] {
+        site.bind(&r, a, name, Handler::Any, 0, |_, _| panic!())
+            .unwrap();
+        let state = Cell::new(0);
+        let out = r
+            .activate(
+                b,
+                &click(),
+                || {
+                    state.set(1);
+                    Box::new(|| state.set(0))
+                },
+                || state.set(2),
+            )
+            .unwrap();
+        assert_eq!(out.default_prevented, canceled);
+        assert_eq!(state.get(), if canceled { 0 } else { 2 });
+    }
+}
+#[test]
+fn remove_during_dispatch() {
+    let r = Router::default();
+    let a = r.mount(None).unwrap();
+    let token = Rc::new(Cell::new(None));
+    let id = token.clone();
+    r.listen(a, Kind::Click, Options::default(), move |tree, _| {
+        assert!(tree.remove(a, id.get().unwrap()))
+    })
+    .unwrap();
+    token.set(Some(
+        r.listen(a, Kind::Click, Options::default(), |_, _| panic!())
+            .unwrap(),
+    ));
+    r.dispatch(a, &click()).unwrap();
+}
+#[test]
+fn invalid_payload() {
+    assert!(matches!(
+        Event::new(Kind::Click, Data::Base, true, true),
+        Err(Error::WrongInterface)
+    ));
+    assert!(matches!(
+        Event::new(Kind::Scroll, Data::Base, true, true),
+        Err(Error::InvalidFlags)
+    ));
+}
+#[test]
+#[ignore = "release timing probe"]
+fn cost() {
+    let r = Router::default();
+    let mut a = r.mount(None).unwrap();
+    let n = Rc::new(Cell::new(0));
+    for _ in 0..8 {
+        a = r.mount(Some(a)).unwrap();
+        let hits = n.clone();
+        r.listen(a, Kind::Click, Options::default(), move |_, _| {
+            hits.set(hits.get() + 1)
+        })
+        .unwrap();
+    }
+    let mut times = vec![];
+    for _ in 0..101 {
+        let t = std::time::Instant::now();
+        for _ in 0..1000 {
+            r.dispatch(a, &click()).unwrap();
+        }
+        times.push(t.elapsed().as_nanos() / 1000);
+    }
+    assert_eq!(n.get(), 808000);
+    times.sort();
+    println!(
+        "ns per dispatch, 1000-event batch averages: median {}, p95 {}",
+        times[50], times[95]
+    );
+}
+
+#[test]
+fn non_bubbling_and_immediate_stop() {
+    let r = Router::default();
+    let root = r.mount(None).unwrap();
+    let child = r.mount(Some(root)).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for (element, capture) in [(root, true), (root, false), (child, false), (child, false)] {
+        let log = log.clone();
+        r.listen(
+            element,
+            Kind::Focus,
+            Options {
+                capture,
+                ..Default::default()
+            },
+            move |_, c| {
+                log.borrow_mut().push(c.phase);
+                c.prevent_default();
+                if element == child {
+                    c.stop_immediate_propagation()
+                }
+            },
+        )
+        .unwrap();
+    }
+    let e = Event::new(
+        Kind::Focus,
+        Data::Focus {
+            related_target: None,
+        },
+        false,
+        false,
+    )
+    .unwrap();
+    assert!(!r.dispatch(child, &e).unwrap().default_prevented);
+    assert_eq!(*log.borrow(), [Phase::Capture, Phase::Target]);
+}
+#[test]
+fn new_listener_waits_until_next_phase() {
+    let r = Router::default();
+    let a = r.mount(None).unwrap();
+    let hits = Rc::new(Cell::new(0));
+    let n = hits.clone();
+    r.listen(
+        a,
+        Kind::Click,
+        Options {
+            capture: true,
+            ..Default::default()
+        },
+        move |r, _| {
+            let n = n.clone();
+            r.listen(a, Kind::Click, Options::default(), move |_, _| {
+                n.set(n.get() + 1)
+            })
+            .unwrap();
+            r.listen(
+                a,
+                Kind::Click,
+                Options {
+                    capture: true,
+                    ..Default::default()
+                },
+                |_, _| panic!(),
+            )
+            .unwrap();
+        },
+    )
+    .unwrap();
+    r.dispatch(a, &click()).unwrap();
+    assert_eq!(hits.get(), 1);
+}
+#[test]
+fn component_emit_has_no_native_path() {
+    let payload = [serde_json::json!(42), serde_json::json!(true)];
+    assert_eq!(Call::Method.arguments(&payload), payload);
+    assert_eq!(
+        Call::ExplicitEvent.arguments(&payload),
+        [serde_json::json!(42)]
+    );
+    assert!(Call::ExplicitEmpty.arguments(&payload).is_empty());
+}

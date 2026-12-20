@@ -275,6 +275,28 @@ pub(super) fn capabilities() -> Value {
     capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":false,"requires":"ruvis/complex-scripts","evidence":"toolchain.host.complexScripts"});
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
+    let events = ruvue_compiler::events::ALL
+        .iter()
+        .map(|spec| {
+            let mut entry = json!(spec);
+            entry["fields"] = json!(spec.fields());
+            entry["requires"] = json!(match spec.stage {
+                "E1" => "native-input",
+                "E2" => "editing-form",
+                "E3" => "activation",
+                "E4" => "render-resource",
+                _ => unreachable!(),
+            });
+            entry["coordinates"] = json!("CSS px where applicable");
+            entry["corePayloads"] = json!(spec.core_payloads());
+            entry
+        })
+        .collect::<Vec<_>>();
+    capabilities["eventContract"] = json!({
+        "version": 1, "status": "core-only",
+        "engines": {"rust":"core","quickjs":"pending","v8":"pending"},
+        "nativeRouting": false, "templateReady": false, "events": events
+    });
     capabilities
 }
 

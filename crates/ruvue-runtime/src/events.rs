@@ -1,0 +1,481 @@
+//! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
+pub use ruvue_view::events::{Flag, Kind};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+    sync::atomic::{AtomicU64, Ordering},
+    time::Instant,
+};
+static NEXT: AtomicU64 = AtomicU64::new(1);
+fn unique() -> u64 {
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+        .expect("identity space exhausted")
+}
+/// Never recycled, including across trees and remounts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Element(u64);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Token(u64);
+#[derive(Default, Clone, Copy, Debug)]
+pub struct Options {
+    pub capture: bool,
+    pub once: bool,
+    pub passive: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Capture,
+    Target,
+    Bubble,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Error {
+    Unmounted,
+    Reentrant,
+    WrongInterface,
+    InvalidFlags,
+}
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Modifiers {
+    pub ctrl_key: bool,
+    pub shift_key: bool,
+    pub alt_key: bool,
+    pub meta_key: bool,
+}
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Pointer {
+    pub pointer_id: i32,
+    pub client_x: f64,
+    pub client_y: f64,
+    pub button: i16,
+    pub buttons: u16,
+    pub modifiers: Modifiers,
+}
+#[derive(Clone, Debug)]
+pub struct Key {
+    pub key: String,
+    pub code: String,
+    pub repeat: bool,
+    pub is_composing: bool,
+    pub modifiers: Modifiers,
+}
+#[derive(Clone, Debug)]
+pub enum Data {
+    Base,
+    Pointer(Pointer),
+    Keyboard(Key),
+    Input {
+        data: Option<String>,
+        input_type: String,
+        is_composing: bool,
+    },
+    Focus {
+        related_target: Option<Element>,
+    },
+}
+pub struct Event {
+    kind: Kind,
+    data: Data,
+    time: Instant,
+    bubbles: bool,
+    cancelable: bool,
+    active: Cell<bool>,
+    prevented: Cell<bool>,
+}
+impl Event {
+    /// Synthetic events cannot claim trusted provenance. Conditional flags must be supplied by the producer.
+    pub fn new(kind: Kind, data: Data, bubbles: bool, cancelable: bool) -> Result<Self, Error> {
+        let spec = kind.spec();
+        for (flag, value) in [(spec.bubbles, bubbles), (spec.cancelable, cancelable)] {
+            if matches!((flag, value), (Flag::Yes, false) | (Flag::No, true)) {
+                return Err(Error::InvalidFlags);
+            }
+        }
+        let interface = match &data {
+            Data::Base => "Event",
+            Data::Pointer(_) => "PointerEvent",
+            Data::Keyboard(_) => "KeyboardEvent",
+            Data::Input { .. } => "InputEvent",
+            Data::Focus { .. } => "FocusEvent",
+        };
+        if !spec.core_payloads().contains(&interface) {
+            return Err(Error::WrongInterface);
+        }
+        Ok(Self {
+            kind,
+            data,
+            time: Instant::now(),
+            bubbles,
+            cancelable,
+            active: Cell::new(false),
+            prevented: Cell::new(false),
+        })
+    }
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+    pub fn data(&self) -> &Data {
+        &self.data
+    }
+    pub fn default_prevented(&self) -> bool {
+        self.prevented.get()
+    }
+    pub fn bubbles(&self) -> bool {
+        self.bubbles
+    }
+    pub fn cancelable(&self) -> bool {
+        self.cancelable
+    }
+    pub fn time_stamp(&self) -> Instant {
+        self.time
+    }
+    pub fn is_trusted(&self) -> bool {
+        false
+    }
+}
+/// A listener may retain copied payloads but cannot retain dispatch authority.
+/// ```compile_fail
+/// use ruvue_runtime::events::Context;
+/// fn escape<'a>(c:&'a Context<'a>)->&'static Context<'static>{c}
+/// ```
+pub struct Context<'a> {
+    pub event: &'a Event,
+    pub current_target: Element,
+    pub phase: Phase,
+    path: &'a [Element],
+    passive: bool,
+    stopped: &'a Cell<bool>,
+    immediate: &'a Cell<bool>,
+}
+impl Context<'_> {
+    pub fn target(&self) -> Element {
+        self.path[0]
+    }
+    pub fn composed_path(&self) -> &[Element] {
+        self.path
+    }
+    pub fn stop_propagation(&self) {
+        self.stopped.set(true)
+    }
+    pub fn stop_immediate_propagation(&self) {
+        self.stop_propagation();
+        self.immediate.set(true)
+    }
+    pub fn prevent_default(&self) {
+        if self.event.cancelable && !self.passive {
+            self.event.prevented.set(true)
+        }
+    }
+}
+type Callback = Rc<dyn Fn(&Router, &Context<'_>)>;
+struct Listener {
+    removed: Cell<bool>,
+    id: Token,
+    kind: Kind,
+    options: Options,
+    callback: Callback,
+}
+struct Node {
+    parent: Option<Element>,
+    listeners: Vec<Rc<Listener>>,
+}
+#[derive(Default)]
+pub struct Router {
+    nodes: RefCell<HashMap<Element, Node>>,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct Outcome {
+    pub default_prevented: bool,
+    pub target_alive: bool,
+}
+impl Router {
+    pub fn mount(&self, parent: Option<Element>) -> Result<Element, Error> {
+        let mut nodes = self.nodes.borrow_mut();
+        if parent.is_some_and(|p| !nodes.contains_key(&p)) {
+            return Err(Error::Unmounted);
+        }
+        let id = Element(unique());
+        nodes.insert(
+            id,
+            Node {
+                parent,
+                listeners: Vec::new(),
+            },
+        );
+        Ok(id)
+    }
+    pub fn unmount(&self, id: Element) -> bool {
+        let mut nodes = self.nodes.borrow_mut();
+        if !nodes.contains_key(&id) {
+            return false;
+        }
+        let mut children: HashMap<Element, Vec<Element>> = HashMap::new();
+        for (&key, n) in nodes.iter() {
+            if let Some(p) = n.parent {
+                children.entry(p).or_default().push(key)
+            }
+        }
+        let mut stack = vec![id];
+        let mut retired = Vec::new();
+        while let Some(key) = stack.pop() {
+            stack.extend(children.remove(&key).unwrap_or_default());
+            if let Some(node) = nodes.remove(&key) {
+                for l in &node.listeners {
+                    l.removed.set(true)
+                }
+                retired.push(node);
+            }
+        }
+        drop(nodes);
+        true
+    }
+    pub fn listen(
+        &self,
+        at: Element,
+        kind: Kind,
+        options: Options,
+        callback: impl Fn(&Router, &Context<'_>) + 'static,
+    ) -> Result<Token, Error> {
+        let id = Token(unique());
+        self.nodes
+            .borrow_mut()
+            .get_mut(&at)
+            .ok_or(Error::Unmounted)?
+            .listeners
+            .push(Rc::new(Listener {
+                removed: Cell::new(false),
+                id,
+                kind,
+                options,
+                callback: Rc::new(callback),
+            }));
+        Ok(id)
+    }
+    pub fn remove(&self, at: Element, id: Token) -> bool {
+        let mut nodes = self.nodes.borrow_mut();
+        let Some(n) = nodes.get_mut(&at) else {
+            return false;
+        };
+        let Some(i) = n.listeners.iter().position(|l| l.id == id) else {
+            return false;
+        };
+        let old = n.listeners.remove(i);
+        old.removed.set(true);
+        drop(nodes);
+        drop(old);
+        true
+    }
+    pub fn dispatch(&self, target: Element, event: &Event) -> Result<Outcome, Error> {
+        let mut path = vec![];
+        let mut next = Some(target);
+        {
+            let nodes = self.nodes.borrow();
+            while let Some(id) = next {
+                path.push(id);
+                next = nodes.get(&id).ok_or(Error::Unmounted)?.parent;
+            }
+        }
+        if event.active.replace(true) {
+            return Err(Error::Reentrant);
+        }
+        struct Reset<'a>(&'a Cell<bool>);
+        impl Drop for Reset<'_> {
+            fn drop(&mut self) {
+                self.0.set(false)
+            }
+        }
+        let _guard = Reset(&event.active);
+        let stopped = Cell::new(false);
+        let immediate = Cell::new(false);
+        for capture in [true, false] {
+            for i in 0..path.len() {
+                if stopped.get() {
+                    break;
+                }
+                let at = path[if capture { path.len() - 1 - i } else { i }];
+                if !capture && at != target && !event.bubbles {
+                    break;
+                }
+                let phase = if at == target {
+                    Phase::Target
+                } else if capture {
+                    Phase::Capture
+                } else {
+                    Phase::Bubble
+                };
+                let snapshot: Vec<_> = {
+                    let nodes = self.nodes.borrow();
+                    let Some(n) = nodes.get(&at) else { continue };
+                    n.listeners
+                        .iter()
+                        .filter(|l| l.kind == event.kind && l.options.capture == capture)
+                        .cloned()
+                        .collect()
+                };
+                for l in snapshot {
+                    if immediate.get() {
+                        break;
+                    }
+                    if l.removed.get() {
+                        continue;
+                    }
+                    if l.options.once {
+                        self.remove(at, l.id);
+                    }
+                    (l.callback)(
+                        self,
+                        &Context {
+                            event,
+                            current_target: at,
+                            phase,
+                            path: &path,
+                            passive: l.options.passive,
+                            stopped: &stopped,
+                            immediate: &immediate,
+                        },
+                    );
+                }
+            }
+        }
+        Ok(Outcome {
+            default_prevented: event.default_prevented(),
+            target_alive: self.nodes.borrow().contains_key(&target),
+        })
+    }
+    /// Pre-activation returns a rollback closure. No native mutable borrow is held during listeners.
+    pub fn activate<'a>(
+        &self,
+        target: Element,
+        event: &Event,
+        prepare: impl FnOnce() -> Box<dyn FnOnce() + 'a>,
+        commit: impl FnOnce(),
+    ) -> Result<Outcome, Error> {
+        if !self.nodes.borrow().contains_key(&target) {
+            return Err(Error::Unmounted);
+        }
+        if event.active.get() {
+            return Err(Error::Reentrant);
+        }
+        let undo = prepare();
+        let result = self.dispatch(target, event);
+        if result
+            .as_ref()
+            .is_ok_and(|o| !o.default_prevented && o.target_alive)
+        {
+            commit()
+        } else {
+            undo()
+        }
+        result
+    }
+}
+pub use ruvue_view::event_binding::{self, Binding, Call, Diagnostic, Guard, Handler, Native};
+fn key_matches(filter: &str, key: &str) -> bool {
+    match filter {
+        "delete" => matches!(key, "Backspace" | "Delete"),
+        "esc" => key == "Escape",
+        "space" => key == " ",
+        "up" => key == "ArrowUp",
+        "down" => key == "ArrowDown",
+        "left" => key == "ArrowLeft",
+        "right" => key == "ArrowRight",
+        _ => filter.replace('-', "").eq_ignore_ascii_case(key) || key == filter,
+    }
+}
+fn passes(c: &Context<'_>, b: &Binding) -> bool {
+    let mods = match c.event.data() {
+        Data::Pointer(p) => p.modifiers,
+        Data::Keyboard(k) => k.modifiers,
+        _ => Modifiers::default(),
+    };
+    let mut key_filter = false;
+    let mut matched = false;
+    for guard in &b.guards {
+        if let Guard::Key(name) = guard {
+            key_filter = true;
+            matched |= matches!(c.event.data(),Data::Keyboard(k) if key_matches(name,&k.key));
+        }
+    }
+    if key_filter && !matched {
+        return false;
+    }
+    for guard in &b.guards {
+        let ok = match guard {
+            Guard::Key(_) => true,
+            Guard::SelfOnly => c.target() == c.current_target,
+            Guard::Stop => {
+                c.stop_propagation();
+                true
+            }
+            Guard::Prevent => {
+                c.prevent_default();
+                true
+            }
+            Guard::Ctrl => mods.ctrl_key,
+            Guard::Shift => mods.shift_key,
+            Guard::Alt => mods.alt_key,
+            Guard::Meta => mods.meta_key,
+            Guard::Button(i) => matches!(c.event.data(),Data::Pointer(p) if p.button==*i),
+            Guard::Exact => [
+                (mods.ctrl_key, Guard::Ctrl),
+                (mods.shift_key, Guard::Shift),
+                (mods.alt_key, Guard::Alt),
+                (mods.meta_key, Guard::Meta),
+            ]
+            .iter()
+            .all(|(on, g)| !*on || b.guards.contains(g)),
+        };
+        if !ok {
+            return false;
+        }
+    }
+    true
+}
+/// Own one subscription per template site. The owner explicitly clears it on teardown.
+#[derive(Default)]
+pub struct Site(Option<(Element, Token)>);
+impl Site {
+    pub fn clear(&mut self, tree: &Router) -> bool {
+        self.0.take().is_some_and(|(at, id)| tree.remove(at, id))
+    }
+    pub fn bind(
+        &mut self,
+        tree: &Router,
+        at: Element,
+        name: &str,
+        handler: Handler,
+        byte: usize,
+        callback: impl Fn(&Router, &Context<'_>) + 'static,
+    ) -> Result<(), Diagnostic> {
+        self.clear(tree);
+        let plan = event_binding::lower(name, handler, byte)?;
+        self.install(tree, at, plan, callback)
+            .map_err(|_| Diagnostic {
+                byte,
+                reason: "Unmounted event target",
+            })
+    }
+    pub fn install(
+        &mut self,
+        tree: &Router,
+        at: Element,
+        plan: Native,
+        callback: impl Fn(&Router, &Context<'_>) + 'static,
+    ) -> Result<(), Error> {
+        self.clear(tree);
+        let Native { kind, binding } = plan;
+        let options = Options {
+            capture: binding.capture,
+            once: binding.once,
+            passive: binding.passive,
+        };
+        let id = tree.listen(at, kind, options, move |r, c| {
+            if passes(c, &binding) {
+                callback(r, c)
+            }
+        })?;
+        self.0 = Some((at, id));
+        Ok(())
+    }
+}

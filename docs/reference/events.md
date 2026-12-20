@@ -1,0 +1,74 @@
+# E0 event contract
+
+Core contract only. Template and native device delivery are pending. Conditional flags depend on the producer.
+
+| Name | Interface | Target | Bubbles | Cancelable | Stage |
+|---|---|---|---|---|---|
+| click | PointerEvent | element | Yes | Yes | E1 |
+| auxclick | PointerEvent | element | Yes | Yes | E1 |
+| contextmenu | PointerEvent | element | Yes | Yes | E1 |
+| pointerdown | PointerEvent | element | Yes | Yes | E1 |
+| pointermove | PointerEvent | element | Yes | Yes | E1 |
+| pointerup | PointerEvent | element | Yes | Yes | E1 |
+| pointerover | PointerEvent | element | Yes | Yes | E1 |
+| pointerout | PointerEvent | element | Yes | Yes | E1 |
+| pointercancel | PointerEvent | element | Yes | No | E1 |
+| gotpointercapture | PointerEvent | element | Yes | No | E1 |
+| lostpointercapture | PointerEvent | element | Yes | No | E1 |
+| pointerenter | PointerEvent | element | No | No | E1 |
+| pointerleave | PointerEvent | element | No | No | E1 |
+| dblclick | MouseEvent | element | Yes | Yes | E1 |
+| mousedown | MouseEvent | element | Yes | Yes | E1 |
+| mouseup | MouseEvent | element | Yes | Yes | E1 |
+| mousemove | MouseEvent | element | Yes | Yes | E1 |
+| mouseover | MouseEvent | element | Yes | Yes | E1 |
+| mouseout | MouseEvent | element | Yes | Yes | E1 |
+| mouseenter | MouseEvent | element | No | No | E1 |
+| mouseleave | MouseEvent | element | No | No | E1 |
+| wheel | WheelEvent | element | Yes | Conditional | E1 |
+| keydown | KeyboardEvent | focus | Yes | Yes | E1 |
+| keyup | KeyboardEvent | focus | Yes | Yes | E1 |
+| focus | FocusEvent | focus | No | No | E1 |
+| blur | FocusEvent | focus | No | No | E1 |
+| focusin | FocusEvent | focus | Yes | No | E1 |
+| focusout | FocusEvent | focus | Yes | No | E1 |
+| scroll | Event | scroll | No | No | E1 |
+| scrollend | Event | scroll | No | No | E1 |
+| beforeinput | InputEvent | editing | Yes | Conditional | E2 |
+| input | InputEvent or Event | editing | Yes | No | E2 |
+| change | Event | control | Yes | No | E2 |
+| select | Event | control | Yes | No | E2 |
+| selectionchange | Event | selection | Conditional | No | E2 |
+| compositionstart | CompositionEvent | editing | Yes | Yes | E2 |
+| compositionupdate | CompositionEvent | editing | Yes | No | E2 |
+| compositionend | CompositionEvent | editing | Yes | No | E2 |
+| copy | ClipboardEvent | editing | Yes | Yes | E2 |
+| cut | ClipboardEvent | editing | Yes | Yes | E2 |
+| paste | ClipboardEvent | editing | Yes | Yes | E2 |
+| submit | SubmitEvent | form | Yes | Yes | E2 |
+| reset | Event | form | Yes | Yes | E2 |
+| invalid | Event | control | No | Yes | E2 |
+| formdata | FormDataEvent | form | Yes | No | E2 |
+| beforetoggle | ToggleEvent | overlay | No | Conditional | E3 |
+| toggle | ToggleEvent | disclosure | No | No | E3 |
+| cancel | Event | dialog | No | Conditional | E3 |
+| close | Event | dialog | No | No | E3 |
+| dragstart | DragEvent | drag-source | Yes | Yes | E3 |
+| drag | DragEvent | drag-source | Yes | Yes | E3 |
+| dragend | DragEvent | drag-source | Yes | No | E3 |
+| dragenter | DragEvent | drop-target | Yes | Yes | E3 |
+| dragover | DragEvent | drop-target | Yes | Yes | E3 |
+| drop | DragEvent | drop-target | Yes | Yes | E3 |
+| dragleave | DragEvent | drop-target | Yes | No | E3 |
+| load | Event | resource | No | No | E4 |
+| error | Event | resource | No | No | E4 |
+| abort | Event | resource | No | No | E4 |
+| resize | UIEvent | window | No | No | E4 |
+| transitionrun | TransitionEvent | element | Yes | No | E4 |
+| transitionstart | TransitionEvent | element | Yes | No | E4 |
+| transitionend | TransitionEvent | element | Yes | No | E4 |
+| transitioncancel | TransitionEvent | element | Yes | No | E4 |
+| animationstart | AnimationEvent | element | Yes | No | E4 |
+| animationiteration | AnimationEvent | element | Yes | No | E4 |
+| animationend | AnimationEvent | element | Yes | No | E4 |
+| animationcancel | AnimationEvent | element | Yes | No | E4 |

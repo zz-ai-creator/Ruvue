@@ -1,0 +1,77 @@
+//! E0 contracts exercise real template IR without starting an engine or a native event source.
+use ruvue_compiler::{
+    Role,
+    event_binding::{Source, compile},
+};
+use ruvue_runtime::events::*;
+use std::{cell::Cell, path::Path, rc::Rc};
+
+#[test]
+fn compiled_template_to_rust_listener() {
+    let c = ruvue_compiler::compile(
+        r#"<template><button v-on:click.once.prevent="save($event.clientX)" /></template>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    let attr = c
+        .root
+        .descendants()
+        .into_iter()
+        .flat_map(|n| n.attributes())
+        .find(|a| a.role == Role::Event)
+        .unwrap();
+    let action = compile(attr, &[], Handler::Typed("PointerEvent")).unwrap();
+    assert_eq!(action.arguments, ["$event.clientX"]);
+    let Source::Native(plan) = action.source else {
+        panic!()
+    };
+    let tree = Router::default();
+    let button = tree.mount(None).unwrap();
+    let x = Rc::new(Cell::new(None));
+    let saved = x.clone();
+    let mut site = Site::default();
+    site.install(&tree, button, plan, move |_, c| {
+        let Data::Pointer(pointer) = c.event.data() else {
+            panic!()
+        };
+        saved.set(Some(pointer.client_x));
+    })
+    .unwrap();
+    for (client_x, canceled) in [(2.5, true), (9.0, false)] {
+        let e = Event::new(
+            Kind::Click,
+            Data::Pointer(Pointer {
+                client_x,
+                ..Default::default()
+            }),
+            true,
+            true,
+        )
+        .unwrap();
+        assert_eq!(
+            tree.dispatch(button, &e).unwrap().default_prevented,
+            canceled
+        );
+        assert_eq!(x.get(), Some(2.5));
+    }
+}
+#[test]
+fn contract_matches_cli_and_generated_reference() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_ruvue"))
+        .args(["capabilities", "--json"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let cli: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let reference: serde_json::Value =
+        serde_json::from_str(include_str!("../../../docs/reference/capabilities.json")).unwrap();
+    let contract = &cli["eventContract"];
+    assert_eq!(contract, &reference["eventContract"]);
+    assert_eq!(contract["templateReady"], false);
+    assert_eq!(contract["nativeRouting"], false);
+    for item in contract["events"].as_array().unwrap() {
+        let name = item["name"].as_str().unwrap();
+        assert!(Kind::parse(name).is_some());
+        assert!(include_str!("../../../types/events.d.ts").contains(&format!("  {name}: ")));
+    }
+}
