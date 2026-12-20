@@ -30,6 +30,10 @@ pub struct View {
     #[serde(default)]
     pub orientation_media: bool,
     pub breakpoints: Vec<f32>,
+    #[serde(default)]
+    pub extra_axes: [Vec<f32>; 2],
+    #[serde(default)]
+    pub resolution: Vec<f32>,
     pub strings: Vec<String>,
     pub script: Option<String>,
     pub bridge: Option<Bridge>,
@@ -218,6 +222,7 @@ pub type Layout = BTreeMap<String, LayoutValue>;
 /// Relative geometry in the border box. Conic turns start on the positive x axis.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum LayerField {
+    Linear([f32; 2], [f32; 2]),
     Conic([f32; 2], f32),
     Radial([f32; 2], [f32; 2]),
 }
@@ -230,6 +235,7 @@ impl LayerFill {
     pub fn valid(&self) -> bool {
         let finite = |point: [f32; 2]| point.into_iter().all(f32::is_finite);
         let geometry = match self.field {
+            LayerField::Linear(a, b) => finite(a) && finite(b) && a != b,
             LayerField::Conic(center, turns) => finite(center) && turns.is_finite(),
             LayerField::Radial(center, radii) => {
                 finite(center) && finite(radii) && radii.iter().all(|v| *v > 0.)
@@ -244,6 +250,8 @@ impl LayerFill {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum LayerFilter {
+    /// Signed offset, CSS standard deviation and packed RGBA.
+    Shadow([f32; 2], f32, u32),
     Blur(f32),
     Matrix([f32; 20]),
 }
@@ -260,6 +268,9 @@ impl Composite {
             && (0.0..=128.).contains(&self.backdrop)
             && self.filters.len() <= 16
             && self.filters.iter().all(|f| match f {
+                LayerFilter::Shadow(offset, sigma, _) => {
+                    offset.iter().all(|n| n.abs() <= 4096.) && (0.0..=64.).contains(sigma)
+                }
                 LayerFilter::Blur(v) => (0.0..=128.).contains(v),
                 LayerFilter::Matrix(m) => m.iter().all(|x| x.is_finite()),
             })
@@ -276,6 +287,8 @@ pub struct Effects {
     pub z: i32,
     pub gradient: Option<Gradient>,
     pub layer_background: Option<LayerFill>,
+    #[serde(default)]
+    pub underlays: Vec<LayerFill>,
     #[serde(default)]
     pub composite: Composite,
     pub layer_mask: Option<LayerFill>,
@@ -345,7 +358,18 @@ fn error(e: impl std::fmt::Display) -> String {
 impl View {
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
-        if self.breakpoints.len() > 32
+        let mut bands = self.breakpoints.len() * 2 + 1;
+        for axis in self.extra_axes.iter().chain([&self.resolution]) {
+            if axis.len() > 32
+                || axis.iter().any(|x| !x.is_finite() || *x < 0.)
+                || axis.windows(2).any(|w| w[0] >= w[1])
+            {
+                return Err("invalid additional viewport breakpoints".into());
+            }
+            bands *= axis.len() * 2 + 1;
+        }
+        if bands > 512
+            || self.breakpoints.len() > 32
             || self
                 .breakpoints
                 .iter()
@@ -378,12 +402,15 @@ impl View {
         }
         for paint in &self.styles {
             let fx = &paint.effects;
-            if !fx.composite.valid()
+            if fx.underlays.len() > 14
+                || (!fx.underlays.is_empty() && fx.layer_background.is_none())
+                || !fx.composite.valid()
                 || fx.layer_background.is_some() && (fx.gradient.is_some() || fx.overlay.is_some())
                 || fx.layer_mask.is_some() && fx.mask.is_some()
                 || fx
                     .layer_background
                     .iter()
+                    .chain(&fx.underlays)
                     .chain(&fx.layer_mask)
                     .any(|fill| !fill.valid())
             {

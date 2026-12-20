@@ -81,6 +81,7 @@ pub struct StaticUi {
     motion_media: bool,
     orientation_media: bool,
     breakpoints: Vec<f32>,
+    extra_axes: [Vec<f32>; 3],
     nodes: Vec<StaticNode>,
     resources: Vec<String>,
     switches: Vec<String>,
@@ -261,7 +262,33 @@ fn lower(
     if breakpoints.len() > 32 {
         return Err(error(0, "At most 32 distinct width breakpoints".into()));
     }
+    let mut extra_axes: [Vec<f32>; 3] = Default::default();
+    for rule in &component.styles {
+        for bounds in std::iter::once(rule.viewport_ranges).chain(
+            rule.values
+                .iter()
+                .flat_map(|d| d.keyframes.iter().flatten().map(|f| f.viewport_ranges)),
+        ) {
+            for (axis, pair) in extra_axes.iter_mut().zip(bounds.0) {
+                axis.extend(pair.into_iter().flatten());
+            }
+        }
+    }
+    let mut total = breakpoints.len() * 2 + 1;
+    for axis in &mut extra_axes {
+        axis.sort_by(f32::total_cmp);
+        axis.dedup();
+        total *= axis.len() * 2 + 1;
+        if axis.len() > 32 || total > 512 {
+            return Err(error(
+                0,
+                "Viewport media queries exceed 32 breakpoints per axis or 512 combined bands"
+                    .into(),
+            ));
+        }
+    }
     let mut ui = StaticUi {
+        extra_axes,
         motion_media: component.styles.iter().any(motion_sensitive_rule),
         orientation_media: component.styles.iter().any(|r| {
             r.landscape.is_some()
@@ -424,13 +451,14 @@ impl StaticUi {
     fn push<'a>(
         &mut self,
         node: &'a UiNode,
-        parent: Option<usize>,
+        parents: Option<(usize, usize)>,
         pool: &mut BTreeMap<String, usize>,
         rules: &[ruvue_compiler::StyleRule],
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
         relations: &[relations::Query],
         possible: &std::collections::BTreeSet<&str>,
     ) -> Result<(), (usize, String)> {
+        let parent = parents.map(|(_, style)| style);
         let id = self.nodes.len();
         let mut properties = BTreeMap::new();
         let mut intern = |s: &str| {
@@ -605,8 +633,10 @@ impl StaticUi {
         let applicable: Vec<_> = rules
             .iter()
             .filter(|rule| {
-                if matches!(node.source_tag.as_str(), "$before" | "$after")
-                    && !rule.class.ends_with(&format!("@{}", node.source_tag))
+                if matches!(
+                    node.source_tag.as_str(),
+                    "$before" | "$after" | "$details-content"
+                ) && !rule.class.ends_with(&format!("@{}", node.source_tag))
                 {
                     return false;
                 }
@@ -655,9 +685,25 @@ impl StaticUi {
                 matched || !node.inline_children.is_empty()
             })
             .collect();
-        let reads = crate::style::subtree_tokens(node, rules);
+        // Projected body children remain siblings in the source tree. Their
+        // token reads and selector paths must survive this intermediate box.
+        let disclosure = node.source_tag == "$details-content";
+        let reads = if disclosure {
+            None
+        } else {
+            crate::style::subtree_tokens(node, rules)
+        };
         let inherited_ids = if let Some(i) = parent {
-            crate::style::inherited_ids(node, rules, &self.nodes[i].live_styles, reads.as_deref())
+            if disclosure {
+                (0..self.nodes[i].live_styles.len()).collect()
+            } else {
+                crate::style::inherited_ids(
+                    node,
+                    rules,
+                    &self.nodes[i].live_styles,
+                    reads.as_deref(),
+                )
+            }
         } else {
             vec![0]
         };
@@ -686,7 +732,10 @@ impl StaticUi {
             id
         };
         let widths = self.breakpoints.len() * 2 + 1;
-        let bands = widths << usize::from(self.orientation_media);
+        let heights = self.extra_axes[0].len() * 2 + 1;
+        let dimensions = widths * heights * (self.extra_axes[1].len() * 2 + 1);
+        let sizes = dimensions * (self.extra_axes[2].len() * 2 + 1);
+        let bands = sizes << usize::from(self.orientation_media);
         let motion_stride = (bands << self.switches.len()) * 2;
         let (styles, live_styles, lookup) = if owner != id {
             let old = &self.nodes[owner];
@@ -753,17 +802,28 @@ impl StaticUi {
                     .collect::<Vec<_>>();
                 for theme in 0..=usize::from(separate) {
                     for index in 0..variants {
-                        let band = index % widths;
-                        let landscape = index % bands >= widths;
-                        let viewport = if band == 0 {
-                            -1.
-                        } else {
-                            let edge = self.breakpoints[(band - 1) / 2];
+                        let landscape = index % bands >= sizes;
+                        let sample = |points: &[f32], band: usize| {
+                            if band == 0 {
+                                return -1.;
+                            }
+                            let edge = points[(band - 1) / 2];
                             if band.is_multiple_of(2) {
                                 edge.next_up()
                             } else {
                                 edge
                             }
+                        };
+                        let viewport = crate::style::Viewport {
+                            width: sample(&self.breakpoints, index % widths),
+                            extra: [
+                                sample(&self.extra_axes[0], index / widths % heights),
+                                sample(
+                                    &self.extra_axes[1],
+                                    index % dimensions / (widths * heights),
+                                ),
+                                sample(&self.extra_axes[2], index % sizes / dimensions),
+                            ],
                         };
                         let group = (index * (1 << self.switches.len()) + state) * 2 + theme;
                         let parents = parent_ids(group);
@@ -833,6 +893,13 @@ impl StaticUi {
             }
             (styles, Arc::from(live_styles), Arc::new(lookup))
         };
+        let contents = live_styles.iter().any(|style| style.contents);
+        if contents && live_styles.iter().any(|style| !style.contents) {
+            return Err((
+                node.byte,
+                "Changing display:contents requires dynamic layout reparenting".into(),
+            ));
+        }
         self.nodes.push(StaticNode {
             style_owner: owner,
             motion_sensitive: lookup
@@ -847,9 +914,10 @@ impl StaticUi {
             relations: relations::sources(node, relations, &local),
             class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
-            parent,
+            parent: parents.map(|(source, _)| source),
             source_tag: node.source_tag.clone(),
             primitive: match node.source_tag.as_str() {
+                _ if contents => "contents".into(),
                 "p" | "hr" | "a" | "span" | "br" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                     node.source_tag.clone()
                 }
@@ -861,8 +929,27 @@ impl StaticUi {
             properties,
             byte: node.byte,
         });
+        let mut body = id;
         for child in node.children.iter().filter(|n| n.content.is_none()) {
-            self.push(child, Some(id), pool, rules, cache, relations, possible)?;
+            let index = self.nodes.len();
+            let style_parent =
+                if matches!(child.source_tag.as_str(), "$before" | "$after" | "summary") {
+                    id
+                } else {
+                    body
+                };
+            self.push(
+                child,
+                Some((id, style_parent)),
+                pool,
+                rules,
+                cache,
+                relations,
+                possible,
+            )?;
+            if child.source_tag == "$details-content" {
+                body = index;
+            }
         }
         Ok(())
     }
@@ -920,6 +1007,7 @@ impl StaticUi {
     pub fn rust(&self) -> String {
         if self.motion_media
             || self.orientation_media
+            || self.extra_axes.iter().any(|a| !a.is_empty())
             || !self.breakpoints.is_empty()
             || self.nodes.iter().any(|n| {
                 !n.relations.is_empty()
@@ -957,7 +1045,10 @@ fn build() -> (Scene, Vec<ui::Handle>) {{
         );
         for n in &self.nodes[1..] {
             let id = n.id;
-            let parent = n.parent.unwrap();
+            let mut parent = n.parent.unwrap();
+            while self.nodes[parent].primitive == "contents" {
+                parent = self.nodes[parent].parent.unwrap();
+            }
             let (layout, visual) = n.values(0);
             writeln!(
                 out,

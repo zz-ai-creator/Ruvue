@@ -324,7 +324,7 @@ impl Program {
             "tabBoundary":ui.tab_boundary(),
             "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
             "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
-            "strings":ui.resources,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
+            "strings":ui.resources,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"extraAxes":&ui.extra_axes[..2],"resolution":ui.extra_axes[2],"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
             "script":self.script,"bridge":self.script_data
         });
         if matches!(mode, "desktop" | "inspect")
@@ -406,9 +406,6 @@ impl Program {
                 .replace("/* @native_epoch */", r#", row.and_then(|r| r.get("rvEpoch"))
                     .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
                     .transpose()?.unwrap_or_default()"#)
-                .replace("// @native_order_methods",include_str!("native_order.inc"))
-                .replace("false /* @native_order_plan */", "!branch && self.plan_child_order(scene,desired,&positions,_orders)?")
-                .replace("// @native_order_apply","self.apply_child_order(scene, orders)?;")
                 .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
                     d.text=scene.editor(h).map(|e|e.text().to_owned());"#)
                 .replace("// @native_reconcile",r#"
@@ -556,6 +553,7 @@ impl Program {
             ("STRINGS[", "document().strings["),
             ("ORIENTATION_MEDIA", "document().orientation_media"),
             ("MOTION_MEDIA", "document().motion_media"),
+            ("EXTRA_AXES[", "document().extra_axes["),
             ("BREAKPOINTS.", "document().breakpoints."),
             ("SWITCH_COUNT", "document().switches"),
             ("SCRIPT,", "document().script,"),

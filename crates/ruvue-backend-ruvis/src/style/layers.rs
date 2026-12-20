@@ -17,6 +17,56 @@ fn turns(p: &mut Parser<'_>) -> Parsed<f32> {
     Ok(n)
 }
 
+fn linear_field(p: &mut Parser<'_>) -> Parsed<LayerField> {
+    if p.try_parse(|q| q.expect_ident_matching("to")).is_ok() {
+        // CSS corner keywords point along the normal of the opposite
+        // diagonal. In normalized box coordinates both axes contribute
+        // equally even on a non-square box.
+        let mut start = [0.; 2];
+        let mut end = [0.; 2];
+        for _ in 0..2 {
+            let (axis, positive) = match p.expect_ident_cloned()?.to_ascii_lowercase().as_str() {
+                "right" => (0, true),
+                "left" => (0, false),
+                "bottom" => (1, true),
+                "top" => (1, false),
+                _ => return Err(ParseError::unexpected_token()),
+            };
+            if start[axis] != end[axis] {
+                return Err(ParseError::unexpected_token());
+            }
+            if positive {
+                end[axis] = 1.
+            } else {
+                start[axis] = 1.
+            }
+            if p.try_parse(|q| q.expect_comma()).is_ok() {
+                return Ok(LayerField::Linear(start, end));
+            }
+        }
+        return Err(ParseError::unexpected_token());
+    }
+    let angle = if let Ok(n) = p.try_parse(turns) {
+        p.expect_comma()?;
+        n.rem_euclid(1.)
+    } else if let Ok(n) = p.try_parse(|q| q.expect_number()) {
+        if n != 0. {
+            return Err(ParseError::unexpected_token());
+        }
+        p.expect_comma()?;
+        0.
+    } else {
+        0.5
+    };
+    match angle {
+        0. => Ok(LayerField::Linear([0., 1.], [0., 0.])),
+        0.25 => Ok(LayerField::Linear([0., 0.], [1., 0.])),
+        0.5 => Ok(LayerField::Linear([0., 0.], [0., 1.])),
+        0.75 => Ok(LayerField::Linear([1., 0.], [0., 0.])),
+        _ => Err(ParseError::unexpected_token()),
+    }
+}
+
 fn position(p: &mut Parser<'_>) -> Parsed<[f32; 2]> {
     if p.try_parse(|q| q.expect_ident_matching("center")).is_ok() {
         return Ok([0.5; 2]);
@@ -69,14 +119,23 @@ fn field(p: &mut Parser<'_>, conic: bool) -> Parsed<LayerField> {
 
 pub(super) fn parse(value: &str, current: (u32, u8)) -> Option<LayerFill> {
     let mut parser = Parser::new(value);
-    let conic = match parser.expect_function().ok()?.to_ascii_lowercase().as_str() {
+    parse_one(&mut parser, current)
+}
+fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
+    let name = parser.expect_function().ok()?.to_ascii_lowercase();
+    let conic = match name.as_str() {
+        "linear-gradient" => false,
         "conic-gradient" => true,
         "radial-gradient" => false,
         _ => return None,
     };
     let fill = parser
         .parse_nested_block(|p| -> Parsed<_> {
-            let field = field(p, conic)?;
+            let field = if name == "linear-gradient" {
+                linear_field(p)?
+            } else {
+                field(p, conic)?
+            };
             let mut stops = p.parse_comma_separated(|q| -> Parsed<_> {
                 q.skip_whitespace();
                 let start = q.position();
@@ -125,11 +184,44 @@ pub(super) fn parse(value: &str, current: (u32, u8)) -> Option<LayerFill> {
     (parser.is_exhausted() && fill.valid()).then_some(fill)
 }
 
+pub(super) fn multiple(value: &str) -> bool {
+    let mut parser = Parser::new(value);
+    parser.expect_function().is_ok() && parser.expect_comma().is_ok()
+}
+
+pub(super) fn stack(value: &str, current: (u32, u8)) -> Option<Vec<LayerFill>> {
+    let mut parser = Parser::new(value);
+    let layers = parser
+        .parse_comma_separated(|p| -> Parsed<_> {
+            parse_one(p, current).ok_or_else(ParseError::unexpected_token)
+        })
+        .ok()?;
+    // Reserve the bottom slot for the independent background color.
+    (2..=15).contains(&layers.len()).then_some(layers)
+}
+
+pub(super) fn backgrounds(top: &Option<LayerFill>, underlays: &[LayerFill]) -> String {
+    let fields = underlays
+        .iter()
+        .rev()
+        .chain(top)
+        .map(emit_fill)
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("vec![{fields}]")
+}
+
 pub(super) fn emit(layer: &Option<LayerFill>) -> String {
     let Some(layer) = layer else {
         return "None".into();
     };
+    format!("Some({})", emit_fill(layer))
+}
+fn emit_fill(layer: &LayerFill) -> String {
     let shape = match layer.field {
+        LayerField::Linear(start, end) => {
+            format!("ui::Field::Linear{{start:{start:?},end:{end:?}}}")
+        }
         LayerField::Conic(center, turns) => {
             format!("ui::Field::Conic{{center:{center:?},turns:{turns:?}}}")
         }
@@ -143,7 +235,7 @@ pub(super) fn emit(layer: &Option<LayerFill>) -> String {
         .map(|(p, c)| format!("({p:?},ui::Ink::Rgba({c}))"))
         .collect::<Vec<_>>()
         .join(",");
-    format!("Some(ui::LayerFill{{field:{shape},stops:vec![{stops}]}})")
+    format!("ui::LayerFill{{field:{shape},stops:vec![{stops}]}}")
 }
 
 #[test]
@@ -192,5 +284,58 @@ fn conic_requires_square_geometry_and_rejects_unrepresentable_stops() {
             super::Style::lower(&c.root.children[0], &refs, None, &[], 0, 640.).is_err(),
             "{image}"
         );
+    }
+}
+
+#[test]
+fn image_lists_are_atomic_and_keep_css_order() {
+    let current = (0x123456, 255);
+    let ramp = "linear-gradient(to left, rgb(255,0,0),currentColor)";
+    assert!(!multiple(ramp));
+    let text = format!("{ramp}, radial-gradient(white, black)");
+    assert!(multiple(&text));
+    let layers = stack(&text, current).unwrap();
+    assert_eq!(layers[0].field, LayerField::Linear([1., 0.], [0., 0.]));
+    assert_eq!(layers[0].stops, vec![(0., 0xff0000ff), (1., 0x123456ff)]);
+    assert!(matches!(layers[1].field, LayerField::Radial(..)));
+    for invalid in [
+        "url(image.png)",
+        "linear-gradient(45deg,red,blue)",
+        "radial-gradient(red,blue 0%)",
+        "",
+    ] {
+        assert!(stack(&format!("{ramp},{invalid}"), current).is_none());
+    }
+    assert!(stack(&[ramp; 15].join(","), current).is_some());
+    assert!(stack(&[ramp; 16].join(","), current).is_none());
+}
+
+#[test]
+fn linear_directions_are_relative_to_the_box() {
+    let field = |dir: &str| {
+        parse(
+            &format!("linear-gradient({dir},black,transparent)"),
+            (0, 255),
+        )
+        .map(|f| f.field)
+    };
+    for dir in ["to bottom left", "to left bottom", "to LEFT BOTTOM"] {
+        assert_eq!(field(dir), Some(LayerField::Linear([1., 0.], [0., 1.])));
+    }
+    assert_eq!(
+        field("to top right"),
+        Some(LayerField::Linear([0., 1.], [1., 0.]))
+    );
+    assert_eq!(field("0"), field("to top"));
+    assert_eq!(field("-90deg"), field("to left"));
+    for dir in [
+        "to right left",
+        "to top top",
+        "to top right left",
+        "1",
+        "to center",
+        "45deg",
+    ] {
+        assert!(field(dir).is_none(), "{dir}");
     }
 }

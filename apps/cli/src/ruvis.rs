@@ -157,6 +157,32 @@ pub(super) fn capabilities() -> Value {
         "appearance":["button","checkbox","radio","progress","select-indicator"]
     });
     capabilities["cssLite"]["fontRelativeLengths"] = json!(["em", "rem"]);
+    capabilities["cssLite"]["displayContents"] = json!({
+        "scope":"fixed display on non-root containers",
+        "verified":["nested flex children","grid children","inheritance","source selectors","v-show"],
+        "limitations":["no dynamic switching between contents and a box","no replaced controls","no inline formatting context"]
+    });
+    capabilities["cssLite"]["detailsContent"] = json!({
+        "selector":"details::details-content",
+        "layout":"generated box for body children after summary",
+        "selectors":"source tree",
+        "verifiedInheritance":["font-size","color","custom properties"],
+        "limitations":["no discrete collapse transition","no dynamic display:contents switching","inactive rules can retain an unstyled box"]
+    });
+    capabilities["cssLite"]["startingStyle"] = json!({
+        "syntax":["top-level","nested"],"entry":["mount","own or ancestor display:none to visible"],
+        "registry":["opacity","scale","rotate","translate","transform"],
+        "legacy":["opacity","independent scale, rotate and absolute translate with common timing"],
+        "tracks":["opacity","scale","rotate","translate","transform"],
+        "limitations":["hosts without motion-tracks 1 require zero delay and no combined transform list","no discrete display transitions"]
+    });
+    capabilities["cssLite"]["fontShorthand"] = json!({
+        "prefix":["normal","italic","small-caps","bold","integer weight 1-1000"],
+        "size":"positive supported length or percentage",
+        "lineHeight":"normal, positive number, length or percentage",
+        "family":"quoted names or identifier lists",
+        "limitations":["system font keywords","relative weights","font stretch"]
+    });
     capabilities["cssLite"]["fontPercentages"] = json!(["font-size", "line-height"]);
     capabilities["cssLite"]["logicalSelectorAtoms"] = json!([
         "type",
@@ -193,6 +219,11 @@ pub(super) fn capabilities() -> Value {
         "renderer":"software","target":"rectangular clipped text boxes",
         "values":"solid colors including alpha","inlineRuns":false,"visibleOverflow":false
     });
+    capabilities["cssLite"]["dimensionKeywords"] = json!({
+        "properties":["width","height","min-width","min-height","max-width","max-height"],
+        "logicalAliases":true,"values":["initial","inherit","unset"],
+        "scope":"non-root boxes with supported size declarations"
+    });
     capabilities["cssLite"]["intrinsicSizes"] = json!({
         "widthAndFlexBasis":["min-content","max-content","fit-content","fit-content(px or %)","stretch"],
         "height":"stretch or intrinsic on flex and grid items",
@@ -204,8 +235,9 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["cssLite"]["conditions"] = json!({
         "orientation":["portrait","landscape"],
+        "viewportRanges":{"features":["width","height","aspect-ratio","resolution"],"resolutionUnits":["dpi","dpcm","dppx","x"],"maxBreakpointsPerAxis":32,"maxCombinedBands":512},
         "width":{"fractional":true,"chained":true,"operators":["<","<=","=",">=",">"],"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
-        "supports":{"operators":["not","and","or"],"partial":true,"families":["color","background-color","appearance","display","overflow","box-sizing","flex-direction","flex-wrap","text-wrap","text-wrap-mode"]}
+        "supports":{"operators":["not","and","or"],"partial":true,"families":["color","background-color","appearance","display","overflow","box-sizing","flex-direction","flex-wrap","flex-flow","font","font-variant","text-wrap","text-wrap-mode"]}
     });
     capabilities["cssLite"]["cascade"] = json!({"rollback":["revert","revert-layer"],"exactProperty":true,"emptyCustomProperties":true});
     capabilities["cssLite"]["textTransform"] =
@@ -217,8 +249,8 @@ pub(super) fn capabilities() -> Value {
         "style":["solid","none","hidden"],"parts":["width","style","color"],"writingMode":"horizontal-tb"
     });
     capabilities["cssLite"]["softwareComposite"] = json!({
-        "tag":"div", "clipped":true,"maxFilters":16, "maxBlurPx":128,
-        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia","hue-rotate"],
+        "tag":"div", "clipped":true,"maxGradientImages":15,"gradientImages":["axis-aligned linear","corner keyword linear","radial","square conic"],"singleAlphaMask":["axis-aligned linear","corner keyword linear","radial","square conic"],"maxFilters":16, "maxBlurPx":128,
+        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia","hue-rotate","drop-shadow"],
         "backdropFilter":["blur"], "mixBlendMode":"normal through luminosity"
     });
     capabilities["cssLite"]["textWrapMode"] = json!(["wrap", "nowrap"]);
@@ -229,6 +261,9 @@ pub(super) fn capabilities() -> Value {
         "font-feature-settings",
         "font-variation-settings",
         "font-kerning",
+        "font-variant",
+        "font-variant-alternates",
+        "font-variant-east-asian",
         "font-variant-numeric",
         "font-variant-ligatures",
         "font-variant-caps"
@@ -811,6 +846,9 @@ pub fn execute(o: &Options) -> Result<Value> {
                         supports_renderer_capability(renderer.as_deref(), "node-parent"),
                     );
                 }
+            }
+            if supports_renderer_capability(renderer.as_deref(), "raw-input") {
+                code = ruvue_backend_ruvis::media_scale_host(&code);
             }
             if !supports_motion_tracks(renderer.as_deref()) {
                 code = ruvue_backend_ruvis::registry_02_host(&code);
@@ -1551,6 +1589,13 @@ fn build(
             supports_renderer_capability(ruvis.as_deref(), "node-parent"),
         );
         standard.as_str()
+    } else {
+        source
+    };
+    let scaled;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "raw-input") {
+        scaled = ruvue_backend_ruvis::media_scale_host(source);
+        scaled.as_str()
     } else {
         source
     };

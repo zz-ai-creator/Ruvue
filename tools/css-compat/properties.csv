@@ -183,7 +183,7 @@ flex-wrap,div,wrap,accepted,
 float,div,left,accepted,
 flood-color,div,red,rejected,RV9001
 flood-opacity,div,0.5,rejected,RV9001
-font,text,bold 16px Arial,rejected,RV9001
+font,text,bold 16px Arial,accepted,
 font-family,text,Arial,accepted,
 font-feature-settings,text,"""kern"" 1",accepted,
 font-kerning,text,none,accepted,
@@ -197,10 +197,10 @@ font-synthesis,text,none,rejected,RV9001
 font-synthesis-small-caps,text,none,rejected,RV9001
 font-synthesis-style,text,none,rejected,RV9001
 font-synthesis-weight,text,none,rejected,RV9001
-font-variant,text,small-caps,rejected,RV9001
-font-variant-alternates,text,historical-forms,rejected,RV9001
+font-variant,text,small-caps,accepted,
+font-variant-alternates,text,historical-forms,accepted,
 font-variant-caps,text,small-caps,accepted,
-font-variant-east-asian,text,ruby,rejected,RV9001
+font-variant-east-asian,text,ruby,accepted,
 font-variant-emoji,text,emoji,rejected,RV9001
 font-variant-ligatures,text,none,accepted,
 font-variant-numeric,text,tabular-nums,accepted,

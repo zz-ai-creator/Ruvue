@@ -4,8 +4,8 @@
 
 | CLI context 结果 | 基线 | 本轮 |
 |---|---:|---:|
-| 具体值无诊断通过 | 173 | 214 |
-| 具体值拒绝 | 308 | 267 |
+| 具体值无诊断通过 | 173 | 218 |
+| 具体值拒绝 | 308 | 263 |
 | 仅测试全局复位关键字且被拒绝 | 15 | 15 |
 
 每行只测一个值和一个标签。举例来说，`d` 在 div 上通过检查不证明画出了 SVG 路径，单测 `offset-distance` 被拒也不能推断完整路径动画不可用。依赖显示模式的 Flex 样本带有 `display:flex`。按样例单独记录警告和错误码。仅针对下面列出的路径验证行为。
@@ -14,7 +14,7 @@
 
 - **物理和逻辑边框**。支持四边简写、分边 style、block / inline 和两个轴的 start / end 简写及 width、style、color。横排下按计算后的 direction 映射，支持双值、实体色、currentColor、solid、none、hidden 和非负像素宽度。短写允许顺序变化，省略宽度取 medium。dashed、dotted、double 等保留诊断。后端先合并各边级联，再决定实际宽度和颜色。相邻边不同颜色的斜接及圆角仍可能有差异。
 - **文本和布局**。`text-wrap` 与 `text-wrap-mode` 的 wrap / nowrap 复用 TextStyle.wrap。未实现 balance、pretty 或指定词内断行策略。`overflow-inline`、`overflow-block` 在横排下沿用物理 x、y 轴的裁剪及滚动。单元测试检查换行字段和布局轴。wrapping.py 检查背景盒高度 40→20→40 和裁剪区域 48×48→80×80→48×48。
-- **软件合成**。div 布局路径通过 Scene::set_layer_style 处理最多 16 个顺序滤镜。blur 支持 0 至 128 逻辑像素。brightness、contrast、invert、opacity、saturate、grayscale、hue-rotate 和 sepia 使用颜色矩阵。backdrop-filter 只接收单个 blur。mix-blend-mode 映射 normal、multiply、screen、overlay、darken、lighten、color-dodge、color-burn、hard-light、soft-light、difference、exclusion、hue、saturation、color、luminosity。none 或 normal 清除对应效果。非法组合整条拒绝，显式 GPU 不支持该图层时返回错误。RVUI Effects 的梯度选项扩展 tag 3，旧 0、1、2 编码保留。
+- **软件合成**。div 布局路径通过 Scene::set_layer_style 处理最多 16 个顺序滤镜。blur 支持 0 至 128 逻辑像素。brightness、contrast、invert、opacity、saturate、grayscale、hue-rotate 和 sepia 使用颜色矩阵。drop-shadow 使用子树的透明度轮廓，支持两轴有符号偏移（各不超过 4096px）、可选的 0 至 64px 标准差和前置或后置颜色，省略颜色时使用 currentColor。传入 Ruvis 的模糊宽度为标准差的两倍。拒绝 inset、扩张半径和逗号分隔的阴影列表，可按顺序串联多个滤镜。backdrop-filter 只接收单个 blur。mix-blend-mode 映射 normal、multiply、screen、overlay、darken、lighten、color-dodge、color-burn、hard-light、soft-light、difference、exclusion、hue、saturation、color、luminosity。none 或 normal 清除对应效果。非法组合整条拒绝，显式 GPU 不支持该图层时返回错误。RVUI Effects 的梯度选项扩展 tag 3，旧 0、1、2 编码保留。
 
 ## 验收
 
@@ -95,3 +95,87 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 `#id` 按大小写精确匹配静态 id，支持字母、数字、下划线及连字符，遵循 CSS 标识符起始规则。级联分别累加 ID、类和标签，`:is()` 取最强分支，`:where()` 不计优先级。`[id=…]` 保持属性选择器的权重。含特殊分隔符的转义标识符仍受限。
 
 `popover_stack.py <CLI> <Ruvis> <Chrome>` 对照两级自动弹层、同级替换、Escape 与独立手动弹层的开关状态。`--attributes` 是单独的属性选择器对照。混合 hint 嵌套仍待验证。
+
+## OpenType 字形变体
+
+普通 Scene 文字的 `font-variant` 简写按连字、大小写、数字、东亚字形和历史字形分组，省略组复位，冲突值整条拒绝。`none` 关闭连字，`normal` 清除变体。字距调整、显式 `font-feature-settings` 和变化轴不随简写清除。沿用 Ruvis 排字功能，需要字体提供对应字形，不合成缺失的小型大写或历史字形。编辑器、行内 span、emoji 变体及自定义特性值函数不在本次范围。
+
+`font_variant.py` 在同一帧比较继承简写、直接 pnum 标签、全局复位和数字长属性复位。若字体不提供可区分的比例数字，负对照会失败。用例验证宿主排字，未断言跨平台字形一致。
+
+## 字体简写
+
+`font` 支持 normal、italic、small-caps、bold 和整数权重，后接受支持的正长度或百分比字号、可选斜杠行高及字体族列表。字号的 em 和百分比取父级字号，行高的 em 和百分比取元素最终字号。简写清除省略的字体特性与变化轴，保留字母间距。`@supports` 共用取值语法。系统字体关键字、拉伸、相对权重和特殊字号关键字仍受限。
+
+`font_shorthand.py` 在 Chrome 和两个 Rust 宿主各自比较简写、等价长属性和不同字重字形的负对照。逐像素断言只用于同一个宿主内的等价写法。
+
+## 高度与宽高比媒体查询
+
+`width`、`height`、`aspect-ratio`、`resolution` 共用等值、min/max、开闭区间和双向链式比较逻辑。高度使用视口逻辑像素，媒体 em 和 rem 以初始 16px 为基准。宽高比使用逻辑宽度除以逻辑高度，可写正分母分数或单个非负数。比较沿用宿主 f32 精度，排他边界取相邻浮点数。未支持负值及零分母。方向、主题、减少动态效果与这些范围可以组合，关键帧定义和普通声明都按当前区间筛选。
+
+每轴最多 32 个断点，三个尺寸轴的区间和等值点组合最多 512 组，超限明确报错。方向、主题和减少动态效果另外计数。RVUI 媒体标志 bit 2 表示附加高度、宽高比表，未使用时不写附加表。共享和编译宿主均从 Scene 逻辑尺寸选择样式。使用新增查询的应用需要重新生成宿主与视图。
+
+分辨率接受非负的 dpi、dpcm、dppx 和 x，96dpi 等于 1dppx。提供 raw-input 1 的 Ruvis 候选宿主通过 `Scene::scale_factor()` 读取当前 f32 比例，尺寸相同但比例变化也会触发样式重算。注册表 0.2.3 宿主用断点处物理宽高除以目标比例，和 Scene 的实际逻辑宽高比较。若两个比例在两轴的 f32 逻辑尺寸上均不可区分，则按相等处理。即使逻辑尺寸未变，物理尺寸变化也会重算分辨率条件。RVUI 的 media_flags 第 4 位控制独立的可选分辨率断点表，原有高度、宽高比表保持不变。
+
+`tools/css-compat/resolution.py` 在同一逻辑窗口内按 1、1.25、1.5、2、1.25、1 倍缩放，逐帧对照 Chrome 和两个脚本宿主的整图 RGB。设置 `--ruvis-path` 指向 raw-input 1 候选时，还单独验证相邻 f32 比例在物理尺寸和逻辑尺寸均相同时能来回切换断点。相邻值按传入的比例验证。此测试使用场景调整尺寸接口，未验证跨物理显示器拖动。
+
+`tools/css-compat/viewport_axes.py` 对照 Chrome 与两个 Rust 宿主，覆盖 320×239、320×240、320×241 和 240×240 四种初始视口。另用场景动作 `{"setViewport":{"width":320,"height":240,"scale":2}}` 在同一窗口连续调整 6 次，对照 Chrome 对应设备比例的截图。三个参数均必填，宽高为逻辑像素，按 scale 乘积取整为物理尺寸，零尺寸、非法比例和超出 Scene 表面上限均报错。关键帧单测另外验证切换范围后可重新选中原定义。
+
+## 入场过渡
+
+支持顶层和规则内嵌的 `@starting-style`。正常显示时不应用入场规则。首次挂载或元素自身或祖先的 display 从 none 恢复时，使用普通规则和入场规则一起级联得到起点，保留顺序、选择器优先级、层、媒体条件、变量和 !important。只启动终态 transition 列出的有效通道。没有过渡的属性直接呈现终态。
+
+- 未提供 motion-tracks 1 的旧宿主支持无延迟的 opacity，以及不和 transform 列表混合的独立 scale、rotate、绝对长度 translate。合成到同一仿射矩阵的多个通道需要相同时间和缓动。
+- 默认注册表 Ruvis 0.2.3 和其他 motion-tracks 1 宿主使用独立轨道，还支持带延迟的通道、相对 translate 和 transform。当前入场规则内仅接受上述五种属性。未覆盖离散 display 过渡及完整浏览器顶层行为。
+- RVUI 在有起点的运动计划前写入旧读取器无法接受的计数标志，无起点时沿用原布局。使用入场样式时需要一起重建宿主和视图。
+
+`tools/css-compat/starting_style.py` 将 Chrome 动画暂停在 0、500、1000 毫秒，在首次挂载和重新显示时与两个脚本宿主的 240×60 区域做严格 RGB 比较。第二轮在 500 毫秒隐藏，再次显示时从头验证。默认切换元素自身，`--ancestor` 切换祖先，后代保留计算后的 display。包括中途数据更新、后置覆盖和无过渡对照。`--scale` 联合验证透明度和缩放，`--translate` 叠加延迟 250 毫秒的百分比位移，`--ruvis-path` 可选择候选渲染库。浏览器在创建动画的同一任务中暂停，避免重新显示后在暂停前已经播放。
+
+六库原始样本在 1c5cceb 的检查和生成通过 101/101，59 个样本仍有警告。与 17c9678 相比，警告从 2189 条降至 2129 条，归类从 53 组降至 52 组。解析入场规则后，内部的 `&:target` 仍会报告未支持的伪类。以上数量不衡量视觉一致性。
+
+### details 内容可见性
+
+首个元素须为唯一的 summary。其余直接子元素可以分别使用静态 hidden、绑定 :hidden 或 v-show。折叠会额外隐藏内容，展开时保留每个子元素当前的显示条件。同一个元素仍不能同时使用 hidden 和 v-show。匹配 `::details-content` 时可为 summary 之后的内容生成独立布局盒。选择器按原模板匹配后才将内容挂入该盒，收起时直接隐藏。子项从内容盒继承字号、颜色和自定义属性。选择器仍从原始 details 元素继续匹配。暂不支持离散折叠过渡和动态切换 display:contents。当选择器要求的祖先类在模板中完全不存在时，跳过候选盒。类出现在其他分支或动态状态未命中时仍可能存在无样式的盒。
+
+`tools/css-compat/disclosure.py` 对照 Chrome 的展开状态、键盘操作、焦点和静态隐藏，并在两个脚本宿主验证折叠期间更新绑定以及重新展开。
+
+`tools/css-compat/details_content.py` 对照 Chrome 和两个脚本宿主，验证仅在 [open] 下声明的内容盒、内边距、Flex 间距及直接子项、相邻兄弟与位置选择器。每次展开都严格核对两个按钮的坐标和尺寸。`--owner-state` 另行验证内容盒样式固定时子节点能按 details 原始状态匹配 [open]。 `--inherit` 在两次展开时验证 20px 字号下的 5em 和自定义属性尺寸，并将 currentColor 背景的 80×20 像素区域逐像素对照 Chrome。
+
+六库原始样本在 6ce7cc2 上通过 101/101 检查与生成。相较 1c5cceb，警告从 2129 条降至 2033 条，仍有 59 个样本和 52 组警告。其中 disclosure-parts 从 135 条降为 39 条，daisyUI 主样本从 66 条降至 18 条。该统计仅表示诊断变化。
+
+### 固定的 display:contents
+
+普通非根容器可在所有样式变体中固定使用 `display:contents`，包括多层嵌套。容器保留原标签、逻辑父子关系及继承，原生布局将子项直接挂到最近生成盒的祖先。容器自身的间距、尺寸和背景不生成盒。支持 `@supports (display:contents)` 查询。RVUI 使用 media_flags 的第 3 位标示需要展平的文档，使用此功能需同时重建宿主。
+
+`tools/css-compat/contents.py` 及其 `--grid` 模式对照 Chrome 与双脚本宿主，检查 Flex 和 Grid 下的子项位置、尺寸、兄弟和序号选择器、变量继承以及 v-show 收起和恢复。媒体条件等导致 contents 与实体盒动态切换时报告诊断。暂未覆盖替换控件、完整行内排版和辅助技术的展平语义。
+
+脚本和 Rust 宿主在完整投影下使用同父节点重排。列表反转时保留具有稳定键的节点及焦点。存在弹层、身份变化或局部投影时仍走原有回退路径，不保证保留焦点。`tools/css-compat/contents_order.py` 对照 Chrome，检查 Enter 触发反转后按钮的位置、序号样式、焦点和后续 Tab 顺序。`--rust` 检查两种 Rust 宿主，`--boxed` 检查普通 Flex 容器。隐藏和恢复后的反向 Tab 顺序由 `contents.py` 验证。
+
+固定展平在 ae5b1ce 上的六库复测通过 101/101，59 个样本仍有警告，共 2033 条、52 组。
+
+`tools/css-compat/drop_shadow.py` 和 `drop_shadow_blur.py` 比较透明父盒中的子项轮廓、正负偏移、连续阴影、颜色反转顺序、4px 标准差及复选框切换后的清除和恢复。每个状态在 Chrome 与两种 Rust 宿主上对照三个 96×96 区域。零模糊用例还通过 `--script` 对照两个脚本宿主。RVUI LayerFilter 新增 tag 2，使用阴影的文档需要新版宿主。
+
+### 软件多层背景
+
+矩形 div 布局盒支持由 2 至 15 张渐变图组成的 background-image 列表或纯图像 background 简写。第一张位于最上方，独立 background-color 位于最下方。使用横向或纵向线性渐变、椭圆径向渐变和等宽高盒中的锥形渐变。各图必须使用 2 至 256 个严格递增的归一化色标。单独使用 background-image:none 保留底色，background 简写会重置旧图层。不支持混入 URL、重复图案、同位置硬色标或为每层单独指定尺寸及位置。图层需要软件渲染，延续 CSS-43 的可见溢出限制，当前对照均使用 overflow:hidden。RVUI 使用 Effects 的图像标记 4 和 LayerField 的线性标记 2，旧标记不变。
+
+`tools/css-compat/background_stack_bytes.py` 验证显式 8 位颜色的叠放顺序、透明底图、清除与恢复。独立严格探针 `background_stack.py` 保留百分比透明度差异。第三个 96×96 区域在初始和恢复状态下，Chrome 将 50% 红色渐变叠在蓝底上，红通道 127 和 128 各占一半。Ruvis 0.2.3 以 8 位颜色绘制，红通道为 128。两种 Rust 宿主各有 4608 个差异像素，区域 MAE 为 0.1667，清除后恢复一致。此探针当前未通过。
+
+Ruvis 已登记 CSS-47。`tools/css-compat/background_precision.py` 独立比较 Chrome 中 50% 和 128/255 透明度、纯色、单层渐变和透明上层叠加。只有 50% 渐变出现两个红通道值，移除透明上层或横移 1px 均不改变两种像素的数量。没有在 Ruvue 添加颜色补偿。
+
+### 线性渐变和透明度遮罩
+
+软件绘制的矩形 div 可使用轴向和角落关键字线性渐变作为背景或单层透明度遮罩。角落方向按盒子宽高计算，支持交换方向关键字。任意斜角仍保留诊断。
+
+`tools/css-compat/linear_masks.py` 对照水平、负四分之一圈和无单位零角度的遮罩，验证清除与恢复。两种宿主各两种模式均与 Chrome 一致。独立严格探针 `linear_fields.py` 仍未通过。96×64 盒子初始及恢复时，对角遮罩有 17 个差异像素，对角背景有 1502 个，RGB 通道最大差值均为 1。水平遮罩及清除后的三个区域均一致。
+
+Ruvis 0.2.3 的软件背景图层按损伤裁剪区采样，可能超出盒子边界（CSS-43）。最终级联后任一轴仍允许可见溢出时，Ruvue 对这类图层给出诊断，保留溢出设置。普通背景和原生渐变沿用各自的绘制路径。
+
+### 显式继承尺寸
+
+支持尺寸声明的非根盒可对宽、高及最小和最大尺寸使用 `inherit`、`initial` 和 `unset`，包含水平书写模式下的逻辑别名。继承父元素已解析的字号相对长度，百分比仍由子元素的包含块确定。尺寸属性默认不继承。`@supports` 识别以上三个关键字。原有固有尺寸及包含块限制仍适用。
+
+`tools/css-compat/dimension_inherit.py` 比较父元素字号变化、百分比基准变化、最小宽度继承及复原。
+
+### 候选事件宿主的折叠内容
+
+`::details-content` 仅生成样式盒。事件树将该盒的命中关联到原始 `details`，子控件仍保留自己的事件目标。删除匿名盒不会卸载所有者监听。候选分支用 `tools/css-compat/details_events.py <CLI> <Ruvis>` 在两种模式下检查留白命中、子按钮、折叠和重新打开后的 `@pointerdown.self`。

@@ -1575,9 +1575,13 @@ impl Pass<'_> {
                 Role::Binding if a.name == "hidden" && !n.root && n.tag != "dialog" => link
                     .inline
                     .push(("hidden".into(), binding(&a.value, a.byte)?)),
-                Role::Binding if a.name == "v-show" => link
-                    .inline
-                    .push(("v-show".into(), binding(&a.value, a.byte)?)),
+                Role::Binding
+                    if a.name == "v-show"
+                        || (a.name == "rv-content-open" && a.spelling == "@[details-content]") =>
+                {
+                    link.inline
+                        .push(("v-show".into(), binding(&a.value, a.byte)?))
+                }
                 _ if a.spelling == ":disabled" => link.disabled = Some(binding(&a.value, a.byte)?),
                 _ if a.spelling == "disabled" => {
                     if !matches!(a.value.as_str(), "" | "disabled") {
@@ -2749,6 +2753,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     )
     .unwrap();
     writeln!(out, "const MOTION_MEDIA:bool={};", ui.motion_media).unwrap();
+    writeln!(
+        out,
+        "const EXTRA_AXES:[&[f32];3]=[&{:?},&{:?},&{:?}];",
+        ui.extra_axes[0], ui.extra_axes[1], ui.extra_axes[2]
+    )
+    .unwrap();
     writeln!(out, "const BREAKPOINTS:&[f32]=&{:?};", ui.breakpoints).unwrap();
     out.push_str("fn templates()->&'static [Template]{static DATA:&[Template]=&[\n");
     // Inherited selectors and tokens can differ even when the generated
@@ -2769,7 +2779,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             .iter()
             .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
         let row_start = out.len();
-        writeln!(out, "Template{{source_tag:{:?},", node.source_tag).unwrap();
+        writeln!(
+            out,
+            "Template{{source_tag:{:?},contents:{},",
+            node.source_tag,
+            node.primitive == "contents"
+        )
+        .unwrap();
         let mut attrs = String::new();
         writeln!(
             attrs,
@@ -3340,9 +3356,14 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     let data = if shared {
         "use ruvue_runtime::view::binary::motion::*;".to_owned()
     } else {
-        ruvue_view::binary::MOTION_SOURCE.replace(", serde::Serialize, serde::Deserialize)]", ")]")
+        ruvue_view::binary::MOTION_SOURCE
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("#[serde("))
+            .collect::<Vec<_>>()
+            .join("\n")
+            .replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
-    let mut out = include_str!("runtime.inc").replace("// @html_popovers",include_str!("popover.inc")).replace("// @popover_fallback",include_str!("popover_fallback.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @popover_fallback",include_str!("popover_fallback.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"

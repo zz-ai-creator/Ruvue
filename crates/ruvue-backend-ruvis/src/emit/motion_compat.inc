@@ -67,6 +67,7 @@ impl CssClocks {
         scene: &mut Scene,
         h: Handle,
         plan: Option<&CssPlan>,
+        _:bool,
         legacy: Option<(u32, bool, [f32; 3])>,
         opacity: f32,
         _: Option<ui::Ink>,

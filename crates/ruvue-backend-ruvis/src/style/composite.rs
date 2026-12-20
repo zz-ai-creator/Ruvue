@@ -20,7 +20,17 @@ const BLENDS: [&str; 16] = [
     "luminosity",
 ];
 
-fn filter(name: &str, value: &str) -> Option<LayerFilter> {
+fn filter(name: &str, value: &str, dark: bool, current: u32) -> Option<LayerFilter> {
+    if name == "drop-shadow" {
+        let shadows = super::parse_shadows(value, dark, current, true)?;
+        let [([x, y, sigma, _], rgba)] = shadows.motion.as_slice() else {
+            return None;
+        };
+        if x.abs() > 4096. || y.abs() > 4096. || *sigma > 64. {
+            return None;
+        }
+        return Some(LayerFilter::Shadow([*x, *y], *sigma, *rgba));
+    }
     if name == "hue-rotate" {
         let angle = if value.is_empty() {
             0.
@@ -105,7 +115,13 @@ fn filter(name: &str, value: &str) -> Option<LayerFilter> {
     Some(LayerFilter::Matrix(m))
 }
 
-pub(super) fn apply(out: &mut Composite, key: &str, v: &str) -> Option<()> {
+pub(super) fn apply(
+    out: &mut Composite,
+    key: &str,
+    v: &str,
+    dark: bool,
+    current: u32,
+) -> Option<()> {
     let v = v.trim().to_ascii_lowercase();
     let reset = matches!(v.as_str(), "initial" | "unset");
     if key == "mix-blend-mode" {
@@ -118,15 +134,23 @@ pub(super) fn apply(out: &mut Composite, key: &str, v: &str) -> Option<()> {
     }
     let mut filters = Vec::new();
     if !reset && v != "none" {
-        let mut text = v.as_str();
-        while !text.is_empty() {
-            let (name, tail) = text.split_once('(')?;
-            let (arg, rest) = tail.split_once(')')?;
+        let mut input = cssparser::Parser::new(&v);
+        while !input.is_exhausted() {
+            let name = input.expect_function().ok()?.to_string();
             if filters.len() == 16 {
                 return None;
             }
-            filters.push(filter(name, arg.trim())?);
-            text = rest.trim_start();
+            let op = input
+                .parse_nested_block(|p| -> Result<_, cssparser::ParseError<()>> {
+                    let start = p.position();
+                    while !p.is_exhausted() {
+                        p.next()?;
+                    }
+                    filter(&name, p.slice_from(start).trim(), dark, current)
+                        .ok_or_else(cssparser::ParseError::unexpected_token)
+                })
+                .ok()?;
+            filters.push(op);
         }
         if filters.is_empty() {
             return None;
@@ -149,6 +173,10 @@ pub(super) fn emit(c: &Composite) -> String {
         .filters
         .iter()
         .map(|f| match f {
+            LayerFilter::Shadow(offset, sigma, rgba) => format!(
+                "ui::Effect::Shadow({offset:?},{:?},ui::Ink::Rgba({rgba}))",
+                2. * sigma
+            ),
             LayerFilter::Blur(v) => format!("ui::Effect::Blur({v:?})"),
             LayerFilter::Matrix(m) => format!("ui::Effect::ColorMatrix({m:?})"),
         })
@@ -159,6 +187,7 @@ pub(super) fn emit(c: &Composite) -> String {
 
 #[test]
 fn filter_lists_are_atomic_and_independent() {
+    let apply = |out: &mut Composite, key: &str, v: &str| apply(out, key, v, false, 255);
     let mut fx = Composite::default();
     apply(&mut fx, "filter", "brightness(80%) invert(1)").unwrap();
     apply(&mut fx, "backdrop-filter", "blur(4px)").unwrap();
@@ -178,4 +207,57 @@ fn filter_lists_are_atomic_and_independent() {
     apply(&mut fx, "filter", "none").unwrap();
     assert!(fx.filters.is_empty());
     assert_eq!((fx.backdrop, fx.blend), (4., 1));
+}
+
+#[test]
+fn shadows_use_alpha_and_reject_non_filter_syntax_atomically() {
+    let mut fx = Composite::default();
+    apply(
+        &mut fx,
+        "filter",
+        "drop-shadow(-2px 4px 3px) drop-shadow(rgb(255 0 0 / 50%) 1px 0) invert(1)",
+        false,
+        0x12345678,
+    )
+    .unwrap();
+    assert_eq!(
+        fx.filters[0],
+        LayerFilter::Shadow([-2., 4.], 3., 0x12345678)
+    );
+    assert_eq!(fx.filters[1], LayerFilter::Shadow([1., 0.], 0., 0xff000080));
+    let before = fx.clone();
+    for bad in [
+        "1px",
+        "none",
+        "inset 0 0",
+        "1px 2px 3px 0",
+        "1px red 2px",
+        "1px 2px -1px",
+        "0 0 65px",
+        "4097px 0",
+        "0 0,0 0",
+    ] {
+        assert!(
+            apply(
+                &mut fx,
+                "filter",
+                &format!("invert(1) drop-shadow({bad})"),
+                false,
+                255
+            )
+            .is_none(),
+            "{bad}"
+        );
+        assert_eq!(fx, before);
+    }
+    assert!(
+        apply(
+            &mut fx,
+            "backdrop-filter",
+            "drop-shadow(2px 2px)",
+            false,
+            255
+        )
+        .is_none()
+    );
 }

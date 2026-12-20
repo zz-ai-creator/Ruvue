@@ -107,6 +107,11 @@ impl Live {
             }
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
+            if spec.source_tag=="$details-content" {
+                tree.project_box(h,parent.ok_or("Missing details event owner")?);
+                state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),Vec::new()));
+                continue;
+            }
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
             if checkbox || radio {
                 sync_choice(el)?;

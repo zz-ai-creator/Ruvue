@@ -692,15 +692,13 @@ pub(super) fn disclosures(c: &mut Component) -> ResultAt<()> {
             summary.attributes.push(attr(":aria-expanded", &open, at));
             n.attributes.push(attr(":rv-disclosure", &open, at));
             for child in elements {
-                if child.source_tag == "summary"
-                    || child
-                        .attributes
-                        .iter()
-                        .any(|a| matches!(a.name.as_str(), "v-show" | "hidden"))
-                {
-                    return Err((child.byte,"Use a single summary and place visibility conditions inside a details content element".into()));
+                if child.source_tag == "summary" {
+                    return Err((child.byte, "Use a single summary inside details".into()));
                 }
-                child.attributes.push(attr(":v-show", &open, at));
+                // Keep disclosure suppression independent of author visibility.
+                let mut gate = attr(":rv-content-open", &open, at);
+                gate.spelling = "@[details-content]".into();
+                child.attributes.push(gate);
             }
         }
         for child in &mut n.children {
@@ -776,6 +774,29 @@ mod tests {
             let mut c = prepared(body);
             let (_, error) = normalize(&mut c).unwrap_err();
             assert!(error.contains(message), "{error}");
+        }
+    }
+
+    #[test]
+    fn absent_ancestor_class_does_not_project_disclosure_content() {
+        for (class, expected) in [("other", false), ("group", true)] {
+            let src = format!(
+                r#"<template><window><div class="{class}"><details>
+                <summary>Toggle</summary><button>Child</button>
+                </details></div></window></template>
+                <style>.group details[open]::details-content {{ padding:10px }}</style>"#
+            );
+            let mut c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            disclosures(&mut c).unwrap();
+            crate::emit::generated::expand(&mut c);
+            let details = &c.root.children[0].children[0];
+            assert_eq!(
+                details
+                    .children
+                    .iter()
+                    .any(|n| n.source_tag == "$details-content"),
+                expected
+            );
         }
     }
 }

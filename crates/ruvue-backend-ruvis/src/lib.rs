@@ -278,6 +278,11 @@ pub fn registry_02_host(source: &str) -> String {
     ).replace(include_str!("emit/script_motion.inc"),"fn motion(_: &mut Scene,_:Handle,_:&mut Slot,_:bool,_:app::Motion)->Option<(R,bool)>{Some((R::Unsupported,false))}")
 }
 
+/// Raw-input revision 1 exposes the exact device scale before layout.
+pub fn media_scale_host(source: &str) -> String {
+    source.replace("/* @media_scale */ None", "Some(_scene.scale_factor())")
+}
+
 /// Prefer per-handle queries when the renderer advertises clip-bounds 1.
 pub fn clip_bounds_host(source: &str) -> String {
     source

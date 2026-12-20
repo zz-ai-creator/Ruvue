@@ -214,6 +214,7 @@ mod flow;
 pub use flow::Flow;
 mod css;
 pub mod css_diagnostics;
+pub mod font_variants;
 pub mod native;
 /// Shared CSS color expressions for feature queries and native painting.
 pub mod perceptual;
@@ -421,6 +422,21 @@ pub struct FrameDeclaration {
     pub byte: usize,
 }
 
+/// Inclusive lower/upper bounds for logical height, width-to-height ratio and resolution (dppx).
+#[derive(Debug, Clone, Copy, Serialize, Default, PartialEq)]
+pub struct ViewportRanges(pub [[Option<f32>; 2]; 3]);
+impl ViewportRanges {
+    pub fn empty(&self) -> bool {
+        self.0 == [[None; 2]; 3]
+    }
+    pub fn matches(&self, values: [f32; 3]) -> bool {
+        self.0
+            .iter()
+            .zip(values)
+            .all(|([lo, hi], v)| lo.is_none_or(|x| v >= x) && hi.is_none_or(|x| v <= x))
+    }
+}
+
 /// A definition stays distinct until the active media and layer are known.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Keyframes {
@@ -434,6 +450,8 @@ pub struct Keyframes {
     pub prefers_dark: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landscape: Option<bool>,
+    #[serde(default, skip_serializing_if = "ViewportRanges::empty")]
+    pub viewport_ranges: ViewportRanges,
     pub layer: Vec<String>,
     pub byte: usize,
 }
@@ -516,6 +534,8 @@ pub struct CssScope {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StyleRule {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub starting: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub css_scope: Option<CssScope>,
     /// Boundary markers enter (true) or leave (false) a CSS scope.
@@ -546,6 +566,8 @@ pub struct StyleRule {
     pub prefers_dark: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landscape: Option<bool>,
+    #[serde(default, skip_serializing_if = "ViewportRanges::empty")]
+    pub viewport_ranges: ViewportRanges,
     pub byte: usize,
     pub class: String,
     pub values: Vec<Declaration>,

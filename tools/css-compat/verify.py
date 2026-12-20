@@ -76,17 +76,35 @@ def main():
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check")
     run("imports", *python, HERE / "run.py", cli, out / "imports")
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
-    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "hue", "orientation", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
+    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
+    run("dimension-inherit-script", *python, HERE / "dimension_inherit.py", cli, "--browser", browser, "--script")
+    run("linear-masks-script", *python, HERE / "linear_masks.py", cli, "--browser", browser, "--script")
+    run("background-stack-script", *python, HERE / "background_stack_bytes.py", cli, "--browser", browser, "--script")
+    run("drop-shadow-script", *python, HERE / "drop_shadow.py", cli, "--browser", browser, "--script")
+    run("starting-style", *python, HERE / "starting_style.py", cli, "--browser", browser)
+    run("starting-scale", *python, HERE / "starting_style.py", cli, "--browser", browser, "--scale")
+    run("starting-ancestor", *python, HERE / "starting_style.py", cli, "--browser", browser, "--scale", "--ancestor")
+    run("starting-delayed-translate", *python, HERE / "starting_style.py", cli, "--browser", browser, "--translate", "--ancestor")
+    run("font-shorthand", *python, HERE / "font_shorthand.py", cli, "--browser", browser)
+    run("constraint-focus", *python, HERE / "constraints.py", cli, "--browser", browser, "--focus-chain")
     run("text-background-clipped", *python, HERE / "text_background.py", cli, "--browser", browser, "--clipped")
     run("text-bound-clipped", *python, HERE / "text_bound.py", cli, "--clipped")
     for name, flags in [("popover", []), ("popover-rust", ["--rust"]), ("popover-autofocus", ["--autofocus"])]:
         run(name, *python, HERE / "popover.py", cli, "--browser", browser, *flags)
+    run("contents", *python, HERE / "contents.py", cli, "--browser", browser)
+    run("contents-order", *python, HERE / "contents_order.py", cli, "--browser", browser)
+    run("boxed-order", *python, HERE / "contents_order.py", cli, "--browser", browser, "--boxed")
+    run("contents-order-rust", *python, HERE / "contents_order.py", cli, "--browser", browser, "--rust")
+    run("contents-grid", *python, HERE / "contents.py", cli, "--browser", browser, "--grid")
+    run("details-content", *python, HERE / "details_content.py", cli, "--browser", browser)
+    run("details-content-owner", *python, HERE / "details_content.py", cli, "--browser", browser, "--owner-state")
+    run("details-content-inherit", *python, HERE / "details_content.py", cli, "--browser", browser, "--inherit")
     run("disclosure", *python, HERE / "disclosure.py", cli, "--browser", browser)
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")
     run("siblings-flex", *python, HERE / "siblings.py", cli, "--browser", browser, "--flex", "--strict")
     run("gallery", *python, GALLERY / "gallery.py", "--cli", cli, "--browser", browser)
-    for name in ("interaction", "text_case", "open_state", "overlay_state", "overlay_relations", "editable", "intrinsic_text"):
+    for name in ("interaction", "text_case", "open_state", "overlay_state", "overlay_relations", "editable", "intrinsic_text", "font_variant"):
         run(name, *python, HERE / (name + ".py"), cli)
     run("release", *python, ROOT / "tools/motion/release.py", cli)
     if digest(cli) != fingerprint:

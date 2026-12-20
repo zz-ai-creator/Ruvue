@@ -14,9 +14,13 @@ pub(crate) struct Style {
     animation_input: Option<std::sync::Arc<motion::AnimationInput>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) important: Vec<String>,
+    #[serde(skip)]
+    pub(crate) contents: bool,
     pub(crate) layout: BTreeMap<String, String>,
     #[serde(skip)]
     pub(crate) flex_declaration: Option<usize>,
+    #[serde(skip)]
+    computed_dimensions: BTreeMap<String, String>,
     #[serde(skip)]
     viewport: BTreeMap<String, (Length, bool)>,
     #[serde(skip)]
@@ -200,6 +204,9 @@ fn color_for_shadow(s: &str) -> Option<(u32, u8)> {
     color(s)
 }
 fn box_shadows(s: &str, dark: bool, current: u32) -> Option<Shadows> {
+    parse_shadows(s, dark, current, false)
+}
+fn parse_shadows(s: &str, dark: bool, current: u32, filter: bool) -> Option<Shadows> {
     let foreground = (current >> 8, current as u8);
     if s.eq_ignore_ascii_case("none") {
         return Some(Shadows::default());
@@ -279,7 +286,7 @@ fn box_shadows(s: &str, dark: bool, current: u32) -> Option<Shadows> {
                     lengths.push(n);
                 }
             }
-            if lengths.len() < 2 {
+            if lengths.len() < 2 || (filter && (inset || lengths.len() > 3)) {
                 return Err(error());
             }
             lengths.resize(4, 0.);
@@ -697,6 +704,20 @@ pub(super) fn inherited_ids(
         .collect()
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Viewport {
+    pub width: f32,
+    pub extra: [f32; 3],
+}
+impl From<f32> for Viewport {
+    fn from(width: f32) -> Self {
+        Self {
+            width,
+            extra: [0., 0., 1.],
+        }
+    }
+}
+
 impl Style {
     pub(super) fn retain_tokens(&mut self, reads: Option<&[String]>) {
         let Some(reads) = reads else {
@@ -874,10 +895,55 @@ impl Style {
         parent: Option<&Self>,
         active: &[&str],
         state: usize,
-        viewport: f32,
+        viewport: impl Into<Viewport>,
     ) -> Result<Self, Error> {
-        let mut style = Self::cascade(node, rules, parent, active, state, viewport)?;
+        let viewport = viewport.into();
+        let regular: Vec<_>;
+        let has_start = rules.iter().any(|r| r.starting);
+        let normal = if has_start {
+            regular = rules.iter().copied().filter(|r| !r.starting).collect();
+            regular.as_slice()
+        } else {
+            rules
+        };
+        let mut style = Self::cascade(node, normal, parent, active, state, viewport)?;
+        if has_start {
+            // The before-change style includes both sets of declarations, with
+            // original specificity, source order, importance and layer order.
+            let initial = Self::cascade(node, rules, parent, active, state, viewport)?;
+            if let (Some(target), Some(source)) =
+                (&mut style.effects.motion, initial.effects.motion.as_ref())
+            {
+                for (key, value) in &source.base {
+                    if !matches!(
+                        key.as_str(),
+                        "opacity" | "scale" | "rotate" | "translate" | "transform"
+                    ) || target.base.iter().any(|(k, v)| k == key && v == value)
+                    {
+                        continue;
+                    }
+                    if target
+                        .transitions
+                        .iter()
+                        .rev()
+                        .find(|t| t.name == "all" || t.name == *key)
+                        .is_some_and(|t| i128::from(t.duration) + i128::from(t.delay) > 0)
+                    {
+                        target.starting.push((key.clone(), value.clone()));
+                    }
+                }
+            }
+        }
+        // The anonymous box supplies inherited values and layout context, but
+        // selectors must continue from the originating details element.
+        if node.source_tag == "$details-content"
+            && let Some(owner) = parent
+        {
+            style.paths.clone_from(&owner.paths);
+            style.scope_hops.clone_from(&owner.scope_hops);
+        }
         if node.attribute("hidden").is_some() {
+            style.contents = false;
             style
                 .layout
                 .insert("display".into(), "Display::None".into());
@@ -892,6 +958,7 @@ impl Style {
             style.background = None;
             style.alpha = None;
             style.effects.gradient = None;
+            style.effects.underlays.clear();
             style.effects.layer_background = None;
             style.effects.overlay = None;
             motion::partition_canvas(&mut style.effects.motion, false);
@@ -913,7 +980,7 @@ impl Style {
         parent: Option<&Self>,
         active: &[&str],
         state: usize,
-        viewport: f32,
+        viewport: Viewport,
     ) -> Result<Self, Error> {
         if node.source_tag == "$viewport" {
             let root = &node.children[0];
@@ -1137,10 +1204,15 @@ impl Style {
             if rule.landscape.is_some_and(|v| v != (state & 32768 != 0)) {
                 continue;
             }
-            if rule.media_upper.is_some_and(|max| viewport > max)
-                || !rule
-                    .media
-                    .is_none_or(|(min, x)| if min { viewport >= x } else { viewport <= x })
+            if !rule.viewport_ranges.matches(viewport.extra)
+                || rule.media_upper.is_some_and(|max| viewport.width > max)
+                || !rule.media.is_none_or(|(min, x)| {
+                    if min {
+                        viewport.width >= x
+                    } else {
+                        viewport.width <= x
+                    }
+                })
             {
                 continue;
             }
@@ -1364,8 +1436,11 @@ impl Style {
                 if !matches!(d.name.as_str(), "font" | "font-size") {
                     return None;
                 }
-                let raw = match values::resolve_checked(&d.source, &style.tokens, Some(font_units))
-                {
+                let raw = match values::resolve_checked(
+                    &d.source,
+                    &style.tokens,
+                    (d.name != "font").then_some(font_units),
+                ) {
                     Ok(raw) if raw.trim().is_empty() && origin.is_some() => {
                         return Some(inherited_size);
                     }
@@ -1381,8 +1456,11 @@ impl Style {
                 if raw.eq_ignore_ascii_case("inherit") || raw.eq_ignore_ascii_case("unset") {
                     return Some(inherited_size);
                 }
-                if d.name != "font-size" {
-                    return None;
+                if d.name == "font" {
+                    let font = ruvue_compiler::font_variants::font(&raw)?;
+                    let size = values::resolve_checked(&font.size, &style.tokens, Some(font_units))
+                        .ok()?;
+                    return px(&size).filter(|n| *n > 0. && *n <= 512.);
                 }
                 px(&raw).filter(|n| *n > 0. && *n <= 512.)
             })
@@ -1465,7 +1543,7 @@ impl Style {
                 let v = match values::resolve_checked(
                     &d.source,
                     if hint { &hint_tokens } else { &style.tokens },
-                    Some(if d.name == "font-size" {
+                    (d.name != "font").then_some(if d.name == "font-size" {
                         font_units
                     } else {
                         values::FontUnits {
@@ -1530,6 +1608,17 @@ impl Style {
                     return Ok(());
                 }
                 let mut v = v.as_str();
+                let dimension_key = matches!(
+                    d.name.as_str(),
+                    "width" | "height" | "min-width" | "max-width" | "min-height" | "max-height"
+                );
+                // Keep computed font units but resolve percentages against the
+                // inheriting box's own containing block, not its parent's basis.
+                if dimension_key && v.eq_ignore_ascii_case("inherit") {
+                    v = parent
+                        .and_then(|p| p.computed_dimensions.get(&d.name))
+                        .map_or("initial", String::as_str);
+                }
                 if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
                     match d.name.as_str() {
                         "width" | "height" | "min-width" | "min-height" | "top" | "right"
@@ -1600,7 +1689,15 @@ impl Style {
                             style.typography.spacing = src.typography.spacing;
                             return Ok(());
                         }
+                        "font-variant" => {
+                            for key in typography::VARIANTS {
+                                style.typography.copy_group(&src.typography, key);
+                            }
+                            return Ok(());
+                        }
                         "font-kerning"
+                        | "font-variant-alternates"
+                        | "font-variant-east-asian"
                         | "font-variant-ligatures"
                         | "font-variant-numeric"
                         | "font-variant-caps" => {
@@ -1890,6 +1987,39 @@ impl Style {
                         ),
                     )
                 };
+                if d.name == "font" {
+                    let font = ruvue_compiler::font_variants::font(v).ok_or_else(bad)?;
+                    let size = values::resolve_checked(&font.size, &style.tokens, Some(font_units))
+                        .map_err(|_| bad())?;
+                    let line = values::resolve_checked(
+                        &font.line,
+                        &style.tokens,
+                        Some(values::FontUnits {
+                            rem: style.rem.unwrap_or(16.),
+                            em: computed_size,
+                            font_percentage: true,
+                        }),
+                    )
+                    .map_err(|_| bad())?;
+                    style
+                        .set(d, "font-size", &size, node, use_dark)
+                        .ok_or_else(bad)?;
+                    style
+                        .set(d, "line-height", &line, node, use_dark)
+                        .ok_or_else(bad)?;
+                    style.weight = Some(font.weight);
+                    style.italic = font.italic;
+                    style.families = font.families;
+                    style.typography =
+                        typography::Typography::with_spacing(style.typography.spacing);
+                    if font.small_caps {
+                        style
+                            .typography
+                            .apply("font-variant-caps", "small-caps")
+                            .ok_or_else(bad)?;
+                    }
+                    return Ok(());
+                }
                 if edges.apply(&mut style, &d.name, v).ok_or_else(bad)? {
                     return Ok(());
                 }
@@ -1975,6 +2105,11 @@ impl Style {
                         return Err(bad());
                     }
                     style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
+                    if dimension_key {
+                        style
+                            .computed_dimensions
+                            .insert(d.name.clone(), v.to_owned());
+                    }
                 }
                 if d.name == "border-color" {
                     edges.current.fill(false);
@@ -2023,7 +2158,24 @@ impl Style {
                     "gap" => ("row-gap", Some("column-gap")),
                     _ => style.physical_edges(&d.name),
                 };
-                let grid_keys: &[&str] = match first {
+                let expanded_keys: &[&str] = match first {
+                    "font" => &[
+                        "font-size",
+                        "font-family",
+                        "font-style",
+                        "font-weight",
+                        "line-height",
+                        "font-kerning",
+                        "font-feature-settings",
+                        "font-variation-settings",
+                        "font-variant",
+                        "font-variant-caps",
+                        "font-variant-numeric",
+                        "font-variant-ligatures",
+                        "font-variant-east-asian",
+                        "font-variant-alternates",
+                    ],
+                    "font-variant" => typography::VARIANTS,
                     "grid" => &[
                         "grid-template-rows",
                         "grid-template-columns",
@@ -2041,7 +2193,7 @@ impl Style {
                 };
                 for key in std::iter::once(first)
                     .chain(second)
-                    .chain(grid_keys.iter().copied())
+                    .chain(expanded_keys.iter().copied())
                 {
                     let key = if key == "background-color" {
                         "background"
@@ -2319,8 +2471,18 @@ impl Style {
         {
             let Some(fill) = layer else { continue };
             let reason =
-                if !square && matches!(fill.field, ruvue_view::binary::LayerField::Conic(..)) {
+                if !square
+                    && (matches!(fill.field, ruvue_view::binary::LayerField::Conic(..))
+                        || index == 0
+                            && style.effects.underlays.iter().any(|f| {
+                                matches!(f.field, ruvue_view::binary::LayerField::Conic(..))
+                            }))
+                {
                     "conic-gradient requires equal definite dimensions"
+                } else if index == 0 && style.visible_overflow.contains(&true) {
+                    // Ruvis 0.2.3 samples each background over the damage clip,
+                    // including pixels outside the box when overflow is visible.
+                    "layer backgrounds require clipped overflow"
                 } else if index == 0
                     && (style.radii.iter().any(|v| *v != 0.) || !style.shadows.is_empty())
                 {
@@ -2336,6 +2498,9 @@ impl Style {
                         "warning: {}:{offset}: skipped declaration: {reason}",
                         file.display()
                     );
+                }
+                if index == 0 {
+                    style.effects.underlays.clear();
                 }
                 *layer = None;
             } else {
@@ -2425,6 +2590,7 @@ impl Style {
             self.themed_button = false;
         }
         if key == "display" {
+            self.contents = false;
             self.atomic_inline = matches!(v, "inline-block" | "inline-flex" | "inline-grid");
         }
         let field = key.replace('-', "_");
@@ -2433,6 +2599,9 @@ impl Style {
             | "font-feature-settings"
             | "font-variation-settings"
             | "font-kerning"
+            | "font-variant"
+            | "font-variant-alternates"
+            | "font-variant-east-asian"
             | "font-variant-ligatures"
             | "font-variant-numeric"
             | "font-variant-caps"
@@ -2502,12 +2671,23 @@ impl Style {
             "background" | "background-image"
                 if node.tag == "div"
                     && !matches!(node.source_tag.as_str(), "html" | "body")
-                    && (v.starts_with("conic-gradient(") || v.starts_with("radial-gradient(")) =>
+                    && (v.starts_with("conic-gradient(")
+                        || v.starts_with("radial-gradient(")
+                        || v.starts_with("linear-gradient(")
+                            && (layers::multiple(v)
+                                || (effects::gradient(v).is_none()
+                                    && effects::overlay(v, dark).is_none()))) =>
             {
                 let current = self
                     .text_alpha
                     .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
-                let fill = layers::parse(v, current)?;
+                let (fill, underlays) = if layers::multiple(v) {
+                    let mut layers = layers::stack(v, current)?;
+                    (layers.remove(0), layers)
+                } else {
+                    (layers::parse(v, current)?, vec![])
+                };
+                self.effects.underlays = underlays;
                 if key == "background" {
                     self.background = None;
                     self.alpha = None;
@@ -2524,6 +2704,7 @@ impl Style {
                     self.background = None;
                     self.alpha = None
                 }
+                self.effects.underlays.clear();
                 self.effects.layer_background = None;
                 self.effects.overlay = effects::overlay(v, dark);
                 self.effects.gradient = if v == "none" || self.effects.overlay.is_some() {
@@ -2541,6 +2722,7 @@ impl Style {
             "background" | "background-color" => {
                 if key == "background" {
                     self.effects.overlay = None;
+                    self.effects.underlays.clear();
                     self.effects.layer_background = None;
                     self.effects.gradient = None
                 }
@@ -2790,7 +2972,10 @@ impl Style {
                 return Some(());
             }
             "filter" | "backdrop-filter" | "mix-blend-mode" if node.tag == "div" => {
-                return composite::apply(&mut self.effects.composite, key, v);
+                let current = self
+                    .text_alpha
+                    .unwrap_or((self.color.unwrap_or_default() << 8) | 255);
+                return composite::apply(&mut self.effects.composite, key, v, dark, current);
             }
             "text-wrap" | "text-wrap-mode" => {
                 self.wrap = match v {
@@ -2847,6 +3032,18 @@ impl Style {
             }
             "display" if v == "none" && !node.root => "Display::None".into(),
             "display" => match v {
+                "contents"
+                    if node.tag == "div"
+                        && !node.root
+                        && !matches!(
+                            node.source_tag.as_str(),
+                            "html" | "body" | "window" | "dialog"
+                        )
+                        && node.attribute("popover").is_none() =>
+                {
+                    self.contents = true;
+                    "Display::None"
+                }
                 "inline-block" if node.source_tag == "button" => "Display::Flex",
                 "inline-block" => "Display::Block",
                 "inline-flex" | "flex" => "Display::Flex",
@@ -4371,6 +4568,37 @@ mod selector_list_tests {
     }
 
     #[test]
+    fn keyframes_follow_height_and_ratio_even_without_conditional_declarations() {
+        let c = ruvue_compiler::compile(
+            r#"<template><div class="item"/></template>
+            <style>
+            @media (min-height:240px) and (aspect-ratio >= 4/3) {
+                @keyframes pulse {from {opacity:0} to {opacity:1}}
+            }
+            .item { animation:pulse 1s linear forwards }
+            </style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        for (height, expected) in [(240., true), (239., false), (241., false), (240., true)] {
+            let viewport = Viewport {
+                width: 320.,
+                extra: [height, 320. / height, 1.],
+            };
+            let style = Style::lower(&c.root, &rules, None, &[], 0, viewport).unwrap();
+            assert_eq!(
+                style
+                    .effects
+                    .motion
+                    .as_ref()
+                    .is_some_and(|m| !m.animations.is_empty()),
+                expected,
+                "{height}"
+            );
+        }
+    }
+    #[test]
     fn substituted_animation_name_and_timing_bind_after_cascade() {
         let c = ruvue_compiler::compile(
             r#"<template><div class="item"/></template>
@@ -4395,6 +4623,58 @@ mod selector_list_tests {
                 .as_ref()
                 .is_none_or(|m| m.animations.is_empty())
         );
+    }
+    #[test]
+    fn entry_style_uses_the_same_cascade_without_overwriting_target() {
+        use ruvue_view::binary::motion::CssValue;
+        let src = r#"<template><div class="item"/></template><style>
+        .item { --start:.2; opacity:.9; transition:opacity 1s,scale 1s;
+            @starting-style {opacity:var(--start);scale:.5}
+        }
+        @media (height > 200px){@starting-style {.item{opacity:.3!important}}}
+        .item {opacity:.7}
+        </style>"#;
+        let c = ruvue_compiler::compile(src, std::path::Path::new(".")).unwrap();
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        for height in [200., 201.] {
+            let style = Style::lower(
+                &c.root,
+                &rules,
+                None,
+                &[],
+                0,
+                Viewport {
+                    width: 320.,
+                    extra: [height, 320. / height, 1.],
+                },
+            )
+            .unwrap();
+            assert_eq!(style.effects.opacity, Some(0.7));
+            let plan = style.effects.motion.unwrap();
+            assert!(
+                plan.starting
+                    .contains(&("scale".into(), CssValue::Pair([0.5, 0.5])))
+            );
+            assert_eq!(
+                plan.starting
+                    .contains(&("opacity".into(), CssValue::Scalar(0.3))),
+                height > 200.
+            );
+        }
+        for bad in [
+            "@starting-style bad{opacity:0}",
+            "@starting-style{display:none}",
+            "@starting-style{@starting-style{opacity:0}}",
+        ] {
+            assert!(
+                ruvue_compiler::compile(
+                    &format!("<template><div/></template><style>div{{{bad}}}</style>"),
+                    std::path::Path::new(".")
+                )
+                .is_err(),
+                "{bad}"
+            );
+        }
     }
     #[test]
     fn measured_transitions_follow_the_final_cascade() {
@@ -4532,6 +4812,47 @@ mod selector_list_tests {
     }
 
     #[test]
+    fn font_shorthand_separates_parent_and_element_units() {
+        let style=css_box(r#"padding-left:1em; letter-spacing:2px; font-feature-settings:"tnum"; --family:"Test Face", sans-serif; font:italic small-caps 600 125%/1.5em var(--family) !important; font-weight:300"#).unwrap();
+        assert_eq!(style.size, Some(20.));
+        assert_eq!(style.line, Some(30.));
+        assert_eq!(style.layout["padding.left"], "length(20.0)");
+        assert_eq!(style.families, ["Test Face", "sans-serif"]);
+        assert!(style.italic);
+        assert_eq!(style.weight, Some(600));
+        assert_eq!(style.typography.features, [(*b"smcp", 1)]);
+        assert_eq!(style.typography.spacing, 2.);
+        assert!(style.important.contains(&"font-family".into()));
+        let s = css_box("font:italic 10px/1.5 Arial;font:12pt serif").unwrap();
+        assert_eq!((s.size, s.italic, s.line_factor), (Some(16.), false, None));
+        for v in [
+            "font:menu",
+            "font:bold bold 10px Arial",
+            "font:10px/0 Arial",
+            "font:16px",
+            "font:italic 1px Arial,",
+        ] {
+            assert!(css_box(v).is_err(), "{v}");
+        }
+    }
+    #[test]
+    fn variant_shorthand_respects_important_and_independent_features() {
+        let style=css_box(r#"font-variant-numeric: tabular-nums; font-variant: ruby small-caps !important; font-variant-caps: normal; font-kerning: none; font-feature-settings: "hist" 1"#).unwrap();
+        assert_eq!(
+            style.typography.features,
+            [(*b"kern", 0), (*b"smcp", 1), (*b"ruby", 1), (*b"hist", 1)]
+        );
+        for key in typography::VARIANTS {
+            assert!(style.important.iter().any(|item| item == key));
+        }
+        let reset = css_box(
+            "font-variant: tabular-nums small-caps; font-kerning: none; font-variant:initial",
+        )
+        .unwrap();
+        assert_eq!(reset.typography.features, [(*b"kern", 0)]);
+        assert!(css_box("font-variant: ruby simplified traditional").is_err());
+    }
+    #[test]
     fn shorthand_priority_defaults_and_units() {
         let s=css_box("display:flex; --g:normal 6pt; grid-gap:var(--g); grid-row-gap:1pc!important; row-gap:2px; flex-direction:column; flex-flow:wrap; place-content:center end!important; justify-content:start; padding-left:clamp(1px,calc(1in - 6pt),100px); padding-right:max(2px,min(20px,1pc)); outline:2px solid red;outline:-0.0; color:rebeccapurple").unwrap();
         for (key, val) in [
@@ -4576,6 +4897,21 @@ mod selector_list_tests {
                 .transform
                 .is_none()
         );
+    }
+    #[test]
+    fn size_inheritance_uses_computed_units_and_preserves_percentages() {
+        let c = ruvue_compiler::compile(r#"<template><window><div class="parent"><div class="child"/></div></window></template>
+        <style>.parent{font-size:20px;width:5em;height:50%;min-inline-size:2em;max-height:50vh}
+        .child{font-size:10px;width:75vw;inline-size:inherit;height:inherit;min-width:inherit;max-height:inherit}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let outer = &c.root.children[0];
+        let a = Style::lower(outer, &refs, None, &[], 0, 800.).unwrap();
+        let b = Style::lower(&outer.children[0], &refs, Some(&a), &[], 0, 800.).unwrap();
+        assert_eq!(b.layout["size.width"], "length(100.0)");
+        assert_eq!(b.layout["min_size.width"], "length(40.0)");
+        assert_eq!(b.layout["size.height"], a.layout["size.height"]);
+        assert!(!b.viewport.contains_key("size.width"));
+        assert_eq!(b.viewport["max_size.height"], a.viewport["max_size.height"]);
     }
     #[test]
     fn size_and_paint_resets_clear_previous_values() {

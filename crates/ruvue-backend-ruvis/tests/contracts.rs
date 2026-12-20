@@ -2719,3 +2719,22 @@ fn manual_popover_keeps_source_and_invoker_metadata() {
         );
     }
 }
+
+#[test]
+fn software_layer_background_respects_final_overflow() {
+    let project = Project::new("layer-overflow");
+    let path = project.0.join("App.rv");
+    for (css, supported) in [
+        ("overflow:clip", true),
+        ("overflow:visible;overflow:hidden", true),
+        ("overflow:visible", false),
+        ("overflow:visible;background-image:none", true),
+    ] {
+        project.write("App.rv",&format!(r#"<template><window><div class="sample"/></window></template><style>.sample {{width:64px;height:32px;background-image:linear-gradient(to top right,red,blue);{css}}}</style>"#));
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(result.is_ok(), supported, "{css}");
+        if let Err(err) = result {
+            assert!(format!("{err:?}").contains("layer backgrounds require clipped overflow"));
+        }
+    }
+}

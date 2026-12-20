@@ -177,11 +177,11 @@ impl Inline {
     }
 }
 // @css_motion
-fn css_layers(background:Option<ui::LayerFill>,mask:Option<ui::LayerFill>,filters:Vec<ui::Effect>,backdrop_blur:f32,blend:u8)->Option<ui::LayerStyle>{
+fn css_layers(background:Vec<ui::LayerFill>,mask:Option<ui::LayerFill>,filters:Vec<ui::Effect>,backdrop_blur:f32,blend:u8)->Option<ui::LayerStyle>{
     use ui::BlendMode::*;
-    if background.is_none() && mask.is_none() && filters.is_empty() && backdrop_blur==0. && blend==0 {return None;}
+    if background.is_empty() && mask.is_none() && filters.is_empty() && backdrop_blur==0. && blend==0 {return None;}
     let blend=[SourceOver,Multiply,Screen,Overlay,Darken,Lighten,ColorDodge,ColorBurn,HardLight,SoftLight,Difference,Exclusion,Hue,Saturation,Color,Luminosity][blend as usize];
-    Some(ui::LayerStyle{backgrounds:background.into_iter().collect(),mask,filters,backdrop_blur,blend})
+    Some(ui::LayerStyle{backgrounds:background,mask,filters,backdrop_blur,blend})
 }
 #[derive(Clone)]
 struct Effects {
@@ -379,6 +379,7 @@ type TypographySpec = (f32, ViewTable<([u8;4],u16)>, ViewTable<([u8;4],f32)>);
 struct Template {
     text_case: ViewTable<u8>,
     relations: ViewTable<[usize; 4]>,
+    contents: bool,
     source_tag: &'static str,
     runs: ViewTable<(u8, &'static str)>,
     href: Option<&'static str>,
@@ -533,6 +534,7 @@ struct Desired {
 
     key: Key,
     parent: Option<Key>,
+    layout_parent: Option<Key>,
     text: Option<String>,
     sections: Vec<String>,
     inline: Vec<Inline>,
@@ -564,10 +566,13 @@ struct Mounted {
     width: Dimension,
     height: Dimension,
     rtl: bool,
+    // Suppression by an ancestor affects rendering, never the child's computed display.
+    ancestor_hidden: bool,
     hidden: bool,
     handle: Handle,
     instance: u64,
     parent: Option<Key>,
+    layout_parent: Option<Key>,
     variant: usize,
     text: Option<String>,
     sections: Vec<String>,
@@ -590,13 +595,42 @@ struct LayoutObservation {
     // Distinguish the first sample from a mounted but invisible node.
     last: Option<Option<[f32; 4]>>,
 }
-fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) -> usize {
+fn media_scale(_scene:&Scene) -> Option<f32> {
+    /* @media_scale */ None
+}
+fn style_group(reduce: bool, scene: &Scene, switches: usize, theme: usize) -> usize {
+    let viewport=scene.logical_size();
     let width = viewport[0];
     let band = BREAKPOINTS.partition_point(|&n| n < width)
         + BREAKPOINTS.partition_point(|&n| n <= width);
-    let widths = BREAKPOINTS.len()*2+1;
-    let band = band + widths * usize::from(ORIENTATION_MEDIA && width > viewport[1]);
-    let band = if MOTION_MEDIA && reduce {band + (widths << usize::from(ORIENTATION_MEDIA))} else {band};
+    let mut bands = BREAKPOINTS.len()*2+1;
+    let mut band=band;
+    for (axis,value) in [viewport[1],width/viewport[1]].into_iter().enumerate() {
+        let points=&EXTRA_AXES[axis];
+        band+=bands*(points.partition_point(|&n|n<value)+points.partition_point(|&n|n<=value));
+        bands*=points.len()*2+1;
+    }
+    // Compare in logical pixels using the same f32 division as Scene.
+    // This avoids rounding a fractional scale twice at exact boundaries.
+    let resolution=&EXTRA_AXES[2];
+    if !resolution.is_empty() {
+        let physical=scene.physical_size();
+        let scale=media_scale(scene);
+        let compare=|edge:f32| {
+            if let Some(scale)=scale {return scale.total_cmp(&edge);}
+            if edge==0. {return std::cmp::Ordering::Greater;}
+            for i in 0..2 {
+                if physical[i]==0 {continue;}
+                let order=(physical[i] as f32 / edge).total_cmp(&viewport[i]);
+                if !order.is_eq(){return order;}
+            }
+            std::cmp::Ordering::Equal
+        };
+        band+=bands*(resolution.partition_point(|&n|compare(n).is_gt())+resolution.partition_point(|&n|!compare(n).is_lt()));
+        bands*=resolution.len()*2+1;
+    }
+    let band = band + bands * usize::from(ORIENTATION_MEDIA && width > viewport[1]);
+    let band = if MOTION_MEDIA && reduce {band + (bands << usize::from(ORIENTATION_MEDIA))} else {band};
     ((band << SWITCH_COUNT) + switches) * 2 + theme
 }
 #[derive(Default)]
@@ -689,6 +723,8 @@ struct Live {
     popups: Vec<Key>,
     reduce_motion: bool,
     viewport: [f32; 2],
+    physical_viewport: [u32;2],
+    media_scale: Option<f32>,
     appearance: ui::Appearance,
     watched: Vec<Key>,
     layout_keys: Vec<Key>,
@@ -825,6 +861,8 @@ impl Live {
             specs,
             reduce_motion: MOTION_MEDIA && ui::prefers_reduced_motion(),
             viewport: [0.; 2],
+            physical_viewport: [0;2],
+            media_scale: None,
             appearance: ui::Appearance::Light,
             watched: vec![],
             layout_keys: vec![],
@@ -1116,6 +1154,7 @@ impl Live {
                             .or_else(|| range.and_then(|(_, _, n)| n.map(|x| x.to_string()))),
                         key,
                         parent: parent.clone(),
+                        layout_parent: None,
                         text,
                         sections,
                         inline,
@@ -1159,7 +1198,7 @@ impl Live {
             let mut edges = BTreeMap::new();
             for (i, d) in result.iter().enumerate() {
                 let tag = self.specs[d.key.0].source_tag;
-                if matches!(tag,"$before"|"$after"){continue;}
+                if matches!(tag,"$before"|"$after"|"$details-content"){continue;}
                 for kind in [None, Some(tag)] {
                     let entry = edges.entry((d.parent.as_ref(), kind)).or_insert((i, None, i));
                     if entry.0 != i && entry.1.is_none() { entry.1 = Some(i); }
@@ -1191,7 +1230,7 @@ impl Live {
             let needs_empty=result.iter().any(|d|self.specs[d.key.0].relations.iter().any(|&[_,kind,states,_]|
                 kind==11 || (matches!(kind,0..=4|15..=17) && states & (3<<18)!=0)));
             let parents=if needs_empty {
-                result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"))
+                result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"))
                     .filter_map(|d| d.parent.as_ref()).collect::<std::collections::BTreeSet<_>>()
             } else {Default::default()};
             // Single email address syntax. A missing optional value is
@@ -1253,7 +1292,7 @@ impl Live {
             let mut ranks = Vec::new();
             if positional {
                 for (i,d) in result.iter().enumerate() {
-                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){ranks.push([0,0]);continue;}
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){ranks.push([0,0]);continue;}
                     let actual=relation_state(d);
                     for &[bit,kind,states,classes] in self.specs[d.key.0].relations.iter(){
                         if kind==15 && satisfies(actual,d.classes,states,classes) {
@@ -1284,7 +1323,7 @@ impl Live {
                 let mut following=BTreeMap::new();
                 for (i,d) in result.iter().enumerate().rev() {
                     let t=&self.specs[d.key.0];
-                    if matches!(t.source_tag,"$before"|"$after"){continue;}
+                    if matches!(t.source_tag,"$before"|"$after"|"$details-content"){continue;}
                     let pair=following.entry(d.parent.as_ref()).or_insert((0usize,0usize));
                     bits[i]|=pair.0|pair.1;
                     pair.0=0;
@@ -1297,7 +1336,7 @@ impl Live {
                 }
             }
             for (i,d) in result.iter().enumerate() {
-                if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
+                if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){continue;}
                 let mut sources=[0usize;5];
                 let actual=relation_state(d);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
@@ -1382,7 +1421,7 @@ impl Live {
                 siblings.clear();
                 let mut pending=pending_siblings.into_iter().peekable();
                 for (i,d) in result.iter().enumerate() {
-                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){continue;}
                     let previous=siblings.entry(d.parent.as_ref()).or_default();
                     bits[i]|=previous.0|previous.1;
                     previous.0=0;
@@ -1394,6 +1433,29 @@ impl Live {
             }
             for (d,flags) in result.iter_mut().zip(bits){
                 d.classes|=flags & self.specs[d.key.0].mask;
+            }
+        }
+        // Selector ranks and relations use the source tree. Only layout groups
+        // disclosure body siblings under the generated content box.
+        if self.specs.iter().any(|t|t.source_tag=="$details-content") {
+            let mut boxes=BTreeMap::new();
+            for d in &mut result {
+                let Some(parent)=&d.parent else {continue};
+                match self.specs[d.key.0].source_tag {
+                    "$details-content"=>{boxes.insert(parent.clone(),d.key.clone());}
+                    "summary"|"$before"|"$after"=>{}
+                    _=>if let Some(wrapper)=boxes.get(parent){d.parent=Some(wrapper.clone());}
+                }
+            }
+        }
+        // Preserve logical parentage for cascade, events and focus. Only native
+        // sibling order and scene attachment use the flattened layout tree.
+        let mut projections = BTreeMap::new();
+        for d in &mut result {
+            d.layout_parent = d.parent.as_ref().map(|p|projections.get(p).unwrap_or(p).clone());
+            if self.specs[d.key.0].contents {
+                let owner = d.layout_parent.clone().ok_or("Root cannot have display:contents")?;
+                projections.insert(d.key.clone(), owner);
             }
         }
         Ok(result)
@@ -1470,11 +1532,14 @@ impl Live {
     fn has_transient_relations(&self) -> bool {
         self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && (r[2] | (r[2]>>9)) & 0xdc != 0))
     }
+    fn viewport_changed(&self,scene:&Scene)->bool {
+        self.viewport != scene.logical_size() || (!EXTRA_AXES[2].is_empty() && (self.physical_viewport!=scene.physical_size() || self.media_scale!=media_scale(scene)))
+    }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
             && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
         if !self.html_popovers.borrow().pending.is_empty() || !self.light_dismiss.borrow().queue.is_empty(){return true;}
-        if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
+        if self.viewport_changed(scene) || self.appearance != scene.appearance() {
             return true;
         }
         // All pseudo-class inputs used by style_states are unchanged. Model
@@ -1498,7 +1563,7 @@ impl Live {
             let parent = m.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             m.variant
                 != (t.select)(
-                    style_group(self.reduce_motion && t.motion_sensitive, scene.logical_size(), model.switches, theme),
+                    style_group(self.reduce_motion && t.motion_sensitive, scene, model.switches, theme),
                     parent,
                     (flags & t.mask) | m.classes,
                 )
@@ -1567,10 +1632,10 @@ impl Live {
             let mut groups = BTreeMap::new();
             for d in desired {
                 if let Some(old) = self.mounted.get(&d.key)
-                    && old.parent == d.parent && old.generation == d.generation
+                    && old.layout_parent == d.layout_parent && old.generation == d.generation
                     && let Some(&index) = positions.get(&d.key)
                 {
-                    groups.entry(&d.parent).or_insert_with(Vec::new).push(index);
+                    groups.entry(&d.layout_parent).or_insert_with(Vec::new).push(index);
                 }
             }
             for order in groups.values().filter(|v|!v.is_sorted()) {
@@ -1579,7 +1644,7 @@ impl Live {
                 profile.moved += order.iter().zip(previous).filter(|(a,b)|**a!=*b).count();
             }
         }
-        let batch = false /* @native_order_plan */;
+        let batch = !branch && self.plan_child_order(scene,desired,&positions,_orders)?;
         let mut cursor = BTreeMap::new();
         let mut keep = BTreeSet::new();
         for d in desired {
@@ -1587,9 +1652,9 @@ impl Live {
                 if positions.contains_key(&d.key) { keep.insert(d.key.clone()); }
                 continue;
             }
-            // Prefix fallback for partial branches, scripts and independent floating roots.
-            let start = cursor.entry(d.parent.clone()).or_insert(0);
-            if d.parent.as_ref().is_none_or(|k| keep.contains(k))
+            // Prefix fallback for partial branches and independent floating roots.
+            let start = cursor.entry(d.layout_parent.clone()).or_insert(0);
+            if d.layout_parent.as_ref().is_none_or(|k| keep.contains(k))
                 && let Some(pos) = positions.get(&d.key).filter(|pos| **pos >= *start)
             {
                 keep.insert(d.key.clone());
@@ -1622,7 +1687,7 @@ impl Live {
             std::mem::take(&mut self.mounted)
         };
         for (k, m) in &old {
-            if !keep.contains(k) && m.parent.as_ref().is_some_and(|p| keep.contains(p)) {
+            if !keep.contains(k) && m.layout_parent.as_ref().is_some_and(|p| keep.contains(p)) {
                 if scene.properties(m.handle).is_ok() {
                     scene.remove(m.handle).map_err(|e| format!("{e:?}"))?;
                 }
@@ -1720,7 +1785,7 @@ impl Live {
             return Err("scope");
         };
         if index.switches != model.switches
-            || self.viewport != scene.logical_size()
+            || self.viewport_changed(scene)
             || self.appearance != scene.appearance()
         {
             return Err("environment");
@@ -1926,8 +1991,10 @@ impl Live {
             self.watched.clear();
             self.layout_keys.clear();
         }
-        let resized = self.viewport != scene.logical_size();
+        let resized = self.viewport_changed(scene);
         self.viewport = scene.logical_size();
+        self.physical_viewport=scene.physical_size();
+        self.media_scale=media_scale(scene);
         self.appearance = scene.appearance();
         let mut changes = vec![];
         self.css_clocks.retain(|h,_|scene.properties(*h).is_ok());
@@ -1970,7 +2037,7 @@ impl Live {
             let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
             let variant = (t.select)(
-                style_group(self.reduce_motion && t.motion_sensitive, scene.logical_size(), model.switches, theme),
+                style_group(self.reduce_motion && t.motion_sensitive, scene, model.switches, theme),
                 parent,
                 (flags & t.mask) | d.classes,
             );
@@ -2000,9 +2067,11 @@ impl Live {
             {
                 d.inline.push(color.clone());
             }
+            let ancestor_hidden=d.parent.as_ref().is_some_and(|k|self.mounted[k].hidden);
             if !resized
                 && keep.contains(&d.key)
                 && let Some(p) = &prev
+                && p.ancestor_hidden == ancestor_hidden
                 && p.gesture_binding == gesture_binding
                 && p.variant == variant
                 && p.state == d.state
@@ -2120,6 +2189,7 @@ impl Live {
                 layers.backgrounds.insert(0,ui::LayerFill{field:ui::Field::Solid(*color),stops:Vec::new()});
                 *color=ui::Ink::Rgba(0);
             }
+            let authored_transform=fx.transform;
             css_static_transform(&mut fx)?;
             // Image-only keyframes still need a paint surface if the
             // underlying element has neither a background nor a border.
@@ -2155,7 +2225,11 @@ impl Live {
                 match &extra { Extras::Panel(dec,_,_,None,_,_) => dec.border, _=>None },
             ];
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
-            let hidden = layout.display == ui::taffy::Display::None;
+            // A projected box no longer has a native parent to suppress its paint.
+            if ancestor_hidden && (is_popover || d.layout_parent!=d.parent) {layout.display=ui::taffy::Display::None;}
+            let hidden = ancestor_hidden || if t.contents {
+                d.inline.iter().any(|v|matches!(v,Inline::Hidden))
+            } else {layout.display == ui::taffy::Display::None};
             if t.autofocus && prev.is_none() && !hidden && !d.disabled {autofocus_target=Some(d.key.clone());}
             let tracked=|name:&str|CSS_TRACKS && fx.plan.as_ref().is_some_and(|p|
                 p.transitions.iter().any(|t|t.name=="all"||t.name==name)
@@ -2175,7 +2249,7 @@ impl Live {
                 let restyle = resized
                     || prev
                         .as_ref()
-                        .is_none_or(|p| p.variant != variant || p.inline != d.inline);
+                        .is_none_or(|p| p.variant != variant || p.inline != d.inline || p.hidden != hidden);
                 if restyle && t.popup.is_none() {
                     if let Some(p) = &prev {
                         let animate = !tracked("width") && fx.width_ns > 0 && !hidden && !p.hidden && !resized;
@@ -2305,7 +2379,7 @@ impl Live {
             } else {
                 scene
                     .append(
-                        if is_popover {scene.root()} else {self.mounted[d.parent.as_ref().unwrap()].handle},
+                        if is_popover {scene.root()} else {self.mounted[d.layout_parent.as_ref().unwrap()].handle},
                         layout,
                         visual,
                     )
@@ -2346,21 +2420,46 @@ impl Live {
             // initializes transform channels but expects static opacity on the scene.
             let continuous = !hidden && prev.as_ref().is_some_and(|m| !m.hidden && m.handle == h);
             let reappeared = !hidden && old.is_some() && !continuous;
+            let disappeared=hidden && prev.as_ref().is_some_and(|m|!m.hidden && m.handle==h);
+            let entering=!hidden && !continuous;
+            let mut entry_opacity=None;
+            let mut entry_transform=None;
+            if !CSS_TRACKS && entering && let Some(plan)=fx.plan.as_deref() {
+                for (key,value) in &plan.starting {
+                    let Some(t)=plan.transitions.iter().rev().find(|t|t.name=="all"||t.name==*key) else{continue};
+                    if let ("opacity",CssValue::Scalar(start),0)=(key.as_str(),value,t.delay) {
+                        if *start!=fx.opacity {entry_opacity=Some((*start,t.duration,t.easing));}
+                    }else if t.delay==0 && matches!(key.as_str(),"translate"|"rotate"|"scale") && authored_transform==ui::Affine::default() {
+                        let (affine,duration,easing)=entry_transform.get_or_insert((fx.transform,t.duration,t.easing));
+                        if *duration!=t.duration || *easing!=t.easing {
+                            return Err("Independent entry timings require Ruvis motion-tracks revision 1".into());
+                        }
+                        match (key.as_str(),value) {
+                            ("translate",CssValue::Position([[x,0.],[y,0.]]))=>affine.translate=[*x,*y],
+                            ("scale",CssValue::Pair(pair))=>affine.scale=*pair,
+                            ("rotate",CssValue::Scalar(angle))=>affine.degrees=angle.to_degrees(),
+                            _=>return Err("Relative entry transforms require Ruvis motion-tracks revision 1".into())
+                        }
+                    }else{
+                        return Err("This @starting-style channel or delay requires Ruvis motion-tracks revision 1".into());
+                    }
+                }
+            }
             for (index, changed, ns, target) in [
                 (
                     0,
-                    old.map_or(1., |o| o.opacity) != fx.opacity,
+                    entry_opacity.is_some() || old.map_or(1., |o| o.opacity) != fx.opacity,
                     fx.opacity_ns,
                     ui::Transition::Opacity(fx.opacity),
                 ),
                 (
                     1,
-                    old.map_or_else(ui::Affine::default, |o| o.transform) != fx.transform,
+                    entry_transform.is_some() || old.map_or_else(ui::Affine::default, |o| o.transform) != fx.transform,
                     fx.transform_ns,
                     ui::Transition::Transform(fx.transform),
                 ),
             ] {
-                if (!changed && !reappeared) || (continuous && old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
+                if (!changed && !reappeared && !disappeared) || (continuous && old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
                     continue;
                 }
                 if let Some(id) = self.motion.remove(&(h, index)) {
@@ -2368,7 +2467,19 @@ impl Live {
                 }
                 // A display:none interval breaks transition continuity. Without
                 // @starting-style the first rendered frame uses the target.
-                if continuous && ns > 0 {
+                let initial=if index==0 {
+                    if let Some((value,_,_))=entry_opacity {scene.set_opacity(h,value).map_err(|e|format!("Entry opacity: {e:?}"))?;}
+                    entry_opacity.map(|(_,duration,curve)|(duration,curve))
+                }else{
+                    if let Some((value,_,_))=entry_transform {scene.set_transform(h,value).map_err(|e|format!("Entry transform: {e:?}"))?;}
+                    entry_transform.map(|(_,duration,curve)|(duration,curve))
+                };
+                if let Some((duration,curve))=initial {
+                    let easing=curve.map_or(ui::Easing::Linear,|[a,b,c,d]|ui::Easing::CubicBezier(a,b,c,d));
+                    let id=scene.transition_eased(h,target,std::time::Duration::from_nanos(duration),easing)
+                        .map_err(|e|format!("Entry transition: {e:?}"))?;
+                    self.motion.insert((h,index),id);
+                } else if continuous && ns > 0 {
                     let id = scene
                         .transition_eased(
                             h,
@@ -2393,7 +2504,7 @@ impl Live {
                 })).map_err(|e| format!("Background gradient: {e:?}"))?;
             }
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
-                css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity,paint_targets[0]));
+                css_updates.push((h,fx.plan.clone(),hidden,entering,fx.animation,fx.opacity,paint_targets[0]));
             }
             // Ruvis cancels a claimed drag on listener replacement. Text, class
             // and paint updates must leave the active listener attached.
@@ -2727,6 +2838,7 @@ impl Live {
                     }),
                     handle: h,
                     parent: d.parent,
+                    layout_parent: d.layout_parent,
                     instance,
                     variant,
                     text: d.text,
@@ -2739,6 +2851,7 @@ impl Live {
                     width,
                     height,
                     rtl,
+                    ancestor_hidden,
                     hidden,
                     semantics: d.semantics,
                     state: d.state,
@@ -2756,7 +2869,7 @@ impl Live {
             self.watched.sort_by_key(|k| k.0);
             self.layout_keys.sort_by_key(|k| k.0);
         }
-        // @native_order_apply
+        self.apply_child_order(scene, orders)?;
         // Preserve the original keyed editor notification order, independently of layout order.
         self.editors.sort_unstable();
         if !changes.is_empty() {
@@ -2814,9 +2927,9 @@ impl Live {
                 }
             }
         }
-        for (h,plan,hidden,legacy,opacity,paint) in css_updates {
+        for (h,plan,hidden,entering,legacy,opacity,paint) in css_updates {
             let mut state=self.css_clocks.remove(&h).unwrap_or_default();
-            state.apply(scene,h,if hidden {None} else {plan.as_deref()},legacy,opacity,paint).map_err(|e|if CSS_TRACKS{format!("CSS motion: {e:?}")}else{"CSS motion requires Ruvis motion-tracks revision 1. Use --ruvis-path with a compatible renderer.".into()})?;
+            state.apply(scene,h,if hidden {None} else {plan.as_deref()},entering,legacy,opacity,paint).map_err(|e|if CSS_TRACKS{format!("CSS motion: {e:?}")}else{"CSS motion requires Ruvis motion-tracks revision 1. Use --ruvis-path with a compatible renderer.".into()})?;
             if !hidden && plan.is_some(){self.css_clocks.insert(h,state);}
         }
         // Measure intrinsic targets after all children and text styles are in place.

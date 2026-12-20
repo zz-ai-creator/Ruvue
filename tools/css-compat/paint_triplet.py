@@ -12,13 +12,18 @@ def compare(folder, markup, css, *, blur=False, check_layout=None):
     parser.add_argument("cli", type=Path)
     parser.add_argument("--browser", type=Path, required=True)
 
+    parser.add_argument("--script", action="store_true")
     args = parser.parse_args()
+    script = '<script lang="rust">type State=bool;</script>'
+    if args.script:
+        folder += "-script"
+        script = '<script setup lang="ts">const state=ref(false)</script>'
     out = Path(__file__).resolve().parents[2] / folder
     out.mkdir(exist_ok=True, parents=True)
     (out / "App.rv").write_text(
         '<template><window width="320px" height="140px">' +
         markup.replace('<input ', '<input v-model="state" ') +
-        '</window></template><script lang="rust">type State=bool;</script><style>' +
+        '</window></template>' + script + '<style>' +
         css + '</style>', encoding="utf8")
     steps = []
     frames = ["base", "changed", "reset"]

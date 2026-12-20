@@ -75,6 +75,11 @@ impl InputTree {
         self.reverse.borrow_mut().insert(el, h);
         Ok(el)
     }
+    /// Route anonymous CSS boxes to their originating element. Only the
+    /// canonical handle owns the router entry and its descendant listeners.
+    pub fn project_box(&self, h: Handle, owner: Element) {
+        self.elements.borrow_mut().insert(h, owner);
+    }
     pub fn element(&self, h: Handle) -> Option<Element> {
         self.elements.borrow().get(&h).copied()
     }
@@ -82,6 +87,9 @@ impl InputTree {
         let Some(at) = self.elements.borrow_mut().remove(&h) else {
             return;
         };
+        if self.reverse.borrow().get(&at) != Some(&h) {
+            return;
+        }
         self.reverse.borrow_mut().remove(&at);
         self.router.unmount(at);
         self.changes

@@ -481,10 +481,10 @@ record!(Length {
 });
 variants!(LayerField {
     0=>Conic(center,turns),
-    1=>Radial(center,radii)
+    1=>Radial(center,radii),2=>Linear(start,end)
 });
 record!(LayerFill { field, stops });
-variants!(LayerFilter { 0=>Blur(radius),1=>Matrix(values) });
+variants!(LayerFilter { 0=>Blur(radius),1=>Matrix(values),2=>Shadow(offset,sigma,rgba) });
 record!(Composite {
     filters,
     backdrop,
@@ -502,7 +502,11 @@ impl Wire for Effects {
         self.z.put(w);
         let composite = self.composite != Composite::default();
         if composite || self.layer_background.is_some() || self.layer_mask.is_some() {
-            if composite {
+            if !self.underlays.is_empty() {
+                4u8.put(w);
+                self.underlays.put(w);
+                self.composite.put(w);
+            } else if composite {
                 3u8.put(w);
                 self.composite.put(w);
             } else {
@@ -535,20 +539,29 @@ impl Wire for Effects {
         let opacity = r.get()?;
         let z = r.get()?;
         let mut composite = Composite::default();
+        let mut underlays: Vec<LayerFill> = Vec::new();
         let (gradient, layer_background, layer_mask) = match r.get::<u8>()? {
             0 => (None, None, None),
             1 => (Some(r.get()?), None, None),
-            tag @ (2 | 3) => {
-                if tag == 3 {
+            tag @ (2..=4) => {
+                if tag == 4 {
+                    underlays = r.get()?;
+                    if !(1..=14).contains(&underlays.len()) || underlays.iter().any(|f| !f.valid())
+                    {
+                        return Err(BAD);
+                    }
+                }
+                if tag >= 3 {
                     composite = r.get()?;
-                    if !composite.valid() || composite == Composite::default() {
+                    if !composite.valid() || tag == 3 && composite == Composite::default() {
                         return Err(BAD);
                     }
                 }
                 let gradient: Option<Gradient> = r.get()?;
                 let bg: Option<LayerFill> = r.get()?;
                 let alpha: Option<LayerFill> = r.get()?;
-                if tag == 2 && bg.is_none() && alpha.is_none()
+                if tag == 4 && bg.is_none()
+                    || tag == 2 && bg.is_none() && alpha.is_none()
                     || bg.is_some() && (gradient.is_some() || Option::is_some(&overlay))
                     || alpha.is_some() && Option::is_some(&mask)
                     || bg.iter().chain(&alpha).any(|v| !v.valid())
@@ -568,6 +581,7 @@ impl Wire for Effects {
             z,
             gradient,
             layer_background,
+            underlays,
             layer_mask,
             composite,
             transform: r.get()?,
@@ -604,11 +618,49 @@ record!(CssKey {
     easing
 });
 record!(CssPlayer { timing, tracks });
-record!(CssPlan {
-    animations,
-    transitions,
-    base
-});
+// An impossible animation count prefixes plans with an entry style.
+// Older readers fail closed. Unextended plans retain their original bytes.
+impl Wire for CssPlan {
+    fn put(&self, w: &mut Writer) {
+        if !self.starting.is_empty() {
+            w.bytes.extend_from_slice(&[255; 9]);
+            self.starting.put(w);
+        }
+        self.animations.put(w);
+        self.transitions.put(w);
+        self.base.put(w);
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        let starting = if r.bytes.starts_with(&[255; 9]) {
+            r.take::<9>()?;
+            let values: Vec<(String, CssValue)> = r.get()?;
+            if values.is_empty()
+                || values.len() > 5
+                || values.iter().enumerate().any(|(i, (name, value))| {
+                    values[..i].iter().any(|(k, _)| k == name)
+                        || !matches!(
+                            (name.as_str(), value),
+                            ("opacity" | "rotate", CssValue::Scalar(_))
+                                | ("scale", CssValue::Pair(_))
+                                | ("translate", CssValue::Position(_))
+                                | ("transform", CssValue::Transform(_))
+                        )
+                })
+            {
+                return Err(BAD);
+            }
+            values
+        } else {
+            vec![]
+        };
+        Ok(Self {
+            starting,
+            animations: r.get()?,
+            transitions: r.get()?,
+            base: r.get()?,
+        })
+    }
+}
 
 record!(ScriptFactory{source,revision,types,events,exposed} skip symbols);
 record!(Plan {
@@ -924,12 +976,30 @@ impl<'a> Archive<'a> {
             switches: r.get()?,
             motion_media: {
                 media_flags = r.get()?;
-                if media_flags > 3 {
+                if media_flags > 31 {
                     return Err(BAD);
                 }
                 media_flags & 1 != 0
             },
             orientation_media: media_flags & 2 != 0,
+            extra_axes: if media_flags & 4 != 0 {
+                let axes: [Vec<f32>; 2] = [r.get()?, r.get()?];
+                if axes.iter().all(Vec::is_empty) {
+                    return Err(BAD);
+                }
+                axes
+            } else {
+                Default::default()
+            },
+            resolution: if media_flags & 16 != 0 {
+                let points: Vec<f32> = r.get()?;
+                if points.is_empty() {
+                    return Err(BAD);
+                }
+                points
+            } else {
+                vec![]
+            },
             breakpoints: if word(self.bytes, 4) == EXTENDED_FORMAT {
                 r.get()?
             } else {
@@ -1010,7 +1080,22 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     view.tab_boundary.put(&mut w);
     view.size.put(&mut w);
     view.switches.put(&mut w);
-    (u8::from(view.motion_media) | (u8::from(view.orientation_media) << 1)).put(&mut w);
+    let extra = view.extra_axes.iter().any(|v| !v.is_empty());
+    (u8::from(view.motion_media)
+        | (u8::from(view.orientation_media) << 1)
+        | (u8::from(extra) << 2)
+        | (u8::from(!view.resolution.is_empty())<<4)
+        // Older hosts must not mount a flattened subtree as display:none.
+        | (u8::from(view.nodes.iter().any(|node|node.tag=="contents")) << 3))
+        .put(&mut w);
+    if extra {
+        for axis in &view.extra_axes {
+            axis.put(&mut w);
+        }
+    }
+    if !view.resolution.is_empty() {
+        view.resolution.put(&mut w);
+    }
     if extended {
         view.breakpoints.put(&mut w);
     } else {

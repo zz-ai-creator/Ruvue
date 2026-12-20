@@ -260,7 +260,11 @@ fn compositing_roundtrip_and_bounds() {
     use binary::{Composite, LayerFilter};
     let mut view: View = binary::decode(&example()).unwrap();
     let value = Composite {
-        filters: vec![LayerFilter::Blur(2.), LayerFilter::Matrix([0.5; 20])],
+        filters: vec![
+            LayerFilter::Blur(2.),
+            LayerFilter::Matrix([0.5; 20]),
+            LayerFilter::Shadow([-2., 4.], 3., 0x12345678),
+        ],
         backdrop: 8.,
         blend: 1,
     };
@@ -288,4 +292,69 @@ fn viewport_orientation_and_motion_round_trip_independently() {
             assert_eq!(restored.motion_media, motion);
         }
     }
+}
+
+#[test]
+fn extra_viewport_axes_round_trip_and_validate() {
+    let mut view = binary::decode(&example()).unwrap();
+    view.extra_axes = [vec![120.5, 240.], vec![1., 4. / 3.]];
+    view.resolution = vec![1.25, 2.];
+    view.orientation_media = true;
+    view.motion_media = true;
+    let expected = view.extra_axes.clone();
+    let mut restored = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(restored.extra_axes, expected);
+    assert_eq!(restored.resolution, vec![1.25, 2.]);
+    assert!(restored.orientation_media && restored.motion_media);
+    for invalid in [
+        vec![1., 1.],
+        vec![-1.],
+        vec![f32::NAN],
+        vec![f32::INFINITY],
+        vec![2., 1.],
+    ] {
+        restored.extra_axes[1] = invalid;
+        assert!(restored.validate_tables().is_err());
+    }
+}
+
+#[test]
+fn starting_values_roundtrip_and_reject_mismatched_tracks() {
+    use binary::motion::{CssPlan, CssValue};
+    let mut view = binary::decode(&example()).unwrap();
+    let mut plan = CssPlan::default();
+    plan.starting
+        .push(("opacity".into(), CssValue::Scalar(0.2)));
+    view.styles[0].effects.motion = Some(plan.clone());
+    let encoded = binary::encode(view).unwrap();
+    let mut restored = binary::decode(&encoded).unwrap();
+    assert_eq!(restored.styles[0].effects.motion.as_ref(), Some(&plan));
+    plan.starting[0].0 = "translate".into();
+    restored.styles[0].effects.motion = Some(plan);
+    assert!(
+        binary::encode(restored)
+            .and_then(|b| binary::decode(&b))
+            .is_err()
+    );
+}
+
+#[test]
+fn background_layers_round_trip_in_order_and_validate_together() {
+    use binary::{LayerField, LayerFill};
+    let mut view = binary::decode(&example()).unwrap();
+    let fill = LayerFill {
+        field: LayerField::Linear([0., 0.], [0., 1.]),
+        stops: vec![(0., 0x11223344), (1., 0xff0000ff)],
+    };
+    let fx = &mut view.styles[0].effects;
+    fx.layer_background = Some(fill.clone());
+    fx.underlays = vec![fill.clone(); 14];
+    let mut decoded = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    let fx = &mut decoded.styles[0].effects;
+    assert_eq!(fx.underlays, vec![fill.clone(); 14]);
+    fx.underlays.push(fill);
+    assert!(decoded.validate_tables().is_err());
+    decoded.styles[0].effects.underlays.truncate(1);
+    decoded.styles[0].effects.layer_background = None;
+    assert!(decoded.validate_tables().is_err());
 }

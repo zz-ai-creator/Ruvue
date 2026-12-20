@@ -15,13 +15,17 @@
 - atomicLines · `{"children": ["inline-block", "inline-flex", "inline-grid"], "parentFontStrut": false, "scope": "homogeneous in-flow children of blocks"}`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
 - cascade · `{"emptyCustomProperties": true, "exactProperty": true, "rollback": ["revert", "revert-layer"]}`
-- conditions · `{"orientation": ["portrait", "landscape"], "supports": {"families": ["color", "background-color", "appearance", "display", "overflow", "box-sizing", "flex-direction", "flex-wrap", "text-wrap", "text-wrap-mode"], "operators": ["not", "and", "or"], "partial": true}, "width": {"and": true, "chained": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "operators": ["<", "<=", "=", ">=", ">"], "screen": true}}`
+- conditions · `{"orientation": ["portrait", "landscape"], "supports": {"families": ["color", "background-color", "appearance", "display", "overflow", "box-sizing", "flex-direction", "flex-wrap", "flex-flow", "font", "font-variant", "text-wrap", "text-wrap-mode"], "operators": ["not", "and", "or"], "partial": true}, "viewportRanges": {"features": ["width", "height", "aspect-ratio", "resolution"], "maxBreakpointsPerAxis": 32, "maxCombinedBands": 512, "resolutionUnits": ["dpi", "dpcm", "dppx", "x"]}, "width": {"and": true, "chained": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "operators": ["<", "<=", "=", ">=", ">"], "screen": true}}`
+- detailsContent · `{"layout": "generated box for body children after summary", "limitations": ["no discrete collapse transition", "no dynamic display:contents switching", "inactive rules can retain an unstyled box"], "selector": "details::details-content", "selectors": "source tree", "verifiedInheritance": ["font-size", "color", "custom properties"]}`
+- dimensionKeywords · `{"logicalAliases": true, "properties": ["width", "height", "min-width", "min-height", "max-width", "max-height"], "scope": "non-root boxes with supported size declarations", "values": ["initial", "inherit", "unset"]}`
+- displayContents · `{"limitations": ["no dynamic switching between contents and a box", "no replaced controls", "no inline formatting context"], "scope": "fixed display on non-root containers", "verified": ["nested flex children", "grid children", "inheritance", "source selectors", "v-show"]}`
 - documentCascade · `{"independentLayout": true, "order": ["html", "body", "window"], "remRoot": "html"}`
 - edgeBorders · `{"edges": ["top", "right", "bottom", "left", "block", "inline", "block-start", "block-end", "inline-start", "inline-end"], "parts": ["width", "style", "color"], "style": ["solid", "none", "hidden"], "writingMode": "horizontal-tb"}`
 - elementPredicates · `{"controls": [":enabled"], "dialogs": [":modal", ":open", ":popover-open"], "editors": [":read-only", ":read-write", "[readonly]"], "language": "inherited literal :lang with subtag prefix", "links": [":any-link"]}`
 - fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`
 - fontPercentages · `font-size` `line-height`
 - fontRelativeLengths · `em` `rem`
+- fontShorthand · `{"family": "quoted names or identifier lists", "limitations": ["system font keywords", "relative weights", "font stretch"], "lineHeight": "normal, positive number, length or percentage", "prefix": ["normal", "italic", "small-caps", "bold", "integer weight 1-1000"], "size": "positive supported length or percentage"}`
 - gridGapAliases · `grid-gap` `grid-row-gap` `grid-column-gap`
 - gridShorthands · `{"grid": "explicit or one auto-flow axis", "grid-template": "explicit rows / columns"}`
 - htmlPopover · `{"actions": ["toggle", "show", "hide"], "invoker": "button[popovertarget]", "limitations": ["automatic dismissal and toggle events require the standard input host", "viewport projection, not a native modal"], "mode": "manual", "previewModes": ["auto", "hint"], "scope": "independent div, text or button boxes and layout aliases, literal attributes", "state": ":popover-open"}`
@@ -38,11 +42,12 @@
 - outlineOffset · `signed-px`
 - parser · `cssparser`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
-- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
+- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant` `font-variant-alternates` `font-variant-east-asian` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
-- softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia", "hue-rotate"], "maxBlurPx": 128, "maxFilters": 16, "mixBlendMode": "normal through luminosity", "tag": "div"}`
+- softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia", "hue-rotate", "drop-shadow"], "gradientImages": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "maxBlurPx": 128, "maxFilters": 16, "maxGradientImages": 15, "mixBlendMode": "normal through luminosity", "singleAlphaMask": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "tag": "div"}`
+- startingStyle · `{"entry": ["mount", "own or ancestor display:none to visible"], "legacy": ["opacity", "independent scale, rotate and absolute translate with common timing"], "limitations": ["hosts without motion-tracks 1 require zero delay and no combined transform list", "no discrete display transitions"], "registry": ["opacity", "scale", "rotate", "translate", "transform"], "syntax": ["top-level", "nested"], "tracks": ["opacity", "scale", "rotate", "translate", "transform"]}`
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
