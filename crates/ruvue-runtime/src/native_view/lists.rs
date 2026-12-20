@@ -96,6 +96,13 @@ impl Table {
             + self.keyed.values().map(|r| r.bytes).sum::<usize>()
             + self.order.len().saturating_sub(1);
         if bytes > crate::MAX_BYTES {
+            if std::env::var("RUVUE_TRACE").as_deref() == Ok("1") {
+                eprintln!(
+                    "Ruvue native list rejected: {} rows, {bytes} bytes, limit {}",
+                    self.order.len(),
+                    crate::MAX_BYTES
+                );
+            }
             return Err(Error::Busy);
         }
         if delta
@@ -240,7 +247,7 @@ mod tests {
         for &key in order {
             let cells = Cells::from([
                 ("rvKey".into(), key.to_owned()),
-                ("v0".into(), "中\\\n".repeat(48)),
+                ("v0".into(), "涓璡\\n".repeat(48)),
                 ("v1".into(), "0".into()),
             ]);
             let bytes = row_bytes(&cells).unwrap();

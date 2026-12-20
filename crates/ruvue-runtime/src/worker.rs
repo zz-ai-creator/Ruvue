@@ -315,6 +315,9 @@ impl Mirror {
             .map(|(_, v)| size(v) + 16)
             .sum();
         if cost > MAX_BYTES {
+            if std::env::var("RUVUE_TRACE").as_deref() == Ok("1") {
+                eprintln!("Ruvue worker output rejected: {cost} bytes, limit {MAX_BYTES}");
+            }
             return Err(Error::Busy);
         }
         Ok(self
