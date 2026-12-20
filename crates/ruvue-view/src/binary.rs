@@ -167,6 +167,9 @@ pub struct Bindings {
     pub password: bool,
     pub form_events: [Option<String>; 3],
     pub button_action: Option<String>,
+    /// HTML popover mode, invoker target ID and action, independent of dialog bindings.
+    #[serde(default)]
+    pub popover: Option<[String; 3]>,
     pub popup: Option<(String, u32, u32, bool)>,
 }
 #[derive(Serialize, Deserialize)]
@@ -389,6 +392,17 @@ impl View {
             }
         }
         for (i, node) in self.nodes.iter().enumerate() {
+            if let Some([mode, target, action]) = &node.bindings.popover
+                && (!matches!(mode.as_str(), "" | "manual")
+                    || !matches!(action.as_str(), "show" | "hide" | "toggle")
+                    || mode.is_empty() && target.is_empty()
+                    || target.chars().any(char::is_whitespace)
+                    || !target.is_empty() && node.tag != "button"
+                    || node.bindings.popup.is_some()
+                    || node.parent.is_none())
+            {
+                return Err(error("invalid HTML popover binding"));
+            }
             // Ten predicate bits. Each filtered rank can carry up to 64 alternatives.
             if node.relations.len() > 10 * 66
                 || node.relations.iter().any(|&[bit, kind, checked, classes]| {

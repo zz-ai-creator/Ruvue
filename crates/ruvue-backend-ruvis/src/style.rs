@@ -998,6 +998,27 @@ impl Style {
         }
         style.browser_defaults(node, state);
         style.element_defaults(node);
+        if node.attributes.iter().any(|a| {
+            a.role == Role::SelectorBool && a.name == "$popover" && a.value == "$popover-open"
+        }) {
+            style
+                .layout
+                .insert("position".into(), "Position::Absolute".into());
+            for side in ["left", "right", "top", "bottom"] {
+                style
+                    .layout
+                    .insert(format!("inset.{side}"), "length(0.)".into());
+                style
+                    .layout
+                    .insert(format!("margin.{side}"), "auto()".into());
+            }
+            style
+                .layout
+                .insert("size.width".into(), "Dimension::fit_content()".into());
+            style
+                .layout
+                .insert("size.height".into(), "Dimension::fit_content()".into());
+        }
         // Text ink may extend past the glyph advance inside a visible line box.
         if node.tag == "text"
             && let Some(parent) = parent

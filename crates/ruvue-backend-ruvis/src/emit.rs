@@ -295,7 +295,8 @@ fn lower(
     }
     for n in &ui.nodes {
         for field in &n.class_fields {
-            if !field.starts_with('.')
+            if field != "$popover-open"
+                && !field.starts_with('.')
                 && !component
                     .setup
                     .interface

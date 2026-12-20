@@ -338,6 +338,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         password: b.password.bind(),
         form_events: b.form_events.bind(),
         button_action: b.button_action.bind(),
+        popover:b.popover.bind(),
         popup: b.popup.bind(),
         fragments: table(b.fragments.iter().map(Bind::bind)),
         list: b.list.bind(),

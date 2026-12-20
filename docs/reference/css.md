@@ -32,6 +32,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - liveRelations · `{"maxPredicates": 10, "operators": [":checked", ":has(compound)", ":has(> compound)", "+", "~"], "projectedRows": true, "sources": ["type", "class", "static-attribute", "input:checked"]}`
 - logicalOverflow · `{"block": "y", "inline": "x"}`
 - logicalSelectorAtoms · `type` `class` `static-attribute` `:root` `universal` `compound`
+- manualPopover · `{"actions": ["toggle", "show", "hide"], "invoker": "button[popovertarget]", "limitations": ["no light dismissal", "no toggle listeners on this host", "viewport projection, not a native modal"], "mode": "manual", "scope": "independent div, text or button boxes and layout aliases, literal attributes", "state": ":popover-open"}`
 - media · `min-width` `max-width` `prefers-reduced-motion`
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
 - outlineOffset · `signed-px`

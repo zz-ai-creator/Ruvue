@@ -1,0 +1,105 @@
+"""Exercise ordinary manual popovers without a dialog or model binding."""
+import json
+import argparse
+from PIL import Image
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+from native_hosts import NativeHosts
+
+parser=argparse.ArgumentParser()
+parser.add_argument("cli",type=Path)
+parser.add_argument("--browser",type=Path,required=True)
+parser.add_argument("--rust",action="store_true")
+parser.add_argument("--autofocus",action="store_true")
+args=parser.parse_args()
+out=Path(__file__).resolve().parents[2]/"target/css-popover"
+out.mkdir(parents=True,exist_ok=True)
+source="""<template><window width="480px" height="320px">
+<div class="stage">
+<button type="button" popovertarget="box">Toggle</button>
+<button type="button" popovertarget="box" popovertargetaction="show">Show</button>
+<button type="button" popovertarget="box" popovertargetaction="hide">Hide</button>
+<button type="button">Outside</button>
+<section id="box" popover="manual"><button type="button" popovertarget="box" popovertargetaction="hide">Close</button></section>
+</div>
+</window></template>
+<script setup lang="ts">
+const count=ref(0)
+</script>
+<style>
+body {margin:0}
+.stage {display:flex;flex-direction:column;align-items:flex-start;width:120px;height:200px;overflow:clip}
+button {box-sizing:border-box;width:80px;height:36px}
+[popover] {box-sizing:border-box;width:144px;height:96px;background:#206090;border:0;padding:0}
+section:popover-open > button {width:112px}
+.stage:has(>[popover]:popover-open)>[popovertarget] {width:96px}
+</style>"""
+if args.autofocus:
+    source=source.replace('>Close',' autofocus>Close')
+if args.rust:
+    source=source.split("<script")[0]+'<script lang="rust">type State=();</script>'+source.split("</script>")[1]
+(out/"App.rv").write_text(source,encoding="utf8")
+def check(opened):
+    steps=[{"assertBounds":{"label":"Toggle","width":96 if opened else 80,"tolerance":0}}]
+    steps.append({"assertVisible" if opened else "assertHidden":"Close"})
+    if opened:
+        steps.append({"assertBounds":{"label":"Close","x":168,"y":112,"width":112,"height":36,"tolerance":0}})
+    return steps
+
+def panel_bounds(path):
+    image=Image.open(path).convert("RGB")
+    mask=Image.new("1",image.size)
+    mask.putdata([pixel==(32,96,144) for pixel in (image.get_flattened_data() if hasattr(image,"get_flattened_data") else image.getdata())])
+    return mask.getbbox()
+
+steps=check(False)
+steps.extend([{"key":"Tab"},{"assertFocused":"Toggle"},{"key":"Enter"},*check(True),
+              {"assertFocused":"Close" if args.autofocus else "Toggle"},
+              {"screenshot":str(out/"open.png")},{"key":"Escape"},*check(True),{"click":"Hide"},*check(False)])
+steps.append({"screenshot":str(out/"closed.png")})
+for action,opened in [("Toggle",True),("Show",True),("Escape",True),("Outside",True),
+                      ("Hide",False),("Hide",False),("Show",True),("Close",False),
+                      ("Toggle",True),("Toggle",False)]:
+    steps.append({"key":"Escape"} if action=="Escape" else {"click":action})
+    steps.extend(check(opened))
+    if action in ("Outside","Hide") or action=="Toggle" and not opened:
+        steps.append({"assertFocused":action})
+    if action=="Toggle" and opened:
+        steps.append({"assertFocused":"Close" if args.autofocus else "Toggle"})
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=args.browser)
+    page=browser.new_page(viewport={"width":480,"height":320})
+    html=source.split("<window",1)[1].split(">",1)[1].split("</window>")[0]
+    page.set_content("<!doctype html><style>"+source.split("<style>")[1]+html)
+    for step in steps:
+        key,value=next(iter(step.items()))
+        if key=="key":
+            page.keyboard.press(value)
+        elif key=="screenshot":
+            path=out/("chrome-"+Path(value).name)
+            page.screenshot(path=path)
+            assert panel_bounds(path)==((168,112,312,208) if path.stem=="chrome-open" else None)
+        elif key=="click":
+            page.get_by_text(value,exact=True).click()
+        elif key=="assertBounds":
+            box=page.get_by_text(value["label"],exact=True).bounding_box()
+            assert box and all(box[k]==v for k,v in value.items() if k in box),(step,box)
+        elif key=="assertFocused":
+            assert page.evaluate("document.activeElement.textContent.trim()")==value,step
+        else:
+            assert page.get_by_text(value,exact=True).is_visible()==(key=="assertVisible"),step
+    browser.close()
+    print("Chrome manual popover lifecycle passed")
+(out/"steps.json").write_text(json.dumps(steps),encoding="utf8")
+hosts=NativeHosts()
+for mode in ("required","off"):
+    for name in ("open.png","closed.png"):
+        (out/name).unlink(missing_ok=True)
+    result=hosts.run(args.cli.resolve(),out,mode)
+    if result.returncode:
+        raise RuntimeError((result.stdout+result.stderr)[:2200])
+    for name in ("open.png","closed.png"):
+        path=out/name
+        path=path.replace(out/(mode+"-"+name))
+        assert panel_bounds(path)==panel_bounds(out/("chrome-"+name)),(mode,name,panel_bounds(path))
+    print(mode,"manual popover lifecycle passed")

@@ -17,7 +17,7 @@
         if std::env::var_os("RUVUE_NATIVE_REORDER").as_deref() == Some(std::ffi::OsStr::new("0")) {
             return fallback(&mut self.profile, "orderDisabled");
         }
-        if !self.popups.is_empty() || desired.iter().any(|d| self.specs[d.key.0].popup.is_some()) {
+        if !self.popups.is_empty() || desired.iter().any(|d| self.specs[d.key.0].popup.is_some() || self.specs[d.key.0].popover.is_some_and(|p| !p[0].is_empty())) {
             return fallback(&mut self.profile, "orderOverlay");
         }
 

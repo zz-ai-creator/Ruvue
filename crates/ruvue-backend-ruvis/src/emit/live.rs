@@ -133,6 +133,7 @@ struct Link {
     password: bool,
     form_events: [Option<String>; 3],
     button_action: Option<String>,
+    popover: Option<[String; 3]>,
     popup: Option<(String, u32, u32, bool)>,
 }
 
@@ -1029,7 +1030,69 @@ impl Pass<'_> {
             ));
         }
         let mut attrs = vec![];
+        let mut popover_names = BTreeSet::new();
         for a in std::mem::take(&mut n.attributes) {
+            if a.role == Role::Literal
+                && matches!(
+                    a.name.as_str(),
+                    "popover" | "popovertarget" | "popovertargetaction"
+                )
+            {
+                if !popover_names.insert(a.name.clone()) {
+                    return Err(error(a.byte, format!("Duplicate {}", a.name)));
+                }
+                let info = link
+                    .popover
+                    .get_or_insert_with(|| [String::new(), String::new(), "toggle".into()]);
+                match a.name.as_str() {
+                    "popover" => {
+                        if n.root
+                            || !matches!(n.tag.as_str(), "div" | "text" | "button")
+                            || choice
+                            || field
+                            || link.popup.is_some()
+                        {
+                            return Err(error(
+                                a.byte,
+                                "Expected an independent HTML popover box".into(),
+                            ));
+                        }
+                        if !a.value.eq_ignore_ascii_case("manual") {
+                            return Err(error(a.byte,"Automatic light dismissal requires an auto or hint popover host. Only manual popovers are currently available on ordinary elements".into()));
+                        }
+                        info[0] = "manual".into();
+                        attrs.push(ruvue_compiler::Attribute {
+                            name: "$popover".into(),
+                            role: Role::SelectorBool,
+                            value: "$popover-open".into(),
+                            byte: a.byte,
+                            spelling: "@[$popover]".into(),
+                        });
+                    }
+                    _ if !button => {
+                        return Err(error(a.byte, "A popover invoker must be a button".into()));
+                    }
+                    "popovertarget" => {
+                        if a.value.is_empty() || a.value.chars().any(char::is_whitespace) {
+                            return Err(error(
+                                a.byte,
+                                "Expected a single popover target ID".into(),
+                            ));
+                        }
+                        info[1] = a.value.clone();
+                    }
+                    _ => {
+                        info[2] = match a.value.to_ascii_lowercase().as_str() {
+                            "show" => "show",
+                            "hide" => "hide",
+                            _ => "toggle",
+                        }
+                        .into()
+                    }
+                }
+                attrs.push(selector_input(&a));
+                continue;
+            }
             if n.source_tag == "details" && a.name == "rv-disclosure" && a.role == Role::Binding {
                 attrs.push(ruvue_compiler::Attribute {
                     name: "open".into(),
@@ -1730,6 +1793,13 @@ impl Pass<'_> {
                     "Provide a text label, aria-label or aria-labelledby for a button".into(),
                 ));
             }
+        }
+        if popover_names.contains("popovertargetaction") && !popover_names.contains("popovertarget")
+        {
+            return Err(error(
+                n.byte,
+                "popovertargetaction needs popovertarget".into(),
+            ));
         }
         let mut document_role = inline::semantics(n, &mut link).map_err(|m| error(n.byte, m))?;
         if link.role.as_deref() == Some("heading") {
@@ -2871,8 +2941,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "form_events:{:?},button_action:{:?},",
-            link.form_events, link.button_action
+            "popover:{:?},form_events:{:?},button_action:{:?},",
+            link.popover, link.form_events, link.button_action
         )
         .unwrap();
         let next = options.len();
@@ -3357,7 +3427,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     } else {
         ruvue_view::binary::MOTION_SOURCE.replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
-    let mut out = include_str!("runtime.inc").replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"

@@ -2673,3 +2673,50 @@ fn software_text_background_requires_a_bounded_box() {
         }
     }
 }
+
+#[test]
+fn manual_popover_keeps_source_and_invoker_metadata() {
+    let p = Project::new("ordinary-popover");
+    let path = p.0.join("App.rv");
+    let wrap = |body: &str| {
+        format!(
+            r#"<template><window>{body}</window></template><script lang="rust">type State=();</script>"#
+        )
+    };
+    p.write(
+        "App.rv",
+        &wrap(
+            r#"<section id="help" popover="MANUAL"><button>Inside</button></section>
+        <button popovertarget="help" popovertargetaction="SHOW">Open</button>"#,
+        ),
+    );
+    let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let mut view = ruvue_view::binary::decode(&bytes).unwrap();
+    let target = view
+        .nodes
+        .iter()
+        .find(|n| n.source_tag == "section")
+        .unwrap();
+    assert_eq!(target.bindings.popover.as_ref().unwrap()[0], "manual");
+    assert!(target.bindings.popup.is_none());
+    let invoker = view
+        .nodes
+        .iter_mut()
+        .find(|n| n.bindings.popover.as_ref().is_some_and(|p| p[1] == "help"))
+        .unwrap();
+    assert_eq!(invoker.bindings.popover.as_ref().unwrap()[2], "show");
+    invoker.bindings.popover.as_mut().unwrap()[2] = "unexpected".into();
+    assert!(view.validate_tables().is_err());
+    for invalid in [
+        r#"<div popovertarget="help"/>"#,
+        r#"<button popovertarget="a b">Bad</button>"#,
+        r#"<div popover="auto"/>"#,
+    ] {
+        p.write("App.rv", &wrap(invalid));
+        assert!(
+            ruvue_backend_ruvis::compile_program(&path).is_err(),
+            "{invalid}"
+        );
+    }
+}

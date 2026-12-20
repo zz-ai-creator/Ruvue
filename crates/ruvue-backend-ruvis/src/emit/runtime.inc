@@ -479,6 +479,7 @@ struct TemplateBlock {
     multiline: bool,
     password: bool,
     button_action: Option<&'static str>,
+    popover: Option<[&'static str;3]>,
     form_events: [Option<&'static str>; 3],
     popup: Option<(&'static str, u32, u32, bool)>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
@@ -669,7 +670,9 @@ impl RowWindow {
         ((top/h).floor() as usize, (((top+view)/h).ceil() as usize).min(self.len))
     }
 }
+// @html_popovers
 struct Live {
+    html_popovers: std::cell::RefCell<HtmlPopovers>,
     window_id: Option<String>,
     window_parent: Option<usize>,
     row_window: Option<RowWindow>,
@@ -814,6 +817,7 @@ impl Live {
             global_in_row:Default::default(),
             images: Default::default(),
     // @surface_init
+            html_popovers: Default::default(),
             interaction: None,
             profile: None,
             editors: vec![],
@@ -966,6 +970,10 @@ impl Live {
                     };
                     let mut classes = 0;
                     for (index, path) in t.class_fields.iter().enumerate() {
+                        if *path=="$popover-open" && t.popover.is_some() {
+                            if self.html_open(&key){classes |= 1 << (index + 13);}
+                            continue;
+                        }
                         match read(path)?.as_str() {
                             "true" => classes |= 1 << (index + 13),
                             "false" => {}
@@ -1468,6 +1476,7 @@ impl Live {
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
             && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
+        if !self.html_popovers.borrow().pending.is_empty(){return true;}
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
             return true;
         }
@@ -1516,6 +1525,7 @@ impl Live {
     fn sync_batch(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
         let focus = scene.focused();
         self.sync_view(scene, model)?;
+        self.popover_autofocus(scene)?;
         // Mounting or dismissing an overlay can transfer focus after style selection.
         // Resolve the affected selectors once before presenting the same frame.
         if focus != scene.focused() && self.needs_refresh(scene, model) {
@@ -1524,6 +1534,7 @@ impl Live {
         // @surface_sync
         // @graphics_sync
         // @image_sync
+        self.commit_popovers(scene)?;
         Ok(())
     }
 
@@ -1586,7 +1597,7 @@ impl Live {
         // Each overlay lives under the scene root, even when logically nested.
         // Remove inner overlays first so restoration targets are still live.
         for k in self.order.iter().rev() {
-            if self.specs[k.0].popup.is_some() && !keep.contains(k) {
+            if (self.specs[k.0].popup.is_some() || self.specs[k.0].popover.is_some_and(|p|!p[0].is_empty())) && !keep.contains(k) {
                 let h = self.mounted[k].handle;
                 if scene.properties(h).is_ok() {
                     scene.remove(h).map_err(|e| format!("Close popup: {e:?}"))?;
@@ -1638,6 +1649,7 @@ impl Live {
                 || t.slot_description.is_some()
                 || t.tab_index.is_some()
                 || t.popup.is_some()
+                || t.popover.is_some()
                 || t.switch.is_some()
                 || t.native_choice
                 || !matches!(t.role, None | Some("button"))
@@ -1740,7 +1752,7 @@ impl Live {
             let parent=self.specs.iter().position(|t|t.element_id==Some((false,id))).ok_or("Window viewport ID not found")?;
             Some(self.fixed_window(scene,model,parent)?)
         } else { None };
-        let mut selection = if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
+        let mut selection = if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
         let mut desired = self.plan(scene,model, selection.is_ok().then_some(&changes))?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
@@ -1971,6 +1983,8 @@ impl Live {
                     !important.contains(&name) && !(important.contains(&"inset") && matches!(name,"top"|"left"|"bottom"|"right"))
                 });
             }
+            let is_popover=t.popover.is_some_and(|p|!p[0].is_empty());
+            if is_popover && !self.html_open(&d.key){d.inline.push(Inline::Hidden);}
             if !t.local_colors[variant]
                 && !d
                     .inline
@@ -2292,7 +2306,7 @@ impl Live {
             } else {
                 scene
                     .append(
-                        self.mounted[d.parent.as_ref().unwrap()].handle,
+                        if is_popover {scene.root()} else {self.mounted[d.parent.as_ref().unwrap()].handle},
                         layout,
                         visual,
                     )
@@ -3043,6 +3057,7 @@ impl Live {
             }
             action(model, event, &key.1)
         }
+        if spec.popover.is_some(){self.invoke_popover(key);}
         true
     }
 }

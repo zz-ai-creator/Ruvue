@@ -179,6 +179,12 @@ pub(super) fn capabilities() -> Value {
         "dialogs":[":modal",":open",":popover-open"],
         "controls":[":enabled"],"links":[":any-link"],"language":"inherited literal :lang with subtag prefix"
     });
+    capabilities["cssLite"]["manualPopover"] = json!({
+        "mode":"manual","invoker":"button[popovertarget]",
+        "actions":["toggle","show","hide"],"state":":popover-open",
+        "scope":"independent div, text or button boxes and layout aliases, literal attributes",
+        "limitations":["no light dismissal","no toggle listeners on this host","viewport projection, not a native modal"]
+    });
     capabilities["cssLite"]["atomicLines"] = json!({
         "children":["inline-block","inline-flex","inline-grid"],
         "scope":"homogeneous in-flow children of blocks","parentFontStrut":false
