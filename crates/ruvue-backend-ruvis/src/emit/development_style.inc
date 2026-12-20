@@ -60,7 +60,15 @@ fn decode_style(v: &ViewPaint, literal: Option<usize>) -> (Style, Visual, Extras
     let transform=fx.transform.as_ref().map_or_else(ui::Affine::default,|m|ui::Affine{
         translate:m.translate,degrees:m.degrees,scale:m.scale,
     });
+    let layer=|fill:&rvui::LayerFill|ui::LayerFill{
+        field:match fill.field{
+            rvui::LayerField::Conic(center,turns)=>ui::Field::Conic{center,turns},
+            rvui::LayerField::Radial(center,radii)=>ui::Field::Radial{center,radii},
+        },
+        stops:fill.stops.iter().map(|&(pos,rgba)|(pos,ui::Ink::Rgba(rgba))).collect(),
+    };
     let effects=Effects{
+        layers:css_layers(fx.layer_background.as_ref().map(layer),fx.layer_mask.as_ref().map(layer)),
         plan:fx.motion.clone().map(std::sync::Arc::new),
         animation:fx.animation,
         overlay:fx.overlay,
@@ -123,7 +131,7 @@ fn decode_style(v: &ViewPaint, literal: Option<usize>) -> (Style, Visual, Extras
         Visual::Picture(ui::Image::svg(svg.as_bytes()).expect("validated vector"))
     } else if let Some(color) = background(v) {
         Visual::Panel(color, radius)
-    } else if gradient.is_some()
+    } else if gradient.is_some() || fx.layer_background.is_some()
         || effects.overlay.is_some()
         || border.is_some()
         || !shadows.is_empty()

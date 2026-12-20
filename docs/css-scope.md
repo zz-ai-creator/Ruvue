@@ -201,3 +201,11 @@ The disclosure.py scenario checks two independent disclosures, keyboard and poin
 `:required` and `:optional` read the HTML requirement flag. `:valid` and `:invalid` evaluate empty required text editors, single ASCII email syntax and required checkboxes from projected values. A disabled or readonly editor matches neither validity state. ARIA required and invalid remain separate accessibility inputs. The constraints.py gate measures the controls and an ancestor using :has() through edits, checkbox activation and clearing on both Rust execution paths and Chrome.
 
 The subset does not implement user-interaction validity states, form-wide submission validation, custom constraints, URL syntax, radio groups or select validity. Do not infer validation support from recognition of a selector alone.
+
+### Software gradient layers
+
+A rectangular panel can paint a single conic or elliptical radial gradient with background-image or the image-only background shorthand. The color underneath remains visible through transparent stops. A single mask-image or image-only mask applies alpha to the subtree. The existing two-stop circle mask with pixel distances keeps its native path. The additional fields require the software renderer. GPU layer support is not implied.
+
+- Use percentage pairs or center for the center. Ellipses accept two positive percentage radii or farthest-corner. Conic angles start at the top and increase clockwise. The Ruvis field uses normalized axes, so only equal definite width and height are accepted for conic fields. Runtime resizing must preserve the square.
+- Use 2–256 stops, with percentages in the unit interval or angles for conic stops. Omitted positions interpolate. Unsupported syntax, repeating gradients, non-increasing positions, hard seams made of coincident stops, rounded layer backgrounds and outer shadows on the same panel retain diagnostics.
+- The layers.py gate compares three 96 × 96 regions against Chrome before removal, after removal and after restoration. Both hosts must agree on the whole frame. A channel may differ by at most one level in gradient regions. Removal must match exactly. Use --strict to require exact RGB everywhere in the three regions.

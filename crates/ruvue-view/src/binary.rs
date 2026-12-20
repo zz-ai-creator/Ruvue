@@ -202,6 +202,33 @@ pub enum LayoutValue {
     Comparison(u8, Vec<Length>),
 }
 pub type Layout = BTreeMap<String, LayoutValue>;
+/// Relative geometry in the border box. Conic turns start on the positive x axis.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum LayerField {
+    Conic([f32; 2], f32),
+    Radial([f32; 2], [f32; 2]),
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LayerFill {
+    pub field: LayerField,
+    pub stops: Vec<(f32, u32)>,
+}
+impl LayerFill {
+    pub fn valid(&self) -> bool {
+        let finite = |point: [f32; 2]| point.into_iter().all(f32::is_finite);
+        let geometry = match self.field {
+            LayerField::Conic(center, turns) => finite(center) && turns.is_finite(),
+            LayerField::Radial(center, radii) => {
+                finite(center) && finite(radii) && radii.iter().all(|v| *v > 0.)
+            }
+        };
+        geometry
+            && (2..=256).contains(&self.stops.len())
+            && self.stops.iter().all(|(pos, _)| (0.0..=1.).contains(pos))
+            && self.stops.windows(2).all(|w| w[0].0 < w[1].0)
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Effects {
     pub motion: Option<CssPlan>,
@@ -211,6 +238,8 @@ pub struct Effects {
     pub opacity: Option<f32>,
     pub z: i32,
     pub gradient: Option<Gradient>,
+    pub layer_background: Option<LayerFill>,
+    pub layer_mask: Option<LayerFill>,
     pub transform: Option<Transform>,
     pub opacity_ns: u64,
     pub transform_ns: u64,
@@ -306,6 +335,19 @@ impl View {
                 {
                     return Err(error("invalid dimension comparison"));
                 }
+            }
+        }
+        for paint in &self.styles {
+            let fx = &paint.effects;
+            if fx.layer_background.is_some() && (fx.gradient.is_some() || fx.overlay.is_some())
+                || fx.layer_mask.is_some() && fx.mask.is_some()
+                || fx
+                    .layer_background
+                    .iter()
+                    .chain(&fx.layer_mask)
+                    .any(|fill| !fill.valid())
+            {
+                return Err(error("invalid CSS paint layer"));
             }
         }
         for (i, node) in self.nodes.iter().enumerate() {

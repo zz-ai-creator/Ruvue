@@ -364,6 +364,7 @@ fn has_computed_reset(key: &str, node: &UiNode) -> bool {
         "inset" => true,
         "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
         "background" | "background-color" | "background-image" => node.tag != "text",
+        "mask-image" | "mask" => node.tag != "window",
         "inset-inline" | "inset-inline-start" | "inset-inline-end" | "inset-block"
         | "inset-block-start" | "inset-block-end" | "left" | "top" | "bottom" | "right"
         | "color" | "opacity" | "font" | "font-size" | "font-family" | "font-weight"
@@ -401,6 +402,7 @@ pub(crate) fn is_editor_node(node: &UiNode) -> bool {
 }
 mod effects;
 mod inline;
+mod layers;
 mod motion;
 use ruvue_compiler::perceptual;
 mod typography;
@@ -803,6 +805,7 @@ impl Style {
             style.background = None;
             style.alpha = None;
             style.effects.gradient = None;
+            style.effects.layer_background = None;
             style.effects.overlay = None;
             motion::partition_canvas(&mut style.effects.motion, false);
         }
@@ -813,6 +816,7 @@ impl Style {
         self.background.is_none()
             && self.alpha.is_none_or(|v| v & 255 == 0)
             && self.effects.gradient.is_none()
+            && self.effects.layer_background.is_none()
             && self.effects.overlay.is_none()
     }
 
@@ -1268,6 +1272,7 @@ impl Style {
         let mut rotation = 0.;
         let mut scaling = [1.; 2];
         let mut scale_source = None;
+        let mut field_sources = [None, None];
         let mut motion = motion::Cascade::default();
         let mut motion_at = None;
         let mut project_transitions = false;
@@ -1863,6 +1868,14 @@ impl Style {
                 }
                 return Err((at, message));
             }
+            if !hint
+                && matches!(
+                    d.name.as_str(),
+                    "background" | "background-image" | "mask-image" | "mask"
+                )
+            {
+                field_sources[usize::from(d.name.starts_with("mask"))] = Some((d.byte, origin));
+            }
             if let (Some((file, warnings, base)), Some(message)) = (origin, reset_warning) {
                 let at = d.byte - base;
                 if warnings.lock().unwrap().insert((at, message.clone())) {
@@ -2144,6 +2157,43 @@ impl Style {
                 style.underline,
             ));
         }
+        // Ruvis computes the polar angle in normalized coordinates. A
+        // non-square box would change the angle at every off-axis sample.
+        let square = style.layout.get("size.width").is_some_and(|w| {
+            w.starts_with("length(") && style.layout.get("size.height") == Some(w)
+        });
+        for (index, layer) in [
+            &mut style.effects.layer_background,
+            &mut style.effects.layer_mask,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let Some(fill) = layer else { continue };
+            let reason =
+                if !square && matches!(fill.field, ruvue_view::binary::LayerField::Conic(..)) {
+                    "conic-gradient requires equal definite dimensions"
+                } else if index == 0
+                    && (style.radii.iter().any(|v| *v != 0.) || !style.shadows.is_empty())
+                {
+                    "layer backgrounds require rectangular boxes without outer shadows"
+                } else {
+                    continue;
+                };
+            let (at, origin) = field_sources[index].unwrap_or((node.byte, None));
+            if let Some((file, warnings, base)) = origin {
+                let offset = at - base;
+                if warnings.lock().unwrap().insert((offset, reason.into())) {
+                    eprintln!(
+                        "warning: {}:{offset}: skipped declaration: {reason}",
+                        file.display()
+                    );
+                }
+                *layer = None;
+            } else {
+                return Err((at, reason.into()));
+            }
+        }
         if style.wrap && style.ellipsis {
             return Err((node.byte, "Ellipsis requires white-space: nowrap".into()));
         }
@@ -2263,12 +2313,18 @@ impl Style {
                 };
                 return Some(());
             }
-            "mask-image" if node.tag != "window" => {
-                self.effects.mask = if v == "none" {
-                    None
+            "mask-image" | "mask" if node.tag != "window" => {
+                let current = self
+                    .text_alpha
+                    .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
+                let simple = effects::radial_mask(v);
+                let layer = if simple.is_none() && !matches!(v, "none" | "initial" | "unset") {
+                    Some(layers::parse(v, current)?)
                 } else {
-                    Some(effects::radial_mask(v)?)
+                    None
                 };
+                self.effects.mask = simple;
+                self.effects.layer_mask = layer;
                 return Some(());
             }
             "opacity" => {
@@ -2293,12 +2349,31 @@ impl Style {
                 return Some(());
             }
             "background" | "background-image"
+                if node.tag == "div"
+                    && !matches!(node.source_tag.as_str(), "html" | "body")
+                    && (v.starts_with("conic-gradient(") || v.starts_with("radial-gradient(")) =>
+            {
+                let current = self
+                    .text_alpha
+                    .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
+                let fill = layers::parse(v, current)?;
+                if key == "background" {
+                    self.background = None;
+                    self.alpha = None;
+                }
+                self.effects.gradient = None;
+                self.effects.overlay = None;
+                self.effects.layer_background = Some(fill);
+                return Some(());
+            }
+            "background" | "background-image"
                 if panel && (v == "none" || v.starts_with("linear-gradient(")) =>
             {
                 if key == "background" {
                     self.background = None;
                     self.alpha = None
                 }
+                self.effects.layer_background = None;
                 self.effects.overlay = effects::overlay(v, dark);
                 self.effects.gradient = if v == "none" || self.effects.overlay.is_some() {
                     None
@@ -2310,6 +2385,7 @@ impl Style {
             "background" | "background-color" if panel => {
                 if key == "background" {
                     self.effects.overlay = None;
+                    self.effects.layer_background = None;
                     self.effects.gradient = None
                 }
                 let current = self
@@ -2992,7 +3068,7 @@ impl Style {
         code
     }
     pub fn incompatible_window_effect(&self) -> Option<&'static str> {
-        if self.effects.mask.is_some() {
+        if self.effects.mask.is_some() || self.effects.layer_mask.is_some() {
             Some("mask-image")
         } else if self.effects.opacity.is_some_and(|alpha| alpha != 1.) {
             Some("opacity")
@@ -3039,6 +3115,7 @@ impl Style {
             return format!("ui::Visual::Panel(ui::Ink::Rgb({c}), {radius:?})");
         }
         if self.effects.gradient.is_some()
+            || self.effects.layer_background.is_some()
             || self.effects.overlay.is_some()
             || self.alpha.is_some()
             || self.inset_outline.is_some()

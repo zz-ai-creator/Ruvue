@@ -175,8 +175,13 @@ impl Inline {
     }
 }
 // @css_motion
+fn css_layers(background:Option<ui::LayerFill>,mask:Option<ui::LayerFill>)->Option<ui::LayerStyle>{
+    if background.is_none() && mask.is_none() {return None;}
+    Some(ui::LayerStyle{backgrounds:background.into_iter().collect(),mask,..Default::default()})
+}
 #[derive(Clone)]
 struct Effects {
+    layers: Option<ui::LayerStyle>,
     plan: Option<std::sync::Arc<CssPlan>>,
     animation: Option<(u32,bool,[f32;3])>,
     overlay: Option<([f32;2],[f32;2],[(f32,u32);3])>,
@@ -1865,6 +1870,13 @@ impl Live {
             let width = layout.size.width;
             let height = layout.size.height;
             let mut fx = (t.effects)(variant);
+            // The compositor draws fields behind the panel. Move the CSS
+            // background color underneath the image, preserving its alpha.
+            if let Some(layers)=fx.layers.as_mut() && !layers.backgrounds.is_empty()
+                && let Visual::Panel(color,_) = &mut visual {
+                layers.backgrounds.insert(0,ui::LayerFill{field:ui::Field::Solid(*color),stops:Vec::new()});
+                *color=ui::Ink::Rgba(0);
+            }
             css_static_transform(&mut fx)?;
             // Image-only keyframes still need a paint surface if the
             // underlying element has neither a background nor a border.
@@ -2063,6 +2075,9 @@ impl Live {
             let mut old = old;
             if let Some(previous)=old.as_mut() {css_static_transform(previous)?;}
             let old = old.as_ref();
+            if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) {
+                scene.set_layer_style(h,fx.layers.clone()).map_err(|e|format!("CSS layer needs the software renderer: {e:?}"))?;
+            }
             if old.and_then(|o| o.mask) != fx.mask {
                 scene.set_radial_mask(h, fx.mask.map(|[center, offset, radii, alpha]| {
                     ui::RadialMask { center, offset, radii, alpha }

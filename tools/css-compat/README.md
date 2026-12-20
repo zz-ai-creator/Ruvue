@@ -174,3 +174,13 @@ The browser-backed state suite also runs `filter.py <cli> --browser <chrome> --d
 [siblings.py](siblings.py) verifies the digest of daisyUI 5.8.3 swap.css and loads it unchanged. The four frames exercise initial state, an unrelated checked input, the actual source and reset. Both native executions must match each other exactly. Chrome and native renders must each contain the expected areas of both swap markers, the generated decoration and the following sibling. The browser mirrors the two inputs sharing a Rust model field.
 
 Run `python tools/css-compat/siblings.py <cli> --browser <chrome> --strict` for the full RGB comparison with the original parent. Registry Ruvis 0.2.2 retains a layout difference because inline-grid in normal flow is unsupported. The separate `--flex --strict` control changes only the parent formatting context and requires exact full-frame parity. Its successful blockification does not establish normal inline layout support.
+
+### Registered values, scopes, controls and software layers
+
+The standard verify.py gate also runs these fixtures. Use the same CLI for all tests.
+
+- computed.py checks registration defaults, inheritance, invalid typed values, scope proximity, exclusion and dynamic roots against browser geometry.
+- open_state.py checks select activation, Escape and option selection. A button with aria-expanded alone must not match :open.
+- disclosure.py checks two independent disclosures against Chrome using both Rust and script hosts, including keyboard traversal, collapse focus and malformed markup.
+- constraints.py checks single email syntax, required checkboxes, independent ARIA values, readonly and disabled fields and :has() rollback.
+- layers.py checks the conic field, ellipse, subtree mask and removal. Its additional --strict option reports non-identical RGB regions even for one-level quantization differences.

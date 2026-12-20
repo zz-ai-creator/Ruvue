@@ -64,6 +64,32 @@ fn placeholder_visibility_uses_a_checked_relation_flag() {
 }
 
 #[test]
+fn extended_paint_round_trip_and_invalid_stops() {
+    use binary::{LayerField, LayerFill};
+    let mut view: View = binary::decode(&example()).unwrap();
+    let fill = LayerFill {
+        field: LayerField::Conic([0.5; 2], -0.25),
+        stops: vec![(0., 0xff0000ff), (1., 0x0000ffff)],
+    };
+    let mask = LayerFill {
+        field: LayerField::Radial([0.5; 2], [0.25, 0.5]),
+        stops: vec![(0., 255), (1., 0)],
+    };
+    let fx = &mut view.styles[0].effects;
+    fx.layer_background = Some(fill.clone());
+    fx.layer_mask = Some(mask.clone());
+    let mut decoded: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(decoded.styles[0].effects.layer_background, Some(fill));
+    assert_eq!(decoded.styles[0].effects.layer_mask, Some(mask));
+    decoded.styles[0].effects.layer_mask.as_mut().unwrap().stops[1].0 = 0.;
+    assert!(
+        binary::encode(decoded)
+            .and_then(|bytes| binary::decode(&bytes))
+            .is_err()
+    );
+}
+
+#[test]
 fn constraint_flags_preserve_both_polarities_and_reject_stray_metadata() {
     let mut view: View = binary::decode(&example()).unwrap();
     let row = [1 << 21, 0, (1 << 21) | (1 << 24) | (1 << 27) | (1 << 29), 0];
