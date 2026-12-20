@@ -12,6 +12,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("--mixed", action="store_true")
 parser.add_argument("--parity", type=Path, help="Capture the three ClearField consumers in a fresh directory")
+parser.add_argument("--composition", action="store_true")
 args = parser.parse_args()
 cli = args.cli.resolve()
 
@@ -162,6 +163,34 @@ scenario="test.json"
 ''')
     write(app / "src/main.rs", 'fn main() {}')
     entry = app / "src/App.rv"
+    if args.composition:
+        cases = ROOT / "tools/m37"
+        with (kit / "Cargo.toml").open("a", encoding="utf-8") as out:
+            out.write('Panel="src/Panel.rv"\n')
+        write(kit / "src/Panel.rv", (cases / "Panel.rv").read_text())
+        write(entry, (cases / "App.rv").read_text())
+        run(kit, "prepare")
+        tree = run(app, "tree")
+        groups = {e["label"]: e["bounds"] for e in tree["elements"] if e.get("role") == "Group"}
+        assert set(groups) == {"Consumer", "Library"}
+        assert groups["Consumer"]["width"] == 280 and groups["Library"]["width"] == 440
+        assert groups["Consumer"]["height"] == 120 and groups["Library"]["height"] == 100, groups
+        buttons = {e["label"]: e["bounds"] for e in tree["elements"] if e.get("role") == "Button"}
+        assert buttons["Parent 10"]["y"] - buttons["Advance 0"]["y"] == 34
+        scenario = (cases / "test.json").read_text()
+        write(app / "test.json", scenario)
+        result = run(app, "test")
+        assert not result["requiresVm"] and len(result["steps"]) == len(json.loads(scenario))
+        assert all(step["ok"] for step in result["steps"])
+        original = entry.read_text()
+        write(entry, original.replace("#title", "#missing"))
+        failed = run(app, "check", "--ui", ok=False)["diagnostics"]
+        error = failed[0]
+        assert error["code"] == "RV9001" and "Unknown slot missing" in error["message"], failed
+        assert Path(error["file"]).name == entry.name and error["line"] == 8, failed
+        assert entry.read_bytes()[error["byte"]:].startswith(b"#missing"), failed
+        print("cross-package composition", len(result["steps"]), flush=True)
+        raise SystemExit(0)
     if args.mixed or args.parity:
         mixed = fixtures / "mixed"
         with (kit / "Cargo.toml").open("a", encoding="utf-8") as out:

@@ -52,3 +52,13 @@ fn submit(title: String) -> Emit {
 2. Add calls `submit(model_value)`. Match `Emit::Submit(String)` with the parent action `add`. Verify the first row and the cleared draft.
 3. For validation, bind `:model-value` and handle `@update:modelValue` explicitly. Record the proposed value. If rejected, leave the parent field unchanged and assert the editor returns to the committed value. A direct binding observer runs after the write.
 4. Change an input without removing the child to exercise `props_changed`. Remove it to exercise `unmounted`. Cancel pending work with the task handle and release external subscriptions. See [jobs](../../examples/rust-jobs/App.rv) and the [TS component examples](../reference/syntax.md).
+
+## Cross-package component contract
+
+The [caller](../../tools/m37/App.rv) imports a [library component](../../tools/m37/Panel.rv) through Cargo. Both declare `count`. Named and default slot content reads the caller's value. Omitting the title renders fallback content using the library instance's value.
+
+- The child consumes `label` through `Props`. The caller's class joins the existing class on the single root. Here the parent stylesheet sets width while the child keeps its column layout and gap. The caller’s inline height of 120px overrides the child's inline 100px. The second instance keeps 100px.
+- The caller's `aria-label` overrides the root attribute. The second instance keeps the library name.
+- One `Changed` reaches its parent once. Removing the instance with `v-if` clears its reference to `None`. Remounting resets its state while the sibling and parent retain theirs.
+
+Run `python tools/check-rust-library.py target/debug/ruvue.exe --composition` to exercise both Rust packages and check the slot diagnostic location.

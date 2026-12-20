@@ -1,0 +1,25 @@
+<template>
+  <div class="inside" style="height: 100px" role="group" aria-label="Library">
+    <slot name="title"><text>Fallback {{ count }}</text></slot>
+    <button @click="advance">{{ label }} {{ count }}</button>
+    <slot/>
+  </div>
+</template>
+<script lang="rust">
+struct Props { label: String }
+#[derive(Default)]
+struct State { count: i32 }
+struct Exposed { total: i32 }
+enum Emit { Changed(i32) }
+impl State {
+    fn expose(&self) -> Exposed { Exposed { total: self.count } }
+    fn advance(&mut self) -> Emit {
+        self.count += 1;
+        Emit::Changed(self.count)
+    }
+}
+</script>
+<style scoped>
+.inside { display: flex; flex-direction: column; gap: 2px; }
+button { height: 32px; }
+</style>

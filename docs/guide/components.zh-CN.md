@@ -52,3 +52,13 @@ fn submit(title: String) -> Emit {
 2. Add 调用 `submit(model_value)`，`Emit::Submit(String)` 对应父级 `add` 动作。检查首行和清空后的草稿。
 3. 需要校验时显式绑定 `:model-value` 和 `@update:modelValue`，记录请求值。拒绝时保持父字段不变，检查编辑器恢复到已提交值。直接绑定的观察回调在写入后执行。
 4. 保留子实例并修改输入可观察 `props_changed`，移除实例可观察 `unmounted`。使用任务句柄取消未完成工作，解除外部订阅。参阅[异步任务](../../examples/rust-jobs/App.rv)和 [TS 组件对照](../reference/syntax.zh-CN.md)。
+
+## 跨包组件的公开契约
+
+[调用方](../../tools/m37/App.rv)通过 Cargo 依赖导入[库组件](../../tools/m37/Panel.rv)。两边都声明了 `count`。具名插槽和默认插槽读调用方的值，省略标题时，回退内容读库实例自己的值。
+
+- 声明为 `Props` 的 `label` 由组件消费。外部 `class` 与单根节点原有类并存。示例中父级样式设定宽度，子级样式保留纵向排列和间距。父级的内联高度 120px 覆盖子级内联高度 100px，未传入时保留 100px。
+- 调用处的 `aria-label` 覆盖根节点同名属性。未指定时，另一个实例保留库提供的名称。
+- 一次 `Changed` 只更新对应父级一次。`v-if` 卸载后引用变为 `None`，重挂从初始值开始。兄弟实例和父级状态保留。
+
+运行 `python tools/check-rust-library.py target/debug/ruvue.exe --composition` 验证两个 Rust 包和插槽错误位置。

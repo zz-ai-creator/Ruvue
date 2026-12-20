@@ -766,6 +766,7 @@ impl Pass<'_> {
         let forward = m.modules[module - 1].root_attributes(n);
         let site = m.site(n, self.setup, module)?;
         let mut slots = BTreeMap::<String, Vec<UiNode>>::new();
+        let mut locations = Vec::new();
         for node in std::mem::take(&mut n.children) {
             if node
                 .raw_text
@@ -790,10 +791,15 @@ impl Pass<'_> {
                             .or_else(|| a.spelling.strip_prefix("v-slot:"))
                     })
                     .ok_or_else(|| Error::new(node.byte, "Expected #name on slot template"))?;
+                let byte = node.attributes[0].byte;
+                locations.push((name.to_owned(), byte));
                 if slots.insert(name.into(), node.children).is_some() {
-                    return Err(Error::new(node.byte, "Duplicate named slot"));
+                    return Err(Error::new(byte, "Duplicate named slot"));
                 }
             } else {
+                if !slots.contains_key("default") {
+                    locations.push(("default".to_owned(), node.byte));
+                }
                 slots.entry("default".into()).or_default().push(node);
             }
         }
@@ -814,8 +820,10 @@ impl Pass<'_> {
             }
             e
         })?;
-        if let Some(name) = self.outlets[site].keys().next() {
-            return Err(Error::new(n.byte, format!("Unknown slot {name}")));
+        for (name, byte) in locations {
+            if self.outlets[site].contains_key(&name) {
+                return Err(Error::new(byte, format!("Unknown slot {name}")));
+            }
         }
         if !matches!(n.flow, Flow::Always) {
             if !matches!(root.flow, Flow::Always) {
