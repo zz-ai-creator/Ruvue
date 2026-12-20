@@ -402,3 +402,100 @@ impl InputTree {
         })
     }
 }
+
+/// Queue during the native clock callback. A first sample can precede play_motion returning its ID.
+#[derive(Default)]
+pub struct MotionQueue {
+    samples: Rc<RefCell<Vec<ui::MotionEvent>>>,
+    tracks: std::collections::BTreeMap<ui::ClockId, CssTrack>,
+}
+struct CssTrack {
+    element: Element,
+    name: String,
+    transition: bool,
+    last: Option<ui::MotionEvent>,
+}
+impl MotionQueue {
+    pub fn install(&self, scene: &mut ui::Scene) {
+        let samples = self.samples.clone();
+        scene.on_motion_event(move |event| samples.borrow_mut().push(event));
+    }
+    pub fn track(&mut self, id: ui::ClockId, element: Element, name: String, transition: bool) {
+        self.tracks.insert(
+            id,
+            CssTrack {
+                element,
+                name,
+                transition,
+                last: None,
+            },
+        );
+    }
+    pub fn flush(&mut self, tree: &InputTree) {
+        use ui::{MotionEventKind as Cause, MotionPhase as Phase};
+        let samples = std::mem::take(&mut *self.samples.borrow_mut());
+        for e in samples {
+            let Some(t) = self.tracks.get_mut(&e.id) else {
+                continue;
+            };
+            if tree.element(e.owner) != Some(t.element) {
+                self.tracks.remove(&e.id);
+                continue;
+            }
+            let send = |animation, transition, ns: u128| {
+                let elapsed_time = ns as f64 / 1e9;
+                let (kind, data) = if t.transition {
+                    (
+                        transition,
+                        Data::Transition {
+                            property_name: t.name.clone(),
+                            elapsed_time,
+                            pseudo_element: String::new(),
+                        },
+                    )
+                } else {
+                    (
+                        animation,
+                        Data::Animation {
+                            animation_name: t.name.clone(),
+                            elapsed_time,
+                            pseudo_element: String::new(),
+                        },
+                    )
+                };
+                tree.fire(t.element, kind, data, false);
+            };
+            let start = (e.timing.delay_ns.saturating_neg().max(0) as u128).min(e.active_ns);
+            if t.last.is_none() && t.transition {
+                send(Kind::Animationstart, Kind::Transitionrun, start);
+            }
+            if !matches!(e.kind, Cause::Sample) {
+                send(Kind::Animationcancel, Kind::Transitioncancel, e.active_ns);
+                self.tracks.remove(&e.id);
+                continue;
+            }
+            if e.phase != Phase::Before {
+                if t.last.is_none_or(|prev| prev.phase == Phase::Before) {
+                    send(Kind::Animationstart, Kind::Transitionstart, start);
+                }
+                let period = e.timing.duration.as_nanos();
+                if !t.transition && period > 0 {
+                    let first = t.last.map_or(start, |prev| prev.active_ns) / period + 1;
+                    let last = (e
+                        .active_ns
+                        .saturating_sub(u128::from(e.phase == Phase::After)))
+                        / period;
+                    for n in first..=last {
+                        send(Kind::Animationiteration, Kind::Transitionend, n * period);
+                    }
+                }
+                if e.phase == Phase::After {
+                    send(Kind::Animationend, Kind::Transitionend, e.active_ns);
+                    self.tracks.remove(&e.id);
+                    continue;
+                }
+            }
+            t.last = Some(e);
+        }
+    }
+}

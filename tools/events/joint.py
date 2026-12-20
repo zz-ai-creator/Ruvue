@@ -14,9 +14,10 @@ name="e1-joint"
 version="0.0.0"
 edition="2024"
 [dependencies]
-ruvue-compiler={path="../../crates/ruvue-compiler"}
 ruvue-runtime={path="../../crates/ruvue-runtime"}
 ruvis={path=%s,default-features=false,features=["ui"]}
+[dev-dependencies]
+ruvue-compiler={path="../../crates/ruvue-compiler"}
 """ % json.dumps(renderer.as_posix(), ensure_ascii=False), encoding="utf-8")
 (out / "src/lib.rs").write_text("""#[path="../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs"]
 pub mod input;

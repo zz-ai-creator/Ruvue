@@ -354,3 +354,102 @@ fn template_drop() {
     assert!(!s.drop_offer(&offer, [20, 10]));
     assert_eq!(got.borrow().len(), 4);
 }
+#[test]
+fn motion_edges() {
+    use std::time::{Duration, Instant};
+    let mut s = ui::Scene::new(160, 100, 1.).unwrap();
+    let now = Instant::now();
+    s.set_clock_time(Some(now));
+    let tree = InputTree::default();
+    let h = s
+        .append(
+            s.root(),
+            Style::default(),
+            ui::Visual::Panel(ui::Ink::Rgb(0), 0.),
+        )
+        .unwrap();
+    let el = tree.mount(h, None).unwrap();
+    let mut q = crate::input::MotionQueue::default();
+    q.install(&mut s);
+    let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+    use Kind::{
+        Animationcancel, Animationend, Animationiteration, Animationstart, Transitioncancel,
+        Transitionrun, Transitionstart,
+    };
+    for k in [
+        Animationstart,
+        Animationiteration,
+        Animationend,
+        Animationcancel,
+        Transitionrun,
+        Transitionstart,
+        Transitioncancel,
+    ] {
+        let l = log.clone();
+        tree.router
+            .listen(el, k, Options::default(), move |_, c| {
+                match c.event.data() {
+                    Data::Transition { elapsed_time, .. }
+                    | Data::Animation { elapsed_time, .. } => {
+                        l.borrow_mut().push((k, *elapsed_time))
+                    }
+                    _ => panic!(),
+                }
+            })
+            .unwrap();
+    }
+    let track = ui::MotionTrack {
+        property: ui::MotionProperty::Opacity,
+        frames: [0., 1.]
+            .map(|offset| ui::MotionKey {
+                offset,
+                value: ui::MotionValue::Scalar(offset as f32),
+                easing: ui::Easing::Linear,
+            })
+            .to_vec(),
+    };
+    let timing = ui::MotionTiming {
+        duration: Duration::from_millis(100),
+        iterations: 3.,
+        ..Default::default()
+    };
+    let id = s
+        .play_motion(h, std::slice::from_ref(&track), timing)
+        .unwrap();
+    q.track(id, el, "fade".into(), false);
+    s.tick(now + Duration::from_millis(350));
+    s.cancel_motion(id, ui::MotionCancel::Restore);
+    q.flush(&tree);
+    assert_eq!(
+        *log.borrow(),
+        [
+            (Animationstart, 0.),
+            (Animationiteration, 0.1),
+            (Animationiteration, 0.2),
+            (Animationend, 0.3)
+        ]
+    );
+    log.borrow_mut().clear();
+    let id = s
+        .play_motion(
+            h,
+            &[track],
+            ui::MotionTiming {
+                iterations: 1.,
+                ..timing
+            },
+        )
+        .unwrap();
+    q.track(id, el, "opacity".into(), true);
+    s.tick(now + Duration::from_millis(390));
+    s.cancel_motion(id, ui::MotionCancel::Restore);
+    q.flush(&tree);
+    assert_eq!(
+        *log.borrow(),
+        [
+            (Transitionrun, 0.),
+            (Transitionstart, 0.),
+            (Transitioncancel, 0.04)
+        ]
+    );
+}
