@@ -961,14 +961,16 @@ fn emit_uses_the_selected_renderer_contract() {
         let output = cmd.output().unwrap();
         assert!(output.status.success(), "{:?}", output.stderr);
         let source = String::from_utf8(output.stdout).unwrap();
-        assert!(source.contains("const CSS_TRACKS: bool = true;"));
+        assert!(source.contains("MotionProperty"));
         assert!(source.contains("DiscreteGradient"));
         let legacy = cmd.env("RUVIS_PATH", &old).output().unwrap();
-        assert!(legacy.status.success(), "{:?}", legacy.stderr);
-        let source = String::from_utf8(legacy.stdout).unwrap();
-        assert!(source.contains("const CSS_TRACKS: bool = false;"));
-        assert!(!source.contains("ui::MotionProperty"));
-        assert!(!source.contains("DiscreteGradient"));
+        assert!(!legacy.status.success());
+        let diagnostic = format!(
+            "{}{}",
+            String::from_utf8_lossy(&legacy.stdout),
+            String::from_utf8_lossy(&legacy.stderr)
+        );
+        assert!(diagnostic.contains("Expected Ruvis 0.2.3"), "{diagnostic}");
     }
     fs::remove_dir_all(old).unwrap();
 }

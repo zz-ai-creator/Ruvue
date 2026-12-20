@@ -1,10 +1,10 @@
 #[derive(Default)]
 struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
-    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>,Option<bool>)>,
+    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,std::rc::Rc<[Option<String>]>,Vec<ui::ListenerId>,Option<bool>)>,
     ready:bool,
     dynamic:bool,
-    subscriptions:BTreeMap<u64,(ruvue_runtime::events::Element,ruvue_runtime::events::Token,std::rc::Rc<std::cell::Cell<bool>>)> ,
+    subscriptions:BTreeMap<u64,ruvue_runtime::app::Registration>,
     // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
     selection_configured:bool,
@@ -56,7 +56,6 @@ impl Live {
             tree.remove(*h);
             false
         });
-        state.subscriptions.retain(|_,(el,_,done)| !done.get() && tree.router.mounted(*el));
         state.proposals.retain(|el,_|tree.router.mounted(*el));
         let mut selected=Vec::new();
         state.disclosures.retain(|el,_| tree.router.mounted(*el));
@@ -203,6 +202,12 @@ impl Live {
             }
             state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids,spec.draggable));
         }
+        let registrations=&mut state.subscriptions;
+        registrations.retain(|_,registration|{
+            let target=Self::lookup_instance(&self.positions,&self.order,&self.mounted,registration.instance).map(|(_,m)|m)
+                .and_then(|m|tree.element(m.handle));
+            registration.bind(&tree.router,target)
+        });
         // Finish mounting the path before publishing the two independent events.
         for key in &self.order {
             let Some([_,accept,discard])=self.specs[key.0].selection else{continue};

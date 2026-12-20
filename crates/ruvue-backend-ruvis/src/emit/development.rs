@@ -392,7 +392,7 @@ impl Program {
                 .replace("// @host_pick",r#"
                     if let Some(world)=live.graphics.get(_key).and_then(|g|g.world.as_ref())
                         && let Some(point)=world.viewport_point(scene,_position) {
-                        self.app.picked(&id,instance,ruvue_runtime::app::Pick{point,shape:world.hit(point).map(|id|id.to_string())});return Some(R::Applied);
+                        return Some(R::Pick(ruvue_runtime::app::Pick{point,shape:world.hit(point).map(|id|id.to_string())}));
                     }
                 "#)
                 .replace("// @graphics_state","graphics:BTreeMap<Key,NativeGraphic>,")
@@ -679,14 +679,13 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         include_str!("script_host.inc"),
         include_str!("web.inc"),
         "\nmod script_tools {\n",
-        include_str!("listeners_legacy.inc"),
+        include_str!("listeners_native.inc"),
         include_str!("script_tools.inc"),
         include_str!("script_collections.inc"),
         include_str!("script_art.inc"),
         include_str!("script_motion.inc"),
         "\n}\n"
     )
-    .replace("// @clip_index", include_str!("clip_index.inc"))
     .replace("\r\n", "\n");
     if rust {
         shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @viewport_payload",r#"self.session.worker.push("__rvViewport",args,Policy::Ordered)?;"#).replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")

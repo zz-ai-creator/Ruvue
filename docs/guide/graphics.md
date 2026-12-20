@@ -15,7 +15,7 @@ Use [the graphics fixture](../../apps/cli/tests/fixtures/rust/graphics/App.rv) t
 
 ## Create and hit-test a shape
 
-Double-click provides client coordinates. Request a pick by element ID and read the world position and shape ID on the next frame. This example requires the Ruvis candidate with standard events and node-parent revision 1.
+Double-click provides client coordinates. Request a pick on the element and consume its ticket on the next frame for the world position and shape ID. This example requires the Ruvis candidate with standard events and node-parent revision 1.
 
 ```sh
 ruvue run apps/cli/tests/fixtures/rust/graphics/App.rv --watch --ruvis-path ../Ruvis/target/parent
@@ -49,9 +49,9 @@ fn init() -> State {
 impl State {
     fn pick(&mut self, x: f64, y: f64, tasks: &mut Tasks<Self>) {
         let host = tasks.host().clone();
-        if host.document().get_element_by_id("poster").and_then(|el| el.pick([x as f32, y as f32])).is_some() {
+        if let Some(ticket) = host.document().get_element_by_id("poster").and_then(|el| el.pick([x as f32, y as f32])) {
             tasks.after_frame("pick", move |state| {
-                if let Some(hit) = host.pick("poster")
+                if let Some(app::Reply::Pick(hit)) = host.take_result(ticket)
                     && let Some(id) = hit.shape
                 {
                     state.select_shape(id, hit.point[0].into(), hit.point[1].into());

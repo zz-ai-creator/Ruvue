@@ -258,7 +258,6 @@ impl LayerFill {
 #[derive(Serialize, Deserialize)]
 pub struct Effects {
     pub motion: Option<CssPlan>,
-    pub animation: Option<(u32, bool, [f32; 3])>,
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
     pub opacity: Option<f32>,

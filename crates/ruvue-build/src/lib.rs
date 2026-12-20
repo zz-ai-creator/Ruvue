@@ -24,48 +24,45 @@ fn renderer_inputs() {
     }
 }
 
-/// Capabilities required by generated hosts and available since registry Ruvis 0.2.3.
-pub fn registry_capability(name: &str) -> bool {
-    matches!(
-        name,
-        "clip-bounds"
-            | "list-navigation"
-            | "listener-lifecycle"
-            | "desktop-events"
-            | "motion-tracks"
-    )
+fn cargo_renderer(source: String) -> Result<String> {
+    renderer_host(&source, renderer_manifest().as_deref()).map(|s| s.into_owned())
 }
 
-fn cargo_renderer(mut source: String) -> String {
-    let path = renderer_manifest();
-    let manifest = path
-        .as_ref()
-        .and_then(|p| fs::read_to_string(p).ok())
-        .and_then(|s| s.parse::<toml::Table>().ok());
+/// Registry 0.2.3 has the baseline APIs. Development builds can additionally
+/// expose input-preview hooks at the same package version.
+pub fn renderer_host<'a>(
+    source: &'a str,
+    manifest: Option<&Path>,
+) -> Result<std::borrow::Cow<'a, str>> {
+    use std::borrow::Cow;
+    let Some(path) = manifest else {
+        return Ok(Cow::Borrowed(source));
+    };
+    let doc = fs::read_to_string(path)?.parse::<toml::Table>()?;
+    let package = doc.get("package").ok_or("Missing Ruvis package")?;
+    if package.get("version").and_then(|v| v.as_str()) != Some("0.2.3") {
+        return Err("Expected Ruvis 0.2.3".into());
+    }
+    let caps = package
+        .get("metadata")
+        .and_then(|m| m.get("ruvis"))
+        .and_then(|m| m.get("capabilities"))
+        .ok_or("Missing Ruvis capabilities")?;
     let supports = |name: &str| {
-        if path.is_none() {
-            return registry_capability(name);
-        }
-        manifest
-            .as_ref()
-            .and_then(|m| {
-                m.get("package")?
-                    .get("metadata")?
-                    .get("ruvis")?
-                    .get("capabilities")?
-                    .get(name)?
-                    .as_integer()
-            })
+        caps.get(name)
+            .and_then(|v| v.as_integer())
             .is_some_and(|n| n >= 1)
     };
-    if supports("clip-bounds") {
-        source = ruvue_backend_ruvis::clip_bounds_host(&source);
-    }
-    if supports("list-navigation") {
-        source = ruvue_backend_ruvis::list_navigation_host(&source);
-    }
-    if supports("listener-lifecycle") {
-        source = ruvue_backend_ruvis::listener_host(&source);
+    for cap in [
+        "clip-bounds",
+        "list-navigation",
+        "listener-lifecycle",
+        "desktop-events",
+        "motion-tracks",
+    ] {
+        if !supports(cap) {
+            return Err(format!("Ruvis 0.2.3 requires {cap} revision 1").into());
+        }
     }
     if [
         "raw-input",
@@ -76,23 +73,16 @@ fn cargo_renderer(mut source: String) -> String {
     .iter()
     .all(|cap| supports(cap))
     {
-        source = ruvue_backend_ruvis::standard_input_host(
-            &source,
+        return Ok(Cow::Owned(ruvue_backend_ruvis::standard_input_host(
+            source,
             supports("clipboard-preview"),
             supports("selection-events"),
             supports("node-parent"),
             supports("popup-events"),
             supports("drag-events"),
-        );
+        )));
     }
-    if supports("desktop-events") {
-        source = ruvue_backend_ruvis::desktop_events_host(&source);
-    }
-    if env::var("RUVUE_MOTION_TRACKS").as_deref() != Ok("0") {
-        source
-    } else {
-        ruvue_backend_ruvis::registry_02_host(&source)
-    }
+    Ok(Cow::Borrowed(source))
 }
 
 pub mod bindings;
@@ -137,7 +127,6 @@ pub fn export() -> Result<()> {
 
 /// Compile the current application. Invoke from build.rs.
 pub fn compile() -> Result<()> {
-    println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
     renderer_inputs();
     let project = registry::application()?;
     let pkg = project.package();
@@ -186,7 +175,7 @@ pub fn compile() -> Result<()> {
     if assets.iter().any(|a| a.mode == "copy") {
         return Err("Use embedded or external assets in a Cargo application. Copy mode requires CLI staging.".into());
     }
-    let mut body = cargo_renderer(program.rust);
+    let mut body = cargo_renderer(program.rust)?;
     bindings::install(Some(&project), &program.native, &mut body, false)?;
     let host = desktop(script, None).replace(
         "feature = \"script\"",
@@ -298,7 +287,6 @@ fn valid_module(name: &str) -> bool {
 }
 
 fn compile_entry(extra: Option<(&str, &str)>) -> Result<()> {
-    println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
     renderer_inputs();
     let project = registry::application()?;
     let pkg = project.package();
@@ -441,7 +429,7 @@ fn static_application(
     engine: &str,
 ) -> Result<String> {
     let module = checked_module(program, engine)?;
-    let host = cargo_renderer(program.static_cargo_host(engine, renderer, &desktop(true, None)));
+    let host = cargo_renderer(program.static_cargo_host(engine, renderer, &desktop(true, None)))?;
     Ok(application_module(&module.marker(entry), &host))
 }
 
@@ -478,7 +466,7 @@ fn rust_application(
         program.cargo_host(engine, renderer, &tail)
     } else {
         program.prepared_host_with_engine(engine, renderer, &tail)
-    });
+    })?;
     Ok((application_module(&module.marker(entry), &host), view))
 }
 fn application_module(marker: &str, host: &str) -> String {

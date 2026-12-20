@@ -1,6 +1,6 @@
 /// <reference path="../types/ruvue.d.ts" />
 // Positive and negative API probes for editors and code generation.
-import { document, type EventListener } from "ruvue/host"
+import { document, takeWebError, takeResult, type EventListener } from "ruvue/host"
 import { setTimeout, clearTimeout } from "ruvue/timers"
 
 const root = document.querySelector("div.panel")
@@ -19,7 +19,15 @@ if (editor) {
     // @ts-expect-error Passive worker notification.
     event.preventDefault()
   }
-  parent?.addEventListener("click",listener,{capture:true})
+  const registered:boolean | undefined = parent?.addEventListener("click",listener,{capture:true})
+  if (!registered) takeWebError()
+  const ticket = editor.native.pick([5, 7])
+  if (ticket) {
+    const result = takeResult(ticket)
+    if (result?.status === "pick") {
+      const shape:string | null = result.value.shape
+    }
+  }
   parent?.removeEventListener("click",listener,true)
   const handle = setTimeout(stop, 100)
   clearTimeout(handle)

@@ -24,6 +24,7 @@ function edit() {
   if (editor.closest(".panel")?.token !== root.token || editor.parentElement?.token !== root.token) return
   if (!editor.classList?.includes("editor") || !getComputedStyle(editor)) return
   if (!editor.observeLayout()?.isIntersecting) return
+  if (editor !== document.querySelector("#second > input") || editor.parentElement !== root) return
   if (!editor.focus() || !editor.setSelectionRange(1,3)) return
   ticket.value = editor.selectedText || ""
   const button = document.getElementById("read")

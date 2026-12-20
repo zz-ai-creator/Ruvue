@@ -96,6 +96,7 @@ declare module "ruvue/host" {
     report(): string | null
   }
   export type Reply = {status:"applied"|"unchanged"|"rejected"|"cancelled"|"unsupported"}
+    | {status:"pick",value:{point:Pair,shape:string|null}}
     | {status:"point",value:Pair} | {status:"metrics",value:[number,number,number]}
     | {status:"text",value:string} | {status:"data",value:HostData}
   export interface DOMRect {
@@ -119,8 +120,8 @@ declare module "ruvue/host" {
   export type EventListener = (this:WebElement, event:EventNotice)=>void
   export interface WebElement extends Queries {
     /** Passive delivery after UI dispatch. */
-    addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean}):void
-    removeEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean}):void
+    addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean}):boolean
+    removeEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean}):boolean
     readonly native: NativeElement
     readonly token:string
     readonly isConnected:boolean
@@ -152,6 +153,7 @@ declare module "ruvue/host" {
   }
   export const document:Document
   export function getComputedStyle(element:WebElement):{opacity:number,zIndex:number} | null
+  export function takeWebError():"queueFull"|"expired"|"disconnected"|"unsupportedEvent"|"listenerLimit"|null
   export function takeResult(ticket:string): Reply | null
   export function watchHost<T>(read:()=>T,update:(value:T)=>void,ms:number):()=>void
 }

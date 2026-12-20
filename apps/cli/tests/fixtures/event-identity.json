@@ -1,0 +1,9 @@
+[
+  {"click":"Bind"}, {"assertVisible":"Bound"},
+  {"click":"Reverse"}, {"click":"Alpha"}, {"advanceMs":32}, {"assertVisible":"Moved"},
+  {"click":"Detach"}, {"assertVisible":"Detached"},
+  {"click":"Alpha"}, {"advanceMs":32}, {"assertVisible":"Template"},
+  {"click":"Bind"}, {"assertVisible":"Bound"},
+  {"click":"Remove"}, {"click":"Restore"}, {"click":"Beta"},
+  {"advanceMs":32}, {"assertVisible":"Template"}
+]

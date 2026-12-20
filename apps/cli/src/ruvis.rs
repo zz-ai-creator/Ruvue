@@ -236,7 +236,7 @@ pub(super) fn capabilities() -> Value {
         "cancel"
     ]);
     capabilities["scriptHost"] = json!({
-        "revision":6,"rust":"Tasks::host",
+        "revision":7,"rust":"Tasks::host","rendererVersion":"0.2.3",
         "document":{
             "level":"partial","source":"UI thread Live / Scene","aliases":false,
             "queries":["getElementById","querySelector","querySelectorAll","activeElement"],
@@ -251,10 +251,12 @@ pub(super) fn capabilities() -> Value {
             "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"native","observer":"native"},
             "commands":["focus","scrollTo","scrollBy","scrollIntoView","setSelectionRange","select","insertText","undo"],
             "returns":"synchronous boolean","selection":"UTF-16 offsets",
-            "events":{"rust":"events::Router","methods":["addEventListener","removeEventListener"],"nativeInput":"Router, passive worker delivery, 256 notices, JS polling 16 ms"},
+            "transport":{"error":"takeWebError","errors":["queueFull","expired","disconnected","unsupportedEvent","listenerLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
+            "identity":"same wrapper per live instance and component scope",
+            "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":["raw-input","edit-preview","motion-events","activation-preview"],"registryAvailable":false,"methods":["addEventListener","removeEventListener"],"nativeInput":"Router, passive worker delivery, 256 notices, JS polling 16 ms"},
             "unsupported":["live CSSOM","synchronous worker cancellation"]
         },
-        "desktop":{"eventsRequires":"desktop-events 1","registryEvents":false,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
+        "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native","quickjs","v8"],
@@ -264,8 +266,8 @@ pub(super) fn capabilities() -> Value {
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
         "diagnostics":{"scope":"window","samples":"latest","unit":"ns","default":false},
         "native":{"collection":"Collection","profile":"boolean","listen":"Listener","canvas":"Paint[]","drawing":"Draw[]","motion":"Motion","pick":"Pair","announce":"[string,boolean]","measure":"number | null","report":null,"nextFrame":null,"cut":null,"copy":null,"paste":null},
-        "results":["data","applied","unchanged","rejected","cancelled","unsupported","point","metrics","text"],
-        "snapshots":["viewport","pick"],"snapshotClock":"last presented frame"
+        "results":["pick","data","applied","unchanged","rejected","cancelled","unsupported","point","metrics","text"],
+        "snapshots":["viewport"],"snapshotClock":"last presented frame"
     });
     capabilities["rustView"]["pointerCoordinates"] = json!({
         "unit":"logical client px",
@@ -764,41 +766,9 @@ pub fn execute(o: &Options) -> Result<Value> {
             }
         }
         "emit" => {
-            let mut code = generate(false)?;
-            let renderer = crate_dir(o)?;
-            if supports_renderer_capability(renderer.as_deref(), "desktop-events") {
-                code = ruvue_backend_ruvis::desktop_events_host(&code);
-            }
-            if supports_renderer_capability(renderer.as_deref(), "clip-bounds") {
-                code = ruvue_backend_ruvis::clip_bounds_host(&code);
-            }
-            if supports_renderer_capability(renderer.as_deref(), "list-navigation") {
-                code = ruvue_backend_ruvis::list_navigation_host(&code);
-            }
-            if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
-                code = ruvue_backend_ruvis::listener_host(&code);
-                if [
-                    "raw-input",
-                    "edit-preview",
-                    "motion-events",
-                    "activation-preview",
-                ]
-                .iter()
-                .all(|cap| supports_renderer_capability(renderer.as_deref(), cap))
-                {
-                    code = ruvue_backend_ruvis::standard_input_host(
-                        &code,
-                        supports_renderer_capability(renderer.as_deref(), "clipboard-preview"),
-                        supports_renderer_capability(renderer.as_deref(), "selection-events"),
-                        supports_renderer_capability(renderer.as_deref(), "node-parent"),
-                        supports_renderer_capability(renderer.as_deref(), "popup-events"),
-                        supports_renderer_capability(renderer.as_deref(), "drag-events"),
-                    );
-                }
-            }
-            if !supports_motion_tracks(renderer.as_deref()) {
-                code = ruvue_backend_ruvis::registry_02_host(&code);
-            }
+            let code = generate(false)?;
+            let manifest = crate_dir(o)?.map(|p| p.join("Cargo.toml"));
+            let code = ruvue_build::renderer_host(&code, manifest.as_deref())?;
             let mut inputs = program.sources.clone();
             if let Some(project) = &o.project {
                 inputs.extend(project.inputs());
@@ -1303,30 +1273,6 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
     out
 }
 
-fn supports_motion_tracks(root: Option<&Path>) -> bool {
-    root.is_none() || supports_renderer_capability(root, "motion-tracks")
-}
-fn supports_renderer_capability(root: Option<&Path>, name: &str) -> bool {
-    if root.is_none() {
-        return ruvue_build::registry_capability(name);
-    }
-    root.is_some_and(|path| {
-        fs::read_to_string(path.join("Cargo.toml"))
-            .ok()
-            .and_then(|text| text.parse::<toml::Table>().ok())
-            .and_then(|manifest| {
-                manifest
-                    .get("package")?
-                    .get("metadata")?
-                    .get("ruvis")?
-                    .get("capabilities")?
-                    .get(name)?
-                    .as_integer()
-            })
-            .is_some_and(|revision| revision >= 1)
-    })
-}
-
 fn crate_dir(o: &Options) -> Result<Option<PathBuf>> {
     let configured = o
         .ruvis_path
@@ -1490,66 +1436,9 @@ fn build(
         "app"
     };
     let ruvis = crate_dir(o)?;
-    let desktop_events;
-    let source = if supports_renderer_capability(ruvis.as_deref(), "desktop-events") {
-        desktop_events = ruvue_backend_ruvis::desktop_events_host(source);
-        desktop_events.as_str()
-    } else {
-        source
-    };
-    let upgraded;
-    let clipped;
-    let source = if supports_renderer_capability(ruvis.as_deref(), "clip-bounds") {
-        clipped = ruvue_backend_ruvis::clip_bounds_host(source);
-        clipped.as_str()
-    } else {
-        source
-    };
-    let navigation;
-    let source = if supports_renderer_capability(ruvis.as_deref(), "list-navigation") {
-        navigation = ruvue_backend_ruvis::list_navigation_host(source);
-        navigation.as_str()
-    } else {
-        source
-    };
-    let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
-        upgraded = ruvue_backend_ruvis::listener_host(source);
-        upgraded.as_str()
-    } else {
-        source
-    };
-    let standard;
-    let source = if [
-        "raw-input",
-        "edit-preview",
-        "motion-events",
-        "activation-preview",
-    ]
-    .iter()
-    .all(|cap| supports_renderer_capability(ruvis.as_deref(), cap))
-    {
-        standard = ruvue_backend_ruvis::standard_input_host(
-            source,
-            supports_renderer_capability(ruvis.as_deref(), "clipboard-preview"),
-            supports_renderer_capability(ruvis.as_deref(), "selection-events"),
-            supports_renderer_capability(ruvis.as_deref(), "node-parent"),
-            supports_renderer_capability(ruvis.as_deref(), "popup-events"),
-            supports_renderer_capability(ruvis.as_deref(), "drag-events"),
-        );
-        standard.as_str()
-    } else {
-        source
-    };
-    let compatible;
-    let source = if supports_motion_tracks(ruvis.as_deref()) {
-        source
-    } else {
-        if probe && env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("motion") {
-            return Err("Motion probe requires a renderer with motion-tracks revision 1".into());
-        }
-        compatible = ruvue_backend_ruvis::registry_02_host(source);
-        &compatible
-    };
+    let manifest = ruvis.as_ref().map(|p| p.join("Cargo.toml"));
+    let generated = ruvue_build::renderer_host(source, manifest.as_deref())?;
+    let source = generated.as_ref();
     let native = if !offline {
         o.project
             .as_ref()
@@ -1693,7 +1582,7 @@ ruvis={{{},{defaults}features={feature_list}}}
 "#,
         match &ruvis {
             Some(path) => format!("path={}", toml_path(path)?),
-            None => "version=\"0.2.3\"".to_string(),
+            None => "version=\"=0.2.3\"".to_string(),
         }
     );
 

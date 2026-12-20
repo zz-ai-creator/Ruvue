@@ -185,7 +185,6 @@ fn css_layers(background:Option<ui::LayerFill>,mask:Option<ui::LayerFill>)->Opti
 struct Effects {
     layers: Option<ui::LayerStyle>,
     plan: Option<std::sync::Arc<CssPlan>>,
-    animation: Option<(u32,bool,[f32;3])>,
     overlay: Option<([f32;2],[f32;2],[(f32,u32);3])>,
     mask: Option<[[f32; 2]; 4]>,
     gradient: Option<ui::LinearGradient>,
@@ -535,7 +534,7 @@ struct Desired {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
-    versions: Vec<Option<String>>,
+    versions: std::rc::Rc<[Option<String>]>,
     semantics: Semantics,
     state: bool,
     value_text: Option<String>,
@@ -567,7 +566,7 @@ struct Mounted {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
-    versions: Vec<Option<String>>,
+    versions: std::rc::Rc<[Option<String>]>,
     semantics: Semantics,
     state: bool,
     value_text: Option<String>,
@@ -690,6 +689,8 @@ struct Live {
     navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
     keys: std::rc::Rc<std::cell::RefCell<Vec<RoutedCall>>>,
     serial: u64,
+    // Numeric offsets only. Reuse the existing order and mount keys.
+    positions:std::cell::OnceCell<std::collections::HashMap<u64,usize>>,
     motion: HashMap<(Handle, usize), ui::ClockId>,
     css_clocks: HashMap<Handle,CssClocks>,
     animations: HashMap<(Handle,u8), PaintClock>,
@@ -824,19 +825,31 @@ impl Live {
             reset_choices:Default::default(),choice_dirty:Default::default(),
             keys: Default::default(),
             serial: 0,
+            positions:Default::default(),
             css_clocks: HashMap::new(),
             animations: HashMap::new(),
             motion: HashMap::new(),
         }
     }
 
+    fn by_instance(&self,id:u64)->Option<(&Key,&Mounted)>{
+        Self::lookup_instance(&self.positions,&self.order,&self.mounted,id)
+    }
+    fn lookup_instance<'a>(positions:&std::cell::OnceCell<std::collections::HashMap<u64,usize>>,order:&'a [Key],mounted:&'a BTreeMap<Key,Mounted>,id:u64)->Option<(&'a Key,&'a Mounted)>{
+        let positions=positions.get_or_init(||order.iter().enumerate()
+            .filter_map(|(index,key)|Some((mounted.get(key)?.instance,index))).collect());
+        let key=order.get(*positions.get(&id)?)?;
+        let node=mounted.get(key)?;
+        (node.instance==id).then_some((key,node))
+    }
     // Resolve and validate all links before touching the scene.
     fn plan<'m>(&self, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>) -> Result<Vec<Desired>, String> {
         let mut result = vec![];
         // A multi-root v-for emits siblings in iteration order, even though
         // the binding table visits one physical element at a time.
         let grouped = self.specs.iter().any(|t| t.fragments.iter().any(|f| f.1));
-        let mut order: BTreeMap<Key, Vec<usize>> = BTreeMap::new();
+        let mut fragments=Vec::new();
+        let empty_versions=std::rc::Rc::<[Option<String>]>::default();
         let mut scopes: Vec<Vec<(Key, Option<&'m Row>)>> = vec![vec![]; self.specs.len()];
         for (i, t) in self.specs.iter().enumerate() {
             if let Some((id, ..)) = t.popup
@@ -966,10 +979,7 @@ impl Live {
                         }
                     }
                     if grouped {
-                        let mut path = parent.as_ref().map(|k| order[k].clone()).unwrap_or_default();
-                        path.extend_from_slice(&fragment);
-                        path.extend([i, scopes[i].len()]);
-                        order.insert(key.clone(), path);
+                        fragments.push(fragment.clone());
                     }
                     scopes[i].push((key.clone(), row));
                     let resolve = |(dynamic, raw): (bool, &str)| {
@@ -1121,12 +1131,12 @@ impl Live {
                         classes,
                         generation,
                         layout_version: t.layout_event.and_then(|(_, v)| v).map(read).transpose()?,
-                        versions: t
+                        versions: if t.keys.is_empty() && t.standard.is_empty(){empty_versions.clone()}else{t
                             .keys
                             .iter()
                             .map(|b| b.generation.map(read).transpose())
                             .chain(t.standard.iter().map(|b| b.2.map(read).transpose()))
-                            .collect::<Result<_, _>>()?,
+                            .collect::<Result<_, _>>()?},
                         label,
                     });
                     Ok(())
@@ -1149,7 +1159,35 @@ impl Live {
             }
         }
         if grouped {
-            result.sort_by_cached_key(|d| order.remove(&d.key));
+            // Sort siblings locally and visit them in preorder. A node never
+            // needs a copy of the path from the root to its parent.
+            let mut siblings=BTreeMap::<Option<&Key>,Vec<usize>>::new();
+            for (index,d) in result.iter().enumerate(){
+                siblings.entry(d.parent.as_ref()).or_default().push(index);
+            }
+            for row in siblings.values_mut(){
+                row.sort_by(|&a,&b|{
+                    let local=|i:usize|fragments[i].iter().copied().chain([result[i].key.0,i]);
+                    local(b).cmp(local(a))
+                });
+            }
+            let mut stack=siblings.remove(&None).unwrap_or_default();
+            let mut rank=vec![0;result.len()];
+            let mut next=0;
+            while let Some(i)=stack.pop(){
+                rank[i]=next;
+                next+=1;
+                if let Some(children)=siblings.remove(&Some(&result[i].key)){stack.extend(children)}
+            }
+            if next!=result.len(){return Err("Invalid fragment parent".into())}
+            drop(siblings);
+            for i in 0..rank.len(){
+                while rank[i]!=i{
+                    let j=rank[i];
+                    rank.swap(i,j);
+                    result.swap(i,j);
+                }
+            }
         }
         // Projection and row expansion are complete. Group by actual parent
         // key, not template index. Hidden elements still occupy their slot.
@@ -1926,6 +1964,7 @@ impl Live {
         };
         self.motion.retain(|(h, _), _| scene.properties(*h).is_ok());
         self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
+        if branch || !partial {self.positions.take();}
         if branch {
             self.listeners.retain(|_, k| !k.1.is_empty());
             self.order.retain(|k| !k.1.is_empty());
@@ -2111,7 +2150,6 @@ impl Live {
                 layers.backgrounds.insert(0,ui::LayerFill{field:ui::Field::Solid(*color),stops:Vec::new()});
                 *color=ui::Ink::Rgba(0);
             }
-            css_static_transform(&mut fx)?;
             // Image-only keyframes still need a paint surface if the
             // underlying element has neither a background nor a border.
             let animated_image = fx.plan.as_ref().is_some_and(|plan| plan.animations.iter()
@@ -2148,7 +2186,7 @@ impl Live {
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
             let hidden = layout.display == ui::taffy::Display::None;
             if t.autofocus && prev.is_none() && !hidden && !d.disabled {autofocus_target=Some(d.key.clone());}
-            let tracked=|name:&str|CSS_TRACKS && fx.plan.as_ref().is_some_and(|p|
+            let tracked=|name:&str|fx.plan.as_ref().is_some_and(|p|
                 p.transitions.iter().any(|t|t.name=="all"||t.name==name)
                 && p.base.iter().any(|(k,_)|k==name));
             let instance = prev.as_ref().map(|m| m.instance).unwrap_or_else(|| {
@@ -2309,8 +2347,6 @@ impl Live {
                 .as_ref()
                 .filter(|m| m.handle == h)
                 .map(|m| /* @revision_effects */ (t.effects)(m.variant));
-            let mut old = old;
-            if let Some(previous)=old.as_mut() {css_static_transform(previous)?;}
             let old = old.as_ref();
             if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) {
                 scene.set_layer_style(h,fx.layers.clone()).map_err(|e|format!("CSS layer needs the software renderer: {e:?}"))?;
@@ -2381,7 +2417,7 @@ impl Live {
                 })).map_err(|e| format!("Background gradient: {e:?}"))?;
             }
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
-                css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity,paint_targets[0]));
+                css_updates.push((h,fx.plan.clone(),hidden,paint_targets[0]));
             }
             let implicit_submit = t.editor.is_some() && !t.multiline && (t.form_id.is_some() || self.form_owner_for_parent(d.parent.as_ref()).is_some());
             if implicit_submit || !t.keys.is_empty()
@@ -2772,9 +2808,9 @@ impl Live {
                 }
             }
         }
-        for (h,plan,hidden,legacy,opacity,paint) in css_updates {
+        for (h,plan,hidden,paint) in css_updates {
             let mut state=self.css_clocks.remove(&h).unwrap_or_default();
-            state.apply(scene,h,if hidden {None} else {plan.as_deref()},legacy,opacity,paint).map_err(|e|if CSS_TRACKS{format!("CSS motion: {e:?}")}else{"CSS motion requires Ruvis motion-tracks revision 1. Use --ruvis-path with a compatible renderer.".into()})?;
+            state.apply(scene,h,if hidden {None} else {plan.as_deref()},paint).map_err(|e|format!("CSS motion: {e:?}"))?;
             if !hidden && plan.is_some(){self.css_clocks.insert(h,state);}
         }
         // Measure intrinsic targets after all children and text styles are in place.

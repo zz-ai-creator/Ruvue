@@ -1818,13 +1818,7 @@ impl Style {
                     }
                     motion_at = Some(d.byte);
                     motion_dark = use_dark;
-                    if d.name == "animation" {
-                        style.effects.animation = d
-                            .keyframes
-                            .as_deref()
-                            .and_then(|sets| sets.last())
-                            .and_then(|s| effects::animation(v, &s.frames));
-                    } else if d.name == "transition" {
+                    if d.name == "transition" {
                         project_transitions = match style.effects.transition(v, node.tag != "text")
                         {
                             Some(t) => {

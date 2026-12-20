@@ -28,7 +28,7 @@ fn borrowed_queries_and_identity() {
     );
     let host = Host::default();
     assert!(host.document().get_element_by_id("root").is_none());
-    host.present(Viewport::default(), |_, _| panic!("unexpected mount scan"));
+    host.present(Viewport::default());
     let old = host.node(1);
     let fresh = host.node(2);
     let (send, recv) = std::sync::mpsc::channel();
@@ -53,12 +53,12 @@ fn borrowed_queries_and_identity() {
 fn bounded_event_delivery() {
     use crate::events::{Kind, Phase};
     let host = Host::default();
-    let guard = host.registration(7);
+    let guard = host.registration(7, 1, Kind::Click, false, false);
     for n in 0..300 {
-        host.notify_event(7, n, Kind::Click, Phase::Target, None)
+        host.notify_event(7, n, Kind::Click, Phase::Target, None, false)
     }
-    assert!(host.take_events(&[8]).is_empty());
-    let notices = host.take_events(&[7]);
+    assert!(host.take_events(&[8]).0.is_empty());
+    let notices = host.take_events(&[7]).0;
     assert_eq!(notices.len(), 256);
     assert_eq!(notices[0].current_target, "44");
     drop(guard);
@@ -74,7 +74,7 @@ fn frame_cost() {
         let mut query = vec![];
         for i in 0..220 {
             let t = Instant::now();
-            host.present(black_box(Viewport::default()), |_, _| panic!());
+            host.present(black_box(Viewport::default()));
             let elapsed = t.elapsed().as_nanos();
             let t = Instant::now();
             let selector = Selector::parse(black_box(".row")).unwrap();
@@ -93,4 +93,59 @@ fn frame_cost() {
             publish[100], publish[190], query[100], query[190]
         );
     }
+}
+
+#[test]
+fn once_retirement_and_delivery_are_atomic() {
+    use crate::events::{Kind, Phase};
+    let host = Host::default();
+    for id in 1..=100 {
+        let reg = host.registration(id, 1, Kind::Click, false, true);
+        std::thread::scope(|scope| {
+            scope.spawn(|| host.notify_event(id, 1, Kind::Click, Phase::Target, None, true));
+            loop {
+                let (notices, retired) = host.take_events(&[id]);
+                if !retired.is_empty() {
+                    assert_eq!(notices.len(), 1);
+                    break;
+                }
+                assert!(notices.is_empty());
+                std::thread::yield_now();
+            }
+        });
+        assert!(!reg.active());
+    }
+}
+#[test]
+fn listener_follows_logical_mount_and_stops_on_removal() {
+    use crate::events::{Data, Event, Kind, Pointer, Router};
+    let host = Host::default();
+    let router = Router::default();
+    let mut reg = host.registration(1, 7, Kind::Click, false, false);
+    let fire = |el| {
+        router
+            .dispatch_event(
+                el,
+                &Event::new(Kind::Click, Data::Pointer(Pointer::default()), true, true).unwrap(),
+            )
+            .unwrap()
+    };
+    for _ in 0..100 {
+        let el = router.mount(None).unwrap();
+        assert!(reg.bind(&router, Some(el)));
+        assert!(reg.bind(&router, Some(el)));
+        fire(el);
+        let (batch, retired) = host.take_events(&[1]);
+        assert_eq!(batch.len(), 1);
+        assert_eq!(batch[0].current_target, "7");
+        assert!(retired.is_empty());
+        router.unmount(el);
+    }
+    let el = router.mount(None).unwrap();
+    assert!(reg.bind(&router, Some(el)));
+    assert!(host.unsubscribe(1));
+    fire(el);
+    assert!(host.take_events(&[1]).0.is_empty());
+    assert!(!reg.bind(&router, None));
+    assert!(!router.listens_on_path(el, &[Kind::Click]));
 }

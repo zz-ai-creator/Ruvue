@@ -262,46 +262,11 @@ pub fn desktop_host(script: bool) -> &'static str {
     if script {
         concat!(
             include_str!("emit/desktop.inc"),
-            include_str!("emit/desktop_legacy.inc")
+            include_str!("emit/desktop_events.inc")
         )
     } else {
         include_str!("emit/native.inc")
     }
-}
-
-/// Select the compatibility runtime for the published Ruvis 0.2 dependency.
-/// Native motion support is selected before hashing the generated host.
-pub fn registry_02_host(source: &str) -> String {
-    source.replace(
-        include_str!("emit/motion.inc"),
-        include_str!("emit/motion_compat.inc"),
-    ).replace(include_str!("emit/script_motion.inc"),"fn motion(_: &mut Scene,_:Handle,_:&mut Slot,_:bool,_:app::Motion)->Option<(R,bool)>{Some((R::Unsupported,false))}")
-}
-
-/// Prefer per-handle queries when the renderer advertises clip-bounds 1.
-pub fn clip_bounds_host(source: &str) -> String {
-    source
-        .replace(
-            &include_str!("emit/clip_index.inc").replace("\r\n", "\n"),
-            "",
-        )
-        .replace(
-            "/* @clip_lookup */ clips[&node.handle]",
-            r#"scene.clip_bounds(node.handle)
-            .map_err(|e| ScriptError::Script(format!("Clip query: {e:?}")))?
-            .map(|clip|clip.edges()).unwrap_or_default()"#,
-        )
-}
-
-/// Bind direct keyed navigation only for a renderer with list-navigation 1.
-pub fn list_navigation_host(source: &str) -> String {
-    source.replace(
-        "/* @list_navigation */ return moved(s.scroll_to(h,*offset).ok()?)",
-        r#"return moved(match cmd {
-        SeekIndex(i)=>s.scroll_to_index(h,i,ui::ListAlign::Start),
-        _=>s.scroll_to_key(h,u64::from(k),ui::ListAlign::Start)
-    }.ok()?)"#,
-    )
 }
 
 /// Enable input preview only when the selected renderer advertises the complete hook set.
@@ -397,6 +362,10 @@ pub fn standard_input_host(
     .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
     .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
     .replace("// @dom_choice_model",r#"if self.native_events.ready && spec.source_tag=="input" && matches!(spec.role,Some("checkbox"|"radio")){return false;}"#)
+    .replace("// @prune_subscriptions",r#"{
+        let state=&mut live.native_events;
+        state.subscriptions.retain(|_,reg|reg.active() || reg.bind(&state.tree.router,None));
+    }"#)
     .replace("// @web_listeners",include_str!("emit/web_listeners.inc"))
     .replace("fn needs_standard_input(&self)->bool {","fn needs_standard_input(&self)->bool {self.native_events.dynamic || ")
     .replace("// @dom_route_state","native_events: NativeEvents,")
@@ -446,20 +415,4 @@ pub fn standard_input_host(
     .replace("self.scene.pointer_move(x, y);","if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Move,position:[x as f64,y as f64],pressure:None,tilt:None},-1,Default::default()){return;} self.scene.pointer_move(x,y);")
     .replace("fn press_pointer(&mut self, x: i32, y: i32) {","fn press_pointer(&mut self, x: i32, y: i32) { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Start,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){return;}")
     .replace("fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {","fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::End,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){self.scene.cancel_pointer_action();return Ok(());}")
-}
-
-/// Upgrade generated input bindings only for renderers advertising listener-lifecycle 1.
-pub fn listener_host(source: &str) -> String {
-    source.replace(
-        include_str!("emit/listeners_legacy.inc"),
-        include_str!("emit/listeners_native.inc"),
-    )
-}
-
-/// Bind native desktop observations only on renderers with desktop-events revision 1.
-pub fn desktop_events_host(source: &str) -> String {
-    source.replace(
-        include_str!("emit/desktop_legacy.inc"),
-        include_str!("emit/desktop_events.inc"),
-    )
 }

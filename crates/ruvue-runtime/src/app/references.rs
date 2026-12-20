@@ -11,7 +11,7 @@ pub use geometry::DomRect;
 pub use observation::{LayoutObservation, StyleSnapshot};
 pub use selectors::{Selector, Tree};
 pub(super) use transport::Call;
-pub use transport::{WebOp, WebValue};
+pub use transport::{WebError, WebOp, WebValue};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnsupportedSelector;
 
@@ -19,6 +19,7 @@ pub struct UnsupportedSelector;
 #[serde(tag = "status", content = "value", rename_all = "camelCase")]
 pub enum Reply {
     Data(serde_json::Value),
+    Pick(Pick),
     Applied,
     Unchanged,
     Rejected,

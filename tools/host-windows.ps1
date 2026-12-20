@@ -1,4 +1,4 @@
-param([string]$Binary, [switch]$Legacy, [int]$Cycles=0)
+param([string]$Binary, [int]$Cycles=0)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -79,12 +79,9 @@ function Invoke-Control($Win,$Name,$Expected){
     } else {Start-Sleep -Milliseconds 160}
 }
 function Test-Observation($Win,$Prefix,$Flags){
-    $value="unavailable"
-    if(!$Legacy){
-        $size=[Client]::Size($Win)
-        $scale=([Client]::GetDpiForWindow($Win)/96).ToString([Globalization.CultureInfo]::InvariantCulture)
-        $value="$size@$([regex]::Escape($scale)) [1-9][0-9]* $Flags"
-    }
+    $size=[Client]::Size($Win)
+    $scale=([Client]::GetDpiForWindow($Win)/96).ToString([Globalization.CultureInfo]::InvariantCulture)
+    $value="$size@$([regex]::Escape($scale)) [1-9][0-9]* $Flags"
     Invoke-Control $Win Observe "$Prefix $value"
 }
 $app=Start-Process -FilePath $Binary -PassThru -WindowStyle Normal
@@ -92,9 +89,10 @@ try{
     [void]$app.Handle
     $a=Find-Client 'Windows lab'
     Test-Observation $a 'w0 - ' 'false false'
-    $enabled=(!$Legacy).ToString().ToLowerInvariant()
+    $enabled='true'
     Invoke-Control $a Query "Query $enabled"
-    if(!$Legacy){Start-Sleep -Milliseconds 100;Invoke-Control $a Receive 'Events Snapshot'}
+    Start-Sleep -Milliseconds 100
+    Invoke-Control $a Receive 'Events Snapshot'
     Invoke-Control $a Count 'Count 1'
     $previous=[Client]::Size($a)
     Invoke-Control $a Resize
@@ -113,15 +111,13 @@ try{
     Invoke-Control $b Send 'Sent true'
     Invoke-Control $a Receive 'Events w1 Hello'
     Invoke-Control $b Guard "Guard $enabled"
-    if(!$Legacy){
-        if(![Client]::PostMessage($b,16,0,0)){throw 'WM_CLOSE'}
-        Start-Sleep -Milliseconds 150
-        Invoke-Control $b Receive 'Events Closing'
-        Invoke-Control $b Keep 'Resolved true'
-        Invoke-Control $b Request
-        Invoke-Control $b Receive 'Events Closing'
-        Invoke-Control $b Approve
-    } else {Invoke-Control $b Close}
+    if(![Client]::PostMessage($b,16,0,0)){throw 'WM_CLOSE'}
+    Start-Sleep -Milliseconds 150
+    Invoke-Control $b Receive 'Events Closing'
+    Invoke-Control $b Keep 'Resolved true'
+    Invoke-Control $b Request
+    Invoke-Control $b Receive 'Events Closing'
+    Invoke-Control $b Approve
     Wait-Condition { ![Client]::IsWindow($b) } closed
     Invoke-Control $a Receive 'Events Closed w1'
     Invoke-Control $a Send 'Sent false'
@@ -148,17 +144,15 @@ try{
     Invoke-Control $i Send 'Sent false'
     $app.Refresh()
     Write-Output "private bytes root/four/survivor $base $peak $($app.PrivateMemorySize64)"
-    if(!$Legacy){
-        Invoke-Control $i Guard 'Guard true'
-        [void][Client]::ShowWindowAsync($i,0)
-        Wait-Condition { ![Client]::IsWindowVisible($i) } hidden
-        if(![Client]::PostMessage($i,16,0,0)){throw 'hidden WM_CLOSE'}
-        Start-Sleep -Milliseconds 250
-        [void][Client]::ShowWindowAsync($i,5)
-        Wait-Condition { [Client]::IsWindowVisible($i) } visible
-        Invoke-Control $i Receive 'Events Closing'
-        Invoke-Control $i Keep 'Resolved true'
-    }
+    Invoke-Control $i Guard 'Guard true'
+    [void][Client]::ShowWindowAsync($i,0)
+    Wait-Condition { ![Client]::IsWindowVisible($i) } hidden
+    if(![Client]::PostMessage($i,16,0,0)){throw 'hidden WM_CLOSE'}
+    Start-Sleep -Milliseconds 250
+    [void][Client]::ShowWindowAsync($i,5)
+    Wait-Condition { [Client]::IsWindowVisible($i) } visible
+    Invoke-Control $i Receive 'Events Closing'
+    Invoke-Control $i Keep 'Resolved true'
     for($j=0;$j -lt $Cycles;$j++){
         $node=Find-Button $i Child
         $timer=[Diagnostics.Stopwatch]::StartNew()

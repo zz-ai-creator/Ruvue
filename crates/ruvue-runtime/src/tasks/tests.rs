@@ -228,7 +228,7 @@ fn layout_subscription_tracks_one_mount() {
     let mut tasks = scope::<Vec<Option<f64>>>(&port);
     let mut state = vec![];
     let h = port.host().clone();
-    h.present(Viewport::default(), |_, _| false);
+    h.present(Viewport::default());
     let (tx, rx) = std::sync::mpsc::channel();
     let signals = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let at = signals.clone();
@@ -284,13 +284,10 @@ fn host_watch_coalesces_and_cancels() {
     )
     .unwrap();
     for count in [1, 2, 3] {
-        port.host().present(
-            crate::app::Viewport {
-                mounted: count,
-                ..Default::default()
-            },
-            |_, _| false,
-        );
+        port.host().present(crate::app::Viewport {
+            mounted: count,
+            ..Default::default()
+        });
     }
     assert!(t.deliver(&mut state, 1, true));
     t.deliver(&mut state, 1, true);

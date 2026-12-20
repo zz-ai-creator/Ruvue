@@ -9,9 +9,6 @@ impl WebTree<'_> {
         self.live.specs[key.0].query_classes.iter().filter_map(move |&(name,g,l)|
             ((g==0 || self.switches & g != 0) && (l==0 || local & l != 0)).then_some(name))
     }
-    fn by_instance(&self, id:u64) -> Option<(&Key,&Mounted)> {
-        self.live.mounted.iter().find(|(_,m)|m.instance==id)
-    }
     fn descendant(&self,key:&Key,root:u64)->bool{
         let mut parent=self.live.mounted[key].parent.as_ref();
         while let Some(m)=parent.and_then(|p|self.live.mounted.get(p)){
@@ -30,10 +27,14 @@ impl ruvue_runtime::app::Tree for WebTree<'_> {
 }
 impl Bridge {
     fn service_web(&self,live:&mut Live,scene:&mut Scene)->bool{
+        // @prune_subscriptions
         self.app.service_web(|instance,op| {
             use ruvue_runtime::app::{WebOp as W,WebValue as V,Tree,Selector,DomRect,LayoutObservation,StyleSnapshot,byte_offset};
             // @web_listeners
-            if matches!(op,W::Subscribe(..)|W::Unsubscribe(_)){return V::Bool(false)}
+            if matches!(op,W::Subscribe(..)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
+            if let W::Disconnected(tokens)=op{
+                return V::Nodes(tokens.iter().filter_map(|s|s.parse().ok()).filter(|&id|live.by_instance(id).is_none()).collect())
+            }
             let tree=WebTree{live,switches:self.model.switches};
             let one=|m:&Mounted|V::Nodes(vec![m.instance]);
             let selector=match &op {
@@ -59,7 +60,7 @@ impl Bridge {
                 }
                 _=>{}
             }
-            let Some((key,node))=tree.by_instance(instance) else{return V::Missing};
+            let Some((key,node))=live.by_instance(instance) else{return V::Missing};
             let h=node.handle;
             match &op{
                 W::Connected=>return V::Bool(true),

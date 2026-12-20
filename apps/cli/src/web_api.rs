@@ -6,6 +6,11 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         return Ok(api.clone());
     };
     let (level, rust, script, contract) = match name {
+        "takeWebError" => {
+            return Ok(
+                json!({"name":name,"level":"native","module":"ruvue/host","rust":"tasks.host().take_web_error()","jsTs":name,"contract":api["transport"]}),
+            );
+        }
         "document" => {
             return Ok(
                 json!({"name":name,"level":"partial","rust":"tasks.host().document()","jsTs":"document","module":"ruvue/host"}),

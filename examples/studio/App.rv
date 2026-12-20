@@ -311,9 +311,9 @@ impl State {
 
     fn pick(&mut self, x: f64, y: f64, tasks: &mut Tasks<Self>) {
         let host = tasks.host().clone();
-        if host.document().get_element_by_id("poster").and_then(|el| el.pick([x as f32, y as f32])).is_some() {
+        if let Some(ticket) = host.document().get_element_by_id("poster").and_then(|el| el.pick([x as f32, y as f32])) {
             tasks.after_frame("pick", move |state| {
-                if let Some(hit) = host.pick("poster")
+                if let Some(app::Reply::Pick(hit)) = host.take_result(ticket)
                     && let Some(id) = hit.shape
                 {
                     state.select_shape(id, hit.point[0].into(), hit.point[1].into());

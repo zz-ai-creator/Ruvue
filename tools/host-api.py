@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory() as temp:
     ts = example / "Script.rv"
     js.write_text(ts.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")
     for engine in ("quickjs", "v8"):
+        exercise(fixtures / "EventIdentity.rv", engine, fixtures / "event-identity.json")
         exercise(example / "Limits.rv", engine, example / "limits.json")
         for name, scenario in (("CollectionsScript", "collections"), ("ScopedScript", "scoped"), ("Inspect", "inspect")):
             source = example / (name + ".rv")

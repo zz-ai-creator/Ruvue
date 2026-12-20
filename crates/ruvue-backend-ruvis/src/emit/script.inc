@@ -231,7 +231,6 @@ impl Bridge {
         let mut sent = false;
         // @dom_route_flush
         // @frame_batch
-        // @clip_index
         for key in &live.layout_keys {
             let Some(node) = live.mounted.get_mut(key) else { continue };
             let Some(observation) = &mut node.observation else { continue };
@@ -242,7 +241,7 @@ impl Bridge {
                 let (x,max_x)=scene.horizontal_range(node.handle).unwrap_or_default();
                 let (y,max_y)=scene.scroll_range(node.handle).unwrap_or_default();
                 let [_,_,width,height]=bounds.unwrap_or_default();
-                let sample=([x,y,max_x,max_y,width.into(),height.into()],bounds.is_some(),/* @clip_lookup */ clips[&node.handle]);
+                let sample=([x,y,max_x,max_y,width.into(),height.into()],bounds.is_some(),scene.clip_bounds(node.handle).map_err(|e| ScriptError::Script(format!("Clip query: {e:?}")))?.map(|clip|clip.edges()).unwrap_or_default());
                 if observation.viewport!=Some(sample) {
                     let mut args=vec![Value::String(event.into()),Value::String(key.1.clone())];
                     args.extend(sample.0.map(Value::Number));

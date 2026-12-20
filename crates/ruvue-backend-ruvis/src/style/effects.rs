@@ -20,7 +20,6 @@ pub(super) struct Transform {
 pub(super) struct Effects {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub motion: Option<Box<super::motion::data::CssPlan>>,
-    pub animation: Option<(u32, bool, [f32; 3])>,
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
     pub opacity: Option<f32>,
@@ -62,7 +61,7 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{layers:css_layers({},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},animation:{:?},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{layers:css_layers({},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
             super::layers::emit(&self.layer_background),
             super::layers::emit(&self.layer_mask),
             self.motion
@@ -70,7 +69,6 @@ impl Effects {
                 .map_or_else(|| "None".into(), |p| p.emit()),
             self.border_ns,
             self.color_ns,
-            self.animation,
             self.overlay,
             self.mask,
             self.opacity.unwrap_or(1.),
@@ -180,46 +178,6 @@ impl Effects {
         Some(color)
     }
 }
-pub(super) fn animation(
-    v: &str,
-    frames: &[ruvue_compiler::FrameDeclaration],
-) -> Option<(u32, bool, [f32; 3])> {
-    let mut words = v.split_whitespace();
-    words.next()?;
-    let duration = words.next()?;
-    let ms = if let Some(n) = duration.strip_suffix("ms") {
-        n.parse::<f32>().ok()?
-    } else {
-        duration.strip_suffix('s')?.parse::<f32>().ok()? * 1000.
-    };
-    if !(1.0..u32::MAX as f32).contains(&ms) || !words.eq(["linear", "infinite"]) {
-        return None;
-    }
-    let translate = |s: &str| {
-        let mut p = Parser::new(s);
-        p.expect_function_matching("translateX").ok()?;
-        let n = p
-            .parse_nested_block(|q| Ok::<_, ParseError<()>>(q.expect_percentage()?))
-            .ok()?;
-        (n.is_finite() && p.is_exhausted()).then_some(n)
-    };
-    let opacity = |s: &str| s.parse::<f32>().ok().filter(|x| (0.0..=1.).contains(x));
-    let legacy: Vec<_> = frames
-        .iter()
-        .map(|f| (f.offset, f.name.as_str(), f.source.as_str()))
-        .collect();
-    let (fade, values) = match legacy.as_slice() {
-        [(0., k, a), (1., l, b)] if *k == "transform" && k == l => {
-            (false, [translate(a)?, 0., translate(b)?])
-        }
-        [(0., k, a), (0.5, l, b), (1., m, c)] if *k == "opacity" && k == l && k == m => {
-            (true, [opacity(a)?, opacity(b)?, opacity(c)?])
-        }
-        _ => return None,
-    };
-    Some((ms.round() as u32, fade, values))
-}
-
 type Stops = ([f32; 2], [f32; 2], [(f32, u32); 3]);
 pub(super) fn overlay(v: &str, dark: bool) -> Option<Stops> {
     let mut p = Parser::new(v.strip_prefix("linear-gradient(")?.strip_suffix(')')?);

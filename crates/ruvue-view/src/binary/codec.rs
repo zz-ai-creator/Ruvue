@@ -536,7 +536,7 @@ record!(LayerFill { field, stops });
 impl Wire for Effects {
     fn put(&self, w: &mut Writer) {
         self.motion.put(w);
-        self.animation.put(w);
+        0u8.put(w); // Reserved in RVUI v4.
         self.overlay.put(w);
         self.mask.put(w);
         self.opacity.put(w);
@@ -564,7 +564,9 @@ impl Wire for Effects {
         }
         r.depth += 1;
         let motion = r.get()?;
-        let animation = r.get()?;
+        if r.get::<u8>()? != 0 {
+            return Err(BAD);
+        }
         let overlay = r.get()?;
         let mask = r.get()?;
         let opacity = r.get()?;
@@ -589,7 +591,6 @@ impl Wire for Effects {
         };
         let value = Self {
             motion,
-            animation,
             overlay,
             mask,
             opacity,

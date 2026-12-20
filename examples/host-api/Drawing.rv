@@ -8,24 +8,26 @@
 </template>
 <script lang="rust">
 use ruvue_runtime::graphics::{DrawingSource,Path};
-struct State { art: DrawingSource, status: String }
+struct State { art: DrawingSource, ticket:u64, status: String }
 fn init() -> State {
     let mut art = DrawingSource::default();
     art.set(42, Path::rect([0.,0.,80.,80.], 0x1655ca).unwrap());
     art.camera([10.,10.], 2.);
-    State { art, status: "Ready".into() }
+    State { art, ticket:0, status: "Ready".into() }
 }
 impl State {
     fn query(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        if let Some(rect) = host.document().get_element_by_id("art").and_then(|node| node.get_bounding_client_rect()) {
-            if host.document().get_element_by_id("art").and_then(|el| el.pick([(rect.x+rect.width/2.) as f32,(rect.y+rect.height/2.) as f32])).is_some() {
+        if let Some(el) = host.document().get_element_by_id("art") {
+            let Some(rect)=el.get_bounding_client_rect() else{return};
+            if let Some(ticket)=el.pick([(rect.x+rect.width/2.) as f32,(rect.y+rect.height/2.) as f32]) {
+                self.ticket=ticket;
                 self.status = "Queued".into();
             }
         }
     }
     fn result(&mut self, tasks: &mut Tasks<Self>) {
-        if let Some(hit) = tasks.host().pick("art") {
+        if let Some(app::Reply::Pick(hit)) = tasks.host().take_result(self.ticket) {
             self.status = format!("Tile {} at {}, {}", hit.shape.unwrap_or_default(), hit.point[0], hit.point[1]);
         }
     }

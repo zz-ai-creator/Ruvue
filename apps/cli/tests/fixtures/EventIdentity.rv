@@ -1,0 +1,34 @@
+<template>
+  <window width="380px" height="480px" title="Event identity">
+    <button v-for="item in rows" :key="item.key" class="row" @click="clicked">{{ item.key }}</button>
+    <button @click="bind">Bind</button>
+    <button @click="reverse">Reverse</button>
+    <button @click="detach">Detach</button>
+    <button @click="remove">Remove</button>
+    <button @click="restore">Restore</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script setup lang="ts">
+import { document, takeWebError } from "ruvue/host"
+const rows = ref([{key:"Alpha"}, {key:"Beta"}])
+const status = ref("Idle")
+function clicked() { status.value = "Template" }
+function observe(event) {
+  const nodes = document.querySelectorAll("button.row")
+  status.value = event.currentTarget === nodes[1] ? "Moved" : "Observed"
+}
+function bind() {
+  const node = document.querySelector("button.row")
+  if (node.addEventListener("not-a-real-event", observe)) return
+  if (takeWebError() !== "unsupportedEvent" || takeWebError() !== null) return
+  if (node.addEventListener("click", observe)) status.value = "Bound"
+}
+function reverse() { rows.value = [{key:"Beta"},{key:"Alpha"}] }
+function detach() {
+  const node = document.querySelectorAll("button.row")[1]
+  if (node.removeEventListener("click", observe)) status.value = "Detached"
+}
+function remove() { rows.value = [] }
+function restore() { rows.value = [{key:"Alpha"},{key:"Beta"}] }
+</script>

@@ -21,6 +21,7 @@ pub const HOST_EXPORTS: &[&str] = &[
     "getComputedStyle",
     "clipboard",
     "takeClipboard",
+    "takeWebError",
     "takeResult",
     "watchHost",
 ];

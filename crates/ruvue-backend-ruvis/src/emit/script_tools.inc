@@ -36,7 +36,7 @@ impl Ports {
         if self.slots.is_empty() && self.waiting.is_empty() {
             return;
         }
-        let mounted=|id:&u64|live.mounted.values().any(|m|m.instance==*id);
+        let mounted=|id:&u64|live.by_instance(*id).is_some();
         self.slots.retain(|i, _| mounted(i));
         for (i, t) in self.waiting.drain(..) {
             app.finish(

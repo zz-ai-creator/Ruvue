@@ -1,4 +1,3 @@
-const CSS_TRACKS: bool = true;
 fn css_gradient_dither(scene: &mut Scene, h: Handle) -> Result<(), ui::Error> {
     scene.set_gradient_dither(h, true)
 }
@@ -6,9 +5,6 @@ fn css_gradient_dither(scene: &mut Scene, h: Handle) -> Result<(), ui::Error> {
 fn css_compositor_opacity() -> bool {
     static COMPOSITE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *COMPOSITE.get_or_init(|| std::env::var("RUVUE_ANIMATED_OPACITY").as_deref() != Ok("native"))
-}
-fn css_static_transform(_: &mut Effects) -> Result<(), String> {
-    Ok(())
 }
 use ui::{MotionProperty as CssProp, MotionValue as CssNative};
 // Propagate only the inherited ink channel. A container cannot drive a
@@ -269,8 +265,6 @@ impl CssClocks {
         scene: &mut Scene,
         h: Handle,
         plan: Option<&CssPlan>,
-        _: Option<(u32, bool, [f32; 3])>,
-        _: f32,
         paint: Option<ui::Ink>,
     ) -> Result<(), ui::Error> {
         if self.previous.as_ref() == plan {

@@ -70,7 +70,6 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
     let effects=Effects{
         layers:css_layers(fx.layer_background.as_ref().map(layer),fx.layer_mask.as_ref().map(layer)),
         plan:fx.motion.clone().map(std::sync::Arc::new),
-        animation:fx.animation,
         overlay:fx.overlay,
         mask:fx.mask,
         gradient,

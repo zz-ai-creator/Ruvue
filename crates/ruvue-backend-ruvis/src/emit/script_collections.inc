@@ -98,7 +98,10 @@ fn collection(s:&mut Scene,h:Handle,slot:&mut Slot,cmd:app::Collection)->Option<
             if matches!(cmd,Row(_)){
                 return Some((R::Data(payload!({"key":k,"index":index,"offset":offset,"height":order[*index].1,"mounted":s.keyed_row(h,k.into()).is_some()})),false))
             }
-            /* @list_navigation */ return moved(s.scroll_to(h,*offset).ok()?)
+            return moved(match cmd {
+                SeekIndex(i)=>s.scroll_to_index(h,i,ui::ListAlign::Start),
+                _=>s.scroll_to_key(h,u64::from(k),ui::ListAlign::Start)
+            }.ok()?)
         }
         Grid{ref name,size,tracks}|MergedGrid{ref name,size,tracks,..}=>{
             if slot.collection.is_some(){return None}

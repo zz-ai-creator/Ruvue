@@ -25,6 +25,7 @@ function __newTimers(observe) {
                 live = false;
                 for (const id of owned) clear(id);
                 keyed.clear();
+                references.clear();
             });
             function add(fn, ms, repeat) {
                 if (!live || typeof fn !== "function" || !Number.isInteger(ms) || ms < 1 || ms > 2147483647)
@@ -60,12 +61,6 @@ function __newTimers(observe) {
                 if (value?.error) throw RangeError(value.error);
                 return value;
             }
-            function queries(token) {
-                return {
-                    querySelector: first => reference(web(token,{first})?.[0]),
-                    querySelectorAll: all => (web(token,{all}) || []).map(reference)
-                };
-            }
             const listeners = new Map();
             let clock;
             function forget(row) {
@@ -73,9 +68,8 @@ function __newTimers(observe) {
                 if (!listeners.size) { clear(clock); clock = undefined; }
             }
             function detach(row) {
+                call("unsubscribe",String(row.id));
                 forget(row);
-                web(row.el.token,{unsubscribe:row.id});
-                call("events",JSON.stringify([row.id]));
             }
             function deliver() {
                 const [notices,retired] = call("events",JSON.stringify(Array.from(listeners.keys())));
@@ -99,68 +93,95 @@ function __newTimers(observe) {
                 for (const row of listeners.values()) {
                     if (row.el.token===el.token && row.type===type && row.fn===fn && row.capture===capture) {
                         if (remove) detach(row);
-                        return;
+                        return true;
                     }
                 }
-                if (remove || fn==null) return;
+                if (remove || fn==null) return false;
                 if (typeof fn!=="function") throw TypeError("Expected event callback");
                 const once=!!options?.once, id=call("subscription");
                 if (!web(el.token,{subscribe:[type,capture,once,id]}))
-                    throw RangeError("Unsupported event or unavailable target: "+type);
+                    return false;
                 listeners.set(id,{type,capture,once,el,fn,id});
                 if (!clock) clock=add(deliver,16,true);
+                return true;
+            }
+            // Identity is scoped to a component and an instance. Engines that
+            // lack weak references release retired mounts on geometric sweeps.
+            const references = new Map();
+            const weak = typeof WeakRef === "function";
+            let sweepAt = 128;
+            class NativeElement {
+                constructor(token) {Object.defineProperty(this,"token",{value:token})}
+            }
+            for (const key of ["collection","listen","canvas","drawing","profile","motion","measure","announce","pick"]) {
+                NativeElement.prototype[key] = function(value) {
+                    return live ? call("native",this.token,JSON.stringify({[key]:value})) : null;
+                };
+            }
+            for (const key of ["report","nextFrame","cut","copy","paste"]) {
+                NativeElement.prototype[key] = function() {
+                    return live ? call("native",this.token,JSON.stringify(key)) : null;
+                };
+            }
+            class WebElement {
+                constructor(token) {Object.defineProperty(this,"token",{value:token,enumerable:true})}
+                get native(){
+                    const value=new NativeElement(this.token);
+                    Object.defineProperty(this,"native",{value});
+                    return value;
+                }
+                querySelector(first){return reference(web(this.token,{first})?.[0])}
+                querySelectorAll(all){return (web(this.token,{all}) || []).map(reference)}
+                addEventListener(type,fn,options){return listener(this,type,fn,options,false)}
+                removeEventListener(type,fn,options){return listener(this,type,fn,options,true)}
+                get isConnected(){return !!web(this.token,"connected")}
+                get parentElement(){return reference(web(this.token,"parent")?.[0])}
+                get classList(){return web(this.token,"classes")}
+                get readOnly(){return !!web(this.token,"readOnly")}
+                get scrollTop(){return web(this.token,"scrollTop")}
+                get scrollLeft(){return web(this.token,"scrollLeft")}
+                get selectionStart(){return web(this.token,"selection")?.[0] ?? null}
+                get selectionEnd(){return web(this.token,"selection")?.[1] ?? null}
+                get selectedText(){return web(this.token,"selectedText")}
+                matches(matches){return !!web(this.token,{matches})}
+                closest(closest){return reference(web(this.token,{closest})?.[0])}
+                getBoundingClientRect(){return web(this.token,"rect")}
+                observeLayout(){return web(this.token,"layout")}
+                watchLayout(update,ms){return watch(() => this.observeLayout(),update,ms)}
+                focus(){return !!web(this.token,"focus")}
+                scrollTo(x,y){return !!web(this.token,{scrollTo:[x,y]})}
+                scrollBy(x,y){return !!web(this.token,{scrollBy:[x,y]})}
+                scrollIntoView(){return !!web(this.token,"scrollIntoView")}
+                setSelectionRange(a,b){return !!web(this.token,{setSelectionRange:[a,b]})}
+                select(){return !!web(this.token,"select")}
+                insertText(insertText){return !!web(this.token,{insertText})}
+                undo(){return !!web(this.token,"undo")}
             }
             function reference(token) {
                 if (!token) return null;
-                const read = op => web(token, op);
-                const request = op => live ? call("native",token,JSON.stringify(op)) : null;
-                return {
-                    token, ...queries(token),
-                    addEventListener(type,fn,options){listener(this,type,fn,options,false)},
-                    removeEventListener(type,fn,options){listener(this,type,fn,options,true)},
-                    get isConnected(){return !!read("connected")},
-                    get parentElement(){return reference(read("parent")?.[0])},
-                    get classList(){return read("classes")},
-                    get readOnly(){return !!read("readOnly")},
-                    get scrollTop(){return read("scrollTop")},
-                    get scrollLeft(){return read("scrollLeft")},
-                    get selectionStart(){return read("selection")?.[0] ?? null},
-                    get selectionEnd(){return read("selection")?.[1] ?? null},
-                    get selectedText(){return read("selectedText")},
-                    matches: matches => !!read({matches}),
-                    closest: closest => reference(read({closest})?.[0]),
-                    getBoundingClientRect: () => read("rect"),
-                    observeLayout: () => read("layout"),
-                    watchLayout: (update,ms) => watch(() => read("layout"),update,ms),
-                    focus: () => !!read("focus"),
-                    scrollTo: (x,y) => !!read({scrollTo:[x,y]}),
-                    scrollBy: (x,y) => !!read({scrollBy:[x,y]}),
-                    scrollIntoView: () => !!read("scrollIntoView"),
-                    setSelectionRange: (a,b) => !!read({setSelectionRange:[a,b]}),
-                    select: () => !!read("select"),
-                    insertText: insertText => !!read({insertText}),
-                    undo: () => !!read("undo"),
-                    native: {
-                        collection: value => request({collection:value}),
-                        listen: value => request({listen:value}),
-                        canvas: value => request({canvas:value}),
-                        drawing: value => request({drawing:value}),
-                        profile: value => request({profile:value}),
-                        motion: value => request({motion:value}),
-                        measure: value => request({measure:value}),
-                        announce: value => request({announce:value}),
-                        pick: value => request({pick:value}),
-                        report: () => request("report"),
-                        nextFrame: () => request("nextFrame"),
-                        cut: () => request("cut"),
-                        copy: () => request("copy"),
-                        paste: () => request("paste"),
+                const cached = references.get(token);
+                if (cached) {
+                    const previous = weak ? cached.deref() : cached;
+                    if (previous) return previous;
+                }
+                if (references.size >= sweepAt) {
+                    if (weak) {
+                        for (const [key,ref] of references) if (!ref.deref()) references.delete(key);
+                    } else {
+                        const stale = web("0",{disconnected:Array.from(references.keys())});
+                        for (const key of stale || []) references.delete(key);
                     }
-                };
+                    sweepAt = Math.max(128,references.size*2);
+                }
+                const element = new WebElement(token);
+                references.set(token,weak ? new WeakRef(element) : element);
+                return element;
             }
             return {
+                takeWebError: () => live ? call("takeWebError") : null,
                 document: {
-                    ...queries("0"),
+                    querySelector: first => reference(web("0",{first})?.[0]),
+                    querySelectorAll: all => (web("0",{all}) || []).map(reference),
                     getElementById: byId => reference(web("0",{byId})?.[0]),
                     get activeElement(){return reference(web("0","active")?.[0])}
                 },

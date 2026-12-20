@@ -9552,6 +9552,7 @@
       "getComputedStyle",
       "clipboard",
       "takeClipboard",
+      "takeWebError",
       "takeResult",
       "watchHost"
     ],
@@ -9942,7 +9943,7 @@
       "messageBytes": 65536,
       "observation": "windowState",
       "ownership": "opener or direct child",
-      "registryEvents": false,
+      "registryEvents": true,
       "watch": false
     },
     "diagnostics": {
@@ -9990,12 +9991,20 @@
           "removeEventListener"
         ],
         "nativeInput": "Router, passive worker delivery, 256 notices, JS polling 16 ms",
-        "rust": "events::Router"
+        "registryAvailable": false,
+        "requires": [
+          "raw-input",
+          "edit-preview",
+          "motion-events",
+          "activation-preview"
+        ],
+        "rust": "WebElement::add_event_listener / Subscription::drain"
       },
       "geometry": {
         "getBoundingClientRect": "logical viewport, pre-transform, nullable",
         "observeLayout": "viewport intersection only"
       },
+      "identity": "same wrapper per live instance and component scope",
       "level": "partial",
       "properties": [
         "scrollTop",
@@ -10028,6 +10037,19 @@
           "Tasks::cancel",
           "Tasks::after_frame"
         ]
+      },
+      "transport": {
+        "acceptanceDeadlineMs": 1000,
+        "afterAcceptance": "wait for UI result",
+        "error": "takeWebError",
+        "errors": [
+          "queueFull",
+          "expired",
+          "disconnected",
+          "unsupportedEvent",
+          "listenerLimit"
+        ],
+        "queueCapacity": 256
       },
       "unsupported": [
         "live CSSOM",
@@ -10108,7 +10130,9 @@
       "profile": "boolean",
       "report": null
     },
+    "rendererVersion": "0.2.3",
     "results": [
+      "pick",
       "data",
       "applied",
       "unchanged",
@@ -10119,7 +10143,7 @@
       "metrics",
       "text"
     ],
-    "revision": 6,
+    "revision": 7,
     "runtime": [
       "native",
       "quickjs",
@@ -10140,8 +10164,7 @@
     ],
     "snapshotClock": "last presented frame",
     "snapshots": [
-      "viewport",
-      "pick"
+      "viewport"
     ],
     "window": {
       "commands": [

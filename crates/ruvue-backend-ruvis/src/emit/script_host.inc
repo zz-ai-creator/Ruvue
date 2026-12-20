@@ -11,7 +11,6 @@ impl Bridge {
                 reduced_motion: live.reduce_motion,
                 mounted: live.mounted.len(),
             },
-            |id,instance|live.mounted.values().any(|m|m.instance==instance && m.semantics.element_id.as_deref()==Some(id)),
         );
     }
     fn host_flags(live: &Live, n: &Mounted) -> (bool, bool) {
@@ -37,7 +36,7 @@ impl Bridge {
         for (instance,op,ticket) in batch {
             let mut deferred=false;
             let result=(|| -> Option<R>{
-            let Some((_key,n))=live.mounted.iter().find(|(_,m)|m.instance==instance) else{return Some(R::Cancelled)};
+            let Some((_key,n))=live.by_instance(instance) else{return Some(R::Cancelled)};
             let h=n.handle;
             let editor=scene.editor(h);
             if Self::host_flags(live,n)!=(false,false)||editor.is_some_and(ui::Editor::composing){return None}
@@ -67,10 +66,8 @@ impl Bridge {
                     scene.edit(ui::Edit::Paste(t))
                 }
                 A::Pick(_position) => {
-                    let id=n.semantics.element_id.as_deref()?;
                     if let Some(pick)=ports.pick(scene,instance,_position){
-                        self.app.picked(&id,instance,pick);
-                        return Some(R::Applied);
+                        return Some(R::Pick(pick));
                     }
                     // @host_pick
                     return Some(R::Unsupported);

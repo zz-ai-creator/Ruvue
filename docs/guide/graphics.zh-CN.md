@@ -15,7 +15,7 @@
 
 ## 创建图形并测试命中
 
-双击只传递客户区坐标。应用通过元素 ID 请求拾取，在下一帧读取世界坐标与图形 ID。需使用支持标准事件和 node-parent 1 的 Ruvis 候选。
+双击只传递客户区坐标。应用通过元素实例请求拾取，在下一帧按票据读取世界坐标与图形 ID。需使用支持标准事件和 node-parent 1 的 Ruvis 候选。
 
 ```sh
 ruvue run apps/cli/tests/fixtures/rust/graphics/App.rv --watch --ruvis-path ../Ruvis/target/parent
@@ -49,9 +49,9 @@ fn init() -> State {
 impl State {
     fn pick(&mut self, x: f64, y: f64, tasks: &mut Tasks<Self>) {
         let host = tasks.host().clone();
-        if host.document().get_element_by_id("poster").and_then(|el| el.pick([x as f32, y as f32])).is_some() {
+        if let Some(ticket) = host.document().get_element_by_id("poster").and_then(|el| el.pick([x as f32, y as f32])) {
             tasks.after_frame("pick", move |state| {
-                if let Some(hit) = host.pick("poster")
+                if let Some(app::Reply::Pick(hit)) = host.take_result(ticket)
                     && let Some(id) = hit.shape
                 {
                     state.select_shape(id, hit.point[0].into(), hit.point[1].into());

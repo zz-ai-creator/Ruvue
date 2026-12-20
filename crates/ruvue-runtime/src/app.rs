@@ -91,7 +91,7 @@ impl Viewport {
         }))
     }
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Pick {
     pub point: [f32; 2],
     pub shape: Option<String>,
@@ -116,6 +116,7 @@ pub use references::*;
 struct State {
     desktop: Option<DesktopPort>,
     calls: VecDeque<Call>,
+    web_error: Option<WebError>,
     notices: VecDeque<EventNotice>,
     active_subscriptions: std::collections::BTreeSet<u64>,
     subscription: u64,
@@ -126,7 +127,6 @@ struct State {
     clipboard: Option<Clipboard>,
     processing: bool,
     reply: Option<Result<Option<String>, String>>,
-    picks: BTreeMap<String, (u64, Pick)>,
     view: Option<Viewport>,
     native: VecDeque<(u64, NativeOp, u64)>,
     window: Option<Box<dyn Fn(Window) -> bool + Send + Sync>>,
@@ -169,18 +169,6 @@ impl Host {
             s.reply = Some(reply);
         }
     }
-    pub fn pick(&self, id: &str) -> Option<Pick> {
-        self.0.lock().unwrap().picks.get(id).map(|(_, p)| p.clone())
-    }
-    #[doc(hidden)]
-    pub fn picked(&self, id: &str, instance: u64, pick: Pick) {
-        self.0
-            .lock()
-            .unwrap()
-            .picks
-            .insert(id.into(), (instance, pick));
-    }
-    /// True means queued, not that the window manager applied the change.
     pub fn window(&self, op: Window) -> bool {
         op.valid()
             && self
@@ -226,10 +214,8 @@ impl Host {
         Some(ticket)
     }
     #[doc(hidden)]
-    pub fn present(&self, view: Viewport, alive: impl Fn(&str, u64) -> bool) {
-        let mut s = self.0.lock().unwrap();
-        s.picks.retain(|id, (instance, _)| alive(id, *instance));
-        s.view = Some(view);
+    pub fn present(&self, view: Viewport) {
+        self.0.lock().unwrap().view = Some(view);
     }
     #[doc(hidden)]
     pub fn drain_native(&self) -> VecDeque<(u64, NativeOp, u64)> {
@@ -286,16 +272,14 @@ impl Host {
             return Ok(Text(if args.is_empty() { "null" } else { "false" }.into()));
         }
         let value = match (name.as_str(), args) {
+            ("takeWebError", []) => serde_json::json!(self.take_web_error()),
             ("subscription", []) => serde_json::json!(self.next_subscription()),
             ("events", [Text(ids)]) => {
                 let ids: Vec<u64> = serde_json::from_str(ids).map_err(err)?;
-                let notices = self.take_events(&ids);
-                let state = self.0.lock().unwrap();
-                let retired = ids
-                    .into_iter()
-                    .filter(|id| !state.active_subscriptions.contains(id))
-                    .collect::<Vec<_>>();
-                serde_json::json!([notices, retired])
+                serde_json::json!(self.take_events(&ids))
+            }
+            ("unsubscribe", [Text(id)]) => {
+                serde_json::json!(id.parse().is_ok_and(|id| self.unsubscribe(id)))
             }
             ("web", [Text(token), Text(raw)]) => self.script_web(token, raw)?,
             ("native", [Text(token), Text(raw)]) => serde_json::json!(
@@ -312,7 +296,6 @@ impl Host {
             ("clipboard", [Text(raw)]) => {
                 serde_json::json!(self.clipboard(serde_json::from_str(raw).map_err(err)?))
             }
-            ("pick", [Text(id)]) => serde_json::json!(self.pick(id)),
             ("env", []) => {
                 serde_json::json!({"platform":PLATFORM,"arch":ARCH,"family":FAMILY,"debug":DEBUG})
             }
@@ -393,16 +376,12 @@ mod tests {
         h.service_clipboard(|_| Ok(Some("hello".into())));
         assert_eq!(h.take_clipboard(), Some(Ok(Some("hello".into()))));
         assert!(h.take_clipboard().is_none());
-        h.present(Viewport::default(), |_, _| true);
-        h.picked(
-            "test",
-            10,
-            Pick {
-                point: [2., 3.],
-                shape: Some("1".into()),
-            },
-        );
-        h.present(Viewport::default(), |_, _| false);
-        assert!(h.pick("test").is_none());
+        let pick = Reply::Pick(Pick {
+            point: [2., 3.],
+            shape: Some("1".into()),
+        });
+        h.finish(10, pick.clone());
+        assert_eq!(h.take_result(10), Some(pick));
+        assert!(h.take_result(10).is_none());
     }
 }

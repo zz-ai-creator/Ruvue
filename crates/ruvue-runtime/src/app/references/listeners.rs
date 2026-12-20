@@ -12,23 +12,94 @@ pub struct EventNotice {
     #[serde(rename = "type")]
     pub kind: &'static str,
 }
+/// Owned by the logical mount. Router tokens can change across handle rebuilds.
 #[doc(hidden)]
-pub struct Registration(Host, u64);
-impl Drop for Registration {
-    fn drop(&mut self) {
-        self.0
+pub struct Registration {
+    host: Host,
+    id: u64,
+    pub instance: u64,
+    kind: Kind,
+    options: Options,
+    binding: Option<(crate::events::Element, crate::events::Token)>,
+}
+impl Registration {
+    pub fn active(&self) -> bool {
+        self.host
             .0
             .lock()
             .unwrap()
             .active_subscriptions
-            .remove(&self.1);
+            .contains(&self.id)
+    }
+    pub fn bind(
+        &mut self,
+        router: &crate::events::Router,
+        target: Option<crate::events::Element>,
+    ) -> bool {
+        let target = target.filter(|_| self.active());
+        if let Some((el, token)) = self.binding {
+            if Some(el) == target && router.mounted(el) {
+                return true;
+            }
+            router.remove(el, token);
+            self.binding = None;
+        }
+        let Some(el) = target else { return false };
+        let host = self.host.clone();
+        let (id, instance, kind, once) = (self.id, self.instance, self.kind, self.options.once);
+        let Ok(token) = router.listen(el, kind, self.options, move |router, ctx| {
+            host.notify_event(id, instance, kind, ctx.phase, router.id(ctx.target()), once);
+        }) else {
+            return false;
+        };
+        self.binding = Some((el, token));
+        true
+    }
+}
+impl Drop for Registration {
+    fn drop(&mut self) {
+        self.host
+            .0
+            .lock()
+            .unwrap()
+            .active_subscriptions
+            .remove(&self.id);
     }
 }
 impl Host {
     #[doc(hidden)]
-    pub fn registration(&self, id: u64) -> Registration {
+    pub fn registration(
+        &self,
+        id: u64,
+        instance: u64,
+        kind: Kind,
+        capture: bool,
+        once: bool,
+    ) -> Registration {
         self.0.lock().unwrap().active_subscriptions.insert(id);
-        Registration(self.clone(), id)
+        Registration {
+            host: self.clone(),
+            id,
+            instance,
+            kind,
+            options: Options {
+                capture,
+                once,
+                passive: true,
+            },
+            binding: None,
+        }
+    }
+    pub(crate) fn unsubscribe(&self, id: u64) -> bool {
+        let (removed, wake) = {
+            let mut state = self.0.lock().unwrap();
+            state.notices.retain(|n| n.subscription != id);
+            (state.active_subscriptions.remove(&id), state.wake.clone())
+        };
+        if removed && let Some(wake) = wake {
+            wake()
+        }
+        removed
     }
     #[doc(hidden)]
     pub fn next_subscription(&self) -> u64 {
@@ -44,8 +115,15 @@ impl Host {
         kind: Kind,
         phase: Phase,
         target_id: Option<String>,
+        once: bool,
     ) {
         let mut state = self.0.lock().unwrap();
+        if !state.active_subscriptions.contains(&subscription) {
+            return;
+        }
+        if once {
+            state.active_subscriptions.remove(&subscription);
+        }
         if state.notices.len() == 256 {
             state.notices.pop_front();
         }
@@ -61,7 +139,7 @@ impl Host {
             },
         });
     }
-    pub(crate) fn take_events(&self, ids: &[u64]) -> Vec<EventNotice> {
+    pub(crate) fn take_events(&self, ids: &[u64]) -> (Vec<EventNotice>, Vec<u64>) {
         let mut state = self.0.lock().unwrap();
         let mut result = Vec::new();
         for _ in 0..state.notices.len() {
@@ -72,7 +150,12 @@ impl Host {
                 state.notices.push_back(n)
             }
         }
-        result
+        let retired = ids
+            .iter()
+            .copied()
+            .filter(|id| !state.active_subscriptions.contains(id))
+            .collect();
+        (result, retired)
     }
 }
 pub struct Subscription {
@@ -81,16 +164,14 @@ pub struct Subscription {
 }
 impl Subscription {
     pub fn drain(&self) -> Vec<EventNotice> {
-        self.element.host.take_events(&[self.id])
+        self.element.host.take_events(&[self.id]).0
     }
     fn detach(&mut self) -> bool {
         if self.id == 0 {
             return false;
         }
         let id = std::mem::take(&mut self.id);
-        let removed = self.element.test(WebOp::Unsubscribe(id));
-        self.element.host.take_events(&[id]);
-        removed
+        self.element.host.unsubscribe(id)
     }
 }
 impl Drop for Subscription {

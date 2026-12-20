@@ -21,6 +21,7 @@ fn mounted_api_is_project_independent() {
         }
     }
     for name in [
+        "takeWebError",
         "addEventListener",
         "removeEventListener",
         "getBoundingClientRect",
