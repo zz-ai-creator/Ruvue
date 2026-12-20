@@ -613,8 +613,9 @@ compare_browser(steps, "nested sibling ancestry")
 .wrap {display:flex;flex-direction:column;align-items:flex-start;}
 .slot::before {content:"x";}
 .result {width:80px;height:30px;}
-.wrap:has(> .slot:empty) > .result {width:120px;}
-.wrap:has(.slot:not(:empty)) > .result {height:48px;}
+.wrap:has(> .slot:empty) > .result:is(:only-of-type) {width:120px;}
+.wrap:has(.slot:not(:empty)) > .result:not(:empty) {height:48px;}
+.result:where(:only-child) {width:150px;}
 .slot:empty + .result {height:36px;}
 </style>""", encoding="utf8")
 steps = []

@@ -873,11 +873,9 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
             return Ok(format!("@self(@{name})"));
         }
     }
-    if depth == 0 {
-        for (name, kind) in [("only-child", 9), ("only-of-type", 10), ("empty", 11)] {
-            if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
-                return Ok(format!("@position({kind},0,0)"));
-            }
+    for (name, kind) in [("only-child", 9), ("only-of-type", 10), ("empty", 11)] {
+        if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
+            return Ok(format!("@position({kind},0,0)"));
         }
     }
     let func = p.expect_function()?.to_ascii_lowercase();
@@ -2592,6 +2590,22 @@ mod recovery_tests {
             ]
         );
     }
+    #[test]
+    fn structural_logical_arguments_keep_their_position_queries() {
+        let mut report = Recovery::default();
+        let css = ".a:not(:empty), .b:where(:only-child), .c:is(:only-of-type), .d:not(:empty()) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "a.@not(@position(11,0,0))",
+                "b.@where(@position(9,0,0))",
+                "c.@is(@position(10,0,0))"
+            ]
+        );
+    }
+
     #[test]
     fn projected_empty_conditions_reject_function_syntax() {
         let mut report = Recovery::default();
