@@ -1,4 +1,4 @@
-//! RVUI v4. Field order, table widths and enum tags are wire ABI.
+//! RVUI v5. Field order, table widths and enum tags are wire ABI.
 pub mod motion;
 pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
 mod codec;
@@ -8,7 +8,7 @@ use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const FORMAT: usize = 4;
+pub const FORMAT: usize = 5;
 const HEADER: usize = 44;
 pub const LIMIT: usize = 128 << 20;
 pub const MAGIC: &[u8; 4] = b"RVUI";

@@ -14,7 +14,7 @@
   </window>
 </template>
 <script setup lang="ts">
-import { document, takeResult, watchHost } from "ruvue/host"
+import { document, takeResult } from "ruvue/host"
 const value = ref("xy")
 const status = ref("Ready")
 const measure = ref("")
@@ -25,14 +25,15 @@ function probe() {
   const field = document.getElementById("field")
   const caption = document.getElementById("caption")
   measure.value = caption.native.measure(null) || ""
+  const panel = document.getElementById("panel")
+  panel.addEventListener("scroll", event => {
+    if (event.currentTarget === panel && panel.scrollTop > 0) status.value = "Scrolled"
+  }, {once:true})
   reveal.value = document.getElementById("end").scrollIntoView() ? "applied" : ""
   field.focus()
   field.setSelectionRange(1,2)
   selected.value = field.selectedText || ""
   caption.native.announce(["Notes",false])
-  watchHost(() => document.getElementById("panel").scrollTop, scroll => {
-    if (scroll && scroll > 0) status.value = "Scrolled"
-  }, 50)
 }
 function read() {
   const metric = takeResult(measure.value)

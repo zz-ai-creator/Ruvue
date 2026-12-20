@@ -364,7 +364,9 @@ pub fn standard_input_host(
     .replace("// @dom_choice_model",r#"if self.native_events.ready && spec.source_tag=="input" && matches!(spec.role,Some("checkbox"|"radio")){return false;}"#)
     .replace("// @prune_subscriptions",r#"{
         let state=&mut live.native_events;
+        let count=state.subscriptions.len();
         state.subscriptions.retain(|_,reg|reg.active() || reg.bind(&state.tree.router,None));
+        if count!=state.subscriptions.len(){state.hooks.prune(scene,&state.tree,&state.subscriptions);}
     }"#)
     .replace("// @web_listeners",include_str!("emit/web_listeners.inc"))
     .replace("fn needs_standard_input(&self)->bool {","fn needs_standard_input(&self)->bool {self.native_events.dynamic || ")

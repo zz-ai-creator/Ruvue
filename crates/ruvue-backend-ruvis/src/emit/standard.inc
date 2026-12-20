@@ -4,6 +4,7 @@ struct NativeEvents {
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,std::rc::Rc<[Option<String>]>,Vec<ui::ListenerId>,Option<bool>)>,
     ready:bool,
     dynamic:bool,
+    hooks:WebHooks,
     subscriptions:BTreeMap<u64,ruvue_runtime::app::Registration>,
     // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
@@ -11,6 +12,41 @@ struct NativeEvents {
     motions:standard_input::MotionQueue,
     toggles:standard_input::ToggleQueue,
     disclosures:std::collections::HashMap<ruvue_runtime::events::Element,bool>,
+}
+// Only dynamic subscriptions without a corresponding template hook own
+// extra Ruvis tokens. Scroll and scrollend share a single native observer.
+#[derive(Default)]
+struct WebHooks(std::collections::HashMap<(ruvue_runtime::events::Element,bool),(u64,Vec<ui::ListenerId>)>);
+impl WebHooks {
+    fn group(kind:ruvue_runtime::events::Kind)->Option<bool>{
+        use ruvue_runtime::events::Kind::*;
+        match kind { Scroll|Scrollend=>Some(true),Dragenter|Dragleave|Dragover|Drop=>Some(false),_=>None }
+    }
+    fn ensure(&mut self,tree:&std::rc::Rc<standard_input::InputTree>,scene:&mut Scene,m:&Mounted,
+        spec:&Template,kind:ruvue_runtime::events::Kind)->Result<(),String>{
+        use ruvue_runtime::events::Kind;
+        let el=tree.element(m.handle).ok_or("Missing Router element")?;
+        if kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el);}
+        let Some(scroll)=Self::group(kind) else{return Ok(())};
+        if self.0.contains_key(&(el,scroll)) || spec.standard.iter().any(|(name,_,_)|
+            Kind::parse(name.split('.').next().unwrap_or_default()).and_then(Self::group)==Some(scroll)){
+            return Ok(())
+        }
+        let ids=if scroll{
+            tree.observe_scroll(scene,m.handle).map_err(|e|format!("Scroll: {e:?}"))?.to_vec()
+        }else{
+            vec![tree.observe_drop(scene,m.handle).map_err(|e|format!("Drop: {e:?}"))?]
+        };
+        self.0.insert((el,scroll),(m.instance,ids));
+        Ok(())
+    }
+    fn prune(&mut self,scene:&mut Scene,tree:&standard_input::InputTree,subs:&BTreeMap<u64,ruvue_runtime::app::Registration>){
+        self.0.retain(|&(el,scroll),(id,tokens)|{
+            if tree.router.mounted(el) && subs.values().any(|reg|reg.instance==*id && Self::group(reg.kind)==Some(scroll)){return true}
+            for token in tokens.drain(..){scene.unlisten(token);}
+            false
+        });
+    }
 }
 impl Live {
     fn form_event(&self,h:Handle,kind:ruvue_runtime::events::Kind,submitter:Option<Handle>)->bool{
@@ -208,6 +244,12 @@ impl Live {
                 .and_then(|m|tree.element(m.handle));
             registration.bind(&tree.router,target)
         });
+        state.hooks.prune(scene,tree,registrations);
+        for reg in registrations.values(){
+            if let Some((key,m))=Self::lookup_instance(&self.positions,&self.order,&self.mounted,reg.instance){
+                state.hooks.ensure(tree,scene,m,&self.specs[key.0],reg.kind)?;
+            }
+        }
         // Finish mounting the path before publishing the two independent events.
         for key in &self.order {
             let Some([_,accept,discard])=self.specs[key.0].selection else{continue};

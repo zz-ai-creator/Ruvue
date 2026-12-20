@@ -26,7 +26,7 @@
 
 需要 Ruvis 0.2.3 提供 raw-input、edit-preview、motion-events 和 activation-preview。当前注册表包缺少这些可选钩子。未提供时，注册返回 None 或 false 并报告 unsupportedEvent。
 
-Rust 用 Kind 和 Options 注册，持有 Subscription，调用 drain 取出通知。显式解绑或释放订阅即停止监听。脚本使用事件名、函数身份和 capture 去重与解绑。支持 once。JS 注册和解绑返回布尔值。Rust 每个订阅独立持有身份。两端均为被动通知。Router 决定捕获、目标和冒泡顺序。脚本每 16 毫秒检查一次通知。每窗口最多 256 个注册，保留最近 256 条通知。卸载后清理。通知提供 type、currentTarget、targetId、eventPhase。工作线程无法同步取消默认动作或中断传播，需要同步控制时使用模板修饰符或 Rust UI Router。没有脚本 dispatchEvent。
+Rust 用 Kind 和 Options 注册，持有 Subscription，调用 drain 取出通知。显式解绑或释放订阅即停止监听。脚本使用事件名、函数身份和 capture 去重与解绑。支持 once。UI 已触发一次性监听但通知尚未取走时，可以用同一函数重新注册。解绑也会撤销该函数尚未投递的通知。JS 注册和解绑返回布尔值。Rust 每个订阅独立持有身份。两端均为被动通知。Router 决定捕获、目标和冒泡顺序。脚本每 16 毫秒检查一次通知。每窗口最多 256 个注册，保留最近 256 条通知。卸载后清理。通知提供 type、currentTarget、targetId、eventPhase。动态 scroll 与 scrollend 在监听目标上共用原生观察器，无需预先设置模板监听。工作线程无法同步取消默认动作或中断传播，需要同步控制时使用模板修饰符或 Rust UI Router。没有脚本 dispatchEvent。
 
 ## 原生能力
 

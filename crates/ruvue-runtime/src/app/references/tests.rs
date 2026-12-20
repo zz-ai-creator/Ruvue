@@ -149,3 +149,15 @@ fn listener_follows_logical_mount_and_stops_on_removal() {
     assert!(!reg.bind(&router, None));
     assert!(!router.listens_on_path(el, &[Kind::Click]));
 }
+
+#[test]
+fn unsubscribe_cancels_a_pending_once_delivery() {
+    use crate::events::{Kind, Phase};
+    let host = Host::default();
+    let _reg = host.registration(9, 1, Kind::Click, false, true);
+    host.notify_event(9, 1, Kind::Click, Phase::Target, None, true);
+    assert!(!host.subscribed(9));
+    assert!(host.unsubscribe(9));
+    assert!(!host.unsubscribe(9));
+    assert!(host.take_events(&[9]).0.is_empty());
+}

@@ -278,6 +278,9 @@ impl Host {
                 let ids: Vec<u64> = serde_json::from_str(ids).map_err(err)?;
                 serde_json::json!(self.take_events(&ids))
             }
+            ("subscribed", [Text(id)]) => {
+                serde_json::json!(id.parse().is_ok_and(|id| self.subscribed(id)))
+            }
             ("unsubscribe", [Text(id)]) => {
                 serde_json::json!(id.parse().is_ok_and(|id| self.unsubscribe(id)))
             }

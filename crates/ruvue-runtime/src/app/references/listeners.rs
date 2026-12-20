@@ -18,7 +18,7 @@ pub struct Registration {
     host: Host,
     id: u64,
     pub instance: u64,
-    kind: Kind,
+    pub kind: Kind,
     options: Options,
     binding: Option<(crate::events::Element, crate::events::Token)>,
 }
@@ -90,11 +90,16 @@ impl Host {
             binding: None,
         }
     }
+    pub(crate) fn subscribed(&self, id: u64) -> bool {
+        self.0.lock().unwrap().active_subscriptions.contains(&id)
+    }
     pub(crate) fn unsubscribe(&self, id: u64) -> bool {
         let (removed, wake) = {
             let mut state = self.0.lock().unwrap();
+            let before = state.notices.len();
             state.notices.retain(|n| n.subscription != id);
-            (state.active_subscriptions.remove(&id), state.wake.clone())
+            let removed = state.active_subscriptions.remove(&id) || before != state.notices.len();
+            (removed, state.wake.clone())
         };
         if removed && let Some(wake) = wake {
             wake()

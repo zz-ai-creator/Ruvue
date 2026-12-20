@@ -536,7 +536,6 @@ record!(LayerFill { field, stops });
 impl Wire for Effects {
     fn put(&self, w: &mut Writer) {
         self.motion.put(w);
-        0u8.put(w); // Reserved in RVUI v4.
         self.overlay.put(w);
         self.mask.put(w);
         self.opacity.put(w);
@@ -564,9 +563,6 @@ impl Wire for Effects {
         }
         r.depth += 1;
         let motion = r.get()?;
-        if r.get::<u8>()? != 0 {
-            return Err(BAD);
-        }
         let overlay = r.get()?;
         let mask = r.get()?;
         let opacity = r.get()?;
@@ -727,7 +723,7 @@ impl<'a> Archive<'a> {
             || word(bytes, 4) != FORMAT
             || word(bytes, 8) != bytes.len()
         {
-            return Err("expected RVUI v4 header; rebuild the view with ruvue prepare");
+            return Err("expected RVUI v5 header; rebuild the view with ruvue prepare");
         }
         if crc32fast::hash(&bytes[16..]) != word(bytes, 12) as u32 {
             return Err("checksum mismatch");

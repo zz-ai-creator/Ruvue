@@ -8,6 +8,7 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   let next = 0, fail = false, disposed
   function invoke(name, token, raw) {
     if (name === "subscription") return ++next
+    if (name === "subscribed") return active.has(Number(token))
     if (name === "unsubscribe") return active.delete(Number(token))
     assert.equal(name, "web")
     const op = JSON.parse(raw)
@@ -29,6 +30,7 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   for (let i = 2; i < 2000; i++) find(i)
   assert.equal(a, find(1))
   assert.equal(a.focus, find(2).focus)
+  Object.freeze(a)
   assert.equal(a.native, a.native)
   for (const key of ["element","elements","mountedDocument","revision"]) assert(!(key in scope))
   for (const key of ["request","act","syntheticEvents","queueFocus"]) assert(!(key in a))
@@ -41,6 +43,11 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   assert.equal(a.addEventListener("click", fn), false)
   fail = false
   assert(a.addEventListener("click", fn))
+  assert(a.removeEventListener("click",fn))
+  assert(a.addEventListener("click",fn,{once:true}))
+  active.clear() // UI consumed once before the next worker tick
+  assert(a.addEventListener("click",fn,{once:true}))
+  assert.equal(active.size,1)
   disposed()
   assert.equal(active.size, 0)
   assert.equal(clock.entries().length, 0)

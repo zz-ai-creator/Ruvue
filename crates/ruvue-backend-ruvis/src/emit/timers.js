@@ -89,14 +89,21 @@ function __newTimers(observe) {
                 if (error) throw error;
             }
             function listener(el,type,fn,options,remove) {
+                let removed = false;
                 const capture = typeof options === "boolean" ? options : !!options?.capture;
                 for (const row of listeners.values()) {
                     if (row.el.token===el.token && row.type===type && row.fn===fn && row.capture===capture) {
-                        if (remove) detach(row);
-                        return true;
+                        if (remove) {
+                            // There can be a pending once delivery and a newer
+                            // registration of the same function at the same time.
+                            detach(row);
+                            removed = true;
+                            continue;
+                        }
+                        if (!row.once || call("subscribed",String(row.id))) return true;
                     }
                 }
-                if (remove || fn==null) return false;
+                if (remove || fn==null) return removed;
                 if (typeof fn!=="function") throw TypeError("Expected event callback");
                 const once=!!options?.once, id=call("subscription");
                 if (!web(el.token,{subscribe:[type,capture,once,id]}))
@@ -123,11 +130,12 @@ function __newTimers(observe) {
                     return live ? call("native",this.token,JSON.stringify(key)) : null;
                 };
             }
+            const nativeHandles = new WeakMap();
             class WebElement {
                 constructor(token) {Object.defineProperty(this,"token",{value:token,enumerable:true})}
                 get native(){
-                    const value=new NativeElement(this.token);
-                    Object.defineProperty(this,"native",{value});
+                    let value=nativeHandles.get(this);
+                    if (!value) { value=new NativeElement(this.token); nativeHandles.set(this,value); }
                     return value;
                 }
                 querySelector(first){return reference(web(this.token,{first})?.[0])}
