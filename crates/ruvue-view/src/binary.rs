@@ -1,4 +1,4 @@
-//! Native RVUI v2 (integer widths) and v3 (fractional widths and live selector dependencies), v4 adds queryable class tokens. Field order, table widths and enum tags are wire ABI.
+//! RVUI v4. Field order, table widths and enum tags are wire ABI.
 pub mod motion;
 pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
 mod codec;
@@ -8,9 +8,7 @@ use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-const FORMAT: u16 = 2;
-const EXTENDED_FORMAT: usize = 3;
-const QUERY_FORMAT: usize = 4;
+pub const FORMAT: usize = 4;
 const HEADER: usize = 44;
 pub const LIMIT: usize = 128 << 20;
 pub const MAGIC: &[u8; 4] = b"RVUI";

@@ -726,10 +726,10 @@ impl<'a> Archive<'a> {
     fn parse(bytes: &'a [u8]) -> R<Self> {
         if !(HEADER..=LIMIT).contains(&bytes.len())
             || !bytes.starts_with(MAGIC)
-            || ![FORMAT as usize, EXTENDED_FORMAT, QUERY_FORMAT].contains(&word(bytes, 4))
+            || word(bytes, 4) != FORMAT
             || word(bytes, 8) != bytes.len()
         {
-            return Err("invalid header or version");
+            return Err("expected RVUI v4 header; rebuild the view with ruvue prepare");
         }
         if crc32fast::hash(&bytes[16..]) != word(bytes, 12) as u32 {
             return Err("checksum mismatch");
@@ -864,22 +864,10 @@ impl<'a> Archive<'a> {
             parent: row.parent,
             literal: row.literal,
             classes: r.get()?,
-            query_classes: if word(self.bytes, 4) == QUERY_FORMAT {
-                r.get()?
-            } else {
-                vec![]
-            },
+            query_classes: r.get()?,
             mask: r.get()?,
-            text_case: if word(self.bytes, 4) >= EXTENDED_FORMAT {
-                r.get()?
-            } else {
-                vec![]
-            },
-            relations: if word(self.bytes, 4) >= EXTENDED_FORMAT {
-                r.get()?
-            } else {
-                vec![]
-            },
+            text_case: r.get()?,
+            relations: r.get()?,
             switch: r.get()?,
             bindings: r.get()?,
             style_owner: r.get()?,
@@ -957,11 +945,7 @@ impl<'a> Archive<'a> {
             size: r.get()?,
             switches: r.get()?,
             motion_media: r.get()?,
-            breakpoints: if word(self.bytes, 4) >= EXTENDED_FORMAT {
-                r.get()?
-            } else {
-                r.get::<Vec<u32>>()?.into_iter().map(|n| n as f32).collect()
-            },
+            breakpoints: r.get()?,
             strings: r.get()?,
             script: r.get()?,
             bridge: r.get()?,
@@ -974,15 +958,6 @@ impl<'a> Archive<'a> {
         view.nodes = (0..self.node_count())
             .map(|i| self.node_value(i, &mut budget))
             .collect::<R<_>>()?;
-        if word(self.bytes, 4) == EXTENDED_FORMAT
-            && !view.breakpoints.iter().any(|n| n.fract() != 0.)
-            && view
-                .nodes
-                .iter()
-                .all(|n| n.relations.is_empty() && n.text_case.is_empty())
-        {
-            return Err("missing extended viewport features");
-        }
         view.styles = (0..self.style_count())
             .map(|i| self.style_value(i, &mut budget))
             .collect::<R<_>>()?;
@@ -1015,23 +990,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     let mut w = Writer::default();
     w.bytes.resize(HEADER, 0);
     w.bytes[..4].copy_from_slice(MAGIC);
-    let query = view.nodes.iter().any(|n| !n.query_classes.is_empty());
-    let extended = query
-        || view.breakpoints.iter().any(|n| n.fract() != 0.)
-        || view
-            .nodes
-            .iter()
-            .any(|n| !n.relations.is_empty() || !n.text_case.is_empty());
-    w.patch(
-        4,
-        if query {
-            QUERY_FORMAT
-        } else if extended {
-            EXTENDED_FORMAT
-        } else {
-            FORMAT as usize
-        },
-    );
+    w.patch(4, FORMAT);
     view.version.put(&mut w);
     view.contract.put(&mut w);
     view.engine.put(&mut w);
@@ -1042,15 +1001,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     view.size.put(&mut w);
     view.switches.put(&mut w);
     view.motion_media.put(&mut w);
-    if extended {
-        view.breakpoints.put(&mut w);
-    } else {
-        view.breakpoints
-            .iter()
-            .map(|&n| n as u32)
-            .collect::<Vec<_>>()
-            .put(&mut w);
-    }
+    view.breakpoints.put(&mut w);
     view.strings.put(&mut w);
     view.script.put(&mut w);
     view.bridge.put(&mut w);
@@ -1068,14 +1019,10 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         w.patch(p + 16, v.parent.unwrap_or(usize::MAX));
         w.patch(p + 20, v.literal.unwrap_or(usize::MAX));
         v.classes.put(&mut w);
-        if query {
-            v.query_classes.put(&mut w);
-        }
+        v.query_classes.put(&mut w);
         v.mask.put(&mut w);
-        if extended {
-            v.text_case.put(&mut w);
-            v.relations.put(&mut w);
-        }
+        v.text_case.put(&mut w);
+        v.relations.put(&mut w);
         v.switch.put(&mut w);
         v.bindings.put(&mut w);
         v.style_owner.put(&mut w);

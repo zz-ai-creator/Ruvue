@@ -209,16 +209,21 @@ fn query_classes_round_trip_with_fractional_viewports() {
 }
 
 #[test]
-fn viewport_widths_keep_integer_wire_compatibility_and_fractional_precision() {
-    for (widths, version) in [(vec![480., 576.], 2u32), (vec![575.98, 576.], 3)] {
+fn only_v4_with_or_without_query_classes() {
+    for version in [0u32, 1, 2, 3, 5, u32::MAX] {
+        let mut bytes = example();
+        bytes[4..8].copy_from_slice(&version.to_le_bytes());
+        assert!(binary::Archive::open(&bytes).is_err());
+        assert!(binary::decode(&bytes).is_err());
+    }
+    for widths in [vec![], vec![480., 576.], vec![575.98, 576.]] {
         let mut view = binary::decode(&example()).unwrap();
-        // Without v4 class metadata, integer and fractional widths still emit v2 and v3.
         for node in &mut view.nodes {
             node.query_classes.clear();
         }
         view.breakpoints = widths.clone();
         let bytes = binary::encode(view).unwrap();
-        assert_eq!(bytes[4..8], version.to_le_bytes());
+        assert_eq!(bytes[4..8], 4u32.to_le_bytes());
         assert_eq!(binary::decode(&bytes).unwrap().breakpoints, widths);
     }
     for invalid in [vec![f32::NAN], vec![-1.], vec![576., 575.98]] {

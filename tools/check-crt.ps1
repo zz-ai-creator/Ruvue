@@ -24,7 +24,7 @@ try {
             $viewBytes = 0
             if ($DynamicView) {
                 $view = [IO.Path]::ChangeExtension($exe, "rvui")
-                if ($result.viewFormat -notmatch "^rvui-binary-v[234]$" -or $result.view -ne $view) { throw "Expected paired RVUI file" }
+                if ($result.viewFormat -ne "rvui-binary-v4" -or $result.view -ne $view) { throw "Expected paired RVUI file" }
                 $viewBytes = (Get-Item -LiteralPath $view).Length
                 $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($view))
                 try {

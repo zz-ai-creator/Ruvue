@@ -9818,8 +9818,6 @@
       "staticCrt": "--static-crt",
       "viewFormat": "rvui-binary-v4",
       "viewFormats": [
-        "rvui-binary-v2",
-        "rvui-binary-v3",
         "rvui-binary-v4"
       ]
     },

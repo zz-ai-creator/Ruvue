@@ -81,7 +81,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 - 自定义属性允许空值。直接声明的 `revert`、`revert-layer` 在变量和动画求值前按同名属性回退，尚未把所有简写拆成单项。静态表达式支持角度与时间的量纲检查。Flex/Grid 子项支持 inline-flex、inline-grid 和 inline-block 块化，普通行内排版仍有限制。
 - 统一边框支持 solid、hidden 和 none。三色轴向渐变可省略方向和位置，色标须从 0 到 1 严格递增。统一边框颜色和轮廓色可显式使用 `currentColor`。
 - 普通场景文字通过 OpenType 支持字偶距、数字字形、连字与小型大写字母。显式特性标签优先，效果取决于字体。大小写变换采用 Unicode 映射和基础词首大写规则，未覆盖特定语言的特殊规则、合成小型大写及编辑器内容。
-- 包含可查询类名的视图使用 RVUI v4。其余视图仅有整数断点且不使用关系状态和文字变换表时继续使用 v2，否则使用 v3。CLI 的 `viewFormat` 返回实际格式。
+- 只支持 RVUI v4。旧视图请执行 `ruvue prepare` 重新生成。
 - 使用 `mask-image: radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)` 遮罩合成后的整个子树。圆心默认为边框盒中心，可指定 `at center` 或按任意顺序指定两条垂直的边及其像素偏移。两个颜色停点的半径须为递增的非负像素值，仅使用颜色的透明度。使用 `none` 清除遮罩。命中测试保持不变。原生子窗口不支持遮罩。
 - 支持分组 `opacity`、兄弟间整数 `z-index`、水平或垂直双色 `linear-gradient()`。变换按 `translateX(8px) rotate(5deg) scale(0.9)` 顺序书写，各项可省略。平移也可用 translate 或 translateY。以中心为原点，命中采用逆变换。
 - 过渡时长保留亚毫秒精度。在起始时刻，`0.01ms` 显示初始值，`0ms` 立即采用目标值。
