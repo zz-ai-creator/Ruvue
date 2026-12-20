@@ -6,6 +6,68 @@ use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType};
 use std::fmt::Write;
 
+// Only lower whole, unconditional event-control statements. Never hoist
+// operations from a conditional, a nested callback or an unrelated call.
+fn control_action(src: &str, at: usize) -> Result<Option<String>> {
+    if !src.contains("$event")
+        || ![
+            "preventDefault",
+            "stopPropagation",
+            "stopImmediatePropagation",
+        ]
+        .iter()
+        .any(|s| src.contains(s))
+    {
+        return Ok(None);
+    }
+    let arena = Allocator::default();
+    let parsed = oxc_parser::Parser::new(&arena, src, SourceType::mjs()).parse();
+    let invalid = || {
+        Error::new(
+            at,
+            "Use standalone, zero-argument $event control calls for synchronous dispatch",
+        )
+    };
+    if !parsed.diagnostics.is_empty() {
+        return Err(invalid());
+    }
+    let mut steps = String::new();
+    let mut other = false;
+    for stmt in &parsed.program.body {
+        if matches!(stmt, Statement::EmptyStatement(_)) {
+            continue;
+        }
+        if let Statement::ExpressionStatement(stmt) = stmt
+            && let Expression::CallExpression(call) = &stmt.expression
+            && let Expression::StaticMemberExpression(member) = &call.callee
+            && matches!(&member.object,Expression::Identifier(id) if id.name=="$event")
+        {
+            let op = match member.property.name.as_str() {
+                "preventDefault" => 'p',
+                "stopPropagation" => 's',
+                "stopImmediatePropagation" => 'i',
+                _ => {
+                    other = true;
+                    continue;
+                }
+            };
+            if call.optional || member.optional || !call.arguments.is_empty() {
+                return Err(invalid());
+            }
+            steps.push(op);
+        } else {
+            other = true
+        }
+    }
+    if steps.is_empty() {
+        return Ok(None);
+    }
+    if other {
+        return Err(invalid());
+    }
+    Ok(Some(format!("@control/{steps}")))
+}
+
 fn drag_action(src: &str, at: usize) -> Result<Option<String>> {
     let arena = Allocator::default();
     let expr = parse(&arena, src.trim().trim_end_matches(';'), at)?;
@@ -1468,6 +1530,10 @@ impl Pass<'_> {
                         let path = self.expression(expr, a.byte, Some(ValueType::String))?;
                         a.name = format!("[{path}]{suffix}");
                         a.role = Role::NativeListener;
+                        if let Some(control) = control_action(&a.value, a.byte)? {
+                            a.value = control;
+                            continue;
+                        }
                         if let Some(m) = self.rust.as_deref_mut() {
                             m.scope.native_fields = Some(&[]);
                             m.scope.common_event = true;
@@ -1541,6 +1607,10 @@ impl Pass<'_> {
                         use ruvue_view::event_binding::{Handler, lower};
                         let plan = lower(&format!("@{}", a.name), Handler::Any, a.byte)
                             .map_err(|d| Error::new(d.byte, d.reason))?;
+                        if let Some(control) = control_action(&a.value, a.byte)? {
+                            a.value = control;
+                            continue;
+                        }
                         if plan.kind.spec().interface == "DragEvent"
                             && let Some(action) = drag_action(&a.value, a.byte)?
                         {

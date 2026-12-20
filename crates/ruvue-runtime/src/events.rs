@@ -249,6 +249,21 @@ impl Context<'_> {
     pub fn composed_path(&self) -> &[Element] {
         self.path
     }
+    /// Apply template event controls synchronously, after modifier guards.
+    pub fn apply_controls(&self, handler: &str) -> bool {
+        let Some(steps) = event_binding::control_steps(handler) else {
+            return false;
+        };
+        for step in steps.bytes() {
+            match step {
+                b'p' => self.prevent_default(),
+                b's' => self.stop_propagation(),
+                b'i' => self.stop_immediate_propagation(),
+                _ => unreachable!(),
+            }
+        }
+        true
+    }
     pub fn stop_propagation(&self) {
         self.stopped.set(true)
     }

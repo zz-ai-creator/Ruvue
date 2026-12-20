@@ -822,6 +822,32 @@ fn component_boundaries_are_checked_before_emission() {
     }
 }
 #[test]
+fn event_controls_require_standalone_calls() {
+    let p = Project::new("event-controls");
+    for expr in [
+        "$event.preventDefault(1)",
+        "$event.stopPropagation(); update()",
+        "update(); $event.stopImmediatePropagation()",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script setup lang="ts">function update(){{}}</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("expected control diagnostic");
+        assert!(
+            error.message.contains("standalone"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
 fn dynamic_native_listener_contract() {
     let p = Project::new("dynamic-native");
     let src = r#"<script setup lang="ts">

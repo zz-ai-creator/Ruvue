@@ -113,7 +113,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
         for s in [&b.click,&b.close,&b.reset_action]
             .into_iter().filter_map(Option::as_deref)
             .chain(b.selection.iter().flat_map(|s|s[1..].iter().map(String::as_str)))
-            .chain(b.standard.iter().map(|item|item.1.as_str()).filter(|s|!s.starts_with("@drag/") && !matches!(*s,"@setPointerCapture"|"@releasePointerCapture"))).chain(b.keys.iter().map(|k|k.handler.as_str())) {
+            .chain(b.standard.iter().map(|item|item.1.as_str()).filter(|s|!ruvue_runtime::view::event_binding::host_action(s))).chain(b.keys.iter().map(|k|k.handler.as_str())) {
             let name=/* @event_name */;
             handlers.insert(symbol(s),symbol(&name));
         }

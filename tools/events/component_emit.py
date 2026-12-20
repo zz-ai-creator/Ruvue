@@ -140,4 +140,29 @@ with sync_playwright() as pw:
         ["click","child","outer",3,True,True,True,False],
     ],trace
     assert len({row[-1] for row in trace}) == 1 and trace[0][-1] >= 0
+    # Run the identical template and action assertions through Vue.
+    source = Path(__file__).with_name("ControlsJS.rv").read_text()
+    page.evaluate("""template=>{
+        Vue.createApp({
+            data:()=>({log:"",name:""}),
+            methods:{
+                start(){this.name="click"},
+                here(){this.log+="T"},
+                outer(){this.log+="P"}
+            },
+            template
+        }).mount(document.body.appendChild(document.createElement("main")))
+    }""",source.split("<template>")[1].split("</template>")[0])
+    controls = page.locator("main").last
+    trace = []
+    for action in json.loads(Path(__file__).with_name("controls.json").read_text()):
+        op,label = next(iter(action.items()))
+        node = controls.get_by_text(label, exact=True)
+        if op=="click":
+            node.click(timeout=3000)
+        else:
+            assert op in ("assertVisible","assertHidden")
+            assert node.count()==1 and node.is_visible()==(op=="assertVisible"), (action,controls.inner_text())
+        trace.append(controls.inner_text())
+    (OUT / "vue-controls.json").write_text(json.dumps(trace))
     browser.close()

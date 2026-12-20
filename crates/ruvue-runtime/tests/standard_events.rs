@@ -22,6 +22,29 @@ fn key(k: &str) -> Event {
     .unwrap()
 }
 #[test]
+fn malformed_control_is_atomic_and_uncancelable_remains_uncanceled() {
+    let router = Router::default();
+    let el = router.mount(None).unwrap();
+    router
+        .listen(el, Kind::Resize, Options::default(), |_, ctx| {
+            assert!(!ctx.apply_controls("@control/ipx"));
+            assert!(ctx.apply_controls("@control/p"));
+            assert!(!ctx.event.default_prevented());
+        })
+        .unwrap();
+    let called = Rc::new(Cell::new(false));
+    let second = called.clone();
+    router
+        .listen(el, Kind::Resize, Options::default(), move |_, _| {
+            second.set(true)
+        })
+        .unwrap();
+    let event = Event::new(Kind::Resize, Data::Base, false, false).unwrap();
+    assert!(!router.dispatch(el, &event).unwrap().default_prevented);
+    assert!(called.get());
+}
+
+#[test]
 fn projection_keeps_interface_prefix_and_dispatch_phase() {
     use ruvue_runtime::Value as V;
     let router = Router::default();

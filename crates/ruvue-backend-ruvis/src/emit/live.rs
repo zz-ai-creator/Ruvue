@@ -1059,13 +1059,7 @@ impl Pass<'_> {
                         || a.name != "click"
                             && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
                 {
-                    if !name(&a.value)
-                        && !a.value.starts_with("@drag/")
-                        && !matches!(
-                            a.value.as_str(),
-                            "@setPointerCapture" | "@releasePointerCapture"
-                        )
-                    {
+                    if !name(&a.value) && !ruvue_view::event_binding::host_action(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));
                     }
                     if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
@@ -3069,13 +3063,7 @@ fn script_module(
             .chain(
                 l.standard
                     .iter()
-                    .filter(|(_, handler, _)| {
-                        !handler.starts_with("@drag/")
-                            && !matches!(
-                                handler.as_str(),
-                                "@setPointerCapture" | "@releasePointerCapture"
-                            )
-                    })
+                    .filter(|(_, handler, _)| !ruvue_view::event_binding::host_action(handler))
                     .map(|entry| &entry.1),
             )
             .chain(l.close.iter())
@@ -3172,13 +3160,7 @@ fn script_module(
                 .chain(
                     l.standard
                         .iter()
-                        .filter(|(_, handler, _)| {
-                            !handler.starts_with("@drag/")
-                                && !matches!(
-                                    handler.as_str(),
-                                    "@setPointerCapture" | "@releasePointerCapture"
-                                )
-                        })
+                        .filter(|(_, handler, _)| !ruvue_view::event_binding::host_action(handler))
                         .map(|entry| entry.1.as_str()),
                 )
                 .chain(l.close.as_deref())

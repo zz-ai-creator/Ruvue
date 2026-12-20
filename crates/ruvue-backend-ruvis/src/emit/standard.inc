@@ -190,6 +190,7 @@ impl Live {
                 let input_tree=(plan.kind==Kind::Input && spec.lazy_editor).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
                 site.install(&tree.router,el,plan,move|router,ctx|{
+                    if ctx.apply_controls(event){return}
                     if let Data::Pointer(p)=ctx.event.data(){
                         match event {
                             "@setPointerCapture"=>{let _=router.set_pointer_capture(ctx.current_target,p.pointer_id);return;}
@@ -295,6 +296,7 @@ impl Live {
                 let row=key.1.clone();
                 let version=m.versions[spec.keys.len()+i].clone();
                 site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,0,move|router,ctx|{
+                    if ctx.apply_controls(event){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     router.project_common(ctx,&mut values);

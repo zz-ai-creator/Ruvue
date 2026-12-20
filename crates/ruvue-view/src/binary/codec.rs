@@ -415,7 +415,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let standard:Vec<(String,String,Option<String>)>=if flags&8!=0{r.get()?}else{vec![]};
  if standard.iter().any(|(name,handler,_)|{
     use crate::event_binding::{choice_notification,dynamic_path,lower,native_fields,Handler};
-    handler.is_empty() || if name.starts_with('[') {
+    handler.is_empty() || (handler.starts_with("@control/") && crate::event_binding::control_steps(handler).is_none()) || if name.starts_with('[') {
         dynamic_path(name).is_none()
     } else {
         (native_fields(name).is_none() && !choice_notification(name)) || lower(&format!("@{name}"),Handler::Any,0).is_err()
