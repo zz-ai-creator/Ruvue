@@ -372,7 +372,7 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
     .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
     .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
     .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
-    .replace("// @dom_choice_model",r#"if self.native_events.ready && spec.source_tag=="input" && spec.role==Some("checkbox"){return false;}"#)
+    .replace("// @dom_choice_model",r#"if self.native_events.ready && spec.source_tag=="input" && matches!(spec.role,Some("checkbox"|"radio")){return false;}"#)
     .replace("// @dom_route_state","native_events: NativeEvents,")
     .replace("// @dom_route_init","native_events: Default::default(),")
     .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")

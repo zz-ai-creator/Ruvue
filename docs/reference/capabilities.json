@@ -6426,7 +6426,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "native-click",
-        "checkboxFields": [
+        "choiceFields": [
           "target.checked",
           "target.indeterminate"
         ],
@@ -8135,7 +8135,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "controlled-value",
-        "checkboxFields": [
+        "choiceFields": [
           "target.checked",
           "target.indeterminate"
         ],
@@ -8169,8 +8169,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "checkbox",
-        "checkboxFields": [
+        "candidateBinding": "checkbox-radio",
+        "choiceFields": [
           "target.checked",
           "target.indeterminate"
         ],

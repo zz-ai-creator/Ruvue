@@ -206,7 +206,15 @@ impl Bridge {
                 Route::Focus(h, select) => {
                     scene.dispatch(ui::Input::Focus(h));
                     if select && scene.focused() == Some(h) {
-                        self.input(live, h)?;
+                        // Arrow navigation activates a radio through the same
+                        // cancelable click path as a pointer or Space.
+                        if live.listeners.get(&h).is_some_and(|k|live.specs[k.0].radio_group.is_some()) {
+                            if scene.dispatch(ui::Input::Click(h)) == Some(h) {
+                                self.input(live, h)?;
+                            }
+                        } else {
+                            self.input(live, h)?;
+                        }
                     }
                 }
                 Route::Form(h) => self.form_action(live,scene,h)?,

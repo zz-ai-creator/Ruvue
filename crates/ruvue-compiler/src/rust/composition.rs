@@ -318,7 +318,7 @@ impl Module {
         let i = self.writable(&a.value, t, a.byte)?;
         let next = n
             .attribute_node("@change")
-            .filter(|_| role != "checkbox")
+            .filter(|_| role == "switch")
             .map(|a| self.handler(setup, &a.value, &[t], a.byte))
             .transpose()?;
         let handler = self.register(setup, String::new(), vec![assign], Some(i), next);
@@ -343,7 +343,7 @@ impl Module {
         }
         n.attributes.retain(|a| {
             !matches!(a.spelling.as_str(), "v-model" | ":value")
-                && (role == "checkbox" || a.spelling != "@change")
+                && (role != "switch" || a.spelling != "@change")
         });
         n.tag = "div".into();
         if role != "switch" {

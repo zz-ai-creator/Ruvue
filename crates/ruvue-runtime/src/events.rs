@@ -266,12 +266,14 @@ pub struct CheckboxState {
     pub indeterminate: bool,
 }
 struct Node {
+    radio: Option<Rc<str>>,
     checkbox: Option<CheckboxState>,
     parent: Option<Element>,
     listeners: Vec<Rc<Listener>>,
 }
 #[derive(Default)]
 pub struct Router {
+    selected: RefCell<HashMap<Rc<str>, Element>>,
     pointers: RefCell<HashMap<i32, pointer::Stream>>,
     nodes: RefCell<HashMap<Element, Node>>,
 }
@@ -335,6 +337,7 @@ impl Router {
             Node {
                 parent,
                 checkbox: None,
+                radio: None,
                 listeners: Vec::new(),
             },
         );
@@ -356,6 +359,7 @@ impl Router {
         while let Some(key) = stack.pop() {
             stack.extend(children.remove(&key).unwrap_or_default());
             if let Some(node) = nodes.remove(&key) {
+                self.leave_radio(key, node.radio.as_ref());
                 for l in &node.listeners {
                     l.removed.set(true)
                 }
@@ -498,21 +502,87 @@ impl Router {
     }
     /// Set only on actual checkbox inputs, never from an ARIA role.
     pub fn set_checkbox(&self, at: Element, state: CheckboxState) -> Result<(), Error> {
-        self.nodes
-            .borrow_mut()
-            .get_mut(&at)
-            .ok_or(Error::Unmounted)?
-            .checkbox = Some(state);
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        self.leave_radio(at, node.radio.take().as_ref());
+        node.checkbox = Some(state);
         Ok(())
     }
     pub fn checkbox(&self, at: Element) -> Option<CheckboxState> {
         self.nodes.borrow().get(&at)?.checkbox
+    }
+    fn leave_radio(&self, at: Element, group: Option<&Rc<str>>) {
+        if let Some(group) = group {
+            let mut selected = self.selected.borrow_mut();
+            if selected.get(group) == Some(&at) {
+                selected.remove(group);
+            }
+        }
+    }
+    /// Group identity includes tree and form owner. Unnamed radios use unique identities.
+    pub fn set_radio(&self, at: Element, group: Rc<str>, checked: bool) -> Result<(), Error> {
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        self.leave_radio(at, node.radio.replace(group.clone()).as_ref());
+        node.checkbox = None;
+        if checked {
+            self.selected.borrow_mut().insert(group, at);
+        }
+        Ok(())
+    }
+    pub fn radio_checked(&self, at: Element) -> Option<bool> {
+        let nodes = self.nodes.borrow();
+        let group = nodes.get(&at)?.radio.as_ref()?;
+        Some(self.selected.borrow().get(group) == Some(&at))
+    }
+    fn notify_choice(&self, at: Element) {
+        for kind in [Kind::Input, Kind::Change] {
+            if !self.mounted(at) {
+                break;
+            }
+            let notification =
+                Event::new(kind, Data::Base, true, false).expect("choice notification");
+            let _ = self.dispatch(at, &notification);
+        }
     }
     /// Run HTML pre-activation before the capture phase. The native caller
     /// applies the model action only if this dispatch returns an eligible target.
     pub fn click(&self, at: Element, event: &Event) -> Result<Outcome, Error> {
         if event.kind() != Kind::Click {
             return Err(Error::WrongInterface);
+        }
+        let group = self.nodes.borrow().get(&at).and_then(|n| n.radio.clone());
+        if let Some(group) = group {
+            let old = self.selected.borrow().get(&group).copied();
+            if old == Some(at) {
+                return self.dispatch(at, event);
+            }
+            return self
+                .activate(
+                    at,
+                    event,
+                    || {
+                        self.selected.borrow_mut().insert(group.clone(), at);
+                        Box::new(move || {
+                            self.leave_radio(at, Some(&group));
+                            if let Some(previous) = old
+                                && self
+                                    .nodes
+                                    .borrow()
+                                    .get(&previous)
+                                    .and_then(|n| n.radio.as_ref())
+                                    == Some(&group)
+                            {
+                                self.selected.borrow_mut().insert(group, previous);
+                            }
+                        })
+                    },
+                    || self.notify_choice(at),
+                )
+                .map(|mut result| {
+                    result.target_alive = self.mounted(at);
+                    result
+                });
         }
         let Some(old) = self.checkbox(at) else {
             return self.dispatch(at, event);
@@ -533,16 +603,7 @@ impl Router {
                     let _ = self.set_checkbox(at, old);
                 })
             },
-            || {
-                for kind in [Kind::Input, Kind::Change] {
-                    if !self.mounted(at) {
-                        break;
-                    }
-                    let notification =
-                        Event::new(kind, Data::Base, true, false).expect("checkbox notification");
-                    let _ = self.dispatch(at, &notification);
-                }
-            },
+            || self.notify_choice(at),
         )
         .map(|mut result| {
             result.target_alive = self.mounted(at);

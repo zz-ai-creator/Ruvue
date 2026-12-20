@@ -713,3 +713,60 @@ fn checkbox_unmounted_during_input_does_not_send_change_to_replacement() {
     assert!(!r.click(el, &click()).unwrap().target_alive);
     assert_eq!(r.checkbox(el), None);
 }
+
+#[test]
+fn radio_pre_activation_is_exclusive_and_cancel_restores_only_live_peers() {
+    let tree = Router::default();
+    let root = tree.mount(None).unwrap();
+    let [first, next, other] = [(); 3].map(|_| tree.mount(Some(root)).unwrap());
+    tree.set_radio(first, "form1:pick".into(), true).unwrap();
+    tree.set_radio(next, "form1:pick".into(), false).unwrap();
+    tree.set_radio(other, "form2:pick".into(), true).unwrap();
+    let changes = Rc::new(Cell::new(0));
+    let count = changes.clone();
+    tree.listen(root, Kind::Change, Options::default(), move |_, _| {
+        count.set(count.get() + 1)
+    })
+    .unwrap();
+    tree.listen(
+        root,
+        Kind::Click,
+        Options {
+            capture: true,
+            once: true,
+            ..Default::default()
+        },
+        move |r, c| {
+            assert_eq!(r.radio_checked(first), Some(false));
+            assert_eq!(r.radio_checked(next), Some(true));
+            assert_eq!(r.radio_checked(other), Some(true));
+            c.prevent_default();
+        },
+    )
+    .unwrap();
+    tree.click(next, &click()).unwrap();
+    assert_eq!(tree.radio_checked(first), Some(true));
+    assert_eq!(tree.radio_checked(next), Some(false));
+    tree.click(first, &click()).unwrap();
+    assert_eq!(changes.get(), 0);
+    tree.listen(
+        next,
+        Kind::Click,
+        Options {
+            once: true,
+            ..Default::default()
+        },
+        move |r, c| {
+            r.unmount(first);
+            c.prevent_default();
+        },
+    )
+    .unwrap();
+    tree.click(next, &click()).unwrap();
+    assert_eq!(tree.radio_checked(first), None);
+    assert_eq!(tree.radio_checked(next), Some(false));
+    tree.click(next, &click()).unwrap();
+    tree.click(next, &click()).unwrap();
+    assert_eq!(changes.get(), 1);
+    assert_eq!(tree.radio_checked(other), Some(true));
+}

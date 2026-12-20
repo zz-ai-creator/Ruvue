@@ -3,7 +3,7 @@
     <div class="stack">
       <text :class="[tone, wide ? { bold: true } : 'bold']">{{ status }}</text>
       <input v-for="item in options" :key="item.id" type="radio" :aria-label="item.name"
-             v-model="selected" :value="item.id" :disabled="item.locked" @change="record"/>
+             v-model="selected" :value="item.id" :disabled="item.locked" @change="record(item.id)"/>
       <text>Selected {{ selected }} {{ last }}</text>
       <template v-for="group in groups" :key="group.id">
         <input v-for="name in group.names" :key="name" type="radio" v-model="group.picked"

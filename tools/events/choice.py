@@ -47,6 +47,38 @@ def record(browser, vue):
     return result
 
 
+def radio(browser, vue):
+    page = browser.new_page()
+    page.set_content('<main id="app"><input type="radio" name="pick" value="A">'
+                     '<input type="radio" name="pick" value="B"></main>')
+    if vue:
+        page.add_script_tag(path=str(VUE))
+    page.evaluate("""vue=>{
+        window.trace=[];
+        const read=e=>trace.push([e.type,e.target.value,e.target.checked]);
+        for (const box of document.querySelectorAll("input")) {
+            for (const type of ["click","input","change"]) {
+                if(vue) box.setAttribute("v-on:"+type,"read");
+                else box.addEventListener(type,read);
+            }
+            if(vue) box.setAttribute("v-model","picked");
+            if(box.value==="B"){
+                if(vue) box.setAttribute("v-on:click.prevent.once","cancel");
+                else box.addEventListener("click",e=>e.preventDefault(),{once:true});
+            }
+        }
+        if(vue) Vue.createApp({data(){return {picked:""}},methods:{read,cancel(){}}}).mount("#app");
+    }""", vue)
+    for key in "ABABB":
+        page.click(f"input[value={key}]")
+        page.evaluate("trace.push(['after',document.querySelector('input:checked').value])")
+    page.keyboard.press("ArrowLeft")
+    page.evaluate("trace.push(['focus',document.activeElement.value])")
+    result = page.evaluate("trace")
+    page.close()
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", required=True)
@@ -61,4 +93,16 @@ if __name__ == "__main__":
             expected.extend([[kind, checked, False] for kind in ("click", "input", "change", "after")])
         assert traces[0] == traces[1] == expected, traces
         print(browser.version, traces[0])
+        radios = [radio(browser, vue) for vue in (False, True)]
+        (OUT / "radio.json").write_text(json.dumps(radios))
+        expected = []
+        for i, key in enumerate("ABABB"):
+            expected.append(["click", key, True])
+            if i in (0, 3):
+                expected.extend([[kind, key, True] for kind in ("input", "change")])
+            expected.append(["after", "A" if i < 3 else "B"])
+        expected.extend([[kind, "A", True] for kind in ("click", "input", "change")])
+        expected.append(["focus", "A"])
+        assert radios[0] == radios[1] == expected, radios
+        print(browser.version, radios[0])
         browser.close()

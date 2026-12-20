@@ -36,7 +36,7 @@ pub struct Native {
     pub binding: Binding,
 }
 /// Checkbox input and change are plain Events, unlike editor InputEvents.
-pub fn checkbox_notification(name: &str) -> bool {
+pub fn choice_notification(name: &str) -> bool {
     matches!(name.split('.').next(), Some("input" | "change"))
 }
 /// Scalar projections carried by generated action plans.

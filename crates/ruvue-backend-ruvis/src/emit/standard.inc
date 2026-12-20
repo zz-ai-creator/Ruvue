@@ -53,19 +53,35 @@ impl Live {
             }
             let spec=&self.specs[key.0];
             let checkbox=spec.source_tag=="input" && spec.role==Some("checkbox");
-            let sync_checkbox=|el|tree.router.set_checkbox(el,ruvue_runtime::events::CheckboxState{
-                checked:m.state,indeterminate:m.semantics.mixed,
-            }).map_err(|e|format!("Checkbox state: {e:?}"));
+            let radio=spec.source_tag=="input" && spec.role==Some("radio");
+            let sync_choice=|el|->Result<(),String>{
+                if radio {
+                    let name=spec.radio_group.ok_or("Missing radio group")?;
+                    let mut owner=m.parent.as_ref();
+                    let mut form=None;
+                    while let Some(pk)=owner {
+                        let p=&self.mounted[pk];
+                        if self.specs[pk.0].role==Some("form"){form=Some(p.handle);break;}
+                        owner=p.parent.as_ref();
+                    }
+                    let group=format!("{:?}",(name,radio_owner(name,&key.1)?,form));
+                    tree.router.set_radio(el,group.into(),m.state)
+                } else {
+                    tree.router.set_checkbox(el,ruvue_runtime::events::CheckboxState{
+                        checked:m.state,indeterminate:m.semantics.mixed,
+                    })
+                }.map_err(|e|format!("Choice state: {e:?}"))
+            };
             if state.bound.contains_key(key) && let Some(el)=tree.element(h){
-                if checkbox {sync_checkbox(el)?;}
+                if checkbox || radio {sync_choice(el)?;}
                 continue
             }
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
-            if checkbox {
-                sync_checkbox(el)?;
-                // Vue installs the checkbox model on change, ahead of user bubble listeners.
+            if checkbox || radio {
+                sync_choice(el)?;
+                // Vue installs the choice model on change, ahead of user bubble listeners.
                 if let Some(action)=spec.event {
                     let queue=self.keys.clone();
                     let row=key.1.clone();
@@ -74,7 +90,7 @@ impl Live {
                         if ctx.target()==el {
                             queue.borrow_mut().push(RoutedCall::Key(action,row.clone(),version.clone()));
                         }
-                    }).map_err(|e|format!("Checkbox model: {e:?}"))?;
+                    }).map_err(|e|format!("Choice model: {e:?}"))?;
                 }
             }
             // @seed_selection
@@ -121,8 +137,12 @@ impl Live {
                         Data::Drag{mouse,..}=>values.extend([mouse.client_x,mouse.client_y].map(V::Number)),
                         _=>{}
                     }
-                    if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) && let Some(state)=router.checkbox(ctx.target()) {
-                        values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);
+                    if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) {
+                        if let Some(state)=router.checkbox(ctx.target()){
+                            values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);
+                        }else if let Some(checked)=router.radio_checked(ctx.target()){
+                            values.extend([V::Bool(checked),V::Bool(false)]);
+                        }
                     }
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;

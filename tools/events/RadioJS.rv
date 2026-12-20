@@ -1,0 +1,15 @@
+<script setup lang="js">
+const checked = ref("")
+const message = ref("Log")
+function observe(value, mixed){message.value += " " + value + "/" + mixed}
+function blocked(){message.value += " blocked"}
+function input(value){message.value += " I" + value + "/" + checked.value}
+function changed(value){message.value += " C" + value + "/" + checked.value}
+</script>
+<template>
+  <window width="900px" height="180px">
+    <input type="radio" name="pick" value="A" aria-label="Pick A" v-model="checked" @click="observe($event.target.checked,$event.target.indeterminate)" @input="input($event.target.checked)" @change="changed($event.target.checked)"/>
+    <input type="radio" name="pick" value="B" aria-label="Pick B" v-model="checked" @click="observe($event.target.checked,$event.target.indeterminate)" @click.prevent.once="blocked()" @input="input($event.target.checked)" @change="changed($event.target.checked)"/>
+    <text>{{ message }}</text>
+  </window>
+</template>

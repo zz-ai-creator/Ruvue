@@ -1047,7 +1047,8 @@ impl Pass<'_> {
         let mut extra = Vec::new();
         let mut attrs = BTreeSet::new();
         // Keep component emits separate from listeners on the concrete root.
-        let checkbox_input = n.source_tag == "input" && n.attribute("type") == Some("checkbox");
+        let choice_input =
+            n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
         let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
@@ -1241,7 +1242,7 @@ impl Pass<'_> {
                 Role::Event => {
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
-                        checkbox_input && ruvue_view::event_binding::checkbox_notification(&a.name);
+                        choice_input && ruvue_view::event_binding::choice_notification(&a.name);
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
                             .or_else(|| notification.then_some(&[][..]))
@@ -1271,7 +1272,7 @@ impl Pass<'_> {
                                 ));
                             }
                             m.scope.checkbox_event =
-                                notification || checkbox_input && plan.kind.spec().name == "click";
+                                notification || choice_input && plan.kind.spec().name == "click";
                             m.scope.native_fields = Some(fields);
                             let registered = m.handler(self.setup, &a.value, &[], a.byte);
                             m.scope.checkbox_event = false;

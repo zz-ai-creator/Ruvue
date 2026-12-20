@@ -1,0 +1,41 @@
+[
+  {
+    "click": "Pick A"
+  },
+  {
+    "assertVisible": "Log true/false Itrue/ Ctrue/A"
+  },
+  {
+    "click": "Pick B"
+  },
+  {
+    "assertVisible": "Log true/false Itrue/ Ctrue/A true/false blocked"
+  },
+  {
+    "click": "Pick A"
+  },
+  {
+    "assertVisible": "Log true/false Itrue/ Ctrue/A true/false blocked true/false"
+  },
+  {
+    "click": "Pick B"
+  },
+  {
+    "assertVisible": "Log true/false Itrue/ Ctrue/A true/false blocked true/false true/false Itrue/A Ctrue/B"
+  },
+  {
+    "click": "Pick B"
+  },
+  {
+    "assertVisible": "Log true/false Itrue/ Ctrue/A true/false blocked true/false true/false Itrue/A Ctrue/B true/false"
+  },
+  {
+    "key": "ArrowLeft"
+  },
+  {
+    "assertFocused": "Pick A"
+  },
+  {
+    "assertVisible": "Log true/false Itrue/ Ctrue/A true/false blocked true/false true/false Itrue/A Ctrue/B true/false true/false Itrue/B Ctrue/A"
+  }
+]

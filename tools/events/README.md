@@ -177,6 +177,14 @@ On success click and input see the old model, then the target change listener
 sees the updated model. The browser probe also starts in the mixed state.
 Native mixed-state rollback is covered at the Rust router level only.
 
+The same browser probe checks a radio group against the Radio matrix case.
+Selecting A, canceling B, reselecting A, selecting B and reselecting B
+produce five clicks and two input/change pairs. The router also checks
+separate form owners and removal of the previous selection during dispatch.
+The host currently derives group identity from the lowered model group,
+its keyed owner and the nearest form. This does not cover arbitrary dynamic
+name changes or external form associations.
+
 ### Ordinary clicks
 
 Run `python tools/events/propagation.py --browser <chrome>` and the matrix

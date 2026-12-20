@@ -256,7 +256,6 @@ fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()>
         if !n.attributes.iter().any(|a| a.role == Role::Model) {
             return Err((at, "A radio group requires a shared string v-model".into()));
         }
-        let change = take_listener(n, "change", setup)?;
         let m = model(n, setup, ValueType::String)?;
         let label = input_name.unwrap_or_else(|| m.clone());
         if groups
@@ -273,12 +272,7 @@ fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()>
         n.attributes.push(attr(":$radio", &m, at));
         class(n, "rvRadioDefault");
         let value = json!(value);
-        (
-            format!("{m}==={value}"),
-            format!(
-                "const __rvChanged{at}={m}.value!=={value};{m}.value={value};if(__rvChanged{at}){{{change}}}"
-            ),
-        )
+        (format!("{m}==={value}"), format!("{m}.value={value};"))
     };
     n.attributes.push(attr("type", kind, at));
     n.attributes.push(attr(":aria-checked", state, at));
