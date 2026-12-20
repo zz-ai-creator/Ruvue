@@ -621,6 +621,7 @@ impl RowWindow {
 struct Live {
     window_id: Option<String>,
     row_window: Option<RowWindow>,
+    parked_focus: Option<(Key,Option<String>)>,
     // @revision_state
     // @graphics_state
     flat:Option<FlatRows>,
@@ -753,6 +754,7 @@ impl Live {
             flat:None,
             window_id:std::env::var("RUVUE_EXPERIMENTAL_WINDOW").ok().filter(|s|!s.is_empty()),
             row_window:None,
+            parked_focus:None,
             // @revision_init
             // @graphics_init
             global_in_row:Default::default(),
@@ -1436,6 +1438,7 @@ impl Live {
         }
         let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
         let mut changes = model.changes.take();
+        let previous_window=self.row_window;
         self.row_window=self.window_id.as_deref().map(|id|self.fixed_window(scene,model,id)).transpose()?;
         let mut selection = if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
         let mut desired = self.plan(model, selection.is_ok().then_some(&changes))?;
@@ -1531,6 +1534,43 @@ impl Live {
             }
         }
         let mut orders = Vec::new();
+        // Only park a control that left the rendered interval. A hidden
+        // branch in a still mounted row must never resurrect its old focus.
+        if let Some(w)=self.row_window {
+            let mut departing=None;
+            if let Some(h)=scene.focused() {
+                self.parked_focus=None;
+                if let Some((key,m))=self.mounted.iter().find(|(_,m)|m.handle==h)
+                    && !key.1.is_empty()
+                    && {
+                        let mut ancestor=Some(key);
+                        while let Some(k)=ancestor.filter(|k|k.0!=w.root) {
+                            ancestor=self.mounted.get(k).and_then(|a|a.parent.as_ref());
+                        }
+                        ancestor.is_some()
+                    }
+                    && !desired.iter().any(|d|d.key.0==w.root && d.key.1==key.1)
+                {
+                    departing=self.order.iter().filter(|k|k.0==w.root).position(|k|k.1==key.1)
+                        .map(|i|i+previous_window.map_or(0,|p|p.first));
+                    self.parked_focus=Some((key.clone(),m.generation.clone()));
+                }
+            }
+            if changes.structural && let Some((key,_))=&self.parked_focus {
+                let t=&self.specs[w.root];
+                let rows=model.rows(t.list.ok_or("Missing row list")?,None)?;
+                let field=t.key.ok_or("Missing row identity")?;
+                if !rows.iter().any(|r|r.get(field)==Some(&key.1)) {
+                    // Fall back to the same visible ordinal only for an active
+                    // deletion. Deleting a parked item must not steal focus.
+                    self.parked_focus=departing.and_then(|i|{
+                        let value=rows.get(i.min(rows.len().saturating_sub(1)))?.get(field)?;
+                        let replacement=desired.iter().find(|d|d.key.0==key.0 && d.key.1==*value)?;
+                        Some((replacement.key.clone(),replacement.generation.clone()))
+                    });
+                }
+            }
+        }
         let (keep, mut old, opening) = if partial {
             // All ancestor and base nodes are present. Leave unrelated rows,
             // callbacks, navigation order and editor handles in place.
@@ -2446,6 +2486,19 @@ impl Live {
                 scene.focus_first_descendant(self.mounted[key].handle)
                     .map_err(|e|format!("Popover autofocus: {e:?}"))?;
             }
+        }
+        if let Some(w)=self.row_window && let Some((key,generation))=&self.parked_focus
+            && (scene.focused().is_some() || opening.is_some() ||
+                self.mounted.keys().any(|k|k.0==w.root && k.1==key.1))
+        {
+            if scene.focused().is_none() && opening.is_none()
+                && let Some(m)=self.mounted.get(key)
+                && m.generation==*generation && !m.disabled && !m.hidden
+                && !scene.accessibility_hidden(m.handle)
+            {
+                scene.focus_preserving_modality(m.handle).map_err(|e|format!("Window row focus: {e:?}"))?;
+            }
+            self.parked_focus=None;
         }
         // @bind_labels
         Ok(())

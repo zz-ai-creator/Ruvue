@@ -1,0 +1,18 @@
+[
+ {"click":"Row 0 value 0"},
+ {"key":"Delete"},
+ {"assertFocused":"Row 1 value 0"},
+ {"key":"Enter"},
+ {"assertVisible":"Row 1 value 1"},
+ {"key":"Escape"},
+ {"assertFocused":"Row 1 value 1"},
+ {"click":"Row 0 value 0"},
+ {"wheel":{"at":[30,80],"deltaY":480}},
+ {"assertFocused":null},
+ {"key":"Delete"},
+ {"key":"Escape"},
+ {"wheel":{"at":[30,80],"deltaY":-480}},
+ {"assertVisible":"Row 0 value 0"},
+ {"assertFocused":null},
+ {"assertVisible":"Row 1 value 1"}
+]
