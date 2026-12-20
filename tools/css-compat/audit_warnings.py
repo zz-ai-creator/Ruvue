@@ -67,7 +67,7 @@ def syntax(stage, text):
 def backend(message):
     if message == "Expected a keyframes name in the same style scope":
         return "value/animation-reference"
-    if message.startswith("Unknown or cyclic"):
+    if message.startswith(("Unknown or cyclic", "Empty computed value for ")):
         return "value/variable-or-expression"
     if message.startswith("Expected a solid outline"):
         return "style/outline"

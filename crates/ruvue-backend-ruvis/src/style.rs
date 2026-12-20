@@ -1141,6 +1141,9 @@ impl Style {
                 }
                 let raw = match values::resolve_checked(&d.source, &style.tokens, Some(font_units))
                 {
+                    Ok(raw) if raw.trim().is_empty() && origin.is_some() => {
+                        return Some(inherited_size);
+                    }
                     Ok(raw) => raw,
                     Err(values::ResolutionError::MissingVariable) if origin.is_some() => {
                         return Some(inherited_size);
@@ -1245,6 +1248,19 @@ impl Style {
                         }
                     }),
                 ) {
+                    // An empty custom property is defined: var() must not take
+                    // its fallback. Only the final empty property value is invalid.
+                    Ok(v) if v.trim().is_empty() && has_computed_reset(&d.name, node) => {
+                        let message = format!(
+                            "Empty computed value for {} after substitution: {}",
+                            d.name, d.source
+                        );
+                        if origin.is_none() {
+                            return Err((d.byte, message));
+                        }
+                        reset_warning = Some(message);
+                        "unset".to_string()
+                    }
                     Ok(v) => v,
                     Err(reason) => {
                         let message = format!(
@@ -3452,6 +3468,36 @@ mod selector_list_tests {
         let style = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
         assert_eq!(style.color, Some(0xff0000));
         assert_eq!(style.outer_outline, Some((2., style.text_ink())));
+    }
+
+    #[test]
+    fn empty_substitution_resets_external_height_and_inherits_family() {
+        let mut c = ruvue_compiler::compile(
+            r#"<template><window><div class="box"/></window></template>
+            <style>window {font-family:Verdana}
+            .box {--blank: ;font-family:Arial;height:64px}
+            .box {font-family:var(--blank,Times);height:var(--blank,24px)}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        for external in [false, true] {
+            if external {
+                for rule in &mut c.styles {
+                    rule.origin = Some("external.css".into());
+                    rule.css_warnings = Some(Default::default());
+                }
+            }
+            let refs = c.styles.iter().collect::<Vec<_>>();
+            let root = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+            let child = Style::lower(&c.root.children[0], &refs, Some(&root), &[], 0, 640.);
+            if external {
+                let child = child.unwrap();
+                assert_eq!(child.layout["size.height"], "auto()");
+                assert_eq!(child.families, ["Verdana"]);
+            } else {
+                assert!(child.is_err());
+            }
+        }
     }
 
     #[test]

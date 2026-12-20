@@ -17,10 +17,16 @@ markup = """<div class="parent">
   <input type="checkbox" aria-label="Toggle" v-model="state"/>
   <button class="probe">Probe</button>
   <span class="label">Legend</span>
+<button class="empty">Empty</button>
 </div>"""
 css = """.parent {display:flex;flex-direction:column;align-items:flex-start;font-size:20px;color:blue;}
 .probe {box-sizing:border-box;font-size:16px;width:6em;max-width:82px;height:34px;}
 .label {color:red;font-size:16px;}
+.empty {--blank: ;font-size:14px;width:5em;height:26px;max-width:60px;box-sizing:border-box;}
+.parent:has(> input:checked) .empty {
+  font-size:var(--blank,12px);
+  max-width:var(--blank,50px);
+}
 .parent:has(> input:checked) .probe {
   --cycle:var(--cycle);
   max-width:var(--cycle);
@@ -46,6 +52,10 @@ with sync_playwright() as pw:
         width, height, size = (120, 42, 20) if i == 1 else (82, 34, 16)
         box = page.get_by_role("button", name="Probe").bounding_box()
         assert box and (box["width"], box["height"]) == (width, height), box
+        width_empty = 100 if i == 1 else 60
+        empty = page.get_by_role("button", name="Empty").bounding_box()
+        assert empty and (empty["width"],empty["height"]) == (width_empty,26), empty
+        steps.append({"assertBounds": dict(label="Empty",width=width_empty,height=26,tolerance=0)})
         paint = page.locator(".label").evaluate("el => [getComputedStyle(el).fontSize, getComputedStyle(el).color]")
         assert paint == [f"{size}px", "rgb(0, 0, 255)" if i == 1 else "rgb(255, 0, 0)"], paint
         steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
@@ -56,6 +66,8 @@ cli = args.cli.resolve()
 for action in ("check", "emit"):
     run = subprocess.run([cli, action, "App.rv"], cwd=out, capture_output=True, check=True)
     warnings = run.stderr.decode().splitlines()
+    for prop in ("font-size","max-width"):
+        assert sum(f"Empty computed value for {prop} after substitution:" in w for w in warnings) == 1, warnings
     for token, expected in (("--cycle", 1), ("--absent", 2), ("--lost", 1)):
         matches = [w for w in warnings if "library.css:" in w and f"var({token})" in w]
         assert len(matches) == expected, (action, token, warnings)

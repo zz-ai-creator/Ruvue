@@ -4,11 +4,11 @@
 
 The separate [filter reset probe](filter.py) fails on registry Ruvis 0.2.2 in both hosts. A zero-width transformed button crashes software painting before the first screenshot. Run it separately with the same CLI and `--browser` arguments as the floating-label probe. The reduced warning count does not imply successful rendering.
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 42 categories and 3,024 diagnostics. The six primary sheets produced 27 (Pure), 87 (Pico), 52 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,109 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 40 categories and 3,024 diagnostics. The six primary sheets produced 27 (Pure), 87 (Pico), 52 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,109 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
 Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 436 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,119), forced-color queries (504), relational selectors (464), pseudo-classes (373) and logical selectors (78). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
 
-A location-sensitive comparison counts 7,036 removed events and 305 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
+A location-sensitive comparison counts 7,040 removed events and 309 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
 
 Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button and browser-specific control parts), two :host selectors, two browser-specific states, two vendor declarations and tab sizing. The primary daisyUI sheet still has 382 pseudo-element, 232 relational, 252 forced-color and 18 logical diagnostics. The relation tests cover actual focus, checked state and reset on supported nodes. Neither test suite implies support for native control parts.
 
@@ -17,6 +17,14 @@ More branches now reach nested conditions and keyframe binding. The 24 newly exp
 The historical parser labels stop at the first comma. Reading the full media query lists with `audit_warnings.py --media` shows that all 24 remaining print-labeled events are `@media print,(forced-colors:active)`. Together with the 504 single queries, this means 528 events depend on forced colors. The other 52 media events require hover or pointer capabilities, including 27 conditions requiring both. These totals partition the same 580 events, without adding a second count for the combined queries.
 
 A direct external sheet can retain a missing-variable diagnostic even when the invalid computed value now correctly inherits or resets. `computed.py` tests that behavior separately from warning counts. It also checks that a fallback on a cyclic token resolves without producing another warning.
+
+### Reproducible capability breakdown
+
+Run `python tools/css-compat/warning_capabilities.py target/css-gates/imports` from the repository root after the import gate. The same command runs in `verify.py`. Its `capabilities.json` lives in the import output folder. Each entry retains case ID, source hash via the sources table, byte offset, original diagnostic, stage and repetition count. A changed stylesheet or mismatched diagnostic histogram fails the audit. Run `python tools/css-compat/test_warning_capabilities.py` to check long selectors, duplicate locations, UTF-8 offsets and mismatched inputs.
+
+The current 3,024 events yield 64 investigation groups. The historical 40 categories below use the first matching syntax label. The investigation groups use the complete selector or media prelude and assign one primary capability per event. Multiple missing capabilities can coexist on one branch. This is a prioritization aid. It cannot establish implementation coverage. For example, 540 events involve popover state, 528 involve forced colors and 272 involve file controls. These include repeated variants. The primary daisyUI file contributes 270, 264 and 99 respectively. The primary Tailwind file contributes 13 date-control and four file-control diagnostics.
+
+Four Bootstrap events previously labeled as unsupported height or font now report empty values after substitution. A defined empty variable suppresses the fallback. An empty final value resets supported non-inherited properties or inherits supported inherited properties in external CSS. Strict CSS retains the error. `computed.py` checks the cascade across toggles and the Rust unit test checks height and font family directly.
 
 | Diagnostic | b6dbcfc | Current | Change |
 |---|---:|---:|---:|
@@ -28,7 +36,7 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `selector/attribute` | 454 | 72 | -382 |
 | `parse/@starting-style` | 36 | 48 | +12 |
 | `style/vendor` | 44 | 44 | +0 |
-| `value/variable-or-expression` | 33 | 34 | +1 |
+| `value/variable-or-expression` | 33 | 38 | +5 |
 | `parse/@container` | 30 | 30 | +0 |
 | `parse/@media-hover` | 28 | 28 | +0 |
 | `parse/@media-pointer` | 24 | 24 | +0 |
@@ -52,9 +60,7 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `style/overflow-wrap` | 3 | 3 | +0 |
 | `style/text-underline-offset` | 3 | 3 | +0 |
 | `parse/@property` | 2 | 2 | +0 |
-| `style/font` | 2 | 2 | +0 |
 | `style/gap` | 2 | 2 | +0 |
-| `style/height` | 2 | 2 | +0 |
 | `style/touch-action` | 2 | 2 | +0 |
 | `style/transition` | 2 | 2 | +0 |
 | `style/width` | 2 | 2 | +0 |
@@ -67,6 +73,8 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `parse/@supports` | 57 | 0 | -57 |
 | `selector/nested-compound` | 20 | 0 | -20 |
 | `selector/other` | 24 | 0 | -24 |
+| `style/font` | 2 | 0 | -2 |
+| `style/height` | 2 | 0 | -2 |
 | `style/unset` | 2 | 0 | -2 |
 
 ## S0–S5 audit with registry Ruvis 0.2.2
