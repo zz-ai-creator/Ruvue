@@ -129,6 +129,8 @@ struct Link {
     default_value: Option<String>,
     reset_action: Option<String>,
     selection: Option<[String; 3]>,
+    form_id: Option<String>,
+    no_validate: bool,
     button_action: Option<String>,
     popup: Option<(String, u32, u32, bool)>,
 }
@@ -1275,6 +1277,23 @@ impl Pass<'_> {
                     if link.indeterminate.replace(value).is_some() {
                         return Err(error(a.byte, "Duplicate indeterminate".into()));
                     }
+                }
+                Role::Literal
+                    if a.name == "form"
+                        && matches!(
+                            n.source_tag.as_str(),
+                            "button" | "input" | "textarea" | "select"
+                        ) =>
+                {
+                    attrs.push(selector_input(&a));
+                    link.form_id = Some(a.value);
+                }
+                Role::Literal
+                    if a.name == "novalidate" && n.source_tag == "form"
+                        || a.name == "formnovalidate" && n.source_tag == "button" =>
+                {
+                    attrs.push(selector_input(&a));
+                    link.no_validate = true;
                 }
                 Role::Literal | Role::Binding if a.name == "aria-description" => {
                     if a.role == Role::Literal {
@@ -2759,8 +2778,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "default_value:{:?},reset_action:{:?},selection:{:?},button_action:{:?},",
-            link.default_value, link.reset_action, link.selection, link.button_action
+            "default_value:{:?},reset_action:{:?},selection:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
+            link.default_value, link.reset_action, link.selection, link.form_id, link.no_validate, link.button_action
         )
         .unwrap();
         let next = options.len();

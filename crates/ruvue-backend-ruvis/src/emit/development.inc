@@ -338,6 +338,8 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         default_value:b.default_value.bind(),
         reset_action:b.reset_action.bind(),
         selection:b.selection.bind(),
+        form_id:b.form_id.bind(),
+        no_validate:b.no_validate,
         button_action: b.button_action.bind(),
         popup: b.popup.bind(),
         fragments: table(b.fragments.iter().map(Bind::bind)),

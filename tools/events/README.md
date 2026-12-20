@@ -196,8 +196,8 @@ button in document order. A disabled default blocks the implicit action.
 Read `$event.submitter.id` when there is a submit button, or
 `$event.target.id` for invalid controls. IDs are authored element IDs.
 The probes cover two submitters, ancestor capture, and canceled reset.
-They do not verify navigation, full constraint validation, external form
-owners, formdata or the default reset of every control type.
+See FormOwner below for external owners. These probes do not verify navigation,
+full constraint validation, formdata or the default reset of every control type.
 
 ### Text commitment
 
@@ -248,6 +248,24 @@ activations cover modifier forwarding and a primary mouse release on Choose.
 The modified click in the host uses the explicit CLI input command, not
 a system keyboard or a screen reader. The earlier 022d2b3 renderer gave
 the unindexed div implicit focus and keyboard activation.
+
+## Explicit form owners and validation
+
+Run `form.py --browser <chrome>` and
+`matrix.py <cli> <ruvis> --case FormOwner --case Form`.
+FormOwner uses a required editor before its form, a second editor inside
+that form owned by another form, an unresolved button association and
+external submit/reset buttons. A literal `form="main"` associates a control
+with the form whose ID is main. A missing target leaves it unassociated.
+Association does not move the control in the event path.
+
+A submit button with `formnovalidate` skips validation only for that
+submission. A form with `novalidate` skips validation for all its submitters.
+Enter in the external editor uses its owner's default submitter. Both
+browser paths and the native scenario expect invalid on first, submit via
+draft, submit via other-send, submit via save, then invalid on first after
+reset. This test covers literal attributes and mounted controls. It does not
+exercise dynamic reassociation or serialization of successful controls.
 
 ## Text controls and form reset
 

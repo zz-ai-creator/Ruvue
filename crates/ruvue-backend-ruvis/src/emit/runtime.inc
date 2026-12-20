@@ -474,6 +474,8 @@ struct TemplateBlock {
     editor: Option<&'static str>,
     multiline: bool,
     password: bool,
+    form_id: Option<&'static str>,
+    no_validate: bool,
     button_action: Option<&'static str>,
     default_value: Option<&'static str>,
     reset_action: Option<&'static str>,
@@ -1905,21 +1907,13 @@ impl Live {
         // Reset leaves models intact. A subsequent model patch in the same
         // form projects them again, except for a focused lazy draft.
         if self.editors.iter().any(|k|old.get(k).is_some_and(|m|m.reset_editor.get())) {
-            let form_id=|node:&Mounted|{
-                let mut parent=node.parent.as_ref();
-                while let Some(k)=parent {
-                    let p=old.get(k)?;
-                    if self.specs[k.0].role==Some("form"){return Some(p.instance);}
-                    parent=p.parent.as_ref();
-                }
-                None
-            };
+            let form_id=|key:&Key|Self::owner_key(&self.specs,&self.order,&old,key).and_then(|k|old.get(k)).map(|p|p.instance);
             let updates=desired.iter().filter_map(|d|{
                 let prev=old.get(&d.key)?;
-                if self.specs[d.key.0].editor.is_some() && prev.text!=d.text {form_id(prev)} else {None}
+                if self.specs[d.key.0].editor.is_some() && prev.text!=d.text {form_id(&d.key)} else {None}
             }).collect::<BTreeSet<_>>();
             for k in &self.editors {
-                if let Some(m)=old.get(k) && m.reset_editor.get() && form_id(m).is_some_and(|id|updates.contains(&id))
+                if let Some(m)=old.get(k) && m.reset_editor.get() && form_id(k).is_some_and(|id|updates.contains(&id))
                     && self.specs[k.0].default_value.is_none() && scene.focused()!=Some(m.handle) {
                     scene.reconcile_editor(m.handle,m.text.as_deref().unwrap_or("")).map_err(|e|format!("Rebind editor: {e:?}"))?;
                     m.reset_editor.set(false);
@@ -2424,7 +2418,7 @@ impl Live {
                     true
                 }).map_err(|e| format!("Drag listener: {e:?}"))?;
             }
-            let implicit_submit = t.editor.is_some() && !t.multiline && self.form_owner_for_parent(d.parent.as_ref()).is_some();
+            let implicit_submit = t.editor.is_some() && !t.multiline && (t.form_id.is_some() || self.form_owner_for_parent(d.parent.as_ref()).is_some());
             if implicit_submit || !t.keys.is_empty()
                 || matches!(
                     t.role,
@@ -3011,11 +3005,24 @@ impl Live {
     }
 
     fn form_owner(&self, key: &Key) -> Option<&Key> {
-        self.form_owner_for_parent(self.mounted.get(key)?.parent.as_ref())
+        Self::owner_key(&self.specs,&self.order,&self.mounted,key)
+    }
+    fn owner_key<'a>(specs:&[Template],order:&'a [Key],mounted:&'a BTreeMap<Key,Mounted>,key:&Key)->Option<&'a Key>{
+        if let Some(id)=specs[key.0].form_id {
+            // An explicit association overrides ancestry even when unresolved.
+            return order.iter().find(|k|mounted.get(*k).is_some_and(|m|m.semantics.element_id.as_deref()==Some(id)))
+                .filter(|k|specs[k.0].source_tag=="form");
+        }
+        let mut parent=mounted.get(key)?.parent.as_ref();
+        while let Some(k)=parent {
+            if specs[k.0].source_tag=="form"{return Some(k);}
+            parent=mounted.get(k)?.parent.as_ref();
+        }
+        None
     }
     fn form_owner_for_parent<'a>(&'a self, mut parent: Option<&'a Key>) -> Option<&'a Key> {
         while let Some(k) = parent {
-            if self.specs[k.0].role == Some("form") {return Some(k);}
+            if self.specs[k.0].source_tag=="form" {return Some(k);}
             parent = self.mounted.get(k)?.parent.as_ref();
         }
         None

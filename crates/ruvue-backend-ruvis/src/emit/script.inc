@@ -305,7 +305,9 @@ impl Bridge {
             }
         }
         let reset=live.specs[key.0].button_action==Some("reset");
-        if !reset {
+        let skip_validation=live.specs[owner.0].no_validate || submitter.is_some_and(|target|
+            controls.iter().any(|k|live.mounted[*k].handle==target && live.specs[k.0].no_validate));
+        if !reset && !skip_validation {
             let mut invalid=false;
             let mut report=None;
             for &k in &controls {

@@ -73,13 +73,7 @@ impl Live {
             let sync_choice=|el|->Result<(),String>{
                 if radio {
                     let name=spec.radio_group.ok_or("Missing radio group")?;
-                    let mut owner=m.parent.as_ref();
-                    let mut form=None;
-                    while let Some(pk)=owner {
-                        let p=&self.mounted[pk];
-                        if self.specs[pk.0].role==Some("form"){form=Some(p.handle);break;}
-                        owner=p.parent.as_ref();
-                    }
+                    let form=Self::owner_key(&self.specs,&self.order,&self.mounted,key).map(|k|self.mounted[k].handle);
                     let group=format!("{:?}",(name,radio_owner(name,&key.1)?,form));
                     tree.router.set_radio(el,group.into(),m.state)
                 } else {

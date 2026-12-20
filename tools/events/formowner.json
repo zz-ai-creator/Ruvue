@@ -1,0 +1,50 @@
+[
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log Ifirst"
+  },
+  {
+    "assertFocused": "First"
+  },
+  {
+    "click": "Detached"
+  },
+  {
+    "assertVisible": "Log Ifirst"
+  },
+  {
+    "click": "Draft"
+  },
+  {
+    "assertVisible": "Log Ifirst Sdraft"
+  },
+  {
+    "click": "Other send"
+  },
+  {
+    "assertVisible": "Log Ifirst Sdraft Sother-send"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "type": "A"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log Ifirst Sdraft Sother-send Ssave"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log Ifirst Sdraft Sother-send Ssave Ifirst"
+  }
+]

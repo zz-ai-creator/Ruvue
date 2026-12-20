@@ -354,7 +354,10 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
- [0u8;4].put(w);
+ if self.form_id.is_some() || self.no_validate {
+    [2u8,self.no_validate as u8,self.form_id.is_some() as u8,0].put(w);
+    if let Some(id)=&self.form_id{id.put(w);}
+ }else{[0u8;4].put(w);}
  self.keys.put(w);
  $(self.$field.put(w);)*
  // Retired direct form handlers used three optional strings. Reject their
@@ -378,7 +381,15 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if standard.iter().any(|(name,handler,_)|handler.is_empty() || (crate::event_binding::native_fields(name).is_none() && !crate::event_binding::choice_notification(name)) || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
- let result=Self{selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { if r.get::<[u8;4]>()? != [0;4] { return Err(BAD) } r.get()? }, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
+ let mut form_id=None; let mut no_validate=false;
+ let result=Self{selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
+    [0,0,0,0]=>{},
+    [2,skip @ 0..=1,owner @ 0..=1,0] if skip|owner!=0=>{
+        no_validate=skip!=0;
+        if owner!=0{form_id=Some(r.get()?);}
+    }
+    _=>return Err(BAD),
+ } r.get()? },form_id,no_validate, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
     0 if r.get::<[u8;2]>()?==[0;2]=>None,
     2=>Some(r.get()?),
     _=>return Err(BAD)

@@ -52,6 +52,39 @@ def record(browser, vue):
     return result
 
 
+def owner(browser, vue):
+    from pathlib import Path
+    page = browser.new_page()
+    template = Path(__file__).with_name("FormOwner.rv").read_text().split("<template>")[1].split("</template>")[0]
+    page.set_content('<main id="app">'+template.replace('/>', '>')+'</main>')
+    if vue:
+        page.add_script_tag(path=str(VUE))
+    page.evaluate("""vue=>{
+        window.trace=[]
+        const invalid=id=>trace.push("I"+id)
+        const submit=id=>trace.push("S"+id)
+        if(vue){
+            Vue.createApp({data:()=>({first:"",last:"",log:""}),methods:{invalid,submit}}).mount("#app")
+        }else{
+            document.addEventListener("invalid",e=>invalid(e.target.id),true)
+            document.addEventListener("submit",e=>{e.preventDefault(); submit(e.submitter.id)})
+        }
+    }""",vue)
+    page.click("#save")
+    assert page.evaluate("document.activeElement.id") == "first"
+    page.get_by_text("Detached").click()
+    page.click("#draft")
+    page.click("#other-send")
+    page.focus("#first")
+    page.keyboard.type("A")
+    page.keyboard.press("Enter")
+    page.click("button[type=reset]")
+    page.click("#save")
+    result = page.evaluate("trace")
+    page.close()
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", required=True)
@@ -63,4 +96,8 @@ if __name__ == "__main__":
         (OUT/"form.json").write_text(json.dumps(traces))
         assert traces[0] == traces[1] == ["C","Ifirst","C","Ilast","C","Ssend","Salt","R"], traces
         print(browser.version, traces[0])
+        owners = [owner(browser, vue) for vue in (False, True)]
+        (OUT/"form-owner.json").write_text(json.dumps(owners))
+        print(owners)
+        assert owners[0] == owners[1] == ["Ifirst","Sdraft","Sother-send","Ssave","Ifirst"]
         browser.close()

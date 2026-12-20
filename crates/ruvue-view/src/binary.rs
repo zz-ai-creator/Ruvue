@@ -168,6 +168,10 @@ pub struct Bindings {
     pub reset_action: Option<String>,
     #[serde(default)]
     pub selection: Option<[String; 3]>,
+    #[serde(default)]
+    pub form_id: Option<String>,
+    #[serde(default)]
+    pub no_validate: bool,
     pub button_action: Option<String>,
     pub popup: Option<(String, u32, u32, bool)>,
 }
