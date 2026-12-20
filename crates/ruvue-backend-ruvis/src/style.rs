@@ -3159,7 +3159,7 @@ fn specificity(atom: &str) -> (usize, usize) {
             .map(specificity)
             .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
     }
-    if logical_state(atom).is_some() || atom.starts_with("@dir(") {
+    if logical_state(atom).is_some() || atom.starts_with("@dir(") || atom.starts_with("@rank(") {
         return (1, 0);
     }
     if relation_bit(atom).is_some() || atom.starts_with("@absent(") {

@@ -783,3 +783,33 @@ button:nth-child(4) {width:88px;}
                              ("Reverse",100),("Override",88)]]
     compare_browser(steps,"dimension comparisons",viewport_width=viewport_width)
     check_hosts(steps,"dimension comparisons")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+<input type="checkbox" aria-label="Insert" v-model="state"/>
+<div class="row"><div v-if="state"></div>
+<button aria-label="Source" tabindex="0">Source</button><button class="next">Next</button><button class="last">Last</button>
+</div></window></template>
+<script lang="rust">type State=bool;</script>
+<style>
+.row {display:flex;flex-direction:column;align-items:flex-start;}
+button {width:80px;height:30px;}
+.row {
+  & [tabindex]:first-child + .next {width:110px;}
+  & button:nth-child(2) + .next {height:42px;}
+  & [tabindex]:nth-last-child(3) ~ .last {height:45px;}
+  & [tabindex]:first-child:focus:not(:focus-visible) ~ .last {width:137px;}
+  & [tabindex]:first-child:focus-visible ~ .last {width:123px;}
+}
+</style>""",encoding="utf8")
+steps = []
+for event,w in [(None,80),({"click":"Source"},137),({"click":"Insert"},80),
+                ({"click":"Source"},80),({"click":"Insert"},80),({"key":"Tab"},123)]:
+    if event:
+        steps.append(event)
+    inserted = sum(s.get("click")=="Insert" for s in steps)%2
+    steps.append({"assertBounds":dict(label="Next",width=80 if inserted else 110,
+                                     height=42 if inserted else 30,tolerance=0)})
+    steps.append({"assertBounds":dict(label="Last",width=w,height=45,tolerance=0)})
+compare_browser(steps,"ranked siblings",conditional=True)
+check_hosts(steps,"ranked siblings with focus and remount")

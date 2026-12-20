@@ -256,7 +256,22 @@ impl Sheet<'_> {
         loop {
             let sibling = if self.allow_media
                 && let Ok((sources, op)) = p.try_parse(|q| -> Parsed<_> {
-                    let sources = relative_compound(q, false)?.alternatives;
+                    let RelativeCompound {
+                        position,
+                        mut alternatives,
+                    } = relative_compound(q, true)?;
+                    if let Some((axis, a, b)) = position {
+                        let rank = format!("@rank({},{a},{b})", 5 + axis);
+                        if alternatives.is_empty() {
+                            alternatives.push(rank);
+                        } else {
+                            for source in &mut alternatives {
+                                source.push('&');
+                                source.push_str(&rank);
+                            }
+                        }
+                    }
+                    let sources = alternatives;
                     let op = match q.next()? {
                         Token::Delim('+') => "prev",
                         Token::Delim('~') => "earlier",

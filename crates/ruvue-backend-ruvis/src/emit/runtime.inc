@@ -2049,6 +2049,10 @@ impl Live {
                     .set_gradient(h, fx.gradient)
                     .map_err(|e| format!("Gradient: {e:?}"))?;
             }
+            // Hidden boxes have no active CSS plan. On re-entry CssClocks
+            // initializes transform channels but expects static opacity on the scene.
+            let continuous = !hidden && prev.as_ref().is_some_and(|m| !m.hidden && m.handle == h);
+            let reappeared = !hidden && old.is_some() && !continuous;
             for (index, changed, ns, target) in [
                 (
                     0,
@@ -2063,13 +2067,15 @@ impl Live {
                     ui::Transition::Transform(fx.transform),
                 ),
             ] {
-                if !changed || (old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
+                if (!changed && !reappeared) || (continuous && old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
                     continue;
                 }
                 if let Some(id) = self.motion.remove(&(h, index)) {
                     scene.stop(id);
                 }
-                if old.is_some() && ns > 0 {
+                // A display:none interval breaks transition continuity. Without
+                // @starting-style the first rendered frame uses the target.
+                if continuous && ns > 0 {
                     let id = scene
                         .transition_eased(
                             h,

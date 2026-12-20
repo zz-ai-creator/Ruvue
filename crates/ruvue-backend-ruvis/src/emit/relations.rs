@@ -242,6 +242,28 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 let mut own = Vec::new();
                 for part in branches(source, '&') {
                     if matches!(kind, 3 | 4)
+                        && let Some(rank) = part
+                            .strip_prefix("@rank(")
+                            .and_then(|s| s.strip_suffix(')'))
+                    {
+                        // Project the ordinal on the source, before propagating its sibling bit.
+                        let mut args = rank.split(',');
+                        let axis = args.next().and_then(|s| s.parse().ok());
+                        if !matches!(axis, Some(5..=10))
+                            || !(0..2)
+                                .all(|_| args.next().is_some_and(|s| s.parse::<i32>().is_ok()))
+                            || args.next().is_some()
+                            || dependency.is_some()
+                        {
+                            return Err((r.byte, "Invalid sibling ordinal".into()));
+                        }
+                        dependency = Some(Query {
+                            kind: axis.unwrap(),
+                            dependency: 0,
+                            source: rank.to_owned(),
+                            scope: None,
+                        });
+                    } else if matches!(kind, 3 | 4)
                         && let Some((op @ ("@has" | "@child"), arg)) = part.split_once('(')
                     {
                         dependency = Some(Query {
