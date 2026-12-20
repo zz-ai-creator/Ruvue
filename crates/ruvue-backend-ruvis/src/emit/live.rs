@@ -834,6 +834,11 @@ impl Pass<'_> {
             } else {
                 px("height")?
             };
+            let authored_popover = n
+                .attributes
+                .iter()
+                .find(|a| a.name == "popover")
+                .map(selector_input);
             link.popup = Some((id.into(), width, height, anchored));
             n.attributes.retain(|a| {
                 !matches!(
@@ -850,6 +855,15 @@ impl Pass<'_> {
                         | ":anchor-x"
                         | ":anchor-y"
                 )
+            });
+            n.attributes.extend(authored_popover);
+            let state = if anchored { "$popover" } else { "$modal" };
+            n.attributes.push(ruvue_compiler::Attribute {
+                name: state.into(),
+                role: Role::SelectorBool,
+                value: link.popup.as_ref().unwrap().0.clone(),
+                byte: n.byte,
+                spelling: format!("@[{state}]"),
             });
             n.tag = "div".into();
         }

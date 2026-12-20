@@ -1948,7 +1948,26 @@ impl Style {
                     "gap" => ("row-gap", Some("column-gap")),
                     _ => style.physical_edges(&d.name),
                 };
-                for key in std::iter::once(first).chain(second) {
+                let grid_keys: &[&str] = match first {
+                    "grid" => &[
+                        "grid-template-rows",
+                        "grid-template-columns",
+                        "grid-template-areas",
+                        "grid-auto-flow",
+                        "grid-auto-rows",
+                        "grid-auto-columns",
+                    ],
+                    "grid-template" => &[
+                        "grid-template-rows",
+                        "grid-template-columns",
+                        "grid-template-areas",
+                    ],
+                    _ => &[],
+                };
+                for key in std::iter::once(first)
+                    .chain(second)
+                    .chain(grid_keys.iter().copied())
+                {
                     let key = if key == "background-color" {
                         "background"
                     } else {
@@ -2864,6 +2883,7 @@ impl Style {
                     format!("AlignItems::{constant}")
                 }
             }
+            "grid" | "grid-template" if panel => return grid::shorthand(&mut self.layout, key, v),
             "grid-template-rows" | "grid-template-columns" if panel => {
                 let (tracks, names) = grid::tracks(v, false)?;
                 self.layout
@@ -3511,6 +3531,7 @@ fn match_tree(
 // Index by the projected boolean. Presence is independent of the value.
 pub(crate) fn boolean_selector<'a>(node: &'a UiNode, attr: &str) -> Option<(&'a str, [bool; 2])> {
     let attr = match (attr, node.source_tag.as_str()) {
+        ("$open=true", "dialog") => "$modal=true",
         ("$open=true", "select") => "aria-expanded=true",
         ("$open=true" | "open", "details") => "open=true",
         ("$open=true", _) => return None,
@@ -4283,6 +4304,23 @@ mod selector_list_tests {
         assert!(!css_box("text-wrap-mode:nowrap").unwrap().wrap);
         assert!(css_box("text-wrap:balance").is_err());
     }
+    #[test]
+    fn grid_shorthand_resets_implicit_tracks_only_for_grid() {
+        let x = css_box("display:grid;grid-auto-rows:30px;grid-template:20px / 1fr 2fr").unwrap();
+        assert!(x.layout.contains_key("grid_auto_rows"));
+        let y = css_box(
+            "display:grid;grid-auto-rows:30px;grid:20px / auto-flow dense 80px;grid-template:none",
+        )
+        .unwrap();
+        assert_eq!(y.layout["grid_auto_flow"], "GridAutoFlow::ColumnDense");
+        assert!(!y.layout.contains_key("grid_auto_rows"));
+        assert!(y.layout.contains_key("grid_auto_columns"));
+        assert_eq!(y.layout["grid_template_rows"], "vec![]");
+        assert!(css_box("grid:auto-flow / auto-flow").is_err());
+        assert!(css_box("grid-template:auto-flow / 20px").is_err());
+        assert!(css_box("grid:1fr / 1fr / auto").is_err());
+    }
+
     fn css_box(css: &str) -> Result<Style, Error> {
         let src =
             format!(r#"<template><div class="item"/></template><style>.item {{{css}}}</style>"#);

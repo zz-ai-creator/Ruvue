@@ -1069,6 +1069,14 @@ fn logical(
     if p.try_parse(|q| q.expect_ident_matching("any-link")).is_ok() {
         return Ok("@[$link]".into());
     }
+    for (name, predicate) in [
+        ("popover-open", "@[$popover=true]"),
+        ("modal", "@[$modal=true]"),
+    ] {
+        if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
+            return Ok(predicate.into());
+        }
+    }
     if p.try_parse(|q| q.expect_ident_matching("open")).is_ok() {
         // Internal predicate uses the same variant and relation machinery as
         // boolean attributes, but is not an author-supplied ARIA attribute.

@@ -108,6 +108,76 @@ pub(super) fn tracks(v: &str, implicit: bool) -> Option<(String, String)> {
         format!("vec![{boundaries}]"),
     ))
 }
+/// Explicit tracks and the two auto-flow forms. Validate both axes before
+/// modifying any longhand. Template-only declarations leave implicit tracks alone.
+pub(super) fn shorthand(layout: &mut BTreeMap<String, String>, key: &str, v: &str) -> Option<()> {
+    let (mut rows, mut columns) = match v {
+        "none" | "initial" | "unset" => ("none", "none"),
+        _ => v.split_once('/')?,
+    };
+    let mut implicit_rows = None;
+    let mut implicit_columns = None;
+    let mut flow = "Row";
+    if key == "grid" {
+        for (axis, implicit, normal, dense) in [
+            (&mut rows, &mut implicit_rows, "Row", "RowDense"),
+            (&mut columns, &mut implicit_columns, "Column", "ColumnDense"),
+        ] {
+            let mut words = axis.split_whitespace().peekable();
+            let first_dense = words.peek() == Some(&"dense");
+            if first_dense {
+                words.next();
+            }
+            if words.next() != Some("auto-flow") {
+                continue;
+            }
+            let last_dense = words.peek() == Some(&"dense");
+            if last_dense {
+                if first_dense {
+                    return None;
+                }
+                words.next();
+            }
+            let rest = words.collect::<Vec<_>>().join(" ");
+            *implicit = Some(tracks(if rest.is_empty() { "auto" } else { &rest }, true)?.0);
+            flow = if first_dense || last_dense {
+                dense
+            } else {
+                normal
+            };
+            *axis = "none";
+        }
+    }
+    if implicit_rows.is_some() && implicit_columns.is_some() {
+        return None;
+    }
+    let (r, rn) = tracks(rows.trim(), false)?;
+    let (c, cn) = tracks(columns.trim(), false)?;
+    for (name, value) in [
+        ("grid_template_rows", r),
+        ("grid_template_row_names", rn),
+        ("grid_template_columns", c),
+        ("grid_template_column_names", cn),
+        ("grid_template_areas", "None".to_owned()),
+    ] {
+        layout.insert(name.into(), value);
+    }
+    if key == "grid" {
+        layout.insert("grid_auto_flow".into(), format!("GridAutoFlow::{flow}"));
+        for (k, val) in [
+            ("grid_auto_rows", implicit_rows),
+            ("grid_auto_columns", implicit_columns),
+        ] {
+            if let Some(tracks) = val {
+                layout.insert(k.into(), tracks);
+            } else {
+                layout.remove(k);
+            }
+        }
+    }
+    Some(())
+}
+
 pub(super) fn areas(v: &str) -> Option<String> {
     if v == "none" {
         return Some("None".into());

@@ -210,7 +210,7 @@ font-weight,text,600,accepted,
 forced-color-adjust,div,none,rejected,RV9001
 frame-sizing,div,initial,reset-rejected,RV9001
 gap,div,normal,accepted,
-grid,div,10px / 20px,rejected,RV9001
+grid,div,10px / 20px,accepted,
 grid-area,div,1 / 1 / 2 / 2,accepted,
 grid-auto-columns,div,20px,accepted,
 grid-auto-flow,div,row,accepted,
@@ -221,7 +221,7 @@ grid-column-start,div,2,accepted,
 grid-row,div,1,accepted,
 grid-row-end,div,2,accepted,
 grid-row-start,div,2,accepted,
-grid-template,div,10px / 20px,rejected,RV9001
+grid-template,div,10px / 20px,accepted,
 grid-template-areas,div,"""a b""",accepted,
 grid-template-columns,div,1fr 1fr,accepted,
 grid-template-rows,div,20px 30px,accepted,
