@@ -93,6 +93,28 @@ def verify(out, markup, css):
 
 verify(out, markup, css)
 
+# Chrome implements the WebKit spelling. Test its interaction with the
+# unprefixed cascade without changing any official stylesheet.
+for spelling in ("-webkit-input-placeholder", "-moz-placeholder", "-ms-input-placeholder"):
+    alias = out / spelling
+    alias.mkdir(exist_ok=True)
+    (alias / "App.rv").write_bytes((out / "App.rv").read_bytes())
+    alias_css = css.split(".field::placeholder")[0] + f"""
+.field::{spelling} {{opacity:50%;color:currentColor;}}
+.field {{ &:focus::{spelling} {{--ink:red;color:var(--ink)!important;opacity:1;}} }}
+.field:focus::placeholder {{color:green;}}
+"""
+    (alias / "library.css").write_text(alias_css, encoding="utf8")
+    # Other engines' aliases use the equivalent standard rule as the Chrome oracle.
+    browser_css = alias_css if spelling == "-webkit-input-placeholder" else css
+    verify(alias, markup, browser_css)
+    for mode in ("required", "off"):
+        for name in frames:
+            filename = mode + "-" + name + ".png"
+            with Image.open(out / filename) as standard, Image.open(alias / filename) as actual:
+                assert standard.size == actual.size
+                assert standard.convert("RGB").tobytes() == actual.convert("RGB").tobytes(), (spelling, filename)
+
 # Keep the hand-written cascade and the official build in separate directories.
 root = Path(__file__).resolve().parent
 official = out / "tailwind"

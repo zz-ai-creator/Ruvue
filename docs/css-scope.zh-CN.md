@@ -52,6 +52,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - 普通文本支持实线边框、带符号的像素字距、四字节 OpenType 特性和可变字体轴。字距和字体设置可继承，使用 `normal` 重置。编辑器不支持这些排版扩展。按钮的 `appearance: button` 使用按钮主题，显式背景和边框仍由作者控制。
 - 非模态文档的 Tab 导航到达边界时移出焦点，模态范围内保持循环。
 - 使用 `.field::placeholder { color: var(--hint); }` 单独设置输入提示的颜色。伪元素前可带状态，如 `.field:disabled::placeholder`。颜色可使用 currentColor 或从编辑器继承，opacity 与颜色自身的透明度相乘。占位符局部自定义属性不影响输入正文。暂不支持单独修改占位符字体及布局。
+- 双冒号伪元素 `::-webkit-input-placeholder`、`::-moz-placeholder` 和 `::-ms-input-placeholder` 使用同一占位符级联。旧式单冒号控件状态仍不支持。
 - 单行 input 使用 CSS 字体、字重、颜色、行高、方向、边框和布局内边距。未指定内边距时为零。参见[同源 CSS 对照](css-parity.zh-CN.md)。
 
 - 透明色使用 `transparent` 或 `#RRGGBBAA`。面板支持 `border: 1px solid #abc`、`border-color`、从左上角顺时针排列的一至四个圆角值、各角独立长属性和多层外阴影，例如 `box-shadow: 0 8px 16px #00000024, 0 0 2px rgba(0, 0, 0, 0.12)`。第一层位于最前。可同时使用多层内阴影，第一层内阴影位于其他内阴影上方，如 `box-shadow: 0 0 0 1px #000 inset`。内阴影从边框内缘向内绘制，偏移和模糊半径必须为零，正扩展距离形成内描边，零扩展时该层无绘制。只有在替代焦点提示清晰可见时才使用 `outline: none`。每层需有横纵偏移，可选非负模糊半径和有符号扩展距离，长度单位为 px。省略颜色或填写 `currentColor` 时取级联后的文字颜色及透明度。`inset` 可在颜色或长度组前后，但不能拆开连续长度。`none` 清除全部阴影。子节点绘制弹层阴影时，在 dialog 上设置 `overflow: visible` 允许阴影延伸。

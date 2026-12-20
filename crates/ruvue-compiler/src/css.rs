@@ -412,13 +412,7 @@ impl Sheet<'_> {
                 class.push_str(side);
                 break;
             }
-            if p.try_parse(|p| {
-                p.expect_colon()?;
-                p.expect_colon()
-            })
-            .is_ok()
-            {
-                p.expect_ident_matching("placeholder")?;
+            if p.try_parse(placeholder).is_ok() {
                 class.push_str("::placeholder");
                 break;
             }
@@ -1976,8 +1970,16 @@ fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
 fn placeholder(p: &mut Parser<'_>) -> Parsed<()> {
     p.expect_colon()?;
     p.expect_colon()?;
-    p.expect_ident_matching("placeholder")?;
-    Ok(())
+    // Only pseudo-elements address the hint ink. Legacy single-colon
+    // selectors match a control state and must not enter this cascade.
+    let name = p.expect_ident_cloned()?;
+    match name.to_ascii_lowercase().as_str() {
+        "placeholder"
+        | "-webkit-input-placeholder"
+        | "-moz-placeholder"
+        | "-ms-input-placeholder" => Ok(()),
+        _ => Err(ParseError::unexpected_token()),
+    }
 }
 
 // A nesting reference inside :has() describes the source, not the subject.
@@ -2315,6 +2317,16 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
         String::new()
     } else if let Ok(side) = p.try_parse(generated_side) {
         side.to_string()
+    } else if p
+        .try_parse(|q| -> Parsed<()> {
+            if q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok() {
+                return Err(ParseError::unexpected_token());
+            }
+            placeholder(q)
+        })
+        .is_ok()
+    {
+        "::placeholder".into()
     } else {
         let direct = p.try_parse(|q| q.expect_delim('>')).is_ok();
         if !direct {
@@ -3084,6 +3096,40 @@ mod recovery_tests {
         assert_eq!(
             names,
             ["bar", "bar.selected.@[title]", "next.@prev(bar&@checked)"]
+        );
+    }
+    #[test]
+    fn placeholder_aliases_keep_state_and_reject_legacy_control_selectors() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            "::-WEBKIT-input-placeholder {color:red}
+             input::-moz-placeholder {color:red}
+             .field:focus::-ms-input-placeholder {color:red}
+             .field {
+                 &:focus::-webkit-input-placeholder {color:red}
+                 & ::-moz-placeholder {color:red}
+             }
+             .field:-moz-placeholder {color:red}
+             .field:-ms-input-placeholder {color:red}
+             .field::-bad-placeholder {color:red}",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(report.rules, 3);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@*::placeholder",
+                "@input::placeholder",
+                "field:focus::placeholder",
+                "field:focus::placeholder",
+                "field @*::placeholder"
+            ]
         );
     }
     #[test]
