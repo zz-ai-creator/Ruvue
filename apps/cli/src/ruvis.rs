@@ -236,25 +236,33 @@ pub(super) fn capabilities() -> Value {
         "cancel"
     ]);
     capabilities["scriptHost"] = json!({
-        "revision":7,"rust":"Tasks::host","rendererVersion":"0.2.3",
+        "revision":8,"rust":"Tasks::host","rendererVersion":"0.2.3",
         "document":{
             "level":"partial","source":"UI thread Live / Scene","aliases":false,
-            "queries":["getElementById","querySelector","querySelectorAll","activeElement"],
-            "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected"],
-            "properties":["scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText"],
+            "queries":["getElementById","querySelector","querySelectorAll","activeElement","defaultView","hasFocus","hidden","visibilityState"],
+            "window":{"properties":["innerWidth","innerHeight","devicePixelRatio"],"methods":["performance.now","requestAnimationFrame","cancelAnimationFrame","matchMedia"],"frames":"Scene before layout, asynchronous worker delivery, 256 pending","media":"single width/height in px, orientation, prefers-color-scheme; live reads only"},
+            "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected","children","childElementCount","firstElementChild","lastElementChild","previousElementSibling","nextElementSibling","ownerDocument","isSameNode","contains","nodeType","localName","tagName","nodeName","getAttribute","hasAttribute"],
+            "properties":["scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight"],
             "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
             "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
             "geometry":{"getBoundingClientRect":"logical viewport, pre-transform, nullable","observeLayout":"viewport intersection only"},
             "style":["classList","getComputedStyle"],
             "watchLayout":{"clock":"component polling","delayMs":[1,2147483647],"stop":"returned function / Tasks::cancel"},
             "timers":{"rust":["Tasks::after","Tasks::every","Tasks::cancel","Tasks::after_frame"],"jsTs":"ruvue/timers"},
-            "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"native","observer":"native"},
-            "commands":["focus","scrollTo","scrollBy","scrollIntoView","setSelectionRange","select","insertText","undo"],
-            "returns":"synchronous boolean","selection":"UTF-16 offsets",
-            "transport":{"error":"takeWebError","errors":["queueFull","expired","disconnected","unsupportedEvent","listenerLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
+            "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"partial","observer":"partial"},
+            "animate":"two linear opacity keyframes, unsigned duration ms, active pause/play/cancel",
+            "attributes":["id","class","placeholder"],
+            "observers":{"ResizeObserver":"presented border box","IntersectionObserver":"viewport only, threshold zero","delivery":"coalesced worker"},
+            "canvas":{"api":"getContext(2d)","scope":"initial logical size, exclusive, paths and #rrggbb fill"},
+            "commands":["setPointerCapture","hasPointerCapture","releasePointerCapture","focus","scrollTo","scrollBy","scrollIntoView","setSelectionRange","select","insertText","undo"],
+            "returns":"synchronous boolean","selection":"UTF-16 offsets, anchor-derived direction, collapsed none, noncollapsed none reads forward",
+            "transport":{"error":"takeWebError","errors":["queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
             "identity":"same wrapper per live instance and component scope",
             "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":["raw-input","edit-preview","motion-events","activation-preview"],"registryAvailable":false,"methods":["addEventListener","removeEventListener"],"nativeInput":"Router, passive worker delivery, 256 notices, JS polling 16 ms"},
-            "unsupported":["live CSSOM","synchronous worker cancellation"]
+            "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","dispatchEvent","clientWidth","clientHeight","scrollWidth","scrollHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
+            "limitations":["live CSSOM","synchronous worker cancellation","media change events","visibilitychange","performance.mark","performance.measure"],
+            "collections":"live read-only, iteration snapshots membership",
+            "eventFields":["type","currentTarget","targetId","eventPhase","bubbles","cancelable","timeStamp","isTrusted"]
         },
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
@@ -262,7 +270,7 @@ pub(super) fn capabilities() -> Value {
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native","quickjs","v8"],
         "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending","after_frame","on_notify"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
-        "clipboard":{"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
+        "clipboard":{"methods":["readText","writeText"],"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
         "diagnostics":{"scope":"window","samples":"latest","unit":"ns","default":false},
         "native":{"collection":"Collection","profile":"boolean","listen":"Listener","canvas":"Paint[]","drawing":"Draw[]","motion":"Motion","pick":"Pair","announce":"[string,boolean]","measure":"number | null","report":null,"nextFrame":null,"cut":null,"copy":null,"paste":null},
@@ -283,6 +291,8 @@ pub(super) fn capabilities() -> Value {
     capabilities["keyboard"]["arguments"] =
         json!(["key", "code", "shift", "ctrl", "alt", "meta", "repeat"]);
     capabilities["keyboard"]["code"] = json!({"requires":"physical-key-listener 1","fallback":""});
+    capabilities["scriptHost"]["document"]["clipboard"] =
+        capabilities["scriptHost"]["clipboard"].clone();
     capabilities["scriptHost"]["collection"]["navigation"] = json!({
         "rust":["scroll_to","scroll_to_index","scroll_to_key"],
         "directRequires":"list-navigation 1","fallback":"logical offset"

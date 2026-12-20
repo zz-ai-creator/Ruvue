@@ -114,8 +114,10 @@ mod references;
 pub use references::*;
 #[derive(Default)]
 struct State {
+    origin: TimeOrigin,
     desktop: Option<DesktopPort>,
     calls: VecDeque<Call>,
+    releases: Vec<(u64, WebOp)>,
     web_error: Option<WebError>,
     notices: VecDeque<EventNotice>,
     active_subscriptions: std::collections::BTreeSet<u64>,
@@ -125,6 +127,8 @@ struct State {
     results: BTreeMap<u64, Reply>,
     files: file_clipboard::Slot,
     clipboard: Option<Clipboard>,
+    clipboard_id: u64,
+    clipboard_owner: Option<u64>,
     processing: bool,
     reply: Option<Result<Option<String>, String>>,
     view: Option<Viewport>,
@@ -140,7 +144,13 @@ impl Host {
     pub fn connect(&self, send: impl Fn(Window) -> bool + Send + Sync + 'static) {
         self.0.lock().unwrap().window = Some(Box::new(send));
     }
-    pub fn clipboard(&self, op: Clipboard) -> bool {
+    pub fn read_text(&self) -> Option<u64> {
+        self.queue_text(Clipboard::Read)
+    }
+    pub fn write_text(&self, text: String) -> Option<u64> {
+        self.queue_text(Clipboard::Write(text))
+    }
+    fn queue_text(&self, op: Clipboard) -> Option<u64> {
         let mut s = self.0.lock().unwrap();
         if s.processing
             || s.files.busy()
@@ -149,13 +159,29 @@ impl Host {
             || matches!(&op,Clipboard::Write(t) if t.len()>1048576)
             || !s.window.as_ref().is_some_and(|send| send(Window::Redraw))
         {
-            return false;
+            return None;
         }
+        s.clipboard_id += 1;
+        s.clipboard_owner = Some(s.clipboard_id);
         s.clipboard = Some(op);
-        true
+        Some(s.clipboard_id)
     }
-    pub fn take_clipboard(&self) -> Option<Result<Option<String>, String>> {
-        self.0.lock().unwrap().reply.take()
+    pub fn take_text_result(&self, id: u64) -> Option<Result<Option<String>, String>> {
+        let mut s = self.0.lock().unwrap();
+        if s.clipboard_owner != Some(id) {
+            return None;
+        }
+        let reply = s.reply.take()?;
+        s.clipboard_owner = None;
+        Some(reply)
+    }
+    pub fn cancel_text_request(&self, id: u64) {
+        let mut s = self.0.lock().unwrap();
+        if s.clipboard_owner == Some(id) {
+            s.clipboard_owner = None;
+            s.clipboard = None;
+            s.reply = None;
+        }
     }
     #[doc(hidden)]
     pub fn service_clipboard(&self, run: impl FnOnce(Clipboard) -> Result<Option<String>, String>) {
@@ -166,7 +192,9 @@ impl Host {
             let reply = run(op);
             let mut s = self.0.lock().unwrap();
             s.processing = false;
-            s.reply = Some(reply);
+            if s.clipboard_owner.is_some() {
+                s.reply = Some(reply);
+            }
         }
     }
     pub fn window(&self, op: Window) -> bool {
@@ -266,7 +294,14 @@ impl Host {
         if trial
             && matches!(
                 name.as_str(),
-                "web" | "native" | "takeResult" | "window" | "clipboard" | "takeClipboard"
+                "web"
+                    | "native"
+                    | "takeResult"
+                    | "window"
+                    | "readText"
+                    | "writeText"
+                    | "textResult"
+                    | "cancelText"
             )
         {
             return Ok(Text(if args.is_empty() { "null" } else { "false" }.into()));
@@ -295,14 +330,24 @@ impl Host {
             ("takeResult", [Text(token)]) => {
                 serde_json::json!(token.parse().ok().and_then(|i| self.take_result(i)))
             }
-            ("takeClipboard", []) => serde_json::json!(self.take_clipboard()),
-            ("clipboard", [Text(raw)]) => {
-                serde_json::json!(self.clipboard(serde_json::from_str(raw).map_err(err)?))
+            ("readText", []) => serde_json::json!(self.read_text().map(|n| n.to_string())),
+            ("writeText", [Text(value)]) => {
+                serde_json::json!(self.write_text(value.clone()).map(|n| n.to_string()))
+            }
+            ("textResult", [Text(id)]) => {
+                serde_json::json!(id.parse().ok().and_then(|n| self.take_text_result(n)))
+            }
+            ("cancelText", [Text(id)]) => {
+                if let Ok(n) = id.parse() {
+                    self.cancel_text_request(n)
+                }
+                serde_json::Value::Null
             }
             ("env", []) => {
                 serde_json::json!({"platform":PLATFORM,"arch":ARCH,"family":FAMILY,"debug":DEBUG})
             }
             ("windowInfo", []) => serde_json::json!(self.window_info()),
+            ("now", []) => serde_json::json!(self.document().default_view().performance_now()),
             ("windowState", []) => serde_json::json!(self.window_state()),
             ("openWindow", [Text(raw)]) => {
                 serde_json::json!(self.open_window(serde_json::from_str(raw).map_err(err)?))
@@ -360,7 +405,7 @@ mod tests {
             crate::Value::String("\"redraw\"".into()),
         ];
         assert!(!h.window(Window::Close));
-        assert!(!h.clipboard(Clipboard::Read));
+        assert!(!h.read_text().is_some());
         h.connect(|op| !matches!(op, Window::Close));
         assert_eq!(
             h.dispatch(&command, true).unwrap(),
@@ -374,11 +419,11 @@ mod tests {
         assert!(h.window(Window::Title("Demo".into())));
         assert!(!h.window(Window::Resize([0, 50])));
         assert!(!h.window(Window::Limits(Some([50, 30]), Some([10, 60]))));
-        assert!(h.clipboard(Clipboard::Read));
-        assert!(!h.clipboard(Clipboard::Read));
+        let id = h.read_text().unwrap();
+        assert!(!h.read_text().is_some());
         h.service_clipboard(|_| Ok(Some("hello".into())));
-        assert_eq!(h.take_clipboard(), Some(Ok(Some("hello".into()))));
-        assert!(h.take_clipboard().is_none());
+        assert_eq!(h.take_text_result(id), Some(Ok(Some("hello".into()))));
+        assert!(h.take_text_result(id).is_none());
         let pick = Reply::Pick(Pick {
             point: [2., 3.],
             shape: Some("1".into()),

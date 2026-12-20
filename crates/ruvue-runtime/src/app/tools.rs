@@ -86,18 +86,22 @@ fn finite(a: &[f32]) -> bool {
     a.iter().all(|v| v.is_finite())
 }
 pub(super) fn valid_canvas(cmds: &[Paint]) -> bool {
-    use Paint::*;
     let mut bytes = 0;
     let mut depth = 0;
-    cmds.len() <= 4096
-        && cmds.iter().all(|op| match op {
+    cmds.len() <= 4096 && cmds.iter().all(|cmd| cmd.validate(&mut depth, &mut bytes)) && depth == 0
+}
+impl Paint {
+    #[doc(hidden)]
+    pub fn validate(&self, depth: &mut i32, bytes: &mut usize) -> bool {
+        use Paint::*;
+        match self {
             Save => {
-                depth += 1;
-                depth <= 64
+                *depth += 1;
+                *depth <= 64
             }
             Restore => {
-                depth -= 1;
-                depth >= 0
+                *depth -= 1;
+                *depth >= 0
             }
             Alpha(v) => (0.0..=1.0).contains(v),
             Rotate(v) => v.is_finite(),
@@ -108,12 +112,12 @@ pub(super) fn valid_canvas(cmds: &[Paint]) -> bool {
             Quadratic(a, b) => finite(a) && finite(b),
             Cubic(a, b, c) => finite(a) && finite(b) && finite(c),
             FillText(t, a) | StrokeText(t, a) => {
-                bytes += t.len();
-                finite(a) && bytes <= 65536
+                *bytes += t.len();
+                finite(a) && *bytes <= 65536
             }
             _ => true,
-        })
-        && depth == 0
+        }
+    }
 }
 pub(super) fn valid_drawing(cmds: &[Draw]) -> bool {
     use Draw::*;

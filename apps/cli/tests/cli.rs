@@ -29,11 +29,31 @@ fn mounted_api_is_project_independent() {
         "watchLayout",
         "setTimeout",
         "clearInterval",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "matchMedia",
+        "performance.now",
+        "ResizeObserver",
+        "IntersectionObserver",
+        "animate",
+        "readText",
+        "writeText",
+        "getContext",
     ] {
         let entry = cli(&dir, &["api", name], true);
         assert_eq!(entry["name"], name);
         assert!(entry["rust"].is_string() && entry["jsTs"].is_string());
     }
+    for name in api["unsupported"].as_array().unwrap() {
+        assert_eq!(
+            cli(&dir, &["api", name.as_str().unwrap()], true)["level"],
+            "unsupported"
+        );
+    }
+    assert_eq!(
+        cli(&dir, &["api", "getAttribute"], true)["attributes"],
+        api["attributes"]
+    );
     let selector = cli(&dir, &["api", "querySelector"], true);
     assert_eq!(selector["level"], "partial");
     assert!(

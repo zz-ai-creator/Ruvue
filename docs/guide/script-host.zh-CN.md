@@ -29,7 +29,7 @@ impl State {
         host.window(app::Window::Title(format!("Notes on {}", app::PLATFORM)));
         if let Some(note)=host.document().get_element_by_id("note") {
             note.focus();
-            note.set_selection_range(1,3);
+            note.set_selection_range(1,3,app::SelectionDirection::Backward);
             note.insert_text("x".into());
         }
     }
@@ -103,7 +103,7 @@ function schedule() {
 | resize、limits、monitor | 正数逻辑客户区尺寸、可选上下限、显示器序号和逻辑偏移 |
 | updateInterval | 后台更新间隔，单位毫秒，零表示不限制 |
 
-显式调用 `host.clipboard(app::Clipboard::Read)` 或 `clipboard("read")` 读取文本。写入使用 `Clipboard::Write(text)` 或 `clipboard({write:text})`。后续事件用 `take_clipboard()` 或 `takeClipboard()` 取走结果。每个窗口只允许一个未完成请求或未取走的结果，文本上限 1 MiB。不会自动读取。尚无结果时返回空值，成功读取返回文本，写成功返回空载荷，失败附带错误。受系统权限限制。
+Rust 使用 host.read_text() 或 host.write_text(text)，凭请求编号调用 host.take_text_result(id) 一次性取回结果。不再需要时调用 host.cancel_text_request(id)。JS 和 TS 通过 navigator.clipboard.readText() 和 navigator.clipboard.writeText(text) 获取 Promise。仅桌面，每窗口限一个请求，写入上限 1 MiB。
 
 ## 元素与事件
 

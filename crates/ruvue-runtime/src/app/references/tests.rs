@@ -31,6 +31,10 @@ fn borrowed_queries_and_identity() {
     host.present(Viewport::default());
     let old = host.node(1);
     let fresh = host.node(2);
+    let foreign = Host::default().node(2);
+    assert!(!fresh.is_same_node(&foreign));
+    assert!(!fresh.contains(&foreign));
+    assert!(fresh.contains(&fresh));
     let (send, recv) = std::sync::mpsc::channel();
     host.wake_ui(move || send.send(()).unwrap());
     std::thread::scope(|scope| {
@@ -50,16 +54,60 @@ fn borrowed_queries_and_identity() {
     });
 }
 #[test]
+fn text_request_owns_its_result() {
+    let h = Host::default();
+    h.connect(|_| true);
+    let first = h.read_text().unwrap();
+    h.service_clipboard(|_| {
+        h.cancel_text_request(first);
+        Ok(Some("discarded".into()))
+    });
+    assert_eq!(h.take_text_result(first), None);
+    let second = h.write_text("kept".into()).unwrap();
+    h.cancel_text_request(first);
+    h.service_clipboard(|cmd| {
+        assert!(matches!(cmd,Clipboard::Write(s) if s=="kept"));
+        Ok(None)
+    });
+    assert_eq!(h.take_text_result(first), None);
+    assert_eq!(h.take_text_result(second), Some(Ok(None)));
+}
+#[test]
 fn bounded_event_delivery() {
     use crate::events::{Kind, Phase};
     let host = Host::default();
     let guard = host.registration(7, 1, Kind::Click, false, false);
     for n in 0..300 {
-        host.notify_event(7, n, Kind::Click, Phase::Target, None, false)
+        host.notify_event(
+            7,
+            n,
+            &crate::events::Event::new(
+                Kind::Click,
+                crate::events::Data::Pointer(Default::default()),
+                true,
+                true,
+            )
+            .unwrap(),
+            Phase::Target,
+            None,
+            false,
+        )
     }
     assert!(host.take_events(&[8]).0.is_empty());
     let notices = host.take_events(&[7]).0;
     assert_eq!(notices.len(), 256);
+    let wire = serde_json::to_value(&notices[0]).unwrap();
+    for key in [
+        "pointerId",
+        "clientX",
+        "buttons",
+        "ctrlKey",
+        "timeStamp",
+        "isTrusted",
+    ] {
+        assert!(wire.get(key).is_some(), "{key}");
+    }
+    assert_eq!(wire["bubbles"], true);
     assert_eq!(notices[0].current_target, "44");
     drop(guard);
     assert!(host.0.lock().unwrap().active_subscriptions.is_empty());
@@ -102,7 +150,22 @@ fn once_retirement_and_delivery_are_atomic() {
     for id in 1..=100 {
         let reg = host.registration(id, 1, Kind::Click, false, true);
         std::thread::scope(|scope| {
-            scope.spawn(|| host.notify_event(id, 1, Kind::Click, Phase::Target, None, true));
+            scope.spawn(|| {
+                host.notify_event(
+                    id,
+                    1,
+                    &crate::events::Event::new(
+                        Kind::Click,
+                        crate::events::Data::Pointer(Default::default()),
+                        true,
+                        true,
+                    )
+                    .unwrap(),
+                    Phase::Target,
+                    None,
+                    true,
+                )
+            });
             loop {
                 let (notices, retired) = host.take_events(&[id]);
                 if !retired.is_empty() {
@@ -155,7 +218,20 @@ fn unsubscribe_cancels_a_pending_once_delivery() {
     use crate::events::{Kind, Phase};
     let host = Host::default();
     let _reg = host.registration(9, 1, Kind::Click, false, true);
-    host.notify_event(9, 1, Kind::Click, Phase::Target, None, true);
+    host.notify_event(
+        9,
+        1,
+        &crate::events::Event::new(
+            Kind::Click,
+            crate::events::Data::Pointer(Default::default()),
+            true,
+            true,
+        )
+        .unwrap(),
+        Phase::Target,
+        None,
+        true,
+    );
     assert!(!host.subscribed(9));
     assert!(host.unsubscribe(9));
     assert!(!host.unsubscribe(9));

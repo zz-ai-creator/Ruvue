@@ -1,10 +1,36 @@
 use super::*;
 use crate::events::{Kind, Options, Phase};
 
+use crate::events::{Data, Event, Key, Pointer};
+#[derive(Serialize, Debug)]
+#[serde(untagged)]
+pub enum NoticeData {
+    Pointer(Pointer),
+    Keyboard(Key),
+    Wheel {
+        #[serde(flatten)]
+        mouse: Pointer,
+        #[serde(rename = "deltaX")]
+        x: f64,
+        #[serde(rename = "deltaY")]
+        y: f64,
+        #[serde(rename = "deltaZ")]
+        z: f64,
+        #[serde(rename = "deltaMode")]
+        mode: u8,
+    },
+    Empty {},
+}
 /// Read-only observation of an event already dispatched by the UI Router.
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct EventNotice {
+    pub bubbles: bool,
+    pub cancelable: bool,
+    pub is_trusted: bool,
+    pub time_stamp: f64,
+    #[serde(flatten)]
+    pub data: NoticeData,
     pub subscription: u64,
     pub event_phase: u8,
     pub target_id: Option<String>,
@@ -48,7 +74,14 @@ impl Registration {
         let host = self.host.clone();
         let (id, instance, kind, once) = (self.id, self.instance, self.kind, self.options.once);
         let Ok(token) = router.listen(el, kind, self.options, move |router, ctx| {
-            host.notify_event(id, instance, kind, ctx.phase, router.id(ctx.target()), once);
+            host.notify_event(
+                id,
+                instance,
+                ctx.event,
+                ctx.phase,
+                router.id(ctx.target()),
+                once,
+            );
         }) else {
             return false;
         };
@@ -117,7 +150,7 @@ impl Host {
         &self,
         subscription: u64,
         instance: u64,
-        kind: Kind,
+        event: &Event,
         phase: Phase,
         target_id: Option<String>,
         once: bool,
@@ -132,9 +165,30 @@ impl Host {
         if state.notices.len() == 256 {
             state.notices.pop_front();
         }
+        let origin = state.origin;
         state.notices.push_back(EventNotice {
             subscription,
-            kind: kind.spec().name,
+            bubbles: event.bubbles(),
+            cancelable: event.cancelable(),
+            is_trusted: event.is_trusted(),
+            time_stamp: origin.elapsed_at(event.time_stamp()),
+            data: match event.data() {
+                Data::Pointer(p) | Data::Mouse(p) => NoticeData::Pointer(*p),
+                Data::Keyboard(k) => NoticeData::Keyboard(k.clone()),
+                Data::Wheel {
+                    mouse,
+                    delta: [x, y, z],
+                    mode,
+                } => NoticeData::Wheel {
+                    mouse: *mouse,
+                    x: *x,
+                    y: *y,
+                    z: *z,
+                    mode: *mode as u8,
+                },
+                _ => NoticeData::Empty {},
+            },
+            kind: event.kind().spec().name,
             current_target: instance.to_string(),
             target_id,
             event_phase: match phase {

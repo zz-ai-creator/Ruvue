@@ -6,6 +6,17 @@ import { setTimeout, clearTimeout } from "ruvue/timers"
 const root = document.querySelector("div.panel")
 const editor = root?.querySelector("input.editor")
 if (editor) {
+  const view = document.defaultView
+  const media = view.matchMedia("(orientation: landscape)")
+  const id = view.requestAnimationFrame(time=>view.performance.now()-time)
+  if (id!=null) view.cancelAnimationFrame(id)
+  const observer = new view.ResizeObserver(entries=>entries[0].borderBoxSize)
+  observer.observe(editor)
+  observer.disconnect()
+  editor.classList.contains("editor")
+  editor.animate([{opacity:0},{opacity:1}],100)?.cancel()
+  // @ts-expect-error DOMTokenList has no array includes method.
+  editor.classList.includes("editor")
   const parent = editor.closest(".panel")
   const focused: boolean = document.activeElement?.token === editor.token
   const width: number | undefined = editor.getBoundingClientRect()?.width

@@ -677,6 +677,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         include_str!("script.inc"),
         "\n",
         include_str!("script_host.inc"),
+        include_str!("web_effects.inc"),
         include_str!("web.inc"),
         "\nmod script_tools {\n",
         include_str!("listeners_native.inc"),

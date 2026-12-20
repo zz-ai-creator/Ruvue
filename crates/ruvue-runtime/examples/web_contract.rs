@@ -97,6 +97,7 @@ fn main() {
     println!(
         "{}",
         json!({"queries":queries,"first":first+1,"closest":closest+1,
+        "media":(["(min-width: 1px)","(max-height: 0px)","(min-height: 1px)"].map(|q|ruvue_runtime::app::evaluate_media(q,[800.,600.],false))),
         "edges":[rect.left,rect.top,rect.right,rect.bottom],"trace":*trace.borrow(),"accepted":[a,b]})
     );
 }

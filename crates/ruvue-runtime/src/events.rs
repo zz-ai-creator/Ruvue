@@ -47,14 +47,16 @@ pub enum Error {
     WrongInterface,
     InvalidFlags,
 }
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Modifiers {
     pub ctrl_key: bool,
     pub shift_key: bool,
     pub alt_key: bool,
     pub meta_key: bool,
 }
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Pointer {
     pub pointer_id: i32,
     pub pointer_type: &'static str,
@@ -71,19 +73,23 @@ pub struct Pointer {
     pub movement_x: f64,
     pub movement_y: f64,
     pub detail: i32,
+    #[serde(skip)]
     pub related_target: Option<Element>,
     pub client_x: f64,
     pub client_y: f64,
     pub button: i16,
     pub buttons: u16,
+    #[serde(flatten)]
     pub modifiers: Modifiers,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Key {
     pub key: String,
     pub code: String,
     pub repeat: bool,
     pub is_composing: bool,
+    #[serde(flatten)]
     pub modifiers: Modifiers,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -22,10 +22,22 @@ function edit() {
   const editor = root.querySelector(".panel > input.editor")
   if (!editor || !editor.matches("input.editor") || !editor.getBoundingClientRect()) return
   if (editor.closest(".panel")?.token !== root.token || editor.parentElement?.token !== root.token) return
-  if (!editor.classList?.includes("editor") || !getComputedStyle(editor)) return
+  if (root.children !== root.children || root.children[0] !== editor || root.childElementCount !== 1) return
+  if (!root.contains(editor) || editor.contains(root) || !editor.isSameNode(root.lastElementChild)) return
+  if (editor.ownerDocument !== document || root.previousElementSibling?.id !== "first") return
+  if (editor.tagName !== "INPUT" || editor.getAttribute("CLASS") !== "editor") return
+  if (editor.value !== second.value || editor.textLength !== 4 || !document.defaultView.innerWidth) return
+  if (!editor.classList.contains("editor") || !getComputedStyle(editor)) return
   if (!editor.observeLayout()?.isIntersecting) return
   if (editor !== document.querySelector("#second > input") || editor.parentElement !== root) return
-  if (!editor.focus() || !editor.setSelectionRange(1,3)) return
+  const view = document.defaultView
+  if (!view.matchMedia("(min-width: 1px)")?.matches || view.performance.now() < 0) return
+  const cancelled = view.requestAnimationFrame(() => { status.value = "Unexpected frame" })
+  if (cancelled == null) return
+  view.cancelAnimationFrame(cancelled)
+  const animation = root.animate([{opacity:1},{opacity:0.9}],10000)
+  if (!animation || !animation.pause() || !animation.play() || !animation.cancel()) return
+  if (!editor.focus() || !editor.setSelectionRange(1,3,"backward") || editor.selectionDirection !== "backward") return
   ticket.value = editor.selectedText || ""
   const button = document.getElementById("read")
   let trace = ""
@@ -37,6 +49,7 @@ function edit() {
   button.addEventListener("click", removed)
   button.removeEventListener("click", removed)
   const finish = event => {
+    if (!event.bubbles || event.timeStamp < 0 || event.isTrusted) return
     trace += event.eventPhase
     status.value = trace === "12" ? "Selection " + ticket.value : trace
   }

@@ -1,3 +1,13 @@
+if let W::SetPointerCapture(id)|W::HasPointerCapture(id)|W::ReleasePointerCapture(id)=op{
+    let state=&live.native_events;
+    let Some(el)=live.by_instance(instance).and_then(|(_,m)|state.tree.element(m.handle)) else{return V::Bool(false)};
+    let router=&state.tree.router;
+    return V::Bool(match op{
+        W::SetPointerCapture(_)=>router.set_pointer_capture(el,id).is_ok(),
+        W::ReleasePointerCapture(_)=>router.release_pointer_capture(el,id).is_ok(),
+        _=>router.has_pointer_capture(el,id)
+    })
+}
 if let W::Subscribe(ref name,capture,once,id)=op{
     let Some(kind)=ruvue_runtime::events::Kind::parse(name) else{return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)};
     if live.by_instance(instance).is_none(){return V::Bool(false)}

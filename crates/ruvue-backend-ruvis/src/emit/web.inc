@@ -27,14 +27,58 @@ impl ruvue_runtime::app::Tree for WebTree<'_> {
 }
 impl Bridge {
     fn service_web(&self,live:&mut Live,scene:&mut Scene)->bool{
+        self.effects.borrow_mut().animations.retain(|_,(instance,id,_)|{
+            if live.by_instance(*instance).is_none()||scene.sample_motion(*id).is_none_or(|s|s.phase==ui::MotionPhase::After){
+                scene.cancel_motion(*id,ui::MotionCancel::Restore);
+                return false
+            }
+            true
+        });
         // @prune_subscriptions
         self.app.service_web(|instance,op| {
             use ruvue_runtime::app::{WebOp as W,WebValue as V,Tree,Selector,DomRect,LayoutObservation,StyleSnapshot,byte_offset};
             // @web_listeners
-            if matches!(op,W::Subscribe(..)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
+            if matches!(op,W::Subscribe(..)|W::SetPointerCapture(_)|W::ReleasePointerCapture(_)|W::HasPointerCapture(_)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
             if let W::Disconnected(tokens)=op{
                 return V::Nodes(tokens.iter().filter_map(|s|s.parse().ok()).filter(|&id|live.by_instance(id).is_none()).collect())
             }
+            match &op {
+                W::ReleaseAnimations(owner)=>{
+                    self.effects.borrow_mut().animations.retain(|_,(_,clock,scope)|{
+                        if *scope!=*owner||*owner==0{return true}
+                        scene.cancel_motion(*clock,ui::MotionCancel::Restore);
+                        self.web_dirty.set(true);
+                        false
+                    });
+                    return V::Bool(true)
+                }
+                W::Media(q)=>return ruvue_runtime::app::evaluate_media(q,scene.logical_size(),scene.appearance()==ui::Appearance::Dark)
+                    .map(V::Bool).unwrap_or(V::Failure(ruvue_runtime::app::WebError::UnsupportedMedia)),
+                W::RequestFrame=>{
+                    let frames=self.web_frames.clone();
+                    if frames.borrow().len()>=256{return V::Failure(ruvue_runtime::app::WebError::FrameLimit)}
+                    let mut id=self.frame_serial.get().wrapping_add(1).max(1);
+                    while frames.borrow().contains_key(&id){id=id.wrapping_add(1).max(1)}
+                    self.frame_serial.set(id);
+                    let app=self.app.clone();
+                    let Ok(handle)=scene.request_frame(scene.root(),move |_,time|{
+                        if let Some(slot)=frames.borrow_mut().get_mut(&id){*slot=Ok(app.frame_timestamp(time))}
+                    }) else{return V::Missing};
+                    self.web_frames.borrow_mut().insert(id,Err(handle));
+                    self.web_dirty.set(true);
+                    return V::Number(id.into())
+                }
+                W::CancelFrame(id)=>return V::Bool(match self.web_frames.borrow_mut().remove(id){
+                    Some(Err(handle))=>scene.cancel_frame(handle),Some(Ok(_))=>true,None=>false
+                }),
+                W::TakeFrame(id)=>{
+                    let mut frames=self.web_frames.borrow_mut();
+                    if let Some(&Ok(time))=frames.get(id){frames.remove(id);return V::Number(time)}
+                    return V::Missing
+                }
+                _=>{}
+            }
+            if matches!(op,W::Width|W::Height){return V::Number(scene.logical_size()[usize::from(matches!(op,W::Height))].trunc() as f64)}
             let tree=WebTree{live,switches:self.model.switches};
             let one=|m:&Mounted|V::Nodes(vec![m.instance]);
             let selector=match &op {
@@ -60,9 +104,58 @@ impl Bridge {
                 }
                 _=>{}
             }
-            let Some((key,node))=live.by_instance(instance) else{return V::Missing};
+            let Some((key,node))=live.by_instance(instance) else{
+                return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
+            };
             let h=node.handle;
+            if matches!(op,W::FillStyle){return self.ports.borrow().fill_style(instance).map(V::Text).unwrap_or(V::Missing)}
+            if let W::Context(cmd)=op{
+                let spec=&live.specs[key.0];
+                if spec.source_tag!="canvas"||spec.graphics.is_some(){return V::Bool(false)}
+                let ok=self.ports.borrow_mut().context(scene,h,instance,cmd).is_some();
+                if ok{self.web_dirty.set(true)}
+                return V::Bool(ok)
+            }
+            if matches!(op,W::Observe(_)|W::Unobserve(_)|W::ReadObservation(_)|W::Animate(..)|W::PauseAnimation(..)|W::CancelAnimation(_)){
+                let result=self.effects.borrow_mut().apply(instance,h,scene,op);
+                if matches!(result,V::Number(_)|V::Bool(true)){self.web_dirty.set(true)}
+                return result
+            }
             match &op{
+                W::Children=>return V::Nodes(live.order.iter().filter_map(|k|live.mounted.get(k)).filter(|m|m.parent.as_ref()==Some(key)).map(|m|m.instance).collect()),
+                W::Next|W::Previous=>{
+                    let mut previous=None;
+                    let mut found=false;
+                    for k in &live.order{
+                        let Some(m)=live.mounted.get(k) else{continue};
+                        if m.parent!=node.parent{continue}
+                        if found{return one(m)}
+                        if k==key{
+                            if matches!(op,W::Previous){return previous.map(one).unwrap_or(V::Missing)}
+                            found=true
+                        }
+                        previous=Some(m);
+                    }
+                    return V::Missing
+                }
+                W::Contains(id)=>return V::Bool(id.parse().ok().and_then(|i|live.by_instance(i)).is_some_and(|(k,_)|k==key||tree.descendant(k,instance))),
+                W::LocalName=>return V::Text(tree.tag(key).to_ascii_lowercase()),
+                W::Attribute(name)=>return match name.to_ascii_lowercase().as_str(){
+                    "id"=>tree.id(key).map(|s|V::Text(s.into())).unwrap_or(V::Missing),
+                    "class"=>{let value=tree.classes(key).collect::<Vec<_>>().join(" ");if value.is_empty(){V::Missing}else{V::Text(value)}},
+                    "placeholder"=>node.placeholder.clone().map(V::Text).unwrap_or(V::Missing),
+                    _=>V::Missing
+                },
+                W::Disabled=>return V::Bool(node.disabled),
+                W::Placeholder=>return if scene.editor(h).is_some(){V::Text(node.placeholder.clone().unwrap_or_default())}else{V::Missing},
+                W::Value|W::TextLength|W::Direction=>{
+                    let Some(editor)=scene.editor(h).filter(|e|!e.is_password()) else{return V::Missing};
+                    return match op{
+                        W::Value=>V::Text(editor.text().into()),
+                        W::TextLength=>V::Number(editor.text().encode_utf16().count() as f64),
+                        _=>{let [a,b]=editor.selection_offsets();V::Text(if a>b{"backward"}else if a<b{"forward"}else{"none"}.into())}
+                    }
+                }
                 W::Connected=>return V::Bool(true),
                 W::Matches(_)=>return V::Bool(selector.unwrap().matches(&tree,key)),
                 W::Closest(_)|W::Parent=>{
@@ -83,6 +176,10 @@ impl Bridge {
                 W::Style=>{
                     let fx=(live.specs[key.0].effects)(node.variant);
                     return V::Style(StyleSnapshot{opacity:fx.opacity,z_index:fx.z})
+                }
+                W::OffsetWidth|W::OffsetHeight=>{
+                    let Some(bounds)=scene.layout_bounds(h).ok().flatten() else{return V::Missing};
+                    return V::Number(bounds[if matches!(op,W::OffsetWidth){2}else{3}].round().into())
                 }
                 W::Rect|W::Layout=>{
                     let Some(bounds)=scene.layout_bounds(h).ok().flatten() else{return V::Missing};
@@ -108,6 +205,8 @@ impl Bridge {
             let applied=match op {
                 W::CanUse=>return V::Bool(true),
                 W::Focus=>scene.focus_preserving_modality(h).is_ok() && scene.focused()==Some(h),
+                W::SetScrollTop(y) if y.is_finite()=>scene.scroll_xy(h,scene.horizontal_range(h).map_or(0.,|r|r.0),y).is_ok(),
+                W::SetScrollLeft(x) if x.is_finite()=>scene.scroll_xy(h,x,scene.scroll_range(h).map_or(0.,|r|r.0)).is_ok(),
                 W::ScrollTo([x,y])|W::ScrollBy([x,y]) if x.is_finite()&&y.is_finite()=>{
                     let (dx,dy)=if matches!(op,W::ScrollBy(_)){(scene.horizontal_range(h).map_or(0.,|r|r.0),scene.scroll_range(h).map_or(0.,|r|r.0))}else{(0.,0.)};
                     scene.scroll_xy(h,x+dx,y+dy).is_ok()
@@ -122,13 +221,14 @@ impl Bridge {
                     }
                     found
                 }
-                W::Select|W::SetSelectionRange(_)=>{
+                W::Select|W::SetSelectionRange(..)=>{
                     let Some(editor)=scene.editor(h).filter(|e|!e.is_password()) else{return V::Bool(false)};
                     let text=editor.text();
                     let len=text.encode_utf16().count();
-                    let [a,b]=if let W::SetSelectionRange([a,b])=op{[a.min(b).min(len),b.min(len)]}else{[0,len]};
+                    let [a,b]=if let W::SetSelectionRange(a,b,_)=op{[a.min(b).min(len),b.min(len)]}else{[0,len]};
                     let (Some(start),Some(end))=(byte_offset(text,a),byte_offset(text,b)) else{return V::Bool(false)};
-                    scene.set_editor_selection(h,start,end).is_ok()
+                    let backward=matches!(op,W::SetSelectionRange(_,_,ruvue_runtime::app::SelectionDirection::Backward));
+                    if backward{scene.set_editor_selection(h,end,start)}else{scene.set_editor_selection(h,start,end)}.is_ok()
                 }
                 W::Undo|W::InsertText(_) if scene.focused()==Some(h) && scene.editor(h).is_some_and(|e|!e.is_read_only())=>{
                     if let W::InsertText(text)=op{ text.len()<=65536 && scene.edit(ui::Edit::Commit(text)) }

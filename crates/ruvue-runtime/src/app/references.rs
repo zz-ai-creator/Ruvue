@@ -1,10 +1,18 @@
 use super::*;
+mod dom;
+pub use dom::*;
+mod environment;
+pub use environment::*;
 mod geometry;
 mod listeners;
 #[cfg(test)]
 mod tests;
 pub use listeners::*;
+mod canvas;
+pub use canvas::*;
+mod effects;
 mod observation;
+pub use effects::*;
 mod selectors;
 mod transport;
 pub use geometry::DomRect;
@@ -146,13 +154,6 @@ impl WebElement {
             None
         }
     }
-    pub fn class_list(&self) -> Option<Vec<String>> {
-        if let WebValue::Classes(v) = self.call(WebOp::Classes) {
-            Some(v)
-        } else {
-            None
-        }
-    }
     pub fn computed_style(&self) -> Option<StyleSnapshot> {
         if let WebValue::Style(v) = self.call(WebOp::Style) {
             Some(v)
@@ -179,8 +180,13 @@ impl WebElement {
     pub fn scroll_into_view(&self) -> bool {
         self.test(WebOp::ScrollIntoView)
     }
-    pub fn set_selection_range(&self, start: usize, end: usize) -> bool {
-        self.test(WebOp::SetSelectionRange([start, end]))
+    pub fn set_selection_range(
+        &self,
+        start: usize,
+        end: usize,
+        direction: SelectionDirection,
+    ) -> bool {
+        self.test(WebOp::SetSelectionRange(start, end, direction))
     }
     pub fn selection(&self) -> Option<[usize; 2]> {
         if let WebValue::Selection(v) = self.call(WebOp::Selection) {
@@ -248,9 +254,6 @@ impl WebElement {
     }
     pub fn paint(&self, batch: Vec<Paint>) -> Option<u64> {
         self.native(NativeOp::Canvas(batch))
-    }
-    pub fn animate(&self, a: Animation) -> Option<u64> {
-        self.motion(Motion::Play(a))
     }
     pub fn motion(&self, m: Motion) -> Option<u64> {
         self.native(NativeOp::Motion(m))

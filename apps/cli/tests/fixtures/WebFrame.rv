@@ -1,0 +1,35 @@
+<template>
+  <window title="Frame contracts" width="320px" height="240px">
+    <canvas id="plot" class="chart"/>
+    <button @click="start">Start</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script setup lang="ts">
+import { document } from "ruvue/host"
+const status=ref("idle")
+function start() {
+  const el=document.getElementById("plot")
+  if(el.offsetWidth!==80 || el.offsetHeight!==50)return
+  const ctx=el.getContext("2d")
+  if(!ctx || ctx !== el.getContext("2d")) return
+  ctx.fillStyle="#335599"
+  if(ctx.fillStyle!=="#335599" || ctx.rotate(NaN))return
+  if(!ctx.fillRect(1,1,20,20)) return
+  const view=document.defaultView
+  let count=0
+  const done=()=>{count+=1;status.value="observed "+count}
+  const resize=new view.ResizeObserver(entries=>{
+    if(entries[0].borderBoxSize[0].inlineSize>0)done()
+    resize.disconnect()
+  })
+  const intersection=new view.IntersectionObserver(entries=>{
+    if(entries[0].isIntersecting)done()
+    intersection.disconnect()
+  })
+  resize.observe(el)
+  intersection.observe(el)
+  view.requestAnimationFrame(time=>{if(time>=0)done()})
+}
+</script>
+<style>.chart { width: 80px; height: 50px; }</style>

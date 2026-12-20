@@ -4,14 +4,19 @@ struct Art {
     world: Option<ui::Drawing>,
     ids: BTreeSet<u32>,
     paint: Vec<app::Paint>,
+    context:Option<ui::Canvas2D>,
+    depth:i32,
     viewport: Option<([u32; 2], f32)>,
 }
 fn canvas(size: [u32; 2], scale: f32, commands: &[app::Paint]) -> Result<ui::Canvas2D, ui::Error> {
-    use app::Paint::*;
-    use ui::canvas::{Brush, FillRule};
     let mut c = ui::Canvas2D::recording(size[0], size[1])?;
     c.scale(scale, scale);
-    for cmd in commands {
+    for cmd in commands {paint(&mut c,cmd)?}
+    Ok(c)
+}
+fn paint(c:&mut ui::Canvas2D,cmd:&app::Paint)->Result<(),ui::Error>{
+    use app::Paint::*;
+    use ui::canvas::{Brush, FillRule};
         match cmd {
             Save => c.save(),
             Restore => c.restore(),
@@ -39,12 +44,12 @@ fn canvas(size: [u32; 2], scale: f32, commands: &[app::Paint]) -> Result<ui::Can
             FillText(t, p) => c.fill_text(t, *p),
             StrokeText(t, p) => c.stroke_text(t, *p),
         }
-    }
-    Ok(c)
+    Ok(())
 }
 impl Art {
     fn sync(&mut self, s: &mut Scene) -> Result<Option<Data>, String> {
         let err = |e| format!("{e:?}");
+        if self.context.is_some(){return Ok(None)}
         if s.properties(self.host).is_err() {
             return Ok(None);
         }
@@ -88,28 +93,8 @@ fn art(
     if spec.graphics.is_some() || spec.source_tag != if drawing { "drawing" } else { "canvas" } {
         return None;
     }
-    if slot.art.is_none() {
-        let mut layout = Style {
-            size: Size {
-                width: percent(1.),
-                height: percent(1.),
-            },
-            flex_shrink: 0.,
-            ..Default::default()
-        };
-        layout.overflow.x = ui::taffy::Overflow::Hidden;
-        layout.overflow.y = ui::taffy::Overflow::Hidden;
-        let host = s.append(h, layout, Visual::Empty).ok()?;
-        slot.art = Some(Art {
-            host,
-            camera: Default::default(),
-            world: drawing.then(ui::Drawing::new),
-            ids: BTreeSet::new(),
-            paint: vec![],
-            viewport: None,
-        });
-    }
-    let a = slot.art.as_mut()?;
+    let a=art_slot(s,h,slot,drawing)?;
+    if a.context.is_some(){return None}
     let mut results = vec![];
     let mut dirty = false;
     if let NativeOp::Canvas(commands) = op {
@@ -180,4 +165,56 @@ fn art(
         R::Data(payload!({"submission":submission,"results":results,"count":a.ids.len()})),
         dirty,
     ))
+}
+
+fn art_slot<'a>(s:&mut Scene,h:Handle,slot:&'a mut Slot,drawing:bool)->Option<&'a mut Art>{
+    if slot.art.is_none() {
+        let mut layout = Style {
+            size: Size {
+                width: percent(1.),
+                height: percent(1.),
+            },
+            flex_shrink: 0.,
+            ..Default::default()
+        };
+        layout.overflow.x = ui::taffy::Overflow::Hidden;
+        layout.overflow.y = ui::taffy::Overflow::Hidden;
+        let host = s.append(h, layout, Visual::Empty).ok()?;
+        slot.art = Some(Art {
+            host,
+            camera: Default::default(),
+            world: drawing.then(ui::Drawing::new),
+            ids: BTreeSet::new(),
+            paint: vec![],context:None,depth:0,
+            viewport: None,
+        });
+    }
+    slot.art.as_mut()
+}
+impl Ports{
+    pub(super) fn fill_style(&self,instance:u64)->Option<String>{
+        let c=self.slots.get(&instance)?.art.as_ref()?.context.as_ref()?;
+        if let ui::canvas::Brush::Solid([r,g,b,_])=&c.state.fill{Some(format!("#{r:02x}{g:02x}{b:02x}"))}else{None}
+    }
+    pub(super) fn context(&mut self,s:&mut Scene,h:Handle,instance:u64,cmd:Option<app::Paint>)->Option<()>{
+        let slot=self.slots.entry(instance).or_default();
+        if slot.art.is_none(){
+            let [_,_,w,height]=s.layout_bounds(h).ok()??;
+            let canvas=ui::Canvas2D::new(w.round() as u32,height.round() as u32).ok()?;
+            art_slot(s,h,slot,false)?.context=Some(canvas);
+        }
+        let a=slot.art.as_mut()?;
+        let c=a.context.as_mut()?;
+        if let Some(cmd)=cmd{
+            let mut depth=a.depth;
+            if matches!(cmd,app::Paint::Restore)&&depth==0{return Some(())}
+            if !cmd.validate(&mut depth,&mut 0){return None}
+            paint(c,&cmd).ok()?;
+            a.depth=depth;
+            if matches!(cmd,app::Paint::FillRect(_)|app::Paint::StrokeRect(_)|app::Paint::ClearRect(_)|app::Paint::Fill|app::Paint::Stroke|app::Paint::FillText(..)|app::Paint::StrokeText(..)){
+                c.sync(s,a.host).ok()?;
+            }
+        }
+        Some(())
+    }
 }

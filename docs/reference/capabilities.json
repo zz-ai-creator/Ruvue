@@ -9550,8 +9550,7 @@
       "viewport",
       "document",
       "getComputedStyle",
-      "clipboard",
-      "takeClipboard",
+      "navigator",
       "takeWebError",
       "takeResult",
       "watchHost"
@@ -9915,7 +9914,11 @@
       "desktopOnly": true,
       "explicit": true,
       "format": "text/plain",
-      "maxBytes": 1048576
+      "maxBytes": 1048576,
+      "methods": [
+        "readText",
+        "writeText"
+      ]
     },
     "collection": {
       "key": "u32",
@@ -9959,7 +9962,31 @@
     },
     "document": {
       "aliases": false,
+      "animate": "two linear opacity keyframes, unsigned duration ms, active pause/play/cancel",
+      "attributes": [
+        "id",
+        "class",
+        "placeholder"
+      ],
+      "canvas": {
+        "api": "getContext(2d)",
+        "scope": "initial logical size, exclusive, paths and #rrggbb fill"
+      },
+      "clipboard": {
+        "desktopOnly": true,
+        "explicit": true,
+        "format": "text/plain",
+        "maxBytes": 1048576,
+        "methods": [
+          "readText",
+          "writeText"
+        ]
+      },
+      "collections": "live read-only, iteration snapshots membership",
       "commands": [
+        "setPointerCapture",
+        "hasPointerCapture",
+        "releasePointerCapture",
         "focus",
         "scrollTo",
         "scrollBy",
@@ -9970,10 +9997,10 @@
         "undo"
       ],
       "compatibility": {
-        "animation": "native",
+        "animation": "partial",
         "eventTarget": "partial",
         "layout": "native",
-        "observer": "native",
+        "observer": "partial",
         "query": "partial",
         "style": "native"
       },
@@ -9983,7 +10010,32 @@
         "matches",
         "closest",
         "parentElement",
-        "isConnected"
+        "isConnected",
+        "children",
+        "childElementCount",
+        "firstElementChild",
+        "lastElementChild",
+        "previousElementSibling",
+        "nextElementSibling",
+        "ownerDocument",
+        "isSameNode",
+        "contains",
+        "nodeType",
+        "localName",
+        "tagName",
+        "nodeName",
+        "getAttribute",
+        "hasAttribute"
+      ],
+      "eventFields": [
+        "type",
+        "currentTarget",
+        "targetId",
+        "eventPhase",
+        "bubbles",
+        "cancelable",
+        "timeStamp",
+        "isTrusted"
       ],
       "events": {
         "methods": [
@@ -10006,22 +10058,48 @@
       },
       "identity": "same wrapper per live instance and component scope",
       "level": "partial",
+      "limitations": [
+        "live CSSOM",
+        "synchronous worker cancellation",
+        "media change events",
+        "visibilitychange",
+        "performance.mark",
+        "performance.measure"
+      ],
+      "observers": {
+        "IntersectionObserver": "viewport only, threshold zero",
+        "ResizeObserver": "presented border box",
+        "delivery": "coalesced worker"
+      },
       "properties": [
         "scrollTop",
         "scrollLeft",
         "readOnly",
         "selectionStart",
         "selectionEnd",
-        "selectedText"
+        "selectedText",
+        "id",
+        "className",
+        "disabled",
+        "placeholder",
+        "value",
+        "textLength",
+        "selectionDirection",
+        "offsetWidth",
+        "offsetHeight"
       ],
       "queries": [
         "getElementById",
         "querySelector",
         "querySelectorAll",
-        "activeElement"
+        "activeElement",
+        "defaultView",
+        "hasFocus",
+        "hidden",
+        "visibilityState"
       ],
       "returns": "synchronous boolean",
-      "selection": "UTF-16 offsets",
+      "selection": "UTF-16 offsets, anchor-derived direction, collapsed none, noncollapsed none reads forward",
       "selectorError": "Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
       "selectors": "ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
       "source": "UI thread Live / Scene",
@@ -10047,13 +10125,30 @@
           "expired",
           "disconnected",
           "unsupportedEvent",
-          "listenerLimit"
+          "listenerLimit",
+          "unsupportedMedia",
+          "resourceLimit",
+          "frameLimit"
         ],
         "queueCapacity": 256
       },
       "unsupported": [
-        "live CSSOM",
-        "synchronous worker cancellation"
+        "dataset",
+        "getAttributeNames",
+        "MutationObserver",
+        "innerHTML",
+        "blur",
+        "dispatchEvent",
+        "clientWidth",
+        "clientHeight",
+        "scrollWidth",
+        "scrollHeight",
+        "createElement",
+        "appendChild",
+        "removeChild",
+        "setAttribute",
+        "removeAttribute",
+        "elementFromPoint"
       ],
       "watchLayout": {
         "clock": "component polling",
@@ -10062,6 +10157,21 @@
           2147483647
         ],
         "stop": "returned function / Tasks::cancel"
+      },
+      "window": {
+        "frames": "Scene before layout, asynchronous worker delivery, 256 pending",
+        "media": "single width/height in px, orientation, prefers-color-scheme; live reads only",
+        "methods": [
+          "performance.now",
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "matchMedia"
+        ],
+        "properties": [
+          "innerWidth",
+          "innerHeight",
+          "devicePixelRatio"
+        ]
       }
     },
     "graphics": {
@@ -10143,7 +10253,7 @@
       "metrics",
       "text"
     ],
-    "revision": 7,
+    "revision": 8,
     "runtime": [
       "native",
       "quickjs",

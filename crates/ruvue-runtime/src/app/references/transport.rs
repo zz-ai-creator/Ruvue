@@ -20,6 +20,39 @@ pub enum WebOp {
     Connected,
     CanUse,
     Rect,
+    SetPointerCapture(i32),
+    ReleasePointerCapture(i32),
+    HasPointerCapture(i32),
+    OffsetWidth,
+    OffsetHeight,
+    SetScrollTop(f64),
+    SetScrollLeft(f64),
+    Observe(ObservationKind),
+    Unobserve(u32),
+    ReadObservation(u32),
+    Animate([OpacityKeyframe; 2], u32, u64),
+    ReleaseAnimations(u64),
+    PauseAnimation(u32, bool),
+    CancelAnimation(u32),
+    Context(Option<Paint>),
+    FillStyle,
+    RequestFrame,
+    CancelFrame(u32),
+    TakeFrame(u32),
+    Media(String),
+    Children,
+    Previous,
+    Next,
+    Contains(String),
+    LocalName,
+    Attribute(String),
+    Value,
+    TextLength,
+    Disabled,
+    Placeholder,
+    Direction,
+    Width,
+    Height,
     Classes,
     Style,
     Layout,
@@ -30,7 +63,7 @@ pub enum WebOp {
     ScrollTop,
     ScrollLeft,
     Selection,
-    SetSelectionRange([usize; 2]),
+    SetSelectionRange(usize, usize, SelectionDirection),
     SelectedText,
     Select,
     ReadOnly,
@@ -62,6 +95,9 @@ pub enum WebError {
     Disconnected,
     UnsupportedEvent,
     ListenerLimit,
+    UnsupportedMedia,
+    FrameLimit,
+    ResourceLimit,
 }
 pub(crate) struct Call {
     target: u64,
@@ -72,6 +108,10 @@ pub(crate) struct Call {
 }
 impl Host {
     pub(crate) fn invoke(&self, target: u64, op: WebOp) -> WebValue {
+        if matches!(op, WebOp::ReleaseAnimations(_) | WebOp::Unobserve(_)) {
+            self.release(target, op);
+            return WebValue::Bool(true);
+        }
         let result = self.invoke_until(target, op, Instant::now() + Duration::from_secs(1));
         if let WebValue::Failure(error) = result {
             self.0.lock().unwrap().web_error = Some(error);
@@ -120,9 +160,29 @@ impl Host {
         self.0.lock().unwrap().wake = Some(Arc::new(wake))
     }
     #[doc(hidden)]
+    pub(crate) fn release(&self, target: u64, op: WebOp) {
+        let wake = {
+            let mut s = self.0.lock().unwrap();
+            s.releases.push((target, op));
+            s.wake.clone()
+        };
+        if let Some(wake) = wake {
+            wake()
+        }
+    }
+    #[doc(hidden)]
     pub fn service_web(&self, mut dispatch: impl FnMut(u64, WebOp) -> WebValue) -> bool {
-        let batch = std::mem::take(&mut self.0.lock().unwrap().calls);
-        let serviced = !batch.is_empty();
+        let (batch, releases) = {
+            let mut s = self.0.lock().unwrap();
+            (
+                std::mem::take(&mut s.calls),
+                std::mem::take(&mut s.releases),
+            )
+        };
+        let serviced = !batch.is_empty() || !releases.is_empty();
+        for (target, op) in releases {
+            dispatch(target, op);
+        }
         for call in batch {
             if Instant::now() < call.deadline && !call.claimed.swap(true, Ordering::AcqRel) {
                 let result = dispatch(call.target, call.op);
@@ -138,6 +198,11 @@ impl Host {
             .parse()
             .map_err(|_| crate::Error::Type("Invalid element token".into()))?;
         let op = serde_json::from_str(raw).map_err(|e| crate::Error::Type(e.to_string()))?;
+        // Script cancellation has no return value. It must survive a saturated call queue.
+        if matches!(op, WebOp::CancelFrame(_)) {
+            self.release(0, op);
+            return Ok(serde_json::Value::Null);
+        }
         Ok(match self.invoke(target, op) {
             WebValue::Nodes(ids) => {
                 serde_json::json!(ids.into_iter().map(|id| id.to_string()).collect::<Vec<_>>())
@@ -171,7 +236,19 @@ mod tests {
         assert_eq!(h.take_web_error(), Some(WebError::QueueFull));
         assert!(h.unsubscribe(1));
         assert!(!guard.active());
-        h.service_web(|_, _| panic!("late mutation"));
+        assert!(
+            h.script_web("0", r#"{"cancelFrame":27}"#)
+                .unwrap()
+                .is_null()
+        );
+        let mut cancelled = false;
+        h.service_web(|target, op| {
+            assert!(matches!((target, op), (0, WebOp::CancelFrame(27))));
+            cancelled = true;
+            WebValue::Bool(true)
+        });
+        assert!(cancelled);
+        assert_eq!(h.take_web_error(), None);
     }
     #[test]
     fn accepted_operation_cannot_report_a_false_timeout() {

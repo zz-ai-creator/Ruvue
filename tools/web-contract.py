@@ -34,6 +34,7 @@ root.removeEventListener('click',capture,true);
 const b=dispatch();
 document.getElementById('result').textContent = JSON.stringify({queries,first:number(child),
     closest:number(child.closest('.panel')),edges:[rect.left,rect.top,rect.right,rect.bottom],
+    media:["(min-width: 1px)","(max-height: 0px)","(min-height: 1px)"].map(q=>matchMedia(q).matches),
     trace,accepted:[a,b]});
 </script>""".replace("SELECTORS", json.dumps(selectors))
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

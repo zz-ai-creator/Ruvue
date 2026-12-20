@@ -37,6 +37,8 @@ exercise(example / "App.rv", "native", example / "smoke.json")
 exercise(example / "Drawing.rv", "native", example / "drawing.json")
 exercise(example / "Scoped.rv", "native", example / "scoped.json")
 fixtures = example.parents[1] / "apps/cli/tests/fixtures"
+for engine in ("quickjs","v8"):
+    exercise(fixtures / "WebFrame.rv",engine,fixtures / "web-frame.json")
 for scale in ("1","2"):
     checked = run("test", fixtures / "CollectionEdges.rv", "--engine", "native", "--scale", scale,
                   "--scenario", fixtures / "collection-edges.json")

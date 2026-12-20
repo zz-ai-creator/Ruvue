@@ -105,7 +105,6 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::Clipboard;
     #[test]
     fn native_paths_and_exclusive_replies() {
         let h = Host::default();
@@ -126,9 +125,9 @@ mod tests {
         let paths = vec![PathBuf::from(path), PathBuf::from("资料/文档")];
         assert!(!h.file_clipboard(FileClipboard::Write(vec![])));
         assert!(h.file_clipboard(FileClipboard::Write(paths.clone())));
-        assert!(!h.clipboard(Clipboard::Read));
+        assert!(!h.read_text().is_some());
         h.service_file_clipboard(|op| {
-            assert!(!h.clipboard(Clipboard::Read));
+            assert!(!h.read_text().is_some());
             assert!(matches!(op, FileClipboard::Write(p) if p==paths));
             Ok(None)
         });
@@ -140,7 +139,7 @@ mod tests {
         let reply = h.clone();
         assert!(h.file_clipboard_with(FileClipboard::Read, move |result| {
             assert!(result.is_err());
-            assert!(reply.clipboard(Clipboard::Read));
+            assert!(reply.read_text().is_some());
         }));
         h.service_file_clipboard(|_| Err("unavailable".into()));
         assert!(h.take_file_clipboard().is_none());

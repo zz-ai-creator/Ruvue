@@ -47,13 +47,13 @@ impl State {
                 Draw::Hit([20.,12.]), Draw::Project([4.,4.]), Draw::Export([0.,0.,48.,24.],1.)
             ]).unwrap_or_default();
             self.frame = drawing.next_frame().unwrap_or_default();
-            drawing.animate(Animation {
+            drawing.motion(Motion::Play(Animation {
                 duration:200, delay:0, iterations:None, alternate:false, reverse:false, fill:app::Fill::Forwards,
                 frames:vec![
                     Keyframe { offset:0., opacity:Some(1.), translate:Some([0.,0.]), ..Default::default() },
                     Keyframe { offset:1., opacity:Some(0.5), translate:Some([20.,0.]), ..Default::default() }
                 ]
-            });
+            }));
         }
     }
     fn sample(&mut self, tasks: &mut Tasks<Self>) {

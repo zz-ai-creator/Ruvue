@@ -1,0 +1,228 @@
+use super::*;
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SelectionDirection {
+    Forward,
+    Backward,
+    None,
+}
+pub struct HtmlCollection(WebElement);
+pub struct DomTokenList(WebElement);
+impl HtmlCollection {
+    pub fn iter(&self) -> std::vec::IntoIter<WebElement> {
+        self.0
+            .host
+            .find(self.0.instance, WebOp::Children)
+            .unwrap_or_default()
+            .into_iter()
+    }
+    pub fn len(&self) -> usize {
+        self.iter().len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    pub fn item(&self, index: usize) -> Option<WebElement> {
+        self.iter().nth(index)
+    }
+}
+impl DomTokenList {
+    pub fn iter(&self) -> std::vec::IntoIter<String> {
+        match self.0.call(WebOp::Classes) {
+            WebValue::Classes(v) => v,
+            _ => vec![],
+        }
+        .into_iter()
+    }
+    pub fn len(&self) -> usize {
+        self.iter().len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    pub fn item(&self, index: usize) -> Option<String> {
+        self.iter().nth(index)
+    }
+    pub fn contains(&self, name: &str) -> bool {
+        self.iter().any(|s| s == name)
+    }
+}
+impl WebElement {
+    pub fn set_pointer_capture(&self, id: i32) -> bool {
+        self.test(WebOp::SetPointerCapture(id))
+    }
+    pub fn release_pointer_capture(&self, id: i32) -> bool {
+        self.test(WebOp::ReleasePointerCapture(id))
+    }
+    pub fn has_pointer_capture(&self, id: i32) -> bool {
+        self.test(WebOp::HasPointerCapture(id))
+    }
+    pub fn offset_width(&self) -> Option<u32> {
+        if let WebValue::Number(n) = self.call(WebOp::OffsetWidth) {
+            Some(n as u32)
+        } else {
+            None
+        }
+    }
+    pub fn offset_height(&self) -> Option<u32> {
+        if let WebValue::Number(n) = self.call(WebOp::OffsetHeight) {
+            Some(n as u32)
+        } else {
+            None
+        }
+    }
+    pub fn set_scroll_top(&self, y: f64) -> bool {
+        self.test(WebOp::SetScrollTop(y))
+    }
+    pub fn set_scroll_left(&self, x: f64) -> bool {
+        self.test(WebOp::SetScrollLeft(x))
+    }
+
+    fn string(&self, op: WebOp) -> Option<String> {
+        if let WebValue::Text(s) = self.call(op) {
+            Some(s)
+        } else {
+            None
+        }
+    }
+    pub fn children(&self) -> HtmlCollection {
+        HtmlCollection(self.clone())
+    }
+    pub fn class_list(&self) -> DomTokenList {
+        DomTokenList(self.clone())
+    }
+    pub fn child_element_count(&self) -> usize {
+        self.children().len()
+    }
+    pub fn first_element_child(&self) -> Option<Self> {
+        self.children().item(0)
+    }
+    pub fn last_element_child(&self) -> Option<Self> {
+        self.children().iter().next_back()
+    }
+    pub fn previous_element_sibling(&self) -> Option<Self> {
+        self.host.find(self.instance, WebOp::Previous).ok()?.pop()
+    }
+    pub fn next_element_sibling(&self) -> Option<Self> {
+        self.host.find(self.instance, WebOp::Next).ok()?.pop()
+    }
+    pub fn is_same_node(&self, other: &Self) -> bool {
+        self.instance == other.instance && Arc::ptr_eq(&self.host.0, &other.host.0)
+    }
+    pub fn contains(&self, other: &Self) -> bool {
+        self.is_same_node(other)
+            || (Arc::ptr_eq(&self.host.0, &other.host.0)
+                && self.test(WebOp::Contains(other.instance.to_string())))
+    }
+    pub fn owner_document(&self) -> Document {
+        self.host.document()
+    }
+    pub fn node_type(&self) -> u16 {
+        1
+    }
+    pub fn local_name(&self) -> Option<String> {
+        self.string(WebOp::LocalName)
+    }
+    pub fn tag_name(&self) -> Option<String> {
+        self.local_name().map(|s| s.to_ascii_uppercase())
+    }
+    pub fn node_name(&self) -> Option<String> {
+        self.tag_name()
+    }
+    pub fn get_attribute(&self, name: &str) -> Option<String> {
+        self.string(WebOp::Attribute(name.to_ascii_lowercase()))
+    }
+    pub fn has_attribute(&self, name: &str) -> bool {
+        self.get_attribute(name).is_some()
+    }
+    pub fn id(&self) -> String {
+        self.get_attribute("id").unwrap_or_default()
+    }
+    pub fn class_name(&self) -> String {
+        self.get_attribute("class").unwrap_or_default()
+    }
+    pub fn value(&self) -> Option<String> {
+        self.string(WebOp::Value)
+    }
+    pub fn placeholder(&self) -> Option<String> {
+        self.string(WebOp::Placeholder)
+    }
+    pub fn disabled(&self) -> bool {
+        self.test(WebOp::Disabled)
+    }
+    pub fn text_length(&self) -> Option<usize> {
+        if let WebValue::Number(n) = self.call(WebOp::TextLength) {
+            Some(n as usize)
+        } else {
+            None
+        }
+    }
+    pub fn selection_direction(&self) -> Option<String> {
+        self.string(WebOp::Direction)
+    }
+}
+#[derive(Clone)]
+pub struct WebWindow(Host);
+impl Document {
+    pub fn default_view(&self) -> WebWindow {
+        WebWindow(self.0.clone())
+    }
+    pub fn has_focus(&self) -> Option<bool> {
+        Some(self.0.window_state()?.focused)
+    }
+    pub fn hidden(&self) -> Option<bool> {
+        let w = self.0.window_state()?;
+        if w.visible == Some(false) || w.minimized == Some(true) {
+            Some(true)
+        } else {
+            Some(!w.visible? || w.minimized?)
+        }
+    }
+    pub fn visibility_state(&self) -> Option<&'static str> {
+        Some(if self.hidden()? { "hidden" } else { "visible" })
+    }
+}
+#[derive(Clone, Copy)]
+pub(crate) struct TimeOrigin(std::time::Instant);
+impl Default for TimeOrigin {
+    fn default() -> Self {
+        Self(std::time::Instant::now())
+    }
+}
+impl TimeOrigin {
+    pub(crate) fn elapsed_at(self, t: std::time::Instant) -> f64 {
+        t.saturating_duration_since(self.0).as_secs_f64() * 1000.
+    }
+}
+impl Host {
+    #[doc(hidden)]
+    pub fn frame_timestamp(&self, t: std::time::Instant) -> f64 {
+        self.0.lock().unwrap().origin.elapsed_at(t)
+    }
+}
+impl WebWindow {
+    pub(super) fn host(&self) -> &Host {
+        &self.0
+    }
+    pub fn performance_now(&self) -> f64 {
+        self.0.frame_timestamp(std::time::Instant::now())
+    }
+
+    fn dimension(&self, op: WebOp) -> Option<f64> {
+        if let WebValue::Number(n) = self.0.invoke(0, op) {
+            Some(n)
+        } else {
+            None
+        }
+    }
+    pub fn inner_width(&self) -> Option<f64> {
+        self.dimension(WebOp::Width)
+    }
+    pub fn inner_height(&self) -> Option<f64> {
+        self.dimension(WebOp::Height)
+    }
+    pub fn device_pixel_ratio(&self) -> Option<f64> {
+        Some(self.0.window_state()?.scale)
+    }
+}

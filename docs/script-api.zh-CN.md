@@ -20,7 +20,27 @@
 
 选择器支持 ASCII 标签、星号、#id、.class、[id]、空格、子代与逗号，最多 4096 UTF-8 字节。超出子集时 Rust 返回 UnsupportedSelector，JS 抛出 RangeError，诊断 RUVUE-DOM-0012。
 
-工作线程只传实例编号和参数。UI 线程借用 Live 与模板，直接访问 Scene。首次呈现前无可查询节点。队列容量 256，等待 UI 接收的上限为一秒。接收前到期的操作不会执行。接收后等待执行结果，执行时间可能超过一秒。请求失败时两端均返回空结果或 false。通过 Host::take_web_error 或 takeWebError 读取并清除窗口最近一次故障，具体为 queueFull、expired、disconnected、unsupportedEvent 或 listenerLimit。调用完成不保证下一帧已经绘制。
+工作线程只传实例编号和参数。UI 线程借用 Live 与模板，直接访问 Scene。首次呈现前无可查询节点。队列容量 256，等待 UI 接收的上限为一秒。接收前到期的操作不会执行。接收后等待执行结果，执行时间可能超过一秒。请求失败时两端均返回空结果或 false。通过 Host::take_web_error 或 takeWebError 读取并清除窗口最近一次故障，包括 queueFull、expired、disconnected、unsupportedEvent 和 listenerLimit。调用完成不保证下一帧已经绘制。
+
+## 第八版脚本能力
+
+以下接口均为部分实现。只使用当前 RVUI。查询建议先运行 ruvue api 方法名 --json，再查看类型声明。所有脚本接口从 ruvue/host 导入 document 或 navigator。窗口对象取 document.defaultView，Rust 使用 host.document().default_view()。
+
+| 范围 | 可用接口和限制 |
+|---|---|
+| W1 实例与树 | children、classList 是只读实时视图，Rust 对应 children()、class_list()。每次开始迭代取当前成员。children 只含挂载元素，包含隐藏元素。支持首尾子元素、前后兄弟、contains、isSameNode、ownerDocument、nodeType、nodeName、tagName、localName。脚本身份以组件作用域为界。 |
+| W2 属性 | getAttribute、hasAttribute 仅查询 id、class、placeholder。class 来自当前生效的模板类。空 class 与缺失不可区分。模板未保留原始属性全集，因此不提供 dataset、getAttributeNames 或修改方法。 |
+| W3 编辑 | value、textLength 读取非密码编辑器。setSelectionRange 接受 UTF-16 偏移与可选方向。Rust 显式传 app::SelectionDirection。方向由实际锚点决定，非空 none 归一为 forward，折叠为 none。字素内部端点可能失败。disabled 表示挂载状态。 |
+| W4 环境 | innerWidth、innerHeight 为逻辑视口。devicePixelRatio、hasFocus()、hidden、visibilityState 依赖桌面窗口快照，缺失返回空。没有浏览器页面生命周期事件。 |
+| W5 输入 | setPointerCapture、hasPointerCapture、releasePointerCapture 直接使用活动 Router。被动回调到达时指针可能已释放。事件含 bubbles、cancelable、isTrusted、timeStamp，以及来源提供的键盘、指针和滚轮字段。 |
+| W6 帧 | requestAnimationFrame 向 Scene 注册一次布局前回调。Rust 凭编号 take_animation_frame，脚本每 8 ms 取完成结果。时间戳和 performance.now() 共享窗口单调时钟。实际脚本执行可以晚于绘制。最多 256 个未取走请求。未使用的编号应 cancelAnimationFrame。 |
+| W7 滚动 | offsetWidth、offsetHeight 是变换前取整的可见布局盒尺寸，无盒时为空。scrollLeft、scrollTop 可写。Rust 使用 set_scroll_left、set_scroll_top。保留另一轴。布局信息来自上次可见布局，无法从滚动范围精确恢复 clientWidth 等尺寸。 |
+| W8 媒体 | matchMedia 返回实时读取 matches 的对象，支持单项 width、height 及 min/max 前缀的 px 值、orientation、prefers-color-scheme。无 change 事件。不支持的查询返回空并记录 unsupportedMedia。 |
+| W9 观察 | Rust 调用 element.observe(app::ObservationKind::Resize 或 Intersection)，用 take_record 取样，释放句柄结束。脚本用窗口上的 ResizeObserver 或 IntersectionObserver。每次呈现采样，脚本每 16 ms 消费，变化合并。只提供水平书写的 borderBoxSize 或视口零阈值交叉，无祖先裁剪、根边距和自定义选项。没有可见布局盒时无法取样。 |
+| W10 桌面与画布 | navigator.clipboard.readText / writeText 返回 Promise，仅桌面，写入限 1 MiB。Rust 使用 read_text / write_text 与 take_text_result。canvas.getContext("2d") 仅用于未被原生绘图占用的画布，按首次逻辑尺寸创建位图，与批量绘图互斥。fillStyle 支持 #rrggbb，Rust 用 set_fill_style([r,g,b])。支持矩形、路径和变换子集，详见类型声明。 |
+| W11 动画 | element.animate([{opacity:0},{opacity:1}],200) 仅支持两帧 0 到 1 范围内的不透明度值，线性插值，时长为无符号整数毫秒。Rust 使用两个 OpacityKeyframe。运行期支持 pause、play、cancel，Rust 需持有动画句柄，释放后取消。脚本作用域卸载时取消。结束恢复基础值，无 finished Promise。观察与动画合计最多 512 个资源。 |
+
+资源超限报告 frameLimit 或 resourceLimit。涉及渲染前同步执行、任意 DOM 增删和属性写回的行为均未承诺。实际例子见 [Rust](../examples/host-api/Scoped.rv)、[脚本](../examples/host-api/ScopedScript.rv) 和 [帧与画布](../apps/cli/tests/fixtures/WebFrame.rv)。
 
 ## 事件
 

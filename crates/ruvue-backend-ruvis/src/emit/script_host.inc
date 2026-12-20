@@ -1,6 +1,7 @@
 impl Bridge {
     fn capture_host(&self, live: &Live, scene: &Scene,stats:&ui::Stats,present:Option<std::time::Duration>) {
         use ruvue_runtime::app::Viewport;
+        self.effects.borrow_mut().presented(live,scene);
         self.ports.borrow_mut().sample(scene,stats,live,present);
         self.ports.borrow_mut().presented(live,&self.app);
         self.app.present(

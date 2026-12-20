@@ -42,6 +42,9 @@ impl UiHost for Host {
 struct Bridge {
     binding_ns:Option<u64>,
     app:ruvue_runtime::app::Host,
+    effects:RefCell<WebEffects>,
+    frame_serial:std::cell::Cell<u32>,
+    web_frames:std::rc::Rc<RefCell<BTreeMap<u32,Result<f64,ui::FrameId>>>>,
     web_dirty:std::cell::Cell<bool>,
     ports:RefCell<script_tools::Ports>,
     // @task_field
@@ -73,6 +76,7 @@ impl Bridge {
         let signal=native.port();
         app.wake_ui(move||signal.notify());
         Ok(Self {
+            effects:Default::default(),frame_serial:Default::default(),web_frames:Default::default(),
             web_dirty:Default::default(),
             binding_ns:None,
             app,

@@ -29,7 +29,7 @@ impl State {
         host.window(app::Window::Title(format!("Notes on {}", app::PLATFORM)));
         if let Some(note)=host.document().get_element_by_id("note") {
             note.focus();
-            note.set_selection_range(1,3);
+            note.set_selection_range(1,3,app::SelectionDirection::Backward);
             note.insert_text("x".into());
         }
     }
@@ -103,7 +103,7 @@ function schedule() {
 | resize, limits, monitor | Positive logical client size, optional min/max pair, monitor index and logical offset |
 | updateInterval | Background pacing in milliseconds. Zero disables pacing |
 
-Text clipboard access is explicit. Request `host.clipboard(app::Clipboard::Read)` or `clipboard("read")`. Write via `Clipboard::Write(text)` or `clipboard({write:text})`. Poll `take_clipboard()` or `takeClipboard()` on a later turn. One pending request or unconsumed reply per window, maximum 1 MiB. No automatic reads. A missing reply is pending or absent. Success carries text for reads and null for writes. Errors carry a message. Desktop access depends on OS permissions.
+Use host.read_text() or host.write_text(text) and consume host.take_text_result(id) once. Release unused requests with host.cancel_text_request(id). JS and TS expose navigator.clipboard.readText() and navigator.clipboard.writeText(text) as promises. Desktop only, one outstanding request per window, 1 MiB write limit.
 
 ## Elements and events
 

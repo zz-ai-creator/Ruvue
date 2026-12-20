@@ -35,8 +35,7 @@ declare module "ruvue/host" {
   export function requestClose(): boolean
   export function guardClose(enabled: boolean): boolean
   export function resolveClose(request: string, allow: boolean): boolean
-  export function clipboard(command: "read" | {write: string}): boolean
-  export function takeClipboard(): {Ok: string | null} | {Err: string} | null
+  export const navigator:{readonly clipboard:{readText():Promise<string>,writeText(text:string):Promise<void>}}
   export interface Viewport {
     logical: Pair
     physical: Pair
@@ -115,24 +114,121 @@ declare module "ruvue/host" {
     readonly type:string
     readonly currentTarget:WebElement
     readonly targetId:string | null
+    readonly bubbles:boolean
+    readonly cancelable:boolean
+    readonly isTrusted:boolean
+    readonly timeStamp:number
+    readonly pointerId?:number
+    readonly pressure?:number
+    readonly width?:number
+    readonly height?:number
+    readonly screenX?:number
+    readonly screenY?:number
+    readonly pageX?:number
+    readonly pageY?:number
+    readonly offsetX?:number
+    readonly offsetY?:number
+    readonly movementX?:number
+    readonly movementY?:number
+    readonly detail?:number
+    readonly clientX?:number
+    readonly clientY?:number
+    readonly button?:number
+    readonly buttons?:number
+    readonly deltaX?:number
+    readonly deltaY?:number
+    readonly deltaZ?:number
+    readonly deltaMode?:number
+    readonly isPrimary?:boolean
+    readonly repeat?:boolean
+    readonly isComposing?:boolean
+    readonly altKey?:boolean
+    readonly shiftKey?:boolean
+    readonly ctrlKey?:boolean
+    readonly metaKey?:boolean
+    readonly pointerType?:string
+    readonly key?:string
+    readonly code?:string
     readonly eventPhase:1 | 2 | 3
   }
   export type EventListener = (this:WebElement, event:EventNotice)=>void
+  export interface LiveCollection<T> extends Iterable<T> {
+    readonly length:number
+    readonly [index:number]:T | undefined
+    item(index:number):T | null
+  }
+  export interface LayoutObserver {
+    observe(target:WebElement):void
+    unobserve(target:WebElement):void
+    disconnect():void
+  }
+  export interface CanvasRenderingContext2D {
+    readonly canvas:WebElement
+    get fillStyle():string|null
+    set fillStyle(value:string)
+    save():boolean
+    restore():boolean
+    beginPath():boolean
+    closePath():boolean
+    fill():boolean
+    stroke():boolean
+    clip():boolean
+    fillRect(x:number,y:number,width:number,height:number):boolean
+    strokeRect(x:number,y:number,width:number,height:number):boolean
+    clearRect(x:number,y:number,width:number,height:number):boolean
+    rect(x:number,y:number,width:number,height:number):boolean
+    moveTo(x:number,y:number):boolean
+    lineTo(x:number,y:number):boolean
+    translate(x:number,y:number):boolean
+    scale(x:number,y:number):boolean
+    rotate(radians:number):boolean
+  }
   export interface WebElement extends Queries {
+    getContext(type:"2d"):CanvasRenderingContext2D|null
     /** Passive delivery after UI dispatch. */
     addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean}):boolean
     removeEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean}):boolean
+    animate(frames:[{opacity:number},{opacity:number}],duration:number):{pause():boolean,play():boolean,cancel():boolean}|null
     readonly native: NativeElement
     readonly token:string
     readonly isConnected:boolean
     readonly parentElement:WebElement | null
-    readonly classList:readonly string[] | null
+    readonly classList:LiveCollection<string> & {contains(name:string):boolean}
+    readonly children:LiveCollection<WebElement>
+    readonly childElementCount:number
+    readonly firstElementChild:WebElement|null
+    readonly lastElementChild:WebElement|null
+    readonly previousElementSibling:WebElement|null
+    readonly nextElementSibling:WebElement|null
+    readonly ownerDocument:Document
+    isSameNode(node:WebElement|null):boolean
+    contains(node:WebElement|null):boolean
+    readonly nodeType:1
+    readonly localName:string|null
+    readonly tagName:string|null
+    readonly nodeName:string|null
+    getAttribute(name:string):string|null
+    hasAttribute(name:string):boolean
+    readonly id:string
+    readonly className:string
+    readonly disabled:boolean
+    readonly placeholder:string|null
+    readonly value:string|null
+    readonly textLength:number|null
+    readonly selectionDirection:"forward"|"backward"|"none"|null
     readonly readOnly:boolean
     readonly selectionStart:number | null
     readonly selectionEnd:number | null
     readonly selectedText:string | null
-    readonly scrollTop:number | null
-    readonly scrollLeft:number | null
+    setPointerCapture(id:number):boolean
+    hasPointerCapture(id:number):boolean
+    releasePointerCapture(id:number):boolean
+    readonly offsetWidth:number|null
+    readonly offsetHeight:number|null
+    get scrollTop():number | null
+    set scrollTop(value:number)
+    get scrollLeft():number | null
+    set scrollLeft(value:number)
     matches(selector:string):boolean
     closest(selector:string):WebElement | null
     getBoundingClientRect():DOMRect | null
@@ -143,17 +239,27 @@ declare module "ruvue/host" {
     scrollBy(x:number,y:number):boolean
     scrollIntoView():boolean
     select():boolean
-    setSelectionRange(start:number,end:number):boolean
+    setSelectionRange(start:number,end:number,direction?:"forward"|"backward"|"none"):boolean
     insertText(text:string):boolean
     undo():boolean
   }
   export interface Document extends Queries {
+    readonly defaultView:{
+      ResizeObserver:new(fn:(entries:{target:WebElement,borderBoxSize:{inlineSize:number,blockSize:number}[]}[],observer:LayoutObserver)=>void)=>LayoutObserver
+      IntersectionObserver:new(fn:(entries:{target:WebElement,boundingClientRect:DOMRect,intersectionRect:DOMRect,intersectionRatio:number,isIntersecting:boolean}[],observer:LayoutObserver)=>void)=>LayoutObserver
+      requestAnimationFrame(fn:(time:number)=>void):number|null
+      cancelAnimationFrame(id:number):void
+      matchMedia(media:string):{readonly media:string,readonly matches:boolean|null}|null
+      readonly performance:{now():number},readonly innerWidth:number|null, readonly innerHeight:number|null, readonly devicePixelRatio:number|null}
+    hasFocus():boolean|null
+    readonly hidden:boolean|null
+    readonly visibilityState:"hidden"|"visible"|null
     readonly activeElement:WebElement | null
     getElementById(id:string):WebElement | null
   }
   export const document:Document
   export function getComputedStyle(element:WebElement):{opacity:number,zIndex:number} | null
-  export function takeWebError():"queueFull"|"expired"|"disconnected"|"unsupportedEvent"|"listenerLimit"|null
+  export function takeWebError():"queueFull"|"expired"|"disconnected"|"unsupportedEvent"|"listenerLimit"|"unsupportedMedia"|"frameLimit"|"resourceLimit"|null
   export function takeResult(ticket:string): Reply | null
   export function watchHost<T>(read:()=>T,update:(value:T)=>void,ms:number):()=>void
 }
