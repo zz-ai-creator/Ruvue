@@ -2809,3 +2809,38 @@ struct State {{ mode:String }}
         assert_eq!(result.is_ok(), valid, "{css}: {:?}", result.as_ref().err());
     }
 }
+
+#[test]
+fn pointer_events_require_renderer_support_and_html_values() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("pointer-events");
+    let path = project.0.join("App.rv");
+    let compile = |pointer_events| {
+        compile_for_renderer(
+            &path,
+            false,
+            None,
+            false,
+            false,
+            RendererFeatures { pointer_events },
+        )
+    };
+    for value in [
+        "none",
+        "auto",
+        "inherit",
+        "initial",
+        "unset",
+        "visiblePainted",
+    ] {
+        project.write("App.rv",&format!("<template><window><div><button>Hit</button></div></window></template><style>div{{pointer-events:{value}}}</style>"));
+        assert!(
+            compile(false)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("pointer-events")
+        );
+        assert_eq!(compile(true).is_ok(), value != "visiblePainted", "{value}");
+    }
+}

@@ -404,7 +404,7 @@ impl std::ops::Deref for Template {
 }
 struct TemplateBlock {
     outline_offsets: ViewTable<f32>,
-    interaction: ViewTable<(Option<&'static str>, Option<bool>, bool, bool, bool)>,
+    interaction: ViewTable<(Option<&'static str>, Option<bool>, bool, bool, bool, bool)>,
     typography: ViewTable<TypographySpec>,
     run_styles: ViewTable<ViewTable<RunPaint>>,
     placeholder_inks: ViewTable<ui::Ink>,
@@ -2619,7 +2619,10 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            let (cursor, selectable, contain_scroll, plain_control, hide_scrollbars) = t.interaction[variant];
+            let (cursor, selectable, contain_scroll, plain_control, hide_scrollbars, pointer_excluded) = t.interaction[variant];
+            if pointer_excluded || prev.as_ref().is_some_and(|m| t.interaction.get(m.variant).is_some_and(|v| v.5)) {
+                /* @pointer_events */ if pointer_excluded { return Err("pointer-events requires renderer revision 1".into()); }
+            }
             if cursor.is_some() || prev.as_ref().is_some_and(|m| t.interaction.get(m.variant).is_some_and(|v| v.0.is_some())) {
                 let cursor = match cursor {
                     None => None,

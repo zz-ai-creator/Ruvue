@@ -36,6 +36,7 @@ pub(crate) struct Style {
     pub(crate) selectable: Option<bool>,
     pub(crate) contain_scroll: bool,
     pub(crate) hide_scrollbars: bool,
+    pub(crate) pointer_excluded: bool,
     pub(crate) plain_control: bool,
     pub(crate) transition: u64,
     #[serde(skip)]
@@ -899,6 +900,7 @@ pub(super) fn inherited_ids(
 
 #[derive(Clone, Copy)]
 pub(crate) struct Viewport {
+    pub features: crate::RendererFeatures,
     pub width: f32,
     pub extra: [f32; 3],
 }
@@ -907,6 +909,7 @@ impl From<f32> for Viewport {
         Self {
             width,
             extra: [0., 0., 1.],
+            features: Default::default(),
         }
     }
 }
@@ -1078,6 +1081,7 @@ impl Style {
         if let Some(p) = parent {
             style.cursor.clone_from(&p.cursor);
             style.selectable = p.selectable;
+            style.pointer_excluded = p.pointer_excluded;
             style.paths.clone_from(&p.paths);
             style.scope_hops.clone_from(&p.scope_hops);
             for hops in style.scope_hops.values_mut() {
@@ -2007,6 +2011,15 @@ impl Style {
                         }
                         _ => {}
                     }
+                }
+                if d.name == "pointer-events" && viewport.features.pointer_events {
+                    style.pointer_excluded = match v.to_ascii_lowercase().as_str() {
+                        "auto" | "initial" => false,
+                        "none" => true,
+                        "inherit" | "unset" => parent.is_some_and(|p| p.pointer_excluded),
+                        _ => return Err((d.byte, format!("Unsupported pointer-events: {v}"))),
+                    };
+                    return Ok(());
                 }
                 if d.name == "cursor"
                     && matches!(
@@ -3823,6 +3836,7 @@ impl Style {
     pub fn needs_scene_style(&self) -> bool {
         self.cursor.is_some()
             || self.selectable.is_some()
+            || self.pointer_excluded
             || self.hide_scrollbars
             || self.contain_scroll
             || self.plain_control
@@ -5007,6 +5021,7 @@ mod selector_list_tests {
         let rules = c.styles.iter().collect::<Vec<_>>();
         for (height, expected) in [(240., true), (239., false), (241., false), (240., true)] {
             let viewport = Viewport {
+                features: Default::default(),
                 width: 320.,
                 extra: [height, 320. / height, 1.],
             };
@@ -5068,6 +5083,7 @@ mod selector_list_tests {
                 &[],
                 0,
                 Viewport {
+                    features: Default::default(),
                     width: 320.,
                     extra: [height, 320. / height, 1.],
                 },

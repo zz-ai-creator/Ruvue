@@ -377,6 +377,8 @@ pub struct Paint {
     pub contain_scroll: bool,
     #[serde(default)]
     pub hide_scrollbars: bool,
+    #[serde(default)]
+    pub pointer_excluded: bool,
     pub plain_control: bool,
     pub transition: u64,
     pub hide_outline: bool,

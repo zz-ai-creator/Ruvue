@@ -515,6 +515,18 @@
     },
     "outlineOffset": "signed-px",
     "parser": "cssparser",
+    "pointerEvents": {
+      "inherited": true,
+      "keyboardFocusUnaffected": true,
+      "requires": "pointer-events=1",
+      "values": [
+        "auto",
+        "none",
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    },
     "progressParts": {
       "appearance": "none",
       "limits": [

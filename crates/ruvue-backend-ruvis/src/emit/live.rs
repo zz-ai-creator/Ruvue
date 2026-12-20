@@ -2243,7 +2243,14 @@ pub fn compile_development(
     compile_module(path, None, trace, resolver, true)
 }
 pub fn compile_watch(path: &Path, resolver: Option<Resolver>) -> Result<Program, Diagnostic> {
-    compile_inner(path, None, false, resolver, true, true)
+    compile_for_renderer(
+        path,
+        false,
+        resolver,
+        true,
+        true,
+        RendererFeatures::default(),
+    )
 }
 fn compile_module(
     path: &Path,
@@ -2252,7 +2259,27 @@ fn compile_module(
     resolver: Option<Resolver>,
     deferred: bool,
 ) -> Result<Program, Diagnostic> {
-    compile_inner(path, explicit, trace, resolver, deferred, false)
+    compile_inner(
+        path,
+        explicit,
+        trace,
+        resolver,
+        deferred,
+        false,
+        RendererFeatures::default(),
+    )
+}
+
+/// Compile using the renderer selected by the host, including watch reloads.
+pub fn compile_for_renderer(
+    path: &Path,
+    trace: bool,
+    resolver: Option<Resolver>,
+    deferred: bool,
+    watch: bool,
+    features: RendererFeatures,
+) -> Result<Program, Diagnostic> {
+    compile_inner(path, None, trace, resolver, deferred, watch, features)
 }
 fn compile_inner(
     path: &Path,
@@ -2261,6 +2288,7 @@ fn compile_inner(
     resolver: Option<Resolver>,
     deferred: bool,
     watch: bool,
+    features: RendererFeatures,
 ) -> Result<Program, Diagnostic> {
     let resolver =
         resolver.unwrap_or_else(|| Resolver::standalone(path.parent().unwrap_or(Path::new("."))));
@@ -2579,7 +2607,7 @@ fn compile_inner(
         }
         Diagnostic::new(path, &src, at, message)
     };
-    let ui = lower(&c, switches, diagnostic)?;
+    let ui = lower_with_features(&c, switches, diagnostic, features)?;
     for link in &pass.links {
         if let Some(fields) = &link.surface {
             for field in fields {
@@ -3037,12 +3065,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         for style in node.live_styles.iter() {
             write!(
                 out,
-                "({:?},{:?},{},{},{}),",
+                "({:?},{:?},{},{},{},{}),",
                 style.cursor,
                 style.selectable,
                 style.contain_scroll,
                 style.plain_control,
-                style.hide_scrollbars
+                style.hide_scrollbars,
+                style.pointer_excluded
             )
             .unwrap();
         }

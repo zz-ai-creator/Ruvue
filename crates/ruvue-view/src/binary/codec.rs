@@ -926,12 +926,13 @@ impl<'a> Archive<'a> {
             selectable: r.get()?,
             contain_scroll: {
                 scroll_flags = r.get::<u8>()?;
-                if scroll_flags & !3 != 0 {
+                if scroll_flags & !7 != 0 {
                     return Err(BAD);
                 }
                 scroll_flags & 1 != 0
             },
             hide_scrollbars: scroll_flags & 2 != 0,
+            pointer_excluded: scroll_flags & 4 != 0,
             plain_control: r.get()?,
             hide_outline: r.get()?,
             inset_outline: r.get()?,
@@ -1163,7 +1164,10 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         v.cursor.put(&mut w);
         v.selectable.put(&mut w);
         // Legacy bool bytes 0/1 retain their meaning.
-        (u8::from(v.contain_scroll) | (u8::from(v.hide_scrollbars) << 1)).put(&mut w);
+        (u8::from(v.contain_scroll)
+            | (u8::from(v.hide_scrollbars) << 1)
+            | (u8::from(v.pointer_excluded) << 2))
+            .put(&mut w);
         v.plain_control.put(&mut w);
         v.hide_outline.put(&mut w);
         v.inset_outline.put(&mut w);

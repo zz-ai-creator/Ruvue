@@ -221,3 +221,9 @@ A rectangular panel can paint up to 15 supported gradient images, with empty non
 ### Computed paint resets
 
 External declarations whose winning value contains a missing or cyclic variable or becomes empty after substitution retain a diagnostic. Supported border shorthands, widths, styles, colors, physical and logical corner radii, and panel shadows reset the affected components. Strict styles remain errors. For full-area gradient layers on rectangular divs the background shorthand accepts scroll and one or two adjacent repeat or no-repeat keywords. Omitting the image or color resets it. This does not implement sized image tiling or fixed and local attachments.
+
+## Pointer hit testing
+
+With a renderer advertising `pointer-events=1`, HTML boxes inherit `pointer-events`. A child can explicitly restore `auto` under `none`. The property leaves keyboard focus and layout unchanged. The supported CSS-wide keywords are `inherit`, `initial` and `unset`. SVG hit regions are outside this subset. Registry Ruvis 0.2.3 retains the unsupported-declaration diagnostic.
+
+[The hit test](../tools/css-compat/pointer_events.py) compares coordinate clicks and Tab navigation against Chrome before and after a checkbox changes the cascade. Run with a capable renderer via `RUVIS_PATH`, once with the Rust model and again with `--script`.

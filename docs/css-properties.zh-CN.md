@@ -30,7 +30,7 @@
 
 | 范围 | 证据和限制 |
 |---|---|
-| visibility、pointer-events | ui/input.rs 的 set_pointer_click 只启用已注册 Group 的主键点击。透明度、禁用和隐藏无障碍节点各自无法提供保留布局、子节点覆盖与命中穿透的组合。 |
+| visibility、pointer-events（注册表 0.2.3，候选版已接入 [pointer-events](css-scope.zh-CN.md#指针命中)） | ui/input.rs 的 set_pointer_click 只启用已注册 Group 的主键点击。透明度、禁用和隐藏无障碍节点各自无法提供保留布局、子节点覆盖与命中穿透的组合。 |
 | order | Taffy Style 没有 CSS order 字段。仅修改 z-index 不能改变布局。需要在宿主独立维护布局顺序，同时保留源顺序、焦点和选择器语义。 |
 | word-spacing、overflow-wrap、word-break、text-indent、vertical-align | ui/style.rs 的 Typography 只有字距、特性和字形轴，TextStyle.wrap 是布尔值。整段布局无法用字距替代词距、首行缩进、基线或断行规则。 |
 | text-shadow、text-decoration-color/style、text-underline-offset、caret-color、accent-color | ui/runs.rs 的 TextRun 使用布尔下划线。盒阴影不是字形阴影，编辑器前景色不是插入符颜色，按钮主题无法覆盖所有强调色控件。 |

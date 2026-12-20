@@ -218,3 +218,9 @@ disclosure.py 核对两个独立折叠区的键盘和鼠标操作、焦点顺序
 ### 绘制属性的计算值失效
 
 外部样式的获胜声明引用缺失或循环变量，或替换后变为空值时，保留诊断并重置对应分量。范围包括已支持的边框简写、宽度、样式、颜色、物理和逻辑圆角以及面板阴影。严格样式仍报错。矩形 div 的整盒渐变背景简写可使用 scroll 和一至两个相邻的 repeat 或 no-repeat，省略图像或颜色会重置对应层。尚不支持指定图像尺寸后的平铺及 fixed、local 附着模式。
+
+## 指针命中
+
+渲染器声明 `pointer-events=1` 时，HTML 盒继承 `pointer-events`。父级设为 `none` 时，子级可用 `auto` 恢复命中。该属性保持键盘聚焦和布局不变。支持全局关键字 `inherit`、`initial`、`unset`。暂不支持 SVG 命中区域。注册表版 Ruvis 0.2.3 继续报告不支持的声明。
+
+[命中测试](../tools/css-compat/pointer_events.py) 在复选框切换级联前后，以 Chrome 为基准检查坐标点击和 Tab 导航。通过 `RUVIS_PATH` 指定具备该能力的渲染器，分别运行默认 Rust 模型和 `--script` 脚本模型。

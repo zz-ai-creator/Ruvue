@@ -4,9 +4,9 @@ mod style;
 pub use style::STATIC_MATH_FUNCTIONS;
 pub mod watch_wire;
 pub use emit::{
-    Program, StaticNode, StaticProperty, StaticUi, compile_development, compile_live,
-    compile_program, compile_project, compile_static, compile_test_program, compile_watch,
-    compile_with_switches,
+    Program, RendererFeatures, StaticNode, StaticProperty, StaticUi, compile_development,
+    compile_for_renderer, compile_live, compile_program, compile_project, compile_static,
+    compile_test_program, compile_watch, compile_with_switches,
 };
 mod validate;
 use ruvue_compiler::{Access, Backend, Component, Contract, ValueType};
@@ -277,6 +277,11 @@ pub fn registry_02_host(source: &str) -> String {
         include_str!("emit/motion.inc"),
         include_str!("emit/motion_compat.inc"),
     ).replace(include_str!("emit/script_motion.inc"),"fn motion(_: &mut Scene,_:Handle,_:&mut Slot,_:bool,_:app::Motion)->Option<(R,bool)>{Some((R::Unsupported,false))}")
+}
+
+/// Enable per-node hit testing only for pointer-events revision 1.
+pub fn pointer_events_host(source: &str) -> String {
+    source.replace(r#"/* @pointer_events */ if pointer_excluded { return Err("pointer-events requires renderer revision 1".into()); }"#,r#"scene.set_pointer_events(h,!pointer_excluded).map_err(|e|format!("Pointer events: {e:?}"))?;"#)
 }
 
 /// Raw-input revision 1 exposes the exact device scale before layout.

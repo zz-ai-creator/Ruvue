@@ -1,8 +1,8 @@
 use super::*;
 mod live;
 pub use live::{
-    Program, compile_development, compile_live, compile_program, compile_project,
-    compile_test_program, compile_watch,
+    Program, compile_development, compile_for_renderer, compile_live, compile_program,
+    compile_project, compile_test_program, compile_watch,
 };
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;
@@ -76,8 +76,16 @@ fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
             .any(|f| f.reduced_motion.is_some())
 }
 
+/// Renderer-dependent CSS features. Unadvertised capabilities stay diagnostic.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RendererFeatures {
+    pub pointer_events: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub struct StaticUi {
+    #[serde(skip)]
+    features: RendererFeatures,
     motion_media: bool,
     orientation_media: bool,
     breakpoints: Vec<f32>,
@@ -234,6 +242,15 @@ fn lower(
     switches: &[&str],
     error: impl Fn(usize, String) -> Diagnostic,
 ) -> Result<StaticUi, Diagnostic> {
+    lower_with_features(component, switches, error, RendererFeatures::default())
+}
+
+fn lower_with_features(
+    component: &Component,
+    switches: &[&str],
+    error: impl Fn(usize, String) -> Diagnostic,
+    features: RendererFeatures,
+) -> Result<StaticUi, Diagnostic> {
     validate_switches(switches).map_err(|message| error(0, message))?;
     let catalog = profile();
     validate::check(component, &catalog, &BTreeMap::new(), true).map_err(|(at, m)| error(at, m))?;
@@ -285,6 +302,7 @@ fn lower(
         }
     }
     let mut ui = StaticUi {
+        features,
         extra_axes,
         motion_media: component.styles.iter().any(motion_sensitive_rule),
         orientation_media: component.styles.iter().any(|r| {
@@ -831,6 +849,7 @@ impl StaticUi {
                             }
                         };
                         let viewport = crate::style::Viewport {
+                            features: self.features,
                             width: sample(&self.breakpoints, index % widths),
                             extra: [
                                 sample(&self.extra_axes[0], index / widths % heights),
@@ -904,7 +923,10 @@ impl StaticUi {
                     parent.and_then(|i| self.nodes[i].styles.get(state)),
                     &active,
                     0,
-                    0.,
+                    crate::style::Viewport {
+                        features: self.features,
+                        ..0f32.into()
+                    },
                 )?);
             }
             (styles, Arc::from(live_styles), Arc::new(lookup))

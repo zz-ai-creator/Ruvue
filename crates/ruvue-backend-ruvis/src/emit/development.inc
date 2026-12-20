@@ -207,7 +207,7 @@ fn templates() -> ViewTable<Template> {
         inset_outlines:table(variants.clone().map(|v|v.inset_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
         outer_outlines:table(variants.clone().map(|v|v.outer_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
         outline_offsets:table(variants.clone().map(|v|v.outline_offset.unwrap_or_default())),
-        interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.contain_scroll,v.plain_control,v.hide_scrollbars))),
+        interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.contain_scroll,v.plain_control,v.hide_scrollbars,v.pointer_excluded))),
         typography:table(variants.clone().map(|v|{
             let t=&v.typography;
             (t.spacing,table(t.features.iter().copied()),table(t.variations.iter().copied()))

@@ -1,5 +1,5 @@
 use super::*;
-use ruvue_backend_ruvis::{Program, compile_program};
+use ruvue_backend_ruvis::Program;
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 
@@ -247,6 +247,10 @@ pub(super) fn capabilities() -> Value {
         "display":["none","block","inline","initial","unset"],
         "limits":["single select indicator visibility only","appearance:none suppresses the indicator","no picker panel styling"]
     });
+    capabilities["cssLite"]["pointerEvents"] = json!({
+        "requires":"pointer-events=1","values":["auto","none","initial","inherit","unset"],
+        "inherited":true,"keyboardFocusUnaffected":true
+    });
     capabilities["cssLite"]["scrollbarParts"] = json!({
         "selector":"::-webkit-scrollbar",
         "display":["none","block","initial","unset"],
@@ -474,11 +478,6 @@ pub fn execute(o: &Options) -> Result<Value> {
         }
         _ => {}
     }
-    let compile = if cmd == "test" {
-        ruvue_backend_ruvis::compile_test_program
-    } else {
-        compile_program
-    };
     let selection = env::var("RUVUE_DEV_HOST").unwrap_or_else(|_| "auto".into());
     if !matches!(selection.as_str(), "auto" | "required" | "off") {
         return Err("Expected RUVUE_DEV_HOST=auto, required or off".into());
@@ -494,19 +493,15 @@ pub fn execute(o: &Options) -> Result<Value> {
     if o.watch && !eligible {
         return Err("--watch requires the development host".into());
     }
-    let compiled = if o.watch || o.ui {
-        ruvue_backend_ruvis::compile_watch(&o.entry, o.project.as_ref().map(|p| p.resolver()))
-    } else if eligible {
-        ruvue_backend_ruvis::compile_development(
-            &o.entry,
-            cmd == "test",
-            o.project.as_ref().map(|p| p.resolver()),
-        )
-    } else if let Some(project) = &o.project {
-        ruvue_backend_ruvis::compile_project(&o.entry, cmd == "test", project.resolver())
-    } else {
-        compile(&o.entry)
-    };
+    let watching = o.watch || o.ui;
+    let compiled = ruvue_backend_ruvis::compile_for_renderer(
+        &o.entry,
+        cmd == "test" && !watching,
+        o.project.as_ref().map(|p| p.resolver()),
+        eligible || watching,
+        watching,
+        renderer_features(o)?,
+    );
     let program = match compiled {
         Ok(p) => p,
         Err(e) if o.json => {
@@ -815,6 +810,9 @@ pub fn execute(o: &Options) -> Result<Value> {
             }
             if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
                 code = ruvue_backend_ruvis::listener_host(&code);
+            }
+            if supports_renderer_capability(renderer.as_deref(), "pointer-events") {
+                code = ruvue_backend_ruvis::pointer_events_host(&code);
             }
             if supports_renderer_capability(renderer.as_deref(), "raw-input") {
                 code = ruvue_backend_ruvis::media_scale_host(&code);
@@ -1158,9 +1156,13 @@ fn watch(
                     }
                 }
             }
-            let p = match ruvue_backend_ruvis::compile_watch(
+            let p = match ruvue_backend_ruvis::compile_for_renderer(
                 &o.entry,
+                false,
                 project.as_ref().map(|p| p.resolver()),
+                true,
+                true,
+                renderer_features(o)?,
             ) {
                 Ok(program) => program,
                 Err(e) => {
@@ -1350,6 +1352,11 @@ fn supports_renderer_capability(root: Option<&Path>, name: &str) -> bool {
     })
 }
 
+fn renderer_features(o: &Options) -> Result<ruvue_backend_ruvis::RendererFeatures> {
+    Ok(ruvue_backend_ruvis::RendererFeatures {
+        pointer_events: supports_renderer_capability(crate_dir(o)?.as_deref(), "pointer-events"),
+    })
+}
 fn crate_dir(o: &Options) -> Result<Option<PathBuf>> {
     let configured = o
         .ruvis_path
@@ -1547,6 +1554,13 @@ fn build(
     let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
         upgraded = ruvue_backend_ruvis::listener_host(source);
         upgraded.as_str()
+    } else {
+        source
+    };
+    let pointer_events;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "pointer-events") {
+        pointer_events = ruvue_backend_ruvis::pointer_events_host(source);
+        pointer_events.as_str()
     } else {
         source
     };

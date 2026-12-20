@@ -45,6 +45,7 @@
 - outline · `{"defaultColor": "currentColor", "shorthandOrder": "any solid components", "styles": ["none", "solid", "auto (native focus)"], "textBox": true, "width": ["px", "thin", "medium", "thick"]}`
 - outlineOffset · `signed-px`
 - parser · `cssparser`
+- pointerEvents · `{"inherited": true, "keyboardFocusUnaffected": true, "requires": "pointer-events=1", "values": ["auto", "none", "initial", "inherit", "unset"]}`
 - progressParts · `{"appearance": "none", "limits": ["horizontal", "no indeterminate fill animation", "no inline-size transition"], "range": "HTML value/max, including bindings", "track": "::-webkit-progress-bar", "value": ["::-webkit-progress-value", "::-moz-progress-bar", "::-ms-fill"]}`
 - pseudoClassAliases · `{":-moz-focusring": ":focus-visible", ":-moz-placeholder": ":placeholder-shown", ":-ms-input-placeholder": ":placeholder-shown"}`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
