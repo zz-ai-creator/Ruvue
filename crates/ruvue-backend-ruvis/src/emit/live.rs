@@ -1588,9 +1588,13 @@ impl Pass<'_> {
                 Role::Binding if a.name == "hidden" && !n.root && n.tag != "dialog" => link
                     .inline
                     .push(("hidden".into(), binding(&a.value, a.byte)?)),
-                Role::Binding if a.name == "v-show" => link
-                    .inline
-                    .push(("v-show".into(), binding(&a.value, a.byte)?)),
+                Role::Binding
+                    if a.name == "v-show"
+                        || (a.name == "rv-content-open" && a.spelling == "@[details-content]") =>
+                {
+                    link.inline
+                        .push(("v-show".into(), binding(&a.value, a.byte)?))
+                }
                 _ if a.spelling == ":disabled" => link.disabled = Some(binding(&a.value, a.byte)?),
                 _ if a.spelling == "disabled" => {
                     if !matches!(a.value.as_str(), "" | "disabled") {

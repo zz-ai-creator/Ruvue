@@ -10,7 +10,7 @@ from native_hosts import NativeHosts
 out = Path(__file__).resolve().parents[2] / "target/css-disclosure"
 out.mkdir(parents=True, exist_ok=True)
 source = """<template><window width="400px" height="300px">
-<details><summary>More</summary><button>Inside</button></details>
+<details><summary>More</summary><button hidden>Secret</button><button>Inside</button></details>
 <details open><summary>Other</summary><button>Second</button></details>
 <button>After</button>
 </window></template>
@@ -26,6 +26,7 @@ details:open > summary {height:40px}
 
 def state(label, content, opened):
     return [
+        {"assertHidden": "Secret"},
         {"assertSemantics": {"label": label, "role": "Button", "expanded": opened}},
         {"assertBounds": {"label": label, "width": 160 if opened else 120,
                           "height": 40 if opened else 32, "tolerance": 0}},
@@ -73,7 +74,8 @@ with sync_playwright() as pw:
             raise AssertionError(step)
     browser.close()
 
-for invalid, diagnostic in (("<summary>Alone</summary>", "inside details"),
+for invalid, diagnostic in (("<details><summary>A</summary><summary>B</summary></details>", "single summary"),
+                            ("<summary>Alone</summary>", "inside details"),
                             ("<details><button>Body</button></details>", "leading summary"),
                             ('<details name="g"><summary>Title</summary></details>', "Grouped details")):
     bad = out / "Bad.rv"
@@ -89,3 +91,32 @@ for content in (source, source.replace('<script lang="rust">type State = ();</sc
         if result.returncode:
             raise RuntimeError((result.stdout + result.stderr)[:2500])
         print(mode, "disclosure state and focus passed")
+
+# Changing author visibility while collapsed must not expose either child.
+dynamic = """<script setup lang="ts">
+const shown=ref(false)
+function change(){shown.value=!shown.value}
+</script>
+<template><window width="400px" height="300px">
+<details><summary>Toggle</summary>
+<button v-show="shown">Positive</button>
+<button :hidden="shown">Negative</button>
+</details><button @click="change()">Change</button>
+</window></template>"""
+(out / "App.rv").write_text(dynamic, encoding="utf8")
+steps = []
+for action, positive, negative in [
+    (None, False, False), ("Change", False, False), ("Toggle", True, False),
+    ("Change", False, True), ("Toggle", False, False), ("Toggle", False, True),
+]:
+    if action:
+        steps.append({"click": action})
+    for label, visible in [("Positive", positive), ("Negative", negative)]:
+        steps.append({"assertVisible" if visible else "assertHidden": label})
+(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+hosts = NativeHosts()
+for mode in ("required", "off"):
+    result = hosts.run(cli, out, mode)
+    if result.returncode:
+        raise RuntimeError((result.stdout + result.stderr)[:2500])
+    print(mode, "independent disclosure and author visibility passed")

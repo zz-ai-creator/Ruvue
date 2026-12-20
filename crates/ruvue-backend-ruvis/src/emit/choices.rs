@@ -694,15 +694,13 @@ pub(super) fn disclosures(c: &mut Component) -> ResultAt<()> {
             summary.attributes.push(attr(":aria-expanded", &open, at));
             n.attributes.push(attr(":rv-disclosure", &open, at));
             for child in elements {
-                if child.source_tag == "summary"
-                    || child
-                        .attributes
-                        .iter()
-                        .any(|a| matches!(a.name.as_str(), "v-show" | "hidden"))
-                {
-                    return Err((child.byte,"Use a single summary and place visibility conditions inside a details content element".into()));
+                if child.source_tag == "summary" {
+                    return Err((child.byte, "Use a single summary inside details".into()));
                 }
-                child.attributes.push(attr(":v-show", &open, at));
+                // Keep disclosure suppression independent of author visibility.
+                let mut gate = attr(":rv-content-open", &open, at);
+                gate.spelling = "@[details-content]".into();
+                child.attributes.push(gate);
             }
         }
         for child in &mut n.children {
