@@ -261,6 +261,22 @@
         ]
       }
     },
+    "intrinsicSizes": {
+      "gridTracks": [
+        "min-content",
+        "max-content",
+        "fit-content(px or %)"
+      ],
+      "height": "stretch or intrinsic on flex and grid items",
+      "minMaxBounds": false,
+      "widthAndFlexBasis": [
+        "min-content",
+        "max-content",
+        "fit-content",
+        "fit-content(px or %)",
+        "stretch"
+      ]
+    },
     "itemBlockification": [
       "inline-block",
       "inline-grid",

@@ -54,6 +54,17 @@ fn list(
                 .ok()?;
                 continue;
             }
+            Token::Function(n) if *n == "fit-content" => {
+                let limit = p
+                    .parse_nested_block(|q| {
+                        let start = q.position();
+                        q.next()?;
+                        super::length(q.slice_from(start).trim(), false)
+                            .ok_or_else(ParseError::<()>::unexpected_token)
+                    })
+                    .ok()?;
+                sizes.push(format!("fit_content({limit})"));
+            }
             Token::Function(n) if *n == "minmax" => {
                 p.parse_nested_block(|q| {
                     while q.next().is_ok() {}

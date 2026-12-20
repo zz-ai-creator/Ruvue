@@ -183,6 +183,12 @@ pub(super) fn capabilities() -> Value {
         "children":["inline-block","inline-flex","inline-grid"],
         "scope":"homogeneous in-flow children of blocks","parentFontStrut":false
     });
+    capabilities["cssLite"]["intrinsicSizes"] = json!({
+        "widthAndFlexBasis":["min-content","max-content","fit-content","fit-content(px or %)","stretch"],
+        "height":"stretch or intrinsic on flex and grid items",
+        "gridTracks":["min-content","max-content","fit-content(px or %)"],
+        "minMaxBounds":false
+    });
     capabilities["cssLite"]["gridShorthands"] = json!({
         "grid-template":"explicit rows / columns","grid":"explicit or one auto-flow axis"
     });

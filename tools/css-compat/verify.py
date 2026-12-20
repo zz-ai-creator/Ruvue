@@ -76,13 +76,13 @@ def main():
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check")
     run("imports", *python, HERE / "run.py", cli, out / "imports")
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
-    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "hue", "orientation", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
+    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "hue", "orientation", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
     run("disclosure", *python, HERE / "disclosure.py", cli, "--browser", browser)
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")
     run("siblings-flex", *python, HERE / "siblings.py", cli, "--browser", browser, "--flex", "--strict")
     run("gallery", *python, GALLERY / "gallery.py", "--cli", cli, "--browser", browser)
-    for name in ("interaction", "text_case", "open_state", "overlay_state", "overlay_relations", "editable"):
+    for name in ("interaction", "text_case", "open_state", "overlay_state", "overlay_relations", "editable", "intrinsic_text"):
         run(name, *python, HERE / (name + ".py"), cli)
     run("release", *python, ROOT / "tools/motion/release.py", cli)
     if digest(cli) != fingerprint:

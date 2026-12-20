@@ -195,7 +195,25 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
         $($other)*
         _=>panic!("Invalid length {}",$v)
     }}}
-    macro_rules! track {($v:expr)=>{measure!($v,("auto",_)=>auto(),("fr",x)=>fr(x.trim_end_matches(')').parse::<f32>().unwrap()),)}}
+    macro_rules! dimension {($v:expr)=>{measure!($v,
+        ("auto",_)=>auto(),
+        ("min_content",_)=>Dimension::min_content(),
+        ("max_content",_)=>Dimension::max_content(),
+        ("stretch",_)=>Dimension::stretch(),
+        ("fit_content",_)=>Dimension::fit_content(),
+        ("fit_content_px",x)=>Dimension::fit_content_px(x.trim_end_matches(')').parse().unwrap()),
+        ("fit_content_percent",x)=>Dimension::fit_content_percent(x.trim_end_matches(')').parse().unwrap()),
+    )}}
+    macro_rules! track_size {($v:expr,$($extra:tt)*)=>{measure!($v,
+        ("auto",_)=>auto(),
+        ("min_content",_)=>min_content(),
+        ("max_content",_)=>max_content(),
+        $($extra)*
+    )}}
+    macro_rules! track {($v:expr)=>{track_size!($v,
+        ("fit_content",x)=>fit_content(measure!(x,)),
+        ("fr",x)=>fr(x.trim_end_matches(')').parse::<f32>().unwrap()),
+    )}}
     for (key,value) in input {
         let computed;
         let v:&str=match value {
@@ -235,13 +253,13 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                 .filter(|p| !p.is_empty())
         };
         match key.as_str() {
-            "size.width" => s.size.width = measure!(v,("auto",_)=>auto(),),
-            "size.height" => s.size.height = measure!(v,("auto",_)=>auto(),),
+            "size.width" => s.size.width = dimension!(v),
+            "size.height" => s.size.height = dimension!(v),
             "min_size.width" => s.min_size.width = measure!(v,("auto",_)=>auto(),),
             "min_size.height" => s.min_size.height = measure!(v,("auto",_)=>auto(),),
             "max_size.width" => s.max_size.width = measure!(v,("auto",_)=>auto(),),
             "max_size.height" => s.max_size.height = measure!(v,("auto",_)=>auto(),),
-            "flex_basis" => s.flex_basis = measure!(v,("auto",_)=>auto(),),
+            "flex_basis" => s.flex_basis = dimension!(v),
             "gap.width" => s.gap.width = measure!(v,),
             "gap.height" => s.gap.height = measure!(v,),
             "border.top" => s.border.top = measure!(v,),
@@ -349,7 +367,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                         if let Some(args) = t.strip_prefix("minmax(") {
                             let (min, max) =
                                 args.strip_suffix(')').unwrap().split_once(',').unwrap();
-                            minmax(measure!(min,("auto",_)=>auto(),), track!(max))
+                            minmax(track_size!(min,), track!(max))
                         } else {
                             track!(t)
                         }
@@ -362,7 +380,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                         if let Some(args) = t.strip_prefix("minmax(") {
                             let (min, max) =
                                 args.strip_suffix(')').unwrap().split_once(',').unwrap();
-                            minmax(measure!(min,("auto",_)=>auto(),), track!(max))
+                            minmax(track_size!(min,), track!(max))
                         } else {
                             track!(t)
                         }
@@ -375,7 +393,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                         if let Some(args) = t.strip_prefix("minmax(") {
                             let (min, max) =
                                 args.strip_suffix(')').unwrap().split_once(',').unwrap();
-                            minmax(measure!(min,("auto",_)=>auto(),), track!(max))
+                            minmax(track_size!(min,), track!(max))
                         } else {
                             track!(t)
                         }
@@ -388,7 +406,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                         if let Some(args) = t.strip_prefix("minmax(") {
                             let (min, max) =
                                 args.strip_suffix(')').unwrap().split_once(',').unwrap();
-                            minmax(measure!(min,("auto",_)=>auto(),), track!(max))
+                            minmax(track_size!(min,), track!(max))
                         } else {
                             track!(t)
                         }

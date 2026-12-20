@@ -68,3 +68,10 @@ Pure 按钮组的初始、聚焦和稳定帧仍有局部差异。原始规则给
 orientation 以 Scene 当前逻辑尺寸判断，宽大于高为 landscape，其余为 portrait。与宽度、主题和减少动画偏好独立组合，规则与关键帧使用相同条件。RVUI 原有媒体字节的低位仍表示减少动画，第二位表示需要方向变体。没有方向查询时原编码保持不变。旧宿主不能读取启用方向查询的新文档。
 
 `orientation.py` 比较 240×320、240×240、320×240、321×240 的整张 Chrome 截图，开发和静态 Rust 宿主八次对照 RGB 均一致。原生侧逐尺寸独立启动，未验证同一原生窗口连续缩放。forced-colors 和主要输入设备信息尚缺可靠的宿主来源，仍保留诊断。
+
+### 固有尺寸
+
+- width、flex-basis 和 flex 的基准值复用 Taffy Dimension。支持 min-content、max-content、fit-content、stretch 和带像素或百分比上限的 fit-content()。Chrome 159 不接受普通宽度上的函数形式，此项只按 Taffy 能力记录。
+- Flex 和 Grid 子项的 height 复用同一组值。普通块高度仅额外接入 stretch。min-width、max-width 和相应高度限制中的固有值仍保留诊断。
+- 显式和隐式 Grid 轨道支持 min-content、max-content、minmax() 的固有边界和单独的 fit-content() 轨道。
+- `intrinsic.py` 按原始 RGB 比较宽度、Flex 基准与高度、Grid 轨道在切换和恢复时的渲染。`intrinsic_text.py` 在同一字体引擎里比较 fit-content 与自然宽度，并检查 stretch 和外边距。两宿主本次文字宽度分别为 62、62、240 像素，测试不依赖固定字宽。

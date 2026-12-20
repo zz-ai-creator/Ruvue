@@ -26,6 +26,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - gridShorthands · `{"grid": "explicit or one auto-flow axis", "grid-template": "explicit rows / columns"}`
 - individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`
 - interaction · `{"appearance": ["button", "checkbox", "radio", "progress", "select-indicator"], "cursor": ["auto", "default", "pointer", "text", "grab", "grabbing", "crosshair", "move", "col-resize", "row-resize", "ew-resize", "ns-resize", "not-allowed", "no-drop", "none"], "overscrollBehavior": {"scope": "wheel-chain-both-axes", "values": ["auto", "contain", "none"]}, "userSelect": {"target": "scene-text", "values": ["auto", "text", "none"]}}`
+- intrinsicSizes · `{"gridTracks": ["min-content", "max-content", "fit-content(px or %)"], "height": "stretch or intrinsic on flex and grid items", "minMaxBounds": false, "widthAndFlexBasis": ["min-content", "max-content", "fit-content", "fit-content(px or %)", "stretch"]}`
 - itemBlockification · `inline-block` `inline-grid` `inline-flex`
 - layoutShorthands · `place-items` `place-content` `place-self` `flex-flow` `gap`
 - liveRelations · `{"maxPredicates": 10, "operators": [":checked", ":has(compound)", ":has(> compound)", "+", "~"], "projectedRows": true, "sources": ["type", "class", "static-attribute", "input:checked"]}`

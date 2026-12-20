@@ -150,7 +150,39 @@ fn signed(s: &str, allow: bool) -> Option<String> {
     }
     length(s, allow)
 }
+// Dimension keywords are not valid for margins, insets or padding.
+// Taffy resolves them for preferred sizes and flex bases, not min/max bounds.
+fn intrinsic(s: &str) -> Option<String> {
+    let lower = s.to_ascii_lowercase();
+    let s = lower.as_str();
+    let ctor = match s {
+        "min-content" => "min_content()".to_string(),
+        "max-content" => "max_content()".to_string(),
+        "fit-content" => "fit_content()".to_string(),
+        "stretch" => "stretch()".to_string(),
+        _ => {
+            let limit = s.strip_prefix("fit-content(")?.strip_suffix(')')?;
+            let limit = limit.trim();
+            if let Some(n) = limit.strip_suffix('%') {
+                format!("fit_content_percent({:?})", number(n)? / 100.)
+            } else {
+                format!("fit_content_px({:?})", px(limit)?)
+            }
+        }
+    };
+    Some(format!("Dimension::{ctor}"))
+}
+fn dimension(s: &str) -> Option<String> {
+    length(s, true).or_else(|| intrinsic(s))
+}
 fn track(s: &str, allow_fr: bool) -> Option<String> {
+    let lower = s.to_ascii_lowercase();
+    let s = lower.as_str();
+    match s {
+        "min-content" => return Some("min_content()".into()),
+        "max-content" => return Some("max_content()".into()),
+        _ => {}
+    }
     if let Some(n) = s.strip_suffix("fr").filter(|_| allow_fr) {
         return Some(format!("fr({:?})", number(n)?));
     }
@@ -1905,6 +1937,18 @@ impl Style {
                     style.set(d, first, a, node, use_dark).ok_or_else(bad)?;
                     style.set(d, end, b, node, use_dark).ok_or_else(bad)?;
                 } else {
+                    if first == "height"
+                        && !v.eq_ignore_ascii_case("stretch")
+                        && intrinsic(v).is_some()
+                        && !parent
+                            .and_then(|p| p.layout.get("display"))
+                            .is_some_and(|d| {
+                                matches!(d.as_str(), "Display::Flex" | "Display::Grid")
+                            })
+                    {
+                        // Block height supports stretch, but has no content measurement path.
+                        return Err(bad());
+                    }
                     style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
                 }
                 if d.name == "border-color" {
@@ -2817,11 +2861,11 @@ impl Style {
                     .insert("flex_grow".into(), format!("{:?}", number(g)?));
                 self.layout
                     .insert("flex_shrink".into(), format!("{:?}", number(s)?));
-                self.layout.insert("flex_basis".into(), length(b, true)?);
+                self.layout.insert("flex_basis".into(), dimension(b)?);
                 return Some(());
             }
             "flex-grow" | "flex-shrink" => format!("{:?}", number(v)?),
-            "flex-basis" => length(v, true)?,
+            "flex-basis" => dimension(v)?,
             "position" => match v {
                 "absolute" => "Position::Absolute",
                 "relative" => "Position::Relative",
@@ -3024,6 +3068,8 @@ impl Style {
                     || matches!(key, "top" | "bottom" | "left" | "right")
                 {
                     signed(v, true)?
+                } else if matches!(key, "width" | "height") {
+                    dimension(v)?
                 } else {
                     length(v, auto)?
                 };
@@ -4322,6 +4368,48 @@ mod selector_list_tests {
         assert!(!css_box("text-wrap-mode:nowrap").unwrap().wrap);
         assert!(css_box("text-wrap:balance").is_err());
     }
+    #[test]
+    fn intrinsic_dimensions_keep_constraints_and_tracks_separate() {
+        let child = |css: &str| {
+            let src = format!(
+                r#"<template><div><div class="item"/></div></template><style>.item {{{css}}}</style>"#
+            );
+            let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            Style::lower(
+                &c.root.children[0],
+                &c.styles.iter().collect::<Vec<_>>(),
+                None,
+                &[],
+                0,
+                800.,
+            )
+        };
+        for (value, ctor) in [
+            ("miN-content", "min_content()"),
+            ("max-content", "max_content()"),
+            ("stretch", "stretch()"),
+            ("fit-content", "fit_content()"),
+            ("fit-content(75%)", "fit_content_percent(0.75)"),
+            ("fit-content(36px)", "fit_content_px(36.0)"),
+        ] {
+            let result = child(&format!("width:{value}")).unwrap();
+            assert_eq!(result.layout["size.width"], format!("Dimension::{ctor}"));
+        }
+        for css in [
+            "min-width:min-content",
+            "max-height:max-content",
+            "margin:fit-content",
+            "padding:stretch",
+            "width:fit-content(-1px)",
+            "width:fit-content(30fr)",
+            "grid-template-columns:fit-content",
+            "grid-template-columns:fit-content(1fr)",
+            "grid-template-columns:minmax(fit-content(10px),1fr)",
+        ] {
+            assert!(child(css).is_err(), "{css}");
+        }
+    }
+
     #[test]
     fn grid_shorthand_resets_implicit_tracks_only_for_grid() {
         let x = css_box("display:grid;grid-auto-rows:30px;grid-template:20px / 1fr 2fr").unwrap();

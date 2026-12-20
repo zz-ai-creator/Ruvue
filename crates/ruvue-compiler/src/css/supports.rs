@@ -76,6 +76,19 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
         ) {
             let max = property.starts_with("max-");
             let supported = match q.next()? {
+                Token::Function(name) if name.eq_ignore_ascii_case("fit-content") => {
+                    let valid = q.parse_nested_block(|v| {
+                        Ok(match v.next()? {
+                            Token::Number { value, .. } => *value == 0.,
+                            Token::Percentage { unit_value, .. } => *unit_value >= 0.,
+                            Token::Dimension { value, unit, .. } => {
+                                *value >= 0. && unit.eq_ignore_ascii_case("px")
+                            }
+                            _ => false,
+                        })
+                    })?;
+                    valid && matches!(property, "width" | "height")
+                }
                 Token::Number { value, .. } => *value == 0.,
                 Token::Percentage { unit_value, .. } => *unit_value >= 0.,
                 Token::Dimension { value, unit, .. } => {
@@ -97,6 +110,9 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
                 Token::Ident(name) => match name.to_ascii_lowercase().as_str() {
                     "inherit" | "initial" | "unset" | "revert" | "revert-layer" => {
                         return Err(ParseError::unexpected_token());
+                    }
+                    "min-content" | "max-content" | "fit-content" | "stretch" => {
+                        matches!(property, "width" | "height")
                     }
                     "auto" => !max,
                     "none" => max,
