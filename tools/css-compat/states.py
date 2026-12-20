@@ -111,6 +111,10 @@ verify([bounds("Token", 160, 40), {"key": "Tab"}, {"assertFocused": "Model"},
        "daisyUI drawer root token and rollback", linked=True)
 assert sheet.read_bytes() == drawer
 
+if "--browser" in sys.argv:
+    subprocess.run([sys.executable, "-X", "utf8", root / "filter.py", sys.argv[1],
+                    "--browser", sys.argv[sys.argv.index("--browser") + 1], "--drawer"], check=True)
+
 if "--drawer-focus" in sys.argv:
     verify([{"key": "Tab"}, {"assertFocused": "Model"}, {"key": "Tab"},
             {"assertFocused": "Toggle"}, {"key": "Space"}, bounds("Token", 120, 40),

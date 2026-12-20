@@ -768,7 +768,7 @@ fn sibling_source(atom: &str) -> Parsed<String> {
         if !class.contains(['@', '&', ',', '\u{1f}']) {
             return Ok(atom.to_owned());
         }
-    } else if !atom.contains(['(', '\u{1f}']) && atom != "@root" {
+    } else if !atom.contains(['(', ')', '&', ',', '/']) && atom != "@root" {
         return Ok(atom.to_owned());
     }
     Err(ParseError::unexpected_token())
@@ -1803,14 +1803,7 @@ fn nested_has(p: &mut Parser<'_>, parent: &str, zero: bool) -> Parsed<String> {
                 if atom.is_empty() || atom.starts_with("@!") {
                     return Err(ParseError::unexpected_token());
                 }
-                if atom.contains('\u{1f}')
-                    && !atom.starts_with('@')
-                    && !atom.contains(['(', ')', ',', '&', '/'])
-                {
-                    atoms.push(atom.to_owned());
-                } else {
-                    atoms.push(sibling_source(atom)?);
-                }
+                atoms.push(sibling_source(atom)?);
             }
             if !state.is_empty() {
                 atoms.push(sibling_source(&format!("@state({state})"))?);
@@ -1890,6 +1883,37 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             return Ok(vec![(subject, *scope)]);
         }
     }
+    if let Ok(wrapped) = p.try_parse(|q| -> Parsed<Selectors> {
+        q.expect_colon()?;
+        q.expect_function_matching("where")?;
+        q.parse_nested_block(|arg| {
+            arg.expect_delim('&')?;
+            nested_suffix(arg, parents, sheet)?
+                .into_iter()
+                .map(|(name, scope)| {
+                    let path = name
+                        .split(' ')
+                        .map(|part| {
+                            let edge = if part.ends_with('>') { ">" } else { "" };
+                            let part = part.trim_end_matches('>');
+                            let (compound, state) = part.split_once(':').unwrap_or((part, ""));
+                            if compound.contains("@!") || state.contains([':', '(']) {
+                                return Err(ParseError::unexpected_token());
+                            }
+                            let mut atoms = compound.replace('.', "&");
+                            if !state.is_empty() {
+                                atoms.push_str(&format!("&@state({state})"));
+                            }
+                            Ok(format!("@where({atoms}){edge}"))
+                        })
+                        .collect::<Parsed<Vec<_>>>()?;
+                    Ok((path.join(" "), scope))
+                })
+                .collect()
+        })
+    }) {
+        return nested_suffix(p, &wrapped, sheet);
+    }
     p.expect_delim('&')?;
     nested_suffix(p, parents, sheet)
 }
@@ -1957,37 +1981,26 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
         return parents
             .iter()
             .map(|(name, scope)| {
-                let simple = name
-                    .replace("@self(@checked)", "@checked")
-                    .replace("@self(@indeterminate)", "@indeterminate")
-                    .replace("@self(@placeholder-shown)", "@placeholder-shown");
-                let (simple, state) = simple
-                    .split_once(':')
-                    .map_or((simple.as_str(), None), |(base, state)| (base, Some(state)));
-                if simple.contains([' ', '(', ')', '>']) {
+                // Siblings have the same ancestors. Move the final compound
+                // into the relation without changing the path to their parent.
+                let (prefix, last) = name.split_at(name.rfind(' ').map_or(0, |i| i + 1));
+                let (base, state) = last.split_once(':').unwrap_or((last, ""));
+                if base.contains("@!") {
                     return Err(ParseError::unexpected_token());
                 }
-                let mut source = simple.replace('.', "&");
-                if let Some(state) = state {
-                    if !matches!(
-                        state,
-                        "active"
-                            | "focus"
-                            | "focus-visible"
-                            | "focus-within"
-                            | "disabled"
-                            | "hover"
-                    ) {
-                        return Err(ParseError::unexpected_token());
-                    }
-                    source.push_str("&@");
-                    source.push_str(state);
+                let mut atoms = base
+                    .split('.')
+                    .map(sibling_source)
+                    .collect::<Parsed<Vec<_>>>()?;
+                if !state.is_empty() {
+                    atoms.push(sibling_source(&format!("@state({state})"))?);
                 }
+                let mut source = atoms.join("&");
                 if let Some(extra) = &extra {
                     source.push('&');
                     source.push_str(extra);
                 }
-                Ok((format!("{subject}.@{op}({source}){tail}"), *scope))
+                Ok((format!("{prefix}{subject}.@{op}({source}){tail}"), *scope))
             })
             .collect();
     }
@@ -2804,6 +2817,24 @@ mod recovery_tests {
         );
     }
 
+    #[test]
+    fn nested_sibling_prefix_and_zero_weight_are_independent() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".wrap { & > .toggle { &:checked + .next, :where(&:checked ~ .other) > .child, :where(&) {color:blue} } } .toggle { :where(&::before), :where(&:unknown) {color:red} }",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 2);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "wrap> next.@prev(toggle&@checked)",
+                "@where(wrap)> @where(other&@earlier(toggle&@checked))> child",
+                "@where(wrap)> @where(toggle)"
+            ]
+        );
+    }
     #[test]
     fn nested_edges_preserve_relation_and_focus_state() {
         let mut report = Recovery::default();

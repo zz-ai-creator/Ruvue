@@ -563,3 +563,39 @@ for key, width, height in [
     steps.append({"assertBounds": dict(label="Priority", width=110, height=30, tolerance=0)})
 check_hosts(steps, "nested references, root tokens and zero specificity passed")
 compare_browser(steps, "nested references")
+
+(out / "App.rv").write_text(r"""<template>
+<window width="400px" height="400px">
+  <div>
+    <input type="checkbox" aria-label="Outside" class="mode:toggle" v-model="state.outside"/>
+    <button class="near">Outside result</button>
+    <div class="side"><button class="leaf">Outside leaf</button></div>
+  </div>
+  <div class="wrap">
+    <input type="checkbox" aria-label="Inside" class="mode:toggle" v-model="state.inside"/>
+    <button class="near">Inside result</button>
+    <div class="side"><button class="leaf">Inside leaf</button></div>
+  </div>
+</window>
+</template>
+<script lang="rust">#[derive(Default)] struct State { outside:bool, inside:bool }</script>
+<style>
+.near {width:80px;height:30px;}
+.leaf {width:90px;height:30px;}
+.wrap { & > .mode\:toggle {
+    &:checked + .near {width:130px;}
+    :where(&:checked ~ .side) > .leaf {height:46px;}
+    :where(&:checked ~ .side > .leaf) {width:190px;}
+} }
+</style>""", encoding="utf8")
+steps = []
+for keys, w, h in [
+    ([], 80, 30), (["Tab", "Space"], 80, 30),
+    (["Tab", "Tab", "Tab", "Space"], 130, 46), (["Space"], 80, 30),
+]:
+    steps.extend({"key": key} for key in keys)
+    for label, width, height in [("Outside result", 80, 30), ("Outside leaf", 90, 30),
+                                 ("Inside result", w, 30), ("Inside leaf", 90, h)]:
+        steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
+check_hosts(steps, "nested sibling ancestry and zero specificity passed")
+compare_browser(steps, "nested sibling ancestry")

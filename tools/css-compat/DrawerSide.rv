@@ -1,0 +1,11 @@
+<template>
+  <window width="400px" height="200px">
+    <input type="checkbox" aria-label="Model" v-model="state"/>
+    <input type="checkbox" class="drawer-toggle" aria-label="Toggle" v-model="state"/>
+    <div class="drawer-side">
+      <div style="width:96px;height:64px;background-color:#b51781"></div>
+    </div>
+  </window>
+</template>
+<script lang="rust">type State=bool;</script>
+<style src="./library.css"></style>
