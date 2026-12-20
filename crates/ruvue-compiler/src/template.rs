@@ -378,7 +378,10 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
         })
         .collect::<Vec<_>>()
         .join(",");
-    if matches!(kind, "scroll" | "scrollend") {
+    if fields == ruvue_view::event_binding::EDITOR_INPUT {
+        properties =
+            "target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]".into();
+    } else if matches!(kind, "scroll" | "scrollend") {
         properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
     } else if interface == "DragEvent" {
         properties=r#"clientX:args[0],clientY:args[1],dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[2]))"#.into();
@@ -1878,9 +1881,7 @@ impl Pass<'_> {
                             if editor_path && commit {
                                 dynamic_event_helper(self.setup);
                                 properties = "...__rvDynamicFields(type,args)".into();
-                            } else if input_value {
-                                properties = "target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]".into();
-                            } else if commit {
+                            } else if commit && !input_value {
                                 properties = "target:{value:args[0]}".into();
                             }
                             if notification || plan.kind.spec().name == "click" {

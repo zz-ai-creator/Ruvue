@@ -1,0 +1,15 @@
+<script setup lang="ts">
+const title=ref("")
+const log=ref("")
+function see(e:InputEvent){
+ if(e.target && "value" in e.target) log.value+=" "+e.eventPhase+(e.defaultPrevented?"!":"")+":"+e.target.value
+}
+</script>
+<template>
+ <window width="820px" height="160px">
+  <div @beforeinput.capture="see" @beforeinput="see">
+   <input aria-label="Title" v-model="title" @beforeinput.prevent.once="see" @beforeinput="see" @input="see"/>
+  </div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

@@ -325,6 +325,13 @@ exercise dynamic reassociation or serialization of successful controls.
 
 ## Text input and model listeners
 
+Run `python tools/events/before_value.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case BeforeValue`.
+The same scenario drives HTML, Vue and the generated hosts. It checks
+the previous value during capture, target and bubble, the cancellation
+flag on a blocked first edit and the committed value after insert and delete.
+The separate Rust joint test checks IME commit, Unicode and password redaction.
+
 Run `python tools/events/editor_parent.py --browser <chrome>` and
 `python tools/events/matrix.py <cli> <ruvis> --case EditorParent`.
 The HTML and Vue probes buffer observations outside reactive state. Five

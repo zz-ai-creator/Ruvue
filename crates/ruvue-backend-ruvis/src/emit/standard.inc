@@ -28,13 +28,11 @@ fn project_native_fields(
             values.extend([V::String(p.pointer_type.into()),V::Bool(p.is_primary),V::Number(p.pressure as f64),V::Number(p.detail as f64)]);
         }
         Data::Wheel{mouse,delta,mode}=>values.extend([mouse.client_x,mouse.client_y,delta[0],delta[1],*mode as u8 as f64].map(V::Number)),
-        Data::Input{input_type,is_composing,data} if input_tree.is_some()=>{
-            let Some(value)=input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.edited_value(ctx.target())) else{return false};
-            values.extend([V::String(value),V::String(input_type.clone()),V::Bool(*is_composing),
+        Data::Input{target_value,input_type,is_composing,data}=>{
+            if target_value.is_none() && ctx.event.kind()==Kind::Input{return false}
+            values.extend([V::String(target_value.as_deref().unwrap_or_default().to_owned()),V::String(input_type.clone()),V::Bool(*is_composing),
                 data.clone().map_or_else(||/* @missing_target */V::Null,V::String)]);
         }
-        Data::Input{input_type,is_composing,data}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing),
-            data.clone().map_or_else(||/* @missing_target */V::Null,V::String)]),
         Data::FormData(data)=>values.push(V::String(data.event_json())),
         Data::Submit{submitter}=>values.push(submitter.map_or_else(||/* @missing_target */V::Null,|el|V::String(router.id(el).unwrap_or_default()))),
         Data::Base if matches!(ctx.event.kind(),Kind::Scroll|Kind::Scrollend)=>{

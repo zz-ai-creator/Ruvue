@@ -604,6 +604,7 @@ fn every_registered_interface_can_dispatch() {
                     related_target: None,
                 },
                 "InputEvent" => Data::Input {
+                    target_value: Some("".into()),
                     data: Some("中".into()),
                     input_type: "insertText".into(),
                     is_composing: false,

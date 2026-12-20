@@ -378,9 +378,22 @@ fn edit_edges() {
             .listen(el, k, Options::default(), move |_, c| {
                 l.borrow_mut().push(k);
                 if let Data::Input {
-                    data: Some(text), ..
+                    data: Some(text),
+                    target_value,
+                    ..
                 } = c.event.data()
                 {
+                    if text == "中" {
+                        assert_eq!(
+                            target_value.as_deref(),
+                            Some(if k == Beforeinput { "" } else { "中" })
+                        );
+                    } else if text == "😀" {
+                        assert_eq!(
+                            target_value.as_deref(),
+                            Some(if k == Beforeinput { "中" } else { "中😀" })
+                        );
+                    }
                     if text == "x" {
                         c.prevent_default()
                     }
@@ -456,7 +469,14 @@ fn edit_edges() {
     for kind in [Beforeinput, Input] {
         t.router
             .listen(el, kind, Options::default(), |_, c| {
-                assert!(matches!(c.event.data(), Data::Input { data: None, .. }));
+                assert!(matches!(
+                    c.event.data(),
+                    Data::Input {
+                        data: None,
+                        target_value: None,
+                        ..
+                    }
+                ));
             })
             .unwrap();
     }

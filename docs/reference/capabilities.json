@@ -8252,6 +8252,7 @@
         "interface": "InputEvent",
         "name": "beforeinput",
         "projectedFields": [
+          "target.value",
           "inputType",
           "isComposing",
           "data"

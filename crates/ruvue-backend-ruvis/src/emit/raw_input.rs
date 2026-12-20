@@ -49,7 +49,7 @@ impl Activations {
 #[derive(Default)]
 struct TextChanges {
     baseline: String,
-    edited: Option<String>,
+    edited: Option<Rc<str>>,
     // A consumed once listener (or a stopped event) did not submit a value
     // to the model. The native editor owns that edit until a new write.
     unhandled: bool,
@@ -113,9 +113,6 @@ impl InputTree {
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
     }
-    pub fn edited_value(&self, el: Element) -> Option<String> {
-        self.changes.borrow().get(&el)?.edited.clone()
-    }
     pub fn unhandled_edit(&self, h: Handle) -> bool {
         self.element(h)
             .is_some_and(|el| self.changes.borrow().get(&el).is_some_and(|s| s.unhandled))
@@ -159,12 +156,12 @@ impl InputTree {
                 return;
             };
             // Reconciled or scripted writes do not commit the rejected edit.
-            if editor.is_password() || text != editor.text() || text == baseline {
+            if editor.is_password() || text.as_ref() != editor.text() || text.as_ref() == baseline {
                 return;
             }
             text
         };
-        self.fire(el, Kind::Change, Data::TextCommit(text), false);
+        self.fire(el, Kind::Change, Data::TextCommit(text.to_string()), false);
     }
     pub fn sync_focus(&self, scene: &ui::Scene) {
         let next = scene.focused().and_then(|h| self.element(h));
@@ -674,7 +671,8 @@ impl InputTree {
                 Redo => ("historyRedo", None),
                 _ => return false,
             };
-            let payload = Data::Input {
+            let mut payload = Data::Input {
+                target_value: None,
                 data: if redacted { None } else { data },
                 input_type: input_type.to_owned(),
                 is_composing: composing,
@@ -697,6 +695,12 @@ impl InputTree {
                 state.edited = None;
             }
             *before.borrow_mut() = Some((el, selection, composing, Some(payload.clone())));
+            if !tree.router.listens_on_path(el, &[Kind::Beforeinput]) {
+                return false;
+            }
+            if !redacted && let Data::Input { target_value, .. } = &mut payload {
+                *target_value = Some(Rc::from(editor.text()));
+            }
             tree.fire(el, Kind::Beforeinput, payload, !composing)
         });
         let tree = self.clone();
@@ -709,12 +713,15 @@ impl InputTree {
             }
             let Some(editor) = s.editor(h) else { return };
             if matches!(outcome, ui::EditOutcome::Changed)
-                && let Some(data) = data
+                && let Some(mut data) = data
             {
                 if !editor.is_password()
                     && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
+                    && let Data::Input { target_value, .. } = &mut data
                 {
-                    state.edited = Some(editor.text().to_owned());
+                    let text: Rc<str> = editor.text().into();
+                    *target_value = Some(text.clone());
+                    state.edited = Some(text);
                     state.unhandled = true;
                 }
                 tree.fire(el, Kind::Input, data, false);

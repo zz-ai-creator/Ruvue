@@ -144,6 +144,8 @@ pub enum Data {
     },
     Keyboard(Key),
     Input {
+        /// Committed editor value at dispatch. Never populated for passwords.
+        target_value: Option<Rc<str>>,
         data: Option<String>,
         input_type: String,
         is_composing: bool,
