@@ -22,7 +22,6 @@ pub const HOST_EXPORTS: &[&str] = &[
     "navigator",
     "takeWebError",
     "takeResult",
-    "watchHost",
 ];
 pub const SETUP_RUNTIME: &str = concat!(include_str!("setup.js"), "\n", include_str!("bridge.js"));
 /// Public element vocabulary for native templates and tooling.

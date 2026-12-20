@@ -52,6 +52,8 @@ fn paint(c:&mut ui::Canvas2D,cmd:&app::Paint,scale:f32)->Result<(),ui::Error>{
             Quadratic(a, b) => c.quadratic_curve_to(*a, *b),
             Cubic(a, b, d) => c.bezier_curve_to(*a, *b, *d),
             Fill => c.fill(FillRule::Winding),
+            FillEvenOdd => c.fill(FillRule::EvenOdd),
+            ClipEvenOdd => c.clip(FillRule::EvenOdd),
             Stroke => c.stroke(),
             Clip => c.clip(FillRule::Winding),
             FillText(t, p) => c.fill_text(t, *p),
@@ -214,6 +216,24 @@ impl Ports{
         let c=art.context.as_mut()?;
         let point=|p:[f32;2]|p.iter().all(|f|f.is_finite());
         Some(match op{
+            W::LineCap=>V::LineCap(match c.state.line.line_cap{ui::canvas::LineCap::Butt=>app::LineCap::Butt,ui::canvas::LineCap::Round=>app::LineCap::Round,ui::canvas::LineCap::Square=>app::LineCap::Square,}),
+            W::SetLineCap(v)=>{c.state.line.line_cap=match v{app::LineCap::Butt=>ui::canvas::LineCap::Butt,app::LineCap::Round=>ui::canvas::LineCap::Round,app::LineCap::Square=>ui::canvas::LineCap::Square,};V::Bool(true)}
+            W::LineJoin=>V::LineJoin(match c.state.line.line_join{ui::canvas::LineJoin::Miter=>app::LineJoin::Miter,ui::canvas::LineJoin::Round=>app::LineJoin::Round,ui::canvas::LineJoin::Bevel=>app::LineJoin::Bevel,_=>return None}),
+            W::SetLineJoin(v)=>{c.state.line.line_join=match v{app::LineJoin::Miter=>ui::canvas::LineJoin::Miter,app::LineJoin::Round=>ui::canvas::LineJoin::Round,app::LineJoin::Bevel=>ui::canvas::LineJoin::Bevel,};V::Bool(true)}
+            W::GlobalCompositeOperation=>V::CompositeOperation(match c.state.composite{ui::BlendMode::SourceOver=>app::CompositeOperation::SourceOver,ui::BlendMode::Multiply=>app::CompositeOperation::Multiply,ui::BlendMode::Screen=>app::CompositeOperation::Screen,ui::BlendMode::Darken=>app::CompositeOperation::Darken,ui::BlendMode::Lighten=>app::CompositeOperation::Lighten,ui::BlendMode::Difference=>app::CompositeOperation::Difference,ui::BlendMode::Exclusion=>app::CompositeOperation::Exclusion,_=>return None}),
+            W::SetGlobalCompositeOperation(v)=>{c.state.composite=match v{app::CompositeOperation::SourceOver=>ui::BlendMode::SourceOver,app::CompositeOperation::Multiply=>ui::BlendMode::Multiply,app::CompositeOperation::Screen=>ui::BlendMode::Screen,app::CompositeOperation::Darken=>ui::BlendMode::Darken,app::CompositeOperation::Lighten=>ui::BlendMode::Lighten,app::CompositeOperation::Difference=>ui::BlendMode::Difference,app::CompositeOperation::Exclusion=>ui::BlendMode::Exclusion,};V::Bool(true)}
+            W::ImageSmoothingEnabled=>V::Bool(c.state.smoothing),
+            W::SetImageSmoothingEnabled(v)=>{c.state.smoothing=v;V::Bool(true)}
+            W::MiterLimit=>V::Number(f64::from(c.state.line.miter_limit)),
+            W::SetMiterLimit(v) if v.is_finite() && v>0.=>{c.state.line.miter_limit=v;V::Bool(true)}
+            W::ShadowBlur=>V::Number(f64::from(c.state.shadow.unwrap_or(([0.,0.],0.,ui::Ink::Rgba(0))).1)),
+            W::SetShadowBlur(v) if (0.0..=4096.).contains(&v)=>{c.state.shadow.get_or_insert(([0.,0.],0.,ui::Ink::Rgba(0))).1=v;V::Bool(true)}
+            W::ShadowOffsetX=>V::Number(f64::from(c.state.shadow.unwrap_or(([0.,0.],0.,ui::Ink::Rgba(0))).0[0])),
+            W::SetShadowOffsetX(v) if v.abs()<=1e8=>{c.state.shadow.get_or_insert(([0.,0.],0.,ui::Ink::Rgba(0))).0[0]=v;V::Bool(true)}
+            W::ShadowOffsetY=>V::Number(f64::from(c.state.shadow.unwrap_or(([0.,0.],0.,ui::Ink::Rgba(0))).0[1])),
+            W::SetShadowOffsetY(v) if v.abs()<=1e8=>{c.state.shadow.get_or_insert(([0.,0.],0.,ui::Ink::Rgba(0))).0[1]=v;V::Bool(true)}
+            W::ShadowColor=>V::ShadowColor(match c.state.shadow.unwrap_or(([0.,0.],0.,ui::Ink::Rgba(0))).2{ui::Ink::Rgba(v)=>v.to_be_bytes(),ui::Ink::Rgb(v)=>((v<<8)|255).to_be_bytes(),_=>return None}),
+            W::SetShadowColor(v)=>{c.state.shadow.get_or_insert(([0.,0.],0.,ui::Ink::Rgba(0))).2=ui::Ink::Rgba(u32::from_be_bytes(v));V::Bool(true)}
             W::GetTransform=>{let m=c.state.transform;V::Matrix([m.sx,m.ky,m.kx,m.sy,m.tx,m.ty])}
             W::MeasureText(t) if t.len()<=65536=>{
                 let m=c.measure_text(&t);
@@ -284,7 +304,7 @@ impl Ports{
                     _=>{}
                 }
             }
-            if matches!(cmd,app::Paint::Reset|app::Paint::FillRect(_)|app::Paint::StrokeRect(_)|app::Paint::ClearRect(_)|app::Paint::Fill|app::Paint::Stroke|app::Paint::FillText(..)|app::Paint::StrokeText(..)){
+            if matches!(cmd,app::Paint::Reset|app::Paint::FillRect(_)|app::Paint::StrokeRect(_)|app::Paint::ClearRect(_)|app::Paint::Fill|app::Paint::FillEvenOdd|app::Paint::Stroke|app::Paint::FillText(..)|app::Paint::StrokeText(..)){
                 c.sync(s,a.host).ok()?;
             }
         }

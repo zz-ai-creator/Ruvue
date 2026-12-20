@@ -3197,7 +3197,7 @@ fn script_module(
     let mut bootstrap = graph.bootstrap();
     let mut init = String::from("const __clock=null;");
     if graph.timers {
-        bootstrap.push_str(include_str!("timers.js"));
+        bootstrap.push_str(&web_binding());
         let imports = c.setup.timers.iter().cloned().collect::<Vec<_>>().join(",");
         init = format!(
             "const __clock=__newTimers(),__plan=__rv.ref('__rvSchedule','[[],0]');const {{{imports}}}=__clock.scope();"
@@ -3269,6 +3269,10 @@ fn handler(name:&str)->&'static str{{match name{{{events}_=>unreachable!()}}}}
 
 #[path = "development.rs"]
 mod development;
+
+fn web_binding() -> String {
+    include_str!("timers.js").replace("/*WEB_CONSTANTS*/", ruvue_view::web::SCRIPT)
+}
 fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     let inset = ui
         .nodes

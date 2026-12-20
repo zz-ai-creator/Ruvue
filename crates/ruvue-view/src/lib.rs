@@ -3,6 +3,7 @@ pub mod binary;
 pub mod event_binding;
 pub mod events;
 pub mod pool;
+pub mod web;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]

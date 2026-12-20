@@ -231,10 +231,11 @@ pub(super) fn capabilities() -> Value {
         "clearTimeout",
         "debounce",
         "throttle",
+        "watchHost",
         "cancel"
     ]);
     capabilities["scriptHost"] = json!({
-        "revision":9,"rust":"Tasks::host","rendererVersion":"0.2.3",
+        "revision":10,"rust":"Tasks::host","rendererVersion":"0.2.3",
         "document":{
             "level":"partial","source":"UI thread Live / Scene","aliases":false,
             "queries":["getElementById","querySelector","querySelectorAll","activeElement","defaultView","hasFocus","hidden","visibilityState"],
@@ -243,16 +244,15 @@ pub(super) fn capabilities() -> Value {
             "properties":["scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
             "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
             "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
-            "geometry":{"getBoundingClientRect":"logical viewport, pre-transform, nullable","observeLayout":"viewport and rectangular ancestor clips"},
+            "geometry":{"DOMRect":["fromRect","toJSON"],"DOMRectReadOnly":["fromRect","toJSON"],"DOMMatrix":["fromMatrix","transformPoint"],"DOMPoint":["fromPoint","matrixTransform","toJSON"],"DOMPointReadOnly":["fromPoint","matrixTransform","toJSON"],"getBoundingClientRect":"logical viewport, pre-transform, nullable"},
             "style":["classList","getComputedStyle"],
-            "watchLayout":{"clock":"component polling","delayMs":[1,2147483647],"stop":"returned function / Tasks::cancel"},
             "timers":{"rust":["Tasks::after","Tasks::every","Tasks::cancel","Tasks::after_frame","Tasks::on_web_ready"],"jsTs":"ruvue/timers"},
             "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"partial","observer":"partial"},
             "animate":"2-128 equally spaced linear opacity keyframes, unsigned duration ms, active currentTime/playState/pause/play/cancel",
             "attributes":["id","class","placeholder"],
-            "cancellation":{"AbortController":"listener group","AbortSignal":["aborted","reason","throwIfAborted","abort","timeout","any"],"rust":"Subscription drop or remove_event_listener"},
+            "cancellation":{"AbortController":"listener group","AbortSignal":["aborted","reason","throwIfAborted","abort","timeout","any","onabort","addEventListener","removeEventListener"],"rust":"Subscription drop or remove_event_listener"},
             "observers":{"PerformanceObserver":"mark and measure, supportedEntryTypes, JSON mark detail up to 65536 bytes, 512 pending","ResizeObserver":"presented border box","IntersectionObserver":"rectangular clip, takeRecords, time, rootBounds, inward rootMargin in px or %, up to 128 thresholds","delivery":"coalesced worker"},
-            "canvas":{"api":"getContext(2d)","state":["globalAlpha","strokeStyle","lineWidth","fillStyle","lineDashOffset"],"methods":["save","restore","beginPath","closePath","fill","stroke","clip","fillRect","strokeRect","clearRect","rect","moveTo","lineTo","translate","scale","rotate","arc","quadraticCurveTo","bezierCurveTo","reset","resetTransform","setTransform","transform","setLineDash","arcTo","ellipse","roundRect","getLineDash","getTransform","measureText","isPointInPath","isPointInStroke","getImageData","createImageData","putImageData","drawImage","fillText","strokeText"],"scope":"initial logical size, exclusive, paths and #rrggbb fill, drawImage from mounted 2D canvas, straight RGBA8 up to 262144 pixels, transform returns six coefficients"},
+            "canvas":{"api":"getContext(2d)","state":["globalAlpha","strokeStyle","lineWidth","fillStyle","lineDashOffset","lineCap","lineJoin","globalCompositeOperation","imageSmoothingEnabled","miterLimit","shadowBlur","shadowOffsetX","shadowOffsetY","shadowColor"],"methods":["save","restore","beginPath","closePath","fill","stroke","clip","fillRect","strokeRect","clearRect","rect","moveTo","lineTo","translate","scale","rotate","arc","quadraticCurveTo","bezierCurveTo","reset","resetTransform","setTransform","transform","setLineDash","arcTo","ellipse","roundRect","getLineDash","getTransform","measureText","isPointInPath","isPointInStroke","getImageData","createImageData","putImageData","drawImage","fillText","strokeText"],"scope":"initial logical size, exclusive, paths and #rrggbb fill, drawImage from mounted 2D canvas, straight RGBA8 up to 262144 pixels, transform returns six coefficients"},
             "commands":["setPointerCapture","hasPointerCapture","releasePointerCapture","focus","scrollTo","scrollBy","scrollIntoView","setSelectionRange","select","insertText","undo"],
             "returns":"synchronous boolean","selection":"UTF-16 offsets, explicit direction retained while endpoints match",
             "transport":{"error":"takeWebError","errors":["callbackException","queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
@@ -260,7 +260,7 @@ pub(super) fn capabilities() -> Value {
             "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":["raw-input","edit-preview","motion-events","activation-preview"],"registryAvailable":false,"methods":["addEventListener","removeEventListener"],"nativeInput":"Router, passive worker delivery, 256 notices, shared worker delivery"},
             "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","dispatchEvent","clientWidth","clientHeight","scrollWidth","scrollHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
             "limitations":["live CSSOM","synchronous worker cancellation"],
-            "collections":"live read-only children with id-only namedItem, static NodeList.item, iteration snapshots membership",
+            "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
             "eventFields":["type","currentTarget","targetId","eventPhase","bubbles","cancelable","timeStamp","isTrusted"]
         },
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},

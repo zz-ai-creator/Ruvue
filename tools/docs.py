@@ -57,7 +57,7 @@ for name in cap["modules"]["ruvue/host"]:
 document = host["document"]
 for method in (document["queries"] + document["properties"] + document["elementQueries"] + document["style"]
                + list(document["geometry"]) + document["events"]["methods"]
-               + document["commands"] + ["watchLayout"]):
+               + document["commands"]):
     if not re.search(r"\b" + re.escape(method) + r"\b", types):
         raise SystemExit(f"Missing mounted API declaration {method}")
 output(ROOT / "types/ruvue.d.ts", types)

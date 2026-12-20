@@ -17,8 +17,8 @@ impl State {
         let Some(root)=host.document().get_element_by_id("second") else {return};
         let Ok(Some(editor))=root.query_selector(".panel > input.editor") else {return};
         if editor.get_bounding_client_rect().is_none() || !editor.matches("input.editor").unwrap_or(false) {return}
-        if editor.computed_style().is_none() || !editor.observe_layout().is_some_and(|v|v.is_intersecting) {return}
-        if !editor.focus() || host.document().active_element().is_none_or(|active|active.instance()!=editor.instance()){return}
+        if editor.computed_style().is_none() || editor.get_bounding_client_rect().is_none() {return}
+        if !editor.focus() || host.document().active_element().is_none_or(|active|!active.is_same_node(&editor)){return}
         let view=host.document().default_view();
         if !root.contains(&editor)||!editor.class_list().contains("editor")||editor.text_length()!=Some(4){return}
         if root.children().item(0).is_none_or(|n|!n.is_same_node(&editor)){return}

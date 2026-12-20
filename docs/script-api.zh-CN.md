@@ -8,14 +8,13 @@
 | get_element_by_id | getElementById | 精确匹配，树序首项，缺失时 None / null |
 | query_selector、query_selector_all | querySelector、querySelectorAll | 静态结果，树序去重，元素查询排除自身 |
 | matches、closest、parent_element | matches、closest、parentElement | closest 包含自身，按需上溯 |
-| instance、is_connected | token、isConnected | 重排保持身份，卸载失效，重新挂载分配新身份。同一组件作用域内按实例复用脚本对象 |
+| is_same_node、is_connected | isSameNode、isConnected | 重排保持身份，卸载失效，重新挂载分配新身份。同一组件作用域内按实例复用脚本对象 |
 | get_bounding_client_rect | getBoundingClientRect | 最近布局的视口逻辑像素，变换前，可空，不强制重排 |
 | focus、active_element | focus、activeElement | UI 线程执行后返回布尔值，焦点从 Scene 读取 |
 | scroll_to、scroll_by、scroll_into_view | scrollTo、scrollBy、scrollIntoView | 逻辑像素，位置用 scrollLeft 和 scrollTop，支持 block、inline、behavior，默认 start、nearest、auto。同帧重复操作按当前偏移校正已呈现的几何。完全裁剪时默认调用回退到逐层显示最近边缘，无法保证 start 对齐，平滑或需要其他精确对齐时可能返回 false |
 | set_selection_range、selection、select | setSelectionRange、selectionStart / End、select | UTF-16，脚本设置的方向保留至选区端点发生可观察变化，密码输入限制读取 |
 | selected_text、insert_text、undo | selectedText、insertText、undo | 编辑器扩展 |
 | class_list、computed_style | classList、getComputedStyle | 只读列表与 opacity、zIndex 子集 |
-| observe_layout、Tasks::watch_layout | observeLayout、watchLayout | 视口及可用矩形裁剪，显式 watchLayout 按给定间隔轮询，取消用 Tasks::cancel 或返回函数 |
 | add_event_listener、remove_event_listener | addEventListener、removeEventListener | Router 真实事件，被动通知 |
 
 选择器支持 ASCII 标签、星号、#id、.class、[id]、空格、子代与逗号，最多 4096 UTF-8 字节。超出子集时 Rust 返回 UnsupportedSelector，JS 抛出 RangeError，诊断 RUVUE-DOM-0012。
@@ -26,17 +25,19 @@
 
 CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、requiresVm、timing 和已知限制。示例命令为 ruvue api scrollTo --json 和 ruvue api performance.timeOrigin --json。任务仅保留 Rust 的 after、every 和脚本的 setTimeout、setInterval，允许 1 至 2147483647 毫秒。debounce、throttle 和按键取消属于任务扩展。
 
-窗口在帧、观察记录、输入、剪贴板结果或环境变化就绪时合并通知。Rust 通过 Tasks::on_web_ready(key, &[WebSource::Layout], callback) 按源注册组件回调，空切片订阅所有源，使用 Tasks::cancel 取消。显式 watch_host 和 watch_layout 保留调用者选定的采样周期。回调应读取自己持有的订阅，其他组件也可能触发同一窗口的通知。脚本由所属 Worker 分发，每轮按调度器编号批量消费帧和布局，用户设置的定时器独立执行。工作线程交付可晚于实际绘制，不能承诺浏览器的绘制前执行顺序。队列持续满载会推迟通知。响应式修改在批末投影，回调修改 v-if 后，尚未实际卸载的组件仍可能收到本批事件。
+窗口在帧、观察记录、输入、剪贴板结果或环境变化就绪时合并通知。Rust 通过 Tasks::on_web_ready(key, &[WebSource::Layout], callback) 按源注册组件回调，空切片订阅所有源，使用 Tasks::cancel 取消。监听几何变化使用 ResizeObserver 或 IntersectionObserver。通用的主动采样属于 Tasks::watch_host 与 ruvue/timers 的 watchHost 扩展，调用者显式指定周期。回调应读取自己持有的订阅，其他组件也可能触发同一窗口的通知。脚本由所属 Worker 分发，每轮按调度器编号批量消费帧和布局，用户设置的定时器独立执行。工作线程交付可晚于实际绘制，不能承诺浏览器的绘制前执行顺序。队列持续满载会推迟通知。响应式修改在批末投影，回调修改 v-if 后，尚未实际卸载的组件仍可能收到本批事件。
 
-事件分发按注册记录快照执行，回调内重新注册留到下次。脚本通过 new document.defaultView.AbortController() 创建控制器，向 addEventListener 传入 {signal: controller.signal}，abort() 取消一组监听。支持 aborted、reason 和 throwIfAborted()，也可用窗口上的 AbortSignal.abort(reason)、any(signals) 和 timeout(ms)。信号仅用于本窗口的取消，不提供通用 EventTarget。Rust 用 Subscription 的所有权、显式 remove_event_listener 或释放一组句柄管理取消。
+事件分发按注册记录快照执行，回调内重新注册留到下次。脚本通过 new document.defaultView.AbortController() 创建控制器，向 addEventListener 传入 {signal: controller.signal}，abort() 取消一组监听。支持 aborted、reason 和 throwIfAborted()，也可用窗口上的 AbortSignal.abort(reason)、any(signals) 和 timeout(ms)。支持同一窗口内的组合取消、onabort 和 abort 事件监听与解绑。组合信号可以跨组件使用，创建组件卸载不会切断取消链。信号不提供通用 dispatchEvent。Rust 用 Subscription 的所有权、显式 remove_event_listener 或释放一组句柄管理取消。
 
 IntersectionObserver.takeRecords() 消费当前待交付记录，每个目标只保留最新值。PerformanceObserver 支持 observe({entryTypes:["mark","measure"]})、takeRecords() 和 disconnect()。Rust 使用 WebWindow::observe_performance 及返回句柄的 take_records。每窗口最多 256 个性能观察者，每个最多 512 条待交付记录。清除历史时间线不会移除已经入队的记录。
 
 Canvas 2D 新增 reset、resetTransform、setTransform、transform、setLineDash、arcTo、ellipse 和 roundRect。变换接受六个数值，圆角接受一至四个数字，Rust 使用四角数组。虚线最多 1024 个数字，用 lineDashOffset 读写偏移。沿用绘图方法的布尔接受结果，不提供 DOMMatrix 重载。
 
-Canvas 的 getTransform() 返回六个二维分量，getLineDash() 返回当前虚线。支持 isPointInPath、isPointInStroke、measureText、createImageData、getImageData、putImageData。像素为直通 RGBA8，每次最多 262144 个像素，脚本使用 Uint8ClampedArray。drawImage 的源限于已初始化 2D 上下文的挂载画布，支持目标位置、缩放及裁剪重载。命中、测量、位图和绘制使用 Ruvis 实际画布。
+Canvas 的 getTransform() 返回二维 DOMMatrix，Rust 对应 DomMatrix，getLineDash() 返回当前虚线。支持 isPointInPath、isPointInStroke、measureText、createImageData、getImageData、putImageData。像素为直通 RGBA8，每次最多 262144 个像素，脚本使用 Uint8ClampedArray。drawImage 的源限于已初始化 2D 上下文的挂载画布，支持目标位置、缩放及裁剪重载。命中、测量、位图和绘制使用 Ruvis 实际画布。
 
-DOMRect 提供 fromRect 和 toJSON。querySelectorAll 的静态集合提供 item，children.namedItem 仅按 id 匹配。PerformanceObserver.supportedEntryTypes 列出 mark 和 measure。performance.mark 的 detail 限可序列化的 JSON，最大 64 KiB。回调异常进入宿主诊断，后续回调继续执行。
+Canvas 状态直接读写 Ruvis。lineCap 接受 butt、round 和 square，lineJoin 接受 miter、round 和 bevel，miterLimit 为有限正数。imageSmoothingEnabled 接受布尔值。globalCompositeOperation 仅支持 source-over、multiply、screen、darken、lighten、difference、exclusion。shadowColor 使用 #rrggbb 或 #rrggbbaa，shadowBlur 使用 Ruvis 的位图像素半径，范围 0 至 4096，shadowOffsetX/Y 的绝对值上限为 1 亿。渲染效果受底层滤镜实现影响。fill 和 clip 接受 nonzero 或 evenodd，Rust 带规则的方法为 fill_with_rule、clip_with_rule。状态随 save 和 restore 一同保存恢复。
+
+DOMRect 和 DOMRectReadOnly 提供 fromRect 与 toJSON。DOMPoint、DOMPointReadOnly 支持 fromPoint、matrixTransform 和 toJSON。DOMMatrix 限二维，构造函数接受六个系数，fromMatrix 接受 a 到 f，transformPoint 保留点的 z 和 w，平移按 w 加权。Rust 对应 DomPoint 和 DomMatrix。未提供 CSS 变换字符串解析、三维矩阵或完整 DOMMatrix 方法集。querySelectorAll 的静态集合提供 item、keys、values、entries、forEach 和迭代器，children.namedItem 仅按 id 匹配。PerformanceObserver.supportedEntryTypes 列出 mark 和 measure。performance.mark 的 detail 限可序列化的 JSON，按序列化后的 UTF-8 计算，超过 64 KiB 返回 null 或 None。回调异常进入宿主诊断，后续回调继续执行。
 
 以下接口均为部分实现。只使用当前 RVUI。查询建议先运行 ruvue api 方法名 --json，再查看类型声明。所有脚本接口从 ruvue/host 导入 document 或 navigator。窗口对象取 document.defaultView，Rust 使用 host.document().default_view()。
 

@@ -128,10 +128,33 @@ host-memory.py 在 10 轮和 100 轮资源重挂载中分别采样 20 次、188 
 
 ### 暂缓暴露的接口
 
-Ruvis 的可见布局边界无法可靠还原 CSS 内容盒，ResizeObserver 暂不提供 contentRect 和 contentBoxSize。动画时钟移除时尚不能在脚本端可靠区分完成、取消与卸载，暂缓 ready 和 finished。声明式提交缺少逐次 DOM 变更记录，暂缓 MutationObserver 和任意树写入。二维变换只读出六个分量。DOMMatrix、DOMPoint、Path2D 与 OffscreenCanvas 涉及独立对象、路径资源及跨线程所有权，未声明这些构造器。完整边界见[脚本 API](script-api.zh-CN.md)。
+Ruvis 的可见布局边界无法可靠还原 CSS 内容盒，ResizeObserver 暂不提供 contentRect 和 contentBoxSize。动画时钟移除时尚不能在脚本端可靠区分完成、取消与卸载，暂缓 ready 和 finished。声明式提交缺少逐次 DOM 变更记录，暂缓 MutationObserver 和任意树写入。AA13 已提供二维矩阵和点。Path2D 与 OffscreenCanvas 涉及路径资源及跨线程所有权，暂未声明。完整边界见[脚本 API](script-api.zh-CN.md)。
 
 ### Z 轮验收结果
 
 使用 Ruvis 872a25b，三名独立 AI 评审对上述分工范围复审通过。修复前的构建未能通过新增的 Inspect 用例，最终构建的 QuickJS 和 V8 均通过 JS 与 TS 两条路径。运行时与后端单测 117 项通过、3 项忽略，资源释放 2 项、CLI 能力查询、Node 绑定、TypeScript 严格检查通过。宿主 API 36 组 271 步，Studio 20 组 1877 步，监听器生命周期每引擎 46 步，混合实例清空与活动两种场景结果一致。
 
 桌面空闲探针首次运行稳定期记录了输入、唤醒和工作线程事件，断言失败。保留原断言重跑，两种引擎在 400 至 1400 毫秒间均无呈现、唤醒和工作线程事件。包含启动和关闭的 1600 毫秒内各记录 11 帧和 3 个工作线程事件。该结果只描述采样窗口。
+
+## AA0–AA19 目标与复评
+
+| 目标 | 实施与验收 |
+| --- | --- |
+| AA0、AA6 | 移除元素上的布局采样及其 Rust 对应接口。主动读取使用 getBoundingClientRect，观察变化使用 Observer。通用 watchHost 只从 ruvue/timers 导出。 |
+| AA1、AA2、AA9 | 组合取消链独立于创建组件。支持 abort 事件、原型识别和超时。PerformanceObserver 及主动采样更新返回 Promise 供统一异常处理。 |
+| AA3、AA7 | 帧请求以一条有序消息提交。队列繁忙时按序恢复，忽略已取消任务。桌面按注册来源过滤唤醒。 |
+| AA4、AA5 | 身份比较使用 isSameNode 和 is_same_node。移除公开挂载编号，颜色与集合辅助函数私有化。 |
+| AA8、AA10 | ruvue-view/src/web.rs 定义就绪掩码和像素、虚线、性能详情上限，生成脚本常量。性能详情限制按序列化 UTF-8 字节数执行。 |
+| AA11、AA12 | 画布线条、平滑、混合、阴影与填充规则直接操作 Ruvis Canvas2D，支持范围见[脚本接口](script-api.zh-CN.md)。 |
+| AA13 | 提供二维矩阵、点、只读几何与集合迭代。 |
+| AA14、AA15 | 使用 tools/web-bindings.cjs、tools/web-pressure.py、tools/web-idle.py、宿主、类型和单元测试。独立审查按调度、生命周期、画布与契约分工。 |
+| AA16 | 布局与视口入队失败时保留未交付的状态，下次呈现重试。键盘事件保持原有独立路径。 |
+| AA17 | 原生扩展私有映射回所属元素，验证 native.cut 调用和内部身份不可见。 |
+| AA18 | onabort 和监听器按注册顺序分发，覆盖重复取消和解绑。 |
+| AA19 | 补全 CLI 几何静态构造、集合及信号成员清单与单项查询。 |
+
+### AA 轮验收结果
+
+使用未改动的 Ruvis 872a25b。三名独立 AI 评审对调度、脚本生命周期、画布及接口契约分别复核，AA16–AA19 修复后均通过。运行时、后端、编译器、视图单测共 190 项通过，3 项忽略。资源释放 2 项、CLI 能力查询、Node 绑定测试、TypeScript 严格检查和生成文档检查通过。宿主 API 36 组 271 步，Studio 20 组 1877 步。QuickJS 与 V8 各通过监听器 46 步，混合组件清空和活动场景的身份记录一致。
+
+压力测试实际交付两种脚本引擎各 1025 次布局回调及原生 1024 次帧回调。桌面探针核对布局、帧及异步性能回调异常。两种引擎的 400 至 1400 毫秒稳定采样段没有呈现、唤醒和 Worker 事件。显式任务、网络、开发热重载等不在 Web 就绪调度空闲结论之内。

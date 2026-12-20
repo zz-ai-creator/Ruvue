@@ -17,7 +17,7 @@ mod observation;
 pub use effects::*;
 mod selectors;
 mod transport;
-pub use geometry::DomRect;
+pub use geometry::{DomMatrix, DomPoint, DomRect};
 pub use observation::{
     LayoutObservation, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions,
     StyleSnapshot,
@@ -118,9 +118,6 @@ impl Document {
     }
 }
 impl WebElement {
-    pub fn instance(&self) -> u64 {
-        self.instance
-    }
     fn call(&self, op: WebOp) -> WebValue {
         self.host.invoke(self.instance, op)
     }
@@ -161,13 +158,6 @@ impl WebElement {
     }
     pub fn computed_style(&self) -> Option<StyleSnapshot> {
         if let WebValue::Style(v) = self.call(WebOp::Style) {
-            Some(v)
-        } else {
-            None
-        }
-    }
-    pub fn observe_layout(&self) -> Option<LayoutObservation> {
-        if let WebValue::Layout(v) = self.call(WebOp::Layout) {
             Some(v)
         } else {
             None

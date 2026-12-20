@@ -21,14 +21,14 @@ function edit() {
   if (!root || document.querySelectorAll("#second").length !== 1) return
   const editor = root.querySelector(".panel > input.editor")
   if (!editor || !editor.matches("input.editor") || !editor.getBoundingClientRect()) return
-  if (editor.closest(".panel")?.token !== root.token || editor.parentElement?.token !== root.token) return
+  if (!root.isSameNode(editor.closest(".panel")) || !root.isSameNode(editor.parentElement)) return
   if (root.children !== root.children || root.children[0] !== editor || root.childElementCount !== 1) return
   if (!root.contains(editor) || editor.contains(root) || !editor.isSameNode(root.lastElementChild)) return
   if (editor.ownerDocument !== document || root.previousElementSibling?.id !== "first") return
   if (editor.tagName !== "INPUT" || editor.getAttribute("CLASS") !== "editor") return
   if (editor.value !== second.value || editor.textLength !== 4 || !document.defaultView.innerWidth) return
   if (!editor.classList.contains("editor") || !getComputedStyle(editor)) return
-  if (!editor.observeLayout()?.isIntersecting) return
+  if (!editor.getBoundingClientRect()) return
   if (editor !== document.querySelector("#second > input") || editor.parentElement !== root) return
   const view = document.defaultView
   if (!view.matchMedia("(min-width: 1px)")?.matches || view.performance.now() < 0) return

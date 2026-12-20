@@ -98,7 +98,6 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
             ("partial", "WebElement", "WebElement", "geometry")
         }
         _ if listed(&api["events"]["methods"]) => ("partial", "WebElement", "WebElement", "events"),
-        "watchLayout" => ("native", "Tasks", "WebElement", "watchLayout"),
         "setTimeout" | "setInterval" | "clearTimeout" | "clearInterval" => {
             let rust = match name {
                 "setTimeout" => "Tasks::after",
@@ -148,7 +147,31 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
                 json!({"name":name,"level":"partial","rust":"WebWindow::performance_now","jsTs":"document.defaultView.performance.now()"}),
             );
         }
-        "DOMRect"
+        "DOMRectReadOnly.fromRect"
+        | "DOMRectReadOnly.toJSON"
+        | "DOMPoint.fromPoint"
+        | "DOMPointReadOnly.fromPoint"
+        | "DOMPointReadOnly.matrixTransform"
+        | "DOMPoint.toJSON"
+        | "DOMPointReadOnly.toJSON"
+        | "DOMMatrix.fromMatrix"
+        | "AbortSignal.throwIfAborted"
+        | "AbortSignal.aborted"
+        | "AbortSignal.reason"
+        | "DOMRectReadOnly"
+        | "DOMPoint"
+        | "DOMPointReadOnly"
+        | "DOMMatrix"
+        | "DOMMatrix.transformPoint"
+        | "DOMPoint.matrixTransform"
+        | "NodeList.entries"
+        | "NodeList.keys"
+        | "NodeList.values"
+        | "NodeList.forEach"
+        | "AbortSignal.addEventListener"
+        | "AbortSignal.removeEventListener"
+        | "AbortSignal.onabort"
+        | "DOMRect"
         | "DOMRect.fromRect"
         | "DOMRect.toJSON"
         | "NodeList.item"
@@ -160,6 +183,23 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
         | "AbortSignal.any" => {
             let (rust, scope) = match name {
                 "HTMLCollection.namedItem" => ("HtmlCollection::named_item", "id only"),
+                "DOMRectReadOnly.fromRect" | "DOMRectReadOnly.toJSON" | "DOMRectReadOnly" => {
+                    ("DomRect::new", "signed extents")
+                }
+                "DOMPoint.fromPoint"
+                | "DOMPointReadOnly.fromPoint"
+                | "DOMPointReadOnly.matrixTransform"
+                | "DOMPoint.toJSON"
+                | "DOMPointReadOnly.toJSON"
+                | "DOMPoint"
+                | "DOMPointReadOnly"
+                | "DOMPoint.matrixTransform" => ("DomPoint", "homogeneous point, 2D transform"),
+                "DOMMatrix.fromMatrix" | "DOMMatrix" | "DOMMatrix.transformPoint" => {
+                    ("DomMatrix", "six coefficients, 2D only")
+                }
+                "NodeList.entries" | "NodeList.keys" | "NodeList.values" | "NodeList.forEach" => {
+                    ("slice::iter", "static membership")
+                }
                 "NodeList.item" => ("slice::get", "static membership"),
                 "IntersectionObserver.takeRecords" => {
                     ("LayoutObserver::take_record", "latest per target")

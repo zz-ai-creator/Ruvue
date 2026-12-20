@@ -42,7 +42,7 @@
 | S1 | Document、WebElement | 挂载树查询子集、稳定实例编号、无 ID 节点、祖先和静态结果 |
 | S2 | DomRect、getBoundingClientRect、activeElement、focus | 变换前最近布局、UI 线程同步焦点操作。同步重排与完整视口盒未支持 |
 | S3 | events::Router、addEventListener | 真实输入使用同一路由，工作线程被动接收通知 |
-| S4 | StyleSnapshot、watchLayout、Tasks、ruvue/timers、native.motion | 只读样式、轮询观察、宿主时钟和关键帧。保留独立宿主命名与时序 |
+| S4 | StyleSnapshot、Tasks、ruvue/timers、native.motion | 只读样式、显式任务采样、宿主时钟和关键帧。保留独立宿主命名与时序 |
 | S5 | [浏览器对照](../tools/web-contract.py)、[类型验收](../tools/web-api-contract.ts)、[多引擎场景](../tools/host-api.py) | 有限合约对照。没有覆盖浏览器全部 Web Platform Tests |
 
 执行方法和 Rust、JS、TS 对照表见[脚本接口](script-api.zh-CN.md)。

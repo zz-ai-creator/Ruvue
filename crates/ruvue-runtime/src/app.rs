@@ -114,16 +114,7 @@ mod references;
 pub use references::*;
 /// Window readiness bits shared with the generated worker binding.
 #[doc(hidden)]
-pub struct WebChanges;
-impl WebChanges {
-    pub const FRAME: u8 = 1;
-    pub const LAYOUT: u8 = 2;
-    pub const INPUT: u8 = 4;
-    pub const VIEWPORT: u8 = 8;
-    pub const WINDOW: u8 = 16;
-    pub const CLIPBOARD: u8 = 32;
-    pub const PERFORMANCE: u8 = 64;
-}
+pub use ruvue_view::web::WebChanges;
 #[derive(Default)]
 struct State {
     web_ready: u8,
@@ -275,8 +266,8 @@ impl Host {
         self.0.lock().unwrap().web_ready |= sources;
     }
     #[doc(hidden)]
-    pub fn web_ready(&self) -> bool {
-        self.0.lock().unwrap().web_ready != 0
+    pub fn pending_web_sources(&self) -> u8 {
+        self.0.lock().unwrap().web_ready
     }
     #[doc(hidden)]
     pub fn take_web_ready(&self) -> u8 {

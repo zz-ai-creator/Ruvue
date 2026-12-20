@@ -67,8 +67,8 @@ pub struct Routes {
     pub script: u8,
 }
 impl Routes {
-    pub fn interested(&self) -> bool {
-        self.script != 0 || !self.web.is_empty()
+    pub fn interested(&self, changes: u8) -> bool {
+        self.script & changes != 0 || self.web.values().any(|mask| mask & changes != 0)
     }
 }
 
@@ -184,6 +184,14 @@ impl TaskPort {
     #[doc(hidden)]
     pub fn frame_batch(&self) -> Vec<usize> {
         std::mem::take(&mut self.0.registry.lock().unwrap().frames)
+    }
+    /// Restore an unaccepted batch ahead of requests for the next presentation.
+    #[doc(hidden)]
+    pub fn retry_frames(&self, mut batch: Vec<usize>) {
+        let mut r = self.0.registry.lock().unwrap();
+        batch.retain(|id| r.slots.get(id).is_some_and(|slot| slot.frame));
+        batch.append(&mut r.frames);
+        r.frames = batch;
     }
     pub(crate) fn frame_owner(&self, id: usize) -> Option<Arc<Key>> {
         let r = self.0.registry.lock().unwrap();
@@ -348,20 +356,6 @@ impl<S> Tasks<S> {
                 update(state, value)
             }
         })
-    }
-    /// Poll a pinned mount on the component clock. Cancel with Tasks::cancel.
-    pub fn watch_layout(
-        &mut self,
-        key: &'static str,
-        element: &crate::app::WebElement,
-        ms: u32,
-        update: impl FnMut(&mut S, Option<crate::app::LayoutObservation>) + 'static,
-    ) -> Outcome<()> {
-        if ms > i32::MAX as u32 {
-            return Err(TaskError::InvalidDelay);
-        }
-        let element = element.clone();
-        self.watch_host(key, ms.into(), move |_| element.observe_layout(), update)
     }
     pub fn pending(&self, key: &str) -> bool {
         self.entries.values().any(|e| e.key == key)

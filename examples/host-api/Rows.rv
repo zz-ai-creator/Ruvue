@@ -10,14 +10,14 @@
 </template>
 <script lang="rust">
 struct Row { id: String }
-struct State { rows: Vec<Row>, pinned: u64, status: String }
+struct State { rows: Vec<Row>, pinned: Option<app::WebElement>, status: String }
 fn init() -> State {
-    State { rows: vec![Row { id:"A".into() }, Row { id:"B".into() }], pinned:0, status:"Ready".into() }
+    State { rows: vec![Row { id:"A".into() }, Row { id:"B".into() }], pinned:None, status:"Ready".into() }
 }
 impl State {
     fn reverse(&mut self, tasks: &mut Tasks<Self>) {
         if let Some(row) = tasks.host().document().query_selector_all(".row").unwrap().first() {
-            self.pinned = row.instance();
+            self.pinned = Some(row.clone());
             self.rows.reverse();
         }
     }
@@ -25,8 +25,8 @@ impl State {
         let refs = tasks.host().document().query_selector_all(".row").unwrap();
         self.status = match refs.as_slice() {
             [] => "Empty",
-            [_, item] if item.instance() == self.pinned => "Moved",
-            [a,b] if a.instance() != self.pinned && b.instance() != self.pinned => "Remounted",
+            [_, item] if self.pinned.as_ref().is_some_and(|old| item.is_same_node(old)) => "Moved",
+            [a,b] if self.pinned.as_ref().is_some_and(|old| !a.is_same_node(old) && !b.is_same_node(old)) => "Remounted",
             _ => "Unexpected",
         }.into();
     }

@@ -2,11 +2,11 @@
 function __newTimers(observe) {
     const tasks = new Map();
     // Window identity survives component boundaries. Resource ownership stays local.
-    const nodes=new WeakSet();
+    const nodes=new WeakMap();
+    const tokenOf=node=>{if(!nodes.has(node))throw TypeError("Expected a local element");return nodes.get(node)};
     const frameOwners=new Map();
     const layouts=new Map(),deliveries=new Map(),observation=new WeakMap();
-    // Matches WebChanges in ruvue-runtime.
-    const FRAME=1,LAYOUT=2,INPUT=4,VIEWPORT=8,WINDOW=16,CLIPBOARD=32,PERFORMANCE=64;
+    /*WEB_CONSTANTS*/
     let mediaCache;
     function report(error){
         let message="Callback threw an unprintable value";
@@ -22,33 +22,87 @@ function __newTimers(observe) {
     }
     const call=(...args)=>JSON.parse(__rvHost(...args));
     const signals=new WeakMap();
+    // A derived signal can outlive the component that composed it.
+    class AbortSignal {
+        constructor(key){
+            if(key!==signals)throw TypeError("Use AbortController");
+            signals.set(this,{signal:this,aborted:false,reason:undefined,callbacks:new Set(),events:new Map(),onabort:null})
+        }
+        get aborted(){return signals.get(this).aborted}
+        get reason(){return signals.get(this).reason}
+        throwIfAborted(){if(this.aborted)throw this.reason}
+        get onabort(){return signals.get(this).onabort}
+        set onabort(fn){
+            const state=signals.get(this);
+            state.onabort=typeof fn==="function"?fn:null;
+            if(!state.onabort)state.events.delete(null);
+            else if(!state.aborted&&!state.events.has(null))state.events.set(null,{})
+        }
+        addEventListener(type,fn,options){
+            const s=signals.get(this),source=cancellation(options);
+            if(type!=="abort"||typeof fn!=="function"||s.aborted||source?.aborted||s.events.has(fn))return false;
+            s.events.set(fn,{unlink:bindAbort(source,()=>this.removeEventListener(type,fn))});
+            return true
+        }
+        removeEventListener(type,fn){
+            const events=signals.get(this).events;
+            if(type!=="abort"||typeof fn!=="function"||!events.has(fn))return false;
+            events.get(fn).unlink?.();
+            return events.delete(fn)
+        }
+        static abort(reason){const c=new AbortController();c.abort(reason);return c.signal}
+        static timeout(ms){
+            if(!Number.isInteger(ms)||ms<0||ms>2147483647)throw RangeError("Invalid timeout");
+            const c=new AbortController(),id=++serial;
+            const clear=()=>{tasks.delete(id);cachedTimers=cachedSnapshot=undefined};
+            tasks.set(id,{ms:Math.max(1,ms),repeat:false,clear,fn:()=>c.abort(Object.assign(Error("Timed out"),{name:"TimeoutError"}))});
+            cachedTimers=cachedSnapshot=undefined;
+            return c.signal
+        }
+        static any(inputs){
+            const states=Array.from(inputs,s=>{
+                const state=signals.get(s);
+                if(!state)throw TypeError("Expected AbortSignal");
+                return state
+            });
+            const c=new AbortController();
+            const first=states.find(s=>s.aborted);
+            if(first){c.abort(first.reason);return c.signal}
+            const releases=[];
+            for(const s of new Set(states))releases.push(bindAbort(s,()=>{
+                for(const release of releases)release();
+                c.abort(s.reason)
+            }));
+            return c.signal
+        }
+    }
     let cancelling;
     class AbortController{
-        constructor(){
-            const state={aborted:false,reason:undefined,callbacks:new Set()};
-            const signal=Object.freeze({
-                get aborted(){return state.aborted},
-                get reason(){return state.reason},
-                throwIfAborted(){if(state.aborted)throw state.reason}
-            });
-            signals.set(signal,state);
-            Object.defineProperty(this,"signal",{value:signal})
-        }
+        constructor(){Object.defineProperty(this,"signal",{value:new AbortSignal(signals)})}
         abort(reason){
             const state=signals.get(this.signal);
             if(state.aborted)return;
             state.aborted=true;
             state.reason=reason===undefined?Object.assign(Error("Aborted"),{name:"AbortError"}):reason;
             if(cancelling){cancelling.push(state);return}
-            cancelling=[state];
+            const batch=cancelling=[state];
             try{
-                for(const current of cancelling){
+                for(const current of batch){
                     for(const cancel of current.callbacks){
                         try{cancel()}catch(e){report(e)}
                     }
                     current.callbacks.clear()
                 }
             }finally{cancelling=undefined}
+            for(const s of batch){
+                const target=s.signal,event=Object.freeze({type:"abort",target,currentTarget:target});
+                const handlers=[...s.events];
+                for(const [fn,row] of handlers)if(s.events.get(fn)===row){
+                    row.unlink?.();
+                    invoke(()=>(fn??s.onabort).call(target,event))
+                }
+                s.events.clear()
+            }
         }
     }
     function cancellation(options){
@@ -65,14 +119,41 @@ function __newTimers(observe) {
     }
     let serial=0, owner;
     const route=()=>owner??=call("subscription");
-    class DOMRect{
-        constructor(x=0,y=0,width=0,height=0){this.x=+x;this.y=+y;this.width=+width;this.height=+height}
-        static fromRect({x,y,width,height}={}){return new DOMRect(x,y,width,height)}
+    class DOMRectReadOnly{
+        constructor(x=0,y=0,width=0,height=0){
+            Object.defineProperties(this,Object.fromEntries(Object.entries({x,y,width,height}).map(([k,v])=>[k,{value:+v,enumerable:true,writable:new.target===DOMRect}])))
+        }
+        static fromRect({x,y,width,height}={}){return new this(x,y,width,height)}
         get left(){return Math.min(this.x,this.x+this.width)}
         get top(){return Math.min(this.y,this.y+this.height)}
         get right(){return Math.max(this.x,this.x+this.width)}
         get bottom(){return Math.max(this.y,this.y+this.height)}
         toJSON(){const {x,y,width,height,left,top,right,bottom}=this;return {x,y,width,height,left,top,right,bottom}}
+    }
+    class DOMRect extends DOMRectReadOnly{}
+    class DOMPointReadOnly{
+        constructor(x=0,y=0,z=0,w=1){
+            Object.defineProperties(this,Object.fromEntries(Object.entries({x,y,z,w}).map(([k,v])=>[k,{value:+v,enumerable:true,writable:new.target===DOMPoint}])))
+        }
+        static fromPoint({x,y,z,w}={}){return new this(x,y,z,w)}
+        matrixTransform(matrix={}){return DOMMatrix.fromMatrix(matrix).transformPoint(this)}
+        toJSON(){const {x,y,z,w}=this;return {x,y,z,w}}
+    }
+    class DOMPoint extends DOMPointReadOnly{}
+    class DOMMatrix{
+        constructor(init=[1,0,0,1,0,0]){
+            if(typeof init==="string"||init?.length!==6)throw TypeError("Expected six 2D coefficients");
+            [this.a,this.b,this.c,this.d,this.e,this.f]=Array.from(init,Number)
+        }
+        static fromMatrix(init={}){
+            if(Object.keys(init).some(k=>!["a","b","c","d","e","f"].includes(k)))throw TypeError("Only a..f are supported");
+            const {a=1,b=0,c=0,d=1,e=0,f=0}=init;
+            return new DOMMatrix([a,b,c,d,e,f])
+        }
+        get is2D(){return true}
+        transformPoint({x=0,y=0,z=0,w=1}={}){
+            return new DOMPoint(this.a*x+this.c*y+this.e*w,this.b*x+this.d*y+this.f*w,z,w)
+        }
     }
     const rectangle=r=>r?DOMRect.fromRect(r):null;
     const intersectionEntry=(target,{rect,intersectionRect,intersectionRatio,isIntersecting,time,rootBounds})=>({
@@ -199,7 +280,7 @@ function __newTimers(observe) {
                 let previous;
                 const id = add(() => {
                     const value = read(), key = JSON.stringify(value);
-                    if (key !== previous) { previous = key; update(value); }
+                    if (key !== previous) { previous = key; return update(value); }
                 }, ms, true);
                 return () => clear(id);
             }
@@ -240,7 +321,7 @@ function __newTimers(observe) {
                 const capture = typeof options === "boolean" ? options : !!options?.capture;
                 if(!live||signal?.aborted)return false;
                 for (const row of listeners.values()) {
-                    if (row.el.token===el.token && row.type===type && row.fn===fn && row.capture===capture) {
+                    if (tokenOf(row.el)===tokenOf(el) && row.type===type && row.fn===fn && row.capture===capture) {
                         if (remove) {
                             // There can be a pending once delivery and a newer
                             // registration of the same function at the same time.
@@ -254,7 +335,7 @@ function __newTimers(observe) {
                 if (remove || fn==null) return removed;
                 if (typeof fn!=="function") throw TypeError("Expected event callback");
                 const id=call("subscription");
-                if (!web(el.token,{subscribe:[type,capture,once,id]}))
+                if (!web(tokenOf(el),{subscribe:[type,capture,once,id]}))
                     return false;
                 const row={type,capture,once,el,fn,id};
                 row.unlink=bindAbort(signal,()=>detach(row));
@@ -267,17 +348,18 @@ function __newTimers(observe) {
             const references = new Map();
             const weak = typeof WeakRef === "function";
             let sweepAt = 128;
+            const nativeOwners=new WeakMap();
             class NativeElement {
-                constructor(token) {Object.defineProperty(this,"token",{value:token})}
+                constructor(element){nativeOwners.set(this,element)}
             }
             for (const key of ["collection","listen","canvas","drawing","profile","motion","measure","announce","pick"]) {
                 NativeElement.prototype[key] = function(value) {
-                    return live ? call("native",this.token,JSON.stringify({[key]:value})) : null;
+                    return live ? call("native",tokenOf(nativeOwners.get(this)),JSON.stringify({[key]:value})) : null;
                 };
             }
             for (const key of ["report","nextFrame","cut","copy","paste"]) {
                 NativeElement.prototype[key] = function() {
-                    return live ? call("native",this.token,JSON.stringify(key)) : null;
+                    return live ? call("native",tokenOf(nativeOwners.get(this)),JSON.stringify(key)) : null;
                 };
             }
             function nodeList(ids){
@@ -331,11 +413,11 @@ function __newTimers(observe) {
                     const targets=new Map();
                     const remove=target=>{
                         if(!nodes.has(target))return;
-                        const id=targets.get(target.token);
-                        if(!targets.delete(target.token))return;
+                        const id=targets.get(tokenOf(target));
+                        if(!targets.delete(tokenOf(target)))return;
                         layouts.delete(id);
                         if(!targets.size)observers.delete(this);
-                        web(target.token,{unobserve:id})
+                        web(tokenOf(target),{unobserve:id})
                     };
                     const disconnect=()=>{for(const id of targets.values())remove(layouts.get(id).target)};
                     observation.set(this,{kind,fn,targets,remove,disconnect});
@@ -343,12 +425,12 @@ function __newTimers(observe) {
                 observe(target,options){
                     if(!nodes.has(target))throw TypeError("Expected a local element");
                     if(options!==undefined)throw TypeError("Observer options unsupported");
-                    target=reference(target.token);
+                    target=reference(tokenOf(target));
                     const state=observation.get(this);
-                    if(state.targets.has(target.token))return;
-                    const id=web(target.token,{observe:[state.kind==="resize"?"resize":{intersection:{thresholds:this.thresholds,margin:state.margin}},route()]});
+                    if(state.targets.has(tokenOf(target)))return;
+                    const id=web(tokenOf(target),{observe:[state.kind==="resize"?"resize":{intersection:{thresholds:this.thresholds,margin:state.margin}},route()]});
                     if(!id)throw Error("Observation unavailable");
-                    state.targets.set(target.token,id);
+                    state.targets.set(tokenOf(target),id);
                     observers.set(this,state.disconnect);
                     layouts.set(id,{target,observer:this});
 
@@ -363,7 +445,7 @@ function __newTimers(observe) {
                     for(const id of observation.get(this).targets.values()){
                         const row=layouts.get(id),target=row.target;
                         if(row.pending===null)continue;
-                        const record=row.pending??web(target.token,{readObservation:id});
+                        const record=row.pending??web(tokenOf(target),{readObservation:id});
                         row.pending=undefined;
                         if(record)entries.push(intersectionEntry(target,record))
                     }
@@ -489,7 +571,7 @@ function __newTimers(observe) {
                     };
                     state.deliver=()=>{
                         const entries=state.take();
-                        if(entries.length)fn.call(this,{
+                        if(entries.length)return fn.call(this,{
                             getEntries:()=>entries.slice(),
                             getEntriesByName:(name,type)=>entries.filter(e=>e.name===name&&(type===undefined||e.entryType===type)),
                             getEntriesByType:type=>entries.filter(e=>e.entryType===type)
@@ -515,7 +597,13 @@ function __newTimers(observe) {
                 mark(name,options={}){
                     if(Object.keys(options).some(k=>k!=="detail"))throw TypeError("Only mark detail is supported");
                     const detail=JSON.stringify(options.detail??null);
-                    if(detail===undefined||detail.length>65536)throw TypeError("Expected bounded JSON detail");
+                    if(detail===undefined)throw TypeError("Expected JSON detail");
+                    let bytes=0;
+                    for(const ch of detail){
+                        const n=ch.codePointAt(0);
+                        bytes+=n<128?1:n<2048?2:n<65536?3:4;
+                        if(bytes>MAX_DETAIL)return null
+                    }
                     return timing("mark",name,detail)
                 },
                 measure:(name,start,end)=>timing("measure",name,start,end),
@@ -525,37 +613,12 @@ function __newTimers(observe) {
                 clearMarks(name){timing("clearMarks",name)},
                 clearMeasures(name){timing("clearMeasures",name)}
             });
-            class AbortSignal {
-                constructor(){throw TypeError("Use AbortController")}
-                static abort(reason){const c=new AbortController();c.abort(reason);return c.signal}
-                static timeout(ms){
-                    if(!Number.isInteger(ms)||ms<0||ms>2147483647)throw RangeError("Invalid timeout");
-                    const c=new AbortController();
-                    add(()=>c.abort(Object.assign(Error("Timed out"),{name:"TimeoutError"})),Math.max(1,ms),false);
-                    return c.signal
-                }
-                static any(inputs){
-                    const states=Array.from(inputs,s=>{
-                        const state=signals.get(s);
-                        if(!state)throw TypeError("Expected AbortSignal");
-                        return state
-                    });
-                    const c=new AbortController();
-                    const first=states.find(s=>s.aborted);
-                    if(first){c.abort(first.reason);return c.signal}
-                    const releases=[];
-                    const cleanup=()=>{for(const release of releases)release();environmentHandlers.delete(cleanup)};
-                    for(const s of new Set(states))releases.push(bindAbort(s,()=>{cleanup();c.abort(s.reason)}));
-                    if(releases.length)environmentHandlers.add(cleanup);
-                    return c.signal
-                }
-            }
             const defaultView=Object.freeze({
                 ...environmentEvents(["resize","focus","blur"],()=>{
                     const v=call("viewport"),focused=environment()?.focused;
                     return {resize:v?.logical.join(","),focus:focused,blur:focused==null?null:!focused}
                 },undefined,VIEWPORT|WINDOW),
-                DOMRect,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
+                DOMRect,DOMRectReadOnly,DOMPoint,DOMPointReadOnly,DOMMatrix,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
                 matchMedia(media){
                     if(typeof media!=="string")throw TypeError("Expected a media query");
                     if(web("0",{media})==null)return null;
@@ -578,7 +641,7 @@ function __newTimers(observe) {
             const hex=Array.from({length:256},(_,n)=>n.toString(16).padStart(2,"0"));
             const integer=n=>Number.isInteger(n)&&n>=-2147483648&&n<=2147483647;
             function imageData(w,h,data){
-                if(!integer(w)||!integer(h)||w<=0||h<=0||w*h>262144)return null;
+                if(!integer(w)||!integer(h)||w<=0||h<=0||w*h>MAX_PIXELS)return null;
                 const bytes=new Uint8ClampedArray(w*h*4);
                 if(data)for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(data.slice(i*2,i*2+2),16);
                 return Object.freeze({width:w,height:h,data:bytes})
@@ -586,86 +649,116 @@ function __newTimers(observe) {
             class CanvasRenderingContext2D{
                 constructor(canvas){Object.defineProperty(this,"canvas",{value:canvas})}
                 getTransform(){
-                    const m=web(this.canvas.token,"getTransform");
+                    const m=web(tokenOf(this.canvas),"getTransform");
                     if(!m)return null;
-                    const [a,b,c,d,e,f]=m;return {a,b,c,d,e,f}
+                    return new DOMMatrix(m)
                 }
-                measureText(text){return web(this.canvas.token,{measureText:String(text)})}
+                measureText(text){return web(tokenOf(this.canvas),{measureText:String(text)})}
                 isPointInPath(x,y,rule="nonzero"){
                     if(!["nonzero","evenodd"].includes(rule))throw TypeError("Invalid fill rule");
-                    return finite(x,y)&&!!web(this.canvas.token,{isPointInPath:[[x,y],rule==="evenodd"]})
+                    return finite(x,y)&&!!web(tokenOf(this.canvas),{isPointInPath:[[x,y],rule==="evenodd"]})
                 }
-                isPointInStroke(x,y){return finite(x,y)&&!!web(this.canvas.token,{isPointInStroke:[x,y]})}
-                getLineDash(){return web(this.canvas.token,"getLineDash")}
-                get lineDashOffset(){return web(this.canvas.token,"lineDashOffset")}
-                set lineDashOffset(offset){if(finite(offset))web(this.canvas.token,{setLineDashOffset:offset})}
+                isPointInStroke(x,y){return finite(x,y)&&!!web(tokenOf(this.canvas),{isPointInStroke:[x,y]})}
+                getLineDash(){return web(tokenOf(this.canvas),"getLineDash")}
+                get lineCap(){return web(tokenOf(this.canvas),"lineCap")}
+                set lineCap(v){if(["butt","round","square"].includes(v))web(tokenOf(this.canvas),{setLineCap:v})}
+                get lineJoin(){return web(tokenOf(this.canvas),"lineJoin")}
+                set lineJoin(v){if(["miter","round","bevel"].includes(v))web(tokenOf(this.canvas),{setLineJoin:v})}
+                get globalCompositeOperation(){return web(tokenOf(this.canvas),"globalCompositeOperation")}
+                set globalCompositeOperation(v){if(["source-over","multiply","screen","darken","lighten","difference","exclusion"].includes(v))web(tokenOf(this.canvas),{setGlobalCompositeOperation:v})}
+                get imageSmoothingEnabled(){return web(tokenOf(this.canvas),"imageSmoothingEnabled")}
+                set imageSmoothingEnabled(v){if(typeof v==="boolean")web(tokenOf(this.canvas),{setImageSmoothingEnabled:v})}
+                get miterLimit(){return web(tokenOf(this.canvas),"miterLimit")}
+                set miterLimit(v){if(finite(v))web(tokenOf(this.canvas),{setMiterLimit:v})}
+                get shadowBlur(){return web(tokenOf(this.canvas),"shadowBlur")}
+                set shadowBlur(v){if(finite(v))web(tokenOf(this.canvas),{setShadowBlur:v})}
+                get shadowOffsetX(){return web(tokenOf(this.canvas),"shadowOffsetX")}
+                set shadowOffsetX(v){if(finite(v))web(tokenOf(this.canvas),{setShadowOffsetX:v})}
+                get shadowOffsetY(){return web(tokenOf(this.canvas),"shadowOffsetY")}
+                set shadowOffsetY(v){if(finite(v))web(tokenOf(this.canvas),{setShadowOffsetY:v})}
+                get shadowColor(){
+                    const c=web(tokenOf(this.canvas),"shadowColor");
+                    return c?"#"+c.slice(0,c[3]===255?3:4).map(x=>hex[x]).join(""):null
+                }
+                set shadowColor(v){
+                    if(typeof v==="string"&&/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v))
+                        web(tokenOf(this.canvas),{setShadowColor:v.slice(1).padEnd(8,"f").match(/../g).map(x=>parseInt(x,16))})
+                }
+                get lineDashOffset(){return web(tokenOf(this.canvas),"lineDashOffset")}
+                set lineDashOffset(offset){if(finite(offset))web(tokenOf(this.canvas),{setLineDashOffset:offset})}
                 createImageData(w,h){return live?imageData(Math.abs(w),Math.abs(h)):null}
                 getImageData(x,y,w,h){
-                    if(![x,y,w,h].every(integer)||!w||!h||Math.abs(w*h)>262144)return null;
+                    if(![x,y,w,h].every(integer)||!w||!h||Math.abs(w*h)>MAX_PIXELS)return null;
                     if(w<0){x+=w;w=-w}if(h<0){y+=h;h=-h}
                     if(!integer(x)||!integer(y))return null;
-                    const result=web(this.canvas.token,{getImageData:[[x,y],[w,h]]});
+                    const result=web(tokenOf(this.canvas),{getImageData:[[x,y],[w,h]]});
                     return result?imageData(w,h,result.data):null
                 }
                 putImageData(image,x,y){
                     const {width,height,data}=image;
-                    if(![width,height,x,y].every(integer)||width<=0||height<=0||width*height>262144||
+                    if(![width,height,x,y].every(integer)||width<=0||height<=0||width*height>MAX_PIXELS||
                         !(data instanceof Uint8ClampedArray)||data.length!==width*height*4)return false;
                     let packed="";
                     for(let i=0;i<data.length;i++)packed+=hex[data[i]];
-                    return !!web(this.canvas.token,{putImageData:[{width,height,data:packed},[x,y]]})
+                    return !!web(tokenOf(this.canvas),{putImageData:[{width,height,data:packed},[x,y]]})
                 }
                 drawImage(source,...args){
                     if(!nodes.has(source)||![2,4,8].includes(args.length)||!finite(...args))return false;
                     const crop=args.length===8?args.splice(0,4):null;
-                    return !!web(this.canvas.token,{drawImage:[source.token,crop,args.slice(0,2),args.length===4?args.slice(2):null]})
+                    return !!web(tokenOf(this.canvas),{drawImage:[tokenOf(source),crop,args.slice(0,2),args.length===4?args.slice(2):null]})
                 }
-                get fillStyle(){return web(this.canvas.token,"fillStyle")}
-                set fillStyle(value){this.color("fillColor",value)}
-                get strokeStyle(){return web(this.canvas.token,"strokeStyle")}
-                set strokeStyle(value){this.color("strokeColor",value)}
-                color(key,value){
+                get fillStyle(){return web(tokenOf(this.canvas),"fillStyle")}
+                set fillStyle(value){this.#color("fillColor",value)}
+                get strokeStyle(){return web(tokenOf(this.canvas),"strokeStyle")}
+                set strokeStyle(value){this.#color("strokeColor",value)}
+                #color(key,value){
                     if(typeof value!=="string"||!/^#[0-9a-f]{6}$/i.test(value))throw TypeError("Expected #rrggbb");
-                    web(this.canvas.token,{context:{[key]:[...value.slice(1).match(/../g).map(x=>parseInt(x,16)),255]}});
+                    web(tokenOf(this.canvas),{context:{[key]:[...value.slice(1).match(/../g).map(x=>parseInt(x,16)),255]}});
                 }
-                get lineWidth(){return web(this.canvas.token,"lineWidth")}
-                set lineWidth(value){if(finite(value))web(this.canvas.token,{context:{lineWidth:value}})}
-                get globalAlpha(){return web(this.canvas.token,"globalAlpha")}
-                set globalAlpha(value){if(finite(value))web(this.canvas.token,{context:{alpha:value}})}
-                arc(x,y,r,a,b,ccw=false){return finite(x,y,r,a,b)&&typeof ccw==="boolean"&&!!web(this.canvas.token,{context:{arc:[[x,y],r,a,b,ccw]}})}
-                quadraticCurveTo(u,v,x,y){return finite(u,v,x,y)&&!!web(this.canvas.token,{context:{quadratic:[[u,v],[x,y]]}})}
-                bezierCurveTo(a,b,c,d,x,y){return finite(a,b,c,d,x,y)&&!!web(this.canvas.token,{context:{cubic:[[a,b],[c,d],[x,y]]}})}
-                fillText(text,x,y){return finite(x,y)&&!!web(this.canvas.token,{context:{fillText:[String(text),[x,y]]}})}
-                strokeText(text,x,y){return finite(x,y)&&!!web(this.canvas.token,{context:{strokeText:[String(text),[x,y]]}})}
-                reset(){return !!web(this.canvas.token,{context:"reset"})}
-                resetTransform(){return !!web(this.canvas.token,{context:"resetTransform"})}
-                setTransform(...m){return m.length===6&&finite(...m)&&!!web(this.canvas.token,{context:{setTransform:m}})}
-                transform(...m){return m.length===6&&finite(...m)&&!!web(this.canvas.token,{context:{transform:m}})}
-                setLineDash(d){return Array.isArray(d)&&d.length<=1024&&finite(...d)&&!!web(this.canvas.token,{context:{setLineDash:d}})}
-                arcTo(x,y,u,v,r){return finite(x,y,u,v,r)&&!!web(this.canvas.token,{context:{arcTo:[[x,y],[u,v],r]}})}
-                ellipse(x,y,u,v,t,a,b,ccw=false){return finite(x,y,u,v,t,a,b)&&typeof ccw==="boolean"&&!!web(this.canvas.token,{context:{ellipse:[[x,y],[u,v],t,a,b,ccw]}})}
+                get lineWidth(){return web(tokenOf(this.canvas),"lineWidth")}
+                set lineWidth(value){if(finite(value))web(tokenOf(this.canvas),{context:{lineWidth:value}})}
+                get globalAlpha(){return web(tokenOf(this.canvas),"globalAlpha")}
+                set globalAlpha(value){if(finite(value))web(tokenOf(this.canvas),{context:{alpha:value}})}
+                arc(x,y,r,a,b,ccw=false){return finite(x,y,r,a,b)&&typeof ccw==="boolean"&&!!web(tokenOf(this.canvas),{context:{arc:[[x,y],r,a,b,ccw]}})}
+                quadraticCurveTo(u,v,x,y){return finite(u,v,x,y)&&!!web(tokenOf(this.canvas),{context:{quadratic:[[u,v],[x,y]]}})}
+                bezierCurveTo(a,b,c,d,x,y){return finite(a,b,c,d,x,y)&&!!web(tokenOf(this.canvas),{context:{cubic:[[a,b],[c,d],[x,y]]}})}
+                fillText(text,x,y){return finite(x,y)&&!!web(tokenOf(this.canvas),{context:{fillText:[String(text),[x,y]]}})}
+                strokeText(text,x,y){return finite(x,y)&&!!web(tokenOf(this.canvas),{context:{strokeText:[String(text),[x,y]]}})}
+                reset(){return !!web(tokenOf(this.canvas),{context:"reset"})}
+                resetTransform(){return !!web(tokenOf(this.canvas),{context:"resetTransform"})}
+                setTransform(...m){return m.length===6&&finite(...m)&&!!web(tokenOf(this.canvas),{context:{setTransform:m}})}
+                transform(...m){return m.length===6&&finite(...m)&&!!web(tokenOf(this.canvas),{context:{transform:m}})}
+                setLineDash(d){return Array.isArray(d)&&d.length<=MAX_DASH&&finite(...d)&&!!web(tokenOf(this.canvas),{context:{setLineDash:d}})}
+                arcTo(x,y,u,v,r){return finite(x,y,u,v,r)&&!!web(tokenOf(this.canvas),{context:{arcTo:[[x,y],[u,v],r]}})}
+                ellipse(x,y,u,v,t,a,b,ccw=false){return finite(x,y,u,v,t,a,b)&&typeof ccw==="boolean"&&!!web(tokenOf(this.canvas),{context:{ellipse:[[x,y],[u,v],t,a,b,ccw]}})}
                 roundRect(x,y,w,h,r=0){
                     const d=Array.isArray(r)?r:[r];
                     if(!d.length||d.length>4||!finite(x,y,w,h,...d))return false;
                     const [a,b=a,c=a,f=b]=d;
-                    return !!web(this.canvas.token,{context:{roundRect:[[x,y,w,h],[a,b,c,f]]}})
+                    return !!web(tokenOf(this.canvas),{context:{roundRect:[[x,y,w,h],[a,b,c,f]]}})
                 }
-                save(){return !!web(this.canvas.token,{context:"save"})}
-                restore(){return !!web(this.canvas.token,{context:"restore"})}
-                beginPath(){return !!web(this.canvas.token,{context:"begin"})}
-                closePath(){return !!web(this.canvas.token,{context:"close"})}
-                fill(){return !!web(this.canvas.token,{context:"fill"})}
-                stroke(){return !!web(this.canvas.token,{context:"stroke"})}
-                clip(){return !!web(this.canvas.token,{context:"clip"})}
-                fillRect(x,y,width,height){return finite(x,y,width,height) && !!web(this.canvas.token,{context:{fillRect:[x,y,width,height]}})}
-                strokeRect(x,y,width,height){return finite(x,y,width,height) && !!web(this.canvas.token,{context:{strokeRect:[x,y,width,height]}})}
-                clearRect(x,y,width,height){return finite(x,y,width,height) && !!web(this.canvas.token,{context:{clearRect:[x,y,width,height]}})}
-                rect(x,y,width,height){return finite(x,y,width,height) && !!web(this.canvas.token,{context:{rect:[x,y,width,height]}})}
-                moveTo(x,y){return finite(x,y) && !!web(this.canvas.token,{context:{move:[x,y]}})}
-                lineTo(x,y){return finite(x,y) && !!web(this.canvas.token,{context:{line:[x,y]}})}
-                translate(x,y){return finite(x,y) && !!web(this.canvas.token,{context:{translate:[x,y]}})}
-                scale(x,y){return finite(x,y) && !!web(this.canvas.token,{context:{scale:[x,y]}})}
-                rotate(radians){return finite(radians) && !!web(this.canvas.token,{context:{rotate:radians}})}
+                save(){return !!web(tokenOf(this.canvas),{context:"save"})}
+                restore(){return !!web(tokenOf(this.canvas),{context:"restore"})}
+                beginPath(){return !!web(tokenOf(this.canvas),{context:"begin"})}
+                closePath(){return !!web(tokenOf(this.canvas),{context:"close"})}
+                fill(rule="nonzero"){
+                    if(!["nonzero","evenodd"].includes(rule))throw TypeError("Invalid fill rule");
+                    return !!web(tokenOf(this.canvas),{context:rule==="evenodd"?"fillEvenOdd":"fill"})
+                }
+                stroke(){return !!web(tokenOf(this.canvas),{context:"stroke"})}
+                clip(rule="nonzero"){
+                    if(!["nonzero","evenodd"].includes(rule))throw TypeError("Invalid fill rule");
+                    return !!web(tokenOf(this.canvas),{context:rule==="evenodd"?"clipEvenOdd":"clip"})
+                }
+                fillRect(x,y,width,height){return finite(x,y,width,height) && !!web(tokenOf(this.canvas),{context:{fillRect:[x,y,width,height]}})}
+                strokeRect(x,y,width,height){return finite(x,y,width,height) && !!web(tokenOf(this.canvas),{context:{strokeRect:[x,y,width,height]}})}
+                clearRect(x,y,width,height){return finite(x,y,width,height) && !!web(tokenOf(this.canvas),{context:{clearRect:[x,y,width,height]}})}
+                rect(x,y,width,height){return finite(x,y,width,height) && !!web(tokenOf(this.canvas),{context:{rect:[x,y,width,height]}})}
+                moveTo(x,y){return finite(x,y) && !!web(tokenOf(this.canvas),{context:{move:[x,y]}})}
+                lineTo(x,y){return finite(x,y) && !!web(tokenOf(this.canvas),{context:{line:[x,y]}})}
+                translate(x,y){return finite(x,y) && !!web(tokenOf(this.canvas),{context:{translate:[x,y]}})}
+                scale(x,y){return finite(x,y) && !!web(tokenOf(this.canvas),{context:{scale:[x,y]}})}
+                rotate(radians){return finite(radians) && !!web(tokenOf(this.canvas),{context:{rotate:radians}})}
             }
             function scroll(token,key,x,y){
                 const options=typeof x==="object"&&x!==null?x:{left:x,top:y};
@@ -677,108 +770,103 @@ function __newTimers(observe) {
             class WebElement {
                 getContext(type){
                     if(type!=="2d")return null;
-                    if(!web(this.token,{context:null}))return null;
+                    if(!web(tokenOf(this),{context:null}))return null;
                     if(!contexts.has(this)){
                         contexts.set(this,new CanvasRenderingContext2D(this));
                     }
                     return contexts.get(this)
                 }
-                constructor(token) {Object.defineProperty(this,"token",{value:token,enumerable:true})}
+                constructor(key,token){if(key!==nodes)throw TypeError("Illegal constructor");nodes.set(this,token)}
                 animate(frames,duration){
                     if(!Array.isArray(frames)||frames.length<2||frames.length>128||frames.some(k=>!k||Object.keys(k).length!==1||!Number.isFinite(k.opacity)||k.opacity<0||k.opacity>1)||
                         !Number.isInteger(duration)||duration<0||duration>4294967295)throw TypeError("Expected 2–128 opacity keyframes and unsigned duration in ms");
                     animationScope??=call("subscription");
-                    const id=web(this.token,{animate:[frames,duration,animationScope]});
+                    const id=web(tokenOf(this),{animate:[frames,duration,animationScope]});
                     if(!id)return null;
-                    const token=this.token;
+                    const token=tokenOf(this);
                     return Object.freeze({
                         get currentTime(){return web(token,{animationTime:id})},
                         get playState(){const p=web(token,{animationPaused:id});return p==null?null:p?"paused":"running"},
-                        pause:()=>!!web(this.token,{pauseAnimation:[id,true]}),
-                        play:()=>!!web(this.token,{pauseAnimation:[id,false]}),
-                        cancel:()=>!!web(this.token,{cancelAnimation:id})
+                        pause:()=>!!web(tokenOf(this),{pauseAnimation:[id,true]}),
+                        play:()=>!!web(tokenOf(this),{pauseAnimation:[id,false]}),
+                        cancel:()=>!!web(tokenOf(this),{cancelAnimation:id})
                     });
                 }
                 get native(){
                     let value=nativeHandles.get(this);
-                    if (!value) { value=new NativeElement(this.token); nativeHandles.set(this,value); }
+                    if (!value) { value=new NativeElement(this); nativeHandles.set(this,value); }
                     return value;
                 }
-                querySelector(first){return reference(web(this.token,{first})?.[0])}
-                querySelectorAll(all){return nodeList(web(this.token,{all}))}
+                querySelector(first){return reference(web(tokenOf(this),{first})?.[0])}
+                querySelectorAll(all){return nodeList(web(tokenOf(this),{all}))}
                 addEventListener(type,fn,options){return listener(this,type,fn,options,false)}
                 removeEventListener(type,fn,options){return listener(this,type,fn,options,true)}
-                get isConnected(){return !!web(this.token,"connected")}
-                get parentElement(){return reference(web(this.token,"parent")?.[0])}
-                get children(){return this._view("children")}
-                get classList(){return this._view("classes")}
-                _view(key){
+                get isConnected(){return !!web(tokenOf(this),"connected")}
+                get parentElement(){return reference(web(tokenOf(this),"parent")?.[0])}
+                get children(){return this.#view("children")}
+                get classList(){return this.#view("classes")}
+                #view(key){
                     let views=collections.get(this);
                     if(!views){views=Object.create(null);collections.set(this,views)}
                     return views[key]??=collection(()=>{
-                        const values=web(this.token,key)||[];
+                        const values=web(tokenOf(this),key)||[];
                         return key==="children"?values.map(reference):values
-                    },key==="classes",this.token)
+                    },key==="classes",tokenOf(this))
                 }
                 get childElementCount(){return this.children.length}
                 get firstElementChild(){return this.children.item(0)}
-                get lastElementChild(){return reference(web(this.token,"lastChild")?.[0])}
-                get previousElementSibling(){return reference(web(this.token,"previous")?.[0])}
-                get nextElementSibling(){return reference(web(this.token,"next")?.[0])}
+                get lastElementChild(){return reference(web(tokenOf(this),"lastChild")?.[0])}
+                get previousElementSibling(){return reference(web(tokenOf(this),"previous")?.[0])}
+                get nextElementSibling(){return reference(web(tokenOf(this),"next")?.[0])}
                 get ownerDocument(){return document}
-                isSameNode(node){return nodes.has(node)&&node.token===this.token}
-                contains(node){return this.isSameNode(node) || (nodes.has(node) && !!web(this.token,{contains:node.token}))}
+                isSameNode(node){return nodes.has(node)&&tokenOf(node)===tokenOf(this)}
+                contains(node){return this.isSameNode(node) || (nodes.has(node) && !!web(tokenOf(this),{contains:tokenOf(node)}))}
                 get nodeType(){return 1}
-                get localName(){return web(this.token,"localName")}
+                get localName(){return web(tokenOf(this),"localName")}
                 get tagName(){return this.localName?.replace(/[a-z]/g,c=>c.toUpperCase()) ?? null}
                 get nodeName(){return this.tagName}
-                getAttribute(name){return web(this.token,{attribute:String(name)})}
+                getAttribute(name){return web(tokenOf(this),{attribute:String(name)})}
                 hasAttribute(name){return this.getAttribute(name)!==null}
                 get id(){return this.getAttribute("id")??""}
                 get className(){return this.getAttribute("class")??""}
-                get checked(){return web(this.token,"checked")}
-                get indeterminate(){return web(this.token,"indeterminate")}
-                get required(){return !!web(this.token,"required")}
-                get disabled(){return !!web(this.token,"disabled")}
-                get placeholder(){return web(this.token,"placeholder")}
-                get value(){return web(this.token,"value")}
-                get textLength(){return web(this.token,"textLength")}
-                get selectionDirection(){return web(this.token,"direction")}
-                get readOnly(){return !!web(this.token,"readOnly")}
-                setPointerCapture(setPointerCapture){return !!web(this.token,{setPointerCapture})}
-                hasPointerCapture(hasPointerCapture){return !!web(this.token,{hasPointerCapture})}
-                releasePointerCapture(releasePointerCapture){return !!web(this.token,{releasePointerCapture})}
+                get checked(){return web(tokenOf(this),"checked")}
+                get indeterminate(){return web(tokenOf(this),"indeterminate")}
+                get required(){return !!web(tokenOf(this),"required")}
+                get disabled(){return !!web(tokenOf(this),"disabled")}
+                get placeholder(){return web(tokenOf(this),"placeholder")}
+                get value(){return web(tokenOf(this),"value")}
+                get textLength(){return web(tokenOf(this),"textLength")}
+                get selectionDirection(){return web(tokenOf(this),"direction")}
+                get readOnly(){return !!web(tokenOf(this),"readOnly")}
+                setPointerCapture(setPointerCapture){return !!web(tokenOf(this),{setPointerCapture})}
+                hasPointerCapture(hasPointerCapture){return !!web(tokenOf(this),{hasPointerCapture})}
+                releasePointerCapture(releasePointerCapture){return !!web(tokenOf(this),{releasePointerCapture})}
                 set scrollTop(value){this.scrollTo({top:value})}
                 set scrollLeft(value){this.scrollTo({left:value})}
-                get offsetWidth(){return web(this.token,"offsetWidth")}
-                get offsetHeight(){return web(this.token,"offsetHeight")}
-                get scrollTop(){return web(this.token,"scrollTop")}
-                get scrollLeft(){return web(this.token,"scrollLeft")}
-                get selectionStart(){return web(this.token,"selection")?.[0] ?? null}
-                get selectionEnd(){return web(this.token,"selection")?.[1] ?? null}
-                get selectedText(){return web(this.token,"selectedText")}
-                matches(matches){return !!web(this.token,{matches})}
-                closest(closest){return reference(web(this.token,{closest})?.[0])}
-                getBoundingClientRect(){return rectangle(web(this.token,"rect"))}
-                observeLayout(){
-                    const r=web(this.token,"layout");
-                    return r?{...r,rect:rectangle(r.rect),intersectionRect:rectangle(r.intersectionRect),rootBounds:rectangle(r.rootBounds)}:null
-                }
-                watchLayout(update,ms){return watch(() => this.observeLayout(),update,ms)}
-                focus(){return !!web(this.token,"focus")}
-                scrollTo(x,y){return scroll(this.token,"scrollTo",x,y)}
-                scrollBy(x,y){return scroll(this.token,"scrollBy",x,y)}
+                get offsetWidth(){return web(tokenOf(this),"offsetWidth")}
+                get offsetHeight(){return web(tokenOf(this),"offsetHeight")}
+                get scrollTop(){return web(tokenOf(this),"scrollTop")}
+                get scrollLeft(){return web(tokenOf(this),"scrollLeft")}
+                get selectionStart(){return web(tokenOf(this),"selection")?.[0] ?? null}
+                get selectionEnd(){return web(tokenOf(this),"selection")?.[1] ?? null}
+                get selectedText(){return web(tokenOf(this),"selectedText")}
+                matches(matches){return !!web(tokenOf(this),{matches})}
+                closest(closest){return reference(web(tokenOf(this),{closest})?.[0])}
+                getBoundingClientRect(){return rectangle(web(tokenOf(this),"rect"))}
+                focus(){return !!web(tokenOf(this),"focus")}
+                scrollTo(x,y){return scroll(tokenOf(this),"scrollTo",x,y)}
+                scrollBy(x,y){return scroll(tokenOf(this),"scrollBy",x,y)}
                 scrollIntoView(options={}){
                     if(typeof options==="boolean")options={block:options?"start":"end"};
                     if(!options||typeof options!=="object"||Object.keys(options).some(k=>!["block","inline","behavior"].includes(k)))throw TypeError("Invalid scroll options");
                     const {block="start",inline="nearest",behavior="auto"}=options;
                     if(![block,inline].every(v=>["start","center","end","nearest"].includes(v))||!["auto","instant","smooth"].includes(behavior))throw TypeError("Invalid scroll alignment");
-                    return !!web(this.token,{scrollIntoView:{block,inline,behavior}})
+                    return !!web(tokenOf(this),{scrollIntoView:{block,inline,behavior}})
                 }
-                setSelectionRange(a,b,direction="none"){return !!web(this.token,{setSelectionRange:[a,b,direction]})}
-                select(){return !!web(this.token,"select")}
-                insertText(insertText){return !!web(this.token,{insertText})}
-                undo(){return !!web(this.token,"undo")}
+                setSelectionRange(a,b,direction="none"){return !!web(tokenOf(this),{setSelectionRange:[a,b,direction]})}
+                select(){return !!web(tokenOf(this),"select")}
+                insertText(insertText){return !!web(tokenOf(this),{insertText})}
+                undo(){return !!web(tokenOf(this),"undo")}
             }
             function reference(token) {
                 if (!token) return null;
@@ -796,8 +884,7 @@ function __newTimers(observe) {
                     }
                     sweepAt = Math.max(128,references.size*2);
                 }
-                const element = new WebElement(token);
-                nodes.add(element);
+                const element = new WebElement(nodes,token);
                 references.set(token,weak ? new WeakRef(element) : element);
                 return element;
             }
@@ -815,7 +902,7 @@ function __newTimers(observe) {
             return {
                 takeWebError: () => live ? call("takeWebError") : null,
                 document,
-                getComputedStyle: el => web(el.token,"style"),
+                getComputedStyle: el => web(tokenOf(el),"style"),
                 watchHost: watch,
                 takeResult: ticket => live ? call("takeResult", ticket) : null,
                 get platform(){return call("env").platform}, get arch(){return call("env").arch},

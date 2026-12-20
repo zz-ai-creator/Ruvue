@@ -1,4 +1,35 @@
 use super::*;
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum LineCap {
+    Butt,
+    Round,
+    Square,
+}
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum LineJoin {
+    Miter,
+    Round,
+    Bevel,
+}
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum CompositeOperation {
+    SourceOver,
+    Multiply,
+    Screen,
+    Darken,
+    Lighten,
+    Difference,
+    Exclusion,
+}
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum FillRule {
+    Nonzero,
+    EvenOdd,
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextMetrics {
@@ -17,7 +48,9 @@ pub struct ImageData {
 impl ImageData {
     pub fn byte_len([w, h]: [u32; 2]) -> Option<usize> {
         let n = u64::from(w) * u64::from(h);
-        (1..=262144).contains(&n).then(|| n as usize * 4)
+        (1..=WebChanges::MAX_PIXELS)
+            .contains(&n)
+            .then(|| n as usize * 4)
     }
     pub fn new(size: [u32; 2]) -> Option<Self> {
         Some(Self {
@@ -60,9 +93,99 @@ impl WebElement {
     }
 }
 impl CanvasRenderingContext2D {
-    pub fn get_transform(&self) -> Option<[f32; 6]> {
+    pub fn line_cap(&self) -> Option<LineCap> {
+        if let WebValue::LineCap(v) = self.0.call(WebOp::LineCap) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn set_line_cap(&self, v: LineCap) -> bool {
+        self.0.test(WebOp::SetLineCap(v))
+    }
+    pub fn line_join(&self) -> Option<LineJoin> {
+        if let WebValue::LineJoin(v) = self.0.call(WebOp::LineJoin) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn set_line_join(&self, v: LineJoin) -> bool {
+        self.0.test(WebOp::SetLineJoin(v))
+    }
+    pub fn global_composite_operation(&self) -> Option<CompositeOperation> {
+        if let WebValue::CompositeOperation(v) = self.0.call(WebOp::GlobalCompositeOperation) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn set_global_composite_operation(&self, v: CompositeOperation) -> bool {
+        self.0.test(WebOp::SetGlobalCompositeOperation(v))
+    }
+    pub fn image_smoothing_enabled(&self) -> Option<bool> {
+        if let WebValue::Bool(v) = self.0.call(WebOp::ImageSmoothingEnabled) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn set_image_smoothing_enabled(&self, v: bool) -> bool {
+        self.0.test(WebOp::SetImageSmoothingEnabled(v))
+    }
+    pub fn miter_limit(&self) -> Option<f32> {
+        if let WebValue::Number(v) = self.0.call(WebOp::MiterLimit) {
+            Some(v as f32)
+        } else {
+            None
+        }
+    }
+    pub fn set_miter_limit(&self, v: f32) -> bool {
+        self.0.test(WebOp::SetMiterLimit(v))
+    }
+    pub fn shadow_blur(&self) -> Option<f32> {
+        if let WebValue::Number(v) = self.0.call(WebOp::ShadowBlur) {
+            Some(v as f32)
+        } else {
+            None
+        }
+    }
+    pub fn set_shadow_blur(&self, v: f32) -> bool {
+        self.0.test(WebOp::SetShadowBlur(v))
+    }
+    pub fn shadow_offset_x(&self) -> Option<f32> {
+        if let WebValue::Number(v) = self.0.call(WebOp::ShadowOffsetX) {
+            Some(v as f32)
+        } else {
+            None
+        }
+    }
+    pub fn set_shadow_offset_x(&self, v: f32) -> bool {
+        self.0.test(WebOp::SetShadowOffsetX(v))
+    }
+    pub fn shadow_offset_y(&self) -> Option<f32> {
+        if let WebValue::Number(v) = self.0.call(WebOp::ShadowOffsetY) {
+            Some(v as f32)
+        } else {
+            None
+        }
+    }
+    pub fn set_shadow_offset_y(&self, v: f32) -> bool {
+        self.0.test(WebOp::SetShadowOffsetY(v))
+    }
+    pub fn shadow_color(&self) -> Option<[u8; 4]> {
+        if let WebValue::ShadowColor(v) = self.0.call(WebOp::ShadowColor) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn set_shadow_color(&self, v: [u8; 4]) -> bool {
+        self.0.test(WebOp::SetShadowColor(v))
+    }
+    pub fn get_transform(&self) -> Option<DomMatrix> {
         if let WebValue::Matrix(m) = self.0.call(WebOp::GetTransform) {
-            Some(m)
+            Some(DomMatrix::new(m.map(f64::from)))
         } else {
             None
         }
@@ -173,7 +296,7 @@ impl CanvasRenderingContext2D {
         self.send(Paint::Transform(m))
     }
     pub fn set_line_dash(&self, d: &[f32]) -> bool {
-        d.len() <= 1024 && self.send(Paint::SetLineDash(d.to_vec()))
+        d.len() <= WebChanges::MAX_DASH && self.send(Paint::SetLineDash(d.to_vec()))
     }
     pub fn arc_to(&self, p: [f32; 2], q: [f32; 2], radius: f32) -> bool {
         self.send(Paint::ArcTo(p, q, radius))
@@ -224,6 +347,18 @@ impl CanvasRenderingContext2D {
     }
     pub fn close_path(&self) -> bool {
         self.send(Paint::Close)
+    }
+    pub fn fill_with_rule(&self, rule: FillRule) -> bool {
+        self.send(match rule {
+            FillRule::Nonzero => Paint::Fill,
+            FillRule::EvenOdd => Paint::FillEvenOdd,
+        })
+    }
+    pub fn clip_with_rule(&self, rule: FillRule) -> bool {
+        self.send(match rule {
+            FillRule::Nonzero => Paint::Clip,
+            FillRule::EvenOdd => Paint::ClipEvenOdd,
+        })
     }
     pub fn fill(&self) -> bool {
         self.send(Paint::Fill)

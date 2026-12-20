@@ -17,9 +17,9 @@
 <script lang="rust">
 use app::{Animation, Draw, Keyframe, Motion, Paint, Reply};
 struct Row { id: String }
-struct State { rows: Vec<Row>, status: String, original: u64, frame: u64, hit: u64 }
+struct State { rows: Vec<Row>, status: String, original: Option<app::WebElement>, frame: u64, hit: u64 }
 fn init() -> State {
-    State { rows: vec![Row { id:"a".into() }], status:"Ready".into(), original:0, frame:0, hit:0 }
+    State { rows: vec![Row { id:"a".into() }], status:"Ready".into(), original:None, frame:0, hit:0 }
 }
 fn slide(end:f32) -> Animation {
     Animation {
@@ -34,7 +34,7 @@ impl State {
     fn play(&mut self, tasks:&mut Tasks<Self>) {
         let h=tasks.host();
         if let Some(w)=h.document().get_element_by_id("world") {
-            self.original=w.instance();
+            self.original=Some(w.clone());
             w.draw(vec![Draw::Rect(17,[0.,0.,25.,25.],0xaa55ff),Draw::ZoomAt([0.,0.],2.)]);
             w.motion(Motion::Play(slide(40.)));
         }
@@ -59,7 +59,7 @@ impl State {
                 Some(Reply::Rejected)=>-1.,
                 _=>-2.
             };
-            self.status=format!("{} {} {} {} {}", w.instance()==self.original,data["count"],data["results"][0],data["results"][1][0].as_f64().unwrap_or_default(),x);
+            self.status=format!("{} {} {} {} {}", self.original.as_ref().is_some_and(|old|w.is_same_node(old)),data["count"],data["results"][0],data["results"][1][0].as_f64().unwrap_or_default(),x);
         }
     }
     fn remove(&mut self){self.rows.clear();}

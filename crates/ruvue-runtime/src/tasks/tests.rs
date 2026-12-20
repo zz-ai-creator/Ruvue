@@ -222,56 +222,6 @@ fn keyed_timing_helpers_replace_suppress_and_retire() {
 }
 
 #[test]
-fn layout_subscription_tracks_one_mount() {
-    use crate::app::{DomRect, LayoutObservation, Viewport, WebOp, WebValue};
-    let port = TaskPort::default();
-    let mut tasks = scope::<Vec<Option<f64>>>(&port);
-    let mut state = vec![];
-    let h = port.host().clone();
-    h.present(Viewport::default());
-    let (tx, rx) = std::sync::mpsc::channel();
-    let signals = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let at = signals.clone();
-    h.wake_ui(move || {
-        let _ = tx.send(());
-    });
-    let service = std::thread::spawn(move || {
-        for _ in 0..5 {
-            rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
-            h.service_web(|id, op| match op {
-                WebOp::ById(_) => WebValue::Nodes(vec![1]),
-                WebOp::Layout if id == 1 => {
-                    let frame = at.load(std::sync::atomic::Ordering::SeqCst);
-                    if frame == 2 {
-                        return WebValue::Missing;
-                    }
-                    WebValue::Layout(LayoutObservation::clipped(
-                        DomRect::new(0., 0., if frame == 0 { 4. } else { 16. }, 4.),
-                        [8., 8.],
-                    ))
-                }
-                _ => panic!(),
-            });
-        }
-    });
-    let node = port.host().document().get_element_by_id("item").unwrap();
-    tasks
-        .watch_layout("box", &node, 16, |s, v| {
-            s.push(v.map(|v| v.intersection_ratio))
-        })
-        .unwrap();
-    tasks.deliver(&mut state, 1, true);
-    tasks.deliver(&mut state, 1, true);
-    signals.store(1, std::sync::atomic::Ordering::SeqCst);
-    tasks.deliver(&mut state, 1, true);
-    signals.store(2, std::sync::atomic::Ordering::SeqCst);
-    tasks.deliver(&mut state, 1, true);
-    assert_eq!(state, [Some(1.), Some(0.5), None]);
-    service.join().unwrap();
-    tasks.cancel("box");
-    assert!(!tasks.deliver(&mut state, 1, true));
-}
-#[test]
 fn host_watch_coalesces_and_cancels() {
     let port = TaskPort::default();
     let mut t = scope::<Vec<usize>>(&port);
@@ -379,4 +329,38 @@ fn web_ready_has_no_deadline_and_coalesces_window_changes() {
     tasks.cancel("web");
     port.update_routes(&mut routes);
     assert!(routes.web.is_empty());
+}
+
+#[test]
+fn frame_batch_backpressure_preserves_order_and_filters_cancelled() {
+    let port = TaskPort::default();
+    let mut scopes = Vec::new();
+    for i in 0..MAX_SLOTS {
+        let mut s = Tasks::<usize>::attach(&port, &("row".into(), i.to_string()));
+        s.after_frame("next", |n| *n += 1).unwrap();
+        scopes.push(s);
+    }
+    let batch = port.frame_batch();
+    assert_eq!(batch.len(), MAX_SLOTS);
+    let expected = batch[1..].to_vec();
+    scopes[0].cancel("next");
+    scopes[0].after_frame("next", |n| *n += 1).unwrap();
+    port.retry_frames(batch);
+    let retry = port.frame_batch();
+    assert_eq!(&retry[..MAX_SLOTS - 1], expected);
+    let mut count = 0;
+    for (s, id) in scopes[1..].iter_mut().zip(&retry) {
+        assert!(s.deliver(&mut count, *id, true));
+    }
+    assert!(scopes[0].deliver(&mut count, *retry.last().unwrap(), true));
+    assert_eq!(count, MAX_SLOTS);
+}
+#[test]
+fn desktop_filters_before_waking() {
+    let mut routes = Routes::default();
+    routes.web.insert(1, crate::app::WebChanges::PERFORMANCE);
+    assert!(!routes.interested(crate::app::WebChanges::VIEWPORT));
+    routes.script = crate::app::WebChanges::INPUT;
+    assert!(routes.interested(crate::app::WebChanges::INPUT));
+    assert!(routes.interested(crate::app::WebChanges::PERFORMANCE));
 }

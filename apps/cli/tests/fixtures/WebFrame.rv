@@ -17,6 +17,19 @@ function start() {
   if(el.offsetWidth!==80 || el.offsetHeight!==50)return
   const ctx=el.getContext("2d")
   if(!ctx || ctx !== el.getContext("2d")) return
+  ctx.save()
+  ctx.lineCap="round"
+  ctx.lineJoin="bevel"
+  ctx.miterLimit=6
+  ctx.imageSmoothingEnabled=false
+  ctx.globalCompositeOperation="multiply"
+  ctx.shadowColor="#010203"
+  ctx.shadowBlur=2
+  ctx.shadowOffsetX=1
+  ctx.shadowOffsetY=-1
+  if(ctx.lineCap!=="round"||ctx.lineJoin!=="bevel"||ctx.miterLimit!==6||ctx.imageSmoothingEnabled||ctx.globalCompositeOperation!=="multiply")return
+  if(ctx.shadowColor!=="#010203"||ctx.shadowBlur!==2||ctx.shadowOffsetX!==1||ctx.shadowOffsetY!==-1||!ctx.restore()||!ctx.imageSmoothingEnabled)return
+  if(!ctx.beginPath()||!ctx.rect(0,0,10,10)||!ctx.rect(2,2,6,6)||!ctx.fill("evenodd")||ctx.getImageData(4,4,1,1).data[3]!==0||!ctx.clip("evenodd"))return
   if(!ctx.save() || !ctx.reset() || !ctx.restore() || !ctx.setTransform(1,0,0,1,1,1) || !ctx.transform(1,0,0,1,0,0) || !ctx.resetTransform())return
   if(!ctx.beginPath() || !ctx.roundRect(2,2,10,10,[1,2]) || !ctx.arcTo(2,2,5,5,1) || !ctx.ellipse(5,5,2,1,0,0,3) || !ctx.setLineDash([2,3]) || !ctx.stroke())return
   if(!ctx.beginPath()||!ctx.rect(1,1,20,20)||!ctx.isPointInPath(10,10)||!ctx.isPointInStroke(1,1))return

@@ -23,6 +23,26 @@ if (editor) {
   const image=ctx?.createImageData(1,1)
   if(image&&ctx)ctx.putImageData(image,0,0)
   ctx?.measureText("abc")?.width
+  ctx?.getTransform()?.transformPoint({x:1})
+  if(ctx){
+    ctx.lineCap="round"
+    ctx.lineJoin="bevel"
+    ctx.shadowColor="#aabbcc"
+    ctx.globalCompositeOperation="multiply"
+    ctx.imageSmoothingEnabled=false
+    ctx.fill("evenodd")
+    // @ts-expect-error Internal colour helper is not public.
+    ctx.color("x","#112233")
+  }
+  // @ts-expect-error Internal mount identity is private.
+  editor.token
+  // @ts-expect-error No legacy layout polling.
+  editor.watchLayout(()=>{},16)
+  const point=new view.DOMPoint(1,2)
+  point.matrixTransform(new view.DOMMatrix())
+  const frozenRect=new view.DOMRectReadOnly()
+  // @ts-expect-error Read-only geometry.
+  frozenRect.x=0
   ctx?.getTransform()?.a
   ctx?.isPointInPath(1,2,"evenodd")
   view.DOMRect.fromRect({width:-1}).toJSON()
@@ -31,6 +51,7 @@ if (editor) {
   view.PerformanceObserver.supportedEntryTypes.includes("mark")
   view.performance.mark("detail",{detail:{a:1}})
   const controller=new view.AbortController()
+  controller.signal.addEventListener("abort",ev=>ev.target.throwIfAborted())
   view.AbortSignal.any([controller.signal,view.AbortSignal.timeout(10)])
   editor.addEventListener("click",()=>{}, {signal:controller.signal})
   controller.abort()
@@ -51,15 +72,17 @@ if (editor) {
   // @ts-expect-error DOMTokenList has no array includes method.
   editor.classList.includes("editor")
   const parent = editor.closest(".panel")
-  const focused: boolean = document.activeElement?.token === editor.token
+  const focused: boolean = editor.isSameNode(document.activeElement)
   const width: number | undefined = editor.getBoundingClientRect()?.width
-  const stop = editor.watchLayout(value => {
+  const layout = new document.defaultView.IntersectionObserver(([value]) => {
     if (value?.isIntersecting && !focused) editor.focus()
-  }, 16)
+  })
+  layout.observe(editor)
+  const stop = () => layout.disconnect()
   const applied:boolean = editor.setSelectionRange(1,3)
   editor.native.motion("pause")
   const listener:EventListener = event => {
-    if (event.currentTarget.token === parent?.token && width && applied) stop()
+    if (event.currentTarget.isSameNode(parent) && width && applied) stop()
     // @ts-expect-error Passive worker notification.
     event.preventDefault()
   }

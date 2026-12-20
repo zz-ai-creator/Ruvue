@@ -101,7 +101,7 @@ impl WebWindow {
         name: &str,
         detail: serde_json::Value,
     ) -> Option<PerformanceEntry> {
-        if serde_json::to_vec(&detail).ok()?.len() > 65536 {
+        if serde_json::to_vec(&detail).ok()?.len() > WebChanges::MAX_DETAIL {
             return None;
         }
         Some(self.record_mark(name, detail))

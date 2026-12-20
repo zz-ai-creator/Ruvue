@@ -85,15 +85,16 @@ declare module "ruvue/host" {
     | {status:"pick",value:{point:Pair,shape:string|null}}
     | {status:"point",value:Pair} | {status:"metrics",value:[number,number,number]}
     | {status:"text",value:string} | {status:"data",value:HostData}
+  export interface DOMPoint {x:number;y:number;z:number;w:number;matrixTransform(matrix?:MatrixInit):DOMPoint;toJSON():PointValues}
+  type PointValues=Pick<DOMPoint,"x"|"y"|"z"|"w">
+  type MatrixInit=Partial<Pick<DOMMatrix,"a"|"b"|"c"|"d"|"e"|"f">>
+  export interface DOMMatrix {a:number;b:number;c:number;d:number;e:number;f:number;readonly is2D:true;transformPoint(point?:Partial<PointValues>):DOMPoint}
+  export type DOMPointReadOnly=Readonly<DOMPoint>
+  export type DOMRectReadOnly=Readonly<DOMRect>
   export interface DOMRect {
     x: number; y: number; width: number; height: number
     readonly top: number; readonly right: number; readonly bottom: number; readonly left: number
     toJSON():Omit<DOMRect,"toJSON">
-  }
-  export interface LayoutObservation {
-    time:number;rootBounds:DOMRect
-    rect: DOMRect|null; intersectionRect: DOMRect
-    intersectionRatio: number; isIntersecting: boolean
   }
   interface Queries {
     querySelector(selector:string): WebElement | null
@@ -140,7 +141,13 @@ declare module "ruvue/host" {
     readonly code?:string
     readonly eventPhase:1 | 2 | 3
   }
-  export interface AbortSignal { readonly aborted:boolean, readonly reason:unknown, throwIfAborted():void }
+  export interface AbortEvent {readonly type:"abort";readonly target:AbortSignal;readonly currentTarget:AbortSignal}
+  export interface AbortSignal {
+    readonly aborted:boolean; readonly reason:unknown; throwIfAborted():void
+    onabort:((event:AbortEvent)=>void)|null
+    addEventListener(type:"abort",fn:(event:AbortEvent)=>void,options?:{once?:boolean,signal?:AbortSignal}):boolean
+    removeEventListener(type:"abort",fn:(event:AbortEvent)=>void):boolean
+  }
   export interface AbortController { readonly signal:AbortSignal, abort(reason?:unknown):void }
   export type EventListener = (this:WebElement, event:EventNotice)=>void
   export interface LiveCollection<T> extends Iterable<T> {
@@ -166,8 +173,26 @@ declare module "ruvue/host" {
     measureText(text:string):TextMetrics|null
     isPointInPath(x:number,y:number,rule?:"evenodd"|"nonzero"):boolean
     isPointInStroke(x:number,y:number):boolean
-    getTransform():{a:number,b:number,c:number,d:number,e:number,f:number}|null
+    getTransform():DOMMatrix|null
     getLineDash():number[]|null
+    get lineCap():"butt"|"round"|"square"|null
+    set lineCap(value:"butt"|"round"|"square")
+    get lineJoin():"miter"|"round"|"bevel"|null
+    set lineJoin(value:"miter"|"round"|"bevel")
+    get globalCompositeOperation():"source-over"|"multiply"|"screen"|"darken"|"lighten"|"difference"|"exclusion"|null
+    set globalCompositeOperation(value:"source-over"|"multiply"|"screen"|"darken"|"lighten"|"difference"|"exclusion")
+    get imageSmoothingEnabled():boolean|null
+    set imageSmoothingEnabled(value:boolean)
+    get miterLimit():number|null
+    set miterLimit(value:number)
+    get shadowBlur():number|null
+    set shadowBlur(value:number)
+    get shadowOffsetX():number|null
+    set shadowOffsetX(value:number)
+    get shadowOffsetY():number|null
+    set shadowOffsetY(value:number)
+    get shadowColor():string|null
+    set shadowColor(value:string)
     get lineDashOffset():number|null
     set lineDashOffset(offset:number)
     createImageData(width:number,height:number):ImageData|null
@@ -202,9 +227,9 @@ declare module "ruvue/host" {
     restore():boolean
     beginPath():boolean
     closePath():boolean
-    fill():boolean
+    fill(rule?:"nonzero"|"evenodd"):boolean
     stroke():boolean
-    clip():boolean
+    clip(rule?:"nonzero"|"evenodd"):boolean
     fillRect(x:number,y:number,width:number,height:number):boolean
     strokeRect(x:number,y:number,width:number,height:number):boolean
     clearRect(x:number,y:number,width:number,height:number):boolean
@@ -223,7 +248,6 @@ declare module "ruvue/host" {
     removeEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean}):boolean
     animate(frames:readonly {opacity:number}[],duration:number):{readonly currentTime:number|null,readonly playState:"running"|"paused"|null,pause():boolean,play():boolean,cancel():boolean}|null
     readonly native: NativeElement
-    readonly token:string
     readonly isConnected:boolean
     readonly parentElement:WebElement | null
     readonly classList:LiveCollection<string> & {contains(name:string):boolean,readonly value:string,keys():IterableIterator<number>,values():IterableIterator<string>,entries():IterableIterator<[number,string]>,forEach(fn:(value:string,index:number,list:WebElement["classList"])=>void,thisArg?:unknown):void}
@@ -268,8 +292,6 @@ declare module "ruvue/host" {
     matches(selector:string):boolean
     closest(selector:string):WebElement | null
     getBoundingClientRect():DOMRect | null
-    watchLayout(update:(value:LayoutObservation | null)=>void, ms:number):()=>void
-    observeLayout():LayoutObservation | null
     focus():boolean
     scrollTo(x:number,y:number):boolean
     scrollTo(options:ScrollOptions):boolean
@@ -310,8 +332,12 @@ declare module "ruvue/host" {
   }
   export interface Document extends Queries,EnvironmentEvents<"visibilitychange"> {
     readonly defaultView:EnvironmentEvents<"resize"|"focus"|"blur"> & {
+      DOMRectReadOnly:{new(x?:number,y?:number,width?:number,height?:number):DOMRectReadOnly;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRectReadOnly}
+      DOMPointReadOnly:{new(x?:number,y?:number,z?:number,w?:number):DOMPointReadOnly;fromPoint(point?:Partial<PointValues>):DOMPointReadOnly}
+      DOMPoint:{new(x?:number,y?:number,z?:number,w?:number):DOMPoint;fromPoint(point?:Partial<PointValues>):DOMPoint}
+      DOMMatrix:{new(init?:readonly [number,number,number,number,number,number]):DOMMatrix;fromMatrix(matrix?:MatrixInit):DOMMatrix}
       DOMRect:{new(x?:number,y?:number,width?:number,height?:number):DOMRect;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRect}
-      AbortSignal:{abort(reason?:unknown):AbortSignal;timeout(ms:number):AbortSignal;any(signals:Iterable<AbortSignal>):AbortSignal}
+      AbortSignal:{readonly prototype:AbortSignal;[Symbol.hasInstance](value:unknown):boolean;abort(reason?:unknown):AbortSignal;timeout(ms:number):AbortSignal;any(signals:Iterable<AbortSignal>):AbortSignal}
       AbortController:new()=>AbortController
       PerformanceObserver:{readonly supportedEntryTypes:readonly ("mark"|"measure")[];new(fn:(entries:Pick<Performance,"getEntries"|"getEntriesByName"|"getEntriesByType">,observer:PerformanceObserver)=>void):PerformanceObserver}
       ResizeObserver:new(fn:(entries:{target:WebElement,borderBoxSize:{inlineSize:number,blockSize:number}[]}[],observer:LayoutObserver)=>void)=>LayoutObserver
@@ -330,9 +356,9 @@ declare module "ruvue/host" {
   export function getComputedStyle(element:WebElement):{opacity:number,zIndex:number} | null
   export function takeWebError():"callbackException"|"queueFull"|"expired"|"disconnected"|"unsupportedEvent"|"listenerLimit"|"unsupportedMedia"|"frameLimit"|"resourceLimit"|null
   export function takeResult(ticket:string): Reply | null
-  export function watchHost<T>(read:()=>T,update:(value:T)=>void,ms:number):()=>void
 }
 declare module "ruvue/timers" {
+  export function watchHost<T>(read:()=>T,update:(value:T)=>void,ms:number):()=>void
   type Callback = () => void
   export function setTimeout(fn: Callback, ms: number): number
   export function setInterval(fn: Callback, ms: number): number

@@ -173,7 +173,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
         Err(e)=>view.fail(e),
     }
     if let Err(e)=view.bridge.native_message(None){view.fail(e);return}
-    if !view.bridge.session.worker.busy() && (view.bridge.app.web_ready()||view.bridge.session.worker.queued()>0){
+    if !view.bridge.session.worker.busy() && (view.bridge.routes.interested(view.bridge.app.pending_web_sources())||view.bridge.session.worker.queued()>0){
         match view.bridge.frame(){
             Ok(true)=>view.sync(scene),
             Ok(false)=>{},
@@ -413,9 +413,8 @@ fn desktop_parts(
             trace.publish(s,stats,mounted,bridge.session.worker.profiled_submissions(),bridge.session.worker.take_profile(),bridge.binding_ns.replace(0).unwrap_or_default());
         }
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
-        if view.bridge.mounted && !view.bridge.session.worker.busy() && view.bridge.app.web_ready(){
-            if view.bridge.routes.interested(){w.update(Vec::new);}
-            else{view.bridge.app.take_web_ready();}
+        if view.bridge.mounted && !view.bridge.session.worker.busy() && view.bridge.routes.interested(view.bridge.app.pending_web_sources()){
+            w.update(Vec::new);
         }
         if view.failure.is_none() && view.bridge.mounted {
             let WindowState { bridge, live, .. } = &mut *view;

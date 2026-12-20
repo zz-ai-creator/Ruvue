@@ -242,6 +242,14 @@ impl Bridge {
         }
         Ok(())
     }
+    // Only advance the observation after the worker accepted its sample.
+    fn queue_layout(&mut self,name:&'static str,args:Vec<Value>)->ScriptResult<bool>{
+        match self.session.worker.push(name,args,Policy::Ordered){
+            Ok(())=>Ok(true),
+            Err(ScriptError::Busy)=>Ok(false),
+            Err(e)=>Err(e)
+        }
+    }
     fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
         // @dom_route_flush
@@ -279,7 +287,7 @@ impl Bridge {
             } else {
                 args.push(Value::Null);
             }
-            self.session.worker.push("__rvLayout", args, Policy::Ordered)?;
+            if !self.queue_layout("__rvLayout",args)?{return Ok(true)}
             observation.last = Some(bounds);
             sent = true;
         }

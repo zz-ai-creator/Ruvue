@@ -9552,8 +9552,7 @@
       "getComputedStyle",
       "navigator",
       "takeWebError",
-      "takeResult",
-      "watchHost"
+      "takeResult"
     ],
     "ruvue/timers": [
       "setInterval",
@@ -9562,6 +9561,7 @@
       "clearTimeout",
       "debounce",
       "throttle",
+      "watchHost",
       "cancel"
     ]
   },
@@ -9972,7 +9972,10 @@
           "throwIfAborted",
           "abort",
           "timeout",
-          "any"
+          "any",
+          "onabort",
+          "addEventListener",
+          "removeEventListener"
         ],
         "rust": "Subscription drop or remove_event_listener"
       },
@@ -10024,7 +10027,16 @@
           "strokeStyle",
           "lineWidth",
           "fillStyle",
-          "lineDashOffset"
+          "lineDashOffset",
+          "lineCap",
+          "lineJoin",
+          "globalCompositeOperation",
+          "imageSmoothingEnabled",
+          "miterLimit",
+          "shadowBlur",
+          "shadowOffsetX",
+          "shadowOffsetY",
+          "shadowColor"
         ]
       },
       "clipboard": {
@@ -10037,7 +10049,7 @@
           "writeText"
         ]
       },
-      "collections": "live read-only children with id-only namedItem, static NodeList.item, iteration snapshots membership",
+      "collections": "live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
       "commands": [
         "setPointerCapture",
         "hasPointerCapture",
@@ -10109,8 +10121,29 @@
         "rust": "WebElement::add_event_listener / Subscription::drain"
       },
       "geometry": {
-        "getBoundingClientRect": "logical viewport, pre-transform, nullable",
-        "observeLayout": "viewport and rectangular ancestor clips"
+        "DOMMatrix": [
+          "fromMatrix",
+          "transformPoint"
+        ],
+        "DOMPoint": [
+          "fromPoint",
+          "matrixTransform",
+          "toJSON"
+        ],
+        "DOMPointReadOnly": [
+          "fromPoint",
+          "matrixTransform",
+          "toJSON"
+        ],
+        "DOMRect": [
+          "fromRect",
+          "toJSON"
+        ],
+        "DOMRectReadOnly": [
+          "fromRect",
+          "toJSON"
+        ],
+        "getBoundingClientRect": "logical viewport, pre-transform, nullable"
       },
       "identity": "window + mount id; scope-owned wrappers",
       "level": "partial",
@@ -10208,14 +10241,6 @@
         "removeAttribute",
         "elementFromPoint"
       ],
-      "watchLayout": {
-        "clock": "component polling",
-        "delayMs": [
-          1,
-          2147483647
-        ],
-        "stop": "returned function / Tasks::cancel"
-      },
       "window": {
         "documentEvents": [
           "visibilitychange"
@@ -10330,7 +10355,7 @@
       "metrics",
       "text"
     ],
-    "revision": 9,
+    "revision": 10,
     "runtime": [
       "native",
       "quickjs",

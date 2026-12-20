@@ -19,6 +19,9 @@ const status=ref("start")
 const view=document.defaultView
 view.addEventListener("resize",()=>{})
 setTimeout(()=>{
+  const performanceObserver=new view.PerformanceObserver(()=>Promise.reject(Error("probe-performance")))
+  performanceObserver.observe({entryTypes:["mark"]})
+  view.performance.mark("probe")
   const el=document.getElementById("probe")
   const observer=new view.ResizeObserver(()=>{status.value="ready";throw Error("probe-layout")})
   observer.observe(el)
@@ -39,7 +42,7 @@ def check(cli, engine, entry):
     frames = [json.loads(line) for line in result.stderr.splitlines()
               if line.startswith("{") and '"ruvue.frame"' in line]
     assert frames, result.stderr
-    for marker in ("probe-layout","probe-frame"):
+    for marker in ("probe-layout","probe-frame","probe-performance"):
         assert any("Ruvue Web callback:" in line and marker in line for line in result.stderr.splitlines()), result.stderr
     stable = [f for f in frames if 400 < f["elapsedMs"] < 1400]
     assert not any(f["worker"]["events"] or f["wakes"] for f in stable), stable

@@ -138,7 +138,7 @@ impl Bridge {
                 return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
             };
             let h=node.handle;
-            if matches!(op,W::GetTransform|W::IsPointInStroke(_)|W::IsPointInPath(..)|W::MeasureText(_)|W::LineDashOffset|W::SetLineDashOffset(_)|W::GetLineDash|W::GetImageData(..)|W::PutImageData(..)|W::DrawImage(..)){
+            if matches!(op,W::GetTransform|W::LineCap|W::SetLineCap(_)|W::LineJoin|W::SetLineJoin(_)|W::GlobalCompositeOperation|W::SetGlobalCompositeOperation(_)|W::ImageSmoothingEnabled|W::SetImageSmoothingEnabled(_)|W::MiterLimit|W::SetMiterLimit(_)|W::ShadowBlur|W::SetShadowBlur(_)|W::ShadowOffsetX|W::SetShadowOffsetX(_)|W::ShadowOffsetY|W::SetShadowOffsetY(_)|W::ShadowColor|W::SetShadowColor(_)|W::IsPointInStroke(_)|W::IsPointInPath(..)|W::MeasureText(_)|W::LineDashOffset|W::SetLineDashOffset(_)|W::GetLineDash|W::GetImageData(..)|W::PutImageData(..)|W::DrawImage(..)){
                 if let W::DrawImage(source,..)=&op && live.by_instance(*source).is_none(){return V::Missing}
                 let paint=matches!(op,W::PutImageData(..)|W::DrawImage(..));
                 let result=self.ports.borrow_mut().canvas_operation(scene,instance,op).unwrap_or(V::Missing);
@@ -234,13 +234,10 @@ impl Bridge {
                     let Some(bounds)=scene.layout_bounds(h).ok().flatten() else{return V::Missing};
                     return V::Number(bounds[if matches!(op,W::OffsetWidth){2}else{3}].round().into())
                 }
-                W::Rect|W::Layout=>{
+                W::Rect=>{
                     let Some(bounds)=scene.layout_bounds(h).ok().flatten() else{return V::Missing};
                     let [x,y,w,height]=bounds.map(f64::from);
-                    let rect=DomRect::new(x,y,w,height);
-                    return if matches!(op,W::Rect){V::Rect(rect)}else{
-                        V::Layout(web_intersection(scene,h,rect,ruvue_runtime::app::DomRect::new(0.,0.,scene.logical_size()[0].into(),scene.logical_size()[1].into()),self.app.document().default_view().performance_now()))
-                    }
+                    return V::Rect(DomRect::new(x,y,w,height))
                 }
                 W::ScrollTop=>return V::Number(scene.scroll_range(h).map_or(0.,|r|r.0)),
                 W::ScrollLeft=>return V::Number(scene.horizontal_range(h).map_or(0.,|r|r.0)),

@@ -2,7 +2,8 @@
 const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const vm = require("node:vm")
-const source = fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/timers.js"),"utf8")
+const constants = [...fs.readFileSync(require.resolve("../crates/ruvue-view/src/web.rs"),"utf8").matchAll(/(\w+):\s*\w+\s*=\s*(\d+),/g)].map(([,k,v])=>"const "+k+"="+v+";").join("")
+const source = fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/timers.js"),"utf8").replace("/*WEB_CONSTANTS*/",constants)
 for (const WeakRef of [globalThis.WeakRef, undefined]) {
   const active = new Set()
   let next = 0, fail = false, disposed
@@ -393,3 +394,67 @@ function webReadyContract(){
   assert.equal(clock.snapshot(),"[[],0]")
 }
 webReadyContract()
+
+async function lifecycleContract(){
+  let disposed,width=1,updates=0,aborts=0,marks=0
+  const reports=[]
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{__rvHost(name,arg,op){
+    if(name==="reportException"){reports.push(arg);return "null"}
+    if(name==="viewport")return JSON.stringify({logical:[width,10]})
+    if(name==="environment")return "{}"
+    if(name==="performance"){
+      switch(JSON.parse(arg)[0]){
+        case "observe":return "1"
+        case "takeRecords":return "[{}]"
+        case "mark":marks++;return "{}"
+      }
+    }
+    if(name==="native")return JSON.stringify(arg)
+    if(name==="web")return JSON.parse(op).all?'["1","2"]':'["1"]'
+    return "null"
+  }})
+  const first=clock.scope(fn=>disposed=fn).document.defaultView
+  const doc=clock.scope().document,second=doc.defaultView
+  const c=new second.AbortController(),signal=first.AbortSignal.any([c.signal])
+  assert(signal instanceof second.AbortSignal)
+  const removed=()=>aborts+=100
+  signal.addEventListener("abort",removed)
+  signal.removeEventListener("abort",removed)
+  const order=[]
+  signal.addEventListener("abort",e=>{if(e.target===signal)aborts++;order.push(1)},{once:true})
+  signal.onabort=()=>{aborts++;order.push(2)}
+  second.addEventListener("resize",()=>updates++,{signal})
+  disposed()
+  c.abort("done")
+  c.abort("again")
+  width++
+  clock.flush(8)
+  assert.equal(aborts,2)
+  assert.deepEqual(order,[1,2])
+  assert.equal(updates,0)
+  assert.equal(signal.reason,"done")
+  const obs=new second.PerformanceObserver(async()=>{throw Error("async observation")})
+  obs.observe({entryTypes:["mark"]})
+  clock.flush(64)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(reports.length,1)
+  assert.match(reports[0],/async observation/)
+  second.performance.mark("fits",{detail:"\u4e00".repeat(21844)})
+  assert.equal(second.performance.mark("large",{detail:"\u4e00".repeat(21845)}),null)
+  assert.equal(marks,1)
+  const p=new second.DOMPoint(2,3)
+  assert.equal(p.matrixTransform({a:2,e:4}).x,8)
+  const rect=new second.DOMRectReadOnly(1,0,-2,1)
+  assert.equal(Reflect.set(rect,"x",99),false)
+  assert.equal(rect.left,-1)
+  const list=doc.querySelectorAll("div")
+  assert.deepEqual([...list.keys()],[0,1])
+  assert.equal([...list.entries()][1][1],list.item(1))
+  assert.equal("token" in list[0],false)
+  assert.equal("token" in list[0].native,false)
+  assert.equal(list[0].native.cut(),"1")
+  assert.equal("watchLayout" in list[0],false)
+  assert.throws(()=>new list[0].constructor("1"),/Illegal constructor/)
+  console.log("Signal ownership, asynchronous errors, UTF-8 limits and geometry passed")
+}
+lifecycleContract().catch(e=>{console.error(e);process.exitCode=1})

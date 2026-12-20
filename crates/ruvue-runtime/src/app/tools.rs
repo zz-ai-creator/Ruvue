@@ -71,8 +71,10 @@ pub enum Paint {
     Quadratic([f32; 2], [f32; 2]),
     Cubic([f32; 2], [f32; 2], [f32; 2]),
     Fill,
+    FillEvenOdd,
     Stroke,
     Clip,
+    ClipEvenOdd,
     FillText(String, [f32; 2]),
     StrokeText(String, [f32; 2]),
 }
@@ -121,7 +123,9 @@ impl Paint {
                 true
             }
             Transform(m) | SetTransform(m) => finite(m),
-            SetLineDash(d) => d.len() <= 1024 && finite(d) && d.iter().all(|&x| x >= 0.),
+            SetLineDash(d) => {
+                d.len() <= super::WebChanges::MAX_DASH && finite(d) && d.iter().all(|&x| x >= 0.)
+            }
             Ellipse(p, r, t, s, e, _) => {
                 finite(p) && finite(r) && finite(&[*t, *s, *e]) && r.iter().all(|&x| x >= 0.)
             }

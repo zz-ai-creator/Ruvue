@@ -148,7 +148,7 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
             .join(",");
         format!(
             "{}\nconst __rvclock = __newTimers(__rvobserve); const {{{imports}}} = __rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));",
-            include_str!("timers.js")
+            super::web_binding()
         )
     };
     let references = if m.script_refs.is_empty() {
@@ -688,7 +688,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
     )
     .replace("\r\n", "\n");
     if rust {
-        shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @viewport_payload",r#"self.session.worker.push("__rvViewport",args,Policy::Ordered)?;"#).replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
+        shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @viewport_payload",r#"if !self.queue_layout("__rvViewport",args)?{return Ok(true)}"#).replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @native_delta",r#"
@@ -727,9 +727,14 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                     continue;
                 }"#)
         .replace("// @frame_batch", r#"
-        for id in self.tasks.frame_batch() {
-            self.session.worker.push("__rvFrameReady",vec![Value::Number(id as f64)],Policy::Ordered)?;
-            sent=true;
+        let frames=self.tasks.frame_batch();
+        if !frames.is_empty(){
+            let args=frames.iter().map(|&id|Value::Number(id as f64)).collect();
+            match self.session.worker.push("__rvFrameReady",args,Policy::Ordered){
+                Ok(())=>sent=true,
+                Err(ScriptError::Busy)=>{self.tasks.retry_frames(frames);sent=true;}
+                Err(e)=>return Err(e),
+            }
         }"#)
         .replace("// @task_field","tasks:ruvue_runtime::tasks::TaskPort,")
         .replace("model: Model::default(),","model: Model { graphics: tasks.graphics().clone(), ..Default::default() },")
@@ -766,7 +771,7 @@ impl Bridge {
 "#
     } else {
         shared
-            .replace("// @viewport_payload",r#"args.drain(..2);self.session.worker.push(handler(event),args,Policy::Ordered)?;"#)
+            .replace("// @viewport_payload",r#"args.drain(..2);if !self.queue_layout(handler(event),args)?{return Ok(true)}"#)
             .replace("// @keyboard_payload",r#"args.drain(..2);self.session.worker.push(handler(event),args,Policy::Ordered)?;"#)
             .replace("// @pointer_payload",r#"
                     args.drain(..2);

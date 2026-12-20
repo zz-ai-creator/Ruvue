@@ -243,6 +243,7 @@ impl Setup {
                                             | "clearTimeout"
                                             | "debounce"
                                             | "throttle"
+                                            | "watchHost"
                                             | "cancel"
                                     )
                                 })
