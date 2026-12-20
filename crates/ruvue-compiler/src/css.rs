@@ -254,7 +254,7 @@ impl Sheet<'_> {
     fn selector(&self, p: &mut Parser<'_>, escapes: bool) -> Parsed<(String, Option<usize>)> {
         let mut class = String::new();
         loop {
-            if self.allow_media
+            let sibling = if self.allow_media
                 && let Ok((source, op)) = p.try_parse(|q| -> Parsed<_> {
                     let source = relative_atom(q)?;
                     let op = match q.next()? {
@@ -263,23 +263,12 @@ impl Sheet<'_> {
                         _ => return Err(ParseError::unexpected_token()),
                     };
                     Ok((source, op))
-                })
-            {
-                let target = relative_atom(p)?;
-                class.push_str(&relative_target(&target));
-                class.push_str(&format!(".@{op}({source})"));
-                if p.is_exhausted() {
-                    break;
-                }
-                if p.try_parse(|q| q.expect_delim('>')).is_ok() {
-                    class.push('>');
-                } else {
-                    p.expect_whitespace()?;
-                }
-                class.push(' ');
-                continue;
-            }
-            if escapes {
+                }) {
+                Some(format!(".@{op}({source})"))
+            } else {
+                None
+            };
+            if escapes && sibling.is_none() {
                 for name in ["global", "deep"] {
                     if p.try_parse(|q| {
                         q.expect_colon()?;
@@ -306,11 +295,18 @@ impl Sheet<'_> {
                 && let Ok(side) = p.try_parse(generated_side)
             {
                 class.push_str("@*");
+                if let Some(condition) = sibling {
+                    class.push_str(&condition);
+                }
                 class.push_str(side);
                 break;
             }
             if self.allow_media && p.try_parse(placeholder).is_ok() {
-                class.push_str("@*::placeholder");
+                class.push_str("@*");
+                if let Some(condition) = sibling {
+                    class.push_str(&condition);
+                }
+                class.push_str("::placeholder");
                 break;
             }
             let bare_state = self.allow_media && {
@@ -344,6 +340,9 @@ impl Sheet<'_> {
             while let Ok(atom) = p.try_parse(|q| attached_atom(q, 0)) {
                 class.push('.');
                 class.push_str(&atom);
+            }
+            if let Some(condition) = sibling {
+                class.push_str(&condition);
             }
             if self.allow_media
                 && let Ok(side) = p.try_parse(generated_side)
@@ -1570,7 +1569,7 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
         q.expect_delim('&')?;
         Ok((source, edge))
     }) {
-        return parents
+        let prefixed = parents
             .iter()
             .map(|(name, scope)| {
                 if name.contains("::") {
@@ -1587,7 +1586,8 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
                 };
                 Ok((class, *scope))
             })
-            .collect();
+            .collect::<Parsed<Selectors>>()?;
+        return nested_suffix(p, &prefixed, sheet);
     }
     // A nesting selector may be the relative argument rather than the subject.
     // A single parent compound retains its original specificity and scope.
@@ -1626,6 +1626,10 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
         )]);
     }
     p.expect_delim('&')?;
+    nested_suffix(p, parents, sheet)
+}
+
+fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
     if let Ok(side) = p.try_parse(|q| -> Parsed<_> {
         if q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok() {
             return Err(ParseError::unexpected_token());
@@ -1678,17 +1682,13 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
         };
         Ok((op, extra))
     }) {
-        let subject = relative_target(&relative_atom(p)?);
-        let tail = if p.is_exhausted() {
-            String::new()
-        } else {
-            let direct = p.try_parse(|q| q.expect_delim('>')).is_ok();
-            if !direct {
-                p.expect_whitespace()?;
-            }
-            let (rest, _) = sheet.selector(p, false)?;
-            format!("{}{rest}", if direct { "> " } else { " " })
-        };
+        let (target, _) = sheet.selector(p, false)?;
+        // A sibling predicate belongs to the first compound, before its
+        // interaction state, generated side, or any descendant edge.
+        let (subject, tail) = target.split_at(target.find([' ', ':', '>']).unwrap_or(target.len()));
+        if subject.contains("@prev(") || subject.contains("@earlier(") {
+            return Err(ParseError::unexpected_token());
+        }
         return parents
             .iter()
             .map(|(name, scope)| {
@@ -2398,6 +2398,23 @@ mod recovery_tests {
             );
         }
     }
+    #[test]
+    fn prefixes_and_siblings_retain_generated_sides_and_guards() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".box { [dir=rtl] &:before, .flag + &:focus-within::after, & + .item:not(:nth-child(2))::before, & ~ .next:focus > .child {color:red} } .box + .next:focus > .child {color:blue}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 0);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "@[dir=rtl] box::before",
+                "box.@prev(flag):focus-within::after",
+                "item.@not(@position(5,0,2)).@prev(box)::before",
+                "next.@earlier(box):focus> child",
+                "next.@prev(box):focus> child"
+            ]
+        );
+    }
+
     #[test]
     fn nested_edges_preserve_relation_and_focus_state() {
         let mut report = Recovery::default();

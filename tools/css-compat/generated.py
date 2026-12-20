@@ -16,7 +16,8 @@ args = parser.parse_args()
 out = Path(__file__).resolve().parents[2] / "target/css-generated"
 out.mkdir(exist_ok=True, parents=True)
 markup = """<div class="box"><button class="probe">Probe</button></div>
-<div class="caption" data-label="Label"></div>"""
+<div class="caption" data-label="Label"></div>
+<div class="stripe"></div>"""
 css = """body {margin:0}
 .box,.caption {display:flex;align-items:flex-start;width:320px;height:64px;}
 .box:before {content:"";width:32px;height:24px;background:red;}
@@ -29,6 +30,11 @@ css = """body {margin:0}
 .caption {font-family:Arial;font-size:16px;line-height:20px;}
 .caption::before {content:attr(data-label);color:red;}
 .caption::after {content:"End";color:blue;}
+.stripe {display:flex;width:240px;height:24px;}
+.stripe { .caption + &::before {content:"";width:16px;height:16px;background:lime;} }
+.box { &:focus-within ~ .stripe:not(:nth-child(2))::after {
+  content:"";width:32px;height:16px;background:magenta;
+} }
 """
 (out / "App.rv").write_text(
     '<template><window width="320px" height="160px">' + markup +
@@ -57,9 +63,9 @@ with sync_playwright() as pw:
     browser.close()
 
 
-def mask(image, color):
-    area = image.crop((0,0,320,64))
-    return bytes(area.getpixel((x,y)) == color for y in range(64) for x in range(320))
+def mask(image, color, bounds=(0,0,320,64)):
+    area = image.crop(bounds)
+    return bytes(area.getpixel((x,y)) == color for y in range(area.height) for x in range(area.width))
 
 
 for mode in ("required", "off"):
@@ -72,6 +78,11 @@ for mode in ("required", "off"):
         actual.save(out/(mode+"-"+name+".png"))
         for color in ((255,0,0),(0,0,255)):
             assert mask(actual,color) == mask(expected,color), (mode,name,color)
+        for color, pixels in [((0,255,0), 256), ((255,0,255), 512 if name == "focus" else 0)]:
+            area = (0,128,320,160)
+            ref = mask(expected, color, area)
+            assert sum(ref) == pixels, (name, color, sum(ref))
+            assert mask(actual, color, area) == ref, (mode, name, color)
         red, green, blue = actual.crop((0,64,320,128)).split()
         assert ImageChops.subtract(red,blue).getbbox() and ImageChops.subtract(blue,red).getbbox()
         print(mode,name,"exact decorative fill masks, element bounds and both label inks passed")
