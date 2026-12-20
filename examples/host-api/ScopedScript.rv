@@ -1,46 +1,48 @@
 <template>
   <window title="Scoped notes" width="400px" height="380px">
-    <div id="first"><input native-ref="note" aria-label="First" v-model="first" /></div>
-    <div id="second" class="panel"><input class="editor" native-ref="note" aria-label="Second" v-model="second" /></div>
+    <div id="first"><input aria-label="First" v-model="first" /></div>
+    <div id="second" class="panel"><input class="editor" aria-label="Second" v-model="second" /></div>
     <button @click="edit">Select emoji</button>
-    <button @click="read">Read result</button>
+    <div id="controls"><button id="read" @click="read">Read result</button></div>
     <text id="summary">{{ status }}</text>
   </window>
 </template>
 
 <script setup lang="ts">
-import { elements, mountedDocument, takeResult } from "ruvue/host"
+import { document, getComputedStyle } from "ruvue/host"
 const first = ref("Left")
 const second = ref("A🙂B")
 const status = ref("Ready")
 const ticket = ref("")
 function edit() {
-  if (elements("note").length !== 2) return
-  if (mountedDocument.getElementById("note") !== null) return
-  const root = mountedDocument.querySelector("#second")
-  if (!root || mountedDocument.querySelectorAll("#second").length !== 1) return
+  if (document.querySelectorAll("input").length !== 2) return
+  if (document.getElementById("note") !== null) return
+  const root = document.querySelector("#second")
+  if (!root || document.querySelectorAll("#second").length !== 1) return
   const editor = root.querySelector(".panel > input.editor")
-  if (!editor || !editor.matches("input.editor") || !editor.layoutRect()) return
+  if (!editor || !editor.matches("input.editor") || !editor.getBoundingClientRect()) return
   if (editor.closest(".panel")?.token !== root.token || editor.parentElement?.token !== root.token) return
-  if (!editor.classListSnapshot()?.includes("editor") || !editor.styleSnapshot()) return
+  if (!editor.classList?.includes("editor") || !getComputedStyle(editor)) return
   if (!editor.observeLayout()?.isIntersecting) return
-  const outer = root.syntheticEvents
-  const inner = editor.syntheticEvents
+  if (!editor.focus() || !editor.setSelectionRange(1,3)) return
+  ticket.value = editor.selectedText || ""
+  const button = document.getElementById("read")
   let trace = ""
-  const capture = () => { trace += "C" }
-  const cancel = event => { trace += "T"; event.preventDefault() }
-  outer.addEventListener("click", capture, true)
-  outer.addEventListener("click", capture, {capture:true})
-  inner.addEventListener("click", cancel, {once:true})
-  const accepted = inner.dispatchEvent({type:"click", bubbles:true, cancelable:true})
-  outer.removeEventListener("click", capture, true)
-  if (accepted || !inner.dispatchEvent({type:"click", bubbles:true, cancelable:true}) || trace !== "CT") return
-  editor.queueFocus()
-  editor.queueSelection(1,3)
-  ticket.value = editor.request("selected") || ""
+  const parent = document.getElementById("controls")
+  const capture = event => { trace += event.eventPhase }
+  parent.addEventListener("click", capture, {once:true,capture:true})
+  parent.addEventListener("click", capture, true)
+  const removed = () => { trace += "X" }
+  button.addEventListener("click", removed)
+  button.removeEventListener("click", removed)
+  const finish = event => {
+    trace += event.eventPhase
+    status.value = trace === "12" ? "Selection " + ticket.value : trace
+  }
+  button.addEventListener("click", finish, {once:true})
+  button.addEventListener("click", finish)
 }
 function read() {
-  const reply = takeResult(ticket.value)
-  if (reply?.status === "text") status.value = "Selection " + reply.value
+  status.value = "Reading"
 }
 </script>

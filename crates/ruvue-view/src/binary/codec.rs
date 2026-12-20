@@ -361,7 +361,7 @@ record!(Bridge {
     plan
 });
 record!(Image { literal, paths });
-// Bit 63 introduces optional event fields. Legacy documents retain their byte layout.
+// Bit 63 introduces optional event fields. Bit 62 is reserved and rejected.
 macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($field:ident),*)=>{
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
@@ -392,7 +392,6 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- // Preserve the old 0/1 byte. Older readers reject windowing instead of losing it.
  let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
  if flags & !239 != 0{return Err(BAD)}
  let selection=if flags&128!=0{Some(r.get::<[String;3]>()?)}else{None};
@@ -484,8 +483,7 @@ bindings!(
     58: label,
     59: editor,
     60: button_action,
-    61: popup,
-    62: native_ref;
+    61: popup;
     runs,
     inline,
     byte,
@@ -534,8 +532,7 @@ variants!(LayerField {
     1=>Radial(center,radii)
 });
 record!(LayerFill { field, stops });
-// Preserve both legacy Option<Gradient> encodings byte for byte. Tag 2
-// carries additional paint fields only when a layer is actually needed.
+// Tag 2 carries additional paint fields when a layer is needed.
 impl Wire for Effects {
     fn put(&self, w: &mut Writer) {
         self.motion.put(w);
@@ -1121,7 +1118,7 @@ mod tests {
         let end = HEADER + NODE;
         let len = bytes.len();
         for (i, n) in [
-            (4, 2),
+            (4, FORMAT),
             (8, len),
             (16, HEADER),
             (20, 1),

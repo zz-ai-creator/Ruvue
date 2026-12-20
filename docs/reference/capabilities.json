@@ -2004,7 +2004,7 @@
       },
       "attributes": [
         ":source",
-        "native-ref",
+        "id",
         "id",
         "class",
         "style",
@@ -2035,14 +2035,14 @@
       "events": [],
       "layoutTag": "canvas",
       "limitations": [
-        "Use a Rust :source or a native-ref for script batches. Set the viewport size in CSS. Shape child elements are unsupported.",
+        "Use a Rust :source or a id for script batches. Set the viewport size in CSS. Shape child elements are unsupported.",
         "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "canvas",
       "requiredAttributes": [],
       "requiresOneOf": [
         ":source",
-        "native-ref"
+        "id"
       ],
       "semantics": "native",
       "sourceType": "CanvasSource"
@@ -2752,7 +2752,7 @@
       },
       "attributes": [
         ":source",
-        "native-ref",
+        "id",
         "id",
         "class",
         "style",
@@ -2785,14 +2785,14 @@
       ],
       "layoutTag": "drawing",
       "limitations": [
-        "Use a Rust :source or a native-ref for script batches. Set the viewport size in CSS. Shape child elements are unsupported.",
+        "Use a Rust :source or a id for script batches. Set the viewport size in CSS. Shape child elements are unsupported.",
         "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "drawing",
       "requiredAttributes": [],
       "requiresOneOf": [
         ":source",
-        "native-ref"
+        "id"
       ],
       "semantics": "native",
       "sourceType": "DrawingSource"
@@ -9548,14 +9548,12 @@
       "takeWindowEvents",
       "postWindow",
       "viewport",
-      "element",
-      "elements",
+      "document",
+      "getComputedStyle",
       "clipboard",
       "takeClipboard",
-      "mountedDocument",
       "takeResult",
-      "watchHost",
-      "revision"
+      "watchHost"
     ],
     "ruvue/timers": [
       "setInterval",
@@ -9912,26 +9910,6 @@
   },
   "schemaVersion": 1,
   "scriptHost": {
-    "arguments": {
-      "announce": "[string,boolean]",
-      "canvas": "Paint[]",
-      "collection": "Collection",
-      "drawing": "Draw[]",
-      "insert": "string",
-      "listen": "Listener",
-      "local": "Pair",
-      "measure": "number | null",
-      "motion": "Motion",
-      "pick": "Pair",
-      "placeCaret": "[Pair,boolean]",
-      "profile": "boolean",
-      "scroll": "Pair",
-      "scrollBy": "Pair",
-      "select": "Pair",
-      "selectText": "Pair",
-      "smooth": "[Pair,number]",
-      "type": "string"
-    },
     "clipboard": {
       "desktopOnly": true,
       "explicit": true,
@@ -9978,62 +9956,91 @@
       "scope": "window",
       "unit": "ns"
     },
-    "element": {
-      "bounds": "logical px",
+    "document": {
+      "aliases": false,
       "commands": [
         "focus",
-        "scroll",
-        "select",
-        "selectAll",
-        "insert",
-        "undo",
-        "redo",
-        "backspace",
-        "delete",
-        "home",
-        "end",
-        "left",
-        "right",
-        "up",
-        "down",
-        "pick",
-        "firstFocus",
+        "scrollTo",
         "scrollBy",
-        "smooth",
-        "stopScroll",
-        "top",
-        "bottom",
-        "reveal",
-        "local",
-        "measure",
-        "extendLeft",
-        "extendRight",
-        "extendUp",
-        "extendDown",
-        "extendHome",
-        "extendEnd",
-        "type",
-        "placeCaret",
-        "copy",
-        "cut",
-        "paste",
-        "selected",
-        "selectText",
-        "clearSelection",
-        "selectionText",
-        "announce",
-        "listen",
-        "canvas",
-        "drawing",
-        "motion",
-        "collection",
-        "profile",
-        "report",
-        "nextFrame"
+        "scrollIntoView",
+        "setSelectionRange",
+        "select",
+        "insertText",
+        "undo"
       ],
-      "lookup": "unique mounted id",
-      "pick": "Rust Drawing viewport",
-      "selection": "UTF-16"
+      "compatibility": {
+        "animation": "native",
+        "eventTarget": "partial",
+        "layout": "native",
+        "observer": "native",
+        "query": "partial",
+        "style": "native"
+      },
+      "elementQueries": [
+        "querySelector",
+        "querySelectorAll",
+        "matches",
+        "closest",
+        "parentElement",
+        "isConnected"
+      ],
+      "events": {
+        "methods": [
+          "addEventListener",
+          "removeEventListener"
+        ],
+        "nativeInput": "Router, passive worker delivery, 256 notices, JS polling 16 ms",
+        "rust": "events::Router"
+      },
+      "geometry": {
+        "getBoundingClientRect": "logical viewport, pre-transform, nullable",
+        "observeLayout": "viewport intersection only"
+      },
+      "level": "partial",
+      "properties": [
+        "scrollTop",
+        "scrollLeft",
+        "readOnly",
+        "selectionStart",
+        "selectionEnd",
+        "selectedText"
+      ],
+      "queries": [
+        "getElementById",
+        "querySelector",
+        "querySelectorAll",
+        "activeElement"
+      ],
+      "returns": "synchronous boolean",
+      "selection": "UTF-16 offsets",
+      "selectorError": "Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
+      "selectors": "ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
+      "source": "UI thread Live / Scene",
+      "style": [
+        "classList",
+        "getComputedStyle"
+      ],
+      "timers": {
+        "jsTs": "ruvue/timers",
+        "rust": [
+          "Tasks::after",
+          "Tasks::every",
+          "Tasks::cancel",
+          "Tasks::after_frame"
+        ]
+      },
+      "unsupported": [
+        "live CSSOM",
+        "synchronous worker cancellation"
+      ],
+      "watchLayout": {
+        "clock": "component polling",
+        "delayMs": [
+          1,
+          2147483647
+        ],
+        "stop": "returned function / Tasks::cancel"
+      }
     },
     "graphics": {
       "batchLimit": 4096,
@@ -10085,93 +10092,21 @@
         "scale"
       ]
     },
-    "mountedDocument": {
-      "aliases": false,
-      "commands": [
-        "queueFocus",
-        "queueScrollTo",
-        "queueScrollBy",
-        "queueSelection",
-        "queueAnimation",
-        "queueMotion"
-      ],
-      "compatibility": {
-        "animation": "native",
-        "eventTarget": "partial",
-        "layout": "native",
-        "observer": "native",
-        "query": "partial",
-        "style": "native"
-      },
-      "elementQueries": [
-        "querySelector",
-        "querySelectorAll",
-        "matches",
-        "closest",
-        "parentElement"
-      ],
-      "events": {
-        "jsTs": "ElementRef.syntheticEvents, worker-local only",
-        "methods": [
-          "addEventListener",
-          "removeEventListener",
-          "dispatchEvent"
-        ],
-        "nativeInput": "template listeners",
-        "rust": "events::Router"
-      },
-      "geometry": {
-        "layoutRect": "logical viewport, pre-transform, nullable",
-        "observeLayout": "viewport intersection only"
-      },
-      "level": "partial",
-      "queries": [
-        "getElementById",
-        "querySelector",
-        "querySelectorAll",
-        "activeElement"
-      ],
-      "returns": "commands return ticket or null",
-      "selection": "UTF-16 offsets",
-      "selectorError": "Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
-      "selectors": "ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
-      "source": "last published mounts",
-      "style": [
-        "classListSnapshot",
-        "styleSnapshot"
-      ],
-      "timers": {
-        "jsTs": "ruvue/timers",
-        "rust": [
-          "Tasks::after",
-          "Tasks::every",
-          "Tasks::cancel",
-          "Tasks::after_frame"
-        ]
-      },
-      "unsupported": [
-        "synchronous document",
-        "getBoundingClientRect",
-        "live CSSOM",
-        "native input callbacks on worker"
-      ],
-      "watchLayout": {
-        "clock": "component polling",
-        "delayMs": [
-          1,
-          2147483647
-        ],
-        "stop": "returned function / Tasks::cancel"
-      }
-    },
-    "references": {
-      "attribute": "native-ref",
-      "consumption": "once",
-      "identity": "mount",
-      "order": "live",
-      "results": 256,
-      "scope": "ancestor instance",
-      "subscription": "component clock, latest change only"
+    "native": {
+      "announce": "[string,boolean]",
+      "canvas": "Paint[]",
+      "collection": "Collection",
+      "copy": null,
+      "cut": null,
+      "drawing": "Draw[]",
+      "listen": "Listener",
+      "measure": "number | null",
+      "motion": "Motion",
+      "nextFrame": null,
+      "paste": null,
+      "pick": "Pair",
+      "profile": "boolean",
+      "report": null
     },
     "results": [
       "data",
@@ -10184,7 +10119,7 @@
       "metrics",
       "text"
     ],
-    "revision": 5,
+    "revision": 6,
     "runtime": [
       "native",
       "quickjs",
@@ -10206,7 +10141,6 @@
     "snapshotClock": "last presented frame",
     "snapshots": [
       "viewport",
-      "element",
       "pick"
     ],
     "window": {

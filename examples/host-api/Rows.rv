@@ -1,6 +1,6 @@
 <template>
   <window title="Rows" width="360px" height="300px">
-    <div v-for="row in rows" :key="row.id" native-ref="row"><text>{{ row.id }}</text></div>
+    <div v-for="row in rows" :key="row.id" class="row"><text>{{ row.id }}</text></div>
     <button @click="reverse()">Reverse</button>
     <button @click="inspect()">Inspect</button>
     <button @click="clear()">Clear</button>
@@ -16,13 +16,13 @@ fn init() -> State {
 }
 impl State {
     fn reverse(&mut self, tasks: &mut Tasks<Self>) {
-        if let Some(row) = tasks.host().elements("row", None).first() {
+        if let Some(row) = tasks.host().document().query_selector_all(".row").unwrap().first() {
             self.pinned = row.instance();
             self.rows.reverse();
         }
     }
     fn inspect(&mut self, tasks: &mut Tasks<Self>) {
-        let refs = tasks.host().elements("row", None);
+        let refs = tasks.host().document().query_selector_all(".row").unwrap();
         self.status = match refs.as_slice() {
             [] => "Empty",
             [_, item] if item.instance() == self.pinned => "Moved",

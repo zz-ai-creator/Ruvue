@@ -311,7 +311,7 @@ impl State {
 
     fn pick(&mut self, x: f64, y: f64, tasks: &mut Tasks<Self>) {
         let host = tasks.host().clone();
-        if host.act("poster", app::Action::Pick([x as f32, y as f32])) {
+        if host.document().get_element_by_id("poster").and_then(|el| el.pick([x as f32, y as f32])).is_some() {
             tasks.after_frame("pick", move |state| {
                 if let Some(hit) = host.pick("poster")
                     && let Some(id) = hit.shape

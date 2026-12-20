@@ -6,26 +6,29 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         return Ok(api.clone());
     };
     let (level, rust, script, contract) = match name {
-        "getElementById" | "querySelector" | "querySelectorAll" | "activeElement" => (
-            "partial",
-            "tasks.host().mounted_document()",
-            "mountedDocument",
-            "queries",
-        ),
-        "matches" | "closest" | "parentElement" => {
-            ("partial", "ElementRef", "ElementRef", "elementQueries")
+        "document" => {
+            return Ok(
+                json!({"name":name,"level":"partial","rust":"tasks.host().document()","jsTs":"document","module":"ruvue/host"}),
+            );
         }
-        "layoutRect" | "observeLayout" => ("native", "ElementRef", "ElementRef", "geometry"),
-        "classListSnapshot" | "styleSnapshot" => ("native", "ElementRef", "ElementRef", "style"),
-        "watchLayout" => ("native", "Tasks", "ElementRef", "watchLayout"),
-        "addEventListener" | "removeEventListener" | "dispatchEvent" => (
-            "partial",
-            "events::Router",
-            "ElementRef.syntheticEvents",
-            "events",
-        ),
-        "queueFocus" | "queueScrollTo" | "queueScrollBy" | "queueSelection" | "queueAnimation"
-        | "queueMotion" => ("native", "ElementRef", "ElementRef", "commands"),
+        "getElementById" | "querySelector" | "querySelectorAll" | "activeElement" => {
+            ("partial", "tasks.host().document()", "document", "queries")
+        }
+        "matches" | "closest" | "parentElement" | "isConnected" => {
+            ("partial", "WebElement", "WebElement", "elementQueries")
+        }
+        "scrollTop" | "scrollLeft" | "readOnly" | "selectionStart" | "selectionEnd"
+        | "selectedText" => ("partial", "WebElement", "WebElement", "properties"),
+        "getBoundingClientRect" | "observeLayout" => {
+            ("partial", "WebElement", "WebElement", "geometry")
+        }
+        "classList" | "getComputedStyle" => ("partial", "WebElement", "WebElement", "style"),
+        "watchLayout" => ("native", "Tasks", "WebElement", "watchLayout"),
+        "addEventListener" | "removeEventListener" => {
+            ("partial", "WebElement", "WebElement", "events")
+        }
+        "focus" | "scrollTo" | "scrollBy" | "scrollIntoView" | "select" | "setSelectionRange"
+        | "insertText" | "undo" => ("partial", "WebElement", "WebElement", "commands"),
         "setTimeout" | "setInterval" | "clearTimeout" | "clearInterval" => {
             let rust = match name {
                 "setTimeout" => "Tasks::after",
@@ -37,17 +40,9 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
                 "jsTs":name,"delayMs":[1,2147483647],"reference":"docs/script-api.zh-CN.md"}),
             );
         }
-        "document"
-        | "classList"
+        "dispatchEvent"
         | "animate"
-        | "scrollIntoView"
-        | "getBoundingClientRect"
-        | "focus"
         | "blur"
-        | "setSelectionRange"
-        | "scrollTo"
-        | "scrollBy"
-        | "getComputedStyle"
         | "ResizeObserver"
         | "IntersectionObserver"
         | "requestAnimationFrame" => {
@@ -59,12 +54,8 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         _ => return Err(format!("Unknown mounted API {name}. Run ruvue api --json.").into()),
     };
     let snake = match name {
-        "queueFocus" => "focus".to_string(),
-        "queueScrollBy" => "scroll_by".into(),
-        "queueScrollTo" => "scroll_to".into(),
-        "queueAnimation" => "animate".into(),
-        "queueMotion" => "request(Action::Motion(...))".into(),
-        "classListSnapshot" => "class_list".into(),
+        "getComputedStyle" => "computed_style".into(),
+        "selectionStart" | "selectionEnd" => "selection".into(),
         _ => name.chars().fold(String::new(), |mut out, c| {
             if c.is_ascii_uppercase() {
                 out.push('_')
@@ -75,6 +66,9 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
     };
     let mut entry = json!({"name":name,"level":level,"module":"ruvue/host","rust":format!("{rust}.{snake}"),
         "jsTs":format!("{script}.{name}"),"contract":api[contract],"reference":"docs/script-api.zh-CN.md"});
+    if name == "getComputedStyle" {
+        entry["jsTs"] = json!("getComputedStyle");
+    }
     if matches!(contract, "queries" | "elementQueries") {
         entry["source"] = api["source"].clone();
         if matches!(

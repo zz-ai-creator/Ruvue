@@ -24,13 +24,13 @@ with tempfile.TemporaryDirectory(prefix="merged-grid-") as folder:
             src = src.replace('[[9999,99],"Last"', '[[9998,99],"Last"')
         assert "merges:" in src and '[9998,99],"Last"' in src
         if rust:
-            src = src.replace("        list.profile(false);", """        let grid = h.reference("sheet").unwrap();
+            src = src.replace("        list.profile(false);", """        let grid = h.document().get_element_by_id("sheet").unwrap();
         self.cell = grid.collection(C::Cells(vec![
             ([9998,98],"First".into()), ([9999,99],"Second".into())
         ])).unwrap_or_default();
         list.profile(false);""")
             src = src.replace('self.status="Reset complete".into();', """if matches!(h.take_result(self.cell),Some(Reply::Rejected)) {
-                self.cell = h.reference("sheet").unwrap().collection(C::Cell([9998,98])).unwrap();
+                self.cell = h.document().get_element_by_id("sheet").unwrap().collection(C::Cell([9998,98])).unwrap();
                 self.status="Reset complete".into();
             }""")
             src = src.replace('    fn verify(', """    fn read_back(&mut self, tasks: &mut Tasks<Self>) {

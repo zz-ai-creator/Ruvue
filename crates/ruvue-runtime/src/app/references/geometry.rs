@@ -1,6 +1,6 @@
 use super::*;
 
-/// A copied logical layout rectangle. No forced reflow or visual transform.
+/// Logical viewport rectangle returned by the UI thread.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct DomRect {
     pub x: f64,
@@ -24,12 +24,6 @@ impl DomRect {
             top: y.min(y + height),
             bottom: y.max(y + height),
         }
-    }
-}
-impl ElementRef {
-    pub fn layout_rect(&self) -> Option<DomRect> {
-        let [x, y, w, h] = self.snapshot()?.bounds?.map(f64::from);
-        Some(DomRect::new(x, y, w, h))
     }
 }
 #[test]

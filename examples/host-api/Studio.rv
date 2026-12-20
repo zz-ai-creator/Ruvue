@@ -1,8 +1,8 @@
 <template>
   <window title="Motion lab" width="400px" height="420px">
     <button id="play" @click="start()">Play</button>
-    <canvas native-ref="grid" class="tile"/>
-    <drawing native-ref="art" class="tile"/>
+    <canvas id="grid" class="tile"/>
+    <drawing id="art" class="tile"/>
     <button @click="sample()">Pause</button>
     <button @click="inspect()">Inspect</button>
     <button @click="resume()">Resume</button>
@@ -15,7 +15,7 @@
 .tile { width: 120px; height: 80px; }
 </style>
 <script lang="rust">
-use app::{Action, Animation, Chord, Draw, Keyframe, Listener, Motion, Paint, Reply};
+use app::{Animation, Chord, Draw, Keyframe, Listener, Motion, Paint, Reply};
 struct State {
     status: String,
     art: u64, paint: u64, frame: u64, sample: u64, events: u64,
@@ -32,16 +32,16 @@ fn result(host: &app::Host, ticket: u64) -> Option<app::Data> {
 impl State {
     fn start(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        let Some(button) = host.reference("play") else { return };
+        let Some(button) = host.document().get_element_by_id("play") else { return };
         button.listen(Listener::Shortcut(Chord { key: "k".into(), ctrl: true, ..Default::default() }));
         button.listen(Listener::Gesture);
         button.focus();
-        if let Some(canvas) = host.elements("grid", None).first() {
+        if let Some(canvas) = host.document().get_element_by_id("grid") {
             self.paint = canvas.paint(vec![
                 Paint::FillColor([15,90,212,255]), Paint::FillRect([0.,0.,100.,60.])
             ]).unwrap_or_default();
         }
-        if let Some(drawing) = host.elements("art", None).first() {
+        if let Some(drawing) = host.document().get_element_by_id("art") {
             self.art = drawing.draw(vec![
                 Draw::Rect(1,[0.,0.,48.,24.],0xff6600), Draw::Pan([8.,8.]),
                 Draw::Hit([20.,12.]), Draw::Project([4.,4.]), Draw::Export([0.,0.,48.,24.],1.)
@@ -58,11 +58,11 @@ impl State {
     }
     fn sample(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        if let Some(drawing) = host.elements("art",None).first() {
-            drawing.request(Action::Motion(Motion::Pause));
-            self.sample = drawing.request(Action::Motion(Motion::Sample)).unwrap_or_default();
+        if let Some(drawing) = host.document().get_element_by_id("art") {
+            drawing.motion(Motion::Pause);
+            self.sample = drawing.motion(Motion::Sample).unwrap_or_default();
         }
-        self.events = host.reference("play").and_then(|b| b.listen(Listener::Events)).unwrap_or_default();
+        self.events = host.document().get_element_by_id("play").and_then(|b| b.listen(Listener::Events)).unwrap_or_default();
     }
     fn inspect(&mut self, tasks: &mut Tasks<Self>) {
         let h=tasks.host();
@@ -76,14 +76,14 @@ impl State {
         }
     }
     fn resume(&mut self, tasks: &mut Tasks<Self>) {
-        if let Some(d)=tasks.host().elements("art",None).first(){d.request(Action::Motion(Motion::Resume));}
+        if let Some(d)=tasks.host().document().get_element_by_id("art"){d.motion(Motion::Resume);}
     }
     fn finish(&mut self, tasks: &mut Tasks<Self>) {
-        if let Some(d)=tasks.host().elements("art",None).first(){
-            self.sample=d.request(Action::Motion(Motion::Sample)).unwrap_or_default();
-            d.request(Action::Motion(Motion::Cancel));
+        if let Some(d)=tasks.host().document().get_element_by_id("art"){
+            self.sample=d.motion(Motion::Sample).unwrap_or_default();
+            d.motion(Motion::Cancel);
         }
-        if let Some(b)=tasks.host().reference("play"){b.listen(Listener::ClearShortcuts);}
+        if let Some(b)=tasks.host().document().get_element_by_id("play"){b.listen(Listener::ClearShortcuts);}
     }
     fn report(&mut self, tasks:&mut Tasks<Self>) {
         if let Some(m)=result(tasks.host(),self.sample){

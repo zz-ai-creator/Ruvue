@@ -23,15 +23,15 @@ fn init()->State {
 impl State {
     fn mount(&mut self,tasks:&mut Tasks<Self>) {
         let h=tasks.host();
-        let grid=h.reference("table").unwrap();
-        if h.reference("hidden").is_some_and(|x|x.collection(C::Rows(vec![])).is_some()){return}
+        let grid=h.document().get_element_by_id("table").unwrap();
+        if h.document().get_element_by_id("hidden").is_some_and(|x|x.collection(C::Rows(vec![])).is_some()){return}
         if grid.collection(C::Rows(vec![(1,20.,"a".into()),(1,21.,"b".into())])).is_some(){return}
-        self.occupied=h.reference("occupied").unwrap().collection(C::Rows(vec![])).unwrap();
+        self.occupied=h.document().get_element_by_id("occupied").unwrap().collection(C::Rows(vec![])).unwrap();
         grid.collection(C::Grid{name:"Grid".into(),size:[20,5],tracks:[20.,60.]});
         grid.collection(C::Cells(vec![([0,0],"original".into())]));
     }
     fn probe(&mut self,tasks:&mut Tasks<Self>) {
-        let grid=tasks.host().reference("table").unwrap();
+        let grid=tasks.host().document().get_element_by_id("table").unwrap();
         self.invalid=grid.collection(C::Cells(vec![([0,0],"bad".into()),([20,0],"outside".into())])).unwrap();
         self.hit=grid.collection(C::Hit([12,12])).unwrap();
         self.content=grid.collection(C::Cell([0,0])).unwrap();

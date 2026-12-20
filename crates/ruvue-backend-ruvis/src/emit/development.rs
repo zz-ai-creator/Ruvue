@@ -148,11 +148,7 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
             .join(",");
         format!(
             "{}\nconst __rvclock = __newTimers(__rvobserve); const {{{imports}}} = __rvclock.scope();",
-            concat!(
-                include_str!("synthetic_events.js"),
-                "\n",
-                include_str!("timers.js")
-            )
+            include_str!("timers.js")
         )
     };
     let references = if m.script_refs.is_empty() {
@@ -681,6 +677,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         include_str!("script.inc"),
         "\n",
         include_str!("script_host.inc"),
+        include_str!("web.inc"),
         "\nmod script_tools {\n",
         include_str!("listeners_legacy.inc"),
         include_str!("script_tools.inc"),

@@ -223,17 +223,17 @@ impl Preview {
         let dirty = {
             self.bridge.keyboard(&self.live, &mut self.scene).map_err(|e| e.to_string())?;
             let edited = self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
-            let mut published = self.bridge.settle().map_err(|e| e.to_string())?;
+            let mut published = self.bridge.settle(&mut self.live,&mut self.scene).map_err(|e| e.to_string())?;
             if self.bridge.replace_hint(&self.live,&mut self.scene).map_err(|e|e.to_string())? {
-                self.bridge.settle().map_err(|e|e.to_string())?;
+                self.bridge.settle(&mut self.live,&mut self.scene).map_err(|e|e.to_string())?;
                 published=true;
             }
             for round in 0..32 {
-                if !self.bridge.apply_host(&self.live,&mut self.scene,|_| Err("No desktop clipboard".into())) {break}
+                if !self.bridge.apply_host(&mut self.live,&mut self.scene,|_| Err("No desktop clipboard".into())) {break}
                 if round==31 {return Err("Host commands did not settle".into())}
                 self.bridge.keyboard(&self.live,&mut self.scene).map_err(|e|e.to_string())?;
                 self.bridge.edits(&self.live,&self.scene).map_err(|e|e.to_string())?;
-                self.bridge.settle().map_err(|e|e.to_string())?;
+                self.bridge.settle(&mut self.live,&mut self.scene).map_err(|e|e.to_string())?;
                 published=true;
             }
             self.due.retain(|i, _| self.bridge.timers.contains_key(i));

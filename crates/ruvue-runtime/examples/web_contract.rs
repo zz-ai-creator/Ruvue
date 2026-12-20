@@ -1,44 +1,46 @@
 //! Offline counterpart of tools/web-contract.py. No VM or rendering backend.
-use ruvue_runtime::app::{DomRect, Element, Host, MountedElement, Viewport};
+use ruvue_runtime::app::{DomRect, Selector, Tree};
 use ruvue_runtime::events::{Data, Event, EventListener, Kind, Options, Pointer, Router};
 use serde_json::json;
 use std::{cell::RefCell, rc::Rc};
 fn main() {
-    let host = Host::default();
-    let doc = host.mounted_document();
-    let node = |instance, tag: &str, id: &str, class: &str, parents| MountedElement {
-        id: id.into(),
-        tag: tag.into(),
-        is_alias: false,
-        style: None,
-        classes: class.split_ascii_whitespace().map(String::from).collect(),
-        node: Element {
-            instance,
-            ..Default::default()
-        },
-        parents,
-    };
-    host.publish_frame(
-        Viewport::default(),
-        Default::default(),
-        vec![
-            node(1, "div", "root", "panel", vec![]),
-            node(2, "button", "x", "choice hot", vec![1]),
-            node(3, "span", "", "hot", vec![2, 1]),
-            node(4, "button", "x", "choice", vec![1]),
-        ],
-    );
+    struct Fixture;
+    const NODES: [(&str, &str, &str, Option<usize>); 4] = [
+        ("div", "root", "panel", None),
+        ("button", "x", "choice hot", Some(0)),
+        ("span", "", "hot", Some(1)),
+        ("button", "x", "choice", Some(0)),
+    ];
+    impl Tree for Fixture {
+        type Key = usize;
+        fn tag(&self, k: &usize) -> &str {
+            NODES[*k].0
+        }
+        fn id(&self, k: &usize) -> Option<&str> {
+            Some(NODES[*k].1).filter(|s| !s.is_empty())
+        }
+        fn has_class(&self, k: &usize, c: &str) -> bool {
+            NODES[*k].2.split_ascii_whitespace().any(|s| s == c)
+        }
+        fn parent(&self, k: &usize) -> Option<&usize> {
+            NODES[*k].3.as_ref()
+        }
+    }
     let queries: Vec<_> = std::env::args()
         .skip(1)
         .map(|q| {
-            doc.query_selector_all(&q)
-                .unwrap()
-                .iter()
-                .map(|n| n.instance())
+            let selector = Selector::parse(&q).unwrap();
+            (0..4)
+                .filter(|k| selector.matches(&Fixture, k))
+                .map(|k| k + 1)
                 .collect::<Vec<_>>()
         })
         .collect();
-    let first = doc.get_element_by_id("x").unwrap();
+    let first = (0..4).find(|k| Fixture.id(k) == Some("x")).unwrap();
+    let panel = Selector::parse(".panel").unwrap();
+    let closest = std::iter::successors(Some(first), |k| Fixture.parent(k).copied())
+        .find(|k| panel.matches(&Fixture, k))
+        .unwrap();
     let rect = DomRect::new(7.5, 4., -3., -2.);
     let router = Router::default();
     let root = router.mount(None).unwrap();
@@ -94,7 +96,7 @@ fn main() {
     let b = dispatch();
     println!(
         "{}",
-        json!({"queries":queries,"first":first.instance(),"closest":first.closest(".panel").unwrap().unwrap().instance(),
+        json!({"queries":queries,"first":first+1,"closest":closest+1,
         "edges":[rect.left,rect.top,rect.right,rect.bottom],"trace":*trace.borrow(),"accepted":[a,b]})
     );
 }

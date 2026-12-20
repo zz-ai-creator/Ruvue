@@ -8,7 +8,13 @@ use std::{
 fn mounted_api_is_project_independent() {
     let dir = fixture("api");
     let api = cli(&dir, &["api"], true);
-    for key in ["queries", "elementQueries", "style", "commands"] {
+    for key in [
+        "queries",
+        "elementQueries",
+        "properties",
+        "style",
+        "commands",
+    ] {
         for name in api[key].as_array().unwrap() {
             let record = cli(&dir, &["api", name.as_str().unwrap()], true);
             assert_eq!(record["name"], *name);
@@ -16,9 +22,8 @@ fn mounted_api_is_project_independent() {
     }
     for name in [
         "addEventListener",
-        "dispatchEvent",
         "removeEventListener",
-        "layoutRect",
+        "getBoundingClientRect",
         "observeLayout",
         "watchLayout",
         "setTimeout",
@@ -38,9 +43,17 @@ fn mounted_api_is_project_independent() {
     );
     assert_eq!(
         cli(&dir, &["api", "getBoundingClientRect"], true)["level"],
-        "unsupported"
+        "partial"
     );
-    cli(&dir, &["api", "querySelectorr"], false);
+    for old in [
+        "mountedDocument",
+        "layoutRect",
+        "queueFocus",
+        "syntheticEvents",
+        "querySelectorr",
+    ] {
+        cli(&dir, &["api", old], false);
+    }
     fs::remove_dir(&dir).unwrap();
 }
 fn fixture(name: &str) -> PathBuf {

@@ -7,16 +7,16 @@
 </template>
 
 <script setup lang="ts">
-import { element } from "ruvue/host"
+import { document } from "ruvue/host"
 const value = ref("Ada")
 const seen = ref("None")
 function reject(text: string) {
   seen.value = text
 }
 function attempt() {
-  const editor = element("editor")
-  editor.act("focus")
-  editor.act("selectAll")
-  editor.act({ insert: "Bob" })
+  const editor = document.getElementById("editor")
+  editor.focus()
+  editor.select()
+  editor.insertText("Bob")
 }
 </script>

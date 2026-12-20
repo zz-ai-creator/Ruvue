@@ -1,6 +1,6 @@
 <template>
   <window width="480px" height="200px">
-    <button native-ref="carry" @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)" @pointerdown.capture="press()" @pointermove="dragging($event.clientX,$event.clientY)" @pointerup="finish()" @pointercancel="cancel()">{{ active ? 'Release' : 'Carry' }}</button>
+    <button @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)" @pointerdown.capture="press()" @pointermove="dragging($event.clientX,$event.clientY)" @pointerup="finish()" @pointercancel="cancel()">{{ active ? 'Release' : 'Carry' }}</button>
     <text>{{ status }}</text>
   </window>
 </template>

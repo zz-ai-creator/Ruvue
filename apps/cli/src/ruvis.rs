@@ -236,36 +236,36 @@ pub(super) fn capabilities() -> Value {
         "cancel"
     ]);
     capabilities["scriptHost"] = json!({
-        "revision":5,"rust":"Tasks::host",
-        "mountedDocument":{
-            "level":"partial","source":"last published mounts","aliases":false,
+        "revision":6,"rust":"Tasks::host",
+        "document":{
+            "level":"partial","source":"UI thread Live / Scene","aliases":false,
             "queries":["getElementById","querySelector","querySelectorAll","activeElement"],
-            "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement"],
+            "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected"],
+            "properties":["scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText"],
             "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
             "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
-            "geometry":{"layoutRect":"logical viewport, pre-transform, nullable","observeLayout":"viewport intersection only"},
-            "style":["classListSnapshot","styleSnapshot"],
+            "geometry":{"getBoundingClientRect":"logical viewport, pre-transform, nullable","observeLayout":"viewport intersection only"},
+            "style":["classList","getComputedStyle"],
             "watchLayout":{"clock":"component polling","delayMs":[1,2147483647],"stop":"returned function / Tasks::cancel"},
             "timers":{"rust":["Tasks::after","Tasks::every","Tasks::cancel","Tasks::after_frame"],"jsTs":"ruvue/timers"},
             "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"native","observer":"native"},
-            "commands":["queueFocus","queueScrollTo","queueScrollBy","queueSelection","queueAnimation","queueMotion"],
-            "returns":"commands return ticket or null","selection":"UTF-16 offsets",
-            "events":{"rust":"events::Router","jsTs":"ElementRef.syntheticEvents, worker-local only","methods":["addEventListener","removeEventListener","dispatchEvent"],"nativeInput":"template listeners"},
-            "unsupported":["synchronous document","getBoundingClientRect","live CSSOM","native input callbacks on worker"]
+            "commands":["focus","scrollTo","scrollBy","scrollIntoView","setSelectionRange","select","insertText","undo"],
+            "returns":"synchronous boolean","selection":"UTF-16 offsets",
+            "events":{"rust":"events::Router","methods":["addEventListener","removeEventListener"],"nativeInput":"Router, passive worker delivery, 256 notices, JS polling 16 ms"},
+            "unsupported":["live CSSOM","synchronous worker cancellation"]
         },
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":false,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
-        "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"references":{"scope":"ancestor instance","attribute":"native-ref","identity":"mount","order":"live","results":256,"consumption":"once","subscription":"component clock, latest change only"},"runtime":["native","quickjs","v8"],
+        "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native","quickjs","v8"],
         "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending","after_frame","on_notify"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
         "clipboard":{"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
         "diagnostics":{"scope":"window","samples":"latest","unit":"ns","default":false},
-        "arguments":{"collection":"Collection","profile":"boolean","listen":"Listener","canvas":"Paint[]","drawing":"Draw[]","motion":"Motion","scroll":"Pair","scrollBy":"Pair","select":"Pair","selectText":"Pair","local":"Pair","pick":"Pair","insert":"string","type":"string","announce":"[string,boolean]","smooth":"[Pair,number]","placeCaret":"[Pair,boolean]","measure":"number | null"},
+        "native":{"collection":"Collection","profile":"boolean","listen":"Listener","canvas":"Paint[]","drawing":"Draw[]","motion":"Motion","pick":"Pair","announce":"[string,boolean]","measure":"number | null","report":null,"nextFrame":null,"cut":null,"copy":null,"paste":null},
         "results":["data","applied","unchanged","rejected","cancelled","unsupported","point","metrics","text"],
-        "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick","firstFocus","scrollBy","smooth","stopScroll","top","bottom","reveal","local","measure","extendLeft","extendRight","extendUp","extendDown","extendHome","extendEnd","type","placeCaret","copy","cut","paste","selected","selectText","clearSelection","selectionText","announce","listen","canvas","drawing","motion","collection","profile","report","nextFrame"],"pick":"Rust Drawing viewport"},
-        "snapshots":["viewport","element","pick"],"snapshotClock":"last presented frame"
+        "snapshots":["viewport","pick"],"snapshotClock":"last presented frame"
     });
     capabilities["rustView"]["pointerCoordinates"] = json!({
         "unit":"logical client px",
@@ -415,10 +415,7 @@ pub fn execute(o: &Options) -> Result<Value> {
         "editor" => return editor::module(o),
         "capabilities" => return Ok(capabilities()),
         "api" => {
-            return web_api::lookup(
-                o.tag.as_deref(),
-                &capabilities()["scriptHost"]["mountedDocument"],
-            );
+            return web_api::lookup(o.tag.as_deref(), &capabilities()["scriptHost"]["document"]);
         }
         "list" => {
             return Ok(if o.json {

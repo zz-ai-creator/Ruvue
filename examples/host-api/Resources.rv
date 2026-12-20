@@ -1,8 +1,8 @@
 <template>
   <window title="Resource lifetime" width="360px" height="420px">
     <div v-for="row in rows" :key="row.id">
-      <drawing class="box" native-ref="world"/>
-      <canvas class="box" native-ref="layer"/>
+      <drawing class="box" id="world"/>
+      <canvas class="box" id="layer"/>
     </div>
     <button @click="play()">Play</button>
     <button @click="replace()">Replace</button>
@@ -15,7 +15,7 @@
 </template>
 <style>.box { width: 160px; height: 64px; }</style>
 <script lang="rust">
-use app::{Action, Animation, Draw, Keyframe, Motion, Paint, Reply};
+use app::{Animation, Draw, Keyframe, Motion, Paint, Reply};
 struct Row { id: String }
 struct State { rows: Vec<Row>, status: String, original: u64, frame: u64, hit: u64 }
 fn init() -> State {
@@ -33,27 +33,27 @@ fn slide(end:f32) -> Animation {
 impl State {
     fn play(&mut self, tasks:&mut Tasks<Self>) {
         let h=tasks.host();
-        if let Some(w)=h.elements("world",None).first() {
+        if let Some(w)=h.document().get_element_by_id("world") {
             self.original=w.instance();
             w.draw(vec![Draw::Rect(17,[0.,0.,25.,25.],0xaa55ff),Draw::ZoomAt([0.,0.],2.)]);
             w.animate(slide(40.));
         }
-        if let Some(c)=h.elements("layer",None).first(){
+        if let Some(c)=h.document().get_element_by_id("layer"){
             c.paint(vec![Paint::FillColor([34,68,102,255]),Paint::FillRect([0.,0.,30.,24.])]);
         }
     }
     fn replace(&mut self,tasks:&mut Tasks<Self>){
-        if let Some(w)=tasks.host().elements("world",None).first(){w.animate(slide(12.));}
+        if let Some(w)=tasks.host().document().get_element_by_id("world"){w.animate(slide(12.));}
     }
     fn read(&mut self,tasks:&mut Tasks<Self>) {
-        if let Some(w)=tasks.host().elements("world",None).first(){
+        if let Some(w)=tasks.host().document().get_element_by_id("world"){
             self.hit=w.draw(vec![Draw::Hit([10.,10.]),Draw::Unproject([20.,20.])]).unwrap_or_default();
-            self.frame=w.request(Action::Motion(Motion::Sample)).unwrap_or_default();
+            self.frame=w.motion(Motion::Sample).unwrap_or_default();
         }
     }
     fn report(&mut self,tasks:&mut Tasks<Self>) {
         let h=tasks.host();
-        if let (Some(Reply::Data(data)),Some(w))=(h.take_result(self.hit),h.elements("world",None).first()) {
+        if let (Some(Reply::Data(data)),Some(w))=(h.take_result(self.hit),h.document().get_element_by_id("world")) {
             let x=match h.take_result(self.frame){
                 Some(Reply::Data(frame))=>frame["values"]["translate"][0].as_f64().unwrap_or_default(),
                 Some(Reply::Rejected)=>-1.,

@@ -1,75 +1,35 @@
-# 脚本 API 标准化与挂载查询
+# Web API 与原生扩展
 
-运行 `ruvue api querySelector --json` 查看单项契约。运行 `ruvue api --json` 列出挂载 API。参阅 [Web API 标准化规范](web-api-standard.zh-CN.md) 和同版本 `ruvue capabilities --json` 的 `scriptHost.mountedDocument`。以 [事件规范](events-standard.zh-CN.md) 的 HTML、DOM、Vue 分工为准。纯 Rust 直接使用 Tasks::host，无需 VM。JS 和可擦除类型的 TS 共用 ruvue/host，查询、选择器校验和请求入队均由同一个 Rust Host 执行。查询 API 属于宿主快照扩展。
+使用 `ruvue api --json` 或 `ruvue api querySelector --json` 查看能力级别。绑定声明由 [CLI 清单](reference/capabilities.json) 生成到 [ruvue.d.ts](../types/ruvue.d.ts)。纯 Rust 无需 VM。JS 和 TS 从 `ruvue/host` 显式导入 document 和 getComputedStyle。
 
-## 已实现的 P0 子集
-
-```rust
-let doc = tasks.host().mounted_document();
-if let Some(editor) = doc.get_element_by_id("editor") {
-    let ticket = editor.focus();
-}
-```
-
-以下代码适用于 JS 和 TS，在挂载后的回调中调用 edit。
-
-```js
-import { mountedDocument, takeResult } from "ruvue/host"
-function edit() {
-  const editor = mountedDocument.querySelector("#editor")
-  return editor?.queueFocus() ?? null
-}
-```
-
-| Rust | JS / TS | 契约 |
+| Rust | JS / TS | 结果与边界 |
 |---|---|---|
-| get_element_by_id | getElementById | 非空 id 字符串精确匹配，取挂载顺序第一项。无结果返回 None 或 null |
-| query_selector | querySelector | 同上，接受下述选择器子集 |
-| query_selector_all | querySelectorAll | 按挂载顺序返回静态 Vec 或数组，保留重复 ID |
-| matches / closest | matches / closest | 当前节点匹配及向上寻找，包含自身 |
-| parent_element | parentElement | 当前挂载父元素，根节点无父元素 |
-| active_element | activeElement | 最近发布的焦点，未聚焦时为空，无 body 回退 |
-| layout_rect | layoutRect | 变换前的逻辑布局矩形快照 |
-| focus | queueFocus | 请求焦点 |
-| scroll_to / scroll_by | queueScrollTo / queueScrollBy | 绝对或相对逻辑单位，有限数值，取决于原生滚动轴能力 |
-| queue_selection | queueSelection | 编辑器锚点与焦点，UTF-16 码元偏移。密码框不可读，越界或拆分代理对的偏移可能在执行时被拒绝 |
+| tasks.host().document() | document | 当前窗口的 Live 挂载树 |
+| get_element_by_id | getElementById | 精确匹配，树序首项，缺失时 None / null |
+| query_selector、query_selector_all | querySelector、querySelectorAll | 静态结果，树序去重，元素查询排除自身 |
+| matches、closest、parent_element | matches、closest、parentElement | closest 包含自身，按需上溯 |
+| instance、is_connected | token、isConnected | 重排保持身份，卸载失效，重新挂载分配新身份。脚本比较 token |
+| get_bounding_client_rect | getBoundingClientRect | 最近布局的视口逻辑像素，变换前，可空，不强制重排 |
+| focus、active_element | focus、activeElement | UI 线程执行后返回布尔值，焦点从 Scene 读取 |
+| scroll_to、scroll_by、scroll_into_view | scrollTo、scrollBy、scrollIntoView | 逻辑像素，位置用 scrollLeft 和 scrollTop，祖先显示限纵向 |
+| set_selection_range、selection、select | setSelectionRange、selectionStart / End、select | UTF-16，密码输入限制读取 |
+| selected_text、insert_text、undo | selectedText、insertText、undo | 编辑器扩展 |
+| class_list、computed_style | classList、getComputedStyle | 只读列表与 opacity、zIndex 子集 |
+| observe_layout、Tasks::watch_layout | observeLayout、watchLayout | 仅与视口相交，定时轮询，取消用 Tasks::cancel 或返回函数 |
+| add_event_listener、remove_event_listener | addEventListener、removeEventListener | Router 真实事件，被动通知 |
 
-## S1 查询和身份
+选择器支持 ASCII 标签、星号、#id、.class、[id]、空格、子代与逗号，最多 4096 UTF-8 字节。超出子集时 Rust 返回 UnsupportedSelector，JS 抛出 RangeError，诊断 RUVUE-DOM-0012。
 
-查询覆盖已发布的挂载节点，包括没有 id 的节点。native-ref 继续用 elements 获取，未物化的虚拟行不可查询。选择器支持 ASCII 标识符、标签、星号、#id、.class、[id]（非空 ID）、复合条件、空格后代、> 子代和逗号列表。最多 4096 个 UTF-8 字节，不支持转义、其他属性或伪类。列表结果按挂载顺序去重。元素查询只返回后代，选择器匹配可使用作用域外的祖先。标签忽略 ASCII 大小写，类名与 ID 精确匹配。任意非空 ID 可用 getElementById。JS 只接受字符串，错误为 TypeError。非法或超出子集的选择器返回 Rust UnsupportedSelector 或 JS RangeError（RUVUE-DOM-0012）。
+工作线程只传实例编号和参数。UI 线程借用 Live 与模板，直接访问 Scene。首次呈现前无可查询节点。等待上限为一秒，队列容量 256。脚本通道超时抛错，Rust 便捷方法将不可用视为无结果或 false。调用完成不保证下一帧已经绘制。
 
-JS 对比引用使用挂载实例号。只支持 RVUI v4，旧包需重新编译。
+## 事件
 
-首次获取入口会开启跟踪。在宿主首次发布前查询为空。每次调用读取最近一次发布的数据，不强制布局，不保证跨调用处于同一帧。静态结果固定成员，snapshot() 仍读取最新发布值。引用按名称和挂载实例定位，卸载后读取和入队失败，同名新节点不会继承旧请求。
+Rust 用 Kind 和 Options 注册，持有 Subscription，调用 drain 取出通知。显式解绑或释放订阅即停止监听。脚本使用事件名、函数身份和 capture 去重与解绑。支持 once。Router 决定捕获、目标和冒泡顺序。脚本每 16 毫秒检查一次通知。每窗口最多 256 个注册，保留最近 256 条通知。卸载后清理。通知提供 type、currentTarget、targetId、eventPhase。工作线程无法同步取消默认动作或中断传播，需要同步控制时使用模板修饰符或 Rust UI Router。没有脚本 dispatchEvent。
 
-写操作返回票据，无法入队时返回 None 或 null。稍后通过 take_result 或 takeResult 一次性消费结果，最多保留 256 条。入队成功不保证执行成功，立即重新查询可能仍见旧状态。示例见 [Rust](../examples/host-api/Scoped.rv) 与 [TS 和 JS 共用脚本](../examples/host-api/ScopedScript.rv)。
+## 原生能力
 
-## S2 几何与编辑
+桌面窗口、剪贴板、绘图、触摸、虚拟集合、诊断和动画保留独立接口。Rust 使用具名方法，脚本通过元素的 native 调用，票据由 take_result 或 takeResult 消费一次。定时器使用 Tasks 和 ruvue/timers。[双语教程](guide/script-host.zh-CN.md)包含实际示例。
 
-layoutRect() 输出 x、y、width、height、left、top、right、bottom，包含滚动偏移和弹窗定位，不含变换或像素对齐。无绘制记录时可能为空。不能用作同步 getBoundingClientRect。滚动轴、编辑器有效性和选区边界由原生执行结果决定。用 snapshot().selection 读取最近的 UTF-16 偏移。没有同步 blur、焦点回读、选区裁剪或方向保证。
+## 验证
 
-## S3 事件
-
-真实输入使用模板 @click 等监听。Rust UI 线程的 events::Router 支持 EventListener::new、add_event_listener、remove_event_listener 和 dispatch_event。克隆同一个 EventListener 保持身份。目标、类型、回调与 capture 相同的注册保留第一次的 once 和 passive。卸载将移除监听，回调执行前移除 once，取消成功时派发返回 false。见 [Rust 测试](../crates/ruvue-runtime/tests/event_target.rs)。
-
-JS 和 TS 的 element.syntheticEvents 仅用于当前工作线程作用域内的手动派发。dispatchEvent 接受 {type, bubbles, cancelable}，没有浏览器 Event 对象、默认动作或真实输入回调。Rust 产生路径和阶段，脚本按阶段调用函数。监听器异常会传给调用方。移除时使用原函数和相同 capture。节点失效后不可派发，长期存活的组件应显式解绑。工作线程无法事后取消原生事件。
-
-## S4 样式、观察与动画
-
-| Rust | JS / TS | 可用范围 |
-|---|---|---|
-| class_list | classListSnapshot | 去重的只读类名快照，写操作通过模板绑定 |
-| style_snapshot | styleSnapshot | 当前样式变体的 opacity 与 zIndex，未采样合成器动画 |
-| observe_layout | observeLayout | 一次读取矩形与视口相交面积比例。忽略祖先裁剪、遮挡及视觉变换 |
-| Tasks::watch_layout | watchLayout | 在组件时钟上轮询。首次采样及变化时通知，失去矩形时为空。间隔 1 至 2147483647 毫秒 |
-| Tasks::cancel | watchLayout 返回的函数 | 取消订阅，组件销毁时清理 |
-| Tasks::after / every | ruvue/timers 的 setTimeout / setInterval | 原生计时，工作线程执行脚本。仅支持正整数毫秒，取消用 cancel 或对应 clear 函数 |
-| animate / request(Action::Motion) | queueAnimation / queueMotion | 宿主关键帧及暂停、继续和取消，返回票据 |
-
-Tasks::after_frame 是帧后回调。没有同步 CSSOM、浏览器 ResizeObserver / IntersectionObserver 交付时序、requestAnimationFrame 或 Web Animations 时间线。
-
-## S5 验收
-
-运行 `tsc --strict --target ES2020 --noEmit tools/web-api-contract.ts` 验证代码生成的正例和反例。运行 `python tools/web-contract.py --browser 浏览器路径` 比较 Chromium 与纯 Rust 的 10 个选择器、重复 ID、closest、负尺寸矩形、事件顺序与取消结果。脚本只加载本地夹具。运行 `python tools/host-api.py target/debug/ruvue.exe` 对照原生 Rust、QuickJS 和 V8，使用支持事件路由的现有 Ruvis 路径。运行 `python tools/docs.py target/debug/ruvue.exe --check` 校验清单、声明和文档。对照未覆盖渲染像素或完整浏览器兼容性。
-
-桌面窗口、显示器、Drawing、Surface、GPU、虚拟网格、诊断和 Tasks 保留原生接口。动态修改树与 innerHTML 暂缓。
+[场景](../tools/host-api.py)覆盖原生、QuickJS、V8。[浏览器对照](../tools/web-contract.py)验证选择器、几何与 Rust Router。[类型检查](../tools/web-api-contract.ts)覆盖正反例。详见[架构与测量](web-api-migration.zh-CN.md)。

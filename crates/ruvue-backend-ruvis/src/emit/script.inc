@@ -42,6 +42,7 @@ impl UiHost for Host {
 struct Bridge {
     binding_ns:Option<u64>,
     app:ruvue_runtime::app::Host,
+    web_dirty:std::cell::Cell<bool>,
     ports:RefCell<script_tools::Ports>,
     // @task_field
     native: ruvue_runtime::NativeHub,
@@ -69,7 +70,10 @@ impl Bridge {
         let native=ruvue_runtime::NativeHub::new(wake);
         let notifier=native.port();
 // @mount
+        let signal=native.port();
+        app.wake_ui(move||signal.notify());
         Ok(Self {
+            web_dirty:Default::default(),
             binding_ns:None,
             app,
             ports:Default::default(),
@@ -551,7 +555,7 @@ impl Bridge {
         Ok(changed)
     }
     #[allow(dead_code)]
-    fn settle(&mut self) -> ScriptResult<bool> {
+    fn settle(&mut self,live:&mut Live,scene:&mut Scene) -> ScriptResult<bool> {
         let mut changed = false;
         let deadline=std::time::Instant::now()+Duration::from_secs(5);
         loop {
@@ -566,7 +570,15 @@ impl Bridge {
                 if self.native_message(Some(remaining))?{continue}
                 return Ok(changed);
             }
-            let patch = self.session.worker.checkpoint(Duration::from_secs(5))?;
+            // The offline UI owns Scene even while awaiting script completion.
+            let patch=loop {
+                if let Some(patch)=self.session.worker.poll()? {break patch}
+                if std::time::Instant::now()>=deadline {
+                    self.session.worker.cancel();
+                    return Err(ScriptError::Script("UI settlement timed out".into()));
+                }
+                if !self.service_web(live,scene){std::thread::park_timeout(Duration::from_micros(100));}
+            };
             changed |= self.publish(patch)?;
             if self.session.worker.pending_commit(){return Ok(true);}
         }

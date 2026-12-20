@@ -15,12 +15,12 @@ entry.write_text(source.replace("<text>{{ status }}", """
     <button @click="start">Start</button><button @click="end">End</button>
     <button @click="forward">Forward</button><button @click="reverse">Reverse</button>
     <text>{{ status }}""").replace("impl State {", """impl State {
-    fn forward(&mut self,tasks:&mut Tasks<Self>){ tasks.host().reference("rows").unwrap().collection(rows(false)); }
-    fn reverse(&mut self,tasks:&mut Tasks<Self>){ tasks.host().reference("rows").unwrap().collection(rows(true)); }
-    fn on(&mut self,tasks:&mut Tasks<Self>){ tasks.host().reference("rows").unwrap().profile(true); }
-    fn off(&mut self,tasks:&mut Tasks<Self>){ tasks.host().reference("rows").unwrap().profile(false); }
-    fn start(&mut self,tasks:&mut Tasks<Self>){ tasks.host().reference("rows").unwrap().collection(C::SeekIndex(0)); }
-    fn end(&mut self,tasks:&mut Tasks<Self>){ tasks.host().reference("rows").unwrap().collection(C::SeekIndex(9999)); }
+    fn forward(&mut self,tasks:&mut Tasks<Self>){ tasks.host().document().get_element_by_id("rows").unwrap().collection(rows(false)); }
+    fn reverse(&mut self,tasks:&mut Tasks<Self>){ tasks.host().document().get_element_by_id("rows").unwrap().collection(rows(true)); }
+    fn on(&mut self,tasks:&mut Tasks<Self>){ tasks.host().document().get_element_by_id("rows").unwrap().profile(true); }
+    fn off(&mut self,tasks:&mut Tasks<Self>){ tasks.host().document().get_element_by_id("rows").unwrap().profile(false); }
+    fn start(&mut self,tasks:&mut Tasks<Self>){ tasks.host().document().get_element_by_id("rows").unwrap().collection(C::SeekIndex(0)); }
+    fn end(&mut self,tasks:&mut Tasks<Self>){ tasks.host().document().get_element_by_id("rows").unwrap().collection(C::SeekIndex(9999)); }
 """), encoding="utf8")
 os.environ.pop("RUVUE_TRACE",None)
 built = json.loads(subprocess.check_output([sys.argv[1], "test", entry, "--release", "--scenario",

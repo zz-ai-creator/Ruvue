@@ -8,19 +8,19 @@
   </window>
 </template>
 <script setup lang="ts">
-import { elements, takeResult } from "ruvue/host"
+import { document, takeResult } from "ruvue/host"
 const status = ref("Ready")
 const ticket = ref("")
 function noop() {}
 function bind() {
-  const pad = elements("pad")[0]
-  pad.request({listen:"contact"})
-  pad.request({listen:{touch:[2,250]}})
-  pad.request({listen:{drop:true}})
-  pad.request({listen:"gesture"})
+  const pad = document.getElementById("pad")
+  pad.native.listen("contact")
+  pad.native.listen({touch:[2,250]})
+  pad.native.listen({drop:true})
+  pad.native.listen("gesture")
 }
 function drain() {
-  ticket.value = elements("pad")[0].request({listen:"events"}) || ""
+  ticket.value = document.getElementById("pad").native.listen("events") || ""
 }
 function show() {
   const reply = takeResult(ticket.value)

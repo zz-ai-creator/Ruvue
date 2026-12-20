@@ -308,7 +308,7 @@ impl<S> Tasks<S> {
     pub fn watch_layout(
         &mut self,
         key: &'static str,
-        element: &crate::app::ElementRef,
+        element: &crate::app::WebElement,
         ms: u32,
         update: impl FnMut(&mut S, Option<crate::app::LayoutObservation>) + 'static,
     ) -> Outcome<()> {
@@ -365,7 +365,6 @@ impl<S> Tasks<S> {
     }
     #[doc(hidden)]
     pub fn attach(port: &TaskPort, owner: &(String, String)) -> Self {
-        port.host().track();
         Self {
             port: port.clone(),
             owner: Arc::new(owner.clone()),

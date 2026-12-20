@@ -1,6 +1,6 @@
 use super::*;
 // @listener_api
-use ruvue_runtime::app::{self, Action, Data, Listener, Reply as R, payload};
+use ruvue_runtime::app::{self, NativeOp, Data, Listener, Reply as R, payload};
 use std::{collections::VecDeque, rc::Rc};
 type Inbox = Rc<RefCell<VecDeque<Data>>>;
 fn push(q: &Inbox, msg: Data) {
@@ -31,17 +31,17 @@ struct Slot {
     drop_enabled: Rc<std::cell::Cell<bool>>,
 }
 impl Ports {
-    pub(super) fn presented(&mut self, index: &[app::MountedElement], app: &app::Host) {
+    pub(super) fn presented(&mut self, live: &Live, app: &app::Host) {
         self.frame += 1;
         if self.slots.is_empty() && self.waiting.is_empty() {
             return;
         }
-        let mounted: BTreeSet<_> = index.iter().map(|n| n.node.instance).collect();
-        self.slots.retain(|i, _| mounted.contains(i));
+        let mounted=|id:&u64|live.mounted.values().any(|m|m.instance==*id);
+        self.slots.retain(|i, _| mounted(i));
         for (i, t) in self.waiting.drain(..) {
             app.finish(
                 t,
-                if mounted.contains(&i) {
+                if mounted(&i) {
                     R::Data(payload!({"frame":self.frame}))
                 } else {
                     R::Cancelled
@@ -76,23 +76,23 @@ impl Ports {
         i: u64,
         spec: &Template,
         reduce: bool,
-        op: Action,
+        op: NativeOp,
         ticket:u64,
     ) -> Option<(R, bool)> {
         let slot = self.slots.entry(i).or_default();
         match op {
-            Action::Profile(enable) => {
+            NativeOp::Profile(enable) => {
                 if self.profiling!=enable {self.requests=0;self.failures=0;}
                 self.profiling=enable;
                 s.set_render_timing(enable);
                 if !enable { self.report=None; }
                 Some((R::Applied,true))
             }
-            Action::Report => Some((R::Data(self.report.clone()?),false)),
-            Action::Collection(cmd) if spec.source_tag=="div" => collection(s,h,slot,cmd),
-            Action::Motion(cmd) => motion(s, h, slot, reduce, cmd),
-            Action::Listen(l) => listen(s, h, slot, spec, l,ticket).map(|r| (r, false)),
-            Action::Canvas(_) | Action::Drawing(_) => art(s, h, slot, spec, op),
+            NativeOp::Report => Some((R::Data(self.report.clone()?),false)),
+            NativeOp::Collection(cmd) if spec.source_tag=="div" => collection(s,h,slot,cmd),
+            NativeOp::Motion(cmd) => motion(s, h, slot, reduce, cmd),
+            NativeOp::Listen(l) => listen(s, h, slot, spec, l,ticket).map(|r| (r, false)),
+            NativeOp::Canvas(_) | NativeOp::Drawing(_) => art(s, h, slot, spec, op),
             _ => None,
         }
     }

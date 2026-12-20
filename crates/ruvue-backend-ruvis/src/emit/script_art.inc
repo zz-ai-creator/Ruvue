@@ -81,10 +81,10 @@ fn art(
     h: Handle,
     slot: &mut Slot,
     spec: &Template,
-    op: Action,
+    op: NativeOp,
 ) -> Option<(R, bool)> {
     use app::Draw::*;
-    let drawing = matches!(op, Action::Drawing(_));
+    let drawing = matches!(op, NativeOp::Drawing(_));
     if spec.graphics.is_some() || spec.source_tag != if drawing { "drawing" } else { "canvas" } {
         return None;
     }
@@ -112,10 +112,10 @@ fn art(
     let a = slot.art.as_mut()?;
     let mut results = vec![];
     let mut dirty = false;
-    if let Action::Canvas(commands) = op {
+    if let NativeOp::Canvas(commands) = op {
         a.paint = commands;
         dirty = true;
-    } else if let Action::Drawing(commands) = op {
+    } else if let NativeOp::Drawing(commands) = op {
         let world = a.world.as_mut()?;
         for cmd in commands {
             match cmd {

@@ -83,7 +83,6 @@ struct Link {
     keys: Vec<KeyBinding>,
     role: Option<String>,
     element_id: Option<(bool, String)>,
-    native_ref: Option<String>,
     label_for: Option<(bool, String)>,
     aria_current: Option<(bool, String)>,
     aria_pressed: Option<(bool, String)>,
@@ -878,7 +877,7 @@ impl Pass<'_> {
             ));
         }
         if matches!(n.tag.as_str(), "canvas" | "drawing")
-            && n.attribute("native-ref").is_some()
+            && n.attribute("id").is_some()
             && !n.attributes.iter().any(|a| a.name == "source")
         {
             if !n.children.is_empty() || n.content.is_some() {
@@ -1054,12 +1053,11 @@ impl Pass<'_> {
                 }
                 Role::Literal if image && a.name == "alt" => link.label = Some(a.value),
                 Role::Literal if a.name == "native-ref" => {
-                    if !name(&a.value) || link.native_ref.replace(a.value).is_some() {
-                        return Err(error(
-                            a.byte,
-                            "Expected a single literal native-ref name".into(),
-                        ));
-                    }
+                    return Err(error(
+                        a.byte,
+                        "Use an id or class and document.querySelector instead of native-ref"
+                            .into(),
+                    ));
                 }
                 Role::Event | Role::NativeListener
                     if a.role == Role::NativeListener
@@ -2764,8 +2762,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "native_ref:{:?},element_id:{:?},label_for:{:?},generation:{:?},label_field:{:?},",
-            link.native_ref, link.element_id, link.label_for, link.generation, link.label_field
+            "element_id:{:?},label_for:{:?},generation:{:?},label_field:{:?},",
+            link.element_id, link.label_for, link.generation, link.label_field
         )
         .unwrap();
         writeln!(out, "literal_text:{:?},", node.resource("text")).unwrap();
@@ -3199,11 +3197,7 @@ fn script_module(
     let mut bootstrap = graph.bootstrap();
     let mut init = String::from("const __clock=null;");
     if graph.timers {
-        bootstrap.push_str(concat!(
-            include_str!("synthetic_events.js"),
-            "\n",
-            include_str!("timers.js")
-        ));
+        bootstrap.push_str(include_str!("timers.js"));
         let imports = c.setup.timers.iter().cloned().collect::<Vec<_>>().join(",");
         init = format!(
             "const __clock=__newTimers(),__plan=__rv.ref('__rvTimers','[]');const {{{imports}}}=__clock.scope();"

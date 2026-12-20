@@ -17,14 +17,12 @@ pub const HOST_EXPORTS: &[&str] = &[
     "takeWindowEvents",
     "postWindow",
     "viewport",
-    "element",
-    "elements",
+    "document",
+    "getComputedStyle",
     "clipboard",
     "takeClipboard",
-    "mountedDocument",
     "takeResult",
     "watchHost",
-    "revision",
 ];
 pub const SETUP_RUNTIME: &str = concat!(include_str!("setup.js"), "\n", include_str!("bridge.js"));
 /// Public element vocabulary for native templates and tooling.

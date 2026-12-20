@@ -7,7 +7,7 @@
   </window>
 </template>
 <script setup lang="ts">
-import { element, viewport, currentWindow, arch, family } from "ruvue/host"
+import { document, viewport, currentWindow, arch, family } from "ruvue/host"
 import { once, delay, cancel, throttle } from "ruvue/timers"
 const value = ref("Locked")
 const visible = ref(true)
@@ -15,8 +15,8 @@ const status = ref("Ready")
 function hide() { visible.value = false }
 function verify() {
   if (!arch || !family || !viewport()?.mounted) return
-  if (element("missing").snapshot() || element("child").act("focus")) return
-  if (!element("locked").snapshot()?.readOnly || element("locked").act({insert: "x"})) return
+  if (document.getElementById("missing") || document.getElementById("child").focus()) return
+  if (!document.getElementById("locked").readOnly || document.getElementById("locked").insertText("x")) return
   if (currentWindow("redraw")) return
   const id = delay(() => { status.value = "Unexpected" }, 20)
   cancel(id)

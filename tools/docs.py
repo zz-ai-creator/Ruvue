@@ -47,17 +47,15 @@ def dump(data):
 
 cap = cli("capabilities")
 host = cap["scriptHost"]
-actions = host["element"]["commands"]
-params = host["arguments"]
-assert set(params) <= set(actions) and len(actions) == len(set(actions))
-union = ["{" + name + ": " + params[name] + "}" if name in params else json.dumps(name) for name in actions]
 types = (ROOT / "tools/host-types.d.ts.in").read_text(encoding="utf8")
-types = types.replace("@ACTIONS@", "\n    | ".join(union))
+methods = [name + "(" + ("value: " + arg if arg else "") + "): string | null"
+           for name,arg in host["native"].items()]
+types = types.replace("@NATIVE@", "\n    ".join(methods))
 for name in cap["modules"]["ruvue/host"]:
     if not re.search(r"\b" + name + r"\b", types):
         raise SystemExit(f"Missing host export {name}")
-document = host["mountedDocument"]
-for method in (document["queries"] + document["elementQueries"] + document["style"]
+document = host["document"]
+for method in (document["queries"] + document["properties"] + document["elementQueries"] + document["style"]
                + list(document["geometry"]) + document["events"]["methods"]
                + document["commands"] + ["watchLayout"]):
     if not re.search(r"\b" + re.escape(method) + r"\b", types):
@@ -175,7 +173,7 @@ notes = {
     "surface": "外部帧。纹理需兼容的 Windows ANGLE 宿主，离线只验证几何。",
 }
 for tag in "canvas drawing".split():
-    notes[tag] = "绑定 Rust 图形字段，或用 native-ref 提交脚本批次。用 CSS 设置视口，不支持图形子标签。"
+    notes[tag] = "绑定 Rust 图形字段，或用 id 提交脚本批次。用 CSS 设置视口，不支持图形子标签。"
 for tag in "section article header footer main aside figure figcaption blockquote address hgroup dl dt dd search".split():
     notes[tag] = "提供块布局和类型选择器，无隐式地标角色。"
 for tag in "b strong span em i u ins small mark code kbd samp var cite abbr time data dfn".split():

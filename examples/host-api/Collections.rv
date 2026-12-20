@@ -30,7 +30,7 @@ fn data(h: &Host, ticket: u64) -> Option<app::Data> {
 impl State {
     fn populate(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
-        let (Some(list),Some(grid)) = (h.reference("rows"),h.reference("sheet")) else {return};
+        let (Some(list),Some(grid)) = (h.document().get_element_by_id("rows"),h.document().get_element_by_id("sheet")) else {return};
         list.profile(true);
         list.collection(rows(false));
         grid.collection(C::Grid{name:"Results".into(),size:[10000,100],tracks:[24.,80.]});
@@ -38,7 +38,7 @@ impl State {
     }
     fn locate(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
-        let (Some(list),Some(grid)) = (h.reference("rows"),h.reference("sheet")) else {return};
+        let (Some(list),Some(grid)) = (h.document().get_element_by_id("rows"),h.document().get_element_by_id("sheet")) else {return};
         self.row = list.collection(C::Row(7)).unwrap_or_default();
         self.cell = grid.collection(C::Cell([9999,99])).unwrap_or_default();
         list.collection(rows(true));
@@ -52,7 +52,7 @@ impl State {
         let h = tasks.host();
         let (Some(a),Some(b)) = (data(h,self.row),data(h,self.cell)) else {return};
         self.status = format!("Before {} {} {} {}",a["index"],a["mounted"],b["mounted"],b["label"].as_str().unwrap_or_default());
-        let (Some(list),Some(grid)) = (h.reference("rows"),h.reference("sheet")) else {return};
+        let (Some(list),Some(grid)) = (h.document().get_element_by_id("rows"),h.document().get_element_by_id("sheet")) else {return};
         self.row = list.collection(C::Row(7)).unwrap_or_default();
         self.cell = grid.collection(C::Cell([9999,99])).unwrap_or_default();
         self.stats = list.report().unwrap_or_default();
@@ -67,7 +67,7 @@ impl State {
     }
     fn reset(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
-        let Some(list) = h.reference("rows") else {return};
+        let Some(list) = h.document().get_element_by_id("rows") else {return};
         list.profile(false);
         list.collection(C::Rows(vec![]));
         self.row = list.collection(C::SeekIndex(0)).unwrap_or_default();

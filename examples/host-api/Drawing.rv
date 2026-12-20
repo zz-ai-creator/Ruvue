@@ -18,8 +18,8 @@ fn init() -> State {
 impl State {
     fn query(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        if let Some([x,y,w,h]) = host.element("art").and_then(|node| node.bounds) {
-            if host.act("art", app::Action::Pick([x+w/2.,y+h/2.])) {
+        if let Some(rect) = host.document().get_element_by_id("art").and_then(|node| node.get_bounding_client_rect()) {
+            if host.document().get_element_by_id("art").and_then(|el| el.pick([(rect.x+rect.width/2.) as f32,(rect.y+rect.height/2.) as f32])).is_some() {
                 self.status = "Queued".into();
             }
         }

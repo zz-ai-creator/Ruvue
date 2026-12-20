@@ -3,6 +3,8 @@ struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>,Option<bool>)>,
     ready:bool,
+    dynamic:bool,
+    subscriptions:BTreeMap<u64,(ruvue_runtime::events::Element,ruvue_runtime::events::Token,std::rc::Rc<std::cell::Cell<bool>>)> ,
     // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
     selection_configured:bool,
@@ -54,6 +56,7 @@ impl Live {
             tree.remove(*h);
             false
         });
+        state.subscriptions.retain(|_,(el,_,done)| !done.get() && tree.router.mounted(*el));
         state.proposals.retain(|el,_|tree.router.mounted(*el));
         let mut selected=Vec::new();
         state.disclosures.retain(|el,_| tree.router.mounted(*el));

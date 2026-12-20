@@ -9,6 +9,17 @@ Use a Rust action with `&mut Tasks<Self>`. Its generated module imports `app`. O
 [App.rv](../../examples/host-api/App.rv) and [Script.rv](../../examples/host-api/Script.rv) replace one emoji in `A🙂B` and undo that edit. Give the native input a unique `id="note"`. Component `ref` and `useTemplateRef` keep their existing contracts.
 
 ```vue
+<template>
+  <window title="Script host" width="400px" height="260px">
+    <input id="note" aria-label="Note" v-model="note"/>
+    <button @click="edit()">Replace emoji</button>
+    <button @click="undo()">Undo</button>
+    <button @click="schedule()">Schedule</button>
+    <text>Value {{ note }}</text>
+    <text>{{ status }}</text>
+  </window>
+</template>
+
 <script lang="rust">
 struct State { note: String, status: String }
 fn init() -> State { State { note: "A🙂B".into(), status: "Ready".into() } }
@@ -16,16 +27,20 @@ impl State {
     fn edit(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
         host.window(app::Window::Title(format!("Notes on {}", app::PLATFORM)));
-        host.act("note", app::Action::Focus);
-        host.act("note", app::Action::Select([1, 3]));
-        host.act("note", app::Action::Insert("x".into()));
+        if let Some(note)=host.document().get_element_by_id("note") {
+            note.focus();
+            note.set_selection_range(1,3);
+            note.insert_text("x".into());
+        }
     }
     fn undo(&mut self, tasks: &mut Tasks<Self>) {
-        tasks.host().act("note", app::Action::Focus);
-        tasks.host().act("note", app::Action::Undo);
+        if let Some(note)=tasks.host().document().get_element_by_id("note") {
+            note.focus();
+            note.undo();
+        }
     }
     fn schedule(&mut self, tasks: &mut Tasks<Self>) {
-        if tasks.host().element("note").is_some_and(|e| e.bounds.is_some()) {
+        if tasks.host().document().get_element_by_id("note").is_some_and(|e| e.get_bounding_client_rect().is_some()) {
             self.status = "Waiting".into();
             let _ = tasks.debounce("save", 100, |s| s.status = "Saved".into());
         }
@@ -35,23 +50,34 @@ impl State {
 ```
 
 ```vue
+<template>
+  <window title="Script host" width="400px" height="260px">
+    <input id="note" aria-label="Note" v-model="note"/>
+    <button @click="edit">Replace emoji</button>
+    <button @click="undo">Undo</button>
+    <button @click="schedule">Schedule</button>
+    <text>Value {{ note }}</text>
+    <text>{{ status }}</text>
+  </window>
+</template>
+
 <script setup lang="ts">
-import { currentWindow, element, platform } from "ruvue/host"
+import { currentWindow, document, platform } from "ruvue/host"
 import { debounce } from "ruvue/timers"
 const note = ref("A🙂B")
 const status = ref("Ready")
 function edit() {
   currentWindow({ title: "Notes on " + platform })
-  element("note").act("focus")
-  element("note").act({ select: [1, 3] })
-  element("note").act({ insert: "x" })
+  document.getElementById("note").focus()
+  document.getElementById("note").setSelectionRange(1,3)
+  document.getElementById("note").insertText("x")
 }
 function undo() {
-  element("note").act("focus")
-  element("note").act("undo")
+  document.getElementById("note").focus()
+  document.getElementById("note").undo()
 }
 function schedule() {
-  if (element("note").snapshot()?.bounds) {
+  if (document.getElementById("note").getBoundingClientRect()) {
     status.value = "Waiting"
     debounce("save", () => { status.value = "Saved" }, 100)
   }
@@ -79,60 +105,11 @@ function schedule() {
 
 Text clipboard access is explicit. Request `host.clipboard(app::Clipboard::Read)` or `clipboard("read")`. Write via `Clipboard::Write(text)` or `clipboard({write:text})`. Poll `take_clipboard()` or `takeClipboard()` on a later turn. One pending request or unconsumed reply per window, maximum 1 MiB. No automatic reads. A missing reply is pending or absent. Success carries text for reads and null for writes. Errors carry a message. Desktop access depends on OS permissions.
 
-## S2 · Presented data and actions
+## Elements and events
 
-Use `host.viewport()` / `viewport()` and `host.element(id)` / `element(id).snapshot()`. Reads return the last frame, may be absent before mounting and do not subscribe reactive state. Viewport reports logical and physical size, appearance, reduced motion and mounted count. Use `logical_point` to convert physical coordinates. Element bounds are logical x, y, width, height. Vertical scroll is position and maximum. Hidden tracks the mounted hierarchy and does not imply geometric occlusion.
+Use `tasks.host().document()` or import `document` from `ruvue/host`. Queries and edits run on the UI thread. Geometry uses the latest layout in logical pixels without forcing reflow. Event callbacks are passive notifications after Router dispatch. See [ScopedScript.rv](../../examples/host-api/ScopedScript.rv) for capture and removal.
 
-`act` accepts at most 256 queued actions. IDs must be unique. The UI thread rechecks instance identity and ancestor state when draining. An unmounted or replaced target cannot receive the stale request. Success is queue admission. Read the next snapshot for effects. Editing actions require focus, use the native undo stack and route changes through the model. Explicit selection uses directed UTF-16 offsets. Split surrogate pairs and invalid grapheme boundaries are rejected. Active IME composition blocks edits. Password text and selection are omitted. Insertions are limited to 64 KiB.
-
-[Drawing.rv](../../examples/host-api/Drawing.rv) submits a logical window point to a mounted Rust Drawing viewport. Read `pick` next turn. A hit carries a decimal string ID and world coordinates. An in-viewport miss has no shape. Rust `DrawingSource` exposes `shapes`, `len`, `is_empty` and `camera_state`. Standalone JS cannot construct a Rust Drawing source.
-
-## Verification and limits
-
-Run `python tools/host-api.py target/debug/ruvue.exe` after building the CLI. This covers five language/engine combinations and native picking. Real focus, decorations, drag, monitor selection and clipboard permissions depend on the system. S3 still needs authoritative window-manager acknowledgements, live monitor/state queries and editor composition control. No guessed values are returned. Keep UI changes in templates and CSS. A changed host contract requires rebuilding the host.
-
-## Contract 2 · Native references and results
-
-See [Scoped.rv](../../examples/host-api/Scoped.rv), [ScopedScript.rv](../../examples/host-api/ScopedScript.rv) and [Inspect.rv](../../examples/host-api/Inspect.rv). Static `native-ref="note"` may repeat. IDs stay unique. Rust `host.reference` looks up a unique ID. `host.elements(name, None)` and TS `elements(name)` return matches in live order. Choose an explicit root. `children` includes all matching descendants across nested components. References pin one mount. Query again for the new order after a move. Component refs are unchanged. The optional RVUI v2 bit 62 requires a matching host when used.
-
-```vue
-<script lang="rust">
-fn select(state: &mut State, tasks: &mut Tasks<State>) {
-    if let Some(root) = tasks.host().reference("second") {
-        if let [editor] = &root.children("note")[..] {
-            editor.focus();
-            editor.request(app::Action::Select([1, 3]));
-            state.ticket = editor.request(app::Action::Selected).unwrap_or_default();
-        }
-    }
-}
-</script>
-```
-
-```vue
-<script setup lang="ts">
-import { elements, takeResult } from "ruvue/host"
-const ticket = ref("")
-function select() {
-  const editor = elements("second")[0]?.children("note")[0]
-  if (!editor) return
-  editor.request("focus")
-  editor.request({select:[1,3]})
-  ticket.value = editor.request("selected") || ""
-}
-function read() {
-  const reply = takeResult(ticket.value)
-  if (reply?.status === "text") return reply.value
-}
-</script>
-```
-
-- `request` returns None or null on refusal. Consume a ticket once in a later event via `host.take_result` or `takeResult`. The window keeps 256 replies. Pending, consumed and evicted tickets return no result. Applied means processed on the UI thread. Other outcomes include unchanged, cancelled on stale mount, rejected on invalid state and unsupported for unavailable clipboard. OS confirmation and presentation remain separate.
-- `tasks.watch_host` and `watchHost` sample on component timers in milliseconds. The callback runs on first sample and changes, coalescing intermediate values. Use comparable snapshots or JSON data. Cancel by key in Rust or via the returned function in TS. Unmount disposes the timer. Polling wakes the host. Use `revision()` for manual comparisons.
-- `horizontal` and `scroll` give current and maximum offsets. `smooth` takes a logical destination and milliseconds. `reveal` scrolls ancestors. `firstFocus` targets the first eligible descendant. `local` maps a physical window pixel to a clipped local physical point. `measure` takes positive logical width or null and returns width, height and first baseline for text. `caret` gives physical x, y and height.
-- `selectText` selects ordinary text. `selectionText` reads scene selection and `selected` reads editor selection. `placeCaret` takes physical coordinates and an extend flag. `type` groups typing for undo, `insert` commits independently. Cut deletes only on successful copy. The second `announce` argument enables assertive announcements. See [types](../../types/ruvue.d.ts).
-
-## Host contract 3 · Input, graphics and motion
+## Input, graphics and motion
 
 Both scripts use the first template and CSS. Paint submits one complete frame. Consume the receipt once in a later action with Rust `host.take_result(ticket)` or the script module’s `takeResult(ticket)`.
 
@@ -140,7 +117,7 @@ Both scripts use the first template and CSS. Paint submits one complete frame. C
 <template>
   <window>
     <button @click="paint">Paint</button>
-    <canvas native-ref="grid" class="box"/>
+    <canvas id="grid" class="box"/>
   </window>
 </template>
 <style>.box { width: 120px; height: 80px; }</style>
@@ -149,7 +126,7 @@ struct State { ticket: u64 }
 fn init() -> State { State { ticket: 0 } }
 impl State {
     fn paint(&mut self, tasks: &mut Tasks<Self>) {
-        if let Some(grid) = tasks.host().elements("grid", None).first() {
+        if let Some(grid) = tasks.host().document().get_element_by_id("grid") {
             self.ticket = grid.paint(vec![
                 app::Paint::FillColor([15, 90, 212, 255]),
                 app::Paint::FillRect([0., 0., 100., 60.])
@@ -162,22 +139,22 @@ impl State {
 
 ```vue
 <script setup lang="ts">
-import { elements } from "ruvue/host"
+import { document } from "ruvue/host"
 const ticket = ref("")
 function paint() {
-  ticket.value = elements("grid")[0]?.request({canvas:[
+  ticket.value = document.getElementById("grid")?.native.canvas([
     {fillColor:[15,90,212,255]}, {fillRect:[0,0,100,60]}
-  ]}) || ""
+  ]) || ""
 }
 </script>
 ```
 
 See [Rust](../../examples/host-api/Studio.rv), [TypeScript](../../examples/host-api/StudioScript.rv) and [input events](../../examples/host-api/Input.rv). The TS example also works as JavaScript.
 
-- **Input**. `element.listen(app::Listener::Events)` and `el.request({listen:"events"})` drain the latest 128 events in order per mount. Register scoped shortcuts, raw contacts, touch or mouse gestures and text drag and drop. Physical shortcuts require physical codes. Contact and drop positions are physical. A script gesture cannot replace template drag handlers.
-- **Removal**. With CLI renderer capability `listener-lifecycle` 1, pass the registration ticket as a string to `Listener::Unlisten` or `{listen:{unlisten:ticket}}` on the same element. Stale and repeated removals return `unchanged`. Registry Ruvis 0.2.3 supports removal. An explicit legacy 0.2.2 renderer returns `unsupported`. It can clear all shortcuts on the node, disable a drag source or reject text drops. Rejection keeps the underlying slot. Removing the node clears registrations.
-- **Graphics**. `paint` replaces the complete Canvas frame. `draw` updates Drawing objects by ID. Use empty leaves with `native-ref` for script batches. Rust `:source` retains ownership of its own graphics. Each batch accepts up to 4096 commands. Canvas uses logical pixels. Drawing `hit` takes world coordinates. Convert viewport points with `unproject`. Place `export` last for PNG output up to 512×512. A backend failure may leave earlier edits applied. Path or bitmap submission does not confirm GPU presentation.
-- **Motion**. `animate` or `{motion:{play:animation}}` uses milliseconds, logical pixels and radians. Include offsets 0 and 1 on each track. `update` retains the timeline. `play` replaces the script animation. Pause, resume, freeze or cancel to restore. `sample` reads the clock and `presented` reads the last applied values. Reduced motion removes delay and duration and runs once at submission. `next_frame()` or `request("nextFrame")` resolves at the next host snapshot without promising a display refresh.
+- **Input**. `element.listen(app::Listener::Events)` and `el.native.listen("events")` drain the latest 128 events in order per mount. Register scoped shortcuts, raw contacts, touch or mouse gestures and text drag and drop. Physical shortcuts require physical codes. Contact and drop positions are physical. A script gesture cannot replace template drag handlers.
+- **Removal**. With CLI renderer capability `listener-lifecycle` 1, pass the registration ticket as a string to `Listener::Unlisten` or `el.native.listen({unlisten:ticket})` on the same element. Stale and repeated removals return `unchanged`. Registry Ruvis 0.2.3 supports removal. An explicit legacy 0.2.2 renderer returns `unsupported`. It can clear all shortcuts on the node, disable a drag source or reject text drops. Rejection keeps the underlying slot. Removing the node clears registrations.
+- **Graphics**. `paint` replaces the complete Canvas frame. `draw` updates Drawing objects by ID. Use empty leaves with `id` for script batches. Rust `:source` retains ownership of its own graphics. Each batch accepts up to 4096 commands. Canvas uses logical pixels. Drawing `hit` takes world coordinates. Convert viewport points with `unproject`. Place `export` last for PNG output up to 512×512. A backend failure may leave earlier edits applied. Path or bitmap submission does not confirm GPU presentation.
+- **Motion**. `animate` or `el.native.motion({play:animation})` uses milliseconds, logical pixels and radians. Include offsets 0 and 1 on each track. `update` retains the timeline. `play` replaces the script animation. Pause, resume, freeze or cancel to restore. `sample` reads the clock and `presented` reads the last applied values. Reduced motion removes delay and duration and runs once at submission. `next_frame()` or `el.native.nextFrame()` resolves at the next host snapshot without promising a display refresh.
 
 ## Open windows and handle close requests
 
@@ -224,14 +201,14 @@ Run the [Rust](../../examples/host-api/Collections.rv) or [TypeScript](../../exa
 ```rust
 // Inside a Rust action with tasks: &mut Tasks<Self>
 let host = tasks.host();
-if let Some(list) = host.reference("rows") {
+if let Some(list) = host.document().get_element_by_id("rows") {
     list.profile(true);
     list.collection(app::Collection::Rows(vec![
         (42, 24., "First".into()), (9, 32., "Second".into())
     ]));
 }
 // In a later action after layout
-if let Some(list) = host.reference("rows") {
+if let Some(list) = host.document().get_element_by_id("rows") {
     list.collection(app::Collection::Seek(9));
     self.stats = list.report().unwrap_or_default();
 }
@@ -242,13 +219,13 @@ if let Some(app::Reply::Data(report)) = host.take_result(self.stats) {
 ```
 
 ```ts
-import { elements, takeResult } from "ruvue/host"
-const list = elements("rows")[0]
-list.request({profile:true})
-list.request({collection:{rows:[[42,24,"First"],[9,32,"Second"]]}})
+import { document, takeResult } from "ruvue/host"
+const list = document.getElementById("rows")
+list.native.profile(true)
+list.native.collection({rows:[[42,24,"First"],[9,32,"Second"]]})
 // After layout
-list.request({collection:{seek:9}})
-const ticket = list.request("report")
+list.native.collection({seek:9})
+const ticket = list.native.report()
 // After the host processes the request
 const reply = ticket && takeResult(ticket)
 if (reply && reply.status === "data") {
@@ -256,7 +233,7 @@ if (reply && reply.status === "data") {
 }
 ```
 
-- Use `ElementRef::collection` in Rust and `request({collection:…})` in TS / JS. Use `elements` for native refs. Invalid requests may return no ticket or later resolve to Rejected. References expire on unmount. Wait for layout after installation and again after moving before checking mount status.
+- Use `WebElement::collection` in Rust and `native.collection(…)` in TS / JS. Look up nodes with `document.getElementById`. Invalid requests may return no ticket or later resolve to Rejected. References expire on unmount. Wait for layout after installation and again after moving before checking mount status.
 - `Rows` replaces up to 100,000 rows with unique u32 keys, logical heights and labels. `Row(key)` reads the current index, offset and mount status, including offscreen keys. `Seek(key)` and `SeekIndex(index)` align the top subject to range clamping. Mounted includes overscan and does not prove visibility. Use template loops for custom component rows.
 - Create `Grid {name,size,tracks}` once. Use zero-based [row,column] addresses, counts up to one million per axis and logical height/width tracks. `Cells` writes sparse text. Empty strings delete. Each batch accepts up to 4096 distinct addresses and each grid stores up to 65536 populated cells. Each list or grid allows 4 MiB of text and 4096 UTF-8 bytes per label. `Freeze` pins leading rows and columns. `Resize(axis,index,size)` uses axis 0 for rows and 1 for columns. `Select` takes a half-open rectangle or null. `Reveal` scrolls minimally. `Cell` reads offscreen labels, mount state, frozen prefixes, track sizes and selection. `Hit` maps window physical pixels to an address. TS uses camelCase variant names.
 - `MeasureRows(vec![(key, height)])` takes measured logical heights for up to 4,096 distinct keys. Updates keep the top key and its local offset subject to end clamping. A missing key rejects the batch. Identical heights return Unchanged. Read the updated `height` via `Row`. Labels stay in the host. The renderer still rebuilds its height index once per changed batch.

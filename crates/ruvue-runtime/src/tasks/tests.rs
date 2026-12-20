@@ -223,32 +223,38 @@ fn keyed_timing_helpers_replace_suppress_and_retire() {
 
 #[test]
 fn layout_subscription_tracks_one_mount() {
-    use crate::app::{Element, Viewport};
+    use crate::app::{DomRect, LayoutObservation, Viewport, WebOp, WebValue};
     let port = TaskPort::default();
     let mut tasks = scope::<Vec<Option<f64>>>(&port);
     let mut state = vec![];
-    let frame = |instance, width| {
-        port.host().publish(
-            Viewport {
-                logical: [8., 8.],
-                ..Default::default()
-            },
-            BTreeMap::from([(
-                "item".into(),
-                Element {
-                    instance,
-                    bounds: Some([0., 0., width, 4.]),
-                    ..Default::default()
-                },
-            )]),
-        )
-    };
-    frame(1, 4.);
-    let node = port
-        .host()
-        .mounted_document()
-        .get_element_by_id("item")
-        .unwrap();
+    let h = port.host().clone();
+    h.present(Viewport::default(), |_, _| false);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let signals = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let at = signals.clone();
+    h.wake_ui(move || {
+        let _ = tx.send(());
+    });
+    let service = std::thread::spawn(move || {
+        for _ in 0..5 {
+            rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
+            h.service_web(|id, op| match op {
+                WebOp::ById(_) => WebValue::Nodes(vec![1]),
+                WebOp::Layout if id == 1 => {
+                    let frame = at.load(std::sync::atomic::Ordering::SeqCst);
+                    if frame == 2 {
+                        return WebValue::Missing;
+                    }
+                    WebValue::Layout(LayoutObservation::clipped(
+                        DomRect::new(0., 0., if frame == 0 { 4. } else { 16. }, 4.),
+                        [8., 8.],
+                    ))
+                }
+                _ => panic!(),
+            });
+        }
+    });
+    let node = port.host().document().get_element_by_id("item").unwrap();
     tasks
         .watch_layout("box", &node, 16, |s, v| {
             s.push(v.map(|v| v.intersection_ratio))
@@ -256,11 +262,12 @@ fn layout_subscription_tracks_one_mount() {
         .unwrap();
     tasks.deliver(&mut state, 1, true);
     tasks.deliver(&mut state, 1, true);
-    frame(1, 16.);
+    signals.store(1, std::sync::atomic::Ordering::SeqCst);
     tasks.deliver(&mut state, 1, true);
-    frame(2, 16.);
+    signals.store(2, std::sync::atomic::Ordering::SeqCst);
     tasks.deliver(&mut state, 1, true);
     assert_eq!(state, [Some(1.), Some(0.5), None]);
+    service.join().unwrap();
     tasks.cancel("box");
     assert!(!tasks.deliver(&mut state, 1, true));
 }
@@ -277,12 +284,12 @@ fn host_watch_coalesces_and_cancels() {
     )
     .unwrap();
     for count in [1, 2, 3] {
-        port.host().publish(
+        port.host().present(
             crate::app::Viewport {
                 mounted: count,
                 ..Default::default()
             },
-            BTreeMap::new(),
+            |_, _| false,
         );
     }
     assert!(t.deliver(&mut state, 1, true));

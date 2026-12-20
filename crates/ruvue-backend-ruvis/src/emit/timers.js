@@ -21,8 +21,8 @@ function __newTimers(observe) {
                 if (owned.delete(id)) tasks.delete(id);
             }
             if (dispose) dispose(() => {
+                for (const row of listeners.values()) detach(row);
                 live = false;
-                synthetic.clear();
                 for (const id of owned) clear(id);
                 keyed.clear();
             });
@@ -55,57 +55,117 @@ function __newTimers(observe) {
                 }, ms, true);
                 return () => clear(id);
             }
-            const synthetic = __rvSyntheticTargets(call, () => live, (id, token) => reference(id, token));
-            const reference = (id, token) => {
-                const find = (mode, input) => query(mode, input, id, token);
-                const request = op => live ? call("request", id, token, JSON.stringify(op)) : null;
-                const scroll = (op, x, y) => Number.isFinite(x) && Number.isFinite(y)
-                    ? request({[op]: [x, y]}) : null;
-                return {
-                    token, request,
-                    get syntheticEvents(){return synthetic.target(this)},
-                    querySelector: selector => find("first", selector)[0] ?? null,
-                    querySelectorAll: selector => find("all", selector),
-                    matches: selector => find("matches", selector).length !== 0,
-                    closest: selector => find("closest", selector)[0] ?? null,
-                    get parentElement(){return find("parent", "")[0] ?? null},
-                    classListSnapshot: () => live ? call("classList", id, token) : null,
-                    styleSnapshot: () => live ? call("styleSnapshot", id, token) : null,
-                    watchLayout: (update, ms) => watch(() => call("observeLayout", id, token), update, ms),
-                    observeLayout: () => live ? call("observeLayout", id, token) : null,
-                    queueAnimation: animation => request({motion:{play:animation}}),
-                    queueMotion: motion => request({motion}),
-                    layoutRect: () => live ? call("layoutRect", id, token) : null,
-                    snapshot: () => live ? call("snapshot", id, token) : null,
-                    children: name => refs(name,token),
-                    queueFocus: () => request("focus"),
-                    queueScrollTo: (x, y) => scroll("scroll", x, y),
-                    queueScrollBy: (x, y) => scroll("scrollBy", x, y),
-                    queueSelection: (anchor, focus) =>
-                        [anchor, focus].every(v => Number.isSafeInteger(v) && v >= 0)
-                            ? request({select: [anchor, focus]}) : null
-                };
-            };
-            const refs = (id, parent="") => live ? call("refs", id, parent).map(token => reference(id, token)) : [];
-            function query(mode, input, id, token) {
-                if (typeof input !== "string") throw TypeError("Expected a string");
-                const rows = !live ? [] : token === undefined
-                    ? call("mountedQuery", mode, input)
-                    : call("elementQuery", id, token, mode, input);
-                if (rows === null) throw new RangeError("RUVUE-DOM-0012: unsupported selector. Use tag, *, #id, .class, [id], space, > or comma");
-                return rows.map(([id, token]) => reference(id, token));
+            function web(token, op) {
+                const value = live ? call("web", token, JSON.stringify(op)) : null;
+                if (value?.error) throw RangeError(value.error);
+                return value;
             }
-            const mountedDocument = Object.freeze({
-                get activeElement(){return query("active", "")[0] ?? null},
-                getElementById: id => query("id", id)[0] ?? null,
-                querySelector: selector => query("first", selector)[0] ?? null,
-                querySelectorAll: selector => query("all", selector)
-            });
+            function queries(token) {
+                return {
+                    querySelector: first => reference(web(token,{first})?.[0]),
+                    querySelectorAll: all => (web(token,{all}) || []).map(reference)
+                };
+            }
+            const listeners = new Map();
+            let clock;
+            function forget(row) {
+                listeners.delete(row.id);
+                if (!listeners.size) { clear(clock); clock = undefined; }
+            }
+            function detach(row) {
+                forget(row);
+                web(row.el.token,{unsubscribe:row.id});
+                call("events",JSON.stringify([row.id]));
+            }
+            function deliver() {
+                const [notices,retired] = call("events",JSON.stringify(Array.from(listeners.keys())));
+                let error;
+                for (const notice of notices) {
+                    const row = listeners.get(notice.subscription);
+                    if (!row) continue;
+                    if (row.once) forget(row);
+                    try { row.fn.call(row.el, Object.freeze({type:notice.type, currentTarget:row.el,
+                        targetId:notice.targetId, eventPhase:notice.eventPhase})); }
+                    catch (e) { error ??= e; }
+                }
+                for (const id of retired) {
+                    const row = listeners.get(id);
+                    if (row) forget(row);
+                }
+                if (error) throw error;
+            }
+            function listener(el,type,fn,options,remove) {
+                const capture = typeof options === "boolean" ? options : !!options?.capture;
+                for (const row of listeners.values()) {
+                    if (row.el.token===el.token && row.type===type && row.fn===fn && row.capture===capture) {
+                        if (remove) detach(row);
+                        return;
+                    }
+                }
+                if (remove || fn==null) return;
+                if (typeof fn!=="function") throw TypeError("Expected event callback");
+                const once=!!options?.once, id=call("subscription");
+                if (!web(el.token,{subscribe:[type,capture,once,id]}))
+                    throw RangeError("Unsupported event or unavailable target: "+type);
+                listeners.set(id,{type,capture,once,el,fn,id});
+                if (!clock) clock=add(deliver,16,true);
+            }
+            function reference(token) {
+                if (!token) return null;
+                const read = op => web(token, op);
+                const request = op => live ? call("native",token,JSON.stringify(op)) : null;
+                return {
+                    token, ...queries(token),
+                    addEventListener(type,fn,options){listener(this,type,fn,options,false)},
+                    removeEventListener(type,fn,options){listener(this,type,fn,options,true)},
+                    get isConnected(){return !!read("connected")},
+                    get parentElement(){return reference(read("parent")?.[0])},
+                    get classList(){return read("classes")},
+                    get readOnly(){return !!read("readOnly")},
+                    get scrollTop(){return read("scrollTop")},
+                    get scrollLeft(){return read("scrollLeft")},
+                    get selectionStart(){return read("selection")?.[0] ?? null},
+                    get selectionEnd(){return read("selection")?.[1] ?? null},
+                    get selectedText(){return read("selectedText")},
+                    matches: matches => !!read({matches}),
+                    closest: closest => reference(read({closest})?.[0]),
+                    getBoundingClientRect: () => read("rect"),
+                    observeLayout: () => read("layout"),
+                    watchLayout: (update,ms) => watch(() => read("layout"),update,ms),
+                    focus: () => !!read("focus"),
+                    scrollTo: (x,y) => !!read({scrollTo:[x,y]}),
+                    scrollBy: (x,y) => !!read({scrollBy:[x,y]}),
+                    scrollIntoView: () => !!read("scrollIntoView"),
+                    setSelectionRange: (a,b) => !!read({setSelectionRange:[a,b]}),
+                    select: () => !!read("select"),
+                    insertText: insertText => !!read({insertText}),
+                    undo: () => !!read("undo"),
+                    native: {
+                        collection: value => request({collection:value}),
+                        listen: value => request({listen:value}),
+                        canvas: value => request({canvas:value}),
+                        drawing: value => request({drawing:value}),
+                        profile: value => request({profile:value}),
+                        motion: value => request({motion:value}),
+                        measure: value => request({measure:value}),
+                        announce: value => request({announce:value}),
+                        pick: value => request({pick:value}),
+                        report: () => request("report"),
+                        nextFrame: () => request("nextFrame"),
+                        cut: () => request("cut"),
+                        copy: () => request("copy"),
+                        paste: () => request("paste"),
+                    }
+                };
+            }
             return {
-                get mountedDocument(){call("track");return mountedDocument},
-                get elements(){call("track");return refs},
-                get watchHost(){call("track");return watch},
-                get revision(){call("track");return () => live ? call("revision") : 0},
+                document: {
+                    ...queries("0"),
+                    getElementById: byId => reference(web("0",{byId})?.[0]),
+                    get activeElement(){return reference(web("0","active")?.[0])}
+                },
+                getComputedStyle: el => web(el.token,"style"),
+                watchHost: watch,
                 takeResult: ticket => live ? call("takeResult", ticket) : null,
                 get platform(){return call("env").platform}, get arch(){return call("env").arch},
                 get family(){return call("env").family}, get debug(){return call("env").debug},
@@ -121,12 +181,7 @@ function __newTimers(observe) {
                 currentWindow: op => send("window", JSON.stringify(op)),
                 clipboard: op => send("clipboard",JSON.stringify(op)),
                 takeClipboard: () => live ? call("takeClipboard") : null,
-                get viewport(){call("track");return () => live ? call("viewport") : null},
-                get element(){call("track");return id => ({
-                    pick: () => live ? call("pick",id) : null,
-                    snapshot: () => live ? call("element", id) : null,
-                    act: op => send("act", id, JSON.stringify(op))
-                })},
+                viewport: () => live ? call("viewport") : null,
                 delay: (fn,ms) => add(fn,ms,false), once: (fn,ms) => add(fn,ms,false),
                 debounce: (key,fn,ms) => schedule(key,fn,ms,false),
                 throttle: (key,fn,ms) => schedule(key,fn,ms,true),

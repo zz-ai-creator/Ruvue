@@ -1,6 +1,5 @@
-//! Bounded selector subset over one published mount index.
+//! Bounded selector subset over a borrowed tree.
 use super::*;
-use std::collections::HashSet;
 
 #[derive(Default)]
 struct Compound<'a> {
@@ -9,15 +8,23 @@ struct Compound<'a> {
     classes: Vec<&'a str>,
     has_id: bool,
 }
+/// Borrowed traversal. Implementations read the live template and mount in place.
+#[doc(hidden)]
+pub trait Tree {
+    type Key;
+    fn parent<'a>(&'a self, key: &Self::Key) -> Option<&'a Self::Key>;
+    fn id(&self, key: &Self::Key) -> Option<&str>;
+    fn tag(&self, key: &Self::Key) -> &str;
+    fn has_class(&self, key: &Self::Key, name: &str) -> bool;
+}
+
 impl Compound<'_> {
-    fn matches(&self, m: &MountedElement) -> bool {
-        self.tag.is_none_or(|tag| tag.eq_ignore_ascii_case(&m.tag))
-            && (!self.has_id || !m.id.is_empty())
-            && self.ids.iter().all(|id| *id == m.id)
-            && self
-                .classes
-                .iter()
-                .all(|class| m.classes.iter().any(|c| c == class))
+    fn matches<T: Tree>(&self, tree: &T, key: &T::Key) -> bool {
+        self.tag
+            .is_none_or(|t| t.eq_ignore_ascii_case(tree.tag(key)))
+            && (!self.has_id || tree.id(key).is_some())
+            && self.ids.iter().all(|id| tree.id(key) == Some(*id))
+            && self.classes.iter().all(|c| tree.has_class(key, c))
     }
 }
 
@@ -98,141 +105,50 @@ fn parse(mut rest: &str) -> Result<Vec<Vec<Step<'_>>>, UnsupportedSelector> {
     }
 }
 
-fn matching(index: &[MountedElement], groups: Vec<Vec<Step<'_>>>) -> HashSet<u64> {
-    let nodes = index.iter().filter(|m| !m.is_alias);
-    // Evaluate each prefix in tree order. Multiple matching ancestors must
-    // survive a descendant step followed by a child combinator.
-    let mut matched = HashSet::new();
-    for group in groups {
-        let mut previous = HashSet::new();
-        for (i, step) in group.iter().enumerate() {
-            previous = nodes
-                .clone()
-                .filter(|m| {
-                    step.test.matches(m)
-                        && (i == 0
-                            || m.parents
-                                .iter()
-                                .take(if step.direct { 1 } else { usize::MAX })
-                                .any(|p| previous.contains(p)))
-                })
-                .map(|m| m.node.instance)
-                .collect();
-            if previous.is_empty() {
-                break;
+/// A compiled selector borrows only the query text. Scratch storage is
+/// proportional to selector length, independent of the mounted tree size.
+#[doc(hidden)]
+pub struct Selector<'a>(Vec<Vec<Step<'a>>>);
+impl<'a> Selector<'a> {
+    pub fn parse(input: &'a str) -> Result<Self, UnsupportedSelector> {
+        parse(input).map(Self)
+    }
+    pub fn matches<T: Tree>(&self, tree: &T, key: &T::Key) -> bool {
+        self.0.iter().any(|group| {
+            let last = group.len() - 1;
+            if !group[last].test.matches(tree, key) {
+                return false;
             }
-        }
-        matched.extend(previous);
-    }
-    matched
-}
-
-impl MountedDocument {
-    fn select(
-        &self,
-        selector: &str,
-        scope: Option<u64>,
-        limit: usize,
-    ) -> Result<Vec<ElementRef>, UnsupportedSelector> {
-        let groups = parse(selector)?;
-        let host = &self.0;
-        let state = host.0.lock().unwrap();
-        let nodes = state.index.iter().filter(|m| !m.is_alias);
-        // Most queries contain no combinator. Avoid materializing a full set
-        // for querySelector, particularly when the first node already matches.
-        let simple = groups.iter().all(|group| group.len() == 1);
-        let predicate: Box<dyn Fn(&MountedElement) -> bool + '_> = if simple {
-            Box::new(move |m| groups.iter().any(|g| g[0].test.matches(m)))
-        } else {
-            let hits = matching(&state.index, groups);
-            Box::new(move |m| hits.contains(&m.node.instance))
-        };
-        Ok(nodes
-            .filter(|m| scope.is_none_or(|id| m.parents.contains(&id)) && predicate(m))
-            .take(limit)
-            .map(|m| ElementRef {
-                host: host.clone(),
-                id: m.id.clone(),
-                instance: m.node.instance,
-            })
-            .collect())
-    }
-    pub fn query_selector(
-        &self,
-        selector: &str,
-    ) -> Result<Option<ElementRef>, UnsupportedSelector> {
-        Ok(self.select(selector, None, 1)?.pop())
-    }
-    pub fn query_selector_all(
-        &self,
-        selector: &str,
-    ) -> Result<Vec<ElementRef>, UnsupportedSelector> {
-        self.select(selector, None, usize::MAX)
-    }
-}
-
-impl ElementRef {
-    pub fn query_selector_all(
-        &self,
-        selector: &str,
-    ) -> Result<Vec<ElementRef>, UnsupportedSelector> {
-        MountedDocument(self.host.clone()).select(selector, Some(self.instance), usize::MAX)
-    }
-    pub fn query_selector(
-        &self,
-        selector: &str,
-    ) -> Result<Option<ElementRef>, UnsupportedSelector> {
-        Ok(MountedDocument(self.host.clone())
-            .select(selector, Some(self.instance), 1)?
-            .pop())
-    }
-    pub fn matches(&self, selector: &str) -> Result<bool, UnsupportedSelector> {
-        let groups = parse(selector)?;
-        let state = self.host.0.lock().unwrap();
-        Ok(matching(&state.index, groups).contains(&self.instance))
-    }
-    pub fn closest(&self, selector: &str) -> Result<Option<ElementRef>, UnsupportedSelector> {
-        let groups = parse(selector)?;
-        let state = self.host.0.lock().unwrap();
-        let Some(node) = state
-            .index
-            .iter()
-            .find(|m| m.node.instance == self.instance)
-        else {
-            return Ok(None);
-        };
-        let hits = matching(&state.index, groups);
-        let Some(instance) = std::iter::once(&self.instance)
-            .chain(node.parents.iter())
-            .find(|id| hits.contains(id))
-        else {
-            return Ok(None);
-        };
-        Ok(state
-            .index
-            .iter()
-            .find(|m| !m.is_alias && m.node.instance == *instance)
-            .map(|m| ElementRef {
-                host: self.host.clone(),
-                id: m.id.clone(),
-                instance: *instance,
-            }))
-    }
-    pub fn parent_element(&self) -> Option<ElementRef> {
-        let state = self.host.0.lock().unwrap();
-        let node = state
-            .index
-            .iter()
-            .find(|m| m.node.instance == self.instance)?;
-        let parent = *node.parents.first()?;
-        let m = state
-            .index
-            .iter()
-            .find(|m| !m.is_alias && m.node.instance == parent)?;
-        Some(ElementRef {
-            host: self.host.clone(),
-            id: m.id.clone(),
-            instance: parent,
+            if last == 0 {
+                return true;
+            }
+            // Walk upward. A descendant combinator can skip an ancestor,
+            // a direct-child combinator must consume the very next one.
+            let mut active = vec![false; last + 1];
+            active[last] = true;
+            let mut next = tree.parent(key);
+            while let Some(at) = next {
+                let mut any = false;
+                for i in 1..=last {
+                    if !active[i] {
+                        continue;
+                    }
+                    active[i] = !group[i].direct;
+                    if group[i - 1].test.matches(tree, at) {
+                        if i == 1 {
+                            return true;
+                        }
+                        active[i - 1] = true;
+                        any = true;
+                    }
+                    any |= active[i];
+                }
+                if !any {
+                    break;
+                }
+                next = tree.parent(at);
+            }
+            false
         })
     }
 }

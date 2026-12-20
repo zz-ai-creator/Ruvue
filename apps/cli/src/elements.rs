@@ -206,15 +206,15 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "canvas" | "drawing" => (
-            ":source native-ref",
+            ":source id",
             false,
             false,
             json!({
                 "defaults":{},
-                "requiredAttributes":[],"requiresOneOf":[":source","native-ref"],
+                "requiredAttributes":[],"requiresOneOf":[":source","id"],
                 "events": if tag == "drawing" { vec!["dblclick"] } else { vec![] },
                 "sourceType": if tag == "canvas" { "CanvasSource" } else { "DrawingSource" },
-                "limitations":["Use a Rust :source or a native-ref for script batches. Set the viewport size in CSS. Shape child elements are unsupported."]
+                "limitations":["Use a Rust :source or a id for script batches. Set the viewport size in CSS. Shape child elements are unsupported."]
             }),
         ),
         "surface" => (

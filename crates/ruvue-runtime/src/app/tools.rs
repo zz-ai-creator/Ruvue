@@ -214,49 +214,25 @@ impl Motion {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::{Action, Element, Host, Viewport};
-    use std::collections::BTreeMap;
-    fn fixture() -> Host {
-        let h = Host::default();
-        h.publish(
-            Viewport::default(),
-            BTreeMap::from([(
-                "canvas".into(),
-                Element {
-                    instance: 1,
-                    canvas: true,
-                    ..Default::default()
-                },
-            )]),
-        );
-        h
-    }
     #[test]
-    fn bounded_batches_and_stale_mount() {
-        let host = fixture();
-        let el = host.reference("canvas").unwrap();
-        assert!(el.paint(vec![Paint::Save]).is_none());
-        assert!(el.paint(vec![Paint::Restore]).is_none());
-        assert!(el.paint(vec![Paint::Alpha(f32::NAN)]).is_none());
-        assert!(el.paint(vec![Paint::Begin; 4097]).is_none());
+    fn bounded_batches() {
+        assert!(!valid_canvas(&[Paint::Save]));
+        assert!(!valid_canvas(&[Paint::Restore]));
+        assert!(!valid_canvas(&[Paint::Alpha(f32::NAN)]));
+        assert!(!valid_canvas(&vec![Paint::Begin; 4097]));
         assert!(!valid_drawing(&[Draw::ZoomAt([0., 0.], 2048.)]));
         assert!(!valid_drawing(&[Draw::Export([0., 0., 513., 1.], 1.)]));
         assert!(!valid_drawing(&[
             Draw::Export([0., 0., 1., 1.], 1.),
             Draw::Clear
         ]));
-        assert!(host.drain().is_empty());
-        host.publish(Viewport::default(), BTreeMap::new());
-        assert!(el.request(Action::NextFrame).is_none());
-        assert!(el.paint(vec![]).is_none());
     }
     #[test]
     #[ignore = "release microbenchmark"]
     fn batch_cost() {
-        let host = fixture();
-        let el = host.reference("canvas").unwrap();
+        use crate::app::NativeOp;
         for n in [1, 1000, 4096] {
-            let a = Action::Canvas(vec![Paint::FillRect([0., 0., 20., 20.]); n]);
+            let a = NativeOp::Canvas(vec![Paint::FillRect([0., 0., 20., 20.]); n]);
             let wire = serde_json::to_vec(&a).unwrap();
             for decode in [false, true] {
                 let mut times = vec![];
@@ -267,8 +243,10 @@ mod tests {
                     } else {
                         a.clone()
                     };
-                    let t = el.request(op).unwrap();
-                    assert_eq!(host.drain().pop_front().unwrap().3, t);
+                    let NativeOp::Canvas(cmds) = op else {
+                        unreachable!()
+                    };
+                    assert!(valid_canvas(&cmds));
                     if i >= 30 {
                         times.push(start.elapsed().as_nanos())
                     }

@@ -20,19 +20,19 @@ impl State {
         self.viewport = format!("Scroll {y} limit {my}");
     }
     fn load(&mut self, tasks: &mut Tasks<Self>) {
-        let list = tasks.host().reference("rows").unwrap();
+        let list = tasks.host().document().get_element_by_id("rows").unwrap();
         list.collection(C::Rows((0..10000).map(|k| (k, 24., format!("Item {k}"))).collect()));
     }
     fn seek(&mut self, tasks: &mut Tasks<Self>) {
-        tasks.host().reference("rows").unwrap().scroll_to(0., 120005.);
+        tasks.host().document().get_element_by_id("rows").unwrap().scroll_to(0., 120005.);
     }
     fn measure(&mut self, tasks: &mut Tasks<Self>) {
-        let list = tasks.host().reference("rows").unwrap();
+        let list = tasks.host().document().get_element_by_id("rows").unwrap();
         self.ticket = list.collection(C::MeasureRows(vec![(5000, 32.), (12, 35.5), (6000, 17.)])).unwrap();
         self.query = list.collection(C::Row(5000)).unwrap();
     }
     fn invalid(&mut self, tasks: &mut Tasks<Self>) {
-        let list = tasks.host().reference("rows").unwrap();
+        let list = tasks.host().document().get_element_by_id("rows").unwrap();
         self.ticket = list.collection(C::MeasureRows(vec![(12, 100.), (20000, 20.)])).unwrap();
         self.query = list.collection(C::Row(5000)).unwrap();
     }

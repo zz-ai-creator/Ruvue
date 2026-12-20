@@ -1,7 +1,7 @@
 <template>
   <window title="Listeners" width="480px" height="600px">
     <div id="parent" class="pad">
-      <button v-for="item in rows" :key="item.key" native-ref="pad" class="pad" @click="activate">{{ item.key }}</button>
+      <button v-for="item in rows" :key="item.key" class="pad" @click="activate">{{ item.key }}</button>
     </div>
     <button @click="bind">Bind</button>
     <button @click="read">Read</button>
@@ -17,7 +17,7 @@
 </template>
 <style>.pad { width: 180px; height: 80px; }</style>
 <script setup lang="ts">
-import { elements, takeResult } from "ruvue/host"
+import { document, takeResult } from "ruvue/host"
 const rows = ref([{ key:"Pad" }])
 const status = ref("Ready")
 const activations = ref(0)
@@ -34,38 +34,38 @@ function activate() { activations.value++ }
 function remove() { rows.value = [] }
 function restore() { rows.value = [{key:"Pad"}] }
 function bind() {
-  const el = elements("pad")[0]
-  stale.value = el.request({listen:{shortcut:{key:"ArrowLeft"}}}) || ""
-  current.value = el.request({listen:{shortcut:{key:"ArrowLeft"}}}) || ""
-  el.request({listen:{shortcut:{key:"ArrowRight"}}})
-  check.value = el.request({listen:{unlisten:stale.value}}) || ""
-  contact.value = el.request({listen:"contact"}) || ""
-  touch.value = el.request({listen:{touch:[2,250]}}) || ""
-  gesture.value = el.request({listen:"gesture"}) || ""
-  drop.value = el.request({listen:{drop:true}}) || ""
-  elements("parent")[0].request({listen:{drop:true}})
-  el.request("focus")
+  const el = document.querySelector("button.pad")
+  stale.value = el.native.listen({shortcut:{key:"ArrowLeft"}}) || ""
+  current.value = el.native.listen({shortcut:{key:"ArrowLeft"}}) || ""
+  el.native.listen({shortcut:{key:"ArrowRight"}})
+  check.value = el.native.listen({unlisten:stale.value}) || ""
+  contact.value = el.native.listen("contact") || ""
+  touch.value = el.native.listen({touch:[2,250]}) || ""
+  gesture.value = el.native.listen("gesture") || ""
+  drop.value = el.native.listen({drop:true}) || ""
+  document.getElementById("parent").native.listen({drop:true})
+  el.focus()
 }
 function detach() {
-  const el = elements("pad")[0]
-  check.value = el.request({listen:{unlisten:current.value}}) || ""
-  el.request({listen:{unlisten:touch.value}})
-  el.request({listen:{unlisten:gesture.value}})
-  el.request({listen:{unlisten:drop.value}})
-  el.request("focus")
+  const el = document.querySelector("button.pad")
+  check.value = el.native.listen({unlisten:current.value}) || ""
+  el.native.listen({unlisten:touch.value})
+  el.native.listen({unlisten:gesture.value})
+  el.native.listen({unlisten:drop.value})
+  el.focus()
 }
 function raw() {
-  const el = elements("pad")[0]
-  check.value = el.request({listen:{unlisten:contact.value}}) || ""
+  const el = document.querySelector("button.pad")
+  check.value = el.native.listen({unlisten:contact.value}) || ""
 }
 function off() {
-  const el = elements("pad")[0]
-  check.value = el.request({listen:{unlisten:current.value}}) || ""
-  el.request("focus")
+  const el = document.querySelector("button.pad")
+  check.value = el.native.listen({unlisten:current.value}) || ""
+  el.focus()
 }
 function read() {
-  events.value = elements("pad")[0].request({listen:"events"}) || ""
-  parent.value = elements("parent")[0].request({listen:"events"}) || ""
+  events.value = document.querySelector("button.pad").native.listen("events") || ""
+  parent.value = document.getElementById("parent").native.listen("events") || ""
 }
 function show() {
   const a = takeResult(events.value)

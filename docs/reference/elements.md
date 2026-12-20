@@ -917,20 +917,20 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### canvas
 
-Attributes · `:source` `native-ref` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `draggable` `className`
+Attributes · `:source` `id` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `draggable` `className`
 
 - content · `{"elements": false, "mixed": false, "text": false}`
 - sourceType · `CanvasSource`
 - layoutTag · `canvas`
 - attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
-Use a Rust :source or a native-ref for script batches. Set the viewport size in CSS. Shape child elements are unsupported.
+Use a Rust :source or a id for script batches. Set the viewport size in CSS. Shape child elements are unsupported.
 
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### drawing
 
-Attributes · `:source` `native-ref` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `draggable` `className`
+Attributes · `:source` `id` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `draggable` `className`
 
 - content · `{"elements": false, "mixed": false, "text": false}`
 - events · `["dblclick"]`
@@ -938,7 +938,7 @@ Attributes · `:source` `native-ref` `id` `class` `style` `:class` `:style` `lan
 - layoutTag · `drawing`
 - attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
-Use a Rust :source or a native-ref for script batches. Set the viewport size in CSS. Shape child elements are unsupported.
+Use a Rust :source or a id for script batches. Set the viewport size in CSS. Shape child elements are unsupported.
 
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 

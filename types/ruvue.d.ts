@@ -45,25 +45,6 @@ declare module "ruvue/host" {
     mounted: number
   }
   export function viewport(): Viewport | null
-  export interface ElementSnapshot {
-    instance: number
-    drawing: boolean
-    canvas: boolean
-    editor: boolean
-    bounds: [number, number, number, number] | null
-    focused: boolean
-    disabled: boolean
-    hidden: boolean
-    selection: Pair | null
-    composing: boolean
-    readOnly: boolean
-    horizontal: Pair | null
-    hovered: boolean
-    pressed: boolean
-    invalid: boolean
-    caret: [number,number,number] | null
-    scroll: Pair | null
-  }
   type Rect = [number,number,number,number]
   export interface Chord { key:string; physical?:boolean; ctrl?:boolean; alt?:boolean; shift?:boolean; meta?:boolean; repeat?:boolean }
   export type Listener = {shortcut:Chord} | {unlisten:string} | "clearShortcuts" | "gesture" | "contact"
@@ -98,124 +79,81 @@ declare module "ruvue/host" {
   export type HostData = FrameReport | {key:number,index:number,offset:number,height:number,mounted:boolean}
     | {address:Pair,label:string,mounted:boolean,selection:[Pair,Pair]|null,frozen:Pair,tracks:Pair}
     | {hit:Pair|null} | MotionSample | InputEvent[] | DrawingResult | {frame:number}
-  export type Action =
-    "focus"
-    | {scroll: Pair}
-    | {select: Pair}
-    | "selectAll"
-    | {insert: string}
-    | "undo"
-    | "redo"
-    | "backspace"
-    | "delete"
-    | "home"
-    | "end"
-    | "left"
-    | "right"
-    | "up"
-    | "down"
-    | {pick: Pair}
-    | "firstFocus"
-    | {scrollBy: Pair}
-    | {smooth: [Pair,number]}
-    | "stopScroll"
-    | "top"
-    | "bottom"
-    | "reveal"
-    | {local: Pair}
-    | {measure: number | null}
-    | "extendLeft"
-    | "extendRight"
-    | "extendUp"
-    | "extendDown"
-    | "extendHome"
-    | "extendEnd"
-    | {type: string}
-    | {placeCaret: [Pair,boolean]}
-    | "copy"
-    | "cut"
-    | "paste"
-    | "selected"
-    | {selectText: Pair}
-    | "clearSelection"
-    | "selectionText"
-    | {announce: [string,boolean]}
-    | {listen: Listener}
-    | {canvas: Paint[]}
-    | {drawing: Draw[]}
-    | {motion: Motion}
-    | {collection: Collection}
-    | {profile: boolean}
-    | "report"
-    | "nextFrame"
+  export interface NativeElement {
+    announce(value: [string,boolean]): string | null
+    canvas(value: Paint[]): string | null
+    collection(value: Collection): string | null
+    copy(): string | null
+    cut(): string | null
+    drawing(value: Draw[]): string | null
+    listen(value: Listener): string | null
+    measure(value: number | null): string | null
+    motion(value: Motion): string | null
+    nextFrame(): string | null
+    paste(): string | null
+    pick(value: Pair): string | null
+    profile(value: boolean): string | null
+    report(): string | null
+  }
   export type Reply = {status:"applied"|"unchanged"|"rejected"|"cancelled"|"unsupported"}
     | {status:"point",value:Pair} | {status:"metrics",value:[number,number,number]}
     | {status:"text",value:string} | {status:"data",value:HostData}
-  export interface LayoutRect {
+  export interface DOMRect {
     x: number; y: number; width: number; height: number
     top: number; right: number; bottom: number; left: number
   }
   export interface LayoutObservation {
-    rect: LayoutRect; intersectionRect: LayoutRect
+    rect: DOMRect; intersectionRect: DOMRect
     intersectionRatio: number; isIntersecting: boolean
   }
-  export interface SyntheticEventInit { type: string; bubbles?: boolean; cancelable?: boolean }
-  export interface SyntheticEvent {
-    readonly type: string; readonly target: ElementRef; readonly currentTarget: ElementRef | null
-    readonly isTrusted: false; readonly eventPhase: number; readonly defaultPrevented: boolean
-    readonly bubbles: boolean; readonly cancelable: boolean
-    preventDefault(): void
-    stopPropagation(): void
-    stopImmediatePropagation(): void
+  interface Queries {
+    querySelector(selector:string): WebElement | null
+    querySelectorAll(selector:string): WebElement[]
   }
-  export type SyntheticListener = (this: ElementRef, event: SyntheticEvent) => void
-  export interface SyntheticTarget {
-    addEventListener(type: string, callback: SyntheticListener, options?: boolean | {capture?: boolean; passive?: boolean; once?: boolean}): void
-    removeEventListener(type: string, callback: SyntheticListener, options?: boolean | {capture?: boolean}): void
-    dispatchEvent(init: SyntheticEventInit): boolean
+  export interface EventNotice {
+    readonly type:string
+    readonly currentTarget:WebElement
+    readonly targetId:string | null
+    readonly eventPhase:1 | 2 | 3
   }
-  export interface ElementRef {
-    /** Worker-local dispatch only. Real input uses template listeners. */
-    readonly syntheticEvents: SyntheticTarget
-    classListSnapshot(): string[] | null
-    styleSnapshot(): { opacity: number; zIndex: number } | null
-    watchLayout(update: (value: LayoutObservation | null) => void, ms: number): () => void
-    observeLayout(): LayoutObservation | null
-    queueAnimation(animation: Animation): string | null
-    queueMotion(motion: Motion): string | null
-    querySelector(selector: string): ElementRef | null
-    querySelectorAll(selector: string): ElementRef[]
-    closest(selector: string): ElementRef | null
-    matches(selector: string): boolean
-    readonly parentElement: ElementRef | null
-    layoutRect(): LayoutRect | null
-    readonly token: string
-    /** Returns a ticket for takeResult, or null if not queued. */
-    queueFocus(): string | null
-    queueScrollTo(x: number, y: number): string | null
-    queueScrollBy(x: number, y: number): string | null
-    queueSelection(anchor: number, focus: number): string | null
-    snapshot(): ElementSnapshot | null
-    children(id:string): ElementRef[]
-    request(action:Action): string | null
+  export type EventListener = (this:WebElement, event:EventNotice)=>void
+  export interface WebElement extends Queries {
+    /** Passive delivery after UI dispatch. */
+    addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean}):void
+    removeEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean}):void
+    readonly native: NativeElement
+    readonly token:string
+    readonly isConnected:boolean
+    readonly parentElement:WebElement | null
+    readonly classList:readonly string[] | null
+    readonly readOnly:boolean
+    readonly selectionStart:number | null
+    readonly selectionEnd:number | null
+    readonly selectedText:string | null
+    readonly scrollTop:number | null
+    readonly scrollLeft:number | null
+    matches(selector:string):boolean
+    closest(selector:string):WebElement | null
+    getBoundingClientRect():DOMRect | null
+    watchLayout(update:(value:LayoutObservation | null)=>void, ms:number):()=>void
+    observeLayout():LayoutObservation | null
+    focus():boolean
+    scrollTo(x:number,y:number):boolean
+    scrollBy(x:number,y:number):boolean
+    scrollIntoView():boolean
+    select():boolean
+    setSelectionRange(start:number,end:number):boolean
+    insertText(text:string):boolean
+    undo():boolean
   }
-  /** Latest published mounts. Selectors support ASCII tag, *, #id, .class, [id], space, > and comma. */
-  export interface MountedDocument {
-    readonly activeElement: ElementRef | null
-    getElementById(id: string): ElementRef | null
-    querySelector(selector: string): ElementRef | null
-    querySelectorAll(selector: string): ElementRef[]
+  export interface Document extends Queries {
+    readonly activeElement:WebElement | null
+    getElementById(id:string):WebElement | null
   }
-  export const mountedDocument: MountedDocument
-  export function elements(id:string): ElementRef[]
+  export const document:Document
+  export function getComputedStyle(element:WebElement):{opacity:number,zIndex:number} | null
   export function takeResult(ticket:string): Reply | null
   export function watchHost<T>(read:()=>T,update:(value:T)=>void,ms:number):()=>void
-  export function revision(): number
-  export function element(id: string): {
-    snapshot(): ElementSnapshot | null
-    act(action: Action): boolean
-    pick(): {point: Pair, shape: string | null} | null
-  }
 }
 declare module "ruvue/timers" {
   type Callback = () => void

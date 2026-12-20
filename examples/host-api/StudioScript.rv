@@ -1,8 +1,8 @@
 <template>
   <window title="Motion lab" width="400px" height="420px">
     <button id="play" @click="start">Play</button>
-    <canvas native-ref="grid" class="tile"/>
-    <drawing native-ref="art" class="tile"/>
+    <canvas id="grid" class="tile"/>
+    <drawing id="art" class="tile"/>
     <button @click="sample">Pause</button>
     <button @click="inspect">Inspect</button>
     <button @click="resume">Resume</button>
@@ -15,7 +15,7 @@
 .tile { width: 120px; height: 80px; }
 </style>
 <script setup lang="ts">
-import { elements, takeResult } from "ruvue/host"
+import { document, takeResult } from "ruvue/host"
 const status = ref("Ready")
 const paint = ref("")
 const art = ref("")
@@ -23,29 +23,29 @@ const frame = ref("")
 const sampleId = ref("")
 const events = ref("")
 function start() {
-  const button = elements("play")[0]
-  button.request({listen:{shortcut:{key:"k",ctrl:true}}})
-  button.request({listen:"gesture"})
-  button.request("focus")
-  paint.value = elements("grid")[0].request({canvas:[
+  const button = document.getElementById("play")
+  button.native.listen({shortcut:{key:"k",ctrl:true}})
+  button.native.listen("gesture")
+  button.focus()
+  paint.value = document.getElementById("grid").native.canvas([
     {fillColor:[15,90,212,255]}, {fillRect:[0,0,100,60]}
-  ]}) || ""
-  const drawing = elements("art")[0]
-  art.value = drawing.request({drawing:[
+  ]) || ""
+  const drawing = document.getElementById("art")
+  art.value = drawing.native.drawing([
     {rect:[1,[0,0,48,24],16737792]}, {pan:[8,8]}, {hit:[20,12]},
     {project:[4,4]}, {export:[[0,0,48,24],1]}
-  ]}) || ""
-  frame.value = drawing.request("nextFrame") || ""
-  drawing.request({motion:{play:{duration:200,frames:[
+  ]) || ""
+  frame.value = drawing.native.nextFrame() || ""
+  drawing.native.motion({play:{duration:200,frames:[
     {offset:0,opacity:1,translate:[0,0]},
     {offset:1,opacity:0.5,translate:[20,0]}
-  ]}}})
+  ]}})
 }
 function sample() {
-  const drawing = elements("art")[0]
-  drawing.request({motion:"pause"})
-  sampleId.value = drawing.request({motion:"sample"}) || ""
-  events.value = elements("play")[0].request({listen:"events"}) || ""
+  const drawing = document.getElementById("art")
+  drawing.native.motion("pause")
+  sampleId.value = drawing.native.motion("sample") || ""
+  events.value = document.getElementById("play").native.listen("events") || ""
 }
 function inspect() {
   const c = takeResult(paint.value)
@@ -64,13 +64,13 @@ function inspect() {
   status.value = [c.value.submission?.paths, results[0], results[1][0], results[2].png[0], f.value.frame > 0, m.value.values.translate?.[0], m.value.values.opacity, e.value[0]?.kind].join("/")
 }
 function resume() {
-  elements("art")[0].request({motion:"resume"})
+  document.getElementById("art").native.motion("resume")
 }
 function finish() {
-  const drawing = elements("art")[0]
-  sampleId.value = drawing.request({motion:"sample"}) || ""
-  drawing.request({motion:"cancel"})
-  elements("play")[0].request({listen:"clearShortcuts"})
+  const drawing = document.getElementById("art")
+  sampleId.value = drawing.native.motion("sample") || ""
+  drawing.native.motion("cancel")
+  document.getElementById("play").native.listen("clearShortcuts")
 }
 function report() {
   const m = takeResult(sampleId.value)

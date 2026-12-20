@@ -1,4 +1,4 @@
-//! Immutable observations from a single frame. No layout or animation flush.
+//! On-demand geometry and style results from the UI thread.
 use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -18,7 +18,7 @@ pub struct LayoutObservation {
 }
 
 impl LayoutObservation {
-    fn clipped(rect: DomRect, [width, height]: [f32; 2]) -> Self {
+    pub fn clipped(rect: DomRect, [width, height]: [f32; 2]) -> Self {
         let x = rect.left.max(0.);
         let y = rect.top.max(0.);
         let w = rect.right.min(width.into()) - x;
@@ -41,45 +41,6 @@ impl LayoutObservation {
             intersection_ratio,
             is_intersecting,
         }
-    }
-}
-impl ElementRef {
-    pub fn class_list(&self) -> Option<Vec<String>> {
-        let state = self.host.0.lock().unwrap();
-        let m = state
-            .index
-            .iter()
-            .find(|m| !m.is_alias && m.node.instance == self.instance)?;
-        let mut seen = std::collections::HashSet::new();
-        Some(
-            m.classes
-                .iter()
-                .filter(|name| seen.insert(*name))
-                .cloned()
-                .collect(),
-        )
-    }
-    pub fn style_snapshot(&self) -> Option<StyleSnapshot> {
-        let state = self.host.0.lock().unwrap();
-        state
-            .index
-            .iter()
-            .find(|m| !m.is_alias && m.node.instance == self.instance)?
-            .style
-    }
-    pub fn observe_layout(&self) -> Option<LayoutObservation> {
-        let state = self.host.0.lock().unwrap();
-        let [x, y, w, h] = state
-            .index
-            .iter()
-            .find(|m| m.node.instance == self.instance && m.id == self.id)?
-            .node
-            .bounds?
-            .map(f64::from);
-        Some(LayoutObservation::clipped(
-            DomRect::new(x, y, w, h),
-            state.view.as_ref()?.logical,
-        ))
     }
 }
 #[test]

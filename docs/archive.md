@@ -2,7 +2,7 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (86)
+## Documentation (87)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -84,9 +84,10 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
 - [RVUI Binary v1 验收](rvui-binary.md) · `rvui-binary.md`
 - [RVUI Native Binary v2](rvui-native-v2.md) · `rvui-native-v2.md`
-- [脚本 API 标准化与挂载查询](script-api.zh-CN.md) · `script-api.zh-CN.md`
+- [Web API 与原生扩展](script-api.zh-CN.md) · `script-api.zh-CN.md`
 - [Windows 静态 CRT 与 RV-Explorer M1](static-crt-m1.md) · `static-crt-m1.md`
 - [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
+- [Web API 单一数据源与验收](web-api-migration.zh-CN.md) · `web-api-migration.zh-CN.md`
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`

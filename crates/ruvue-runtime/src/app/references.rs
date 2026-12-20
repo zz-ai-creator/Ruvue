@@ -1,16 +1,19 @@
 use super::*;
-
-#[doc(hidden)]
-#[derive(PartialEq)]
-pub struct MountedElement {
-    pub id: String,
-    pub is_alias: bool,
-    pub tag: String,
-    pub classes: Vec<String>,
-    pub style: Option<StyleSnapshot>,
-    pub node: Element,
-    pub parents: Vec<u64>,
-}
+mod geometry;
+mod listeners;
+#[cfg(test)]
+mod tests;
+pub use listeners::*;
+mod observation;
+mod selectors;
+mod transport;
+pub use geometry::DomRect;
+pub use observation::{LayoutObservation, StyleSnapshot};
+pub use selectors::{Selector, Tree};
+pub(super) use transport::Call;
+pub use transport::{WebOp, WebValue};
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnsupportedSelector;
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(tag = "status", content = "value", rename_all = "camelCase")]
@@ -24,79 +27,6 @@ pub enum Reply {
     Point([f32; 2]),
     Metrics([f32; 3]),
     Text(String),
-}
-
-/// A reference pins one mount, never the next occupant of the same ID.
-#[derive(Clone)]
-pub struct ElementRef {
-    host: Host,
-    pub(super) id: String,
-    instance: u64,
-}
-impl ElementRef {
-    pub fn instance(&self) -> u64 {
-        self.instance
-    }
-    pub fn snapshot(&self) -> Option<Element> {
-        self.host.lookup(&self.id, &self.instance.to_string())
-    }
-    pub fn children(&self, id: &str) -> Vec<Self> {
-        self.host.elements(id, Some(self.instance))
-    }
-    pub fn request(&self, action: Action) -> Option<u64> {
-        self.host
-            .enqueue(&self.id, Some(self.instance), action, true)
-    }
-    pub fn listen(&self, listener: Listener) -> Option<u64> {
-        self.request(Action::Listen(listener))
-    }
-    pub fn draw(&self, batch: Vec<Draw>) -> Option<u64> {
-        self.request(Action::Drawing(batch))
-    }
-    pub fn paint(&self, batch: Vec<Paint>) -> Option<u64> {
-        self.request(Action::Canvas(batch))
-    }
-    pub fn animate(&self, animation: Animation) -> Option<u64> {
-        self.request(Action::Motion(Motion::Play(animation)))
-    }
-    pub fn collection(&self, cmd: super::Collection) -> Option<u64> {
-        self.request(Action::Collection(cmd))
-    }
-    pub fn profile(&self, enable: bool) -> Option<u64> {
-        self.request(Action::Profile(enable))
-    }
-    pub fn report(&self) -> Option<u64> {
-        self.request(Action::Report)
-    }
-    pub fn next_frame(&self) -> Option<u64> {
-        self.request(Action::NextFrame)
-    }
-    pub fn focus(&self) -> Option<u64> {
-        self.request(Action::Focus)
-    }
-    /// Queue an absolute logical position for this mounted instance.
-    pub fn scroll_to(&self, x: f64, y: f64) -> Option<u64> {
-        self.request(Action::Scroll([x, y]))
-    }
-    /// Queue a relative movement in logical units.
-    pub fn scroll_by(&self, x: f64, y: f64) -> Option<u64> {
-        self.request(Action::ScrollBy([x, y]))
-    }
-    /// Queue exact UTF-16 offsets. The editor rejects invalid boundaries.
-    pub fn queue_selection(&self, anchor: usize, focus: usize) -> Option<u64> {
-        self.request(Action::Select([anchor, focus]))
-    }
-    /// Seek a keyed list in its current ordering.
-    pub fn scroll_to_key(&self, key: u32) -> Option<u64> {
-        self.collection(super::Collection::Seek(key))
-    }
-    /// Seek a zero-based row in a keyed list.
-    pub fn scroll_to_index(&self, index: usize) -> Option<u64> {
-        self.collection(super::Collection::SeekIndex(index))
-    }
-    pub fn reveal(&self) -> Option<u64> {
-        self.request(Action::Reveal)
-    }
 }
 
 /// A pull subscription. Changes coalesce until consumed by the next handler.
@@ -118,131 +48,29 @@ impl<T> Default for Changes<T> {
     }
 }
 
-/// Read-only queries against the latest published mount index. No layout flush.
-pub struct MountedDocument(Host);
-
-mod geometry;
-mod observation;
-pub use observation::{LayoutObservation, StyleSnapshot};
-mod selectors;
-pub use geometry::DomRect;
-
-impl Host {
-    pub(super) fn synthetic_plan(
-        &self,
-        token: &str,
-        bubbles: bool,
-    ) -> Option<Vec<(String, String, bool, u8)>> {
-        use crate::events::{Phase, propagation};
-        let instance = token.parse::<u64>().ok()?;
-        let state = self.0.lock().unwrap();
-        let target = state
-            .index
-            .iter()
-            .find(|m| !m.is_alias && m.node.instance == instance)?;
-        let mut path = vec![target];
-        for parent in &target.parents {
-            path.push(
-                state
-                    .index
-                    .iter()
-                    .find(|m| !m.is_alias && m.node.instance == *parent)?,
-            );
-        }
-        Some(
-            propagation(path.len(), bubbles)
-                .map(|(i, capture, phase)| {
-                    let m = path[i];
-                    (
-                        m.id.clone(),
-                        m.node.instance.to_string(),
-                        capture,
-                        match phase {
-                            Phase::Capture => 1,
-                            Phase::Target => 2,
-                            Phase::Bubble => 3,
-                        },
-                    )
-                })
-                .collect(),
-        )
-    }
-    pub(super) fn pinned(&self, id: &str, token: &str) -> Option<ElementRef> {
-        Some(ElementRef {
-            host: self.clone(),
-            id: id.into(),
-            instance: token.parse().ok()?,
-        })
-    }
+#[derive(Clone)]
+pub struct Document(Host);
+#[derive(Clone)]
+pub struct WebElement {
+    host: Host,
+    instance: u64,
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UnsupportedSelector;
-
-impl MountedDocument {
-    fn first(&self, test: impl Fn(&MountedElement) -> bool) -> Option<ElementRef> {
-        let host = &self.0;
-        let state = host.0.lock().unwrap();
-        let m = state.index.iter().find(|m| !m.is_alias && test(m))?;
-        Some(ElementRef {
-            host: host.clone(),
-            id: m.id.clone(),
-            instance: m.node.instance,
-        })
-    }
-    /// Focus in the last published frame. No implicit body fallback.
-    pub fn active_element(&self) -> Option<ElementRef> {
-        self.first(|m| m.node.focused)
-    }
-    pub fn get_element_by_id(&self, id: &str) -> Option<ElementRef> {
-        if id.is_empty() {
-            return None;
-        }
-        self.first(|m| m.id == id)
-    }
-}
-
 impl Host {
-    pub fn mounted_document(&self) -> MountedDocument {
-        self.track();
-        MountedDocument(self.clone())
+    pub fn document(&self) -> Document {
+        Document(self.clone())
     }
-
-    pub fn revision(&self) -> u64 {
-        self.0.lock().unwrap().revision
-    }
-    pub fn elements(&self, id: &str, scope: Option<u64>) -> Vec<ElementRef> {
-        if id.is_empty() {
-            return vec![];
-        }
-        let s = self.0.lock().unwrap();
-        s.index
-            .iter()
-            .filter(|m| m.id == id && scope.is_none_or(|i| m.parents.contains(&i)))
-            .map(|m| ElementRef {
-                host: self.clone(),
-                id: id.to_owned(),
-                instance: m.node.instance,
-            })
-            .collect()
-    }
-    pub fn reference(&self, id: &str) -> Option<ElementRef> {
-        let s = self.0.lock().unwrap();
-        Some(ElementRef {
+    pub(super) fn node(&self, instance: u64) -> WebElement {
+        WebElement {
             host: self.clone(),
-            id: id.to_owned(),
-            instance: s.nodes.get(id)?.instance,
-        })
+            instance,
+        }
     }
-    pub(super) fn lookup(&self, id: &str, token: &str) -> Option<Element> {
-        let i = token.parse::<u64>().ok()?;
-        self.0
-            .lock()
-            .unwrap()
-            .index
-            .iter()
-            .find(|m| m.node.instance == i && m.id == id)
-            .map(|m| m.node.clone())
+    fn find(&self, root: u64, op: WebOp) -> Result<Vec<WebElement>, UnsupportedSelector> {
+        match self.invoke(root, op) {
+            WebValue::Nodes(ids) => Ok(ids.into_iter().map(|id| self.node(id)).collect()),
+            WebValue::InvalidSelector => Err(UnsupportedSelector),
+            _ => Ok(vec![]),
+        }
     }
     #[doc(hidden)]
     pub fn finish(&self, ticket: u64, reply: Reply) {
@@ -261,172 +89,190 @@ impl Host {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn row(i: u64, parent: u64) -> MountedElement {
-        MountedElement {
-            id: "item".into(),
-            is_alias: false,
-            tag: String::new(),
-            classes: vec![],
-            style: None,
-            parents: vec![parent],
-            node: Element {
-                instance: i,
-                ..Default::default()
-            },
+impl Document {
+    pub fn get_element_by_id(&self, id: &str) -> Option<WebElement> {
+        self.0.find(0, WebOp::ById(id.into())).ok()?.pop()
+    }
+    pub fn active_element(&self) -> Option<WebElement> {
+        self.0.find(0, WebOp::Active).ok()?.pop()
+    }
+    pub fn query_selector(&self, s: &str) -> Result<Option<WebElement>, UnsupportedSelector> {
+        Ok(self.0.find(0, WebOp::First(s.into()))?.pop())
+    }
+    pub fn query_selector_all(&self, s: &str) -> Result<Vec<WebElement>, UnsupportedSelector> {
+        self.0.find(0, WebOp::All(s.into()))
+    }
+}
+impl WebElement {
+    pub fn instance(&self) -> u64 {
+        self.instance
+    }
+    fn call(&self, op: WebOp) -> WebValue {
+        self.host.invoke(self.instance, op)
+    }
+    fn test(&self, op: WebOp) -> bool {
+        matches!(self.call(op), WebValue::Bool(true))
+    }
+    pub fn is_connected(&self) -> bool {
+        self.test(WebOp::Connected)
+    }
+    pub fn matches(&self, s: &str) -> Result<bool, UnsupportedSelector> {
+        match self.call(WebOp::Matches(s.into())) {
+            WebValue::InvalidSelector => Err(UnsupportedSelector),
+            WebValue::Bool(b) => Ok(b),
+            _ => Ok(false),
         }
     }
-    #[test]
-    fn selector_tree_order_scope_and_rect() {
-        let h = Host::default();
-        let doc = h.mounted_document();
-        let mut root = row(1, 0);
-        root.tag = "div".into();
-        root.classes = vec!["root".into()];
-        let mut child = row(2, 1);
-        child.tag = "button".into();
-        child.id.clear();
-        child.node.focused = true;
-        child.classes = vec!["choice".into(), "selected".into()];
-        child.node.bounds = Some([1.5, 3., 20., 10.]);
-        let mut leaf = row(3, 2);
-        leaf.parents.push(1);
-        leaf.tag = "span".into();
-        h.publish_frame(
-            Viewport::default(),
-            BTreeMap::new(),
-            vec![root, child, leaf],
-        );
-        let list = doc
-            .query_selector_all("span, div > button.selected.choice, *[id]")
-            .unwrap();
-        assert_eq!(
-            list.iter().map(ElementRef::instance).collect::<Vec<_>>(),
-            [1, 2, 3]
-        );
-        assert_eq!(doc.active_element().unwrap().instance(), 2);
-        assert_eq!(list[0].query_selector_all("*").unwrap().len(), 2);
-        assert!(list[1].matches("DIV.root > .choice").unwrap());
-        assert!(list[1].query_selector("div > span").unwrap().is_none());
-        assert_eq!(list[2].closest(".root").unwrap().unwrap().instance(), 1);
-        assert_eq!(list[2].parent_element().unwrap().instance(), 2);
-        assert_eq!(list[1].layout_rect().unwrap().right, 21.5);
-        assert!(list[0].layout_rect().is_none());
-        for invalid in [
-            "",
-            "div >",
-            "div++span",
-            "span,",
-            "#1",
-            "a:first-child",
-            "button:has(*)",
-            "é",
-        ] {
-            assert!(doc.query_selector_all(invalid).is_err());
+    pub fn query_selector(&self, s: &str) -> Result<Option<Self>, UnsupportedSelector> {
+        Ok(self.host.find(self.instance, WebOp::First(s.into()))?.pop())
+    }
+    pub fn query_selector_all(&self, s: &str) -> Result<Vec<Self>, UnsupportedSelector> {
+        self.host.find(self.instance, WebOp::All(s.into()))
+    }
+    pub fn closest(&self, s: &str) -> Result<Option<Self>, UnsupportedSelector> {
+        Ok(self
+            .host
+            .find(self.instance, WebOp::Closest(s.into()))?
+            .pop())
+    }
+    pub fn parent_element(&self) -> Option<Self> {
+        self.host.find(self.instance, WebOp::Parent).ok()?.pop()
+    }
+    pub fn get_bounding_client_rect(&self) -> Option<DomRect> {
+        if let WebValue::Rect(v) = self.call(WebOp::Rect) {
+            Some(v)
+        } else {
+            None
         }
     }
-    #[test]
-    fn mounted_queries() {
-        let host = Host::default();
-        let doc = host.mounted_document();
-        assert!(host.tracking());
-        assert!(doc.get_element_by_id("item").is_none());
-        let mut alias = row(1, 0);
-        alias.is_alias = true;
-        host.publish_frame(
-            Viewport::default(),
-            BTreeMap::new(),
-            vec![alias, row(9, 0), row(2, 0)],
-        );
-        assert_eq!(doc.get_element_by_id("item").unwrap().instance(), 9);
-        assert_eq!(
-            doc.query_selector(" #item ").unwrap().unwrap().instance(),
-            9
-        );
-        for invalid in ["#", "div:", "#item.", "#1", "[name]", "#item,"] {
-            assert!(doc.query_selector_all(invalid).is_err());
+    pub fn class_list(&self) -> Option<Vec<String>> {
+        if let WebValue::Classes(v) = self.call(WebOp::Classes) {
+            Some(v)
+        } else {
+            None
         }
-        let args = ["mountedQuery", "all", "#item"].map(|v| crate::Value::String(v.into()));
-        let crate::Value::String(reply) = host.dispatch(&args, false).unwrap() else {
-            panic!()
-        };
-        assert_eq!(reply, r#"[["item","9"],["item","2"]]"#);
-        let refs = doc.query_selector_all("#item").unwrap();
-        assert_eq!(
-            refs.iter().map(ElementRef::instance).collect::<Vec<_>>(),
-            [9, 2]
-        );
-        host.publish_frame(Viewport::default(), BTreeMap::new(), vec![row(2, 0)]);
-        assert!(refs[0].snapshot().is_none());
-        assert!(refs[0].focus().is_none());
-        assert!(refs[1].queue_selection(0, 1).is_none());
-        assert!(refs[1].scroll_by(f64::NAN, 0.).is_none());
-        assert!(refs[1].scroll_by(0., 8.).is_some());
-        assert!(matches!(host.drain()[0].2, Action::ScrollBy([0., 8.])));
-        assert_eq!(doc.get_element_by_id("item").unwrap().instance(), 2);
     }
-    #[test]
-    fn scope_move_replace_and_pressure() {
-        let h = Host::default();
-        let frame = |rows| h.publish_frame(Viewport::default(), BTreeMap::new(), rows);
-        frame(vec![row(3, 1), row(4, 2)]);
-        let first = h.elements("item", Some(1)).remove(0);
-        assert!(h.reference("item").is_none());
-        let version = h.revision();
-        frame(vec![row(3, 1), row(4, 2)]);
-        assert_eq!(version, h.revision());
-        frame(vec![row(4, 2), row(3, 1)]);
-        assert_eq!(h.elements("item", None)[1].instance(), first.instance());
-        assert_eq!(first.snapshot().unwrap().instance, 3);
-        let ticket = first.focus().unwrap();
-        frame(vec![row(4, 2), row(5, 1)]);
-        assert!(first.snapshot().is_none() && first.focus().is_none());
-        assert_eq!(h.drain()[0].1, 3);
-        h.finish(ticket, Reply::Cancelled);
-        assert_eq!(h.take_result(ticket), Some(Reply::Cancelled));
-        assert_eq!(h.take_result(ticket), None);
-        let next = &h.elements("item", Some(1))[0];
-        for _ in 0..256 {
-            assert!(next.focus().is_some());
+    pub fn computed_style(&self) -> Option<StyleSnapshot> {
+        if let WebValue::Style(v) = self.call(WebOp::Style) {
+            Some(v)
+        } else {
+            None
         }
-        assert!(next.focus().is_none());
-        for i in 1..=300 {
-            h.finish(i, Reply::Applied);
-        }
-        assert_eq!(h.take_result(44), None);
-        assert_eq!(h.take_result(45), Some(Reply::Applied));
     }
-    #[test]
-    #[ignore = "release performance probe"]
-    fn frame_cost() {
-        use std::time::Instant;
-        for size in [10, 1000, 10000] {
-            let h = Host::default();
-            let mut times = vec![];
-            let mut reads = vec![];
-            for sample in 0..220 {
-                let start = Instant::now();
-                let rows = (0..size).map(|i| row(i, i + 1)).collect();
-                h.publish_frame(Viewport::default(), BTreeMap::new(), rows);
-                let split = Instant::now();
-                let el = h.elements("item", Some(size)).remove(0);
-                let t = el.focus().unwrap();
-                assert_eq!(h.drain()[0].3, t);
-                h.finish(t, Reply::Applied);
-                assert_eq!(h.take_result(t), Some(Reply::Applied));
-                if sample >= 20 {
-                    reads.push(split.elapsed().as_nanos());
-                    times.push((split - start).as_nanos());
-                }
-            }
-            times.sort();
-            reads.sort();
-            println!(
-                "nodes={size} publish_ns={}/{} request_ns={}/{}",
-                times[99], times[189], reads[99], reads[189]
-            );
+    pub fn observe_layout(&self) -> Option<LayoutObservation> {
+        if let WebValue::Layout(v) = self.call(WebOp::Layout) {
+            Some(v)
+        } else {
+            None
         }
+    }
+    pub fn focus(&self) -> bool {
+        self.test(WebOp::Focus)
+    }
+    pub fn scroll_to(&self, x: f64, y: f64) -> bool {
+        self.test(WebOp::ScrollTo([x, y]))
+    }
+    pub fn scroll_by(&self, x: f64, y: f64) -> bool {
+        self.test(WebOp::ScrollBy([x, y]))
+    }
+    pub fn scroll_into_view(&self) -> bool {
+        self.test(WebOp::ScrollIntoView)
+    }
+    pub fn set_selection_range(&self, start: usize, end: usize) -> bool {
+        self.test(WebOp::SetSelectionRange([start, end]))
+    }
+    pub fn selection(&self) -> Option<[usize; 2]> {
+        if let WebValue::Selection(v) = self.call(WebOp::Selection) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn select(&self) -> bool {
+        self.test(WebOp::Select)
+    }
+    pub fn selected_text(&self) -> Option<String> {
+        if let WebValue::Text(v) = self.call(WebOp::SelectedText) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn insert_text(&self, text: String) -> bool {
+        self.test(WebOp::InsertText(text))
+    }
+    pub fn undo(&self) -> bool {
+        self.test(WebOp::Undo)
+    }
+    pub fn read_only(&self) -> bool {
+        self.test(WebOp::ReadOnly)
+    }
+    pub fn scroll_top(&self) -> Option<f64> {
+        if let WebValue::Number(x) = self.call(WebOp::ScrollTop) {
+            Some(x)
+        } else {
+            None
+        }
+    }
+    pub fn scroll_left(&self) -> Option<f64> {
+        if let WebValue::Number(x) = self.call(WebOp::ScrollLeft) {
+            Some(x)
+        } else {
+            None
+        }
+    }
+    fn native(&self, op: NativeOp) -> Option<u64> {
+        self.host.submit_native(self.instance, op)
+    }
+    pub fn measure(&self, width: Option<f32>) -> Option<u64> {
+        self.native(NativeOp::Measure(width))
+    }
+    pub fn announce(&self, text: String, assertive: bool) -> Option<u64> {
+        self.native(NativeOp::Announce(text, assertive))
+    }
+    pub fn cut(&self) -> Option<u64> {
+        self.native(NativeOp::Cut)
+    }
+    pub fn copy(&self) -> Option<u64> {
+        self.native(NativeOp::Copy)
+    }
+    pub fn paste(&self) -> Option<u64> {
+        self.native(NativeOp::Paste)
+    }
+    pub fn listen(&self, listener: Listener) -> Option<u64> {
+        self.native(NativeOp::Listen(listener))
+    }
+    pub fn draw(&self, batch: Vec<Draw>) -> Option<u64> {
+        self.native(NativeOp::Drawing(batch))
+    }
+    pub fn paint(&self, batch: Vec<Paint>) -> Option<u64> {
+        self.native(NativeOp::Canvas(batch))
+    }
+    pub fn animate(&self, a: Animation) -> Option<u64> {
+        self.motion(Motion::Play(a))
+    }
+    pub fn motion(&self, m: Motion) -> Option<u64> {
+        self.native(NativeOp::Motion(m))
+    }
+    pub fn collection(&self, cmd: Collection) -> Option<u64> {
+        self.native(NativeOp::Collection(cmd))
+    }
+    pub fn profile(&self, enable: bool) -> Option<u64> {
+        self.native(NativeOp::Profile(enable))
+    }
+    pub fn report(&self) -> Option<u64> {
+        self.native(NativeOp::Report)
+    }
+    pub fn next_frame(&self) -> Option<u64> {
+        self.native(NativeOp::NextFrame)
+    }
+    pub fn pick(&self, point: [f32; 2]) -> Option<u64> {
+        self.native(NativeOp::Pick(point))
+    }
+    pub fn scroll_to_key(&self, key: u32) -> Option<u64> {
+        self.collection(Collection::Seek(key))
+    }
+    pub fn scroll_to_index(&self, index: usize) -> Option<u64> {
+        self.collection(Collection::SeekIndex(index))
     }
 }
