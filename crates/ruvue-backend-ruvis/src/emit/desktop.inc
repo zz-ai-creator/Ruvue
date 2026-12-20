@@ -40,10 +40,15 @@ impl FrameTrace {
             "evaluated":worker.evaluated,"reused":worker.reused,"native":worker.native,
             "ns":{"queue":ns(worker.queue),"execution":ns(worker.execution),
                 "transfer":ns(worker.transfer),"delivery":ns(worker.delivery)}});
+        #[cfg(feature="gles")]
+        let gpu=payload!({"renderer":stats.gpu_renderer.as_deref(),"fallback":stats.gpu_fallback.as_deref(),
+            "paths":stats.gpu_paths,"readbackBytes":stats.gpu_readback_bytes,"uploadBytes":stats.gpu_upload_bytes});
+        #[cfg(not(feature="gles"))]
+        let gpu=payload!(null);
         let entry=payload!({"kind":"ruvue.frame","version":1,"window":self.window,"frame":self.frame,
             "transaction":self.transaction,"syncs":self.syncs,"mounted":mounted,
             "wakes":self.wakes.swap(0,std::sync::atomic::Ordering::Relaxed),
-            "inputs":inputs,"scrolls":scrolls,"lost":lost,"ns":work,"worker":batches,
+            "inputs":inputs,"scrolls":scrolls,"lost":lost,"ns":work,"worker":batches,"gpu":gpu,
             "cache":{"textEntries":s.text_cache_entries(),"softwareBytes":s.render_cache_bytes()},
             "layoutPasses":stats.layout_passes,"collected":stats.collected});
         eprintln!("{entry}");
