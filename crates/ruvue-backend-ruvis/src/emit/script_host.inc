@@ -1,10 +1,11 @@
 impl Bridge {
-    fn capture_host(&self, live: &Live, scene: &Scene) {
+    fn capture_host(&self, live: &Live, scene: &Scene,stats:&ui::Stats,present:Option<std::time::Duration>) {
         use ruvue_runtime::app::{Element, Viewport};
         let mut nodes = BTreeMap::new();
         if !self.app.tracking() {
             return;
         }
+        self.ports.borrow_mut().sample(scene,stats,live,present);
         let mut index=Vec::new();
         let mut duplicates = BTreeSet::new();
         for key in &live.order {
@@ -103,9 +104,10 @@ impl Bridge {
             let editor=scene.editor(h);
             if Self::host_flags(live,n)!=(false,false)||editor.is_some_and(ui::Editor::composing){return None}
             let focused=scene.focused()==Some(h);
+            if matches!(op,A::Collection(_)) && live.specs.iter().any(|t|t.parent==Some(_key.0)){return None}
             let dirty=match op {
                 A::NextFrame=>{ports.wait(instance,ticket);deferred=true;true}
-                A::Listen(_) | A::Canvas(_) | A::Drawing(_) | A::Motion(_)=>{
+                A::Collection(_) | A::Profile(_) | A::Report | A::Listen(_) | A::Canvas(_) | A::Drawing(_) | A::Motion(_)=>{
                     let (reply,dirty)=ports.execute(scene,h,instance,&live.specs[_key.0],live.reduce_motion,op,ticket)?;
                     changed|=dirty;
                     return Some(reply)
@@ -192,7 +194,11 @@ impl Bridge {
             changed|=dirty;
             Some(if dirty{R::Applied}else{R::Unchanged})
             })();
-            if !deferred {self.app.finish(ticket,result.unwrap_or(R::Rejected));}
+            if !deferred {
+                let reply=result.unwrap_or(R::Rejected);
+                ports.record(&reply);
+                self.app.finish(ticket,reply);
+            }
         }
         });
         changed

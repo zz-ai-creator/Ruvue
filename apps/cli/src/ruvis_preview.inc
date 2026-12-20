@@ -262,9 +262,10 @@ impl Preview {
     fn paint_frame(&mut self) -> Check<()> {
         self.live.present_bitmaps(&mut self.scene)?;
         let start = self.trace.as_ref().map(|_| std::time::Instant::now());
+        if self.trace.is_some() { self.scene.set_render_timing(true); }
         let stats = self.scene.render().map_err(|e| format!("Render failed: {e:?}"))?;
         #[cfg(feature="script")]
-        self.bridge.capture_host(&self.live,&self.scene);
+        self.bridge.capture_host(&self.live,&self.scene,&stats,None);
         if let (Some(t), Some(start)) = (&mut self.trace, start) {
             t.render += start.elapsed();
             t.layout += stats.layout_time;

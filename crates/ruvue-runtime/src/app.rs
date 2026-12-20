@@ -52,6 +52,9 @@ pub enum Action {
     Canvas(Vec<Paint>),
     Drawing(Vec<Draw>),
     Motion(Motion),
+    Collection(Collection),
+    Profile(bool),
+    Report,
     NextFrame,
     FirstFocus,
     ScrollBy([f64; 2]),
@@ -154,6 +157,8 @@ pub enum Clipboard {
     Read,
     Write(String),
 }
+mod collections;
+pub use collections::*;
 mod windows;
 pub use windows::*;
 mod tools;
@@ -272,7 +277,8 @@ impl Host {
                 Action::Canvas(cmds) => !valid_canvas(cmds),
                 Action::Drawing(cmds) => !valid_drawing(cmds),
                 Action::Motion(cmd) => !cmd.valid(),
-                Action::NextFrame => !receipt,
+                Action::Collection(cmd) => !receipt || !cmd.valid(),
+                Action::Profile(_) | Action::Report | Action::NextFrame => !receipt,
                 Action::Pick(point) => !node.drawing || !point.iter().all(|v| v.is_finite()),
                 Action::Focus
                 | Action::Scroll(_)

@@ -38,7 +38,7 @@ function activate() {
 """
 
 
-def probe(exe, name="Window probe", expected="Window confirmed", logical=(400, 240), buttons=None):
+def probe(exe, name="Window probe", expected="Window confirmed", logical=(400, 240), buttons=None, titles=None):
     proc = subprocess.Popen([exe])
     hwnd = None
     try:
@@ -65,7 +65,7 @@ def probe(exe, name="Window probe", expected="Window confirmed", logical=(400, 2
 
         time.sleep(.6)
         if buttons:
-            for button, wanted in zip(buttons, ["Playing", "Paused", expected], strict=True):
+            for button, wanted in zip(buttons, titles or ["Playing", "Paused", expected], strict=True):
                 # Invoke named actions in the test process without taking foreground focus.
                 command = f"""
 $ErrorActionPreference = 'Stop'
@@ -114,6 +114,31 @@ $node.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 with tempfile.TemporaryDirectory() as directory:
     buttons = ("Play", "Pause", "Inspect")
     for engine in ("native", "quickjs", "v8"):
+        if "--collections" in sys.argv:
+            folder = Path("examples/host-api")
+            src = folder / ("Collections.rv" if engine == "native" else "CollectionsScript.rv")
+            text = src.read_text(encoding="utf8")
+            if engine == "native":
+                text = text.replace('d["ns"]["layout"].is_number()', 'd["ns"]["layout"].is_number() && d["ns"]["present"].is_number()')
+                for name, title in (("populate","Loaded"),("locate","Located"),("inspect","Inspected"),("report",None)):
+                    marker = "fn " + name + "(&mut self, tasks: &mut Tasks<Self>) {"
+                    at = text.index("\n    }", text.index(marker))
+                    value = "self.status.clone()" if title is None else json.dumps(title)+".into()"
+                    text = text[:at]+"\n        h.window(app::Window::Title("+value+"));"+text[at:]
+            else:
+                text = text.replace("import { elements", "import { currentWindow, elements")
+                text = text.replace("d.value.frame>0", "d.value.frame>0 && typeof d.value.ns.present===\"number\"")
+                for name, title in (("populate","Loaded"),("locate","Located"),("inspect","Inspected"),("report",None)):
+                    at = text.index("\n}", text.index("function "+name+"()"))
+                    value = "status.value" if title is None else json.dumps(title)
+                    text = text[:at]+"\n  currentWindow({title:"+value+"})"+text[at:]
+            app = Path(directory) / "CollectionProbe.rv"
+            app.write_text(text, encoding="utf8")
+            result = json.loads(subprocess.check_output([cli, "build", app, "--engine", engine, "--json"]))
+            expected = "After 9992 true true 9999 1 88 true"
+            print(engine,probe(result["executable"],"Directory",expected,(420,460),
+                               ["Load","Locate","Inspect","Report"],["Loaded","Located","Inspected",expected]))
+            continue
         if "--studio" not in sys.argv:
             app = Path(directory) / "App.rv"
             app.write_text(template + (rust if engine == "native" else ts), encoding="utf-8")

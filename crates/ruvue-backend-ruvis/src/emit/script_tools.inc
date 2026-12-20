@@ -16,9 +16,14 @@ pub(super) struct Ports {
     slots: BTreeMap<u64, Slot>,
     waiting: Vec<(u64, u64)>,
     frame: u64,
+    profiling: bool,
+    requests: u64,
+    failures: u64,
+    report: Option<Data>,
 }
 #[derive(Default)]
 struct Slot {
+    collection: Option<Store>,
     registrations: Registrations,
     events: Inbox,
     motion: Option<ui::ClockId>,
@@ -76,6 +81,15 @@ impl Ports {
     ) -> Option<(R, bool)> {
         let slot = self.slots.entry(i).or_default();
         match op {
+            Action::Profile(enable) => {
+                if self.profiling!=enable {self.requests=0;self.failures=0;}
+                self.profiling=enable;
+                s.set_render_timing(enable);
+                if !enable { self.report=None; }
+                Some((R::Applied,true))
+            }
+            Action::Report => Some((R::Data(self.report.clone()?),false)),
+            Action::Collection(cmd) if spec.source_tag=="div" => collection(s,h,slot,cmd),
             Action::Motion(cmd) => motion(s, h, slot, reduce, cmd),
             Action::Listen(l) => listen(s, h, slot, spec, l,ticket).map(|r| (r, false)),
             Action::Canvas(_) | Action::Drawing(_) => art(s, h, slot, spec, op),

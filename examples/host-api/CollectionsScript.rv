@@ -1,0 +1,72 @@
+<template>
+  <window title="Directory" width="420px" height="460px">
+    <button @click="populate">Load</button>
+    <div id="rows" class="view"/>
+    <button @click="locate">Locate</button>
+    <div id="sheet" class="view"/>
+    <button @click="inspect">Inspect</button>
+    <button @click="report">Report</button>
+    <button @click="reset">Reset</button>
+    <button @click="verify">Verify</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<style>
+.view { width: 320px; height: 96px; }
+</style>
+<script setup lang="ts">
+import { elements, takeResult } from "ruvue/host"
+const status = ref("Ready")
+const row = ref("")
+const cell = ref("")
+const stats = ref("")
+function populate() {
+  const list = elements("rows")[0]
+  const grid = elements("sheet")[0]
+  list.request({profile:true})
+  list.request({collection:{rows:Array.from({length:10000},(_,i)=>[i,24,"Record "+i])}})
+  grid.request({collection:{grid:{name:"Results",size:[10000,100],tracks:[24,80]}}})
+  grid.request({collection:{cells:[[[9999,99],"Last"]]}})
+}
+function locate() {
+  const list = elements("rows")[0]
+  const grid = elements("sheet")[0]
+  row.value = list.request({collection:{row:7}}) || ""
+  cell.value = grid.request({collection:{cell:[9999,99]}}) || ""
+  list.request({collection:{rows:Array.from({length:10000},(_,i)=>[9999-i,24,"Record "+(9999-i)])}})
+  list.request({collection:{seek:7}})
+  grid.request({collection:{freeze:[1,1]}})
+  grid.request({collection:{resize:[1,99,88]}})
+  grid.request({collection:{select:[[9999,99],[10000,100]]}})
+  grid.request({collection:{reveal:[9999,99]}})
+}
+function inspect() {
+  const a = takeResult(row.value)
+  const b = takeResult(cell.value)
+  if (a?.status !== "data" || b?.status !== "data" || !("index" in a.value && "label" in b.value)) return
+  status.value = ["Before",a.value.index,a.value.mounted,b.value.mounted,b.value.label].join(" ")
+  const list = elements("rows")[0]
+  row.value = list.request({collection:{row:7}}) || ""
+  cell.value = elements("sheet")[0].request({collection:{cell:[9999,99]}}) || ""
+  stats.value = list.request("report") || ""
+}
+function report() {
+  const a = takeResult(row.value)
+  const b = takeResult(cell.value)
+  const d = takeResult(stats.value)
+  if (a?.status !== "data" || b?.status !== "data" || d?.status !== "data") return
+  if (!("index" in a.value && "label" in b.value && "ns" in d.value)) return
+  const valid = d.value.frame>0 && typeof d.value.ns.layout==="number" && typeof d.value.resources.softwareBytes==="number" && d.value.failures===0 && d.value.requests>=10
+  status.value = ["After",a.value.index,a.value.mounted,b.value.mounted,b.value.selection?.[0][0],b.value.frozen[1],b.value.tracks[1],valid].join(" ")
+}
+function reset() {
+  const list = elements("rows")[0]
+  list.request({profile:false})
+  list.request({collection:{rows:[]}})
+  row.value = list.request({collection:{seekIndex:0}}) || ""
+  stats.value = list.request("report") || ""
+}
+function verify() {
+  if (takeResult(row.value)?.status==="rejected" && takeResult(stats.value)?.status==="rejected") status.value = "Reset complete"
+}
+</script>

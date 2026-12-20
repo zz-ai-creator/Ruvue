@@ -1,0 +1,11 @@
+[
+  {"click":"Load"},
+  {"click":"Locate"},
+  {"click":"Inspect"},
+  {"assertVisible":"Before 7 false false Last"},
+  {"click":"Report"},
+  {"assertVisible":"After 9992 true true 9999 1 88 true"},
+  {"click":"Reset"},
+  {"click":"Verify"},
+  {"assertVisible":"Reset complete"}
+]

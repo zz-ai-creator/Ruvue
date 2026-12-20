@@ -197,7 +197,7 @@ pub(super) fn capabilities() -> Value {
         "cancel"
     ]);
     capabilities["scriptHost"] = json!({
-        "revision":4,"rust":"Tasks::host",
+        "revision":5,"rust":"Tasks::host",
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":false,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
@@ -205,9 +205,11 @@ pub(super) fn capabilities() -> Value {
         "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
         "clipboard":{"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
-        "arguments":{"listen":"Listener","canvas":"Paint[]","drawing":"Draw[]","motion":"Motion","scroll":"Pair","scrollBy":"Pair","select":"Pair","selectText":"Pair","local":"Pair","pick":"Pair","insert":"string","type":"string","announce":"[string,boolean]","smooth":"[Pair,number]","placeCaret":"[Pair,boolean]","measure":"number | null"},
+        "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
+        "diagnostics":{"scope":"window","samples":"latest","unit":"ns","default":false},
+        "arguments":{"collection":"Collection","profile":"boolean","listen":"Listener","canvas":"Paint[]","drawing":"Draw[]","motion":"Motion","scroll":"Pair","scrollBy":"Pair","select":"Pair","selectText":"Pair","local":"Pair","pick":"Pair","insert":"string","type":"string","announce":"[string,boolean]","smooth":"[Pair,number]","placeCaret":"[Pair,boolean]","measure":"number | null"},
         "results":["data","applied","unchanged","rejected","cancelled","unsupported","point","metrics","text"],
-        "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick","firstFocus","scrollBy","smooth","stopScroll","top","bottom","reveal","local","measure","extendLeft","extendRight","extendUp","extendDown","extendHome","extendEnd","type","placeCaret","copy","cut","paste","selected","selectText","clearSelection","selectionText","announce","listen","canvas","drawing","motion","nextFrame"],"pick":"Rust Drawing viewport"},
+        "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick","firstFocus","scrollBy","smooth","stopScroll","top","bottom","reveal","local","measure","extendLeft","extendRight","extendUp","extendDown","extendHome","extendEnd","type","placeCaret","copy","cut","paste","selected","selectText","clearSelection","selectionText","announce","listen","canvas","drawing","motion","collection","profile","report","nextFrame"],"pick":"Rust Drawing viewport"},
         "snapshots":["viewport","element","pick"],"snapshotClock":"last presented frame"
     });
     capabilities["tabBoundary"] = json!("exit");

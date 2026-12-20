@@ -36,6 +36,13 @@ for mod in ("ruvue/host", "ruvue/timers"):
 exercise(example / "App.rv", "native", example / "smoke.json")
 exercise(example / "Drawing.rv", "native", example / "drawing.json")
 exercise(example / "Scoped.rv", "native", example / "scoped.json")
+fixtures = example.parents[1] / "apps/cli/tests/fixtures"
+for scale in ("1","2"):
+    checked = run("test", fixtures / "CollectionEdges.rv", "--engine", "native", "--scale", scale,
+                  "--scenario", fixtures / "collection-edges.json")
+    assert len(checked["steps"]) == 4 and all(s["ok"] for s in checked["steps"])
+    print("CollectionEdges.rv", scale, 4)
+exercise(example / "Collections.rv", "native", example / "collections.json")
 exercise(example / "Rows.rv", "native", example / "rows.json")
 with tempfile.TemporaryDirectory() as temp:
     js = Path(temp) / "JavaScript.rv"
@@ -43,7 +50,7 @@ with tempfile.TemporaryDirectory() as temp:
     js.write_text(ts.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")
     for engine in ("quickjs", "v8"):
         exercise(example / "Limits.rv", engine, example / "limits.json")
-        for name, scenario in (("ScopedScript", "scoped"), ("Inspect", "inspect")):
+        for name, scenario in (("CollectionsScript", "collections"), ("ScopedScript", "scoped"), ("Inspect", "inspect")):
             source = example / (name + ".rv")
             converted = Path(temp) / (name + ".rv")
             converted.write_text(source.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")

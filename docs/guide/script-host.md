@@ -216,3 +216,47 @@ An ID confirms submission only. Drain events with `take_window_events()` / `take
 Registry Ruvis 0.2.2 supports multiple windows. The following operations require the CLI with `--ruvis-path` pointing to a renderer declaring `desktop-events = 1`. Check `windowInfo()?.desktopEvents`. Without support, state is absent and queries and guards return false. `query_window()` / `queryWindow()` requests an asynchronous Snapshot. `window_state()` / `windowState()` reads the last observation. Position and client size use physical pixels. Minimized sizes may be zero. Monitor indices are local to a snapshot. Unknown platform values are absent.
 
 Enable `guard_close(true)` / `guardClose(true)` to defer OS close requests and `request_close()` / `requestClose()`. Read pending_close / pendingClose from WindowInfo and pass it to `resolve_close(id, allow)` / `resolveClose(id, allow)`. In the example click Guard, Request and either Keep or Approve. Keep a way to resolve pending requests even when a hidden window cannot redraw. Direct Close and cascading owner shutdown bypass guards.
+
+## Virtual rows, grids and frame reports
+
+Run the [Rust](../../examples/host-api/Collections.rv) or [TypeScript](../../examples/host-api/CollectionsScript.rv) example. Click Load, Locate, Inspect and Report, then Reset and Verify. Reserve an empty `<div id="rows" class="view"/>` with explicit CSS width and height. Leave children, scrolling and interaction roles to the provider. Split the fragments below across successive handlers. Store the ticket in `stats: u64` in Rust or a ref in TS.
+
+```rust
+// Inside a Rust action with tasks: &mut Tasks<Self>
+let host = tasks.host();
+if let Some(list) = host.reference("rows") {
+    list.profile(true);
+    list.collection(app::Collection::Rows(vec![
+        (42, 24., "First".into()), (9, 32., "Second".into())
+    ]));
+}
+// In a later action after layout
+if let Some(list) = host.reference("rows") {
+    list.collection(app::Collection::Seek(9));
+    self.stats = list.report().unwrap_or_default();
+}
+// After the host processes the request
+if let Some(app::Reply::Data(report)) = host.take_result(self.stats) {
+    let json = report.to_string();
+}
+```
+
+```ts
+import { elements, takeResult } from "ruvue/host"
+const list = elements("rows")[0]
+list.request({profile:true})
+list.request({collection:{rows:[[42,24,"First"],[9,32,"Second"]]}})
+// After layout
+list.request({collection:{seek:9}})
+const ticket = list.request("report")
+// After the host processes the request
+const reply = ticket && takeResult(ticket)
+if (reply && reply.status === "data") {
+  const json = JSON.stringify(reply.value)
+}
+```
+
+- Use `ElementRef::collection` in Rust and `request({collection:…})` in TS / JS. Use `elements` for native refs. Invalid requests may return no ticket or later resolve to Rejected. References expire on unmount. Wait for layout after installation and again after moving before checking mount status.
+- `Rows` replaces up to 100,000 rows with unique u32 keys, logical heights and labels. `Row(key)` reads the current index, offset and mount status, including offscreen keys. `Seek(key)` and `SeekIndex(index)` align the top subject to range clamping. Mounted includes overscan and does not prove visibility. Use template loops for custom component rows.
+- Create `Grid {name,size,tracks}` once. Use zero-based [row,column] addresses, counts up to one million per axis and logical height/width tracks. `Cells` writes sparse text. Empty strings delete. Each batch accepts up to 4096 distinct addresses and each grid stores up to 65536 populated cells. Each list or grid allows 4 MiB of text and 4096 UTF-8 bytes per label. `Freeze` pins leading rows and columns. `Resize(axis,index,size)` uses axis 0 for rows and 1 for columns. `Select` takes a half-open rectangle or null. `Reveal` scrolls minimally. `Cell` reads offscreen labels, mount state, frozen prefixes, track sizes and selection. `Hit` maps window physical pixels to an address. TS uses camelCase variant names.
+- `profile(true)` enables timing for this window. `report()` returns the latest completed host frame. Requests and failures count immediately processed commands since activation, excluding pre-queue refusals and deferred tickets. Frame numbers identify host snapshots. In `ns` text painting is part of painting. Desktop present includes window processing and is null offline. Resources include text cache entries, software render cache bytes and pending image status only. Reports omit text content, paths and raw input. Serialize the reply to JSON and choose storage in the application. `profile(false)` clears the report. Later report requests return Rejected.

@@ -83,7 +83,7 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (92)
+## 历史记录和计划 (93)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -155,6 +155,7 @@
 - [M31 面向开发者和 AI 的文档工程](m31.zh-CN.md) · `m31.zh-CN.md`
 - [M32 · Ruvue 0.2 独立分发](m32.zh-CN.md) · `m32.zh-CN.md`
 - [M33 · 优先修改界面](m33.zh-CN.md) · `m33.zh-CN.md`
+- [M34.10–.12 架构、性能和兼容复审](m34-10-12-review.zh-CN.md) · `m34-10-12-review.zh-CN.md`
 - [M34.5–7 Rust-first 架构和性能复审](m34-5-7-review.zh-CN.md) · `m34-5-7-review.zh-CN.md`
 - [M34.8–.9 桌面窗口架构与性能复审](m34-8-9-review.zh-CN.md) · `m34-8-9-review.zh-CN.md`
 - [M34.0–4 Rust-first 架构与性能复审](m34-review.zh-CN.md) · `m34-review.zh-CN.md`

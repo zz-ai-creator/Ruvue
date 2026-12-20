@@ -1,0 +1,6 @@
+[
+  {"click":"Mount"},
+  {"click":"Probe"},
+  {"click":"Read"},
+  {"assertVisible":"Verified"}
+]

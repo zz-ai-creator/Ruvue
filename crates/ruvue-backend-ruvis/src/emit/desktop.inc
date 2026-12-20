@@ -318,7 +318,7 @@ fn desktop_parts(
             }
         }
         let mut view = presented.borrow_mut();
-        view.bridge.capture_host(&view.live,s);
+        view.bridge.capture_host(&view.live,s,stats,stats.present_time);
         if view.failure.is_none() && view.bridge.mounted {
             let WindowState { bridge, live, .. } = &mut *view;
             match bridge.layout_events(live, s) {

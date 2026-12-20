@@ -1,0 +1,51 @@
+<template>
+  <window width="320px" height="320px">
+    <div id="table" class="pane"/>
+    <div id="hidden" v-show="visible" class="pane"/>
+    <div id="occupied"><text>Content</text></div>
+    <button @click="mount">Mount</button>
+    <button @click="probe">Probe</button>
+    <button @click="read">Read</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<style>
+.pane { width:200px; height:100px; }
+</style>
+<script lang="rust">
+use app::{Collection as C, Reply};
+struct State {
+    visible: bool, status: String, invalid: u64, hit: u64, occupied: u64, content: u64, stale: u64,
+}
+fn init()->State {
+    State {visible:false,status:"Waiting".into(),invalid:0,hit:0,occupied:0,content:0,stale:0}
+}
+impl State {
+    fn mount(&mut self,tasks:&mut Tasks<Self>) {
+        let h=tasks.host();
+        let grid=h.reference("table").unwrap();
+        if h.reference("hidden").is_some_and(|x|x.collection(C::Rows(vec![])).is_some()){return}
+        if grid.collection(C::Rows(vec![(1,20.,"a".into()),(1,21.,"b".into())])).is_some(){return}
+        self.occupied=h.reference("occupied").unwrap().collection(C::Rows(vec![])).unwrap();
+        grid.collection(C::Grid{name:"Grid".into(),size:[20,5],tracks:[20.,60.]});
+        grid.collection(C::Cells(vec![([0,0],"original".into())]));
+    }
+    fn probe(&mut self,tasks:&mut Tasks<Self>) {
+        let grid=tasks.host().reference("table").unwrap();
+        self.invalid=grid.collection(C::Cells(vec![([0,0],"bad".into()),([20,0],"outside".into())])).unwrap();
+        self.hit=grid.collection(C::Hit([12,12])).unwrap();
+        self.content=grid.collection(C::Cell([0,0])).unwrap();
+        self.stale=grid.collection(C::Row(1)).unwrap();
+    }
+    fn read(&mut self,tasks:&mut Tasks<Self>) {
+        let h=tasks.host();
+        if matches!(h.take_result(self.invalid),Some(Reply::Rejected))
+           && matches!(h.take_result(self.occupied),Some(Reply::Rejected))
+           && matches!(h.take_result(self.stale),Some(Reply::Rejected))
+           && matches!(h.take_result(self.hit),Some(Reply::Data(d)) if d["hit"][0]==0 && d["hit"][1]==0)
+           && matches!(h.take_result(self.content),Some(Reply::Data(d)) if d["label"]=="original") {
+            self.status="Verified".into();
+        }
+    }
+}
+</script>

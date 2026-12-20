@@ -6357,6 +6357,7 @@
     "arguments": {
       "announce": "[string,boolean]",
       "canvas": "Paint[]",
+      "collection": "Collection",
       "drawing": "Draw[]",
       "insert": "string",
       "listen": "Listener",
@@ -6365,6 +6366,7 @@
       "motion": "Motion",
       "pick": "Pair",
       "placeCaret": "[Pair,boolean]",
+      "profile": "boolean",
       "scroll": "Pair",
       "scrollBy": "Pair",
       "select": "Pair",
@@ -6378,6 +6380,13 @@
       "format": "text/plain",
       "maxBytes": 1048576
     },
+    "collection": {
+      "key": "u32",
+      "maxCells": 65536,
+      "maxRows": 100000,
+      "range": "zero-based half-open",
+      "target": "empty div"
+    },
     "desktop": {
       "close": "guard request then resolve, close bypasses guard",
       "coordinates": "physical",
@@ -6390,6 +6399,12 @@
       "ownership": "opener or direct child",
       "registryEvents": false,
       "watch": false
+    },
+    "diagnostics": {
+      "default": false,
+      "samples": "latest",
+      "scope": "window",
+      "unit": "ns"
     },
     "element": {
       "bounds": "logical px",
@@ -6439,6 +6454,9 @@
         "canvas",
         "drawing",
         "motion",
+        "collection",
+        "profile",
+        "report",
         "nextFrame"
       ],
       "lookup": "unique mounted id",
@@ -6515,7 +6533,7 @@
       "metrics",
       "text"
     ],
-    "revision": 4,
+    "revision": 5,
     "runtime": [
       "native",
       "quickjs",

@@ -1,0 +1,82 @@
+<template>
+  <window title="Directory" width="420px" height="460px">
+    <button @click="populate">Load</button>
+    <div id="rows" class="view"/>
+    <button @click="locate">Locate</button>
+    <div id="sheet" class="view"/>
+    <button @click="inspect">Inspect</button>
+    <button @click="report">Report</button>
+    <button @click="reset">Reset</button>
+    <button @click="verify">Verify</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<style>
+.view { width: 320px; height: 96px; }
+</style>
+<script lang="rust">
+use app::{Collection as C, Host, Reply};
+struct State { status: String, row: u64, cell: u64, stats: u64 }
+fn init() -> State { State { status:"Ready".into(), row:0, cell:0, stats:0 } }
+fn rows(reverse: bool) -> C {
+    C::Rows((0..10000).map(|i| {
+        let key = if reverse { 9999-i } else { i };
+        (key, 24., format!("Record {key}"))
+    }).collect())
+}
+fn data(h: &Host, ticket: u64) -> Option<app::Data> {
+    if let Reply::Data(d) = h.take_result(ticket)? { Some(d) } else { None }
+}
+impl State {
+    fn populate(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        let (Some(list),Some(grid)) = (h.reference("rows"),h.reference("sheet")) else {return};
+        list.profile(true);
+        list.collection(rows(false));
+        grid.collection(C::Grid{name:"Results".into(),size:[10000,100],tracks:[24.,80.]});
+        grid.collection(C::Cells(vec![([9999,99],"Last".into())]));
+    }
+    fn locate(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        let (Some(list),Some(grid)) = (h.reference("rows"),h.reference("sheet")) else {return};
+        self.row = list.collection(C::Row(7)).unwrap_or_default();
+        self.cell = grid.collection(C::Cell([9999,99])).unwrap_or_default();
+        list.collection(rows(true));
+        list.collection(C::Seek(7));
+        grid.collection(C::Freeze([1,1]));
+        grid.collection(C::Resize(1,99,88.));
+        grid.collection(C::Select(Some([[9999,99],[10000,100]])));
+        grid.collection(C::Reveal([9999,99]));
+    }
+    fn inspect(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        let (Some(a),Some(b)) = (data(h,self.row),data(h,self.cell)) else {return};
+        self.status = format!("Before {} {} {} {}",a["index"],a["mounted"],b["mounted"],b["label"].as_str().unwrap_or_default());
+        let (Some(list),Some(grid)) = (h.reference("rows"),h.reference("sheet")) else {return};
+        self.row = list.collection(C::Row(7)).unwrap_or_default();
+        self.cell = grid.collection(C::Cell([9999,99])).unwrap_or_default();
+        self.stats = list.report().unwrap_or_default();
+    }
+    fn report(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        let (Some(a),Some(b),Some(d)) = (data(h,self.row),data(h,self.cell),data(h,self.stats)) else {return};
+        let valid = d["frame"].as_u64().unwrap_or(0)>0 && d["ns"]["layout"].is_number()
+            && d["resources"]["softwareBytes"].is_number() && d["failures"]==0 && d["requests"].as_u64().unwrap_or(0)>=10;
+        self.status = format!("After {} {} {} {} {} {} {}",a["index"],a["mounted"],b["mounted"],
+            b["selection"][0][0],b["frozen"][1],b["tracks"][1].as_f64().unwrap_or_default(),valid);
+    }
+    fn reset(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        let Some(list) = h.reference("rows") else {return};
+        list.profile(false);
+        list.collection(C::Rows(vec![]));
+        self.row = list.collection(C::SeekIndex(0)).unwrap_or_default();
+        self.stats = list.report().unwrap_or_default();
+    }
+    fn verify(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        if matches!(h.take_result(self.row),Some(Reply::Rejected)) &&
+           matches!(h.take_result(self.stats),Some(Reply::Rejected)) {self.status="Reset complete".into();}
+    }
+}
+</script>

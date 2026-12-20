@@ -216,3 +216,47 @@ function open() {
 注册表 Ruvis 0.2.2 支持多窗口。以下能力另需 CLI 用 `--ruvis-path` 选择声明 `desktop-events = 1` 的版本。先查 `windowInfo()?.desktopEvents`，缺少能力时状态返回空，查询及拦截返回 false。`query_window()` / `queryWindow()` 异步请求 Snapshot，`window_state()` / `windowState()` 读取最近观测。位置与客户区大小是物理像素，最小化时尺寸可能为零。显示器序号限本次快照，平台未知状态为空。
 
 `guard_close(true)` / `guardClose(true)` 开启拦截。系统关闭或 `request_close()` / `requestClose()` 触发待决请求。从 WindowInfo 读取 pending_close / pendingClose，传给 `resolve_close(id, allow)` / `resolveClose(id, allow)`。示例点 Guard、Request 后，Keep 否决或 Approve 允许。请求待决时请确保仍能执行处理动作，隐藏窗口没有绘制保证。直接 Close 和父窗级联关闭绕过拦截。
+
+## 虚拟列表、网格与性能报告
+
+[可运行 Rust 示例](../../examples/host-api/Collections.rv)和 [TS 示例](../../examples/host-api/CollectionsScript.rv)依次点击 Load、Locate、Inspect、Report。Reset 和 Verify 检查空表与关闭诊断。给列表预留空的 `<div id="rows" class="view"/>`，用 CSS 明确宽高。避免再声明滚动容器、子节点或交互角色。以下片段分别放入连续的事件处理器，Rust 状态保留 `stats: u64`，TS 可用 ref 保存票据。
+
+```rust
+// Inside a Rust action with tasks: &mut Tasks<Self>
+let host = tasks.host();
+if let Some(list) = host.reference("rows") {
+    list.profile(true);
+    list.collection(app::Collection::Rows(vec![
+        (42, 24., "First".into()), (9, 32., "Second".into())
+    ]));
+}
+// In a later action after layout
+if let Some(list) = host.reference("rows") {
+    list.collection(app::Collection::Seek(9));
+    self.stats = list.report().unwrap_or_default();
+}
+// After the host processes the request
+if let Some(app::Reply::Data(report)) = host.take_result(self.stats) {
+    let json = report.to_string();
+}
+```
+
+```ts
+import { elements, takeResult } from "ruvue/host"
+const list = elements("rows")[0]
+list.request({profile:true})
+list.request({collection:{rows:[[42,24,"First"],[9,32,"Second"]]}})
+// After layout
+list.request({collection:{seek:9}})
+const ticket = list.request("report")
+// After the host processes the request
+const reply = ticket && takeResult(ticket)
+if (reply && reply.status === "data") {
+  const json = JSON.stringify(reply.value)
+}
+```
+
+- Rust 用 `ElementRef::collection`，TS / JS 用 `request({collection:…})`。使用 `native-ref` 时通过 `elements` 查找。请求被拒绝时没有票据或稍后返回 Rejected。引用只对当前挂载有效。首轮安装后等待布局再定位，移动后等待下一次布局再查挂载。
+- `Rows` 整批替换最多十万行。每项是唯一 u32 键、逻辑高度和文字。`Row(key)` 查询当前索引、起始偏移和是否挂载。`Seek(key)` 或 `SeekIndex(index)` 移至行首，末尾按真实范围夹紧。查询可以命中离屏键。挂载含预挂载，不能证明未遮挡。此接口提供原生文字行，自定义组件继续使用模板循环。
+- `Grid {name,size,tracks}` 创建一次。地址为从零开始的 [行,列]，尺寸为两个轴的数量，各不超过一百万。轨道为逻辑高宽。`Cells` 写稀疏文本，空串删除，每批最多 4096 个不同地址，最多保留 65536 个非空格。列表和网格各限 4 MiB 文本，每条 4096 UTF-8 字节。`Freeze` 指定冻结行列数，`Resize(axis,index,size)` 的轴 0 为行、1 为列。`Select` 接受左闭右开的矩形或空值。`Reveal` 最小滚动，`Cell` 读取离屏标签、挂载、冻结、轨道和选区，`Hit` 将窗口物理像素映射到地址。TS 枚举用小驼峰键，详见类型声明。
+- `profile(true)` 为当前窗口开启逐帧统计，`report()` 取最近一次完成的宿主帧。`requests` 和 `failures` 从开启时累计已处理的非延迟请求及其中的失败，入队前拒绝和延迟票据不计。`frame` 是宿主快照序号。`ns` 内文字绘制属于绘制子项，桌面 present 包含窗口处理，离线为 null。`resources` 仅含文本缓存条目、软件绘制缓存字节和图片待处理标志。报告不含文字、路径或原始输入。导出得到 JSON 字符串，由应用决定存储位置。`profile(false)` 清除报告，后续 report 返回 Rejected。

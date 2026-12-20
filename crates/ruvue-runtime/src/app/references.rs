@@ -55,6 +55,15 @@ impl ElementRef {
     pub fn animate(&self, animation: Animation) -> Option<u64> {
         self.request(Action::Motion(Motion::Play(animation)))
     }
+    pub fn collection(&self, cmd: super::Collection) -> Option<u64> {
+        self.request(Action::Collection(cmd))
+    }
+    pub fn profile(&self, enable: bool) -> Option<u64> {
+        self.request(Action::Profile(enable))
+    }
+    pub fn report(&self) -> Option<u64> {
+        self.request(Action::Report)
+    }
     pub fn next_frame(&self) -> Option<u64> {
         self.request(Action::NextFrame)
     }

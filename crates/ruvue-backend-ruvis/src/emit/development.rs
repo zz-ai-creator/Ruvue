@@ -663,6 +663,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         "\nmod script_tools {\n",
         include_str!("listeners_legacy.inc"),
         include_str!("script_tools.inc"),
+        include_str!("script_collections.inc"),
         include_str!("script_art.inc"),
         include_str!("script_motion.inc"),
         "\n}\n"
