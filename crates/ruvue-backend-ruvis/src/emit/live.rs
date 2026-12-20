@@ -2750,6 +2750,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     )
     .unwrap();
     writeln!(out, "const SWITCH_COUNT:usize={};", ui.switches.len()).unwrap();
+    writeln!(
+        out,
+        "const ORIENTATION_MEDIA:bool={};",
+        ui.orientation_media
+    )
+    .unwrap();
     writeln!(out, "const MOTION_MEDIA:bool={};", ui.motion_media).unwrap();
     writeln!(out, "const BREAKPOINTS:&[f32]=&{:?};", ui.breakpoints).unwrap();
     out.push_str("fn templates()->&'static [Template]{static DATA:&[Template]=&[\n");

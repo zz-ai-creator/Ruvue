@@ -906,6 +906,7 @@ impl<'a> Archive<'a> {
     fn materialize(&self, mut observe: impl FnMut(&'static str)) -> R<View> {
         let mut budget = LIMIT * 2;
         let mut r = self.reader(&self.bytes[HEADER..self.nodes], &mut budget);
+        let media_flags: u8;
         let mut view = View {
             version: r.get()?,
             contract: r.get()?,
@@ -916,7 +917,14 @@ impl<'a> Archive<'a> {
             tab_boundary: r.get()?,
             size: r.get()?,
             switches: r.get()?,
-            motion_media: r.get()?,
+            motion_media: {
+                media_flags = r.get()?;
+                if media_flags > 3 {
+                    return Err(BAD);
+                }
+                media_flags & 1 != 0
+            },
+            orientation_media: media_flags & 2 != 0,
             breakpoints: if word(self.bytes, 4) == EXTENDED_FORMAT {
                 r.get()?
             } else {
@@ -997,7 +1005,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     view.tab_boundary.put(&mut w);
     view.size.put(&mut w);
     view.switches.put(&mut w);
-    view.motion_media.put(&mut w);
+    (u8::from(view.motion_media) | (u8::from(view.orientation_media) << 1)).put(&mut w);
     if extended {
         view.breakpoints.put(&mut w);
     } else {

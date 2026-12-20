@@ -270,3 +270,22 @@ fn compositing_roundtrip_and_bounds() {
     view.styles[0].effects.composite.blend = 16;
     assert!(view.validate_tables().is_err());
 }
+
+#[test]
+fn viewport_orientation_and_motion_round_trip_independently() {
+    let bytes = example();
+    for orientation in [false, true] {
+        for motion in [false, true] {
+            let mut view = binary::decode(&bytes).unwrap();
+            view.orientation_media = orientation;
+            view.motion_media = motion;
+            let encoded = binary::encode(view).unwrap();
+            if !orientation && !motion {
+                assert_eq!(encoded, bytes);
+            }
+            let restored = binary::decode(&encoded).unwrap();
+            assert_eq!(restored.orientation_media, orientation);
+            assert_eq!(restored.motion_media, motion);
+        }
+    }
+}

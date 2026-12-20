@@ -90,6 +90,10 @@
       ]
     },
     "conditions": {
+      "orientation": [
+        "portrait",
+        "landscape"
+      ],
       "supports": {
         "families": [
           "color",

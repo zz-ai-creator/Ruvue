@@ -55,6 +55,7 @@ struct Document {
     tab_boundary: ui::TabBoundary,
     tags: ViewTable<&'static str>,
     strings: ViewTable<String>,
+    orientation_media: bool,
     motion_media: bool,
     breakpoints: ViewTable<f32>,
     switches: usize,
@@ -131,6 +132,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
         tags:table(data.nodes.iter().map(|n|symbol(&n.tag))),
         nodes:data.nodes,
         strings:data.strings.into(),
+        orientation_media:data.orientation_media,
         motion_media:data.motion_media,
         breakpoints:data.breakpoints.into(),
         #[cfg(feature = "script")]
@@ -189,7 +191,7 @@ fn templates() -> ViewTable<Template> {
                     language: data[0].language.bind(),
         mask,
         motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
-            *g >= ((document().breakpoints.len() * 2 + 1) << document().switches) * 2
+            *g >= ((document().breakpoints.len() * 2 + 1) << (document().switches + usize::from(document().orientation_media))) * 2
         }),
         system: lookup.iter().any(|((g, _, _), _)| g % 2 == 1),
         select: Box::new(move |group, parent, flags| {

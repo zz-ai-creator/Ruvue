@@ -187,6 +187,7 @@ pub(super) fn capabilities() -> Value {
         "grid-template":"explicit rows / columns","grid":"explicit or one auto-flow axis"
     });
     capabilities["cssLite"]["conditions"] = json!({
+        "orientation":["portrait","landscape"],
         "width":{"fractional":true,"chained":true,"operators":["<","<=","=",">=",">"],"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
         "supports":{"operators":["not","and","or"],"partial":true,"families":["color","background-color","appearance","display","overflow","box-sizing","flex-direction","flex-wrap","text-wrap","text-wrap-mode"]}
     });

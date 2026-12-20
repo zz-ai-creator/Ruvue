@@ -79,6 +79,7 @@ fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
 #[derive(Debug, Serialize)]
 pub struct StaticUi {
     motion_media: bool,
+    orientation_media: bool,
     breakpoints: Vec<f32>,
     nodes: Vec<StaticNode>,
     resources: Vec<String>,
@@ -259,6 +260,13 @@ fn lower(
     }
     let mut ui = StaticUi {
         motion_media: component.styles.iter().any(motion_sensitive_rule),
+        orientation_media: component.styles.iter().any(|r| {
+            r.landscape.is_some()
+                || r.values
+                    .iter()
+                    .flat_map(|d| d.keyframes.iter().flatten())
+                    .any(|f| f.landscape.is_some())
+        }),
         breakpoints,
         nodes: Vec::new(),
         resources: Vec::new(),
@@ -673,7 +681,8 @@ impl StaticUi {
         } else {
             id
         };
-        let bands = self.breakpoints.len() * 2 + 1;
+        let widths = self.breakpoints.len() * 2 + 1;
+        let bands = widths << usize::from(self.orientation_media);
         let motion_stride = (bands << self.switches.len()) * 2;
         let (styles, live_styles, lookup) = if owner != id {
             let old = &self.nodes[owner];
@@ -740,7 +749,8 @@ impl StaticUi {
                     .collect::<Vec<_>>();
                 for theme in 0..=usize::from(separate) {
                     for index in 0..variants {
-                        let band = index % bands;
+                        let band = index % widths;
+                        let landscape = index % bands >= widths;
                         let viewport = if band == 0 {
                             -1.
                         } else {
@@ -776,7 +786,10 @@ impl StaticUi {
                                         &applicable,
                                         inherited.as_ref(),
                                         &selected,
-                                        flags | (theme << 13) | ((index / bands) << 14),
+                                        flags
+                                            | (theme << 13)
+                                            | ((index / bands) << 14)
+                                            | (usize::from(landscape) << 15),
                                         viewport,
                                     )?;
                                     if system {
@@ -902,6 +915,7 @@ impl StaticUi {
     /// Generate a standalone Rust entry point against Ruvis's desktop API.
     pub fn rust(&self) -> String {
         if self.motion_media
+            || self.orientation_media
             || !self.breakpoints.is_empty()
             || self.nodes.iter().any(|n| {
                 !n.relations.is_empty()

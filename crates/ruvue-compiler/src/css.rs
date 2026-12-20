@@ -1544,6 +1544,7 @@ fn append_rules(
             media_upper: None,
             reduced_motion: None,
             prefers_dark: None,
+            landscape: None,
             scope: Some(0),
             origin: None,
         });
@@ -1676,6 +1677,7 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         media_upper: None,
         reduced_motion: None,
         prefers_dark: None,
+        landscape: None,
         default_rule: false,
         css_warnings: None,
         declaration_base: 0,
@@ -1686,6 +1688,7 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
 struct Conditions {
     lower: Option<f32>,
     upper: Option<f32>,
+    landscape: Option<bool>,
     reduced: Option<bool>,
     dark: Option<bool>,
     impossible: bool,
@@ -1710,6 +1713,7 @@ impl Conditions {
         upper: &mut Option<f32>,
         motion: &mut Option<bool>,
         dark: &mut Option<bool>,
+        landscape: &mut Option<bool>,
     ) -> bool {
         let mut merged = Self { ..*self };
         if let Some((min, n)) = *media {
@@ -1727,6 +1731,10 @@ impl Conditions {
         if dark.zip(merged.dark).is_some_and(|(a, b)| a != b) {
             return false;
         }
+        if landscape.zip(merged.landscape).is_some_and(|(a, b)| a != b) {
+            return false;
+        }
+        *landscape = merged.landscape.or(*landscape);
         *dark = merged.dark.or(*dark);
         *motion = merged.reduced;
         *media = merged
@@ -1746,6 +1754,7 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
                 &mut r.media_upper,
                 &mut r.reduced_motion,
                 &mut r.prefers_dark,
+                &mut r.landscape,
             )
         });
         return Ok(());
@@ -1762,6 +1771,7 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
                 &mut r.media_upper,
                 &mut r.reduced_motion,
                 &mut r.prefers_dark,
+                &mut r.landscape,
             ) {
                 rules.push(r);
             }
@@ -1810,6 +1820,19 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
                 return Ok(());
             }
             let name = q.expect_ident_cloned()?;
+            if name.eq_ignore_ascii_case("orientation") {
+                q.expect_colon()?;
+                let landscape = match q.expect_ident_cloned()?.to_ascii_lowercase().as_ref() {
+                    "landscape" => true,
+                    "portrait" => false,
+                    _ => return Err(ParseError::unexpected_token()),
+                };
+                conditions.impossible |= conditions
+                    .landscape
+                    .replace(landscape)
+                    .is_some_and(|v| v != landscape);
+                return Ok(());
+            }
             if name.eq_ignore_ascii_case("prefers-color-scheme") {
                 q.expect_colon()?;
                 let value = q.expect_ident_cloned()?;
@@ -2062,6 +2085,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 media_upper: None,
                 reduced_motion: None,
                 prefers_dark: None,
+                landscape: None,
                 layer: vec![],
                 byte: self.base + start.position().byte_index(),
             });
@@ -2144,6 +2168,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                             &mut copy.media_upper,
                             &mut copy.reduced_motion,
                             &mut copy.prefers_dark,
+                            &mut copy.landscape,
                         ) {
                             self.animations.push(copy);
                         }
@@ -3634,6 +3659,23 @@ mod recovery_tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn orientation_intersects_width_motion_and_nested_rules() {
+        let rules = parse(
+            "@media (orientation:landscape) and (width > 240px) {
+            @media (orientation:portrait) {.never {color:blue}}
+            @media (prefers-reduced-motion:reduce) {.panel {color:red}}
+        }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].landscape, Some(true));
+        assert_eq!(rules[0].reduced_motion, Some(true));
+        assert_eq!(rules[0].media, Some((true, 240f32.next_up())));
+        assert!(parse("@media (orientation:horizontal) {.bad {color:red}}", 0).is_err());
     }
 
     #[test]

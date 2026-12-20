@@ -27,6 +27,8 @@ pub struct View {
     pub size: (u32, u32),
     pub switches: usize,
     pub motion_media: bool,
+    #[serde(default)]
+    pub orientation_media: bool,
     pub breakpoints: Vec<f32>,
     pub strings: Vec<String>,
     pub script: Option<String>,

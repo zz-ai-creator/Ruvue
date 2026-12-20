@@ -324,7 +324,7 @@ impl Program {
             "tabBoundary":ui.tab_boundary(),
             "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
             "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
-            "strings":ui.resources,"motionMedia":ui.motion_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
+            "strings":ui.resources,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
             "script":self.script,"bridge":self.script_data
         });
         if matches!(mode, "desktop" | "inspect")
@@ -562,6 +562,7 @@ impl Program {
             ("TITLE,", "development_title(),"),
             ("TAGS[", "document().tags["),
             ("STRINGS[", "document().strings["),
+            ("ORIENTATION_MEDIA", "document().orientation_media"),
             ("MOTION_MEDIA", "document().motion_media"),
             ("BREAKPOINTS.", "document().breakpoints."),
             ("SWITCH_COUNT", "document().switches"),

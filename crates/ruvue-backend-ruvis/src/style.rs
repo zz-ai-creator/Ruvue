@@ -884,7 +884,7 @@ impl Style {
     ) -> Result<Self, Error> {
         if node.source_tag == "$viewport" {
             let root = &node.children[0];
-            let environment = state & (8192 | 16384 | (1023 << 21));
+            let environment = state & (8192 | 16384 | 32768 | (1023 << 21));
             let html = Self::cascade(root, rules, None, &[], environment, viewport)?;
             let paint = if html.transparent_background() {
                 Self::cascade(
@@ -928,7 +928,7 @@ impl Style {
                 origin: None,
             };
             // Only environment flags apply to the document ancestors.
-            let environment = state & (8192 | 16384 | (1023 << 21));
+            let environment = state & (8192 | 16384 | 32768 | (1023 << 21));
             let html = Self::cascade(&ancestor, rules, None, &[], environment, viewport)?;
             ancestor.source_tag = "body".into();
             ancestor.root = false;
@@ -1078,6 +1078,9 @@ impl Style {
                 .reduced_motion
                 .is_some_and(|v| v != (state & 16384 != 0))
             {
+                continue;
+            }
+            if rule.landscape.is_some_and(|v| v != (state & 32768 != 0)) {
                 continue;
             }
             if rule.media_upper.is_some_and(|max| viewport > max)
@@ -2119,14 +2122,7 @@ impl Style {
             }
         }
         if let Some(at) = motion_at {
-            motion.finish(
-                &mut style,
-                viewport,
-                state & 16384 != 0,
-                state & 8192 != 0,
-                motion_dark,
-                at,
-            )?;
+            motion.finish(&mut style, viewport, state, motion_dark, at)?;
             if project_transitions {
                 style.transition = style.effects.project_transitions(node.tag != "text");
             }
