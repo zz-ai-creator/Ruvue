@@ -599,7 +599,8 @@ struct LayoutObservation {
     // Distinguish the first sample from a mounted but invisible node.
     last: Option<Option<[f32; 4]>>,
 }
-fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) -> usize {
+fn style_group(reduce: bool, scene: &Scene, switches: usize, theme: usize) -> usize {
+    let viewport=scene.logical_size();
     let width = viewport[0];
     let band = BREAKPOINTS.partition_point(|&n| n < width)
         + BREAKPOINTS.partition_point(|&n| n <= width);
@@ -609,6 +610,23 @@ fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) 
         let points=&EXTRA_AXES[axis];
         band+=bands*(points.partition_point(|&n|n<value)+points.partition_point(|&n|n<=value));
         bands*=points.len()*2+1;
+    }
+    // Compare in logical pixels using the same f32 division as Scene.
+    // This avoids rounding a fractional scale twice at exact boundaries.
+    let resolution=&EXTRA_AXES[2];
+    if !resolution.is_empty() {
+        let physical=scene.physical_size();
+        let compare=|edge:f32| {
+            if edge==0. {return std::cmp::Ordering::Greater;}
+            for i in 0..2 {
+                if physical[i]==0 {continue;}
+                let order=(physical[i] as f32 / edge).total_cmp(&viewport[i]);
+                if !order.is_eq(){return order;}
+            }
+            std::cmp::Ordering::Equal
+        };
+        band+=bands*(resolution.partition_point(|&n|compare(n).is_gt())+resolution.partition_point(|&n|!compare(n).is_lt()));
+        bands*=resolution.len()*2+1;
     }
     let band = band + bands * usize::from(ORIENTATION_MEDIA && width > viewport[1]);
     let band = if MOTION_MEDIA && reduce {band + (bands << usize::from(ORIENTATION_MEDIA))} else {band};
@@ -701,6 +719,7 @@ struct Live {
     popups: Vec<Key>,
     reduce_motion: bool,
     viewport: [f32; 2],
+    physical_viewport: [u32;2],
     appearance: ui::Appearance,
     watched: Vec<Key>,
     layout_keys: Vec<Key>,
@@ -836,6 +855,7 @@ impl Live {
             specs,
             reduce_motion: MOTION_MEDIA && ui::prefers_reduced_motion(),
             viewport: [0.; 2],
+            physical_viewport: [0;2],
             appearance: ui::Appearance::Light,
             watched: vec![],
             layout_keys: vec![],
@@ -1508,11 +1528,14 @@ impl Live {
     fn has_transient_relations(&self) -> bool {
         self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && (r[2] | (r[2]>>9)) & 0xdc != 0))
     }
+    fn viewport_changed(&self,scene:&Scene)->bool {
+        self.viewport != scene.logical_size() || (!EXTRA_AXES[2].is_empty() && self.physical_viewport!=scene.physical_size())
+    }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
             && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
         if !self.html_popovers.borrow().pending.is_empty(){return true;}
-        if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
+        if self.viewport_changed(scene) || self.appearance != scene.appearance() {
             return true;
         }
         // All pseudo-class inputs used by style_states are unchanged. Model
@@ -1536,7 +1559,7 @@ impl Live {
             let parent = m.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             m.variant
                 != (t.select)(
-                    style_group(self.reduce_motion && t.motion_sensitive, scene.logical_size(), model.switches, theme),
+                    style_group(self.reduce_motion && t.motion_sensitive, scene, model.switches, theme),
                     parent,
                     (flags & t.mask) | m.classes,
                 )
@@ -1750,7 +1773,7 @@ impl Live {
             return Err("scope");
         };
         if index.switches != model.switches
-            || self.viewport != scene.logical_size()
+            || self.viewport_changed(scene)
             || self.appearance != scene.appearance()
         {
             return Err("environment");
@@ -1962,8 +1985,9 @@ impl Live {
             self.watched.clear();
             self.layout_keys.clear();
         }
-        let resized = self.viewport != scene.logical_size();
+        let resized = self.viewport_changed(scene);
         self.viewport = scene.logical_size();
+        self.physical_viewport=scene.physical_size();
         self.appearance = scene.appearance();
         let mut changes = vec![];
         self.css_clocks.retain(|h,_|scene.properties(*h).is_ok());
@@ -2003,7 +2027,7 @@ impl Live {
             let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
             let variant = (t.select)(
-                style_group(self.reduce_motion && t.motion_sensitive, scene.logical_size(), model.switches, theme),
+                style_group(self.reduce_motion && t.motion_sensitive, scene, model.switches, theme),
                 parent,
                 (flags & t.mask) | d.classes,
             );

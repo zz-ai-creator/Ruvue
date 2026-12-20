@@ -1886,14 +1886,17 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
     loop {
         p.expect_parenthesis_block()?;
         p.parse_nested_block(|q| {
-            for name in ["width", "height", "aspect-ratio"] {
+            for name in ["width", "height", "aspect-ratio", "resolution"] {
                 if let Ok(range) = q.try_parse(|q| viewport_range(q, name)) {
                     conditions.impossible |= range.impossible;
                     let (lo, hi) = match name {
                         "width" => (&mut conditions.lower, &mut conditions.upper),
                         _ => {
-                            let [lo, hi] = &mut conditions.viewport_ranges.0
-                                [usize::from(name == "aspect-ratio")];
+                            let [lo, hi] = &mut conditions.viewport_ranges.0[match name {
+                                "height" => 0,
+                                "aspect-ratio" => 1,
+                                _ => 2,
+                            }];
                             (lo, hi)
                         }
                     };
@@ -1955,6 +1958,22 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
 fn viewport_range(q: &mut Parser<'_>, name: &str) -> Parsed<Conditions> {
     let mut result = Conditions::default();
     let value = |p: &mut Parser<'_>| -> Parsed<f32> {
+        if name == "resolution" {
+            let Token::Dimension { value, unit, .. } = p.next()? else {
+                return Err(ParseError::unexpected_token());
+            };
+            let scale = match unit.to_ascii_lowercase().as_str() {
+                "x" | "dppx" => *value,
+                "dpi" => *value / 96.,
+                "dpcm" => (*value as f64 * 2.54 / 96.) as f32,
+                _ => return Err(ParseError::unexpected_token()),
+            };
+            return if scale.is_finite() && scale >= 0. {
+                Ok(scale)
+            } else {
+                Err(ParseError::unexpected_token())
+            };
+        }
         if name != "aspect-ratio" {
             return media_width(p);
         }
@@ -3810,6 +3829,23 @@ mod recovery_tests {
     }
 
     #[test]
+    fn resolution_converts_units_and_intersects_ranges() {
+        let rules = parse(
+            "@media (96dpi < resolution <= 2x) {
+            @media (resolution:1.25dppx) {.a{color:red}}
+            @media (max-resolution:1x) {.never{color:red}}
+            @media (min-resolution:50dpcm) {.b{color:blue}}
+        }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 2);
+        assert!(rules[0].viewport_ranges.matches([240., 1., 1.25]));
+        assert!(!rules[0].viewport_ranges.matches([240., 1., 1.5]));
+        assert!(!rules[1].viewport_ranges.matches([240., 1., 1.25]));
+        assert!(rules[1].viewport_ranges.matches([240., 1., 2.]));
+    }
+    #[test]
     fn viewport_axes_intersect_and_reject_malformed_ranges() {
         let rules = parse(
             "@media (12em < height <= 240px) and (aspect-ratio:4/3){
@@ -3822,11 +3858,15 @@ mod recovery_tests {
         .unwrap();
         assert_eq!(rules.len(), 1);
         let range = rules[0].viewport_ranges;
-        assert!(range.matches([240., 4. / 3.]));
-        assert!(!range.matches([192., 4. / 3.]));
-        assert!(!range.matches([240., 1.]));
-        assert!(!range.matches([241., 4. / 3.]));
+        assert!(range.matches([240., 4. / 3., 1.]));
+        assert!(!range.matches([192., 4. / 3., 1.]));
+        assert!(!range.matches([240., 1., 1.]));
+        assert!(!range.matches([241., 4. / 3., 1.]));
         for condition in [
+            "resolution:1",
+            "resolution:-1dpi",
+            "resolution:2px",
+            "2x > resolution < 1x",
             "height:20%",
             "aspect-ratio:1/0",
             "aspect-ratio:-1/2",

@@ -81,7 +81,7 @@ pub struct StaticUi {
     motion_media: bool,
     orientation_media: bool,
     breakpoints: Vec<f32>,
-    extra_axes: [Vec<f32>; 2],
+    extra_axes: [Vec<f32>; 3],
     nodes: Vec<StaticNode>,
     resources: Vec<String>,
     switches: Vec<String>,
@@ -259,7 +259,7 @@ fn lower(
     if breakpoints.len() > 32 {
         return Err(error(0, "At most 32 distinct width breakpoints".into()));
     }
-    let mut extra_axes: [Vec<f32>; 2] = Default::default();
+    let mut extra_axes: [Vec<f32>; 3] = Default::default();
     for rule in &component.styles {
         for bounds in std::iter::once(rule.viewport_ranges).chain(
             rule.values
@@ -730,7 +730,8 @@ impl StaticUi {
         };
         let widths = self.breakpoints.len() * 2 + 1;
         let heights = self.extra_axes[0].len() * 2 + 1;
-        let sizes = widths * heights * (self.extra_axes[1].len() * 2 + 1);
+        let dimensions = widths * heights * (self.extra_axes[1].len() * 2 + 1);
+        let sizes = dimensions * (self.extra_axes[2].len() * 2 + 1);
         let bands = sizes << usize::from(self.orientation_media);
         let motion_stride = (bands << self.switches.len()) * 2;
         let (styles, live_styles, lookup) = if owner != id {
@@ -814,7 +815,11 @@ impl StaticUi {
                             width: sample(&self.breakpoints, index % widths),
                             extra: [
                                 sample(&self.extra_axes[0], index / widths % heights),
-                                sample(&self.extra_axes[1], index % sizes / (widths * heights)),
+                                sample(
+                                    &self.extra_axes[1],
+                                    index % dimensions / (widths * heights),
+                                ),
+                                sample(&self.extra_axes[2], index % sizes / dimensions),
                             ],
                         };
                         let group = (index * (1 << self.switches.len()) + state) * 2 + theme;

@@ -958,7 +958,7 @@ impl<'a> Archive<'a> {
             switches: r.get()?,
             motion_media: {
                 media_flags = r.get()?;
-                if media_flags > 15 {
+                if media_flags > 31 {
                     return Err(BAD);
                 }
                 media_flags & 1 != 0
@@ -972,6 +972,15 @@ impl<'a> Archive<'a> {
                 axes
             } else {
                 Default::default()
+            },
+            resolution: if media_flags & 16 != 0 {
+                let points: Vec<f32> = r.get()?;
+                if points.is_empty() {
+                    return Err(BAD);
+                }
+                points
+            } else {
+                vec![]
             },
             breakpoints: if word(self.bytes, 4) == EXTENDED_FORMAT {
                 r.get()?
@@ -1057,6 +1066,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     (u8::from(view.motion_media)
         | (u8::from(view.orientation_media) << 1)
         | (u8::from(extra) << 2)
+        | (u8::from(!view.resolution.is_empty())<<4)
         // Older hosts must not mount a flattened subtree as display:none.
         | (u8::from(view.nodes.iter().any(|node|node.tag=="contents")) << 3))
         .put(&mut w);
@@ -1064,6 +1074,9 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         for axis in &view.extra_axes {
             axis.put(&mut w);
         }
+    }
+    if !view.resolution.is_empty() {
+        view.resolution.put(&mut w);
     }
     if extended {
         view.breakpoints.put(&mut w);

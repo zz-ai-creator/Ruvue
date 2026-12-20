@@ -702,13 +702,13 @@ pub(super) fn inherited_ids(
 #[derive(Clone, Copy)]
 pub(crate) struct Viewport {
     pub width: f32,
-    pub extra: [f32; 2],
+    pub extra: [f32; 3],
 }
 impl From<f32> for Viewport {
     fn from(width: f32) -> Self {
         Self {
             width,
-            extra: [0.; 2],
+            extra: [0., 0., 1.],
         }
     }
 }
@@ -4533,7 +4533,7 @@ mod selector_list_tests {
         for (height, expected) in [(240., true), (239., false), (241., false), (240., true)] {
             let viewport = Viewport {
                 width: 320.,
-                extra: [height, 320. / height],
+                extra: [height, 320. / height, 1.],
             };
             let style = Style::lower(&c.root, &rules, None, &[], 0, viewport).unwrap();
             assert_eq!(
@@ -4594,7 +4594,7 @@ mod selector_list_tests {
                 0,
                 Viewport {
                     width: 320.,
-                    extra: [height, 320. / height],
+                    extra: [height, 320. / height, 1.],
                 },
             )
             .unwrap();

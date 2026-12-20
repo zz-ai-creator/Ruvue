@@ -121,10 +121,17 @@
         "features": [
           "width",
           "height",
-          "aspect-ratio"
+          "aspect-ratio",
+          "resolution"
         ],
         "maxBreakpointsPerAxis": 32,
-        "maxCombinedBands": 512
+        "maxCombinedBands": 512,
+        "resolutionUnits": [
+          "dpi",
+          "dpcm",
+          "dppx",
+          "x"
+        ]
       },
       "width": {
         "and": true,

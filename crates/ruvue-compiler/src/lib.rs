@@ -420,14 +420,14 @@ pub struct FrameDeclaration {
     pub byte: usize,
 }
 
-/// Inclusive lower/upper bounds for logical height and width-to-height ratio.
+/// Inclusive lower/upper bounds for logical height, width-to-height ratio and resolution (dppx).
 #[derive(Debug, Clone, Copy, Serialize, Default, PartialEq)]
-pub struct ViewportRanges(pub [[Option<f32>; 2]; 2]);
+pub struct ViewportRanges(pub [[Option<f32>; 2]; 3]);
 impl ViewportRanges {
     pub fn empty(&self) -> bool {
-        self.0 == [[None; 2]; 2]
+        self.0 == [[None; 2]; 3]
     }
-    pub fn matches(&self, values: [f32; 2]) -> bool {
+    pub fn matches(&self, values: [f32; 3]) -> bool {
         self.0
             .iter()
             .zip(values)

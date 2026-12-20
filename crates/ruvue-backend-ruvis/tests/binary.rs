@@ -294,11 +294,13 @@ fn viewport_orientation_and_motion_round_trip_independently() {
 fn extra_viewport_axes_round_trip_and_validate() {
     let mut view = binary::decode(&example()).unwrap();
     view.extra_axes = [vec![120.5, 240.], vec![1., 4. / 3.]];
+    view.resolution = vec![1.25, 2.];
     view.orientation_media = true;
     view.motion_media = true;
     let expected = view.extra_axes.clone();
     let mut restored = binary::decode(&binary::encode(view).unwrap()).unwrap();
     assert_eq!(restored.extra_axes, expected);
+    assert_eq!(restored.resolution, vec![1.25, 2.]);
     assert!(restored.orientation_media && restored.motion_media);
     for invalid in [
         vec![1., 1.],

@@ -2830,8 +2830,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     writeln!(out, "const MOTION_MEDIA:bool={};", ui.motion_media).unwrap();
     writeln!(
         out,
-        "const EXTRA_AXES:[&[f32];2]=[&{:?},&{:?}];",
-        ui.extra_axes[0], ui.extra_axes[1]
+        "const EXTRA_AXES:[&[f32];3]=[&{:?},&{:?},&{:?}];",
+        ui.extra_axes[0], ui.extra_axes[1], ui.extra_axes[2]
     )
     .unwrap();
     writeln!(out, "const BREAKPOINTS:&[f32]=&{:?};", ui.breakpoints).unwrap();
@@ -2856,9 +2856,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let row_start = out.len();
         writeln!(
             out,
-            "Template{{contents:{},source_tag:{:?},",
-            node.primitive == "contents",
-            node.source_tag
+            "Template{{source_tag:{:?},contents:{},",
+            node.source_tag,
+            node.primitive == "contents"
         )
         .unwrap();
         let mut attrs = String::new();

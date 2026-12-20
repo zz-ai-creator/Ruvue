@@ -32,6 +32,8 @@ pub struct View {
     pub breakpoints: Vec<f32>,
     #[serde(default)]
     pub extra_axes: [Vec<f32>; 2],
+    #[serde(default)]
+    pub resolution: Vec<f32>,
     pub strings: Vec<String>,
     pub script: Option<String>,
     pub bridge: Option<Bridge>,
@@ -349,7 +351,7 @@ impl View {
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
         let mut bands = self.breakpoints.len() * 2 + 1;
-        for axis in &self.extra_axes {
+        for axis in self.extra_axes.iter().chain([&self.resolution]) {
             if axis.len() > 32
                 || axis.iter().any(|x| !x.is_finite() || *x < 0.)
                 || axis.windows(2).any(|w| w[0] >= w[1])
