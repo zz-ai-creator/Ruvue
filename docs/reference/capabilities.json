@@ -9631,6 +9631,7 @@
       "takeClipboard",
       "takeResult",
       "watchHost",
+      "IntersectionObserver",
       "ResizeObserver",
       "revision"
     ],
@@ -10161,6 +10162,12 @@
         "dropText"
       ],
       "unlistenRequires": "listener-lifecycle 1"
+    },
+    "intersectionObserver": {
+      "requires": "intersection-geometry 1",
+      "rust": "Tasks::intersection_observer",
+      "scope": "current window, axis-aligned bounds",
+      "script": "ruvue/host.IntersectionObserver"
     },
     "motion": {
       "controls": [

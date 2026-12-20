@@ -746,6 +746,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         let tasks=ruvue_runtime::tasks::TaskPort::new(move || signal.notify());
         let app=tasks.host().clone();
         // @enable_boxes
+        // @ix_enable_boxes
         let port=tasks.clone();
         // @factory
         let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;

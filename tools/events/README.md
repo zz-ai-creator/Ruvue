@@ -483,3 +483,27 @@ frame. The retained index stores keys only for observed instances. It
 checks mounted identity before every read and scans the ordered node map
 when a key is absent or stale. Cold registration or churn can still scan
 the whole mount set. The dense 100-of-100 case had a higher median.
+
+### IntersectionObserver
+
+Use a renderer exposing `intersection-geometry = 1` (tested with Ruvis
+`2a691cd`). Registration fails explicitly without that capability. Run
+`python tools/events/intersection.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case Intersect --case IntersectScroll`.
+The browser probe checks edge contact, hiding, showing, disconnect and
+scrolling an explicit root with a horizontal 10% margin at 1x and 2x.
+The matrix verifies actual Rust static and RVUI execution and JS/TS with
+both engines and both script hosts.
+
+See `IntersectScroll.rv` for component-scoped Rust tasks and
+`IntersectScrollTS.rv` for the corresponding `ruvue/host` import.
+One observer tracks mounted instances within one window. Logical px and
+percent margins are supported. A threshold crossing or a change in
+intersection status queues a record. The worker drains records in frame
+and registration order. The clock starts at the first observation frame.
+The host retires a removed mount after its last possible notification.
+A replacement with the same template id needs a new observation.
+
+The renderer reports axis-aligned bounds and rectangular clips after
+layout. This does not measure occlusion, rounded masks or painted pixels.
+Visibility tracking, scrollMargin and delayed delivery are unsupported.

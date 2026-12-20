@@ -240,6 +240,7 @@ pub(super) fn capabilities() -> Value {
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"references":{"scope":"ancestor instance","attribute":"native-ref","identity":"mount","order":"live","results":256,"consumption":"once","subscription":"component clock, latest change only"},"runtime":["native","quickjs","v8"],
+        "intersectionObserver":{"requires":"intersection-geometry 1","rust":"Tasks::intersection_observer","script":"ruvue/host.IntersectionObserver","scope":"current window, axis-aligned bounds"},
         "resizeObserver":{"requires":"layout-boxes 1","rust":"Tasks::resize_observer","script":"ruvue/host.ResizeObserver","boxes":["content-box","border-box","device-pixel-content-box"],"delivery":"post-layout, ordered mounted instances","scope":"current window"},
         "rustTasks":["once","delay","after","every","debounce","throttle","cancel","pending","after_frame","on_notify","resize_observer"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
@@ -749,6 +750,9 @@ pub fn execute(o: &Options) -> Result<Value> {
             let renderer = crate_dir(o)?;
             if supports_renderer_capability(renderer.as_deref(), "desktop-events") {
                 code = ruvue_backend_ruvis::desktop_events_host(&code);
+            }
+            if supports_renderer_capability(renderer.as_deref(), "intersection-geometry") {
+                code = ruvue_backend_ruvis::intersection_geometry_host(&code);
             }
             if supports_renderer_capability(renderer.as_deref(), "layout-boxes") {
                 code = ruvue_backend_ruvis::layout_boxes_host(&code);
@@ -1486,6 +1490,14 @@ fn build(
         source
     };
     let upgraded;
+    let intersections;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "intersection-geometry") {
+        intersections = ruvue_backend_ruvis::intersection_geometry_host(source);
+        intersections.as_str()
+    } else {
+        source
+    };
+
     let boxes;
     let source = if supports_renderer_capability(ruvis.as_deref(), "layout-boxes") {
         boxes = ruvue_backend_ruvis::layout_boxes_host(source);

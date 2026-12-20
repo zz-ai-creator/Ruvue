@@ -507,3 +507,17 @@ pub fn layout_boxes_host(source: &str) -> String {
         .replace("// @enable_boxes", "app.enable_layout_boxes();")
         .replace("// @measure_boxes", include_str!("emit/observe_size.inc"))
 }
+
+pub fn intersection_geometry_host(source: &str) -> String {
+    source
+        .replace(
+            "// @ix_size_index",
+            "intersection_index:ruvue_runtime::app::SizeIndex<Key>,",
+        )
+        .replace("// @ix_size_init", "intersection_index:Default::default(),")
+        .replace("// @ix_enable_boxes", "app.enable_intersections();")
+        .replace(
+            "// @ix_measure_boxes",
+            include_str!("emit/observe_intersection.inc"),
+        )
+}

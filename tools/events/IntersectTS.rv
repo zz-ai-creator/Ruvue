@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import { elements, IntersectionObserver } from "ruvue/host"
+const status=ref("")
+const wide=ref(false)
+const hidden=ref(false)
+const sizes=new IntersectionObserver(entries=>{
+    const b=entries[0]
+    status.value += " "+(b.isIntersecting?"Y":"N")+Math.round(100*b.intersectionRatio)
+},{threshold:[1,0.5,0]})
+function start(){sizes.observe(elements("box")[0])}
+function stop(){sizes.disconnect()}
+function change(){wide.value=!wide.value}
+function hide(){hidden.value=!hidden.value}
+</script>
+<template>
+  <window width="400px" height="300px">
+    <div class="clip"><div id="box" class="sample" :class="{ wide: wide }" v-show="!hidden"/></div>
+    <button @click="start()">Start</button>
+    <button @click="change()">Change</button>
+    <button @click="hide()">Hide</button>
+    <button @click="stop()">Stop</button>
+    <text>Seen{{ status }}</text>
+  </window>
+</template>
+<style>
+.clip {position:relative;overflow:hidden;width:100px;height:40px;}
+.sample {position:absolute;left:100px;top:0;width:40px;height:40px;}
+.wide {left:80px;}
+</style>

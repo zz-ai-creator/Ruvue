@@ -118,6 +118,25 @@ declare module "ruvue/host" {
     readonly borderBoxSize:readonly ResizeObserverSize[]
     readonly devicePixelContentBoxSize:readonly ResizeObserverSize[]
   }
+  export interface IntersectionObserverEntry {
+    readonly target:ElementRef
+    readonly time:number
+    readonly isIntersecting:boolean
+    readonly intersectionRatio:number
+    readonly boundingClientRect:ResizeObserverEntry["contentRect"]
+    readonly rootBounds:ResizeObserverEntry["contentRect"]
+    readonly intersectionRect:ResizeObserverEntry["contentRect"]
+  }
+  export class IntersectionObserver {
+    constructor(callback:(entries:IntersectionObserverEntry[], observer:IntersectionObserver)=>void, options?:{root?:ElementRef|null; rootMargin?:string; threshold?:number|number[]})
+    readonly root:ElementRef|null
+    readonly rootMargin:string
+    readonly thresholds:readonly number[]
+    observe(target:ElementRef):void
+    unobserve(target:ElementRef):void
+    disconnect():void
+    takeRecords():IntersectionObserverEntry[]
+  }
   export class ResizeObserver {
     constructor(callback:(entries:ResizeObserverEntry[],observer:ResizeObserver)=>void)
     observe(target:ElementRef, options?:{box?:ResizeBox}):void

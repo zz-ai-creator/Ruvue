@@ -1,5 +1,16 @@
 // Native clocks own deadlines. Only the script worker invokes callbacks.
 function __newTimers(observe) {
+    const intersections = new Map();
+    const rect = ([x,y,width,height]) => Object.freeze({x,y,width,height,left:x,top:y,right:x+width,bottom:y+height});
+    globalThis.__rvIntersect = id => {
+        const watcher=intersections.get(id);
+        if(!watcher) return;
+        const entries=watcher.takeRecords();
+        if(entries.length){
+            const result=watcher.callback(entries,watcher);
+            if(observe) observe(result);
+        }
+    };
     const observers = new Map();
     const size = (w,h) => Object.freeze([Object.freeze({inlineSize:w,blockSize:h})]);
     globalThis.__rvResize = id => {
@@ -73,6 +84,65 @@ function __newTimers(observe) {
             if (dispose) dispose(() => {
                 for (const observer of watchers) observer.disconnect();
             });
+            const ownedIntersections=new Set();
+            if(dispose) dispose(()=>{for(const watcher of ownedIntersections) watcher.release("dispose")});
+            class IntersectionObserver {
+                constructor(callback, options={}) {
+                    if(typeof callback!=="function") throw TypeError("Expected intersection callback");
+                    const {root=null,rootMargin="0px",threshold=0}=options;
+                    if(root!==null && typeof root.token!=="string") throw TypeError("Expected root element");
+                    if(options.trackVisibility || options.delay || options.scrollMargin!==undefined)
+                        throw TypeError("Visibility, delay and scrollMargin are unavailable");
+                    const parts=String(rootMargin).trim().split(/\s+/);
+                    if(parts.length>4 || parts.some(v=>!/^[-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?(?:px|%)$/.test(v)))
+                        throw SyntaxError("Expected one to four px or % margins");
+                    const [a,b=a,c=a,d=b]=parts;
+                    const thresholds=Array.isArray(threshold)?threshold.map(Number):[Number(threshold)];
+                    if(!thresholds.length) thresholds.push(0);
+                    if(thresholds.some(t=>!(t>=0 && t<=1))) throw RangeError("Threshold outside [0,1]");
+                    this.callback=callback;
+                    this.targets=new Map();
+                    this.active=new Set();
+                    this.id="";
+                    Object.defineProperties(this,{
+                        root:{value:root},rootMargin:{value:[a,b,c,d].join(" ")},
+                        thresholds:{value:Object.freeze(thresholds.sort((x,y)=>x-y))}
+                    });
+                }
+                observe(target){
+                    if(!live || !target || typeof target.token!=="string") throw TypeError("Expected live element");
+                    if(this.active.has(target.token)) return;
+                    const options=JSON.stringify({root:this.root?.token,margin:this.rootMargin,thresholds:this.thresholds});
+                    const id=call("observeIntersection",this.id,target.token,options);
+                    if(!id) throw Error("IntersectionObserver requires intersection-geometry 1 and mounted elements");
+                    this.id=id;
+                    this.targets.set(target.token,target);
+                    this.active.add(target.token);
+                    ownedIntersections.add(this);
+                    intersections.set(id,this);
+                }
+                release(token){
+                    if(!this.id || call("releaseIntersection",this.id,token)) return;
+                    intersections.delete(this.id);
+                    ownedIntersections.delete(this);
+                    this.id="";
+                    this.targets.clear();
+                    this.active.clear();
+                }
+                unobserve(target){if(this.active.delete(target.token)) this.release(target.token)}
+                disconnect(){this.active.clear();this.release("")}
+                takeRecords(){
+                    if(!this.id) return [];
+                    const [samples,removed]=call("takeIntersections",this.id);
+                    const entries=samples.map(([token,b])=>Object.freeze({...b,target:this.targets.get(token),
+                        rootBounds:rect(b.rootBounds),intersectionRect:rect(b.intersectionRect),
+                        boundingClientRect:rect(b.boundingClientRect)}));
+                    for(const token of removed) this.active.delete(token);
+                    for(const token of this.targets.keys()) if(!this.active.has(token)) this.targets.delete(token);
+                    if(!this.active.size) this.release("");
+                    return entries;
+                }
+            }
             class ResizeObserver {
                 constructor(callback) {
                     if (typeof callback !== "function") throw TypeError("Expected resize callback");
@@ -112,7 +182,7 @@ function __newTimers(observe) {
                 request: op => live ? call("request", id, token, JSON.stringify(op)) : null
             })) : [];
             return {
-                ResizeObserver,
+                ResizeObserver, IntersectionObserver,
                 get elements(){call("track");return refs},
                 get watchHost(){call("track");return (read,update,ms) => {
                     let previous;

@@ -1,0 +1,34 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { status:String, wide:bool, hidden:bool }
+impl State {
+    fn start(&mut self,tasks:&mut Tasks<Self>){
+        let node=tasks.host().reference("box").unwrap();
+        let root=tasks.host().reference("clip").unwrap();
+        let options=app::IntersectionOptions::new(vec![1.,0.5,0.],"0px 10%").unwrap();
+        let observer=tasks.intersection_observer("sizes",Some(&root),options,|s,entries,_|{
+            let b=&entries[0];
+            s.status.push_str(&format!(" {}{:.0}",if b.is_intersecting {"Y"} else {"N"},100.*b.intersection_ratio));
+        }).unwrap();
+        assert!(observer.observe(&node));
+    }
+    fn stop(&mut self,tasks:&mut Tasks<Self>){tasks.cancel("sizes");}
+    fn change(&mut self,tasks:&mut Tasks<Self>){tasks.host().reference("clip").unwrap().scroll_to(10.,0.).unwrap();}
+    fn hide(&mut self,tasks:&mut Tasks<Self>){tasks.host().reference("clip").unwrap().scroll_to(30.,0.).unwrap();}
+}
+</script>
+<template>
+  <window width="400px" height="300px">
+    <div id="clip" class="clip"><div id="box" class="sample" :class="{ wide: wide }" v-show="!hidden"/></div>
+    <button @click="start()">Start</button>
+    <button @click="change()">Change</button>
+    <button @click="hide()">More</button>
+    <button @click="stop()">Stop</button>
+    <text>Seen{{ status }}</text>
+  </window>
+</template>
+<style>
+.clip {position:relative;overflow:scroll;width:100px;height:40px;}
+.sample {position:absolute;left:100px;top:0;width:40px;height:40px;}
+.wide {left:80px;}
+</style>

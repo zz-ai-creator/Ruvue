@@ -165,6 +165,8 @@ mod windows;
 pub use windows::*;
 mod tools;
 pub use tools::*;
+mod intersection;
+pub use intersection::*;
 mod resize;
 pub use resize::*;
 mod references;
@@ -172,6 +174,7 @@ pub use references::*;
 #[derive(Default)]
 struct State {
     resize: resize::Registry,
+    intersections: intersection::Registry,
     desktop: Option<DesktopPort>,
     revision: u64,
     index: Vec<MountedElement>,
@@ -420,6 +423,15 @@ impl Host {
             return Ok(Text(if args.is_empty() { "null" } else { "false" }.into()));
         }
         let value = match (name.as_str(), args) {
+            ("observeIntersection", [Text(id), Text(target), Text(options)]) if !trial => {
+                serde_json::json!(self.watch_intersection(id, target, options))
+            }
+            ("releaseIntersection", [Text(id), Text(token)]) if !trial => {
+                serde_json::json!(self.release_intersection(id, token))
+            }
+            ("takeIntersections", [Text(id)]) if !trial => {
+                serde_json::json!(self.take_intersections(id))
+            }
             ("observeSize", [Text(id), Text(target), Text(kind)]) if !trial => {
                 serde_json::json!(self.observe_size(id, target, kind))
             }

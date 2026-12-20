@@ -58,6 +58,9 @@ fn cargo_renderer(mut source: String) -> String {
             })
             .is_some_and(|n| n >= 1)
     };
+    if supports("intersection-geometry") {
+        source = ruvue_backend_ruvis::intersection_geometry_host(&source);
+    }
     if supports("layout-boxes") {
         source = ruvue_backend_ruvis::layout_boxes_host(&source);
     }

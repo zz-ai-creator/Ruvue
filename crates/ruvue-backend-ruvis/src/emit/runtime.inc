@@ -687,6 +687,7 @@ struct Live {
     specs: ViewTable<Template>,
     order: Vec<Key>,
     // @size_index
+        // @ix_size_index
     mounted: BTreeMap<Key, Mounted>,
     listeners: HashMap<Handle, Key>,
     navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
@@ -821,6 +822,7 @@ impl Live {
             layout_keys: vec![],
             order: vec![],
             // @size_init
+        // @ix_size_init
             mounted: BTreeMap::new(),
             listeners: HashMap::new(),
             navigation: Default::default(),

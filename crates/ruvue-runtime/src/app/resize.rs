@@ -339,39 +339,31 @@ impl<K> Default for SizeIndex<K> {
     }
 }
 impl<K: Clone + Ord> SizeIndex<K> {
-    pub fn sample<V>(
+    pub(super) fn refresh<V>(
         &mut self,
-        host: &Host,
+        ids: impl Iterator<Item = u64>,
         nodes: &BTreeMap<K, V>,
         identity: impl Fn(&V) -> u64,
-        measure: impl Fn(&V) -> LayoutBoxes,
-    ) -> (Vec<usize>, Vec<String>) {
+    ) {
         let mut missing = 0;
-        let s = host.0.lock().unwrap();
-        {
-            if s.resize.observers.is_empty() {
-                self.0.clear();
-                return Default::default();
+        for instance in ids {
+            let (key, active) = self.0.entry(instance).or_default();
+            if *active {
+                continue;
             }
-            for t in s.resize.observers.values().flat_map(|sub| &sub.targets) {
-                let (key, active) = self.0.entry(t.instance).or_default();
-                if *active {
-                    continue;
-                }
-                *active = true;
-                if !key
-                    .as_ref()
-                    .and_then(|k| nodes.get(k))
-                    .is_some_and(|v| identity(v) == t.instance)
-                {
-                    *key = None;
-                    missing += 1;
-                }
+            *active = true;
+            if !key
+                .as_ref()
+                .and_then(|k| nodes.get(k))
+                .is_some_and(|v| identity(v) == instance)
+            {
+                *key = None;
+                missing += 1;
             }
         }
         self.0.retain(|_, (_, active)| std::mem::take(active));
         if self.0.is_empty() {
-            return Default::default();
+            return;
         }
         if missing != 0 {
             for (key, node) in nodes {
@@ -385,6 +377,29 @@ impl<K: Clone + Ord> SizeIndex<K> {
                     }
                 }
             }
+        }
+    }
+    pub(super) fn lookup<'a, V>(&self, id: u64, nodes: &'a BTreeMap<K, V>) -> Option<&'a V> {
+        nodes.get(self.0.get(&id)?.0.as_ref()?)
+    }
+    pub fn sample<V>(
+        &mut self,
+        host: &Host,
+        nodes: &BTreeMap<K, V>,
+        identity: impl Fn(&V) -> u64,
+        measure: impl Fn(&V) -> LayoutBoxes,
+    ) -> (Vec<usize>, Vec<String>) {
+        let s = host.0.lock().unwrap();
+        self.refresh(
+            s.resize
+                .observers
+                .values()
+                .flat_map(|sub| sub.targets.iter().map(|t| t.instance)),
+            nodes,
+            identity,
+        );
+        if self.0.is_empty() {
+            return Default::default();
         }
         Host::sample_locked(s, |id| {
             let key = self.0.get(&id)?.0.as_ref()?;

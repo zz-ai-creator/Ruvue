@@ -23,6 +23,7 @@ pub const HOST_EXPORTS: &[&str] = &[
     "takeClipboard",
     "takeResult",
     "watchHost",
+    "IntersectionObserver",
     "ResizeObserver",
     "revision",
 ];

@@ -227,6 +227,7 @@ impl Bridge {
         let mut sent = false;
         // @dom_route_flush
         // @measure_boxes
+        // @ix_measure_boxes
         // @frame_batch
         // @clip_index
         for key in &live.layout_keys {
