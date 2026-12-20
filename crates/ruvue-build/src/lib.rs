@@ -28,21 +28,20 @@ fn renderer_inputs() {
 // runtime for projects testing older standalone emit targets.
 fn cargo_renderer(source: String) -> String {
     let mut source = source;
-    if let Some(file) = renderer_manifest() {
-        if let Some(manifest) = fs::read_to_string(file)
+    if let Some(file) = renderer_manifest()
+        && let Some(manifest) = fs::read_to_string(file)
             .ok()
             .and_then(|s| s.parse::<toml::Table>().ok())
-            && manifest
-                .get("package")
-                .and_then(|v| v.get("metadata"))
-                .and_then(|v| v.get("ruvis"))
-                .and_then(|v| v.get("capabilities"))
-                .and_then(|v| v.get("list-navigation"))
-                .and_then(toml::Value::as_integer)
-                .is_some_and(|n| n >= 1)
-        {
-            source = ruvue_backend_ruvis::list_navigation_host(&source);
-        }
+        && manifest
+            .get("package")
+            .and_then(|v| v.get("metadata"))
+            .and_then(|v| v.get("ruvis"))
+            .and_then(|v| v.get("capabilities"))
+            .and_then(|v| v.get("list-navigation"))
+            .and_then(toml::Value::as_integer)
+            .is_some_and(|n| n >= 1)
+    {
+        source = ruvue_backend_ruvis::list_navigation_host(&source);
     }
     if env::var("RUVUE_MOTION_TRACKS").as_deref() != Ok("0") {
         source
