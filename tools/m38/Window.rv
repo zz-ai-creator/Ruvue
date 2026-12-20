@@ -1,0 +1,19 @@
+<template>
+  <window width="360px" height="280px">
+    <div id="results" class="viewport">
+      <CounterRow v-for="item in items" :key="item.id" :label="item.label"/>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::CounterRow;
+struct Item { id:i32, label:String }
+struct State { items:Vec<Item> }
+fn init() -> State {
+    let count = std::env::var("RUVUE_TEST_ROWS").map_or(100, |n|n.parse().unwrap());
+    State { items:(0..count).map(|id| Item{id,label:format!("Row {id}")}).collect() }
+}
+</script>
+<style scoped>
+.viewport { display:flex; flex-direction:column; height:240px; overflow-y:auto; flex-shrink:0; }
+</style>

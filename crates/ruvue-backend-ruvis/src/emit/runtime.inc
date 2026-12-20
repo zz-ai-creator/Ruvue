@@ -141,6 +141,8 @@ impl Inline {
             };
         }
         match k {
+            "$window-top" => set!(s.margin.top),
+            "$window-bottom" => set!(s.margin.bottom),
             "width" => set!(s.size.width),
             "height" => set!(s.size.height),
             "min-width" => set!(s.min_size.width),
@@ -574,7 +576,29 @@ struct FlatRows {
     containers: BTreeSet<Option<usize>>,
     switches: usize,
 }
+// Experimental fixed-height scene projection. Worker instances and their
+// generations remain independent of this half-open scene interval.
+#[derive(Clone, Copy)]
+struct RowWindow {
+    parent: usize,
+    root: usize,
+    height: f32,
+    view: f32,
+    len: usize,
+    first: usize,
+    end: usize,
+}
+impl RowWindow {
+    fn range(&self, offset: f64) -> (usize,usize) {
+        let h=f64::from(self.height);
+        let view=f64::from(self.view);
+        let top=offset.clamp(0.,(self.len as f64*h-view).max(0.));
+        ((top/h).floor() as usize, (((top+view)/h).ceil() as usize).min(self.len))
+    }
+}
 struct Live {
+    window_id: Option<String>,
+    row_window: Option<RowWindow>,
     // @revision_state
     // @graphics_state
     flat:Option<FlatRows>,
@@ -705,6 +729,8 @@ impl Live {
     fn with_specs(specs:ViewTable<Template>) -> Self {
         Self {
             flat:None,
+            window_id:std::env::var("RUVUE_EXPERIMENTAL_WINDOW").ok().filter(|s|!s.is_empty()),
+            row_window:None,
             // @revision_init
             // @graphics_init
             global_in_row:Default::default(),
@@ -774,7 +800,7 @@ impl Live {
             }
             for (parent, inherited, fragment) in parents {
                 let mut keys = BTreeSet::new();
-                let mut visit = |row: Option<&'m Row>| -> Result<(), String> {
+                let mut visit = |row: Option<&'m Row>, pos:usize| -> Result<(), String> {
                     let key = if let Some(field) = t.key {
                         let id = row
                             .and_then(|r| r.get(field))
@@ -942,6 +968,10 @@ impl Live {
                     {
                         return Err("Expected a single ID for aria-controls".into());
                     }
+                    if let Some(w)=self.row_window.filter(|w|w.root==i) {
+                        if pos==w.first && pos>0 {inline.push(Inline::Measure("$window-top",pos as f32*w.height,false));}
+                        if pos+1==w.end && w.end<w.len {inline.push(Inline::Measure("$window-bottom",(w.len-w.end) as f32*w.height,false));}
+                    }
                     result.push(Desired {
                         graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
                         semantics: Semantics {
@@ -1016,14 +1046,15 @@ impl Live {
                     if let Some(changes)=changed {
                         if let Some(indices)=changes.indices.get(list){
                             for &index in indices {
-                                visit(Some(rows.get(index).ok_or("Missing changed row")?))?;
+                                visit(Some(rows.get(index).ok_or("Missing changed row")?),index)?;
                             }
                         }
                     } else {
-                        for row in rows {visit(Some(row))?;}
+                        let indices=self.row_window.filter(|w|w.root==i).map_or(0..rows.len(),|w|w.first..w.end);
+                        for index in indices {visit(Some(&rows[index]),index)?;}
                     }
                 } else {
-                    visit(inherited)?
+                    visit(inherited,0)?
                 }
             }
         }
@@ -1088,7 +1119,39 @@ impl Live {
         }
         states
     }
+    fn window_offset(&self,scene:&Scene,parent:usize)->f64 {
+        self.mounted.iter().find(|(k,_)|k.0==parent)
+            .and_then(|(_,m)|scene.scroll_range(m.handle)).map_or(0.,|r|r.0)
+    }
+    fn fixed_window(&self, scene:&Scene, model:&Model, id:&str)->Result<RowWindow,String>{
+        let parent=self.specs.iter().position(|t|t.element_id==Some((false,id))).ok_or("Window viewport ID not found")?;
+        let mut children=self.specs.iter().enumerate().filter(|(_,t)|t.parent==Some(parent));
+        let (root,t)=children.next().ok_or("Window requires a keyed repeat")?;
+        if children.next().is_some() || t.key.is_none() || !t.fragments.is_empty(){
+            return Err("Window requires one direct keyed repeat".into());
+        }
+        let list=t.list.ok_or("Missing window list")?;
+        let len=model.rows(list,None)?.len();
+        let (container,_,extra)=(self.specs[parent].style)(0,scene.logical_size());
+        let (row,_,_)=(t.style)(0,scene.logical_size());
+        let fixed=|d:Dimension|->Result<f32,String>{
+            let raw=d.into_raw();
+            if raw.tag()!=Dimension::length(0.).into_raw().tag() || !(raw.value()>0.) {
+                return Err("Window requires positive fixed CSS heights".into());
+            }
+            Ok(raw.value())
+        };
+        if !matches!(extra,Extras::Panel(_,[_,true],..))
+            || container.flex_direction!=ui::taffy::FlexDirection::Column || row.flex_shrink!=0. {
+            return Err("Window requires vertical scrolling and non-shrinking rows".into());
+        }
+        let mut w=RowWindow{parent,root,height:fixed(row.size.height)?,view:fixed(container.size.height)?,len,first:0,end:0};
+        (w.first,w.end)=w.range(self.window_offset(scene,parent));
+        Ok(w)
+    }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
+        if let Some(w)=self.row_window
+            && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
             return true;
         }
@@ -1347,7 +1410,8 @@ impl Live {
         }
         let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
         let mut changes = model.changes.take();
-        let mut selection = self.selection(scene, model, &mut changes);
+        self.row_window=self.window_id.as_deref().map(|id|self.fixed_window(scene,model,id)).transpose()?;
+        let mut selection = if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
         let mut desired = self.plan(model, selection.is_ok().then_some(&changes))?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
@@ -2330,7 +2394,7 @@ impl Live {
         }
         if !partial {
             self.configure_navigation(scene, opening)?;
-            self.flat = self.flat_index(model);
+            self.flat = if self.row_window.is_some(){None}else{self.flat_index(model)};
         }
         if opening.is_none() && let Some(key)=autofocus_target && let Some(control)=self.mounted.get(&key) {
             let mut ancestor=control.parent.as_ref();
