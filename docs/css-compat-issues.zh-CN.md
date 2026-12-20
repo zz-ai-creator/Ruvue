@@ -71,3 +71,22 @@ CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 R
 - 普通 div 配内嵌样式 `div:popover-open {color:red}` 报无效 CSS 规则或声明。
 
 排入下一轮模板交互工作。先由 Ruvue 验证目标 ID 解析、初始隐藏、按钮激活与关闭、Escape、外击、焦点和卸载。再将实际打开状态接入选择器失效和重算。双宿主与浏览器分别对照静态属性匹配、打开行为及关闭后样式恢复，保留原有 dialog 回归。尚未确认需要新增 Ruvis 接口。
+
+## CSS-25 零尺寸变换祖先导致软件绘制崩溃（P0，开放）
+
+在隔离目录复制 CSS UI 的原版 daisyUI 5.8.3 filter.css 场景，仅重定向截图路径。用 CSS 分支 negated/ruvue.exe、注册表 Ruvis 0.2.2 和 RUVUE_DEV_HOST=required 执行 test。首张 empty.png 尚未写出即报 RV0001，ui/paint.rs:1868:45 读取变换祖先的 a.local 时 unwrap 到 None。已交 Ruvis 核查零尺寸布局、变换、裁剪与子节点收集。
+
+独立复现无需第三方样式、脚本或输入。保存为 Zero.rv，steps.json 只含 `[{"screenshot":"minimal.png"}]`。分别设置 RUVUE_DEV_HOST=required 和 off，运行 `ruvue test Zero.rv --scenario steps.json --json`。
+
+~~~html
+<template><window width="400px" height="200px"><button style="width:0;padding:0;border-width:0;scale:0">Reset</button></window></template>
+~~~
+
+两个宿主在 scale 为 0、0.5 时均崩溃，1 时正常。required 单独 scale:0 或保留默认边框未触发。修复后保留这些对照并增加零高、父子变换和裁剪测试，再用原版样式复测初始、勾选、取消。禁止在上层改尺寸或移除变换掩盖故障。
+
+## CSS-26 可见性与离散过渡（开放）
+
+同份外部样式分别在字节 600 跳过 visibility:hidden，在字节 231 跳过含 visibility .1s allow-discrete 的多属性 transition。零尺寸独立样例已排除两条声明为崩溃必要条件。
+
+- P1 先核对 visibility 的继承、子项 visible 覆盖、保留布局、绘制、命中、焦点和无障碍树，再确定 Ruvis 接口需求。
+- P2 单独接入 transition-behavior 与 allow-discrete 简写，验证 visibility 在起止边界的切换、反向、中断和减弱动画。同步检查同一列表中的连续属性。以浏览器冻结时间及双宿主实际帧复验，保留原始警告与失败记录。
