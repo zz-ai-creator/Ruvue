@@ -151,6 +151,8 @@ declare module "ruvue/host" {
     readonly code?:string
     readonly eventPhase:1 | 2 | 3
   }
+  export interface AbortSignal { readonly aborted:boolean, readonly reason:unknown, throwIfAborted():void }
+  export interface AbortController { readonly signal:AbortSignal, abort(reason?:unknown):void }
   export type EventListener = (this:WebElement, event:EventNotice)=>void
   export interface LiveCollection<T> extends Iterable<T> {
     readonly length:number
@@ -174,6 +176,14 @@ declare module "ruvue/host" {
     set globalAlpha(value:number)
     arc(x:number,y:number,radius:number,start:number,end:number,ccw?:boolean):boolean
     quadraticCurveTo(u:number,v:number,x:number,y:number):boolean
+    reset():boolean
+    resetTransform():boolean
+    setTransform(a:number,b:number,c:number,d:number,e:number,f:number):boolean
+    transform(a:number,b:number,c:number,d:number,e:number,f:number):boolean
+    setLineDash(segments:readonly number[]):boolean
+    arcTo(x:number,y:number,u:number,v:number,r:number):boolean
+    ellipse(x:number,y:number,rx:number,ry:number,rotation:number,start:number,end:number,ccw?:boolean):boolean
+    roundRect(x:number,y:number,w:number,h:number,radii?:number|readonly number[]):boolean
     bezierCurveTo(a:number,b:number,c:number,d:number,x:number,y:number):boolean
     fillText(text:string,x:number,y:number):boolean
     strokeText(text:string,x:number,y:number):boolean
@@ -198,7 +208,7 @@ declare module "ruvue/host" {
   export interface WebElement extends Queries {
     getContext(type:"2d"):CanvasRenderingContext2D|null
     /** Passive delivery after UI dispatch. */
-    addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean}):boolean
+    addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean,signal?:AbortSignal}):boolean
     removeEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean}):boolean
     animate(frames:readonly {opacity:number}[],duration:number):{readonly currentTime:number|null,readonly playState:"running"|"paused"|null,pause():boolean,play():boolean,cancel():boolean}|null
     readonly native: NativeElement
@@ -261,6 +271,13 @@ declare module "ruvue/host" {
     undo():boolean
   }
   export interface PerformanceEntry {name:string,entryType:"mark"|"measure",startTime:number,duration:number}
+  export interface PerformanceObserver {
+    observe(options:{entryTypes:("mark"|"measure")[]}):void
+    takeRecords():PerformanceEntry[]
+    disconnect():void
+  }
+  export interface IntersectionEntry {target:WebElement,boundingClientRect:DOMRect|null,intersectionRect:DOMRect,intersectionRatio:number,isIntersecting:boolean}
+  export interface IntersectionObserver extends LayoutObserver {readonly thresholds:readonly number[],takeRecords():IntersectionEntry[]}
   export interface Performance {
     now():number
     readonly timeOrigin:number
@@ -273,7 +290,7 @@ declare module "ruvue/host" {
     getEntriesByType(type:string):PerformanceEntry[]
   }
   interface EnvironmentEvents<K extends string,D = {}>{
-    addEventListener(type:K,fn:(event:{type:K,target:object,currentTarget:object}&D)=>void):boolean
+    addEventListener(type:K,fn:(event:{type:K,target:object,currentTarget:object}&D)=>void,options?:{once?:boolean,signal?:AbortSignal}):boolean
     removeEventListener(type:K,fn:(event:{type:K,target:object,currentTarget:object}&D)=>void):boolean
   }
   export interface MediaQueryList extends EnvironmentEvents<"change",{matches:boolean,media:string}>{
@@ -282,8 +299,10 @@ declare module "ruvue/host" {
   }
   export interface Document extends Queries,EnvironmentEvents<"visibilitychange"> {
     readonly defaultView:EnvironmentEvents<"resize"|"focus"|"blur"> & {
+      AbortController:new()=>AbortController
+      PerformanceObserver:new(fn:(entries:Pick<Performance,"getEntries"|"getEntriesByName"|"getEntriesByType">,observer:PerformanceObserver)=>void)=>PerformanceObserver
       ResizeObserver:new(fn:(entries:{target:WebElement,borderBoxSize:{inlineSize:number,blockSize:number}[]}[],observer:LayoutObserver)=>void)=>LayoutObserver
-      IntersectionObserver:new(fn:(entries:{target:WebElement,boundingClientRect:DOMRect|null,intersectionRect:DOMRect,intersectionRatio:number,isIntersecting:boolean}[],observer:LayoutObserver)=>void,options?:{threshold?:number|number[]})=>LayoutObserver & {readonly thresholds:readonly number[]}
+      IntersectionObserver:new(fn:(entries:IntersectionEntry[],observer:IntersectionObserver)=>void,options?:{threshold?:number|number[]})=>IntersectionObserver
       requestAnimationFrame(fn:(time:number)=>void):number|null
       cancelAnimationFrame(id:number):void
       matchMedia(media:string):MediaQueryList|null

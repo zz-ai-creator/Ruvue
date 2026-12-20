@@ -1682,36 +1682,44 @@ impl Behavior for NativeView {
             self.scripts.as_ref().ok_or(Error::Closed)?.deliver(args)?;
             return self.refresh_scripts();
         }
-        if matches!(name, "__rvClockTick" | "__rvTaskReady" | "__rvFrameReady") {
-            let [Value::Number(raw)] = args else {
-                return Err(error("Invalid native task id"));
-            };
+        if matches!(
+            name,
+            "__rvClockTick" | "__rvTaskReady" | "__rvFrameReady" | "__rvWebReady"
+        ) {
             let frame = name == "__rvFrameReady";
-            let clock = frame || name == "__rvClockTick";
-            let id = *raw as usize;
-            if id == 0 || id as f64 != *raw {
-                return Err(error("Invalid native task id"));
+            let clock = name != "__rvTaskReady";
+            if args.is_empty() || (name != "__rvWebReady" && args.len() != 1) {
+                return Err(error("Invalid task batch"));
             }
-            // Never resolve a late completion by a row's current position. Each
-            // mounted scope owns distinct IDs until the view actually commits.
-            let owner = if frame {
-                self.tasks.frame_owner(id)
-            } else {
-                self.tasks.owner(id, clock)
-            };
-            if let Some(key) = owner
-                && let Some(instance) = self.instances.get_mut(key.as_ref())
-                && instance.component.handle_task(id, clock)?
-            {
-                instance.cache.clear();
-                let events = instance.component.take_events();
-                if let Some(site) = self
-                    .plan
-                    .sites
-                    .iter()
-                    .position(|spec| spec.identity == key.0)
+            for arg in args {
+                let Value::Number(raw) = arg else {
+                    return Err(error("Invalid native task id"));
+                };
+                let id = *raw as usize;
+                if id == 0 || id as f64 != *raw {
+                    return Err(error("Invalid native task id"));
+                }
+                // Never resolve a late completion by a row's current position. Each
+                // mounted scope owns distinct IDs until the view actually commits.
+                let owner = if frame {
+                    self.tasks.frame_owner(id)
+                } else {
+                    self.tasks.owner(id, clock)
+                };
+                if let Some(key) = owner
+                    && let Some(instance) = self.instances.get_mut(key.as_ref())
+                    && instance.component.handle_task(id, clock)?
                 {
-                    self.complete_instance(site, (*key).clone(), events)?;
+                    instance.cache.clear();
+                    let events = instance.component.take_events();
+                    if let Some(site) = self
+                        .plan
+                        .sites
+                        .iter()
+                        .position(|spec| spec.identity == key.0)
+                    {
+                        self.complete_instance(site, (*key).clone(), events)?;
+                    }
                 }
             }
             return Ok(());

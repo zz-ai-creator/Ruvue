@@ -11,8 +11,8 @@
 | instance、is_connected | token、isConnected | 重排保持身份，卸载失效，重新挂载分配新身份。同一组件作用域内按实例复用脚本对象 |
 | get_bounding_client_rect | getBoundingClientRect | 最近布局的视口逻辑像素，变换前，可空，不强制重排 |
 | focus、active_element | focus、activeElement | UI 线程执行后返回布尔值，焦点从 Scene 读取 |
-| scroll_to、scroll_by、scroll_into_view | scrollTo、scrollBy、scrollIntoView | 逻辑像素，位置用 scrollLeft 和 scrollTop，祖先显示限纵向 |
-| set_selection_range、selection、select | setSelectionRange、selectionStart / End、select | UTF-16，密码输入限制读取 |
+| scroll_to、scroll_by、scroll_into_view | scrollTo、scrollBy、scrollIntoView | 逻辑像素，位置用 scrollLeft 和 scrollTop，两轴逐层显示。目标完全裁剪时外层回退到显示内层容器，无法保证大容器内的精确对齐 |
+| set_selection_range、selection、select | setSelectionRange、selectionStart / End、select | UTF-16，脚本设置的方向保留至选区端点发生可观察变化，密码输入限制读取 |
 | selected_text、insert_text、undo | selectedText、insertText、undo | 编辑器扩展 |
 | class_list、computed_style | classList、getComputedStyle | 只读列表与 opacity、zIndex 子集 |
 | observe_layout、Tasks::watch_layout | observeLayout、watchLayout | 视口及可用矩形裁剪，显式 watchLayout 按给定间隔轮询，取消用 Tasks::cancel 或返回函数 |
@@ -26,7 +26,13 @@
 
 CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、requiresVm、timing 和已知限制。示例命令为 ruvue api scrollTo --json 和 ruvue api performance.timeOrigin --json。任务仅保留 Rust 的 after、every 和脚本的 setTimeout、setInterval，允许 1 至 2147483647 毫秒。debounce、throttle 和按键取消属于任务扩展。
 
-脚本计时器作用域共用一个批量投递时钟。存在订阅时每 8 ms 尝试消费已完成的帧和观察记录。每轮对这两类结果合计最多一次同步 UI 请求。事件、桌面快照与剪贴板从运行时读取。最后一个订阅结束时撤销该时钟。混合脚本的独立实例拥有自己的计时器调度器。工作线程交付可晚于实际绘制，不能承诺浏览器的绘制前执行顺序。
+窗口在帧、观察记录、输入、剪贴板结果或环境变化就绪时合并通知。Rust 通过 Tasks::on_web_ready 注册组件回调，使用 Tasks::cancel 取消。显式 watch_host 和 watch_layout 保留调用者选定的采样周期。回调应读取自己持有的订阅，其他组件也可能触发同一窗口的通知。脚本由所属 Worker 分发，每轮按调度器编号批量消费帧和布局，用户设置的定时器独立执行。工作线程交付可晚于实际绘制，不能承诺浏览器的绘制前执行顺序。队列持续满载会推迟通知。响应式修改在批末投影，回调修改 v-if 后，尚未实际卸载的组件仍可能收到本批事件。
+
+事件分发按注册记录快照执行，回调内重新注册留到下次。脚本通过 new document.defaultView.AbortController() 创建控制器，向 addEventListener 传入 {signal: controller.signal}，abort() 取消一组监听。支持 aborted、reason 和 throwIfAborted()，暂不支持信号组合及超时。Rust 用 Subscription 的所有权、显式 remove_event_listener 或释放一组句柄管理取消。
+
+IntersectionObserver.takeRecords() 消费当前待交付记录，每个目标只保留最新值。PerformanceObserver 支持 observe({entryTypes:["mark","measure"]})、takeRecords() 和 disconnect()。Rust 使用 WebWindow::observe_performance 及返回句柄的 take_records。每窗口最多 256 个性能观察者，每个最多 512 条待交付记录。清除历史时间线不会移除已经入队的记录。
+
+Canvas 2D 新增 reset、resetTransform、setTransform、transform、setLineDash、arcTo、ellipse 和 roundRect。变换接受六个数值，圆角接受一至四个数字，Rust 使用四角数组。虚线最多 1024 个数字，偏移固定为零。沿用绘图方法的布尔接受结果，不提供 DOMMatrix 重载。
 
 以下接口均为部分实现。只使用当前 RVUI。查询建议先运行 ruvue api 方法名 --json，再查看类型声明。所有脚本接口从 ruvue/host 导入 document 或 navigator。窗口对象取 document.defaultView，Rust 使用 host.document().default_view()。
 
@@ -34,10 +40,10 @@ CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、r
 |---|---|
 | W1 实例与树 | children、classList 是只读实时视图，Rust 对应 children()、class_list()。每次开始迭代取当前成员。children 只含挂载元素，包含隐藏元素。支持首尾子元素、前后兄弟、contains、isSameNode、ownerDocument、nodeType、nodeName、tagName、localName。同一脚本调度器内按窗口和实例号判断身份。跨组件使用 isSameNode，同一组件内重复查询可直接使用 ===。classList 支持 value、keys、values、entries、forEach。 |
 | W2 属性 | getAttribute、hasAttribute 仅查询 id、class、placeholder。class 来自当前生效的模板类。空 class 与缺失不可区分。模板未保留原始属性全集，因此不提供 dataset、getAttributeNames 或修改方法。 |
-| W3 编辑 | value、textLength 读取非密码编辑器。setSelectionRange 接受 UTF-16 偏移与可选方向。Rust 显式传 app::SelectionDirection。方向由实际锚点决定，非空 none 归一为 forward，折叠为 none。字素内部端点可能失败。disabled 表示挂载状态。required 读取表单约束，不把 aria-required 当作必填。checked 读取复选、单选及开关状态，indeterminate 只读复选框的混合状态，其他节点返回空。 |
-| W4 环境 | innerWidth、innerHeight 为逻辑视口。devicePixelRatio、hasFocus()、hidden、visibilityState 依赖桌面窗口快照，缺失返回空。可用 addEventListener 监听窗口 resize、focus、blur 和文档 visibilitychange。Rust 可用 Tasks::watch_host 读取 WebWindow::environment() 和 Host::viewport()。变化按采样合并，桌面状态缺失时不推断焦点与可见性。 |
+| W3 编辑 | value、textLength 读取非密码编辑器。setSelectionRange 接受 UTF-16 偏移与可选方向。Rust 显式传 app::SelectionDirection。通过 setSelectionRange 指定的方向跟随当前挂载和端点保留。端点改变后按实际锚点判定。字素内部端点可能失败。disabled 表示挂载状态。required 读取表单约束，不把 aria-required 当作必填。checked 读取复选、单选及开关状态，indeterminate 只读复选框的混合状态，其他节点返回空。 |
+| W4 环境 | innerWidth、innerHeight 为逻辑视口。devicePixelRatio、hasFocus()、hidden、visibilityState 依赖桌面窗口快照，缺失返回空。可用 addEventListener 监听窗口 resize、focus、blur 和文档 visibilitychange。Rust 可用 Tasks::on_web_ready 读取 WebWindow::environment() 和 Host::viewport()。变化合并到最新快照，最小化或遮挡导致渲染暂停时，中间状态可能不交付。桌面状态缺失时不推断焦点与可见性。 |
 | W5 输入 | setPointerCapture、hasPointerCapture、releasePointerCapture 直接使用活动 Router。被动回调到达时指针可能已释放。事件含 bubbles、cancelable、isTrusted、timeStamp，以及来源提供的键盘、指针和滚轮字段。 |
-| W6 帧 | requestAnimationFrame 向 Scene 注册一次布局前回调。Rust 持有 AnimationFrameId，在来源窗口凭引用 take_animation_frame 或 cancel_animation_frame，脚本每 8 ms 取完成结果。时间戳和 performance.now() 共享窗口单调时钟。实际脚本执行可以晚于绘制。最多 256 个未取走请求。未使用的编号应 cancelAnimationFrame。Performance 提供 timeOrigin、mark、measure、clearMarks、clearMeasures、getEntries、getEntriesByType 和 getEntriesByName。每窗口保留最近 512 条记录，measure 按名称查找最近标记，缺失返回空。 |
+| W6 帧 | requestAnimationFrame 向 Scene 注册一次布局前回调。Rust 持有 AnimationFrameId，在来源窗口凭引用 take_animation_frame 或 cancel_animation_frame，脚本收到就绪通知后批量取结果。时间戳和 performance.now() 共享窗口单调时钟。实际脚本执行可以晚于绘制。离线预览须通过正数 advanceMs 推进合成时间，同一时间的重复布局不会消费新请求。最多 256 个未取走请求。未使用的编号应 cancelAnimationFrame。Performance 提供 timeOrigin、mark、measure、clearMarks、clearMeasures、getEntries、getEntriesByType 和 getEntriesByName。每窗口保留最近 512 条记录，measure 按名称查找最近标记，缺失返回空。 |
 | W7 滚动 | offsetWidth、offsetHeight 是变换前取整的可见布局盒尺寸，无盒时为空。scrollLeft、scrollTop 可写。Rust 使用 set_scroll_left、set_scroll_top。保留另一轴。scrollTo、scrollBy 支持双数值及含 left、top、behavior 的对象。Rust 使用 app::ScrollOptions。auto 和 instant 直接提交，smooth 使用 Ruvis 的 250 毫秒时间线，减弱动态时立即滚动。新请求中止旧滚动，布尔结果表示请求是否被接受。布局信息来自上次可见布局，无法从滚动范围精确恢复 clientWidth 等尺寸。 |
 | W8 媒体 | matchMedia 返回实时读取 matches 的对象，支持单项 width、height 及 min/max 前缀的 px 值、orientation、prefers-color-scheme 和 prefers-reduced-motion。基于最近呈现的视口，支持 change 监听。不支持的查询返回空并记录 unsupportedMedia。 |
 | W9 观察 | Rust 调用 element.observe(app::ObservationKind::Resize) 或传入 Intersection(vec![0.5])，用 take_record 取样，释放句柄结束。脚本使用窗口上的 ResizeObserver 或 IntersectionObserver。只提供水平书写的 borderBoxSize。交叉计算支持矩形裁剪和至多 128 个 threshold，默认 0。完全裁剪时报告未交叉且 boundingClientRect 为空。无自定义根、根边距和逐像素遮罩。 |

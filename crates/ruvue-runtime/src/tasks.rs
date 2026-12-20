@@ -42,7 +42,7 @@ impl Cancellation {
 }
 
 type Key = (String, String);
-type Clock = (u64, bool);
+type Clock = (Option<u64>, bool);
 
 struct Route {
     owner: Arc<Key>,
@@ -125,8 +125,13 @@ impl TaskPort {
         }
         Ok(id)
     }
-    pub(crate) fn register_clock(&self, owner: &Arc<Key>, ms: u64, repeat: bool) -> Outcome<usize> {
-        self.register(owner, Some((delay(ms)?, repeat)), false)
+    pub(crate) fn register_clock(
+        &self,
+        owner: &Arc<Key>,
+        ms: Option<u64>,
+        repeat: bool,
+    ) -> Outcome<usize> {
+        self.register(owner, Some((ms.map(delay).transpose()?, repeat)), false)
     }
     pub(crate) fn remove(&self, id: usize) {
         let mut r = self.0.registry.lock().unwrap();
@@ -427,7 +432,7 @@ impl<S> Tasks<S> {
         tick: impl FnOnce(&mut S) + 'static,
     ) -> Outcome<()> {
         let mut tick = Some(tick);
-        self.timer(key, ms, false, move |s| {
+        self.schedule(key, Some(delay(ms)?), false, move |s| {
             if let Some(f) = tick.take() {
                 f(s)
             }
@@ -439,16 +444,25 @@ impl<S> Tasks<S> {
         ms: u64,
         tick: impl FnMut(&mut S) + 'static,
     ) -> Outcome<()> {
-        self.timer(key, ms, true, tick)
+        self.schedule(key, Some(delay(ms)?), true, tick)
     }
-    fn timer(
+    /// Run on the component worker when this window has Web results.
+    /// Drain owned subscriptions here. Multiple changes can share one wake.
+    pub fn on_web_ready(
         &mut self,
         key: &'static str,
-        ms: u64,
+        deliver: impl FnMut(&mut S) + 'static,
+    ) -> Outcome<()> {
+        self.schedule(key, None, true, deliver)
+    }
+    fn schedule(
+        &mut self,
+        key: &'static str,
+        ms: Option<u64>,
         repeat: bool,
         tick: impl FnMut(&mut S) + 'static,
     ) -> Outcome<()> {
-        let clock = (delay(ms)?, repeat);
+        let clock = (ms, repeat);
         self.cancel(key);
         let id = self.port.register(&self.owner, Some(clock), false)?;
         self.entries.insert(
@@ -494,7 +508,7 @@ impl<S> Tasks<S> {
         job: impl FnOnce(Cancellation) -> T + Send + 'static,
         apply: impl FnOnce(&mut S, Outcome<T>) + 'static,
     ) -> Outcome<()> {
-        let clock = timeout.map(delay).transpose()?.map(|ms| (ms, false));
+        let clock = timeout.map(delay).transpose()?.map(|ms| (Some(ms), false));
         if !ordered
             || self
                 .entries

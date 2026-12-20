@@ -1,0 +1,38 @@
+<template>
+  <window title="Web readiness" width="320px" height="240px">
+    <canvas id="plot" class="chart"/>
+    <button @click="start()">Start</button>
+    <text>observed {{ count }}</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { count:i32 }
+impl State {
+    fn start(&mut self,tasks:&mut Tasks<Self>) {
+        let document=tasks.host().document();
+        let window=document.default_view();
+        let Some(plot)=document.get_element_by_id("plot") else{return};
+        let Some(ctx)=plot.get_context_2d() else{return};
+        if !ctx.reset() || !ctx.set_transform([1.,0.,0.,1.,0.,0.]) || !ctx.reset_transform()
+            || !ctx.round_rect([2.,2.,10.,10.],[1.,2.,1.,2.]) || !ctx.arc_to([2.,2.],[5.,5.],1.)
+            || !ctx.ellipse([5.,5.],[2.,1.],0.,0.,3.,false) || !ctx.set_line_dash(&[2.,3.]) || !ctx.stroke(){return}
+        let Some(resize)=plot.observe(app::ObservationKind::Resize) else{return};
+        let Some(visibility)=plot.observe(app::ObservationKind::Intersection(vec![0.,0.5,1.])) else{return};
+        let Some(timing)=window.observe_performance(true,true) else{return};
+        window.mark("start");
+        window.measure("paint",Some("start"),None);
+        window.clear_marks(None);
+        window.clear_measures(None);
+        let Some(id)=window.request_animation_frame() else{return};
+        self.count=0;
+        let _=tasks.on_web_ready("results",move |s|{
+            if timing.take_records().len()==2{s.count+=1}
+            if window.take_animation_frame(&id).is_some(){s.count+=1}
+            if resize.take_record().is_some(){s.count+=1}
+            if visibility.take_record().is_some_and(|v|v.is_intersecting){s.count+=1}
+        });
+    }
+}
+</script>
+<style>.chart { width: 80px; height: 50px; }</style>

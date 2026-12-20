@@ -37,8 +37,10 @@ exercise(example / "App.rv", "native", example / "smoke.json")
 exercise(example / "Drawing.rv", "native", example / "drawing.json")
 exercise(example / "Scoped.rv", "native", example / "scoped.json")
 fixtures = example.parents[1] / "apps/cli/tests/fixtures"
+exercise(fixtures / "WebReady.rv","native",fixtures / "web-frame.json")
 for engine in ("quickjs","v8"):
     exercise(fixtures / "WebFrame.rv",engine,fixtures / "web-frame.json")
+    exercise(fixtures / "NestedReveal.rv",engine,fixtures / "nested-reveal.json")
 for scale in ("1","2"):
     checked = run("test", fixtures / "CollectionEdges.rv", "--engine", "native", "--scale", scale,
                   "--scenario", fixtures / "collection-edges.json")
@@ -47,6 +49,17 @@ for scale in ("1","2"):
 exercise(example / "Collections.rv", "native", example / "collections.json")
 exercise(example / "Rows.rv", "native", example / "rows.json")
 with tempfile.TemporaryDirectory() as temp:
+    component = (fixtures / "WebFrame.rv").read_text(encoding="utf-8")
+    (Path(temp) / "Panel.rv").write_text(component.replace('<window title="Frame contracts" width="320px" height="240px">','<div>').replace('</window>', '</div>'),encoding="utf-8")
+    mixed = Path(temp) / "Mixed.rv"
+    mixed.write_text('''<template><window width="320px" height="240px"><Panel/></window></template>
+<script lang="rust">
+use crate::views::Panel;
+#[derive(Default)]
+struct State {}
+</script>''',encoding="utf-8")
+    for engine in ("quickjs","v8"):
+        exercise(mixed,engine,fixtures / "web-frame.json")
     js = Path(temp) / "JavaScript.rv"
     ts = example / "Script.rv"
     js.write_text(ts.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")

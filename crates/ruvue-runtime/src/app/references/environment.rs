@@ -6,7 +6,7 @@ pub struct AnimationFrameId(u32, std::sync::Weak<std::sync::Mutex<State>>);
 impl WebWindow {
     /// One Ruvis frame. Consume its timestamp once on the component worker.
     pub fn request_animation_frame(&self) -> Option<AnimationFrameId> {
-        if let WebValue::Number(id) = self.host().invoke(0, WebOp::RequestFrame) {
+        if let WebValue::Number(id) = self.host().invoke(0, WebOp::RequestFrame(0)) {
             Some(AnimationFrameId(id as u32, Arc::downgrade(&self.host().0)))
         } else {
             None

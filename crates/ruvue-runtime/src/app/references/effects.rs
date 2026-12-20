@@ -124,7 +124,7 @@ impl WebAnimation {
 }
 impl WebElement {
     pub fn observe(&self, kind: ObservationKind) -> Option<LayoutObserver> {
-        if let WebValue::Number(n) = self.call(WebOp::Observe(kind)) {
+        if let WebValue::Number(n) = self.call(WebOp::Observe(kind, 0)) {
             Some(LayoutObserver {
                 target: self.clone(),
                 id: n as u32,

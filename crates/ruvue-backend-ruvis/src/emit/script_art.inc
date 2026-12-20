@@ -11,13 +11,24 @@ struct Art {
 fn canvas(size: [u32; 2], scale: f32, commands: &[app::Paint]) -> Result<ui::Canvas2D, ui::Error> {
     let mut c = ui::Canvas2D::recording(size[0], size[1])?;
     c.scale(scale, scale);
-    for cmd in commands {paint(&mut c,cmd)?}
+    for cmd in commands {paint(&mut c,cmd,scale)?}
     Ok(c)
 }
-fn paint(c:&mut ui::Canvas2D,cmd:&app::Paint)->Result<(),ui::Error>{
+fn paint(c:&mut ui::Canvas2D,cmd:&app::Paint,scale:f32)->Result<(),ui::Error>{
     use app::Paint::*;
     use ui::canvas::{Brush, FillRule};
         match cmd {
+            Reset => {c.reset();c.scale(scale,scale);}
+            ResetTransform => {c.reset_transform();c.scale(scale,scale);}
+            SetTransform(m)|Transform(m)=>{
+                if matches!(cmd,SetTransform(_)){c.reset_transform();c.scale(scale,scale);}
+                let [a,b,d,e,x,y]=*m;
+                c.transform(ui::Matrix::from_row(a,b,d,e,x,y))
+            }
+            SetLineDash(d)=>c.set_line_dash(d,0.)?,
+            ArcTo(a,b,r)=>c.arc_to(*a,*b,*r)?,
+            Ellipse(p,r,t,a,b,ccw)=>c.ellipse(*p,*r,*t,*a,*b,*ccw)?,
+            RoundRect(b,r)=>c.round_rect(*b,*r)?,
             Save => c.save(),
             Restore => c.restore(),
             Translate([x, y]) => c.translate(*x, *y),
@@ -217,9 +228,9 @@ impl Ports{
             let mut depth=a.depth;
             if matches!(cmd,app::Paint::Restore)&&depth==0{return Some(())}
             if !cmd.validate(&mut depth,&mut 0){return None}
-            paint(c,&cmd).ok()?;
+            paint(c,&cmd,1.).ok()?;
             a.depth=depth;
-            if matches!(cmd,app::Paint::FillRect(_)|app::Paint::StrokeRect(_)|app::Paint::ClearRect(_)|app::Paint::Fill|app::Paint::Stroke|app::Paint::FillText(..)|app::Paint::StrokeText(..)){
+            if matches!(cmd,app::Paint::Reset|app::Paint::FillRect(_)|app::Paint::StrokeRect(_)|app::Paint::ClearRect(_)|app::Paint::Fill|app::Paint::Stroke|app::Paint::FillText(..)|app::Paint::StrokeText(..)){
                 c.sync(s,a.host).ok()?;
             }
         }

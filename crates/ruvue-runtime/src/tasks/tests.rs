@@ -349,3 +349,33 @@ fn notifier_coalesces_across_threads_and_invalidates_stale_handles() {
     assert!(port.next(None).unwrap().is_none());
     assert!(port.owner(id, false).is_none());
 }
+
+#[test]
+fn web_ready_has_no_deadline_and_coalesces_window_changes() {
+    let port = TaskPort::default();
+    let mut tasks = scope::<usize>(&port);
+    tasks.on_web_ready("web", |count| *count += 1).unwrap();
+    let mut routes = BTreeMap::new();
+    port.update_clocks(&mut routes);
+    let (&id, route) = routes.first_key_value().unwrap();
+    assert_eq!(*route, (None, true));
+    let host = tasks.host();
+    let mut view = crate::app::Viewport::default();
+    host.present(view.clone());
+    assert!(host.take_web_ready());
+    for _ in 0..1000 {
+        host.present(view.clone());
+        assert!(!host.take_web_ready());
+    }
+    view.logical = [100., 200.];
+    host.present(view);
+    host.mark_web_ready();
+    assert!(host.take_web_ready());
+    assert!(!host.take_web_ready());
+    let mut count = 0;
+    assert!(tasks.deliver(&mut count, id, true));
+    assert_eq!(count, 1);
+    tasks.cancel("web");
+    port.update_clocks(&mut routes);
+    assert!(routes.is_empty());
+}

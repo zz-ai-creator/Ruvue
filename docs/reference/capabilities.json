@@ -9964,6 +9964,15 @@
         "class",
         "placeholder"
       ],
+      "cancellation": {
+        "AbortController": "listener group",
+        "AbortSignal": [
+          "aborted",
+          "reason",
+          "throwIfAborted"
+        ],
+        "rust": "Subscription drop or remove_event_listener"
+      },
       "canvas": {
         "api": "getContext(2d)",
         "methods": [
@@ -9986,6 +9995,14 @@
           "arc",
           "quadraticCurveTo",
           "bezierCurveTo",
+          "reset",
+          "resetTransform",
+          "setTransform",
+          "transform",
+          "setLineDash",
+          "arcTo",
+          "ellipse",
+          "roundRect",
           "fillText",
           "strokeText"
         ],
@@ -10029,7 +10046,7 @@
         "query": "partial",
         "style": "native"
       },
-      "delivery": "one shared 8ms worker clock, batched frame and observation records",
+      "delivery": "window readiness notification, batched frames and observations by owner, no periodic Web timer",
       "elementQueries": [
         "querySelector",
         "querySelectorAll",
@@ -10089,7 +10106,8 @@
         "synchronous worker cancellation"
       ],
       "observers": {
-        "IntersectionObserver": "rectangular clip, up to 128 thresholds",
+        "IntersectionObserver": "rectangular clip, takeRecords, up to 128 thresholds",
+        "PerformanceObserver": "mark and measure, 512 pending",
         "ResizeObserver": "presented border box",
         "delivery": "coalesced worker"
       },
@@ -10138,7 +10156,8 @@
           "Tasks::after",
           "Tasks::every",
           "Tasks::cancel",
-          "Tasks::after_frame"
+          "Tasks::after_frame",
+          "Tasks::on_web_ready"
         ]
       },
       "transport": {
@@ -10193,7 +10212,7 @@
           "blur"
         ],
         "frames": "Scene before layout, asynchronous worker delivery, 256 pending",
-        "media": "single width/height in px, orientation, prefers-color-scheme, prefers-reduced-motion; change on sampled transitions",
+        "media": "single width/height in px, orientation, prefers-color-scheme, prefers-reduced-motion; change on presented transitions",
         "mediaEvents": [
           "change"
         ],

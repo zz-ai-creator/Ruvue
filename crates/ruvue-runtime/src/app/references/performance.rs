@@ -7,15 +7,96 @@ pub struct PerformanceEntry {
     pub start_time: f64,
     pub duration: f64,
 }
+pub(crate) struct PerformanceQueue {
+    marks: bool,
+    measures: bool,
+    pending: VecDeque<Arc<PerformanceEntry>>,
+}
+pub struct PerformanceObserver {
+    window: WebWindow,
+    id: u64,
+}
+impl PerformanceObserver {
+    pub fn observe(&self, marks: bool, measures: bool) -> bool {
+        self.window
+            .subscribe_performance(marks, measures, Some(self.id))
+            .is_some()
+    }
+    pub fn take_records(&self) -> Vec<PerformanceEntry> {
+        self.window.take_performance(self.id)
+    }
+}
+impl Drop for PerformanceObserver {
+    fn drop(&mut self) {
+        self.window
+            .host()
+            .0
+            .lock()
+            .unwrap()
+            .performance_observers
+            .remove(&self.id);
+    }
+}
 impl WebWindow {
+    pub fn observe_performance(&self, marks: bool, measures: bool) -> Option<PerformanceObserver> {
+        Some(PerformanceObserver {
+            window: self.clone(),
+            id: self.subscribe_performance(marks, measures, None)?,
+        })
+    }
+    pub(crate) fn subscribe_performance(
+        &self,
+        marks: bool,
+        measures: bool,
+        existing: Option<u64>,
+    ) -> Option<u64> {
+        let host = self.host();
+        if !marks && !measures {
+            return None;
+        }
+        let id = existing.unwrap_or_else(|| host.next_subscription());
+        let mut s = host.0.lock().unwrap();
+        if existing.is_some() {
+            let q = s.performance_observers.get_mut(&id)?;
+            q.marks = marks;
+            q.measures = measures;
+            return Some(id);
+        }
+        if s.performance_observers.len() >= 256 {
+            return None;
+        }
+        s.performance_observers.insert(
+            id,
+            PerformanceQueue {
+                marks,
+                measures,
+                pending: VecDeque::new(),
+            },
+        );
+        Some(id)
+    }
+    pub(crate) fn take_performance(&self, id: u64) -> Vec<PerformanceEntry> {
+        let host = self.host();
+        let mut s = host.0.lock().unwrap();
+        let Some(q) = s.performance_observers.get_mut(&id) else {
+            return vec![];
+        };
+        let mut entries = q
+            .pending
+            .drain(..)
+            .map(|entry| (*entry).clone())
+            .collect::<Vec<_>>();
+        entries.sort_by(|a, b| a.start_time.total_cmp(&b.start_time));
+        entries
+    }
     pub fn time_origin(&self) -> f64 {
         self.host().0.lock().unwrap().origin.1
     }
     pub fn mark(&self, name: &str) -> PerformanceEntry {
-        let mut s = self.host().0.lock().unwrap();
+        let s = self.host().0.lock().unwrap();
         let start_time = s.origin.elapsed_at(std::time::Instant::now());
         record(
-            &mut s,
+            s,
             PerformanceEntry {
                 name: name.into(),
                 entry_type: "mark",
@@ -30,7 +111,7 @@ impl WebWindow {
         start: Option<&str>,
         end: Option<&str>,
     ) -> Option<PerformanceEntry> {
-        let mut s = self.host().0.lock().unwrap();
+        let s = self.host().0.lock().unwrap();
         let at = |key: &str| {
             s.performance
                 .iter()
@@ -47,7 +128,7 @@ impl WebWindow {
             None => s.origin.elapsed_at(std::time::Instant::now()),
         };
         Some(record(
-            &mut s,
+            s,
             PerformanceEntry {
                 name: name.into(),
                 entry_type: "measure",
@@ -94,11 +175,38 @@ impl WebWindow {
         entries
     }
 }
-fn record(s: &mut State, entry: PerformanceEntry) -> PerformanceEntry {
+fn record(mut s: std::sync::MutexGuard<'_, State>, entry: PerformanceEntry) -> PerformanceEntry {
+    let was_ready = s.web_ready;
     if s.performance.len() >= 512 {
         s.performance.pop_front();
     }
+    let mut shared = None;
+    for queue in s.performance_observers.values_mut() {
+        let enabled = if entry.entry_type == "mark" {
+            queue.marks
+        } else {
+            queue.measures
+        };
+        if enabled {
+            if queue.pending.len() == 512 {
+                queue.pending.pop_front();
+            }
+            queue.pending.push_back(
+                shared
+                    .get_or_insert_with(|| Arc::new(entry.clone()))
+                    .clone(),
+            );
+        }
+    }
     s.performance.push_back(entry.clone());
+    if shared.is_some() && !was_ready {
+        s.web_ready = true;
+        let wake = s.wake.clone();
+        drop(s);
+        if let Some(wake) = wake {
+            wake()
+        }
+    }
     entry
 }
 #[test]
@@ -115,4 +223,22 @@ fn named_timing() {
     assert!(w.measure("x", Some("a"), None).is_none());
     w.clear_measures(None);
     assert_eq!(w.get_entries().len(), 1);
+}
+
+#[test]
+fn performance_observers_retain_queued_records_until_drained() {
+    let host = Host::default();
+    let window = host.document().default_view();
+    let observer = window.observe_performance(true, false).unwrap();
+    window.mark("a");
+    assert!(observer.observe(true, false));
+    window.clear_marks(None);
+    assert!(host.take_web_ready());
+    assert_eq!(observer.take_records()[0].name, "a");
+    assert!(observer.take_records().is_empty());
+    window.measure("b", None, None);
+    assert!(!host.take_web_ready());
+    drop(observer);
+    window.mark("c");
+    assert!(!host.take_web_ready());
 }

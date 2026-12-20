@@ -30,10 +30,11 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         entry["timing"] = json!(match name {
             "animate" => "synchronous handle, asynchronous playback",
             "scrollTo" | "scrollBy" => "synchronous acceptance, asynchronous smooth motion",
-            "matchMedia" => "synchronous last presented viewport, sampled changes",
+            "matchMedia" => "synchronous last presented viewport, readiness-driven changes",
             "requestAnimationFrame" => "before layout, asynchronous delivery",
             "addEventListener" | "removeEventListener" =>
                 "synchronous registration, passive worker delivery",
+            "PerformanceObserver" => "worker delivery on matching entries",
             "ResizeObserver" | "IntersectionObserver" => "presented layout, coalesced delivery",
             "readText" | "writeText" => "desktop asynchronous",
             "getBoundingClientRect" | "offsetWidth" | "offsetHeight" => "last visible layout",
@@ -138,6 +139,16 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
         "performance.now" => {
             return Ok(
                 json!({"name":name,"level":"partial","rust":"WebWindow::performance_now","jsTs":"document.defaultView.performance.now()"}),
+            );
+        }
+        "PerformanceObserver" => {
+            return Ok(
+                json!({"name":name,"level":"partial","rust":"WebWindow::observe_performance","jsTs":"document.defaultView.PerformanceObserver","entryTypes":["mark","measure"],"delivery":"on readiness, 512 pending per observer"}),
+            );
+        }
+        "AbortController" | "AbortSignal" => {
+            return Ok(
+                json!({"name":name,"level":"partial","rust":"Subscription drop or WebElement::remove_event_listener","jsTs":"document.defaultView.AbortController","scope":"listener cancellation, reason, throwIfAborted"}),
             );
         }
         "ResizeObserver" | "IntersectionObserver" => {

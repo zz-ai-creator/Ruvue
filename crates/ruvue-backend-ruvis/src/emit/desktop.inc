@@ -118,7 +118,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     }
     // Native workers wake this loop on reply. Submit input on this pass and
     // drain ready replies on wake. Keep arm() as the deadline watchdog.
-    if false /* @native_frame */ && (view.bridge.session.worker.queued() != 0 || view.bridge.session.worker.busy()) {
+    if view.bridge.session.worker.queued() != 0 || view.bridge.session.worker.busy() {
         match view.bridge.frame() {
             Ok(true) => view.sync(scene),
             Ok(false) => {}
@@ -173,6 +173,13 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
         Err(e)=>view.fail(e),
     }
     if let Err(e)=view.bridge.native_message(None){view.fail(e);return}
+    if !view.bridge.session.worker.busy() && (view.bridge.app.web_ready()||view.bridge.session.worker.queued()>0){
+        match view.bridge.frame(){
+            Ok(true)=>view.sync(scene),
+            Ok(false)=>{},
+            Err(e)=>{view.fail(e);return}
+        }
+    }
     let schedule = view.bridge.timers.clone();
     view.clocks.retain(|i, clock| {
         if schedule.contains_key(i) {
@@ -183,6 +190,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
         }
     });
     for (i, (ms, repeat)) in schedule {
+        let Some(ms)=ms else{continue};
         if !view.clocks.contains_key(&i) {
             let weak = Rc::downgrade(state);
             let clock = scene
@@ -412,6 +420,10 @@ fn desktop_parts(
             trace.publish(s,stats,mounted,bridge.session.worker.profiled_submissions(),bridge.session.worker.take_profile(),bridge.binding_ns.replace(0).unwrap_or_default());
         }
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
+        if view.bridge.mounted && !view.bridge.session.worker.busy() && view.bridge.app.web_ready(){
+            if view.bridge.timers.values().any(|(delay,_)|delay.is_none()){w.update(Vec::new);}
+            else{view.bridge.app.take_web_ready();}
+        }
         if view.failure.is_none() && view.bridge.mounted {
             let WindowState { bridge, live, .. } = &mut *view;
             match bridge.layout_events(live, s) {

@@ -365,10 +365,21 @@ impl Host {
     }
     #[doc(hidden)]
     pub fn observe_window(&self, snapshot: WindowSnapshot, event: WindowEvent) {
+        let before = self.web_environment();
         self.desktop_call(|e| {
             e.snapshot = Some(snapshot);
             e.notify(event);
         });
+        if before != self.web_environment() {
+            let mut state = self.0.lock().unwrap();
+            if !std::mem::replace(&mut state.web_ready, true) {
+                let wake = state.wake.clone();
+                drop(state);
+                if let Some(wake) = wake {
+                    wake()
+                }
+            }
+        }
     }
 }
 

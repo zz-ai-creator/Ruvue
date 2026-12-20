@@ -10,37 +10,41 @@ fn web_intersection(scene:&Scene,h:Handle,rect:ruvue_runtime::app::DomRect)->ruv
 #[derive(Default)]
 struct WebEffects {
     serial:u32,
-    observations:BTreeMap<u32,ruvue_runtime::app::LayoutSubscription>,
+    directions:BTreeMap<u64,([usize;2],ruvue_runtime::app::SelectionDirection)>,
+    observations:BTreeMap<u32,(u64,ruvue_runtime::app::LayoutSubscription)>,
     animations:BTreeMap<u32,(u64,ui::ClockId,u64,bool)>,
 }
 impl WebEffects {
-    fn presented(&mut self,live:&Live,scene:&Scene){
-        self.observations.retain(|_,sub|{
-            let Some((_,node))=live.by_instance(sub.instance) else{return false};
+    fn presented(&mut self,live:&Live,scene:&Scene)->bool{
+        self.directions.retain(|&id,(offsets,_)|live.by_instance(id).and_then(|(_,node)|scene.editor(node.handle)).is_some_and(|ed|ed.selection_offsets()==*offsets));
+        let mut ready=false;
+        self.observations.retain(|_,(owner,sub)|{
+            let Some((_,node))=live.by_instance(sub.instance) else{ready|=*owner!=0;return *owner!=0};
+            let pending=sub.pending.is_some();
             if let Ok(Some(bounds))=scene.layout_bounds(node.handle){
                 use ruvue_runtime::app::DomRect;
                 let [x,y,w,h]=bounds.map(f64::from);
                 sub.sample(web_intersection(scene,node.handle,DomRect::new(x,y,w,h)));
             }else{sub.no_box()}
+            ready|=!pending&&sub.pending.is_some();
             true
         });
-
+        ready
     }
     fn apply(&mut self,instance:u64,h:Handle,scene:&mut Scene,op:ruvue_runtime::app::WebOp)->ruvue_runtime::app::WebValue{
         use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError,LayoutSubscription};
-        if matches!(op,W::Observe(_)|W::Animate(..)){
+        if matches!(op,W::Observe(..)|W::Animate(..)){
             if self.observations.len()+self.animations.len()>=512||self.serial==u32::MAX{return V::Failure(WebError::ResourceLimit)}
             self.serial+=1;
         }
         match op{
-            W::Observe(kind)=>{
+            W::Observe(kind,owner)=>{
                 if let ruvue_runtime::app::ObservationKind::Intersection(values)=&kind
                     && (values.len()>128||values.iter().any(|v|!(0.0..=1.).contains(v))){return V::Missing}
-                self.observations.insert(self.serial,LayoutSubscription::new(instance,kind));
+                self.observations.insert(self.serial,(owner,LayoutSubscription::new(instance,kind)));
                 V::Number(self.serial.into())
             }
-            W::Unobserve(id)=>V::Bool(self.observations.get(&id).is_some_and(|s|s.instance==instance)&&self.observations.remove(&id).is_some()),
-            W::ReadObservation(id)=>self.observations.get_mut(&id).filter(|s|s.instance==instance)
+            W::ReadObservation(id)=>self.observations.get_mut(&id).map(|(_,s)|s).filter(|s|s.instance==instance)
                 .and_then(|s|s.pending.take()).map(V::Layout).unwrap_or(V::Missing),
             W::Animate(frames,duration,scope)=>{
                 if !(2..=128).contains(&frames.len()){return V::Missing}

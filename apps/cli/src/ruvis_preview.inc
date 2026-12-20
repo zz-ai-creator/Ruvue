@@ -210,6 +210,8 @@ impl Preview {
             }
             self.paint_frame()?;
             #[cfg(feature="script")]
+            if self.bridge.dispatch_ready().map_err(|e|e.to_string())? {continue;}
+            #[cfg(feature="script")]
             if self.bridge.layout_events(&mut self.live, &self.scene).map_err(|e|e.to_string())? {
                 continue;
             }
@@ -238,7 +240,7 @@ impl Preview {
             }
             self.due.retain(|i, _| self.bridge.timers.contains_key(i));
             for (&i, &(ms, _)) in &self.bridge.timers {
-                self.due.entry(i).or_insert(self.now + ms);
+                if let Some(ms)=ms {self.due.entry(i).or_insert(self.now + ms);}
             }
             edited || published
         };
@@ -338,7 +340,7 @@ impl Preview {
                     return Err("Too many timer events in one step".into());
                 }
                 self.tick_scene(time);
-                let (period, repeat) = self.bridge.timers[&i];
+                let (Some(period), repeat) = self.bridge.timers[&i] else {unreachable!()};
                 if repeat {
                     self.due.insert(i, time + period);
                 } else {

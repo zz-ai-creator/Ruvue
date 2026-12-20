@@ -25,6 +25,22 @@ impl ruvue_runtime::app::Tree for WebTree<'_> {
     fn id(&self,key:&Key)->Option<&str>{self.live.mounted.get(key)?.semantics.element_id.as_deref()}
     fn has_class(&self,key:&Key,name:&str)->bool{self.classes(key).any(|c|c==name)}
 }
+type WebFrames=std::rc::Rc<RefCell<BTreeMap<u32,(u64,Result<f64,ui::FrameId>)>>>;
+fn request_web_frame(scene:&mut Scene,frames:WebFrames,id:u32,app:ruvue_runtime::app::Host)->Result<ui::FrameId,ui::Error>{
+    let requested=scene.clock_time();
+    scene.request_frame(scene.root(),move |scene,time|{
+        // Offline layout may render repeatedly without advancing the synthetic clock.
+        if requested==Some(time){
+            match request_web_frame(scene,frames.clone(),id,app){
+                Ok(handle)=>if let Some((_,slot))=frames.borrow_mut().get_mut(&id){*slot=Err(handle)},
+                Err(_)=>{frames.borrow_mut().remove(&id);}
+            }
+        }else if let Some((_,slot))=frames.borrow_mut().get_mut(&id){
+            *slot=Ok(app.frame_timestamp(time));
+            app.mark_web_ready();
+        }
+    })
+}
 impl Bridge {
     fn service_web(&self,live:&mut Live,scene:&mut Scene)->bool{
         self.effects.borrow_mut().animations.retain(|_,(instance,id,_,_)|{
@@ -52,40 +68,38 @@ impl Bridge {
                     });
                     return V::Bool(true)
                 }
-                W::Drain(ids,subscriptions)=>{
-                    let mut frames=self.web_frames.borrow_mut();
-                    let mut effects=self.effects.borrow_mut();
-                    let times=ids.iter().filter_map(|&id|{
-                        let &Ok(time)=frames.get(&id)? else{return None};
-                        frames.remove(&id);
-                        Some((id,time))
-                    }).collect();
-                    let records=subscriptions.iter().filter_map(|&id|match effects.observations.get_mut(&id){
-                        Some(sub)=>sub.pending.take().map(|record|(id,Some(record))),
-                        None=>Some((id,None))
-                    }).collect();
+                W::Drain(owner) if *owner!=0=>{
+                    let mut times=Vec::new();
+                    self.web_frames.borrow_mut().retain(|&id,(route,value)|{
+                        if route==owner && let Ok(time)=value {times.push((id,*time));return false}
+                        true
+                    });
+                    let mut records=Vec::new();
+                    self.effects.borrow_mut().observations.retain(|&id,(route,sub)|{
+                        if route!=owner{return true}
+                        if live.by_instance(sub.instance).is_none(){records.push((id,None));return false}
+                        if let Some(value)=sub.pending.take(){records.push((id,Some(value)))}
+                        true
+                    });
                     return V::Batch((times,records))
                 }
-                W::RequestFrame=>{
+                W::RequestFrame(owner)=>{
                     let frames=self.web_frames.clone();
                     if frames.borrow().len()>=256{return V::Failure(ruvue_runtime::app::WebError::FrameLimit)}
                     let mut id=self.frame_serial.get().wrapping_add(1).max(1);
                     while frames.borrow().contains_key(&id){id=id.wrapping_add(1).max(1)}
                     self.frame_serial.set(id);
-                    let app=self.app.clone();
-                    let Ok(handle)=scene.request_frame(scene.root(),move |_,time|{
-                        if let Some(slot)=frames.borrow_mut().get_mut(&id){*slot=Ok(app.frame_timestamp(time))}
-                    }) else{return V::Missing};
-                    self.web_frames.borrow_mut().insert(id,Err(handle));
+                    let Ok(handle)=request_web_frame(scene,frames,id,self.app.clone()) else{return V::Missing};
+                    self.web_frames.borrow_mut().insert(id,(*owner,Err(handle)));
                     self.web_dirty.set(true);
                     return V::Number(id.into())
                 }
                 W::CancelFrame(id)=>return V::Bool(match self.web_frames.borrow_mut().remove(id){
-                    Some(Err(handle))=>scene.cancel_frame(handle),Some(Ok(_))=>true,None=>false
+                    Some((_,Err(handle)))=>scene.cancel_frame(handle),Some((_,Ok(_)))=>true,None=>false
                 }),
                 W::TakeFrame(id)=>{
                     let mut frames=self.web_frames.borrow_mut();
-                    if let Some(&Ok(time))=frames.get(id){frames.remove(id);return V::Number(time)}
+                    if let Some(&(_,Ok(time)))=frames.get(id){frames.remove(id);return V::Number(time)}
                     return V::Missing
                 }
                 _=>{}
@@ -116,6 +130,10 @@ impl Bridge {
                 }
                 _=>{}
             }
+            if let W::Unobserve(id)=op{
+                let mut effects=self.effects.borrow_mut();
+                return V::Bool(effects.observations.get(&id).is_some_and(|(_,s)|s.instance==instance)&&effects.observations.remove(&id).is_some())
+            }
             let Some((key,node))=live.by_instance(instance) else{
                 return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
             };
@@ -128,7 +146,7 @@ impl Bridge {
                 if ok{self.web_dirty.set(true)}
                 return V::Bool(ok)
             }
-            if matches!(op,W::Observe(_)|W::Unobserve(_)|W::ReadObservation(_)|W::AnimationTime(_)|W::AnimationPaused(_)|W::Animate(..)|W::PauseAnimation(..)|W::CancelAnimation(_)){
+            if matches!(op,W::Observe(..)|W::ReadObservation(_)|W::AnimationTime(_)|W::AnimationPaused(_)|W::Animate(..)|W::PauseAnimation(..)|W::CancelAnimation(_)){
                 let read=matches!(op,W::AnimationTime(_)|W::AnimationPaused(_)|W::ReadObservation(_));
                 let result=self.effects.borrow_mut().apply(instance,h,scene,op);
                 if !read&&matches!(result,V::Number(_)|V::Bool(true)){self.web_dirty.set(true)}
@@ -171,7 +189,16 @@ impl Bridge {
                     return match op{
                         W::Value=>V::Text(editor.text().into()),
                         W::TextLength=>V::Number(editor.text().encode_utf16().count() as f64),
-                        _=>{let [a,b]=editor.selection_offsets();V::Text(if a>b{"backward"}else if a<b{"forward"}else{"none"}.into())}
+                        _=>{
+                            use ruvue_runtime::app::SelectionDirection::*;
+                            let [a,b]=editor.selection_offsets();
+                            let mut effects=self.effects.borrow_mut();
+                            let direction=match effects.directions.get(&instance){
+                                Some((offsets,d)) if *offsets==[a,b]=>*d,
+                                _=>{effects.directions.remove(&instance);if a>b{Backward}else if a<b{Forward}else{None}}
+                            };
+                            V::Text(match direction{Backward=>"backward",Forward=>"forward",None=>"none"}.into())
+                        }
                     }
                 }
                 W::Connected=>return V::Bool(true),
@@ -241,9 +268,28 @@ impl Bridge {
                 W::ScrollIntoView=>{
                     let mut next=tree.parent(key);
                     let mut found=false;
+                    let mut child=h;
+                    let mut bounds=scene.layout_bounds(h).ok().flatten();
                     while let Some(at)=next{
                         let p=live.mounted[at].handle;
-                        if scene.scroll_range(p).is_some(){scene.stop_scroll(p);found|=scene.reveal(p,h).is_ok();}
+                        if let Some((y,_))=scene.scroll_range(p){
+                            scene.stop_scroll(p);
+                            let x=scene.horizontal_range(p).map_or(0.,|range|range.0);
+                            let result=if let (Some([l,t,w,height]),Ok(Some([px,py,pw,ph])))=(bounds,scene.layout_bounds(p)){
+                                let nearest=|start:f32,len:f32,size:f32| {
+                                    if start<0.&&start+len>size{0.}
+                                    else if start<0.{start}
+                                    else{(start+len-size).max(0.).min(start)}
+                                };
+                                scene.scroll_xy(p,x+f64::from(nearest(l-px,w,pw)),y+f64::from(nearest(t-py,height,ph)))
+                            }else{scene.reveal(p,child)};
+                            found|=result.is_ok();
+                            if let Some(rect)=bounds.as_mut(){
+                                rect[0]-=(scene.horizontal_range(p).map_or(0.,|r|r.0)-x) as f32;
+                                rect[1]-=(scene.scroll_range(p).map_or(0.,|r|r.0)-y) as f32;
+                            }else{bounds=scene.layout_bounds(p).ok().flatten();}
+                            child=p;
+                        }
                         next=tree.parent(at);
                     }
                     found
@@ -255,7 +301,13 @@ impl Bridge {
                     let [a,b]=if let W::SetSelectionRange(a,b,_)=op{[a.min(b).min(len),b.min(len)]}else{[0,len]};
                     let (Some(start),Some(end))=(byte_offset(text,a),byte_offset(text,b)) else{return V::Bool(false)};
                     let backward=matches!(op,W::SetSelectionRange(_,_,ruvue_runtime::app::SelectionDirection::Backward));
-                    if backward{scene.set_editor_selection(h,end,start)}else{scene.set_editor_selection(h,start,end)}.is_ok()
+                    let offsets=if backward{[end,start]}else{[start,end]};
+                    if scene.set_editor_selection(h,offsets[0],offsets[1]).is_err(){return V::Bool(false)}
+                    let mut effects=self.effects.borrow_mut();
+                    if let W::SetSelectionRange(_,_,direction)=op{
+                        effects.directions.insert(instance,(offsets,direction));
+                    }else{effects.directions.remove(&instance);}
+                    true
                 }
                 W::Undo|W::InsertText(_) if scene.focused()==Some(h) && scene.editor(h).is_some_and(|e|!e.is_read_only())=>{
                     if let W::InsertText(text)=op{ text.len()<=65536 && scene.edit(ui::Edit::Commit(text)) }

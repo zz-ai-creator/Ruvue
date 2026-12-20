@@ -4,61 +4,103 @@ function __newTimers(observe) {
     // Window identity survives component boundaries. Resource ownership stays local.
     const nodes=new WeakSet();
     const frameOwners=new Map();
-    const layouts=new Map(),pollers=new Set();
+    const layouts=new Map(),deliveries=new Set();
     const call=(...args)=>JSON.parse(__rvHost(...args));
-    let serial=0,pulse;
-    function syncPulse(){
-        if(!(frameOwners.size||layouts.size||pollers.size)){
-            tasks.delete(pulse);pulse=undefined;
-        }else if(!pulse){
-            pulse=++serial;
-            tasks.set(pulse,{fn:flush,ms:8,repeat:true})
+    const signals=new WeakMap();
+    class AbortController{
+        constructor(){
+            const state={aborted:false,reason:undefined,callbacks:new Set()};
+            const signal=Object.freeze({
+                get aborted(){return state.aborted},
+                get reason(){return state.reason},
+                throwIfAborted(){if(state.aborted)throw state.reason}
+            });
+            signals.set(signal,state);
+            Object.defineProperty(this,"signal",{value:signal})
+        }
+        abort(reason){
+            const state=signals.get(this.signal);
+            if(state.aborted)return;
+            state.aborted=true;
+            state.reason=reason===undefined?Object.assign(Error("Aborted"),{name:"AbortError"}):reason;
+            for(const cancel of state.callbacks)cancel();
+            state.callbacks.clear()
         }
     }
+    function cancellation(options){
+        if(options?.signal==null)return;
+        const state=signals.get(options.signal);
+        if(!state)throw TypeError("Expected an AbortSignal from this window");
+        return state
+    }
+    function bindAbort(state,cancel){
+        if(!state)return;
+        state.callbacks.add(cancel);
+        return ()=>state.callbacks.delete(cancel)
+    }
+    let serial=0, owner;
+    const route=()=>owner??=call("subscription");
+    const intersectionEntry=(target,{rect,intersectionRect,intersectionRatio,isIntersecting})=>({target,boundingClientRect:rect,intersectionRect,intersectionRatio,isIntersecting});
     function flush(){
         let error;
         const invoke=fn=>{try{const result=fn();if(observe&&result!==undefined)observe(result)}catch(e){error??=e}};
         if(frameOwners.size||layouts.size){
-            const reply=call("web","0",JSON.stringify({drain:[[...frameOwners.keys()],[...layouts.keys()]]}));
+            const reply=call("web","0",JSON.stringify({drain:route()}));
             if(reply){
                 const [frames,records]=reply;
+                for(const [id,record] of records){
+                    const row=layouts.get(id);
+                    if(row)row.pending=record
+                }
                 for(const [id,time] of frames){
                     const row=frameOwners.get(id);
                     if(!row)continue;
                     frameOwners.delete(id);
                     row.ids.delete(id);
-                    invoke(()=>row.fn(time))
+                    invoke(()=>row.fn.call(row.view,time))
                 }
                 const batches=new Map();
-                for(const [id,record] of records){
+                for(const [id] of records){
                     const row=layouts.get(id);
-                    if(!row)continue;
-                    const {target,observer}=row;
+                    if(!row||row.pending===undefined)continue;
+                    const {target,observer,pending:record}=row;
                     if(!record){observer.unobserve(target);continue}
-                    const {rect,intersectionRect,intersectionRatio,isIntersecting}=record;
+                    const {rect}=record;
                     if(!batches.has(observer))batches.set(observer,[]);
                     batches.get(observer).push([id,observer.kind==="resize"?{target,borderBoxSize:[{inlineSize:rect.width,blockSize:rect.height}]}:
-                        {target,boundingClientRect:rect,intersectionRect,intersectionRatio,isIntersecting}]);
+                        intersectionEntry(target,record)]);
                 }
                 for(const [observer,batch] of batches){
-                    const active=batch.filter(([id,entry])=>observer.targets.get(entry.target.token)===id).map(([,entry])=>entry);
+                    const active=[];
+                    for(const [id,entry] of batch){
+                        const row=layouts.get(id);
+                        if(row?.pending){row.pending=undefined;active.push(entry)}
+                    }
                     if(active.length)invoke(()=>observer.fn(active,observer))
                 }
             }
         }
-        for(const fn of [...pollers])if(pollers.has(fn))invoke(fn);
-        syncPulse();
+        for(const fn of [...deliveries])if(deliveries.has(fn))invoke(fn);
+
         if(error)throw error
     }
     const tick = id => {
+        if(id===0)return flush();
         const task = tasks.get(id);
         if (!task) return;
         if (!task.repeat) task.clear(id);
-        const result = task.fn();
+        const result = task.fn.call(task.view);
         if (observe) observe(result);
     };
-    if (!observe) globalThis.__rvClockTick = tick;
-    const entries = () => Array.from(tasks, ([id, t]) => [id, t.ms, t.repeat]);
+    if (!observe) {
+        globalThis.__rvClockTick = tick;
+        globalThis.__rvWebReady = flush;
+    }
+    const entries = () => {
+        const routes=Array.from(tasks, ([id,t])=>[id,t.ms,t.repeat]);
+        if(frameOwners.size||layouts.size||deliveries.size)routes.push([0,null,true]);
+        return routes;
+    };
     return {
         tick, entries,
         snapshot: () => JSON.stringify(entries()),
@@ -79,10 +121,10 @@ function __newTimers(observe) {
             if (dispose) dispose(() => {
                 if(!live)return;
                 for (const row of listeners.values()) detach(row);
-                for(const fn of environmentPollers)pollers.delete(fn);
-                environmentPollers.clear();syncPulse();
+                for(const cleanup of environmentHandlers)cleanup();
+                environmentHandlers.clear();
                 for(const observer of observers)observer.disconnect();
-                if(textId){pollers.delete(readTextResult);syncPulse();call("cancelText",textId);rejectText(Error("Component disposed"));textId=rejectText=undefined}
+                if(textId){deliveries.delete(readTextResult);call("cancelText",textId);rejectText(Error("Component disposed"));textId=rejectText=undefined}
                 if(animationScope)web("0",{releaseAnimations:animationScope});
                 for(const id of frames.keys()) cancelAnimationFrame(id);
                 live = false;
@@ -95,7 +137,7 @@ function __newTimers(observe) {
                     throw TypeError("Expected a live component, callback and positive 32-bit delay in ms");
                 const id = ++serial;
                 owned.add(id);
-                tasks.set(id, { fn, ms, repeat, clear });
+                tasks.set(id, { fn, ms, repeat, clear, view:defaultView });
                 return id;
             }
             const send = (name, ...args) => live && call(name, ...args);
@@ -125,8 +167,9 @@ function __newTimers(observe) {
             }
             const listeners = new Map();
             function forget(row) {
+                row.unlink?.();
                 listeners.delete(row.id);
-                if (!listeners.size) {pollers.delete(deliver);syncPulse()}
+                if (!listeners.size) {deliveries.delete(deliver);}
             }
             function detach(row) {
                 call("unsubscribe",String(row.id));
@@ -149,6 +192,9 @@ function __newTimers(observe) {
                 if (error) throw error;
             }
             function listener(el,type,fn,options,remove) {
+                if(!live)return false;
+                const signal=remove?undefined:cancellation(options);
+                if(signal?.aborted)return false;
                 let removed = false;
                 const capture = typeof options === "boolean" ? options : !!options?.capture;
                 for (const row of listeners.values()) {
@@ -168,8 +214,10 @@ function __newTimers(observe) {
                 const once=!!options?.once, id=call("subscription");
                 if (!web(el.token,{subscribe:[type,capture,once,id]}))
                     return false;
-                listeners.set(id,{type,capture,once,el,fn,id});
-                pollers.add(deliver);syncPulse();
+                const row={type,capture,once,el,fn,id};
+                row.unlink=bindAbort(signal,()=>detach(row));
+                listeners.set(id,row);
+                deliveries.add(deliver);
                 return true;
             }
             // Identity is scoped to a component and an instance. Engines that
@@ -234,25 +282,37 @@ function __newTimers(observe) {
                     if(options!==undefined)throw TypeError("Observer options unsupported");
                     target=reference(target.token);
                     if(this.targets.has(target.token))return;
-                    const id=web(target.token,{observe:this.kind==="resize"?"resize":{intersection:this.thresholds}});
-                    if(id==null)throw Error("Observation unavailable");
+                    const id=web(target.token,{observe:[this.kind==="resize"?"resize":{intersection:this.thresholds},route()]});
+                    if(!id)throw Error("Observation unavailable");
                     this.targets.set(target.token,id);
                     observers.add(this);
                     layouts.set(id,{target,observer:this});
-                    syncPulse();
+
                 }
                 unobserve(target){
                     if(!nodes.has(target))return;
                     const id=this.targets.get(target.token);
                     if(!this.targets.delete(target.token))return;
                     web(target.token,{unobserve:id});
-                    layouts.delete(id);syncPulse();
+                    layouts.delete(id);
                     if(!this.targets.size)observers.delete(this)
                 }
                 disconnect(){for(const id of this.targets.values())this.unobserve(layouts.get(id).target)}
             }
             class ResizeObserver extends Observer{constructor(fn){super("resize",fn)}}
-            class IntersectionObserver extends Observer{constructor(fn,options){
+            class IntersectionObserver extends Observer{
+                takeRecords(){
+                    const entries=[];
+                    for(const id of this.targets.values()){
+                        const row=layouts.get(id),target=row.target;
+                        if(row.pending===null)continue;
+                        const record=row.pending??web(target.token,{readObservation:id});
+                        row.pending=undefined;
+                        if(record)entries.push(intersectionEntry(target,record))
+                    }
+                    return entries
+                }
+                constructor(fn,options){
                 super("intersection",fn);
                 if(options&&Object.keys(options).some(k=>k!=="threshold"))throw TypeError("Observer options unsupported");
                 const values=[].concat(options?.threshold??0);
@@ -268,12 +328,12 @@ function __newTimers(observe) {
                     readTextResult=()=>{
                         const result=call("textResult",id);
                         if(!result)return;
-                        pollers.delete(readTextResult);readTextResult=undefined;
+                        deliveries.delete(readTextResult);readTextResult=undefined;
                         textId=rejectText=undefined;
                         if("Err" in result)reject(Error(result.Err));
                         else resolve(args[0]==="readText" ? result.Ok??"" : undefined);
                     };
-                    pollers.add(readTextResult);syncPulse()
+                    deliveries.add(readTextResult);
                 })
             }
             const frames=new Set();
@@ -284,52 +344,98 @@ function __newTimers(observe) {
                 frameOwners.delete(id);
                 row.ids.delete(id);
                 web("0",{cancelFrame:id});
-                syncPulse()
+
             }
             function requestAnimationFrame(fn){
                 if(typeof fn!=="function")throw TypeError("Expected a frame callback");
-                const id=web("0","requestFrame");
-                if(id==null)return null;
+                const id=web("0",{requestFrame:route()});
+                if(!id)return null;
                 frames.add(id);
-                frameOwners.set(id,{ids:frames,fn});
-                syncPulse();
+                frameOwners.set(id,{ids:frames,fn,view:defaultView});
+
                 return id
             }
-            const environmentPollers=new Set();
+            const environmentHandlers=new Set();
             function environmentEvents(types,read,details=()=>({})){
                 const rows=new Map();
                 let previous;
-                function poll(){
+                function cleanup(){
+                    for(const set of rows.values())for(const row of set.values())row.unlink?.();
+                    rows.clear();
+                    environmentHandlers.delete(cleanup);
+                    deliveries.delete(deliverEnvironment)
+                }
+                function deliverEnvironment(){
                     const next=read();
                     if(!live||!next)return;
                     const before=previous;previous=next;
                     if(!before)return;
-                    for(const [type,set] of rows){
+                    let error;
+                    const batch=Array.from(rows,([type,set])=>[type,set,[...set]]);
+                    for(const [type,set,handlers] of batch){
                         if(next[type]===before[type]||next[type]==null||before[type]==null)continue;
                         if((type==="focus"||type==="blur")&&!next[type])continue;
-                        for(const [fn,target] of [...set])if(set.has(fn)){
-                            fn.call(target,Object.freeze({type,target,currentTarget:target,...details(next)}))
+                        for(const [fn,row] of handlers){
+                            if(!live||rows.get(type)!==set||set.get(fn)!==row)continue;
+                            const {target}=row;
+                            if(row.once)target.removeEventListener(type,fn);
+                            try{fn.call(target,Object.freeze({type,target,currentTarget:target,...details(next)}))}
+                            catch(e){error??=e}
                         }
                     }
+                    if(error)throw error
                 }
                 return {
-                    addEventListener(type,fn){
+                    addEventListener(type,fn,options){
+                        const signal=cancellation(options);
+                        if(signal?.aborted)return false;
                         if(!live||!types.includes(type)||typeof fn!=="function")return false;
-                        if(!rows.size){previous=read();environmentPollers.add(poll);pollers.add(poll);syncPulse()}
+                        if(!rows.size){previous=read();environmentHandlers.add(cleanup);deliveries.add(deliverEnvironment);}
                         if(!rows.has(type))rows.set(type,new Map());
-                        rows.get(type).set(fn,this);
+                        if(!rows.get(type).has(fn))rows.get(type).set(fn,{target:this,once:!!options?.once,unlink:bindAbort(signal,()=>this.removeEventListener(type,fn))});
                         return true
                     },
                     removeEventListener(type,fn){
                         const set=rows.get(type);
-                        if(!set?.delete(fn))return false;
+                        if(!set?.has(fn))return false;
+                        set.get(fn).unlink?.();
+                        set.delete(fn);
                         if(!set.size)rows.delete(type);
-                        if(!rows.size){environmentPollers.delete(poll);pollers.delete(poll);syncPulse()}
+                        if(!rows.size)cleanup();
                         return true
                     }
                 }
             }
             const timing=(key,a,b,c)=>live?call("performance",JSON.stringify([key,a,b,c])):null;
+            class PerformanceObserver{
+                constructor(fn){
+                    if(typeof fn!=="function")throw TypeError("Expected observer callback");
+                    this.deliver=()=>{
+                        const entries=this.takeRecords();
+                        if(entries.length)fn.call(this,{
+                            getEntries:()=>entries.slice(),
+                            getEntriesByName:(name,type)=>entries.filter(e=>e.name===name&&(type===undefined||e.entryType===type)),
+                            getEntriesByType:type=>entries.filter(e=>e.entryType===type)
+                        },this)
+                    }
+                }
+                observe(options){
+                    const types=options?.entryTypes;
+                    if(!Array.isArray(types)||!types.length||types.some(t=>t!=="mark"&&t!=="measure")||Object.keys(options).length!==1)throw TypeError("Expected mark or measure entryTypes");
+                    const id=timing("observe",new Set(types).size===2?"both":types[0],this.id);
+                    if(!id)throw Error("Performance observation unavailable");
+                    this.id=String(id);
+                    observers.add(this);
+                    deliveries.add(this.deliver)
+                }
+                takeRecords(){return this.id?timing("takeRecords",this.id)??[]:[]}
+                disconnect(){
+                    if(this.id)timing("disconnect",this.id);
+                    this.id=undefined;
+                    observers.delete(this);
+                    deliveries.delete(this.deliver)
+                }
+            }
             const performance=Object.freeze({
                 now:()=>call("now"),
                 get timeOrigin(){return timing("timeOrigin")},
@@ -346,7 +452,7 @@ function __newTimers(observe) {
                     const v=call("viewport"),focused=environment()?.focused;
                     return {resize:v?.logical.join(","),focus:focused,blur:focused==null?null:!focused}
                 }),
-                ResizeObserver,IntersectionObserver,requestAnimationFrame,cancelAnimationFrame,
+                AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
                 matchMedia(media){
                     if(typeof media!=="string")throw TypeError("Expected a media query");
                     if(web("0",{media})==null)return null;
@@ -381,6 +487,19 @@ function __newTimers(observe) {
                 bezierCurveTo(a,b,c,d,x,y){return finite(a,b,c,d,x,y)&&!!web(this.canvas.token,{context:{cubic:[[a,b],[c,d],[x,y]]}})}
                 fillText(text,x,y){return finite(x,y)&&!!web(this.canvas.token,{context:{fillText:[String(text),[x,y]]}})}
                 strokeText(text,x,y){return finite(x,y)&&!!web(this.canvas.token,{context:{strokeText:[String(text),[x,y]]}})}
+                reset(){return !!web(this.canvas.token,{context:"reset"})}
+                resetTransform(){return !!web(this.canvas.token,{context:"resetTransform"})}
+                setTransform(...m){return m.length===6&&finite(...m)&&!!web(this.canvas.token,{context:{setTransform:m}})}
+                transform(...m){return m.length===6&&finite(...m)&&!!web(this.canvas.token,{context:{transform:m}})}
+                setLineDash(d){return Array.isArray(d)&&d.length<=1024&&finite(...d)&&!!web(this.canvas.token,{context:{setLineDash:d}})}
+                arcTo(x,y,u,v,r){return finite(x,y,u,v,r)&&!!web(this.canvas.token,{context:{arcTo:[[x,y],[u,v],r]}})}
+                ellipse(x,y,u,v,t,a,b,ccw=false){return finite(x,y,u,v,t,a,b)&&typeof ccw==="boolean"&&!!web(this.canvas.token,{context:{ellipse:[[x,y],[u,v],t,a,b,ccw]}})}
+                roundRect(x,y,w,h,r=0){
+                    const d=Array.isArray(r)?r:[r];
+                    if(!d.length||d.length>4||!finite(x,y,w,h,...d))return false;
+                    const [a,b=a,c=a,f=b]=d;
+                    return !!web(this.canvas.token,{context:{roundRect:[[x,y,w,h],[a,b,c,f]]}})
+                }
                 save(){return !!web(this.canvas.token,{context:"save"})}
                 restore(){return !!web(this.canvas.token,{context:"restore"})}
                 beginPath(){return !!web(this.canvas.token,{context:"begin"})}
@@ -420,7 +539,7 @@ function __newTimers(observe) {
                         !Number.isInteger(duration)||duration<0||duration>4294967295)throw TypeError("Expected 2–128 opacity keyframes and unsigned duration in ms");
                     animationScope??=call("subscription");
                     const id=web(this.token,{animate:[frames,duration,animationScope]});
-                    if(id==null)return null;
+                    if(!id)return null;
                     const token=this.token;
                     return Object.freeze({
                         get currentTime(){return web(token,{animationTime:id})},

@@ -40,6 +40,38 @@ impl CanvasRenderingContext2D {
     pub fn set_global_alpha(&self, a: f32) -> bool {
         self.send(Paint::Alpha(a))
     }
+    pub fn reset(&self) -> bool {
+        self.send(Paint::Reset)
+    }
+    pub fn reset_transform(&self) -> bool {
+        self.send(Paint::ResetTransform)
+    }
+    pub fn set_transform(&self, m: [f32; 6]) -> bool {
+        self.send(Paint::SetTransform(m))
+    }
+    pub fn transform(&self, m: [f32; 6]) -> bool {
+        self.send(Paint::Transform(m))
+    }
+    pub fn set_line_dash(&self, d: &[f32]) -> bool {
+        d.len() <= 1024 && self.send(Paint::SetLineDash(d.to_vec()))
+    }
+    pub fn arc_to(&self, p: [f32; 2], q: [f32; 2], radius: f32) -> bool {
+        self.send(Paint::ArcTo(p, q, radius))
+    }
+    pub fn ellipse(
+        &self,
+        center: [f32; 2],
+        radii: [f32; 2],
+        rotation: f32,
+        start: f32,
+        end: f32,
+        ccw: bool,
+    ) -> bool {
+        self.send(Paint::Ellipse(center, radii, rotation, start, end, ccw))
+    }
+    pub fn round_rect(&self, rect: [f32; 4], radii: [f32; 4]) -> bool {
+        self.send(Paint::RoundRect(rect, radii))
+    }
     pub fn arc(&self, center: [f32; 2], radius: f32, start: f32, end: f32, ccw: bool) -> bool {
         self.send(Paint::Arc(center, radius, start, end, ccw))
     }

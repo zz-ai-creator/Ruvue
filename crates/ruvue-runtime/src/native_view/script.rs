@@ -57,7 +57,7 @@ fn eager_fields(plan: &Plan) -> BTreeMap<usize, BTreeSet<usize>> {
     sites
 }
 
-type Timer = (u64, u64, bool);
+type Timer = (u64, Option<u64>, bool);
 #[derive(serde::Deserialize)]
 struct Packet(
     Vec<(usize, serde_json::Value)>,

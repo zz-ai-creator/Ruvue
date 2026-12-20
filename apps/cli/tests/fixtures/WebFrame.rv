@@ -17,6 +17,8 @@ function start() {
   if(el.offsetWidth!==80 || el.offsetHeight!==50)return
   const ctx=el.getContext("2d")
   if(!ctx || ctx !== el.getContext("2d")) return
+  if(!ctx.save() || !ctx.reset() || !ctx.restore() || !ctx.setTransform(1,0,0,1,1,1) || !ctx.transform(1,0,0,1,0,0) || !ctx.resetTransform())return
+  if(!ctx.beginPath() || !ctx.roundRect(2,2,10,10,[1,2]) || !ctx.arcTo(2,2,5,5,1) || !ctx.ellipse(5,5,2,1,0,0,3) || !ctx.setLineDash([2,3]) || !ctx.stroke())return
   ctx.fillStyle="#335599"
   if(ctx.fillStyle!=="#335599" || ctx.rotate(NaN))return
   ctx.strokeStyle="#abcdef"
@@ -28,7 +30,17 @@ function start() {
   if(!ctx.fillRect(1,1,20,20)) return
   const view=document.defaultView
   const perf=view.performance
+  const controller=new view.AbortController()
+  view.addEventListener("resize",()=>{status.value="unexpected"},{signal:controller.signal})
+  controller.abort()
+  if(!controller.signal.aborted)return
+  const timing=new view.PerformanceObserver(list=>{
+    if(list.getEntriesByType("mark").length===1 && list.getEntries().length===2)done()
+    timing.disconnect()
+  })
+  timing.observe({entryTypes:["mark","measure"]})
   perf.mark("start")
+  timing.observe({entryTypes:["measure"]})
   if(!perf.measure("paint","start") || perf.getEntriesByType("measure").length!==1)return
   perf.clearMarks()
   perf.clearMeasures()
@@ -44,7 +56,9 @@ function start() {
   },{threshold:[0,0.5,1]})
   resize.observe(el)
   intersection.observe(el)
-  view.requestAnimationFrame(time=>{if(time>=0)done()})
+  view.requestAnimationFrame(first=>{
+    view.requestAnimationFrame(second=>{if(second>first)done()})
+  })
 }
 </script>
 <style>.chart { width: 80px; height: 50px; }</style>

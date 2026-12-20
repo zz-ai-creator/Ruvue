@@ -44,12 +44,12 @@ struct Bridge {
     app:ruvue_runtime::app::Host,
     effects:RefCell<WebEffects>,
     frame_serial:std::cell::Cell<u32>,
-    web_frames:std::rc::Rc<RefCell<BTreeMap<u32,Result<f64,ui::FrameId>>>>,
+    web_frames:WebFrames,
     web_dirty:std::cell::Cell<bool>,
     ports:RefCell<script_tools::Ports>,
     // @task_field
     native: ruvue_runtime::NativeHub,
-    timers: BTreeMap<usize, (u64, bool)>,
+    timers: BTreeMap<usize, (Option<u64>, bool)>,
     session: HostSession<Host>,
     slots: RefCell<Slots>,
     model: Model,
@@ -110,7 +110,7 @@ impl Bridge {
         self.mounted = true;
         Ok(true)
     }
-    fn project(model:&mut Model,timers:&mut BTreeMap<usize,(u64,bool)>,slots:&Slots,changed:BTreeSet<usize>)->ScriptResult<()> {
+    fn project(model:&mut Model,timers:&mut BTreeMap<usize,(Option<u64>,bool)>,slots:&Slots,changed:BTreeSet<usize>)->ScriptResult<()> {
         for i in changed {
             let name = SLOTS[i];
             let value = &slots.values[i];
@@ -127,7 +127,7 @@ impl Bridge {
                 _ => return Err(ScriptError::Type(format!("Invalid value for {name}"))),
             };
             if name == "__rvTimers" {
-                *timers = serde_json::from_str::<Vec<(usize, u64, bool)>>(&raw)
+                *timers = serde_json::from_str::<Vec<(usize, Option<u64>, bool)>>(&raw)
                     .map_err(|e| ScriptError::Type(e.to_string()))?
                     .into_iter()
                     .map(|(id, ms, repeat)| (id, (ms, repeat)))
@@ -164,6 +164,16 @@ impl Bridge {
             }
         }
         Ok(())
+    }
+    fn dispatch_ready(&mut self)->ScriptResult<bool>{
+        if self.session.worker.busy()||self.session.worker.pending_commit()||!self.app.take_web_ready(){return Ok(false)}
+        let routes:Vec<_>=self.timers.iter().filter_map(|(&id,(delay,_))|delay.is_none().then_some(Value::Number(id as f64))).collect();
+        if routes.is_empty(){return Ok(false)}
+        match self.session.worker.push("__rvWebReady",routes,Policy::Ordered){
+            Ok(())=>Ok(true),
+            Err(ScriptError::Busy)=>{self.app.mark_web_ready();Ok(false)}
+            Err(e)=>Err(e)
+        }
     }
     fn tick(&mut self, i: usize) -> ScriptResult<()> {
         self.session.worker.push(
@@ -551,6 +561,7 @@ impl Bridge {
             self.session.worker.cancel();
             return Err(ScriptError::Script("Script frame timed out".into()));
         }
+        self.dispatch_ready()?;
         if !self.session.worker.pending_commit() && !self.session.worker.busy() && self.session.worker.queued() > 0 {
             self.deadline = std::time::Instant::now() + Duration::from_secs(2);
             self.session.worker.submit()?;

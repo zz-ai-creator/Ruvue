@@ -37,7 +37,9 @@ function edit() {
   view.cancelAnimationFrame(cancelled)
   const animation = root.animate([{opacity:1},{opacity:0.95},{opacity:0.9}],10000)
   if (!animation || !animation.pause() || animation.playState !== "paused" || animation.currentTime == null || !animation.play() || !animation.cancel()) return
-  if (!editor.focus() || !editor.setSelectionRange(1,3,"backward") || editor.selectionDirection !== "backward") return
+  if (!editor.focus() || !editor.setSelectionRange(1,3,"none") || editor.selectionDirection !== "none") return
+  if (!editor.setSelectionRange(1,1,"backward") || editor.selectionDirection !== "backward") return
+  if (!editor.setSelectionRange(1,3,"backward") || editor.selectionDirection !== "backward") return
   ticket.value = editor.selectedText || ""
   const button = document.getElementById("read")
   let trace = ""
@@ -46,6 +48,9 @@ function edit() {
   parent.addEventListener("click", capture, {once:true,capture:true})
   parent.addEventListener("click", capture, true)
   const removed = () => { trace += "X" }
+  const controller = new view.AbortController()
+  button.addEventListener("click", removed, {signal:controller.signal})
+  controller.abort()
   button.addEventListener("click", removed)
   button.removeEventListener("click", removed)
   const finish = event => {

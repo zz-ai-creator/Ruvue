@@ -437,7 +437,6 @@ impl Program {
                 }"#);
             code.push_str(
                 &tail
-                    .replace("false /* @native_frame */", "true")
                     .replace("Bridge::start(SCRIPT, ", "Bridge::start(")
                     .replace(
                         "// @await_tasks",

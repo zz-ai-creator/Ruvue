@@ -59,6 +59,14 @@ pub enum Paint {
     Move([f32; 2]),
     Line([f32; 2]),
     Rect([f32; 4]),
+    Reset,
+    ResetTransform,
+    SetTransform([f32; 6]),
+    Transform([f32; 6]),
+    SetLineDash(Vec<f32>),
+    Ellipse([f32; 2], [f32; 2], f32, f32, f32, bool),
+    ArcTo([f32; 2], [f32; 2], f32),
+    RoundRect([f32; 4], [f32; 4]),
     Arc([f32; 2], f32, f32, f32, bool),
     Quadratic([f32; 2], [f32; 2]),
     Cubic([f32; 2], [f32; 2], [f32; 2]),
@@ -108,6 +116,17 @@ impl Paint {
             LineWidth(v) => v.is_finite() && *v > 0.,
             FillRect(a) | StrokeRect(a) | ClearRect(a) | Rect(a) => finite(a),
             Translate(a) | Scale(a) | Move(a) | Line(a) => finite(a),
+            Reset => {
+                *depth = 0;
+                true
+            }
+            Transform(m) | SetTransform(m) => finite(m),
+            SetLineDash(d) => d.len() <= 1024 && finite(d) && d.iter().all(|&x| x >= 0.),
+            Ellipse(p, r, t, s, e, _) => {
+                finite(p) && finite(r) && finite(&[*t, *s, *e]) && r.iter().all(|&x| x >= 0.)
+            }
+            ArcTo(p, q, r) => finite(p) && finite(q) && r.is_finite() && *r >= 0.,
+            RoundRect(b, r) => finite(b) && finite(r) && r.iter().all(|&x| x >= 0.),
             Arc(a, r, s, e, _) => finite(a) && finite(&[*r, *s, *e]) && *r >= 0.,
             Quadratic(a, b) => finite(a) && finite(b),
             Cubic(a, b, c) => finite(a) && finite(b) && finite(c),

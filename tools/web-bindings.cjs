@@ -83,8 +83,9 @@ function failedMount(){
   const bridge=fs.readFileSync(require.resolve("../crates/ruvue-compiler/src/bridge.js"),"utf8")
   let cancelled=false
   const context=vm.createContext({__rvHost:(name,token,raw)=>{
+    if(name==="subscription")return "1"
     const op=JSON.parse(raw)
-    if(op==="requestFrame")return "7"
+    if(op.requestFrame)return "7"
     if(op.cancelFrame===7){cancelled=true;return "null"}
     throw Error(raw)
   }})
@@ -108,6 +109,7 @@ function batch(){
   let n=0,records=0,drains=0,delivered=0,dispose,media=false,visible=true
   const calls=[]
   const host=(name,token,raw)=>{
+    if(name==="subscription")return 4
     if(name==="environment")return {hidden:!visible,focused:true}
     const op=JSON.parse(raw)
     if(op.byId)return [op.byId]
@@ -116,12 +118,13 @@ function batch(){
     if(op==="checked")return false
     if(op==="indeterminate")return true
     if(op.context===null)return true
-    if(op==="requestFrame")return ++n
+    if(op.requestFrame)return ++n
     if(op.observe)return ++records
     if(op.cancelFrame || op.unobserve)return true
     if(op.drain){
       drains++
-      return [op.drain[0].map(id=>[id,42]),op.drain[1].map(id=>[id,{rect:{width:1,height:2}}])]
+      assert.equal(op.drain,4)
+      return [Array.from({length:n},(_,i)=>[i+1,42]),Array.from({length:records},(_,i)=>[i+1,{rect:{width:1,height:2}}])]
     }
     throw Error(raw)
   }
@@ -189,7 +192,7 @@ async function lifecycle(){
     assert.equal(name,"web")
     const op=JSON.parse(raw)
     if(op.byId)return ["1"]
-    if(op==="requestFrame"){frames.add(99);return 99}
+    if(op.requestFrame){frames.add(99);return 99}
     if(op.cancelFrame)return frames.delete(op.cancelFrame)
     if(op.animate){assert.equal(op.animate[2],23);return 10}
     if(op.pauseAnimation)return true
@@ -228,3 +231,89 @@ lifecycle().then(()=>console.log("Identity, timers, clipboard, animation and fra
   console.error(e)
   process.exitCode=1
 })
+
+// No deadline for Web subscriptions. One native ready signal drives one batch.
+function readiness(){
+  let dispose,width=10,serial=0,reads=0
+  const pending=new Set()
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{
+    __rvHost:(name,_,raw)=>{
+      if(name==="viewport"){reads++;return JSON.stringify({logical:[width,20]})}
+      if(name==="environment")return '{"focused":true}'
+      if(name==="subscription")return "12"
+      const op=JSON.parse(raw)
+      if(op.requestFrame){pending.add(++serial);return String(serial)}
+      if(op.cancelFrame)return JSON.stringify(pending.delete(op.cancelFrame))
+      if(op.drain){pending.delete(1);return "[[[1,7]],[]]"}
+      throw Error(raw)
+    }
+  })
+  const w=clock.scope(fn=>dispose=fn).document.defaultView
+  let seen=0
+  function again(){
+    assert.equal(this,w)
+    if(++seen>2)throw Error("listener replayed")
+    w.removeEventListener("resize",again)
+    w.addEventListener("resize",again)
+  }
+  w.addEventListener("resize",again)
+  const before=reads
+  for(let i=0;i<1000;i++){
+    assert.equal(clock.entries().length,1)
+    assert.equal(clock.entries()[0][1],null)
+  }
+  assert.equal(reads,before)
+  width++
+  clock.tick(0)
+  assert.equal(seen,1)
+  const c=new w.AbortController()
+  w.addEventListener("resize",()=>seen+=100,{signal:c.signal})
+  c.abort("cancelled")
+  assert.throws(()=>c.signal.throwIfAborted(),e=>e==="cancelled")
+  w.addEventListener("resize",()=>{throw Error("test")},{once:true})
+  let after=0
+  w.addEventListener("resize",()=>after++)
+  width++
+  assert.throws(()=>clock.tick(0),/test/)
+  assert.equal(after,1)
+  assert.equal(seen,2)
+  w.removeEventListener("resize",again)
+  w.addEventListener("resize",dispose)
+  w.addEventListener("resize",()=>after+=10)
+  width++
+  clock.tick(0)
+  assert.equal(after,2)
+  assert.equal(clock.entries().length,0)
+  const v=clock.scope(fn=>dispose=fn).document.defaultView
+  v.requestAnimationFrame(function(){assert.equal(this,v);dispose()})
+  v.requestAnimationFrame(()=>assert.fail("delivery after dispose"))
+  clock.tick(0)
+  assert.equal(pending.size,0)
+  assert.equal(clock.entries().length,0)
+}
+readiness()
+
+function takeDuringFrame(retired){
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{
+    __rvHost:(name,token,raw)=>{
+      if(name==="subscription")return "1"
+      const op=JSON.parse(raw)
+      if(op.byId)return '["1"]'
+      if(op.observe||op.requestFrame)return "1"
+      if(op.drain)return retired?'[[[1,42]],[[1,null]]]':'[[[1,42]],[[1,{"rect":null,"isIntersecting":false}]]]'
+      return "null"
+    }
+  })
+  const doc=clock.scope().document,w=doc.defaultView
+  const observer=new w.IntersectionObserver(()=>assert.fail("duplicate record"))
+  observer.observe(doc.getElementById("a"))
+  w.requestAnimationFrame(()=>{
+    assert.equal(observer.takeRecords().length,retired?0:1)
+    assert.equal(observer.takeRecords().length,0)
+  })
+  clock.tick(0)
+  if(retired)assert.equal(clock.entries().length,0)
+  observer.disconnect()
+}
+takeDuringFrame(true)
+takeDuringFrame(false)

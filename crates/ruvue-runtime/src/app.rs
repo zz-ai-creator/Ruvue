@@ -114,8 +114,10 @@ mod references;
 pub use references::*;
 #[derive(Default)]
 struct State {
+    web_ready: bool,
     origin: TimeOrigin,
     performance: VecDeque<PerformanceEntry>,
+    performance_observers: BTreeMap<u64, PerformanceQueue>,
     desktop: Option<DesktopPort>,
     calls: VecDeque<Call>,
     releases: Vec<(u64, WebOp)>,
@@ -195,6 +197,7 @@ impl Host {
             s.processing = false;
             if s.clipboard_owner.is_some() {
                 s.reply = Some(reply);
+                s.web_ready = true;
             }
         }
     }
@@ -244,7 +247,26 @@ impl Host {
     }
     #[doc(hidden)]
     pub fn present(&self, view: Viewport) {
-        self.0.lock().unwrap().view = Some(view);
+        let mut state = self.0.lock().unwrap();
+        state.web_ready |= state.view.as_ref().is_none_or(|v| {
+            v.logical != view.logical
+                || v.physical != view.physical
+                || v.dark != view.dark
+                || v.reduced_motion != view.reduced_motion
+        });
+        state.view = Some(view);
+    }
+    #[doc(hidden)]
+    pub fn mark_web_ready(&self) {
+        self.0.lock().unwrap().web_ready = true;
+    }
+    #[doc(hidden)]
+    pub fn web_ready(&self) -> bool {
+        self.0.lock().unwrap().web_ready
+    }
+    #[doc(hidden)]
+    pub fn take_web_ready(&self) -> bool {
+        std::mem::take(&mut self.0.lock().unwrap().web_ready)
     }
     #[doc(hidden)]
     pub fn drain_native(&self) -> VecDeque<(u64, NativeOp, u64)> {
@@ -354,6 +376,22 @@ impl Host {
                 let w = self.document().default_view();
                 let name = a.as_deref().unwrap_or_default();
                 match method.as_str() {
+                    "observe" if !trial => serde_json::json!(w.subscribe_performance(
+                        name == "mark" || name == "both",
+                        name == "measure" || name == "both",
+                        b.and_then(|id| id.parse().ok())
+                    )),
+                    "takeRecords" if !trial => {
+                        serde_json::json!(w.take_performance(name.parse().unwrap_or(0)))
+                    }
+                    "disconnect" if !trial => {
+                        self.0
+                            .lock()
+                            .unwrap()
+                            .performance_observers
+                            .remove(&name.parse().unwrap_or(0));
+                        serde_json::Value::Null
+                    }
                     "timeOrigin" => serde_json::json!(w.time_origin()),
                     "mark" if !trial => serde_json::json!(w.mark(name)),
                     "measure" if !trial => {
