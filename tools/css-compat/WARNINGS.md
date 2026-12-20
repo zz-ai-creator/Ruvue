@@ -12,6 +12,10 @@ Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button a
 
 More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color diagnostics also increased. Size and single-keyword system font conditions now evaluate the available capabilities. The 60 former feature-query diagnostics disappear because the sampled unsupported values evaluate false. This does not implement stretch sizing or native system-font shorthands. The backend reported 236 events, up from 208. In particular, newly matched Pico rules expose background attachment and scroll behavior resets.
 
+The historical parser labels stop at the first comma. Reading the full media query lists with `audit_warnings.py --media` shows that all 24 remaining print-labeled events are `@media print,(forced-colors:active)`. Together with the 504 single queries, this means 528 events depend on forced colors. The other 52 media events require hover or pointer capabilities, including 27 conditions requiring both. These totals partition the same 580 events, without adding a second count for the combined queries.
+
+A direct external sheet can retain a missing-variable diagnostic even when the invalid computed value now correctly inherits or resets. `computed.py` tests that behavior separately from warning counts. It also checks that a fallback on a cyclic token resolves without producing another warning.
+
 | Diagnostic | b6dbcfc | Current | Change |
 |---|---:|---:|---:|
 | `selector/pseudo-element` | 3513 | 1358 | -2155 |

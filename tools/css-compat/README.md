@@ -17,6 +17,20 @@ python run.py ../../target/debug/ruvue
 
 On Windows use `../../target/debug/ruvue.exe`. Run the Cargo tests on parser and backend changes. Run the full npm suite when changing CSS handling or updating the fixture versions. Generated assets and logs are ignored.
 
+## Combined regression run
+
+After the build and fixture setup above, use a Python environment with Pillow and Playwright. Run this command from the repository root, supplying a Chrome executable.
+
+```sh
+python tools/css-compat/verify.py target/debug/ruvue --browser /path/to/chrome
+```
+
+On Windows use the executable with the .exe suffix. The runner uses one CLI, checks its SHA-256 again at the end and runs the compiler and backend test packages including integration tests. It runs all 101 import cases, the focused Chrome comparisons, Gallery, generated and development host scenarios, native interaction tests and the motion release probe. The test scripts share output directories. Run one suite per worktree.
+
+Logs and a success-only summary go under `target/css-gates`. Use `target/css-gates/imports` for an independent comparison with a preserved import baseline. The visual and Gallery scripts retain their usual result paths. Frame counts and case IDs supplement the original scripts' assertions. Diagnostics remain visible and do not serve as a visual score.
+
+The independent `computed.py` fixture uses a direct external sheet. It checks the missing and cyclic custom-property warnings in check and emit, then compares exact dimensions, inherited color, font size and a valid fallback before activation, after activation and after reset. Invalid inline styles still fail compilation.
+
 ## Inputs and checks
 
 The lockfile pins Pure.css 3.1.0, Pico 2.1.1, Bulma 1.0.4, Bootstrap 5.3.9, Tailwind CSS and its official CLI 4.3.5, and daisyUI 5.8.3. The original Tailwind build scans only App.rv. An independent official CLI build scans Responsive.rv for the breakpoint probes, with its SHA-256 pinned in visual.py. Keep its template tags unchanged. The runner verifies each SHA-256 from samples.json before copying the exact bytes to library.css. For an intentional upgrade review both the lockfile and hashes, then review the expected effects before accepting the new baseline.
@@ -134,3 +148,5 @@ The logical child probe checks seven steps with Tab and Space. It verifies that 
 Keep two separate run.py directories and use `python audit_warnings.py --compare BASELINE CURRENT` from this directory. The JSON separates added and removed events by case and byte offset before grouping identical diagnostic categories, stages and samples. Each location contains the case ID, CSS byte offset and occurrence count. The comparison checks recorded sheet digests, file names and actual template bytes. It does not compare screenshots or infer rendering quality.
 
 Run `python tools/css-compat/placeholder.py <cli> --browser <chrome>` from the repository root with the visual test dependencies installed. The probe uses a hand-written cascade and a separate SHA-256 pinned Tailwind CLI build from Placeholder.rv and placeholder.css. It checks editor and placeholder colors in both hosts, then compares dominant glyph colors in Chrome and both hosts before focus, on focus, after typing, after clearing and after blur. Host text crops must be identical. Browser crop MAE and glyph bounds are reported separately. The original 101 import samples do not exercise these editor states.
+
+Use `python tools/css-compat/audit_warnings.py --media target/css-gates/imports` to list complete media query preludes, including comma-separated alternatives, with case IDs, byte offsets, parser stages and the original first-branch labels. This view reads the original CSS at each offset after verifying its digest.

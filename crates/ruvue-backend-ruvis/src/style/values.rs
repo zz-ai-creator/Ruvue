@@ -193,12 +193,19 @@ pub(super) struct FontUnits {
     pub font_percentage: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum ResolutionError {
+    MissingVariable,
+    InvalidExpression,
+}
+
 fn expand(
     p: &mut Parser,
     tokens: &BTreeMap<String, String>,
     stack: &mut Vec<String>,
     units: Option<FontUnits>,
     depth: u8,
+    reason: &mut ResolutionError,
 ) -> Parsed<String> {
     if depth > 32 {
         return Err(ParseError::unexpected_token());
@@ -271,12 +278,23 @@ fn expand(
                             while q.next().is_ok() {}
                         }
                         stack.push(key);
-                        let r = expand(&mut Parser::new(raw), tokens, stack, units, depth + 1);
+                        let r = expand(
+                            &mut Parser::new(raw),
+                            tokens,
+                            stack,
+                            units,
+                            depth + 1,
+                            reason,
+                        );
                         stack.pop();
                         r
                     } else {
+                        if q.is_exhausted() {
+                            *reason = ResolutionError::MissingVariable;
+                            return Err(ParseError::unexpected_token());
+                        }
                         q.expect_comma()?;
-                        expand(q, tokens, stack, units, depth + 1)
+                        expand(q, tokens, stack, units, depth + 1, reason)
                     }
                 })?;
                 out.push_str(value.trim());
@@ -286,7 +304,8 @@ fn expand(
                     Token::Function(n) => n.to_string(),
                     _ => String::new(),
                 };
-                let inner = p.parse_nested_block(|q| expand(q, tokens, stack, units, depth + 1))?;
+                let inner =
+                    p.parse_nested_block(|q| expand(q, tokens, stack, units, depth + 1, reason))?;
                 let raw = format!("{name}({inner})");
                 if units.is_some()
                     && matches!(
@@ -401,7 +420,52 @@ pub fn resolve(
     tokens: &BTreeMap<String, String>,
     units: Option<FontUnits>,
 ) -> Option<String> {
-    expand(&mut Parser::new(raw), tokens, &mut vec![], units, 0).ok()
+    resolve_checked(raw, tokens, units).ok()
+}
+
+pub(super) fn resolve_checked(
+    raw: &str,
+    tokens: &BTreeMap<String, String>,
+    units: Option<FontUnits>,
+) -> Result<String, ResolutionError> {
+    let mut reason = ResolutionError::InvalidExpression;
+    expand(
+        &mut Parser::new(raw),
+        tokens,
+        &mut vec![],
+        units,
+        0,
+        &mut reason,
+    )
+    .map_err(|_| reason)
+}
+
+#[test]
+fn distinguish_missing_tokens_from_invalid_math_and_unused_fallbacks() {
+    let tokens = BTreeMap::from([("--ok".into(), "8px".into())]);
+    let eval = |raw| {
+        resolve_checked(
+            raw,
+            &tokens,
+            Some(FontUnits {
+                rem: 16.,
+                em: 16.,
+                font_percentage: false,
+            }),
+        )
+    };
+    assert_eq!(eval("var(--ok,var(--missing))").as_deref(), Ok("8px"));
+    assert_eq!(eval("var(--missing,var(--ok))").as_deref(), Ok("8px"));
+    assert_eq!(eval("var(--missing,)").as_deref(), Ok(""));
+    assert_eq!(
+        eval("calc(2px + var(--absent))"),
+        Err(ResolutionError::MissingVariable)
+    );
+    assert_eq!(
+        eval("calc(var(--ok) + 1)"),
+        Err(ResolutionError::InvalidExpression)
+    );
+    assert_eq!(eval("var(name)"), Err(ResolutionError::InvalidExpression));
 }
 
 #[test]

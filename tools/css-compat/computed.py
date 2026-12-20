@@ -1,0 +1,68 @@
+"""Exercise invalid computed values in unmodified external styles on both hosts and Chrome."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+
+from playwright.sync_api import sync_playwright
+
+parser = argparse.ArgumentParser()
+parser.add_argument("cli", type=Path)
+parser.add_argument("--browser", type=Path)
+args = parser.parse_args()
+out = Path(__file__).resolve().parents[2] / "target/css-computed"
+out.mkdir(exist_ok=True, parents=True)
+markup = """<div class="parent">
+  <input type="checkbox" aria-label="Toggle" v-model="state"/>
+  <button class="probe">Probe</button>
+  <span class="label">Legend</span>
+</div>"""
+css = """.parent {display:flex;flex-direction:column;align-items:flex-start;font-size:20px;color:blue;}
+.probe {box-sizing:border-box;font-size:16px;width:6em;max-width:82px;height:34px;}
+.label {color:red;font-size:16px;}
+.parent:has(> input:checked) .probe {
+  --cycle:var(--cycle);
+  max-width:var(--cycle);
+  font-size:var(--absent);
+  height:var(--cycle,42px);
+}
+.parent:has(> input:checked) .label {color:var(--lost);font-size:var(--absent);}
+"""
+(out / "App.rv").write_text(
+    '<template><window width="400px" height="300px">' + markup +
+    '</window></template><script lang="rust">type State=bool;</script>'
+    '<style src="library.css"></style>', encoding="utf8")
+(out / "library.css").write_bytes(css.encode())
+steps = []
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=args.browser)
+    page = browser.new_page(viewport={"width": 400, "height": 300})
+    page.set_content("<!DOCTYPE html><style>" + css + "</style>" + markup)
+    for i in range(3):
+        if i:
+            page.get_by_label("Toggle").click()
+            steps.append({"click": "Toggle"})
+        width, height, size = (120, 42, 20) if i == 1 else (82, 34, 16)
+        box = page.get_by_role("button", name="Probe").bounding_box()
+        assert box and (box["width"], box["height"]) == (width, height), box
+        paint = page.locator(".label").evaluate("el => [getComputedStyle(el).fontSize, getComputedStyle(el).color]")
+        assert paint == [f"{size}px", "rgb(0, 0, 255)" if i == 1 else "rgb(255, 0, 0)"], paint
+        steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
+        steps.append({"assertStyle": dict(label="Legend", fontSize=size, color="#0000ff" if i == 1 else "#ff0000")})
+    browser.close()
+(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+cli = args.cli.resolve()
+for action in ("check", "emit"):
+    run = subprocess.run([cli, action, "App.rv"], cwd=out, capture_output=True, check=True)
+    warnings = run.stderr.decode().splitlines()
+    for token, expected in (("--cycle", 1), ("--absent", 2), ("--lost", 1)):
+        matches = [w for w in warnings if "library.css:" in w and f"var({token})" in w]
+        assert len(matches) == expected, (action, token, warnings)
+for mode in ("required", "off"):
+    run = subprocess.run([cli, "test", "App.rv", "--scenario", "steps.json", "--json"],
+                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+    if run.returncode:
+        raise RuntimeError((run.stdout + run.stderr)[:1800])
+    print(mode, "computed values, inherited paint, fallback and rollback passed")
+assert (out / "library.css").read_bytes() == css.encode()

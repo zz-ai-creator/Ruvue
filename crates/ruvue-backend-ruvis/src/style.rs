@@ -285,7 +285,20 @@ fn apply_tokens<'a>(
     true
 }
 
-fn opacity_value(v: &str) -> Option<f32> {
+// Only reset properties whose unset value is implemented on this node.
+// An unsupported declaration must retain its original recovery diagnostic.
+fn has_computed_reset(key: &str, node: &UiNode) -> bool {
+    match key {
+        "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
+        "background" | "background-color" | "background-image" => node.tag != "text",
+        "left" | "top" | "bottom" | "right" | "color" | "opacity" | "font" | "font-size"
+        | "font-family" | "font-weight" | "font-style" | "line-height" | "text-align"
+        | "letter-spacing" | "text-transform" => true,
+        _ => false,
+    }
+}
+
+fn placeholder_opacity(v: &str) -> Option<f32> {
     let (raw, scale) = v.strip_suffix('%').map_or((v, 1.), |p| (p, 100.));
     let value = raw.parse::<f32>().ok()?;
     value.is_finite().then(|| (value / scale).clamp(0., 1.))
@@ -1080,14 +1093,22 @@ impl Style {
             em: inherited_size,
             font_percentage: true,
         };
-        let computed_size = declarations
+        let computed_size = cascade
             .iter()
             .rev()
-            .find_map(|d| {
+            .filter(|v| !v.2)
+            .find_map(|&(_, d, _, origin)| {
                 if !matches!(d.name.as_str(), "font" | "font-size") {
                     return None;
                 }
-                let raw = values::resolve(&d.source, &style.tokens, Some(font_units))?;
+                let raw = match values::resolve_checked(&d.source, &style.tokens, Some(font_units))
+                {
+                    Ok(raw) => raw,
+                    Err(values::ResolutionError::MissingVariable) if origin.is_some() => {
+                        return Some(inherited_size);
+                    }
+                    Err(_) => return None,
+                };
                 if raw.eq_ignore_ascii_case("initial") {
                     return Some(16.);
                 }
@@ -1137,6 +1158,7 @@ impl Style {
             if d.name.starts_with("--") {
                 continue;
             }
+            let mut reset_warning = None;
             let previous = origin.map(|_| style.clone());
             let result = (|| -> Result<(), Error> {
                 if matches!(
@@ -1166,7 +1188,7 @@ impl Style {
                     ));
                 }
 
-                let v = values::resolve(
+                let v = match values::resolve_checked(
                     &d.source,
                     if hint { &hint_tokens } else { &style.tokens },
                     Some(if d.name == "font-size" {
@@ -1178,17 +1200,27 @@ impl Style {
                             font_percentage: d.name == "line-height",
                         }
                     }),
-                )
-                .ok_or_else(|| {
-                    (
-                        d.byte,
-                        format!(
+                ) {
+                    Ok(v) => v,
+                    Err(reason) => {
+                        let message = format!(
                             "Unknown or cyclic CSS variable or invalid expression {}",
                             d.source
-                        ),
-                    )
-                })?
-                .to_owned();
+                        );
+                        // A missing variable in the winning declaration invalidates
+                        // the computed value. Earlier declarations do not win again.
+                        // Keep strict styles fatal and retain external diagnostics.
+                        if origin.is_some()
+                            && reason == values::ResolutionError::MissingVariable
+                            && has_computed_reset(&d.name, node)
+                        {
+                            reset_warning = Some(message);
+                            "unset".to_owned()
+                        } else {
+                            return Err((d.byte, message));
+                        }
+                    }
+                };
                 let use_dark = match style.scheme.as_deref() {
                     Some("dark") => true,
                     Some("light") => false,
@@ -1213,7 +1245,10 @@ impl Style {
                 let mut v = v.as_str();
                 if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
                     match d.name.as_str() {
-                        "width" | "height" | "top" | "right" | "bottom" | "left" => v = "auto",
+                        "width" | "height" | "min-width" | "min-height" | "top" | "right"
+                        | "bottom" | "left" => v = "auto",
+                        "max-width" | "max-height" => v = "none",
+                        "opacity" => v = "1",
                         "background" | "background-image" => v = "none",
                         "background-color" => v = "transparent",
                         _ => {}
@@ -1256,6 +1291,15 @@ impl Style {
                             style.color = src.color;
                             style.text_alpha = src.text_alpha;
                             style.local_color = true;
+                            return Ok(());
+                        }
+                        "text-align" => {
+                            style.align.clone_from(&src.align);
+                            if let Some(legacy) = src.layout.get("text_align") {
+                                style.layout.insert("text_align".into(), legacy.clone());
+                            } else {
+                                style.layout.remove("text_align");
+                            }
                             return Ok(());
                         }
                         "text-transform" => {
@@ -1516,7 +1560,7 @@ impl Style {
                         hint_opacity = Some(match key.as_str() {
                             "inherit" => style.effects.opacity.unwrap_or(1.),
                             "initial" | "unset" => 1.,
-                            _ => opacity_value(v)
+                            _ => placeholder_opacity(v)
                                 .ok_or((d.byte, "Expected a placeholder opacity".to_owned()))?,
                         });
                     } else {
@@ -1641,6 +1685,12 @@ impl Style {
                     continue;
                 }
                 return Err((at, message));
+            }
+            if let (Some((file, warnings, base)), Some(message)) = (origin, reset_warning) {
+                let at = d.byte - base;
+                if warnings.lock().unwrap().insert((at, message.clone())) {
+                    eprintln!("warning: {}:{at}: {message}", file.display());
+                }
             }
             if !hint && d.important && !d.name.starts_with("--") {
                 let (first, second) = match d.name.as_str() {
@@ -1996,7 +2046,12 @@ impl Style {
                 return Some(());
             }
             "opacity" => {
-                self.effects.opacity = Some(opacity_value(v)?);
+                let n = if let Some(t) = v.strip_suffix('%') {
+                    number(t)? / 100.
+                } else {
+                    number(v)?
+                };
+                self.effects.opacity = Some((n <= 1.).then_some(n)?);
                 return Some(());
             }
             "z-index" if node.tag != "window" => {
@@ -3224,9 +3279,9 @@ mod selector_list_tests {
             assert!(!style.important.iter().any(|k| k == "color"));
             assert_eq!(style.effects.opacity, None);
         }
-        assert_eq!(opacity_value("-20%"), Some(0.));
-        assert_eq!(opacity_value("2"), Some(1.));
-        assert_eq!(opacity_value("1px"), None);
+        assert_eq!(placeholder_opacity("-20%"), Some(0.));
+        assert_eq!(placeholder_opacity("2"), Some(1.));
+        assert_eq!(placeholder_opacity("1px"), None);
     }
 
     #[test]
