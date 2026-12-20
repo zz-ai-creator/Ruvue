@@ -686,3 +686,26 @@ invoke the parent's declared component listener. The JavaScript child
 uses a names-only array and the TypeScript child uses typed tuples.
 An explicitly empty tuple remains a zero-argument contract. Rust methods
 must match the full tuple or use an explicit call to select arguments.
+
+### Pointer modifiers and contact lifetimes
+
+Run the generated hosts against the local renderer with raw input support.
+Repeat with `--scale 1.25` and `--scale 2`.
+
+```sh
+python tools/events/matrix.py <cli> <ruvis-path> --case PointerMods --case Contact --case ContactCapture
+python tools/events/pointermods.py --browser <chrome>
+```
+
+PointerMods changes held keys between press, motion and release. The browser
+probe checks the seven physical mouse events in HTML and Vue. The final named
+button activations exercise the scenario API only. Explicit modifier fields on
+a named click override the held state for that action.
+
+Contact starts two touches, prevents the first default press, cancels the second
+and reuses the first identifier for a pen tap. ContactCapture moves outside the
+button and checks implicit capture. Each G marks capture, M motion, X cancellation,
+U release, L loss of capture and C button activation. The expected sequence
+GMGXLUL includes two distinct capture lifetimes. The pen then produces GULC.
+These checks inject samples into the host. They do not establish hardware pen
+support or browser parity for compatibility clicks following canceled touch input.

@@ -1,6 +1,7 @@
 // Per-run state. The automation host never reads or writes the desktop clipboard.
 struct ScenarioInput {
     keys: std::collections::BTreeSet<String>,
+    suppressed_contacts: std::collections::BTreeMap<u64,ui::PointerDevice>,
     clipboard: String,
     origin: std::time::Instant,
 }
@@ -8,6 +9,7 @@ impl Default for ScenarioInput {
     fn default() -> Self {
         Self {
             keys: Default::default(),
+            suppressed_contacts: Default::default(),
             clipboard: String::new(),
             origin: std::time::Instant::now(),
         }
@@ -86,6 +88,7 @@ impl Preview {
             }
             "blur" if arg == true => {
                 self.input.keys.clear();
+                self.input.suppressed_contacts.clear();
                 self.scene.dispatch(Input::Blur);
             }
             "blur" => return Err("Expected true for blur".into()),
@@ -228,8 +231,34 @@ impl Preview {
                     _=>return Err("Unknown contact phase".into()),
                 };
                 let pressure=if arg["pressure"].is_null(){None}else{Some(arg["pressure"].as_f64().ok_or("Expected numeric pressure")? as f32)};
-                self.scene.dispatch_contact(ui::Contact{id:arg["id"].as_u64().ok_or("Expected contact id")?,device,phase,position:[x.into(),y.into()],pressure,tilt:None})
-                    .map_err(|e|format!("Contact: {e:?}"))?;
+                let id=arg["id"].as_u64().ok_or("Expected contact id")?;
+                if pressure.is_some_and(|p| !(0.0..=1.0).contains(&p)) {
+                    return Err("Invalid contact pressure".into());
+                }
+                let suppressed=self.input.suppressed_contacts.get(&id).copied();
+                let active=self.scene.contact(id).map(|c|c.device);
+                let start=phase==ui::PointerPhase::Start;
+                let terminal=matches!(phase,ui::PointerPhase::End|ui::PointerPhase::Cancel);
+                if suppressed.or(active)!=if start {None} else {Some(device)} {
+                    return Err("Invalid contact sequence".into());
+                }
+                let sample=ui::Contact{id,device,phase,position:[x.into(),y.into()],pressure,tilt:None};
+                let prevented=false /* @contact_preview */;
+                // A canceled start still has a DOM stream, but no native contact to move or end.
+                if suppressed.is_some() {
+                    if terminal { self.input.suppressed_contacts.remove(&id); }
+                } else if prevented {
+                    if start {
+                        self.input.suppressed_contacts.insert(id,device);
+                    } else if terminal {
+                        self.scene.dispatch_contact(ui::Contact{phase:ui::PointerPhase::Cancel,..sample})
+                            .map_err(|e|format!("Cancel contact: {e:?}"))?;
+                    }
+                } else if let Some(h)=self.scene.dispatch_contact(sample).map_err(|e|format!("Contact: {e:?}"))?
+                    && self.scene.editor(h).is_none()
+                {
+                    self.activate(h)?;
+                }
             }
             "dragOverText" | "dropText" => {
                 let (x,y)=self.input_point(&arg["point"])?;
