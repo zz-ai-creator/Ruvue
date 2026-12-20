@@ -222,10 +222,29 @@ pub(super) fn stack(value: &str, current: (u32, u8), shorthand: bool) -> Option<
             }
             let start = p.position();
             while p.next().is_ok() {}
-            let parts = super::css_components::<2>(p.slice_from(start).trim()).ok_or_else(error)?;
+            let parts = super::css_components::<5>(p.slice_from(start).trim()).ok_or_else(error)?;
             let mut image = false;
-            for part in parts.into_iter().filter(|v| !v.is_empty()) {
-                if part.eq_ignore_ascii_case("none") {
+            let mut repeat_index = None;
+            let mut attachment = false;
+            for (index, part) in parts.into_iter().filter(|v| !v.is_empty()).enumerate() {
+                // The supported images fill their entire positioning area.
+                // The default scrolling attachment and a single full tile
+                // use the same geometry. Still reset omitted images/colors.
+                if shorthand && part.eq_ignore_ascii_case("scroll") {
+                    if attachment {
+                        return Err(error());
+                    }
+                    attachment = true;
+                } else if shorthand
+                    && (part.eq_ignore_ascii_case("no-repeat")
+                        || part.eq_ignore_ascii_case("repeat"))
+                {
+                    match repeat_index {
+                        None => repeat_index = Some(index),
+                        Some(first) if index == first + 1 => {}
+                        _ => return Err(error()),
+                    }
+                } else if part.eq_ignore_ascii_case("none") {
                     if image {
                         return Err(error());
                     }
@@ -425,4 +444,33 @@ fn transparent_slots_last_color_and_stop_pairs() {
     }
     assert!(stack("none,red", current, false).is_none());
     assert!(parse("conic-gradient(red 0deg 30deg,blue 180deg 360deg)", current).is_some());
+}
+
+#[test]
+fn whole_tile_shorthands_reset_images_and_validate_each_layer() {
+    let current = (0, 255);
+    let value = stack(
+        "no-repeat linear-gradient(red,red) scroll, scroll blue none repeat",
+        current,
+        true,
+    )
+    .unwrap();
+    assert_eq!(value.images.len(), 1);
+    assert_eq!(value.color, Some((0xff, 255)));
+    for raw in ["scroll", "no-repeat", "scroll repeat", "repeat no-repeat"] {
+        let empty = stack(raw, current, true).unwrap();
+        assert!(empty.images.is_empty() && empty.color.is_none());
+        assert!(stack(raw, current, false).is_none());
+    }
+    for raw in [
+        "red scroll, none",
+        "scroll scroll",
+        "repeat scroll no-repeat",
+        "repeat no-repeat repeat",
+        "fixed red",
+        "local",
+        "red no-repeat blue",
+    ] {
+        assert!(stack(raw, current, true).is_none(), "{raw}");
+    }
 }

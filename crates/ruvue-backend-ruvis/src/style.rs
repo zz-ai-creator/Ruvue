@@ -556,12 +556,29 @@ fn spacing_property(key: &str) -> bool {
 
 // Only reset properties whose unset value is implemented on this node.
 // An unsupported declaration must retain its original recovery diagnostic.
+fn corner_radius(key: &str) -> bool {
+    matches!(
+        key,
+        "border-radius"
+            | "border-top-left-radius"
+            | "border-top-right-radius"
+            | "border-bottom-left-radius"
+            | "border-bottom-right-radius"
+            | "border-start-start-radius"
+            | "border-start-end-radius"
+            | "border-end-start-radius"
+            | "border-end-end-radius"
+    )
+}
+
 fn has_computed_reset(key: &str, node: &UiNode) -> bool {
     match key {
         k if spacing_property(k) => node.tag != "text" || !k.ends_with("gap"),
         "inset" => true,
         "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
         "background" | "background-color" => true,
+        "box-shadow" => node.tag != "text",
+        k if corner_radius(k) || edges::property(k) => true,
         "background-image" => node.tag != "text",
         "mask-image" | "mask" => node.tag != "window",
         "inset-inline" | "inset-inline-start" | "inset-inline-end" | "inset-block"
@@ -1855,11 +1872,9 @@ impl Style {
                         "max-width" | "max-height" => v = "none",
                         "box-sizing" => v = "content-box",
                         "box-shadow" => v = "none",
-                        "border-radius"
-                        | "border-top-left-radius"
-                        | "border-bottom-left-radius"
-                        | "border-top-right-radius"
-                        | "border-bottom-right-radius" => v = "0",
+                        key if corner_radius(key) => v = "0",
+                        "border-width" => v = "medium",
+                        "border-color" => v = "currentcolor",
                         "opacity" => v = "1",
                         "background" | "background-image" => v = "none",
                         "background-color" => v = "transparent",
@@ -2986,8 +3001,11 @@ impl Style {
                             && effects::gradient(v).is_none()
                             && effects::overlay(v, dark).is_none()
                         || key == "background"
-                            && css_components::<2>(v)
-                                .is_some_and(|[_, second]| !second.is_empty())) =>
+                            && (matches!(
+                                v.to_ascii_lowercase().as_str(),
+                                "scroll" | "repeat" | "no-repeat"
+                            ) || css_components::<5>(v)
+                                .is_some_and(|[_, second, ..]| !second.is_empty()))) =>
             {
                 let current = self
                     .text_alpha
@@ -4498,6 +4516,29 @@ mod selector_list_tests {
                 "{invalid}"
             );
         }
+    }
+
+    #[test]
+    fn missing_paint_variables_reset_only_the_winning_properties() {
+        let mut c = ruvue_compiler::compile(r#"<template><window><div class="box"/></window></template>
+            <style>.box {direction:rtl; color:blue; border:7px solid red; border-radius:9px; box-shadow:1px 2px black; --empty: ;}
+            .box {border-width:var(--absent);border-inline-start:var(--empty, solid red);
+                border-color:var(--absent); border-start-end-radius:var(--absent);
+                box-shadow:var(--absent)}</style>"#, std::path::Path::new(".")).unwrap();
+        for r in &mut c.styles {
+            r.origin = Some("paint.css".into());
+            r.css_warnings = Some(Default::default());
+        }
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let root = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        let child = Style::lower(&c.root.children[0], &refs, Some(&root), &[], 0, 640.).unwrap();
+        assert_eq!(child.layout["border.right"], "length(0.0)");
+        assert_eq!(child.layout["border.left"], "length(3.0)");
+        assert_eq!(child.border, ink("blue"));
+        assert_eq!(child.radii, [0., 9., 9., 9.]);
+        assert!(child.shadows.is_empty() && child.inset_shadows.is_empty());
+        assert!(css_box("border:var(--absent)").is_err());
+        assert!(css_box("border-radius:var(--absent)").is_err());
     }
 
     #[test]

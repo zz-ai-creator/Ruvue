@@ -7,7 +7,7 @@ from native_hosts import NativeHosts
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
-def compare(folder, markup, css, *, blur=False, check_layout=None):
+def compare(folder, markup, css, *, blur=False, check_layout=None, external=False):
     parser = argparse.ArgumentParser()
     parser.add_argument("cli", type=Path)
     parser.add_argument("--browser", type=Path, required=True)
@@ -20,11 +20,13 @@ def compare(folder, markup, css, *, blur=False, check_layout=None):
         script = '<script setup lang="ts">const state=ref(false)</script>'
     out = Path(__file__).resolve().parents[2] / folder
     out.mkdir(exist_ok=True, parents=True)
+    if external:
+        (out / "style.css").write_text(css, encoding="utf8")
+    style = '<style src="style.css"></style>' if external else '<style>' + css + '</style>'
     (out / "App.rv").write_text(
         '<template><window width="320px" height="140px">' +
         markup.replace('<input ', '<input v-model="state" ') +
-        '</window></template>' + script + '<style>' +
-        css + '</style>', encoding="utf8")
+        '</window></template>' + script + style, encoding="utf8")
     steps = []
     frames = ["base", "changed", "reset"]
     with sync_playwright() as pw:

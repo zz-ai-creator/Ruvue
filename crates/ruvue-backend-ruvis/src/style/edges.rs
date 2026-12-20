@@ -81,6 +81,42 @@ fn parse(prop: &str, v: &str) -> Option<Edge> {
     }
     Some(edge)
 }
+pub(super) fn property(key: &str) -> bool {
+    matches!(
+        key,
+        "border" | "border-color" | "border-style" | "border-width"
+    ) || side_property(key, false).is_some()
+}
+
+fn side_property(key: &str, rtl: bool) -> Option<(usize, usize, &'static str)> {
+    let name = key.strip_prefix("border-")?;
+    let (start, end) = if rtl { (1, 3) } else { (3, 1) };
+    for (side, i, j) in [
+        ("top", 0, 0),
+        ("right", 1, 1),
+        ("bottom", 2, 2),
+        ("left", 3, 3),
+        ("block-start", 0, 0),
+        ("block-end", 2, 2),
+        ("inline-start", start, start),
+        ("inline-end", end, end),
+        ("block", 0, 2),
+        ("inline", start, end),
+    ] {
+        let Some(rest) = name.strip_prefix(side) else {
+            continue;
+        };
+        let prop = match rest {
+            "" => "",
+            "-width" => "width",
+            "-color" => "color",
+            "-style" => "style",
+            _ => continue,
+        };
+        return Some((i, j, prop));
+    }
+    None
+}
 impl Edges {
     pub fn shorthand(&mut self, style: &mut Style, v: &str) -> Option<bool> {
         let edge = parse("", v)?;
@@ -113,36 +149,11 @@ impl Edges {
     }
 
     pub fn apply(&mut self, style: &mut Style, key: &str, v: &str) -> Option<bool> {
-        let Some(name) = key.strip_prefix("border-") else {
-            return Some(false);
-        };
         let rtl = style
             .layout
             .get("direction")
             .is_some_and(|d| d.ends_with("::Rtl"));
-        let (start, end) = if rtl { (1, 3) } else { (3, 1) };
-        for (side, i, j) in [
-            ("top", 0, 0),
-            ("right", 1, 1),
-            ("bottom", 2, 2),
-            ("left", 3, 3),
-            ("block-start", 0, 0),
-            ("block-end", 2, 2),
-            ("inline-start", start, start),
-            ("inline-end", end, end),
-            ("block", 0, 2),
-            ("inline", start, end),
-        ] {
-            let Some(rest) = name.strip_prefix(side) else {
-                continue;
-            };
-            let prop = match rest {
-                "" => "",
-                "-width" => "width",
-                "-color" => "color",
-                "-style" => "style",
-                _ => continue,
-            };
+        if let Some((i, j, prop)) = side_property(key, rtl) {
             let (a, b) = if i != j && !prop.is_empty() {
                 logical_pair(v)?
             } else {
