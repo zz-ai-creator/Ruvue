@@ -52,6 +52,8 @@ pub struct StaticNode {
     inherited_ids: Vec<usize>,
     #[serde(skip)]
     state_mask: usize,
+    #[serde(skip)]
+    relations: Vec<[usize; 4]>,
     class_fields: Vec<String>,
     pub properties: BTreeMap<String, StaticProperty>,
     pub byte: usize,
@@ -207,6 +209,7 @@ fn document_boxes(c: &mut Component) {
     root.children.push(html);
 }
 
+mod relations;
 fn lower(
     component: &Component,
     switches: &[&str],
@@ -245,12 +248,15 @@ fn lower(
         switches: switches.iter().map(|s| s.to_string()).collect(),
         controls: BTreeMap::new(),
     };
+    let (rules, relations) =
+        relations::bind(&component.root, &component.styles).map_err(|(at, m)| error(at, m))?;
     ui.push(
         &component.root,
         None,
         &mut BTreeMap::new(),
-        &component.styles,
+        &rules,
         &mut BTreeMap::new(),
+        &relations,
     )
     .map_err(|(at, m)| error(at, m))?;
     for (index, name) in switches.iter().enumerate() {
@@ -330,6 +336,7 @@ impl StaticUi {
         pool: &mut BTreeMap<String, usize>,
         rules: &[ruvue_compiler::StyleRule],
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
+        relations: &[relations::Query],
     ) -> Result<(), (usize, String)> {
         let id = self.nodes.len();
         let mut properties = BTreeMap::new();
@@ -490,7 +497,11 @@ impl StaticUi {
                         .split('.')
                         .all(|atom| crate::style::matches_atom(node, atom, |v| classes.contains(v)))
                     {
-                        state_mask |= flag;
+                        state_mask |= flag
+                            | name
+                                .split('.')
+                                .filter_map(crate::style::relation_bit)
+                                .fold(0, |a, b| a | b);
                         matched = true;
                     }
                 }
@@ -680,6 +691,7 @@ impl StaticUi {
             live_styles,
             lookup,
             state_mask,
+            relations: relations::sources(node, relations, &local),
             class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
             parent,
@@ -697,7 +709,7 @@ impl StaticUi {
             byte: node.byte,
         });
         for child in node.children.iter().filter(|n| n.content.is_none()) {
-            self.push(child, Some(id), pool, rules, cache)?;
+            self.push(child, Some(id), pool, rules, cache, relations)?;
         }
         Ok(())
     }
@@ -756,7 +768,8 @@ impl StaticUi {
         if self.motion_media
             || !self.breakpoints.is_empty()
             || self.nodes.iter().any(|n| {
-                n.state_mask != 0
+                !n.relations.is_empty()
+                    || n.state_mask != 0
                     || n.lookup.keys().any(|(g, _, _)| g % 2 == 1)
                     || n.live_styles.iter().any(|s| {
                         s.needs_scene_style() || s.visible_overflow != n.styles[0].visible_overflow

@@ -688,7 +688,7 @@ impl Style {
     ) -> Result<Self, Error> {
         if node.source_tag == "$viewport" {
             let root = &node.children[0];
-            let environment = state & (8192 | 16384);
+            let environment = state & (8192 | 16384 | (1023 << 21));
             let html = Self::cascade(root, rules, None, &[], environment, viewport)?;
             let paint = if html.transparent_background() {
                 Self::cascade(
@@ -732,7 +732,7 @@ impl Style {
                 origin: None,
             };
             // Only environment flags apply to the document ancestors.
-            let environment = state & (8192 | 16384);
+            let environment = state & (8192 | 16384 | (1023 << 21));
             let html = Self::cascade(&ancestor, rules, None, &[], environment, viewport)?;
             ancestor.source_tag = "body".into();
             ancestor.root = false;
@@ -2720,7 +2720,23 @@ fn branches(input: &str, delimiter: char) -> impl Iterator<Item = &str> {
         depth == 0 && c == delimiter
     })
 }
+pub(crate) fn relation_bit(atom: &str) -> Option<usize> {
+    let bit = atom
+        .strip_prefix("@rel")?
+        .split_once('(')?
+        .0
+        .parse::<usize>()
+        .ok()?;
+    (bit < 10).then(|| 1usize << (21 + bit))
+}
 fn specificity(atom: &str) -> (usize, usize) {
+    if relation_bit(atom).is_some() {
+        let args = atom.split_once('(').unwrap().1.trim_end_matches(')');
+        return args
+            .split('&')
+            .map(specificity)
+            .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
+    }
     if let Some((op, args)) = alternatives(atom) {
         if op == "@where" {
             return (0, 0);
@@ -2739,6 +2755,7 @@ fn specificity(atom: &str) -> (usize, usize) {
     } else if atom.starts_with('@')
         && !atom.starts_with("@[")
         && atom != "@root"
+        && atom != "@checked"
         && !atom.starts_with("@!")
     {
         (0, 1)
@@ -2752,6 +2769,15 @@ fn match_tree(
     state: Option<usize>,
     has: &mut dyn FnMut(&str) -> bool,
 ) -> bool {
+    if let Some(bit) = relation_bit(atom) {
+        return state.is_none_or(|v| v & bit != 0);
+    }
+    if ["@self(", "@prev(", "@earlier(", "@has(", "@child("]
+        .iter()
+        .any(|prefix| atom.starts_with(prefix))
+    {
+        return state.is_none();
+    }
     if let Some((op, args)) = alternatives(atom) {
         // Candidate filtering cannot disprove a negative selector using possible classes.
         if op == "@not" && state.is_none() {

@@ -339,7 +339,7 @@ impl Module {
         n.attributes.retain(|a| {
             !matches!(
                 a.spelling.as_str(),
-                "v-model" | "type" | "value" | ":value" | "name" | "@change"
+                "v-model" | "value" | ":value" | "name" | "@change"
             )
         });
         n.tag = "div".into();

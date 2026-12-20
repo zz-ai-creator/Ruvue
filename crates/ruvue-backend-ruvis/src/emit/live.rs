@@ -2531,7 +2531,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(out, "layout_event:{:?},", link.layout_event).unwrap();
-        writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
+        writeln!(
+            out,
+            "class_fields:&{:?},relations:&{:?},",
+            node.class_fields, node.relations
+        )
+        .unwrap();
         writeln!(
             out,
             "required:{:?},aria_required:{:?},labelled_by:{:?},described_by:{:?},literal_text:{:?},",

@@ -285,7 +285,7 @@ impl Program {
             }
             let mut record = json!({
                 "source_tag":node.source_tag,"tag":node.primitive,"parent":node.parent,"literal":node.resource("text"),
-                "classes":node.class_fields,"mask":node.state_mask,"switch":switch,
+                "classes":node.class_fields,"mask":node.state_mask,"relations":node.relations,"switch":switch,
                 "bindings":data
             });
             if shared {

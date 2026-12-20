@@ -1,0 +1,123 @@
+//! Resolve relative selectors to template sources and runtime dependency bits.
+//! Bits 0..12 are interaction, 13..20 are local classes in the live lookup.
+use super::*;
+use ruvue_compiler::StyleRule;
+#[derive(PartialEq)]
+pub(super) struct Query {
+    kind: usize,
+    source: String,
+    scope: Option<usize>,
+}
+fn class(node: &UiNode, name: &str) -> bool {
+    node.attributes.iter().any(|a| {
+        a.role == Role::Literal
+            && a.name == "class"
+            && a.value.split_whitespace().any(|c| c == name)
+    })
+}
+fn source(node: &UiNode, q: &Query, possible: bool) -> bool {
+    if q.scope.is_some_and(|scope| !node.scopes.contains(&scope)) {
+        return false;
+    }
+    q.source.split('&').all(|atom| {
+        if atom == "@checked" {
+            return node.source_tag == "input"
+                && (matches!(node.attribute("type"), Some("checkbox" | "radio"))
+                    || matches!(node.attribute("role"), Some("checkbox" | "radio")));
+        }
+        crate::style::matches_atom(node, atom, |name| {
+            class(node, name)
+                || possible
+                    && node.attributes.iter().any(|a| {
+                        a.role == Role::Class
+                            && a.value.trim_matches(['{', '}']).split(',').any(|pair| {
+                                pair.split_once(':').is_some_and(|(k, _)| k.trim() == name)
+                            })
+                    })
+        })
+    })
+}
+fn available(node: &UiNode, q: &Query) -> bool {
+    source(node, q, true)
+        || node
+            .children
+            .iter()
+            .filter(|c| c.content.is_none())
+            .any(|c| available(c, q))
+}
+type Bound = Result<(Vec<StyleRule>, Vec<Query>), (usize, String)>;
+pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
+    let mut queries = vec![];
+    let mut bound = vec![];
+    'rules: for rule in rules {
+        let mut r = rule.clone();
+        for part in rule.class.split_whitespace() {
+            for atom in part.trim_end_matches('>').split('.') {
+                let Some((op, arg)) = atom.split_once('(') else {
+                    continue;
+                };
+                let kind = match op {
+                    "@self" => 0,
+                    "@has" => 1,
+                    "@child" => 2,
+                    "@prev" => 3,
+                    "@earlier" => 4,
+                    _ => continue,
+                };
+                let source = arg.trim_end_matches(')');
+                let q = Query {
+                    kind,
+                    source: source.to_string(),
+                    scope: rule.scope,
+                };
+                if !available(root, &q) {
+                    continue 'rules;
+                }
+                let id = if let Some(i) = queries.iter().position(|v| *v == q) {
+                    i
+                } else {
+                    if queries.len() == 10 {
+                        return Err((
+                            r.byte,
+                            "At most ten distinct live relationship predicates".into(),
+                        ));
+                    }
+                    queries.push(q);
+                    queries.len() - 1
+                };
+                r.class = r.class.replace(atom, &format!("@rel{id}({source})"));
+            }
+        }
+        bound.push(r);
+    }
+    Ok((bound, queries))
+}
+pub(super) fn sources(
+    node: &UiNode,
+    queries: &[Query],
+    local: &[(&str, String)],
+) -> Vec<[usize; 4]> {
+    queries
+        .iter()
+        .enumerate()
+        .filter_map(|(index, q)| {
+            if !source(node, q, true) {
+                return None;
+            }
+            let mut required = 0;
+            for atom in q
+                .source
+                .split('&')
+                .filter(|s| !s.starts_with('@') && !class(node, s))
+            {
+                required |= 1usize << (13 + local.iter().position(|(name, _)| *name == atom)?);
+            }
+            Some([
+                1usize << (21 + index),
+                q.kind,
+                usize::from(q.source.split('&').any(|a| a == "@checked")),
+                required,
+            ])
+        })
+        .collect()
+}

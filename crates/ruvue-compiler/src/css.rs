@@ -254,6 +254,35 @@ impl Sheet<'_> {
     fn selector(&self, p: &mut Parser<'_>, escapes: bool) -> Parsed<(String, Option<usize>)> {
         let mut class = String::new();
         loop {
+            if self.allow_media
+                && let Ok((source, op)) = p.try_parse(|q| -> Parsed<_> {
+                    let source = relative_atom(q)?;
+                    let op = match q.next()? {
+                        Token::Delim('+') => "prev",
+                        Token::Delim('~') => "earlier",
+                        _ => return Err(ParseError::unexpected_token()),
+                    };
+                    Ok((source, op))
+                })
+            {
+                let target = relative_atom(p)?;
+                class.push_str(
+                    &target
+                        .replace('&', ".")
+                        .replace("@checked", "@self(@checked)"),
+                );
+                class.push_str(&format!(".@{op}({source})"));
+                if p.is_exhausted() {
+                    break;
+                }
+                if p.try_parse(|q| q.expect_delim('>')).is_ok() {
+                    class.push('>');
+                } else {
+                    p.expect_whitespace()?;
+                }
+                class.push(' ');
+                continue;
+            }
             if escapes {
                 for name in ["global", "deep"] {
                     if p.try_parse(|q| {
@@ -399,11 +428,50 @@ fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
 
 // A compound inside a function uses '&' between atoms so the outer
 // descendant and compound delimiters remain unambiguous.
+fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
+    p.skip_whitespace();
+    let mut atoms = vec![];
+    if let Ok(tag) = p.try_parse(simple_name) {
+        atoms.push(format!("@{tag}"));
+    } else if p.try_parse(|q| q.expect_delim('*')).is_ok() {
+        atoms.push("@*".into());
+    }
+    loop {
+        let Ok(atom) = p.try_parse(|q| -> Parsed<String> {
+            match q.next_including_whitespace_and_comments()? {
+                Token::Delim('.') => simple_name(q),
+                Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
+                Token::Colon => {
+                    q.expect_ident_matching("checked")?;
+                    Ok("@checked".into())
+                }
+                _ => Err(ParseError::unexpected_token()),
+            }
+        }) else {
+            break;
+        };
+        atoms.push(atom);
+    }
+    if atoms.is_empty() {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(atoms.join("&"))
+}
 fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     if depth >= 16 {
         return Err(ParseError::unexpected_token());
     }
+    if depth == 0 && p.try_parse(|q| q.expect_ident_matching("checked")).is_ok() {
+        return Ok("@self(@checked)".into());
+    }
     let func = p.expect_function()?.to_ascii_lowercase();
+    if depth == 0 && func == "has" {
+        return p.parse_nested_block(|arg| {
+            let direct = arg.try_parse(|q| q.expect_delim('>')).is_ok();
+            let op = if direct { "child" } else { "has" };
+            Ok(format!("@{op}({})", relative_atom(arg)?))
+        });
+    }
     if !matches!(&*func, "is" | "where" | "not") {
         return Err(ParseError::unexpected_token());
     }
@@ -1416,7 +1484,7 @@ mod tests {
             ".a, , .b",
             ".a, .b > > .c",
             ".a, .b >",
-            ".a, .b + .c",
+            ".a, .b + + .c",
             ".a, .b:unknown",
         ] {
             assert!(
@@ -1478,7 +1546,10 @@ mod tests {
             ),
             (Some((true, 1.)), Some(480.), Some(true))
         );
-        assert!(parse(".card + .inner { color: red }", 0).is_err());
+        assert_eq!(
+            parse(".card + .inner { color: red }", 0).unwrap()[0].class,
+            "inner.@prev(card)"
+        );
         for selector in [
             ".card > .inner",
             ".card>.inner",

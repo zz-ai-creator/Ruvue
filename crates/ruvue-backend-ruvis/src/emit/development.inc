@@ -238,6 +238,7 @@ fn template(node:&rvui::Node)->Template{
         })),
         language: data[0].language.bind(),
         mask: node.mask.bind(),
+        relations: table(node.relations.iter().copied()),
         motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
             *g >= ((document().breakpoints.len() * 2 + 1) << document().switches) * 2
         }),

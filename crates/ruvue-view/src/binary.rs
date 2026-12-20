@@ -1,4 +1,4 @@
-//! Native RVUI v2 (integer widths) and v3 (fractional widths). Field order, table widths and enum tags are wire ABI.
+//! Native RVUI v2 (integer widths) and v3 (fractional widths and live selector dependencies). Field order, table widths and enum tags are wire ABI.
 pub mod motion;
 pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
 mod codec;
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 const FORMAT: u16 = 2;
-const FRACTIONAL_WIDTHS: usize = 3;
+const EXTENDED_FORMAT: usize = 3;
 const HEADER: usize = 44;
 pub const LIMIT: usize = 128 << 20;
 pub const MAGIC: &[u8; 4] = b"RVUI";
@@ -55,6 +55,8 @@ pub struct Node {
     pub literal: Option<usize>,
     pub classes: Vec<String>,
     pub mask: usize,
+    #[serde(default)]
+    pub relations: Vec<[usize; 4]>,
     pub switch: Option<(usize, String)>,
     pub bindings: Bindings,
     #[serde(rename = "styleOwner")]
@@ -290,6 +292,17 @@ impl View {
             return Err(error("invalid root"));
         }
         for (i, node) in self.nodes.iter().enumerate() {
+            if node.relations.len() > 10
+                || node.relations.iter().any(|&[bit, kind, checked, classes]| {
+                    !bit.is_power_of_two()
+                        || bit & (1023 << 21) == 0
+                        || kind > 4
+                        || checked > 1
+                        || classes & !(255 << 13) != 0
+                })
+            {
+                return Err(error("invalid relative selector"));
+            }
             if (i == 0 && node.parent.is_some())
                 || (i > 0 && node.parent.is_none_or(|p| p >= i))
                 || node.literal.is_some_and(|x| x >= self.strings.len())

@@ -374,6 +374,7 @@ struct Template {
     inline: ViewTable<(&'static str, &'static str)>,
     disabled: Option<&'static str>,
     mask: usize,
+    relations: ViewTable<[usize; 4]>,
     class_fields: ViewTable<&'static str>,
     system: bool,
     motion_sensitive: bool,
@@ -1040,6 +1041,38 @@ impl Live {
             }
             for (d, position) in result.iter_mut().zip(positions) {
                 d.classes |= position & self.specs[d.key.0].mask;
+            }
+        }
+        // Evaluate relations on the projected tree. Template adjacency is not
+        // sufficient for repeated rows, slots and conditional siblings.
+        if self.specs.iter().any(|t| !t.relations.is_empty()) {
+            let mut inherited = BTreeMap::new();
+            let mut siblings = BTreeMap::new();
+            let mut bits = vec![0usize; result.len()];
+            for (i,d) in result.iter().enumerate() {
+                let mut sources=[0usize;5];
+                for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
+                    if (checked==0 || d.state) && d.classes & classes == classes { sources[kind]|=bit; }
+                }
+                bits[i]|=sources[0];
+                let previous=siblings.entry(d.parent.as_ref()).or_insert((0usize,0usize));
+                bits[i]|=previous.0|previous.1;
+                previous.0=sources[3];
+                previous.1|=sources[4];
+                let mut parent=d.parent.as_ref();
+                let mut flags=sources[1]|sources[2];
+                while let Some(key)=parent {
+                    if flags==0 {break;}
+                    let Some(&index)=inherited.get(key) else {return Err("Missing parent for CSS relation".into());};
+                    bits[index]|=flags;
+                    flags=sources[1];
+                    let ancestor:&Desired=&result[index];
+                    parent=ancestor.parent.as_ref();
+                }
+                inherited.insert(&d.key,i);
+            }
+            for (d,flags) in result.iter_mut().zip(bits){
+                d.classes|=flags & self.specs[d.key.0].mask;
             }
         }
         Ok(result)
