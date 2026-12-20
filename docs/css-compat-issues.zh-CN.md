@@ -179,3 +179,10 @@ Ruvis 0.2.2 的 ui/forms.rs 公开 set_progress 和 progress 数值接口。关�
 原版 daisyUI menu.css 使用 `:is(&,& :is(ul,menu)):has(>li>details[open])`。在 window 内分别放入 `<details open><summary>Title</summary><div/></details>` 和单独的 `<summary>Title</summary>`，本地调试 CLI 的 check 均在 1:19 报 Unavailable Ruvis primitive or component，分别指向 details 和 summary。复现无需样式表。CSS 分支用已有标签验证动态关系选择器，不能据此判定展开控件可用。
 
 Ruvis v0.2.2 的 ui/contract.rs 声明 disclosure 1，ui/forms.rs 的 set_select_indicator 负责尾部箭头绘制。先由 Ruvue 核查展开状态、焦点和无障碍映射，缺少的底层能力再以独立样例提交。保留原标签。先测 open 缺省、存在及动态更新，首个 summary 的点击、Enter 和 Space 切换，折叠后内容的布局、焦点及无障碍树，展开后子项状态保留。再用原始 menu.css 对照 Chrome，验证切换时 [open] 与祖先 :has 同步更新及恢复，分别核验 rust-view 与 static-rust。
+
+## CSS-10 补证：不对称圆角与普通文字背景
+
+- P1 不对称圆角。CSS 分支普通 Visual::Text 的实线边框已复用 Decoration.radii。复算 target/css-text-corners 与 target/css-bound-corners 两组截图，required 和 off 六帧逐帧 RGB 相同。120×48 文字与面板各一，边框 4px，按左上起顺时针指定半径。相对 Chrome，16 0 16 16 的整帧差 276 像素，仅右上 16 时差 92，四角均 16 时零差，两组恢复帧均差 276。CSS UI 已验证文字与面板左右角区域相同，先用独立面板核查不对称角绘制，暂未归因。复测 CSS 分支 `tools/css-compat/text_corners.py --strict` 及追加 `--bound` 的路径，保留原断言。本次未重跑宿主。
+- P1 无边框文字背景。Ruvis v0.2.2 的 ui/style.rs 中 Decoration 仅含 radii、border 和 shadow，尚未确认普通 Visual::Text 可独立填充纯色背景。保留诊断，单独验证无边框文字的背景、圆角裁剪、动态换色与清除，核查原生接口后再接入，禁止用边框或阴影补偿。
+
+合并时保留 CSS 分支 runtime.inc 的 Extras::Text、development_style.inc、live.rs 与 style.rs 的半径传递，沿用现有 RVUI 格式。
