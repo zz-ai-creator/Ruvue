@@ -130,6 +130,12 @@ CSS UI 报告 96×48 白底面板、零圆角、`box-shadow:0 0 0 4px #195db1` �
 
 CSS 分支复测入口为 `python tools/css-compat/siblings.py <cli> --browser <chrome> --strict`，再追加 `--flex` 运行对照。分别留存两条执行路径、四帧像素差和元素几何，不能用 flex 对照代替普通父容器验收。
 
+### CSS-30 补充：标签内独立控件与文本混排
+
+独立 Rust 布尔模型下，`<label class="tab"><input type="checkbox" aria-label="Toggle" v-model="state"/>Toggle</label>` 无需第三方 CSS 即可复现。codex/m35-m40 在 826950c 上执行 check --fast，emit/live.rs 报 RV9001 Mixed inline content with independent controls。仅换成显式 span 的无样式对照也在该分支失败，诊断为 Mixed inline content requires text, span or br。
+
+CSS UI 独立分支报告原版 daisyUI tab.css 配显式 span 时三帧与 Chrome 在两个宿主均 RGB 一致，直接文本版本仍在两条原生路径报 RV9001。两组测试的源码版本和样式条件不同。归入行内格式化阶段，优先核对匿名文本行盒、基线、换行和控件命中，保留标签关联、焦点、可访问名称和单次激活。合入时同步 RVUI v3 kind 30 的兄弟关系投影与宿主逻辑，用 tools/css-compat/tabs.py 默认场景和 --mixed 分别复测，不改原始标签。
+
 ## CSS-31 Menu 按钮内部差异（P2，开放）
 
 CSS UI 独立分支报告已在 style/defaults.rs 按 layout_tag 统一普通盒的 overflow 和 box-sizing，修复语义标签默认裁剪。复核 Ruvue 本地 `target/css-postmerge-b6/target/css-menu` 已有 320×200 截图，initial、hover、press、release 四态中，required 与 off 整图 RGB 逐像素相同。相对 Chrome 每帧均有 902 个差异像素，全部位于按钮 [8,128) × [8,48) 内，含阴影的外部区域零差。此为原图复算，未重跑宿主。
