@@ -695,7 +695,23 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
                 name: name.into(),
                 role,
                 spelling: format!("{}{name}", if events { '@' } else { ':' }),
-                value: p.value.span().source_text(&a.value).into(),
+                value: match &p.value {
+                    Expression::ArrowFunctionExpression(f)
+                        if events
+                            && f.body.as_expression().is_some()
+                            && !f.r#async
+                            && f.params.items.is_empty()
+                            && f.params.rest.is_none() =>
+                    {
+                        f.body
+                            .as_expression()
+                            .unwrap()
+                            .span()
+                            .source_text(&a.value)
+                            .into()
+                    }
+                    expr => expr.span().source_text(&a.value).into(),
+                },
                 byte: a.byte,
             });
         }
@@ -718,12 +734,30 @@ impl Pass<'_> {
         format!("{source}.value")
     }
 
+    fn is_text_control(n: &UiNode) -> bool {
+        n.tag == "textarea"
+            || n.tag == "input"
+                && matches!(
+                    n.attribute("type"),
+                    None | Some("text" | "search" | "tel" | "url" | "email")
+                )
+    }
     fn visit(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
+        if let Some(a) = n.attribute_node("v-model.lazy")
+            && !Self::is_text_control(n)
+        {
+            return Err(Error::new(
+                a.byte,
+                "v-model.lazy requires a text input or textarea",
+            ));
+        }
         let Some(m) = self.rust.as_deref_mut() else {
             return self.visit_inner(n, outer);
         };
         if let Some(attr) = n.attributes.iter().find(|a| {
-            a.role == Role::Model && a.spelling.contains('.') || a.spelling.starts_with("v-model.")
+            a.spelling != "v-model.lazy"
+                && (a.role == Role::Model && a.spelling.contains('.')
+                    || a.spelling.starts_with("v-model."))
         }) {
             return Err(Error::new(
                 attr.byte,
@@ -860,12 +894,11 @@ impl Pass<'_> {
                     a.value = format!("!rvBound{}", self.styles.len());
                     rule.class.clone_from(&a.value);
                     self.styles.push(rule);
-                } else if a.role == Role::Event {
-                    if root
-                        .attributes
-                        .iter()
-                        .any(|inner| inner.role == Role::Event && inner.name == a.name)
-                    {
+                } else if matches!(a.role, Role::Event | Role::NativeListener) {
+                    if root.attributes.iter().any(|inner| {
+                        matches!(inner.role, Role::Event | Role::NativeListener)
+                            && inner.name == a.name
+                    }) {
                         return Err(Error::new(
                             a.byte,
                             format!(
@@ -1031,6 +1064,13 @@ impl Pass<'_> {
             .any(|a| a.name == "role" && a.value == "checkbox");
         let mut extra = Vec::new();
         let mut attrs = BTreeSet::new();
+        // Keep component emits separate from listeners on the concrete root.
+        let lazy_editor = n.attribute_node("v-model.lazy").is_some();
+        let mut lazy_listener = None;
+        let choice_input =
+            n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
+        let text_control = Self::is_text_control(n);
+        let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
             // lowered host property. It is not a second template binding.
@@ -1045,6 +1085,20 @@ impl Pass<'_> {
                     "accessible-label"
                 }
                 .into();
+            }
+            // Model assignments are synthesized before template validation.
+            // They do not occupy an authored listener's attribute slot.
+            if a.role == Role::DefaultAction
+                || a.role == Role::Event
+                    && a.name == "input"
+                    && self.rust.as_deref().is_some_and(|m| {
+                        m.plan
+                            .events
+                            .get(&a.value)
+                            .is_some_and(|e| e.assign.is_some())
+                    })
+            {
+                continue;
             }
             let id = if a.name == "accessible-label" {
                 "accessible-label"
@@ -1198,6 +1252,35 @@ impl Pass<'_> {
                     }
                     a.value = format!("{{{}}}", fields.join(","));
                 }
+                Role::Model if a.spelling == "v-model.lazy" => {
+                    let handler = if let Some(m) = self.rust.as_deref_mut() {
+                        let h = m.lazy_assignment(self.setup, a)?;
+                        a.value = m.model(self.setup, a, ruvue_view::Type::String)?;
+                        h
+                    } else {
+                        if !ident(&a.value)
+                            || !self.setup.interface.properties.contains_key(&a.value)
+                        {
+                            return Err(Error::new(a.byte, "Expected a writable text model"));
+                        }
+                        let h = format!("__rvLazy{}", self.setup.functions.len());
+                        writeln!(
+                            self.setup.code,
+                            ";function {h}(_row,text){{{}.value=text;}}",
+                            a.value
+                        )
+                        .unwrap();
+                        self.setup.functions.insert(h.clone(), vec![]);
+                        h
+                    };
+                    lazy_listener = Some(Attribute {
+                        role: Role::NativeListener,
+                        name: "change".into(),
+                        value: handler,
+                        spelling: "@change".into(),
+                        byte: a.byte,
+                    });
+                }
                 Role::Model if self.rust.is_some() => {
                     let ty = match n.tag.as_str() {
                         "input" | "textarea" | "select" => ruvue_view::Type::String,
@@ -1207,6 +1290,104 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
+                    let authored_click = a.name == "click" && dom_click;
+                    let notification =
+                        choice_input && ruvue_view::event_binding::choice_notification(&a.name);
+                    let commit = text_control
+                        && (a.name.split('.').next() == Some("change")
+                            || lazy_editor && a.name.split('.').next() == Some("input"));
+                    if (a.name != "click" || authored_click)
+                        && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
+                            .or_else(|| notification.then_some(&[][..]))
+                            .or_else(|| {
+                                commit.then_some(&[("target.value", ruvue_view::Type::String)][..])
+                            })
+                    {
+                        if authored_click || notification || commit {
+                            a.role = Role::NativeListener;
+                        }
+                        use ruvue_view::event_binding::{Handler, lower};
+                        let plan = lower(&format!("@{}", a.name), Handler::Any, a.byte)
+                            .map_err(|d| Error::new(d.byte, d.reason))?;
+                        if let Some(m) = self.rust.as_deref_mut() {
+                            if (!a.value.contains('(')
+                                && !m
+                                    .current()
+                                    .script_args
+                                    .get(&a.value)
+                                    .is_some_and(Vec::is_empty))
+                                || a.value
+                                    .split(|c: char| {
+                                        !c.is_alphanumeric() && c != '$' && c != '.' && c != '_'
+                                    })
+                                    .any(|v| v == "$event")
+                            {
+                                return Err(Error::new(
+                                    a.byte,
+                                    "Use an explicit Rust call with event field projections",
+                                ));
+                            }
+                            m.scope.checkbox_event =
+                                notification || choice_input && plan.kind.spec().name == "click";
+                            m.scope.native_fields = Some(fields);
+                            let registered = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.checkbox_event = false;
+                            m.scope.native_fields = None;
+                            a.value = registered?;
+                        } else {
+                            let method =
+                                self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                            if !ident(&method) || !self.setup.functions.contains_key(&method) {
+                                return Err(Error::new(a.byte, "Unknown event listener"));
+                            }
+                            let signature = &self.setup.functions[&method];
+                            if signature.len() > 1
+                                || signature.first().is_some_and(|ty| {
+                                    ty != "_"
+                                        && ty != "Event"
+                                        && ty != plan.kind.spec().interface
+                                        && !(ty == "MouseEvent"
+                                            && matches!(
+                                                plan.kind.spec().interface,
+                                                "PointerEvent" | "WheelEvent" | "DragEvent"
+                                            ))
+                                })
+                            {
+                                return Err(Error::new(
+                                    a.byte,
+                                    format!("Expected {} listener", plan.kind.spec().interface),
+                                ));
+                            }
+                            let symbol =
+                                format!("__rvNativeListener{}", self.setup.functions.len());
+                            let kind = a.name.split('.').next().unwrap();
+                            let mut properties = fields
+                                .iter()
+                                .enumerate()
+                                .map(|(i, (field, _))| format!("{field}:args[{i}]"))
+                                .collect::<Vec<_>>()
+                                .join(",");
+                            if commit {
+                                properties = "target:{value:args[0]}".into();
+                            }
+                            if notification || plan.kind.spec().name == "click" {
+                                if !properties.is_empty() {
+                                    properties.push(',');
+                                }
+                                write!(
+                                    properties,
+                                    "target:{{checked:args[{}],indeterminate:args[{}]}}",
+                                    fields.len(),
+                                    fields.len() + 1
+                                )
+                                .unwrap();
+                            }
+                            writeln!(self.setup.code,";function {symbol}(id,...args){{const e={{type:{kind:?},{properties}}};return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}").unwrap();
+                            self.setup.functions.insert(symbol.clone(), vec![]);
+                            a.value = symbol;
+                        }
+                        continue;
+                    }
                     if let Some(m) = self.rust.as_deref_mut() {
                         if n.tag == "select" && a.name == "change" {
                             a.value = m.handler(
@@ -1217,37 +1398,12 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
-                        if matches!(a.name.as_str(), "click" | "input")
-                            && m.plan
-                                .events
-                                .get(&a.value)
-                                .is_some_and(|e| e.assign.is_some())
-                        {
-                            continue;
-                        }
-                        if a.name == "click" {
-                            m.scope.click_modifiers = Some(std::cell::Cell::new(false));
-                            let registered = m.handler(self.setup, &a.value, &[], a.byte);
-                            m.scope.click_modifiers = None;
-                            a.value = registered?;
-                            continue;
-                        }
                         if a.name == "viewport" && n.tag == "div" {
                             use ruvue_view::Type::{Bool, F64};
                             a.value = m.handler(
                                 self.setup,
                                 &a.value,
                                 &[F64, F64, F64, F64, F64, F64, Bool, F64, F64, F64, F64],
-                                a.byte,
-                            )?;
-                            continue;
-                        }
-                        if a.name == "dblclick" && n.tag == "drawing" {
-                            use ruvue_view::Type;
-                            a.value = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[Type::String, Type::F64, Type::F64],
                                 a.byte,
                             )?;
                             continue;
@@ -1265,10 +1421,8 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
-                        if matches!(
-                            a.name.as_str(),
-                            "drag" | "dragend" | "dblclick" | "contextmenu"
-                        ) && matches!(n.tag.as_str(), "div" | "button")
+                        if matches!(a.name.as_str(), "drag" | "dragend")
+                            && matches!(n.tag.as_str(), "div" | "button")
                         {
                             m.scope.pointer_fields = Some(if a.name == "drag" {
                                 ["dx", "dy"]
@@ -1286,12 +1440,17 @@ impl Pass<'_> {
                             continue;
                         }
                         if a.name == "input" {
-                            a.value = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[ruvue_view::Type::String],
-                                a.byte,
-                            )?;
+                            if !a.value.contains('(') {
+                                return Err(Error::new(
+                                    a.byte,
+                                    "Use an explicit call with $event.target.value",
+                                ));
+                            }
+                            m.scope.native_fields =
+                                Some(&[("target.value", ruvue_view::Type::String)]);
+                            let result = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.native_fields = None;
+                            a.value = result?;
                             continue;
                         }
                     }
@@ -1483,6 +1642,9 @@ impl Pass<'_> {
         n.attributes
             .retain(|a| !matches!(a.role, Role::Class | Role::Style) || a.value != "{}");
         n.attributes.extend(extra);
+        if let Some(listener) = lazy_listener {
+            n.attributes.insert(0, listener);
+        }
         self.children(n, row)?;
         if let Some(m) = self.rust.as_deref_mut() {
             m.scope.guard = outer_guard;

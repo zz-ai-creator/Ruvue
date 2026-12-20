@@ -455,7 +455,7 @@ function increment() { count.value++ }
   <window title="Counter" width="320px" height="180px">
     <div class="stack">
       <text>{{ count }}</text>
-      <button class="action" @click="increment">Increment</button>
+      <button class="action" @click="increment()">Increment</button>
     </div>
   </window>
 </template>

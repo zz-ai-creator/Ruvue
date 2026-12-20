@@ -5,9 +5,9 @@ const text = computed<string>(() => "Selection " + keys.value.join())
 function add() { keys.value = [...keys.value, "X"] }
 </script>
 <template>
-  <div class="flexLayout" :id="id" aria-label="Add" @click="add" @keydown.down.prevent="add">
+  <button class="flexLayout" :id="id" aria-label="Add" @click="add" @keydown.down.prevent="add">
     <text :id="id + '-text'">{{ text }}</text>
-  </div>
+  </button>
 </template>
 
 <style scoped>

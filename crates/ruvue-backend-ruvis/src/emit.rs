@@ -218,7 +218,10 @@ fn document_boxes(c: &mut Component) {
         // Keep window handlers there even when CSS inserts document boxes.
         .partition(|a| {
             matches!(a.name.as_str(), "width" | "height" | "title")
-                || matches!(a.name.split('.').next(), Some("keydown" | "keyup"))
+                || matches!(
+                    a.name.split('.').next(),
+                    Some("keydown" | "keyup" | "selectionchange")
+                )
         });
     root.tag = "div".into();
     root.root = false;

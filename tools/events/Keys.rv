@@ -1,0 +1,15 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { message: String }
+impl State {
+    fn report(&mut self, code: String, shift: bool) { self.message = format!("{code} {shift}") }
+    fn menu(&mut self, button:f64){ self.message = format!("Menu {button}") }
+    fn clicked(&mut self) { self.message = "clicked".into() }
+}
+</script>
+<template>
+  <window width="240px" height="160px" @keydown.capture.prevent="report($event.code, $event.shiftKey)">
+    <button @contextmenu.prevent="menu($event.button)" @click.once.prevent="clicked()">Test</button>
+    <text>{{ message }}</text>
+  </window>
+</template>

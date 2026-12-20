@@ -1,0 +1,15 @@
+<script setup lang="ts">
+const message = ref("Log ")
+function record(count){message.value += count}
+function bad(){message.value += 'X'}
+</script>
+<template>
+  <window width="240px" height="160px">
+    <div style="width:160px;height:64px;background-color:#3388cc"
+         @pointerdown.prevent="record($event.detail)"
+         @mousedown="bad()"
+         @click.prevent="record($event.detail)"
+         @dblclick="record($event.detail)"/>
+    <text>{{ message }}</text>
+  </window>
+</template>

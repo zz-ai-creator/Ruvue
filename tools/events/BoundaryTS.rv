@@ -1,0 +1,13 @@
+<script setup lang="ts">
+const trace=ref("")
+function mark(code){trace.value+=code}
+</script>
+<template>
+ <window width="320px" height="220px">
+  <div style="width:200px;height:100px;background-color:#336699" @pointerenter="mark('P')" @pointerleave="mark('Q')" @focusin="mark('I')" @focusout="mark('O')">
+   <button style="width:80px;height:40px" @pointerenter="mark('C')" @pointerleave="mark('L')" @focus="mark('F')" @blur="mark('B')">Inside</button>
+  </div>
+  <button>After</button>
+  <text>Order {{ trace }}</text>
+ </window>
+</template>

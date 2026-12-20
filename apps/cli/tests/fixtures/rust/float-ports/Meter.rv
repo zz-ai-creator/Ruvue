@@ -1,7 +1,7 @@
 <template>
   <div>
     <text>Sum {{ model_value + 0.25 }}</text>
-    <button @click="raise">Raise</button>
+    <button @click="raise()">Raise</button>
   </div>
 </template>
 <script lang="rust">

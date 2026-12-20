@@ -8,7 +8,7 @@
       <Delayed label="Default"/>
       <text>Parent {{ text }}</text>
       <text>Trace {{ trace }}</text>
-      <button @click="restore">Restore</button>
+      <button @click="restore()">Restore</button>
     </div>
   </window>
 </template>

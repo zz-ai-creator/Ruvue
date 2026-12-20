@@ -1,9 +1,9 @@
 <template>
   <window width="480px" height="1500px">
     <div class="stack">
-      <button :disabled v-on="{click: reverse}">Reverse</button>
-      <button @click="fold">Fold</button>
-      <button @click="clear">Clear</button>
+      <button :disabled v-on="{click: () => reverse()}">Reverse</button>
+      <button @click="fold()">Fold</button>
+      <button @click="clear()">Clear</button>
       <text :class="tone" v-text="'Last ' + last" />
       <text v-if="groups.length > 0 && groups[0].items.length > 0">Top {{ groups[0].items[0].tags[0] }}</text>
       <text v-for="(n, idx) in groups.length" :key="n">{{ n }} of {{ groups.length }} at {{ idx }}</text>

@@ -1,0 +1,37 @@
+"""Exercise the real renderer without changing the workspace lock."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[2]
+renderer = Path(sys.argv[1]).resolve() / "crates/ruvis"
+out = root / "target/e1-joint"
+(out / "src").mkdir(parents=True, exist_ok=True)
+(out / "Cargo.toml").write_text("""[workspace]
+[package]
+name="e1-joint"
+version="0.0.0"
+edition="2024"
+[dependencies]
+ruvue-runtime={path="../../crates/ruvue-runtime"}
+ruvis={path=%s,default-features=false,features=["ui"]}
+[dev-dependencies]
+ruvue-compiler={path="../../crates/ruvue-compiler"}
+""" % json.dumps(renderer.as_posix(), ensure_ascii=False), encoding="utf-8")
+sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
+sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
+tests = ["joint", "toggle"]
+if "--clipboard" in sys.argv:
+    sys.argv.remove("--clipboard")
+    sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/clipboard.rs");')
+    tests.append("clipboard")
+if "--selection" in sys.argv:
+    sys.argv.remove("--selection")
+    sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/selection.rs");')
+    tests.append("selection")
+modules = [f'#[cfg(test)] #[path="../../../tools/events/{name}.rs"] mod {name};' for name in tests]
+(out / "src/lib.rs").write_text(
+    "\n".join(["pub mod input {", *sources, "}", *modules, ""]), encoding="utf-8"
+)
+subprocess.run(["cargo", "test", *sys.argv[2:]], cwd=out, check=True)

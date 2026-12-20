@@ -11,7 +11,7 @@ impl State {
 </script>
 <template>
   <window width="600px" height="200px">
-    <button @click="next" @keydown.prevent="down" @keyup="up">Next</button>
+    <button @click="next()" @keydown.prevent="down" @keyup="up">Next</button>
     <text>{{ message }}</text>
   </window>
 </template>

@@ -1,4 +1,4 @@
-<template><input type="checkbox" aria-label="Locked" v-model="checked" @change="changed"/></template>
+<template><input type="checkbox" aria-label="Locked" v-model="checked" @change="changed($event.target.checked)"/></template>
 <script lang="rust">
 struct Models { checked: bool }
 enum Emit { Change(bool) }

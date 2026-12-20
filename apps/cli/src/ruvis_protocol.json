@@ -60,6 +60,7 @@
       "pressed": true,
       "shift": true
     },
+    "auxClick": {"point": [20, 30], "button": 1},
     "doubleClick": [
       20,
       30

@@ -1,7 +1,7 @@
 <template>
   <div>
     <text>{{ summary }}</text>
-    <button @click="toggle">{{ label }}</button>
+    <button @click="toggle()">{{ label }}</button>
   </div>
 </template>
 <script lang="rust">

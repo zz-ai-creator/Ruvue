@@ -396,20 +396,12 @@ impl Program {
                     }
                 "#)
                 .replace("// @graphics_state","graphics:BTreeMap<Key,NativeGraphic>,")
-                .replace("// @pick_variant","Pick(Key, Handle, [i32; 2]),")
-                .replace("// @pick_dispatch",r#"RoutedCall::Pick(key,host,point) => {
-                    if let Some(args) = live.pick_graphic(scene, &key, host, point) {
-                        self.session.worker.push("__rvPick",args,Policy::Ordered)?;
-                    }
-                    continue;
-                }"#)
                 .replace("// @graphics_init","graphics:BTreeMap::new(),")
                 .replace("// @graphics_present","self.sync_graphics(_scene)?;")
                 .replace("// @graphics_sync","self.sync_graphics(scene)?;")
                 .replace("// @graphics_remove","self.remove_graphics(scene, |k| positions.contains_key(k) && !keep.contains(k))?;")
                 .replace("// @graphics_bind","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, h, *drawing, token)?; }")
                 .replace("// @graphics_reuse","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, p.handle, *drawing, token)?; }")
-                .replace("false /* @native_click_fields */", "true")
                 .replace("/* @native_epoch_field */", ", u64")
                 .replace("/* @native_epoch */", r#", row.and_then(|r| r.get("rvEpoch"))
                     .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
@@ -420,7 +412,7 @@ impl Program {
                 .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
                     d.text=scene.editor(h).map(|e|e.text().to_owned());"#)
                 .replace("// @native_reconcile",r#"
-                if t.editor.is_some() && keep.contains(&d.key) && let Some(p)=&prev {
+                if !keep_draft && t.editor.is_some() && keep.contains(&d.key) && let Some(p)=&prev {
                     if let Some(draft)=model.drafts.get(&p.handle) {
                         d.text=Some(draft.clone());
                     } else if let Some(value)=&d.text {
@@ -696,7 +688,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
     .replace("// @clip_index", include_str!("clip_index.inc"))
     .replace("\r\n", "\n");
     if rust {
-        shared.replace("// @viewport_payload",r#"self.session.worker.push("__rvViewport",args,Policy::Ordered)?;"#).replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @pointer_payload",r#"self.session.worker.push("__rvDrag", args, Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
+        shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @viewport_payload",r#"self.session.worker.push("__rvViewport",args,Policy::Ordered)?;"#).replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @pointer_payload",r#"self.session.worker.push("__rvDrag", args, Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @native_delta",r#"
@@ -734,7 +726,6 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                     }
                     continue;
                 }"#)
-        .replace("// @row_edge","if !key.1.is_empty(){args.push(Value::String(key.1.clone()));}")
         .replace("// @frame_batch", r#"
         for id in self.tasks.frame_batch() {
             self.session.worker.push("__rvFrameReady",vec![Value::Number(id as f64)],Policy::Ordered)?;

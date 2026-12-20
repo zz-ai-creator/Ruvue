@@ -1,8 +1,8 @@
 <template>
   <div class="counter">
-    <button @click="add">Add {{ label }}</button>
+    <button @click="add()">Add {{ label }}</button>
     <text>{{ label }} {{ count }} / {{ doubled }}</text>
-    <button @click="reset">Reset {{ label }}</button>
+    <button @click="reset()">Reset {{ label }}</button>
   </div>
 </template>
 <script lang="rust">

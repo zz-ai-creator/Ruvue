@@ -86,7 +86,7 @@ An `.rv` file brings the template, behavior and styles together. This [counter](
     <div class="stack">
       <text>Count {{ state }}</text>
       <text>Double {{ doubled }}</text>
-      <button @click="increment">Increment</button>
+      <button @click="increment()">Increment</button>
     </div>
   </window>
 </template>
@@ -118,7 +118,7 @@ fn doubled(n: &State) -> i32 {
 ```vue
 <template>
   <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
+    <button @click="add()">Count {{ count }}</button>
   </window>
 </template>
 <script lang="rust">

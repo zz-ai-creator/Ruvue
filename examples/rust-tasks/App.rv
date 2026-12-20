@@ -5,7 +5,7 @@
         <template #heading><text class="title">{{ form.label }} ({{ tasks.length }})</text></template>
         <text v-if="draft !== ''">Draft {{ draft }}</text>
       </Entry>
-      <button class="reverse" :disabled="2 > tasks.length" @click="reverse">Reverse</button>
+      <button class="reverse" :disabled="2 > tasks.length" @click="reverse()">Reverse</button>
       <text class="first" v-if="tasks.length > 0">First {{ tasks[0].title }}</text>
       <div class="row" v-for="(task, index) in tasks" :key="task.id">
         <text class="label" :class="{ done: task.done }">{{ index + 1 }}. {{ task.title }}</text>

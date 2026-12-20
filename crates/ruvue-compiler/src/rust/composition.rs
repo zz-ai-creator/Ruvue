@@ -123,6 +123,11 @@ impl Module {
         }
         Ok(Target::Field(self.field(key, at)?.0))
     }
+    pub(crate) fn lazy_assignment(&mut self, setup: &mut Setup, a: &Attribute) -> Result<String> {
+        let target = self.writable(&a.value, Type::String, a.byte)?;
+        let value = Expr::Local(self.local_count(), Type::String);
+        Ok(self.register(setup, String::new(), vec![value], Some(target), None))
+    }
     pub(crate) fn model(&mut self, setup: &mut Setup, a: &Attribute, ty: Type) -> Result<String> {
         if !self.scope.rows.is_empty() {
             return Err(Error::new(a.byte, "Use a row action for repeated input"));
@@ -150,17 +155,7 @@ impl Module {
         assign: Option<Target>,
         next: Option<String>,
     ) -> String {
-        let prefix = if self
-            .scope
-            .click_modifiers
-            .as_ref()
-            .is_some_and(std::cell::Cell::get)
-        {
-            "rvOnModifiers"
-        } else {
-            "rvOn"
-        };
-        let key = format!("{prefix}{}", self.plan.events.len());
+        let key = format!("rvOn{}", self.plan.events.len());
         self.plan.events.insert(
             key.clone(),
             Event {
@@ -328,6 +323,7 @@ impl Module {
         let i = self.writable(&a.value, t, a.byte)?;
         let next = n
             .attribute_node("@change")
+            .filter(|_| role == "switch")
             .map(|a| self.handler(setup, &a.value, &[t], a.byte))
             .transpose()?;
         let handler = self.register(setup, String::new(), vec![assign], Some(i), next);
@@ -350,8 +346,10 @@ impl Module {
             };
             n.attributes.push(attr(":$radio", &group, n.byte));
         }
-        n.attributes
-            .retain(|a| !matches!(a.spelling.as_str(), "v-model" | ":value" | "@change"));
+        n.attributes.retain(|a| {
+            !matches!(a.spelling.as_str(), "v-model" | ":value")
+                && (role != "switch" || a.spelling != "@change")
+        });
         n.tag = "div".into();
         if role != "switch" {
             let class = if radio {
@@ -368,7 +366,10 @@ impl Module {
         n.attributes.extend([
             attr("role", &role, n.byte),
             attr(":aria-checked", &expr, n.byte),
-            attr("@click", &handler, n.byte),
+            Attribute {
+                role: Role::DefaultAction,
+                ..attr("@click", &handler, n.byte)
+            },
         ]);
         Ok(())
     }

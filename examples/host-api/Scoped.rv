@@ -2,8 +2,8 @@
   <window title="Scoped notes" width="400px" height="380px">
     <div id="first"><input native-ref="note" aria-label="First" v-model="first" /></div>
     <div id="second"><input native-ref="note" aria-label="Second" v-model="second" /></div>
-    <button @click="edit">Select emoji</button>
-    <button @click="read">Read result</button>
+    <button @click="edit()">Select emoji</button>
+    <button @click="read()">Read result</button>
     <text id="summary">{{ status }}</text>
   </window>
 </template>

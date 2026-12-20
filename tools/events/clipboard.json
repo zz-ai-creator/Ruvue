@@ -1,0 +1,9 @@
+[
+  {"focus":"Name"},{"type":"Ada"},{"key":"Control+a"},{"key":"Control+c"},
+  {"assertClipboard":"Ada"},{"assertVisible":"Log C"},
+  {"clipboard":"Other"},{"key":"Control+x"},{"assertClipboard":"Other"},
+  {"assertVisible":"Value Ada"},{"assertSelection":{"label":"Name","text":"Ada"}},
+  {"key":"Control+v"},{"assertVisible":"Value Ada"},{"assertVisible":"Log CXV"},
+  {"key":"Control+v"},{"assertVisible":"Value Other"},{"key":"Control+a"},
+  {"clipboard":"Before"},{"key":"Control+x"},{"assertClipboard":"Other"},{"assertVisible":"Log CXV"}
+]

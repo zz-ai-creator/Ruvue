@@ -1,7 +1,7 @@
 <template>
   <window title="Static Rust rows" width="360px" height="280px">
     <div class="stack">
-      <button class="next" @click="change">Next</button>
+      <button class="next" @click="change()">Next</button>
       <div class="viewport">
         <StaticRow v-for="item in items" :key="item.id" :label="item.label"/>
       </div>

@@ -5,7 +5,7 @@
 Use [the graphics fixture](../../apps/cli/tests/fixtures/rust/graphics/App.rv) to switch sources, pan, zoom, hide and remount. Give both viewports a CSS size.
 
 ```vue
-<drawing class="box" :source="alternate ? second : first" aria-label="Artwork" @dblclick="pick"/>
+<drawing class="box" :source="alternate ? second : first" aria-label="Artwork" id="poster" @dblclick="pick($event.clientX,$event.clientY)"/>
 <canvas class="box" :source="alternate ? blue : red"/>
 ```
 
@@ -15,8 +15,10 @@ Use [the graphics fixture](../../apps/cli/tests/fixtures/rust/graphics/App.rv) t
 
 ## Create and hit-test a shape
 
+Double-click provides client coordinates. Request a pick by element ID and read the world position and shape ID on the next frame. This example requires the Ruvis candidate with standard events and node-parent revision 1.
+
 ```sh
-ruvue run apps/cli/tests/fixtures/rust/graphics/App.rv --watch
+ruvue run apps/cli/tests/fixtures/rust/graphics/App.rv --watch --ruvis-path ../Ruvis/target/parent
 ```
 
 ```vue
@@ -45,7 +47,19 @@ fn init() -> State {
     }
 }
 impl State {
-    fn pick(&mut self, id: String, x: f64, y: f64) {
+    fn pick(&mut self, x: f64, y: f64, tasks: &mut Tasks<Self>) {
+        let host = tasks.host().clone();
+        if host.act("poster", app::Action::Pick([x as f32, y as f32])) {
+            tasks.after_frame("pick", move |state| {
+                if let Some(hit) = host.pick("poster")
+                    && let Some(id) = hit.shape
+                {
+                    state.select_shape(id, hit.point[0].into(), hit.point[1].into());
+                }
+            }).unwrap();
+        }
+    }
+    fn select_shape(&mut self, id: String, x: f64, y: f64) {
         self.picked = format!("{id} at {x:.1},{y:.1}");
     }
     fn swap(&mut self) { self.alternate = !self.alternate; }

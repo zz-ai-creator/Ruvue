@@ -1,9 +1,9 @@
 <template>
   <div class="board">
     <div class="toolbar">
-      <button @click="reverse">Reverse</button>
-      <button @click="add">New task</button>
-      <button @click="restore" :disabled="!removed">Restore</button>
+      <button @click="reverse()">Reverse</button>
+      <button @click="add()">New task</button>
+      <button @click="restore()" :disabled="!removed">Restore</button>
       <text>Tasks {{ items.length }}</text>
     </div>
     <div class="rows">

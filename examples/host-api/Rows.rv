@@ -1,10 +1,10 @@
 <template>
   <window title="Rows" width="360px" height="300px">
     <div v-for="row in rows" :key="row.id" native-ref="row"><text>{{ row.id }}</text></div>
-    <button @click="reverse">Reverse</button>
-    <button @click="inspect">Inspect</button>
-    <button @click="clear">Clear</button>
-    <button @click="restore">Restore</button>
+    <button @click="reverse()">Reverse</button>
+    <button @click="inspect()">Inspect</button>
+    <button @click="clear()">Clear</button>
+    <button @click="restore()">Restore</button>
     <text>{{ status }}</text>
   </window>
 </template>

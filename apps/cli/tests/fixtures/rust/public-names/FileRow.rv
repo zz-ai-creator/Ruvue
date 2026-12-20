@@ -1,6 +1,6 @@
 <template>
   <div class="row">
-    <button @click="open">{{ file_name }}</button>
+    <button @click="open()">{{ file_name }}</button>
     <slot name="footer"/>
   </div>
 </template>

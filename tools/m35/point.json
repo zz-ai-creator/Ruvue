@@ -1,6 +1,6 @@
 [
  {"doubleClick":[20,20]},
- {"assertVisible":"CDC"},
+ {"assertVisible":"CCD"},
  {"contextMenu":[80,60]},
  {"assertFocused":"Apply"},
  {"clickAt":[84,64]},

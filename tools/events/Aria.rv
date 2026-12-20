@@ -1,0 +1,22 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn record(&mut self, count:i32){ self.log.push_str(&count.to_string()) }
+    fn check(&mut self, shift:bool, ctrl:bool){ self.log.push(if shift && ctrl {'M'} else {'N'}) }
+    fn message(&self)->String { format!("Log {}",self.log) }
+}
+</script>
+<template>
+  <window width="320px" height="320px" @click.capture="record(1)" @click="record(4)">
+    <div role="group" aria-label="Panel" @click="record(3)">
+      <div role="button" aria-label="Choose" style="width:160px;height:48px;background-color:#3388cc"
+           @click="check($event.shiftKey,$event.ctrlKey)"/>
+      <div tabindex="0" aria-label="Region" style="width:160px;height:24px;background-color:#449911"/>
+      <div role="button" tabindex="0" aria-label="Custom" style="width:160px;height:24px;background-color:#443311" @click="record(6)"/>
+      <div tabindex="-1" aria-label="Skipped" style="width:160px;height:24px;background-color:#112233"/>
+      <button type="button" aria-label="Native" @click="check($event.shiftKey,$event.ctrlKey)">Native</button>
+    </div>
+    <text>{{ message }}</text>
+  </window>
+</template>

@@ -1,9 +1,9 @@
 <template>
   <div class="item">
-    <button @click="toggle">{{ done ? 'Undo ' : 'Finish ' }}{{ title }}</button>
+    <button @click="toggle()">{{ done ? 'Undo ' : 'Finish ' }}{{ title }}</button>
     <text>{{ title }} checks {{ checks }}</text>
-    <button @click="queue">Queue {{ title }}</button>
-    <button @click="remove">Remove {{ title }}</button>
+    <button @click="queue()">Queue {{ title }}</button>
+    <button @click="remove()">Remove {{ title }}</button>
   </div>
 </template>
 <script lang="rust">

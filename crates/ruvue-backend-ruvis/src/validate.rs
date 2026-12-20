@@ -60,7 +60,7 @@ fn properties(
         let value = a.value.trim();
         let mut name = a.name.as_str();
         match a.role {
-            Role::Event => {
+            Role::Event | Role::DefaultAction | Role::NativeListener => {
                 let args = contract.event(name, a.byte).map_err(|e| fail(e.message))?;
                 event(component, value, args, a.byte)?;
                 continue;

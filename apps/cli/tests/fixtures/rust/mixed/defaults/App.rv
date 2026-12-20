@@ -3,7 +3,7 @@
     <div>
       <Caption :label="label"/>
       <Caption label="Override" title-text="" :enabled="enabled" score="0" hint="ok" :flag="enabled"/>
-      <button @click="change">Change</button>
+      <button @click="change()">Change</button>
     </div>
   </window>
 </template>

@@ -621,7 +621,7 @@ impl Graph {
                         a.value = handler;
                     }
                     Role::Event if a.spelling.is_empty() => {}
-                    Role::Event => {
+                    Role::Event | Role::NativeListener | Role::DefaultAction => {
                         if (a.name.starts_with("keydown.") || a.name.starts_with("keyup."))
                             && !scope
                                 .setup

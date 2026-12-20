@@ -1,14 +1,14 @@
 <template>
   <window title="test" width="420px" height="560px">
     <div class="stack">
-      <input type="checkbox" aria-label="Check" v-model="flag" @change="change" />
+      <input type="checkbox" aria-label="Check" v-model="flag" @change="change($event.target.checked)" />
       <switch aria-label="Enable" v-model="flag"/>
       <text>Check {{flag}} {{ changes }}</text>
       <textarea aria-label="Notes" v-model="notes"/>
       <text>Notes {{notes}}</text>
-      <input aria-label="Controlled" :value="label" @input="edit($event)" />
+      <input aria-label="Controlled" :value="label" @input="edit($event.target.value)" />
       <text>Edited {{label}}</text>
-      <button @click="reverse">Reverse</button>
+      <button @click="reverse()">Reverse</button>
       <Counter v-for="name in names" :key="name" :label="name" @notify="update(name,$event)"/>
       <text>Parent {{ notice }}</text>
       <Counter label="Other" v-if="flag"/>

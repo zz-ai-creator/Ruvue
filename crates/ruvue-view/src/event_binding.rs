@@ -1,0 +1,303 @@
+//! E0 listener lowering. The result is independent of the script engine.
+use crate::events::Kind;
+#[derive(Debug, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub byte: usize,
+    pub reason: &'static str,
+}
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Binding {
+    pub capture: bool,
+    pub passive: bool,
+    pub once: bool,
+    pub guards: Vec<Guard>,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Guard {
+    Stop,
+    Prevent,
+    SelfOnly,
+    Ctrl,
+    Shift,
+    Alt,
+    Meta,
+    Exact,
+    Button(i16),
+    Key(String),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Handler {
+    Any,
+    Typed(&'static str),
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Native {
+    pub kind: Kind,
+    pub binding: Binding,
+}
+/// Checkbox input and change are plain Events, unlike editor InputEvents.
+pub fn choice_notification(name: &str) -> bool {
+    matches!(name.split('.').next(), Some("input" | "change"))
+}
+/// Scalar projections carried by generated action plans.
+pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {
+    use crate::Type::{Bool, F64, String as Text};
+    let kind = Kind::parse(name.split('.').next()?)?;
+    Some(match kind {
+        Kind::Focus | Kind::Blur | Kind::Focusin | Kind::Focusout => &[],
+        Kind::Keydown | Kind::Keyup => &[
+            ("key", Text),
+            ("code", Text),
+            ("repeat", Bool),
+            ("isComposing", Bool),
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
+        ],
+        Kind::Dblclick
+        | Kind::Mouseover
+        | Kind::Mouseout
+        | Kind::Mouseenter
+        | Kind::Mouseleave
+        | Kind::Mousedown
+        | Kind::Mouseup
+        | Kind::Mousemove => &[
+            ("clientX", F64),
+            ("clientY", F64),
+            ("button", F64),
+            ("buttons", F64),
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
+            ("detail", F64),
+        ],
+        Kind::Animationstart
+        | Kind::Animationend
+        | Kind::Animationcancel
+        | Kind::Animationiteration => &[
+            ("animationName", Text),
+            ("elapsedTime", F64),
+            ("pseudoElement", Text),
+        ],
+        Kind::Transitionrun
+        | Kind::Transitionstart
+        | Kind::Transitionend
+        | Kind::Transitioncancel => &[
+            ("propertyName", Text),
+            ("elapsedTime", F64),
+            ("pseudoElement", Text),
+        ],
+        Kind::Click
+        | Kind::Auxclick
+        | Kind::Contextmenu
+        | Kind::Pointerenter
+        | Kind::Pointerleave
+        | Kind::Pointerover
+        | Kind::Pointerout
+        | Kind::Pointerdown
+        | Kind::Pointerup
+        | Kind::Pointermove
+        | Kind::Pointercancel
+        | Kind::Gotpointercapture
+        | Kind::Lostpointercapture => &[
+            ("clientX", F64),
+            ("clientY", F64),
+            ("pointerId", F64),
+            ("button", F64),
+            ("buttons", F64),
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
+            ("pointerType", Text),
+            ("isPrimary", Bool),
+            ("pressure", F64),
+            ("detail", F64),
+        ],
+        Kind::Wheel => &[
+            ("clientX", F64),
+            ("clientY", F64),
+            ("deltaX", F64),
+            ("deltaY", F64),
+            ("deltaMode", F64),
+        ],
+        Kind::Select
+        | Kind::Selectionchange
+        | Kind::Scroll
+        | Kind::Scrollend
+        | Kind::Copy
+        | Kind::Cut
+        | Kind::Paste => &[],
+        Kind::Beforetoggle | Kind::Toggle => &[("oldState", Text), ("newState", Text)],
+        Kind::Beforeinput => &[("inputType", Text), ("isComposing", Bool)],
+        Kind::Compositionstart | Kind::Compositionupdate | Kind::Compositionend => {
+            &[("data", Text)]
+        }
+        Kind::Dragover | Kind::Dragenter | Kind::Dragleave | Kind::Drop => {
+            &[("clientX", F64), ("clientY", F64)]
+        }
+        _ => return None,
+    })
+}
+pub fn lower(name: &str, handler: Handler, byte: usize) -> Result<Native, Diagnostic> {
+    let error = |reason| Diagnostic { byte, reason };
+    let name = name
+        .strip_prefix('@')
+        .or_else(|| name.strip_prefix("v-on:"))
+        .ok_or(error("Expected @ or v-on:"))?;
+    let mut parts = name.split('.');
+    let name = parts.next().unwrap_or_default();
+    let name = if name == "click" && parts.clone().any(|m| m == "right") {
+        "contextmenu"
+    } else if name == "click" && parts.clone().any(|m| m == "middle") {
+        "mouseup"
+    } else {
+        name
+    };
+    let kind = Kind::parse(name).ok_or(error("Unknown native event"))?;
+    let interface = kind.spec().interface;
+    if let Handler::Typed(t) = handler
+        && t != "Event"
+        && t != interface
+        && !(t == "MouseEvent" && matches!(interface, "PointerEvent" | "WheelEvent" | "DragEvent"))
+    {
+        return Err(error("Handler does not accept this event interface"));
+    }
+    let mut binding = Binding::default();
+    for m in parts {
+        let keyboard = interface == "KeyboardEvent";
+        let guard = match m {
+            "once" => {
+                binding.once = true;
+                continue;
+            }
+            "capture" => {
+                binding.capture = true;
+                continue;
+            }
+            "passive" => {
+                binding.passive = true;
+                continue;
+            }
+            "stop" => Guard::Stop,
+            "prevent" => Guard::Prevent,
+            "self" => Guard::SelfOnly,
+            "ctrl" => Guard::Ctrl,
+            "shift" => Guard::Shift,
+            "alt" => Guard::Alt,
+            "meta" => Guard::Meta,
+            "exact" => Guard::Exact,
+            "" => return Err(error("Empty event modifier")),
+            k if keyboard
+                && (k.chars().count() == 1
+                    || matches!(
+                        k,
+                        "enter"
+                            | "tab"
+                            | "delete"
+                            | "backspace"
+                            | "esc"
+                            | "escape"
+                            | "space"
+                            | "up"
+                            | "down"
+                            | "left"
+                            | "right"
+                            | "arrow-up"
+                            | "arrow-down"
+                            | "arrow-left"
+                            | "arrow-right"
+                            | "home"
+                            | "end"
+                            | "page-up"
+                            | "page-down"
+                            | "insert"
+                            | "context-menu"
+                            | "pause"
+                            | "caps-lock"
+                            | "num-lock"
+                            | "scroll-lock"
+                            | "print-screen"
+                            | "clear"
+                            | "process"
+                            | "dead"
+                            | "unidentified"
+                    )
+                    || k.strip_prefix('f')
+                        .and_then(|n| n.parse::<u8>().ok())
+                        .is_some_and(|n| (1..=24).contains(&n))) =>
+            {
+                Guard::Key(k.to_owned())
+            }
+            "left" | "middle" | "right"
+                if matches!(
+                    interface,
+                    "MouseEvent" | "PointerEvent" | "DragEvent" | "WheelEvent"
+                ) =>
+            {
+                Guard::Button(match m {
+                    "left" => 0,
+                    "middle" => 1,
+                    _ => 2,
+                })
+            }
+            _ => return Err(error("Invalid event modifier")),
+        };
+        binding.guards.push(guard);
+    }
+    if binding.passive && binding.guards.contains(&Guard::Prevent) {
+        return Err(error("Passive listeners cannot prevent defaults"));
+    }
+    Ok(Native { kind, binding })
+}
+/// Evaluated component arguments stay business values, never native events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Call {
+    Method,
+    ExplicitEmpty,
+    ExplicitEvent,
+    Projections,
+}
+impl Call {
+    /// For Projections pass the evaluated argument list, not the emit payload.
+    pub fn arguments<T>(self, values: &[T]) -> &[T] {
+        match self {
+            Self::Method | Self::Projections => values,
+            Self::ExplicitEmpty => &[],
+            Self::ExplicitEvent => &values[..values.len().min(1)],
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn contracts() {
+        let a = lower("@click.self.prevent.once", Handler::Any, 5).unwrap();
+        assert_eq!(
+            a,
+            lower("v-on:click.self.prevent.once", Handler::Any, 5).unwrap()
+        );
+        assert_eq!(a.binding.guards, [Guard::SelfOnly, Guard::Prevent]);
+        assert!(a.binding.once);
+        for bad in [
+            "@click.passive.prevent",
+            "@viewport",
+            "@dragcancel",
+            "@keydown",
+        ] {
+            assert_eq!(
+                lower(bad, Handler::Typed("PointerEvent"), 7)
+                    .unwrap_err()
+                    .byte,
+                7
+            )
+        }
+        let values = [42, 1];
+        assert_eq!(Call::Method.arguments(&values), values);
+        assert_eq!(Call::ExplicitEvent.arguments(&values), [42]);
+        assert!(Call::ExplicitEmpty.arguments(&values).is_empty());
+    }
+}

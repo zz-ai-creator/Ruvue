@@ -1,0 +1,21 @@
+<script setup lang="js">
+const notes=ref("")
+const title=ref("")
+const seen=ref("")
+const log=ref("")
+function commit(value){log.value+=" C"+value+"/"+title.value}
+function observe(value){seen.value=value+"/"+title.value}
+function block(){log.value+=" K"}
+function replace(){title.value="Set"}
+</script>
+<template>
+  <window width="640px" height="300px">
+    <input aria-label="Title" @input="observe($event.target.value)" @change.capture="commit($event.target.value)" @change="commit($event.target.value)" v-model.lazy="title" @keydown.escape="block()"/>
+    <textarea aria-label="Notes" v-model.lazy="notes"/>
+    <button @click="replace()">Replace</button>
+    <text>Draft:{{ seen }}</text>
+    <text>Title:{{ title }}</text>
+    <text>Notes:{{ notes }}</text>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

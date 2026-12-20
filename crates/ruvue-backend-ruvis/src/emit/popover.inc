@@ -1,17 +1,35 @@
 // Logical ancestry is stored in Mounted::parent, independently of the viewport
 // parent used for layout. Closed popovers retain their instance and listeners.
 #[derive(Default)]
+struct LightDismiss {
+    stack:Vec<Handle>,
+    owners:std::collections::HashMap<Handle,Handle>,
+    start:Option<(u64,Option<Handle>)>,
+    queue:Vec<(Handle,bool)>,
+}
+#[derive(Default)]
 struct HtmlPopovers {
     open: Vec<(Key,Handle,Handle)>,
-    pending: Vec<(Handle,bool,Handle)>,
+    pending: Vec<(Handle,bool,Option<Handle>)>,
 }
 impl Live {
-    // Replaced by the standard event pipeline on integration.
-    fn before_toggle(&self,_target:Handle,_opening:bool,_source:Option<Handle>)->bool {true}
-    fn queue_toggle(&self,_target:Handle,_opening:bool,_source:Option<Handle>) {}
-
+    // @popover_fallback
     fn html_open(&self,key:&Key)->bool {
         self.html_popovers.borrow().open.iter().any(|(k,_,_)| k==key)
+    }
+    fn dismiss_popovers(&self,scene:&mut Scene){
+        let queue=std::mem::take(&mut self.light_dismiss.borrow_mut().queue);
+        for (target,restore) in queue {
+            let entry=self.html_popovers.borrow().open.iter().find(|x|x.1==target).cloned();
+            let Some((_,_,opener))=entry else {continue};
+            self.before_toggle(target,false,None);
+            let mut state=self.html_popovers.borrow_mut();
+            state.open.retain(|x|x.1!=target);
+            state.pending.push((target,false,None));
+            if restore && scene.focused().is_some_and(|h|self.light_dismiss.borrow().owners.get(&h)==Some(&target)) {
+                let _=scene.focus_preserving_modality(opener);
+            }
+        }
     }
     fn invoke_popover(&self, source:&Key) {
         let Some([_,id,action])=self.specs[source.0].popover else{return};
@@ -23,13 +41,31 @@ impl Live {
         if open==was{return}
         let invoker=self.mounted[source].handle;
         if !self.before_toggle(node.handle,open,Some(invoker)) && open {return}
+        let mode=self.specs[key.0].popover.unwrap()[0];
+        if mode!="manual" {
+            let light=self.light_dismiss.borrow();
+            let owner=light.owners.get(&invoker).copied().or_else(|| light.owners.get(&node.handle).copied());
+            let closing:Vec<_>=self.html_popovers.borrow().open.iter().rev()
+                .take_while(|(_,h,_)|if open {Some(*h)!=owner} else {*h!=node.handle})
+                .filter(|(k,_,_)| {
+                    let kind=self.specs[k.0].popover.unwrap()[0];
+                    kind!="manual" && !(open && mode=="hint" && kind=="auto")
+                }).map(|x|x.1).collect();
+            drop(light);
+            for h in closing {
+                self.before_toggle(h,false,None);
+                let mut state=self.html_popovers.borrow_mut();
+                state.open.retain(|x|x.1!=h);
+                state.pending.push((h,false,None));
+            }
+        }
         let mut state=self.html_popovers.borrow_mut();
         if open {
             state.open.push((key.clone(),node.handle,invoker));
         } else {
             state.open.retain(|(k,_,_)|k!=key);
         }
-        state.pending.push((node.handle,open,invoker));
+        state.pending.push((node.handle,open,Some(invoker)));
     }
 
     // Only a newly opened scope with an explicit autofocus candidate transfers
@@ -72,11 +108,33 @@ impl Live {
             let z=base.checked_add(index as i32+1).ok_or("No available stacking level for popover")?;
             scene.set_z_index(*h,z).map_err(|e|format!("Popover stacking: {e:?}"))?;
         }
+        let mut light=self.light_dismiss.borrow_mut();
+        light.stack.clear();
+        light.owners.clear();
+        for (k,h,_) in &state.open {
+            if self.specs[k.0].popover.unwrap()[0]=="manual"{continue}
+            light.stack.push(*h);
+        }
+        if light.stack.is_empty(){light.start=None;}
+        else {
+            for (key,m) in &self.mounted {
+                let mut cursor=Some(key);
+                while let Some(k)=cursor {
+                    let n=&self.mounted[k];
+                    let id=self.specs[k.0].popover.map(|p|p[1]).unwrap_or("");
+                    let owner=state.open.iter().rev().find(|(other,h,_)|light.stack.contains(h) &&
+                        (other==k || !id.is_empty() && self.mounted[other].semantics.element_id.as_deref()==Some(id)));
+                    if let Some((_,h,_))=owner {light.owners.insert(m.handle,*h);break}
+                    cursor=n.parent.as_ref();
+                }
+            }
+        }
+        drop(light);
         let events=std::mem::take(&mut state.pending);
         drop(state);
         for (target,open,source) in events {
             if self.mounted.values().any(|m|m.handle==target) {
-                self.queue_toggle(target,open,Some(source));
+                self.queue_toggle(target,open,source);
             }
         }
         Ok(())

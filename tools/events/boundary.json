@@ -1,0 +1,1 @@
+[{"pointerMove":[20,20]},{"assertVisible":"Order PC"},{"pointerMove":[140,60]},{"assertVisible":"Order PCL"},{"pointerMove":[280,180]},{"assertVisible":"Order PCLQ"},{"focus":"Inside"},{"assertVisible":"Order PCLQFI"},{"focus":"After"},{"assertVisible":"Order PCLQFIBO"}]

@@ -1523,26 +1523,6 @@ impl Behavior for NativeView {
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
         // Listener calls, resumptions and settlement all belong to this input.
         self.remaining_events = crate::MAX_EVENTS;
-        if name == "__rvPick" {
-            if let [
-                Value::String(event),
-                Value::String(key),
-                Value::String(id),
-                Value::Number(x),
-                Value::Number(y),
-            ] = args
-                && x.is_finite()
-                && y.is_finite()
-                && id.parse::<u64>().is_ok()
-            {
-                return self.invoke(
-                    event,
-                    key,
-                    &[Scalar::String(id.clone()), Scalar::F64(*x), Scalar::F64(*y)],
-                );
-            }
-            return Err(error("Invalid drawing hit payload"));
-        }
         if name == "__rvViewport" {
             let [
                 Value::String(event),
@@ -1613,6 +1593,21 @@ impl Behavior for NativeView {
                 ],
             );
         }
+        if name == "__rvStandard" {
+            let [Value::String(event), Value::String(key), payload @ ..] = args else {
+                return Err(error("Invalid standard event"));
+            };
+            let values = payload
+                .iter()
+                .map(|v| match v {
+                    Value::Number(n) if n.is_finite() => Ok(Scalar::F64(*n)),
+                    Value::Bool(b) => Ok(Scalar::Bool(*b)),
+                    Value::String(s) => Ok(Scalar::String(s.clone())),
+                    _ => Err(error("Invalid event field")),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            return self.invoke(event, key, &values);
+        }
         if name == "__rvDrag" {
             return match args {
                 [
@@ -1678,20 +1673,6 @@ impl Behavior for NativeView {
             Some(Value::String(k)) => k.as_str(),
             _ => "",
         };
-        if name.starts_with("rvOnModifiers") {
-            let flags = match args {
-                [
-                    Value::String(_),
-                    Value::Bool(s),
-                    Value::Bool(c),
-                    Value::Bool(a),
-                    Value::Bool(m),
-                ] => [*s, *c, *a, *m],
-                [] | [Value::String(_)] => [false; 4],
-                _ => return Err(error("Invalid activation modifiers")),
-            };
-            return self.invoke(name, key, &flags.map(Scalar::Bool));
-        }
         self.invoke(name, key, &[])
     }
     fn settle(&mut self) -> Result<Patch> {

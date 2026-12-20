@@ -9,6 +9,8 @@ from native_hosts import NativeHosts
 parser=argparse.ArgumentParser()
 parser.add_argument("cli",type=Path)
 parser.add_argument("--browser",type=Path,required=True)
+parser.add_argument("--ruvis-path",type=Path)
+parser.add_argument("--mode",default="manual",choices=["manual","auto","hint"])
 parser.add_argument("--rust",action="store_true")
 parser.add_argument("--autofocus",action="store_true")
 args=parser.parse_args()
@@ -34,6 +36,8 @@ button {box-sizing:border-box;width:80px;height:36px}
 section:popover-open > button {width:112px}
 .stage:has(>[popover]:popover-open)>[popovertarget] {width:96px}
 </style>"""
+source=source.replace('popover="manual"',f'popover="{args.mode}"')
+manual=args.mode=="manual"
 if args.autofocus:
     source=source.replace('>Close',' autofocus>Close')
 if args.rust:
@@ -55,12 +59,15 @@ def panel_bounds(path):
 steps=check(False)
 steps.extend([{"key":"Tab"},{"assertFocused":"Toggle"},{"key":"Enter"},*check(True),
               {"assertFocused":"Close" if args.autofocus else "Toggle"},
-              {"screenshot":str(out/"open.png")},{"key":"Escape"},*check(True),{"click":"Hide"},*check(False)])
+              {"screenshot":str(out/"open.png")},{"key":"Escape"},*check(manual),{"click":"Hide"},*check(False)])
 steps.append({"screenshot":str(out/"closed.png")})
-for action,opened in [("Toggle",True),("Show",True),("Escape",True),("Outside",True),
+for action,opened in [("Toggle",True),("Show",True),("Escape",manual),("Show",True),("Outside",manual),
                       ("Hide",False),("Hide",False),("Show",True),("Close",False),
                       ("Toggle",True),("Toggle",False)]:
-    steps.append({"key":"Escape"} if action=="Escape" else {"click":action})
+    if action=="Outside":
+        steps.extend([{"pointerDown":[40,126]},{"pointerUp":[40,126]}])
+    else:
+        steps.append({"key":"Escape"} if action=="Escape" else {"click":action})
     steps.extend(check(opened))
     if action in ("Outside","Hide") or action=="Toggle" and not opened:
         steps.append({"assertFocused":action})
@@ -79,6 +86,9 @@ with sync_playwright() as pw:
             path=out/("chrome-"+Path(value).name)
             page.screenshot(path=path)
             assert panel_bounds(path)==((168,112,312,208) if path.stem=="chrome-open" else None)
+        elif key in ("pointerDown","pointerUp"):
+            page.mouse.move(*value)
+            (page.mouse.down if key=="pointerDown" else page.mouse.up)()
         elif key=="click":
             page.get_by_text(value,exact=True).click()
         elif key=="assertBounds":
@@ -89,17 +99,17 @@ with sync_playwright() as pw:
         else:
             assert page.get_by_text(value,exact=True).is_visible()==(key=="assertVisible"),step
     browser.close()
-    print("Chrome manual popover lifecycle passed")
+    print("Chrome",args.mode,"popover lifecycle passed")
 (out/"steps.json").write_text(json.dumps(steps),encoding="utf8")
 hosts=NativeHosts()
 for mode in ("required","off"):
     for name in ("open.png","closed.png"):
         (out/name).unlink(missing_ok=True)
-    result=hosts.run(args.cli.resolve(),out,mode)
+    result=hosts.run(args.cli.resolve(),out,mode,*(["--ruvis-path",str(args.ruvis_path.resolve())] if args.ruvis_path else []))
     if result.returncode:
         raise RuntimeError((result.stdout+result.stderr)[:2200])
     for name in ("open.png","closed.png"):
         path=out/name
         path=path.replace(out/(mode+"-"+name))
         assert panel_bounds(path)==panel_bounds(out/("chrome-"+name)),(mode,name,panel_bounds(path))
-    print(mode,"manual popover lifecycle passed")
+    print(mode,args.mode,"popover lifecycle passed")

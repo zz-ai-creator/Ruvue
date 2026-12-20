@@ -1,0 +1,6 @@
+[
+  {"assertVisible":"Log"},{"assertHidden":"Details body"},
+  {"click":"More"},{"assertVisible":"Details body"},{"assertVisible":"Log closed-open"},
+  {"click":"More"},{"assertHidden":"Details body"},{"assertVisible":"Log closed-open open-closed"},
+  {"advanceMs":500},{"assertVisible":"Log closed-open open-closed"}
+]

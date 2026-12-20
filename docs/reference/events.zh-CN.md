@@ -1,0 +1,74 @@
+# E0 事件契约
+
+候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor 包括复选框、单选按钮和文本编辑器。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked 和 target.indeterminate。router-only 仅验证事件管线，details 仅验证折叠元素，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
+
+| Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
+|---|---|---|---|---|---|---|---|
+| click | PointerEvent | element | Yes | Yes | E1 | native-click | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| auxclick | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| contextmenu | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| pointerdown | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| pointermove | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| pointerup | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| pointerover | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| pointerout | PointerEvent | element | Yes | Yes | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| pointercancel | PointerEvent | element | Yes | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| gotpointercapture | PointerEvent | element | Yes | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| lostpointercapture | PointerEvent | element | Yes | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| pointerenter | PointerEvent | element | No | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| pointerleave | PointerEvent | element | No | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure, detail |
+| dblclick | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| mousedown | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| mouseup | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| mousemove | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| mouseover | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| mouseout | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| mouseenter | MouseEvent | element | No | No | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| mouseleave | MouseEvent | element | No | No | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail |
+| wheel | WheelEvent | element | Yes | Conditional | E1 | projected | clientX, clientY, deltaX, deltaY, deltaMode |
+| keydown | KeyboardEvent | focus | Yes | Yes | E1 | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey |
+| keyup | KeyboardEvent | focus | Yes | Yes | E1 | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey |
+| focus | FocusEvent | focus | No | No | E1 | projected |  |
+| blur | FocusEvent | focus | No | No | E1 | projected |  |
+| focusin | FocusEvent | focus | Yes | No | E1 | projected |  |
+| focusout | FocusEvent | focus | Yes | No | E1 | projected |  |
+| scroll | Event | scroll | No | No | E1 | projected |  |
+| scrollend | Event | scroll | No | No | E1 | projected |  |
+| beforeinput | InputEvent | editing | Yes | Conditional | E2 | projected | inputType, isComposing |
+| input | InputEvent or Event | editing | Yes | No | E2 | controlled-value | target.value |
+| change | Event | control | Yes | No | E2 | checkbox-radio-editor | target.value |
+| select | Event | control | Yes | No | E2 | editor-commands; selection-events=1 for pointer and document |  |
+| selectionchange | Event | selection | Conditional | No | E2 | editor-commands; selection-events=1 for pointer and document |  |
+| compositionstart | CompositionEvent | editing | Yes | Yes | E2 | projected | data |
+| compositionupdate | CompositionEvent | editing | Yes | No | E2 | projected | data |
+| compositionend | CompositionEvent | editing | Yes | No | E2 | projected | data |
+| copy | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
+| cut | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
+| paste | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
+| submit | SubmitEvent | form | Yes | Yes | E2 | unverified |  |
+| reset | Event | form | Yes | Yes | E2 | unverified |  |
+| invalid | Event | control | No | Yes | E2 | unverified |  |
+| formdata | FormDataEvent | form | Yes | No | E2 | unverified |  |
+| beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | router-only | oldState, newState |
+| toggle | ToggleEvent | disclosure | No | No | E3 | details | oldState, newState |
+| cancel | Event | dialog | No | Conditional | E3 | unverified |  |
+| close | Event | dialog | No | No | E3 | unverified |  |
+| dragstart | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |
+| drag | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |
+| dragend | DragEvent | drag-source | Yes | No | E3 | unverified |  |
+| dragenter | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |
+| dragover | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |
+| drop | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |
+| dragleave | DragEvent | drop-target | Yes | No | E3 | projected | clientX, clientY |
+| load | Event | resource | No | No | E4 | unverified |  |
+| error | Event | resource | No | No | E4 | unverified |  |
+| abort | Event | resource | No | No | E4 | unverified |  |
+| resize | UIEvent | window | No | No | E4 | unverified |  |
+| transitionrun | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
+| transitionstart | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
+| transitionend | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
+| transitioncancel | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
+| animationstart | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
+| animationiteration | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
+| animationend | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |
+| animationcancel | AnimationEvent | element | Yes | No | E4 | projected | animationName, elapsedTime, pseudoElement |

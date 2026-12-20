@@ -1,6 +1,6 @@
 <template>
   <div class="fields">
-    <input :value="model_value" @input="edit" aria-label="Title"/>
+    <input :value="model_value" @input="edit($event.target.value)" aria-label="Title"/>
     <textarea v-model="model_value" aria-label="Notes"/>
   </div>
 </template>

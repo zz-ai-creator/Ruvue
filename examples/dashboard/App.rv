@@ -5,7 +5,7 @@
         <img class="logo" src="./pulse.svg" width="34px" height="34px" alt=""/>
         <text class="brand">Pulse</text>
         <div class="spacer"/>
-        <button class="btn btn-outline" @click="toggle">{{ dark ? 'Light theme' : 'Dark theme' }}</button>
+        <button class="btn btn-outline" @click="toggle()">{{ dark ? 'Light theme' : 'Dark theme' }}</button>
       </div>
       <div class="intro">
         <div class="title">
@@ -14,8 +14,8 @@
         </div>
         <div class="spacer"/>
         <div class="period">
-          <button class="btn" :class="{ 'btn-primary': previous }" @click="older">Previous week</button>
-          <button class="btn" :class="{ 'btn-primary': !previous }" @click="latest">This week</button>
+          <button class="btn" :class="{ 'btn-primary': previous }" @click="older()">Previous week</button>
+          <button class="btn" :class="{ 'btn-primary': !previous }" @click="latest()">This week</button>
         </div>
       </div>
       <div class="metrics">

@@ -1,0 +1,236 @@
+# Event integration checks
+
+Run from the Ruvue workspace with the candidate Ruvis checkout. Verified with
+`3541092d1b3f2c6be0346c245751bec390e4855f`. The registry release 0.2.3 lacks
+raw-input, activation-preview, edit-preview and motion-events revision 1.
+
+```powershell
+cargo build --locked -p ruvue-cli
+python tools/events/joint.py ../Ruvis --offline
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Boundary --scale 1.25
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Boundary --scale 2
+npm install --prefix target/m21/vue --ignore-scripts --no-audit --no-fund vue@3.5.22
+python tools/events/auxiliary.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
+python tools/events/boundary.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
+```
+
+The browser probe requires Python Playwright. It drives mouse movement and Tab in
+plain HTML and a Vue template, checks trusted events, and compares the complete
+recorded fields. The generated hosts use logical pointer coordinates and explicit
+focus requests. The shared assertion across browsers and generated hosts is the
+listener order. See `target/event-matrix` for per-run traces.
+
+| Trace | Expected delivery |
+| --- | --- |
+| PC | Parent enters before child |
+| L | Leaving the child for its parent keeps the parent entered |
+| Q | Leaving the parent |
+| FI | Child focus followed by bubbling focusin |
+| BO | Child blur followed by bubbling focusout |
+
+The matrix checks the engine, VM requirement, execution mode, action sequence,
+and each assertion. Boundary, Pointer, Selection and Edit run on static Rust, Rust view,
+TS and JS on both QuickJS and V8 with shared and compiled hosts. Keys and
+Animation exercise the two Rust hosts. Hint exercises slot projection on the
+four TS hosts and retains the 249/250 ms timer boundary. It tracks the active
+hint in a shared model. A focus or pointer listener never receives an extra
+visibility flag.
+
+These checks do not establish OS-level pointer capture, IME behavior in a real
+window, or synchronous cancellation from arbitrary script callback bodies.
+
+## Clipboard preview
+
+Use a renderer with the additional `clipboard-preview = 1` capability
+(tested with `b7871b01c7e589390f48a9510fba649b94bae758`).
+
+```powershell
+python tools/events/joint.py ../Ruvis/target/clip --offline --clipboard
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/clip --case Clipboard
+```
+
+All checks use an in-memory adapter or an adapter that refuses reads and writes.
+The synchronous Rust listener can read paste text and stage plain text for copy
+or cut. A staged write takes effect only when default processing is canceled.
+The template checks cover notification, once, and cancellation. Queued script
+methods do not receive system clipboard access or an editable DataTransfer.
+
+## Primary activation
+
+Run `python tools/events/activation.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"`
+and `python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/sel --case Activation`.
+The browser probe compares five cancellation variants on real HTML and Vue buttons.
+The native joint test checks both ordinary panels and buttons, including the
+450 ms / 4 physical pixel boundary configured for the test. The template test
+checks pointerdown.prevent, suppression of mousedown, the click count and timeout.
+The Rust router dispatches dblclick after the second click. The template probe checks that the second press alone never dispatches
+dblclick. See Propagation for ordinary clicks. This test does
+not cover the control's default action after canceled pointerdown.
+
+## Drawing and double activation
+
+Ruvis 022d2b3 adds node-parent revision 1. Generated hosts walk from an anonymous
+paint leaf to the nearest mounted element. The drawing fixture requests a pick
+through its ID using the client coordinates and reads the result after a frame.
+Use a new output directory for the Rust build trace.
+
+```powershell
+$env:RUVIS_PATH = (Resolve-Path ../Ruvis/target/parent).Path
+python tools/check-rust-graphics.py target/debug/ruvue.exe target/graphics-proof
+python tools/m35/pointer.py target/debug/ruvue.exe $env:RUVIS_PATH
+```
+
+## Auxiliary buttons
+
+The Pointer scenario includes middle and secondary button presses through
+`{"auxClick":{"point":[40,20],"button":1}}` (2 for secondary). The harness
+injects both raw edges, with a flush between them. Chrome and Vue 3 compare
+trusted dispatch, bubbling, cancellation and common targets at three scales.
+The Rust joint test covers fractional coordinates and cancellation. The
+scenario does not open an OS context menu.
+
+## Context menu
+
+Use `@contextmenu.prevent="menu(item.id, $event.clientX, $event.clientY)"`.
+The standard listener runs on the logical event path. On Windows the secondary
+release generates auxclick then contextmenu. Other targets currently request
+the menu on press and still need desktop testing. Shift+F10 on press and
+ContextMenu on release use the focused bounds center when the edge is not
+canceled. The keyboard path reports button -1 and no physical pointer.
+No system menu is opened by the test driver.
+
+## Toggle tasks
+
+```powershell
+python tools/events/toggle.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
+python tools/events/joint.py ../Ruvis/target/parent --clipboard --selection --offline
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/parent --case Toggle
+```
+
+The browser trace checks Vue and HTML details and auto popovers. Details emits
+only toggle. A close-open pair before delivery can produce open to open. For
+popovers only opening beforetoggle is cancelable. The Rust queue keeps the
+first old state, final new state and latest invoker. It drops tasks targeting
+unmounted elements. Templates project oldState and newState. The source element
+is available only in the Rust router. The ten host combinations at 1, 1.25
+and 2 scales cover details. General popover integration still needs a mounted
+logical element independent of the temporary native overlay.
+
+## Selection
+
+```powershell
+python tools/events/selection.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/clip --case Selection
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/sel --case SelectionDrag
+python tools/events/joint.py ../Ruvis/target/sel --clipboard --selection --offline
+```
+
+From the end of a three-character string (ASCII, one supplementary code point,
+one Chinese character), Shift+Left selects UTF-16 ranges [3,4] then [1,4].
+ArrowRight collapses at 4 and Home returns to 0. For these keyboard edits,
+nonempty selections emit select before selectionchange. Moving only the caret
+emits selectionchange. Repeating Home at 0 emits neither. The native joint
+test checks the UTF-16 offsets and propagation. The template scenario checks
+selected text and listener order. With selection-events revision 1, dragging emits selectionchange during movement and select on release. A canceled drag does not emit select. Plain document selection dispatches only a non-bubbling selectionchange on the root.
+
+## 当前联验记录
+
+以下结果按复测批次记录。候选使用本地路径，公开发布的 Ruvis 0.2.3 尚不提供这些预处理接口。每次复测都应核对 CLI 输出中的 execution、engine 和 requiresVm。
+
+| Ruvue | Ruvis | 已核实 | 未覆盖 |
+|---|---|---|---|
+| b839f78 | 3541092 | 基础 38 组 316 步。Boundary 在 1.25×、2× 各追加 10 组 100 步。Chrome 159.0.8154.108 与 Vue 3.5.22 三档轨迹一致 | 生成宿主比较监听顺序，未逐字段复核真实系统窗口 |
+| 6dcd14e | 3541092 | 中文预编取消、提交、密码载荷脱敏及 UTF-16 选区 | 操作通过 Scene 编辑命令注入，未测试系统输入法候选窗口 |
+| e3f2d95 | b7871b0 | Clipboard 10 组各 21 步。联合测试 6 项通过，包含读写失败、替代写入、取消、只读与密码。3541092 明确报告缺少 clipboard-preview | 不含系统剪贴板实写、脚本同步修改载荷、图片和文件 |
+
+Rust 事件树在 UI 线程同步执行监听器选项和修饰符，业务调用随后按序进入相应宿主。Rust 入口不启动脚本引擎。组件插槽必须传递行键和监听器所属组件的实例版本，避免把事件发送给回收后重建的组件。旧的焦点和指针边界监听已移除，RVUI 拒绝旧绑定位。
+
+Ruvis c64fb4d 的选区通知通过 9 项联合测试和 SelectionDrag 十组各 24 步。编辑器按逻辑节点合并，保留同帧往返，卸载后丢弃旧通知。普通文档跨叶反选和清空在原生层验证。未实测系统辅助功能操作和受控模型回滚。仅支持编辑命令的候选仍可运行 Selection 键盘用例。
+
+## Rust 事件内核阶段复核
+
+`cargo run --locked --release -p ruvue-runtime --example event_cost` 只计构建合成 click 和同步派发。每组预热 20 批，再记录 200 批，每批 256 次，先算每批平均耗时再取分位。Windows x64，基线 ed8fc46，候选将同一节点同一阶段匹配的第一个监听器存在栈上。其余监听器仍在回调前快照。调用用户代码时已释放树借用，嵌套派发、精确解绑与 once 语义不变。每个版本六个独立进程，逐轮交替启动顺序。下表是六轮分位值的中位数，单位为纳秒。
+
+| 路径层数 | 总监听数 | 基线 P50 | 候选 P50 | 基线 P95 | 候选 P95 |
+|---|---|---|---|---|---|
+| 1 | 0 | 141 | 135 | 146 | 149 |
+| 1 | 1 | 192.5 | 150.5 | 201 | 157.5 |
+| 8 | 16 | 1309 | 736.5 | 1349.5 | 754 |
+| 32 | 64 | 4810 | 2359.5 | 4988.5 | 2447.5 |
+
+初测三轮基线的 32 层 64 监听器 P50 为 92980、4686、4685 ns。首轮异常在交替对照中未复现，原因未定。单节点无监听的 P95 从 146 增至 149 ns。数据不能推导端到端延迟、逐次长尾或 JS 性能。测量不含系统输入、生成宿主、业务调用、渲染与呈现。
+
+本轮接入的模板字段和修饰符由 Rust 处理，静态和动态宿主共用派发逻辑。业务方法仍在队列内执行，尚不具备同步改变默认动作的权限。旧模板 click 与 dblclick、表单默认动作、跨宿主拖放和浮层、资源与观察器仍需独立验收。这份记录只覆盖已测路径。
+
+### Control activation and click listeners
+
+Run `python tools/events/matrix.py <cli> <ruvis> --case Choice --case Prevent --case Toggle`
+with a Ruvis checkout that supports activation-preview. Choice and Prevent
+register both `@click` and `@click.prevent.once`. The first activation invokes
+both listeners and leaves the checkbox model or disclosure state unchanged.
+The next two activations each invoke the ordinary listener and toggle the
+control once. Toggle checks the independent state notifications. Run `python tools/events/choice.py --browser <chrome>` for the HTML and Vue
+reference traces. Choice reads the provisional checked value during click.
+Cancellation restores the previous state and suppresses input and change.
+On success click and input see the old model, then the target change listener
+sees the updated model. The browser probe also starts in the mixed state.
+Native mixed-state rollback is covered at the Rust router level only.
+
+The same browser probe checks a radio group against the Radio matrix case.
+Selecting A, canceling B, reselecting A, selecting B and reselecting B
+produce five clicks and two input/change pairs. The router also checks
+separate form owners and removal of the previous selection during dispatch.
+The host currently derives group identity from the lowered model group,
+its keyed owner and the nearest form. This does not cover arbitrary dynamic
+name changes or external form associations.
+
+### Text commitment
+
+Run `python tools/events/commit.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case Commit`. Both probes
+cover an Enter commit, repeat Enter without an edit, canceled Enter,
+commit before blur, a programmatic write, editing back to the original
+value and a textarea newline. Read the committed string with
+`@change="commit($event.target.value)"`. The generated host tracks a
+baseline and most recent user edit only for subscribed controls. The joint
+editor test covers IME plus emoji, read-only rejection and reconciled edits.
+
+The current projection excludes passwords. Programmatic replacement is
+detected by comparing the final value with the last edit. Replacing it
+and restoring the identical value between observations is indistinguishable.
+Focus changes are observed at host synchronization points. This does not
+establish coverage of every intermediate focus change within one batch,
+form submission or delegated-only listeners.
+
+Run `python tools/events/lazy.py --browser <chrome>` and the matrix with
+`--case Lazy` to compare Vue with Rust, TS and JS. Text `v-model.lazy`
+holds the draft locally through unrelated rerenders. The input observer
+gets the draft while the model retains its previous value. A target capture
+listener observes the old model and the bubble listener sees the write,
+even if the listener appears before the directive in the template.
+RVUI Bindings extension bit 5 marks a lazy editor and requires a change
+listener. The existing event-capability requirements apply. This covers
+scalar text inputs and textareas, excluding passwords, repeated editors
+and component model modifiers.
+
+### Ordinary clicks
+
+Run `python tools/events/propagation.py --browser <chrome>` and the matrix
+with `--case Propagation`. The first button records capture, target, parent
+and root (1234). The second stops propagation at the target (15). In Rust
+use explicit calls such as `@click="save()"`. The registry renderer 0.2.3
+does not expose the required input hooks. Use `--ruvis-path` with a checkout
+such as 022d2b3. For explicit roles use the newer checkout described below.
+
+### ARIA and HTML activation
+
+Run `python tools/events/aria.py --browser <chrome>` and replay
+`--case Aria` on a renderer with element-behavior revision 1 (tested with dc384e3). The unindexed
+div with role=button and the div with tabindex=-1 are skipped. Tab visits
+Region, Custom and Native. Enter and Space on Custom have no click default.
+On the actual button, both keys produce a single click. The last two
+activations cover modifier forwarding and a primary mouse release on Choose.
+The modified click in the host uses the explicit CLI input command, not
+a system keyboard or a screen reader. The earlier 022d2b3 renderer gave
+the unindexed div implicit focus and keyboard activation.

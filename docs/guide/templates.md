@@ -15,7 +15,7 @@ See Vue’s [template syntax](https://vuejs.org/guide/essentials/template-syntax
 | `{{ message }}`, `:disabled`, `@click` | Supported | Move business logic into getters and actions. |
 | `v-if` and `v-for` on one node | Separate nodes required | Move one directive onto a surrounding `<template>`. |
 | Unkeyed lists or object iteration | Keyed rows required | Prepare a vector of records with stable IDs in the script. |
-| `v-model.trim`, `v-model.number` | No Rust model modifiers | Validate and convert in `@input` before committing. |
+| `v-model.trim`, `v-model.number` | These two modifiers are unsupported | Validate and convert in `@input` before committing. |
 | `<slot :item="row"/>` | Static default and named content only | Pass data through component inputs or read state in the caller. |
 | `<component :is="kind">` | No dynamic component types | Import candidates statically and choose a branch. |
 | `v-html` | No browser DOM | Display text or compose supported inline tags. |
@@ -61,7 +61,8 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | --- | --- | --- |
 | `v-text` | `<text v-text="summary"/>` | Display a value on an empty text-bearing element. Use `<text>Total {{ count }}</text>` for mixed text. |
 | `v-bind` | `v-bind:disabled="busy"` or `:disabled="busy"` | Use `:disabled` for a field of the same name. Object syntax such as `v-bind="{ disabled: busy }"` needs static keys. |
-| `v-on` | `v-on:click="save"` or `@click="save"` | Accepts action arguments and `v-on="{ click: save }"`. Events and keyboard modifiers depend on the control. |
+| `v-on` | `v-on:click="save()"` or `@click="save()"` | Accepts action arguments and `v-on="{ click: () => save() }"`. Events and keyboard modifiers depend on the control. |
+| `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | On the event-capable host, text inputs commit on Enter or blur. Textareas commit on blur. Use `@input="observe($event.target.value)"` for the draft. [Rust](../../tools/events/Lazy.rv) · [TS](../../tools/events/LazyTS.rv) |
 | `v-model` | `<input v-model="draft"/>` or `<Editor v-model:title="title"/>` | Bind a writable target of the expected type. The default child model maps to `Models.model_value`. Declare named models on the child. |
 | `v-if` | `<template v-if="ready">…</template>` | Requires a boolean. Leaving the branch unmounts its children. Keep `v-for` on a separate node. |
 | `v-else-if` | `<text v-else-if="busy">Loading</text>` | Place immediately after `v-if` or `v-else-if`. |
@@ -79,7 +80,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | Classes and styles | `:class="[tone, { active: selected }]"`, `:style="{ width: width, color: ink }"`. Numeric lengths use logical pixels. See [dynamic style properties](../reference/capabilities.json). |
 | List identity | In `v-for="(n, i) of count" :key="n"`, `n` starts at 1 and `i` at 0. Each range declaration allows 65,536 rows per update across all parents. Negative counts, object iteration, destructuring and index keys are unsupported. |
 | Components | `ref="panel"` references a component and reads committed snapshots. Use `Props` for inputs, `Models` for writes and `Emit` for events. See [components and slots](components.md). |
-| Unsupported | `v-html`, `v-pre`, `v-once`, `v-memo`, `v-cloak`, custom directives, dynamic arguments, model modifiers, general click modifiers, dynamic slot names, slot props, DOM element references and `<component :is="…">`. |
+| Unsupported | `v-html`, `v-pre`, `v-once`, `v-memo`, `v-cloak`, custom directives, dynamic arguments, model modifiers other than text `.lazy`, general click modifiers, dynamic slot names, slot props, DOM element references and `<component :is="…">`. |
 | Alternatives | Keep optional chaining, nullish coalescing, arbitrary calls and assignments in scripts. Derive display values with a Rust getter or TS `computed`. Convert input through `:value` and `@input`. Select statically imported components with branches. |
 
 ### Choosing a script
@@ -106,7 +107,7 @@ These excerpts come from the [Rust](../../examples/counter/Rust.rv) and [TypeScr
       <text>{{ summary }}</text>
       <div class="row">
         <switch class="action" :class="{ on: enabled }" v-model="enabled" aria-label="Double"><text>Double</text></switch>
-        <div class="action flexLayout" @click="increment" aria-label="Increment"><text>Increment</text></div>
+        <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
   </window>

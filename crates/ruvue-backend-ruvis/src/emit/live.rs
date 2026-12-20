@@ -25,7 +25,7 @@ fn invalid_image_content(node: &UiNode, hidden: bool) -> bool {
             && !(hidden && node.tag == "div" && a.role == Role::Literal && a.value == "img"))
             || a.name == "tabindex"
             || a.role == Role::Reference
-            || (a.role == Role::Event
+            || (matches!(a.role, Role::Event | Role::NativeListener)
                 && !(node.tag == "img" && matches!(a.name.as_str(), "load" | "error")))
     }) || node
         .children
@@ -54,7 +54,6 @@ struct Link {
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
-    pick: Option<(String, String)>,
     load: Option<String>,
     layout_event: Option<(String, Option<String>)>,
     error: Option<String>,
@@ -71,19 +70,15 @@ struct Link {
     text: Option<String>,
     click: Option<String>,
     close: Option<String>,
-    focus: Option<String>,
-    blur: Option<String>,
-    pointer_enter: Option<String>,
     drag: [Option<String>; 3],
-    gestures: Option<[Option<String>; 2]>,
+    standard: Vec<(String, String, Option<String>)>,
     scrollbars: bool,
     windowed: bool,
+    lazy_editor: bool,
     viewport_event: Option<String>,
-    pointer_leave: Option<String>,
     hint: bool,
     slot_label: Option<(bool, String)>,
     slot_description: Option<(bool, String)>,
-    edge_versions: [Option<String>; 4],
     editor_input: Option<String>,
     keys: Vec<KeyBinding>,
     role: Option<String>,
@@ -912,44 +907,6 @@ impl Pass<'_> {
                 ));
             }
             link.graphics = Some((n.tag == "drawing", binding(&source.value, source.byte)?));
-            if n.tag == "drawing"
-                && n.attributes
-                    .iter()
-                    .any(|a| a.role == Role::Event && a.name == "dblclick")
-            {
-                let mut listeners = n
-                    .attributes
-                    .iter()
-                    .filter(|a| a.role == Role::Event && a.name == "dblclick");
-                let event = listeners
-                    .next()
-                    .filter(|a| name(&a.value))
-                    .ok_or_else(|| error(n.byte, "Expected a drawing handler".into()))?;
-                if listeners.next().is_some() {
-                    return Err(error(
-                        n.byte,
-                        "Duplicate drawing double-click listener".into(),
-                    ));
-                }
-                let label = n
-                    .attributes
-                    .iter()
-                    .find(|a| {
-                        a.name == "accessible-label"
-                            && a.role == Role::Literal
-                            && !a.value.trim().is_empty()
-                    })
-                    .ok_or_else(|| {
-                        error(
-                            n.byte,
-                            "Interactive drawing requires a static aria-label".into(),
-                        )
-                    })?;
-                link.pick = Some((event.value.clone(), label.value.clone()));
-                n.attributes.retain(|a| {
-                    a.name != "accessible-label" && !(a.role == Role::Event && a.name == "dblclick")
-                });
-            }
             n.attributes.retain(|a| a.name != "source");
             n.tag = "div".into();
         }
@@ -1057,10 +1014,18 @@ impl Pass<'_> {
                                 "Expected an independent HTML popover box".into(),
                             ));
                         }
-                        if !a.value.eq_ignore_ascii_case("manual") {
-                            return Err(error(a.byte,"Automatic light dismissal requires an auto or hint popover host. Only manual popovers are currently available on ordinary elements".into()));
+                        info[0] = match a.value.to_ascii_lowercase().as_str() {
+                            "" | "auto" => "auto",
+                            "manual" => "manual",
+                            "hint" => "hint",
+                            _ => {
+                                return Err(error(
+                                    a.byte,
+                                    "Expected auto, hint or manual popover".into(),
+                                ));
+                            }
                         }
-                        info[0] = "manual".into();
+                        .into();
                         attrs.push(ruvue_compiler::Attribute {
                             name: "$popover".into(),
                             role: Role::SelectorBool,
@@ -1172,6 +1137,28 @@ impl Pass<'_> {
                             "Expected a single literal native-ref name".into(),
                         ));
                     }
+                }
+                Role::Event | Role::NativeListener
+                    if a.role == Role::NativeListener
+                        || a.name != "click"
+                            && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
+                {
+                    if !name(&a.value) {
+                        return Err(error(a.byte, "Expected a native event handler".into()));
+                    }
+                    if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
+                        && link.standard.iter().any(|(name, handler, _)| {
+                            KeyBinding::parse(name, handler.clone()).is_some_and(|other| {
+                                other.key == key.key && other.pressed == key.pressed
+                            })
+                        })
+                    {
+                        return Err(error(
+                            a.byte,
+                            "Duplicate normalized keyboard listener".into(),
+                        ));
+                    }
+                    link.standard.push((a.name, a.value, None));
                 }
                 Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {
                     if link.viewport_event.replace(a.value).is_some() {
@@ -1612,6 +1599,7 @@ impl Pass<'_> {
                     }
                 }
                 Role::Model if field && a.name.is_empty() && name(&a.value) => {
+                    link.lazy_editor = a.spelling == "v-model.lazy";
                     link.editor = Some(a.value)
                 }
                 Role::Binding if a.name == "accessible-label" => {
@@ -1654,32 +1642,6 @@ impl Pass<'_> {
                     link.keys.push(b);
                 }
                 Role::Event
-                    if matches!(a.name.as_str(), "pointerenter" | "pointerleave")
-                        && name(&a.value) =>
-                {
-                    let listener = if a.name == "pointerenter" {
-                        &mut link.pointer_enter
-                    } else {
-                        &mut link.pointer_leave
-                    };
-                    if listener.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate pointer listener".into()));
-                    }
-                }
-                Role::Event
-                    if (button || n.source_tag == "div")
-                        && name(&a.value)
-                        && matches!(a.name.as_str(), "dblclick" | "contextmenu") =>
-                {
-                    let index = usize::from(a.name == "contextmenu");
-                    if link.gestures.get_or_insert([None, None])[index]
-                        .replace(a.value)
-                        .is_some()
-                    {
-                        return Err(error(a.byte, "Duplicate pointer gesture".into()));
-                    }
-                }
-                Role::Event
                     if self.native
                         && (button || n.source_tag == "div")
                         && name(&a.value)
@@ -1692,16 +1654,6 @@ impl Pass<'_> {
                     };
                     if link.drag[index].replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate drag listener".into()));
-                    }
-                }
-                Role::Event if a.name == "focus" && name(&a.value) => {
-                    if link.focus.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate focus listener".into()));
-                    }
-                }
-                Role::Event if a.name == "blur" && name(&a.value) => {
-                    if link.blur.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate blur listener".into()));
                     }
                 }
                 Role::Event if a.name == "close" && link.popup.is_some() && name(&a.value) => {
@@ -1725,7 +1677,9 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate form event".into()));
                     }
                 }
-                Role::Event if a.name == "click" && name(&a.value) && !n.root && !field => {
+                Role::Event | Role::DefaultAction
+                    if a.name == "click" && name(&a.value) && !n.root && !field =>
+                {
                     if link.click.replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate click listener".into()));
                     }
@@ -1755,10 +1709,7 @@ impl Pass<'_> {
                 "Use @dragend and @dragcancel with @drag".into(),
             ));
         }
-        if !button
-            && link.role.as_deref() != Some("button")
-            && (link.gestures.is_some() || link.drag[0].is_some())
-        {
+        if !button && link.role.as_deref() != Some("button") && link.drag[0].is_some() {
             if link.role.as_deref().is_some_and(|role| role != "group") {
                 return Err(error(
                     n.byte,
@@ -1767,7 +1718,12 @@ impl Pass<'_> {
             }
             link.role = Some("group".into());
         }
-        if label_element && (link.click.is_some() || link.role.is_some()) {
+        let activation = link.click.is_some()
+            || link.standard.iter().any(|(name, _, _)| {
+                matches!(name.split('.').next(), Some("click"))
+                    && !name.split('.').any(|m| matches!(m, "right" | "middle"))
+            });
+        if label_element && (activation || link.role.is_some()) {
             return Err(error(
                 n.byte,
                 "A label delegates activation to its target".into(),
@@ -1804,7 +1760,7 @@ impl Pass<'_> {
         let mut document_role = inline::semantics(n, &mut link).map_err(|m| error(n.byte, m))?;
         if link.role.as_deref() == Some("heading") {
             if n.source_tag != "div"
-                || link.click.is_some()
+                || activation
                 || link.tab_index.is_some()
                 || !link.keys.is_empty()
             {
@@ -1830,6 +1786,10 @@ impl Pass<'_> {
             && link.label_field.is_none()
             && link.labelled_by.is_none()
             && !implicit_label;
+        // A focusable generic box remains a group, never a synthetic button.
+        if n.source_tag == "div" && link.tab_index.is_some() && link.role.is_none() {
+            link.role = Some("group".into());
+        }
         let role = link.role.as_deref();
         if (link.aria_required.is_some() || link.invalid.is_some())
             && !field
@@ -1857,7 +1817,7 @@ impl Pass<'_> {
             }
         } else if matches!(role, Some("alert" | "tooltip")) {
             if n.source_tag != "div"
-                || link.click.is_some()
+                || activation
                 || !link.keys.is_empty()
                 || link.tab_index.is_some()
             {
@@ -1867,7 +1827,7 @@ impl Pass<'_> {
                 ));
             }
         } else if role == Some("img") {
-            if link.click.is_some()
+            if activation
                 || !link.keys.is_empty()
                 || n.tag != "div"
                 || field
@@ -1892,7 +1852,7 @@ impl Pass<'_> {
             }
         } else if matches!(role, Some("navigation" | "list" | "listitem" | "dialog")) {
             if ruvue_compiler::layout_tag(&n.source_tag) != "div"
-                || link.click.is_some()
+                || activation
                 || !link.keys.is_empty()
                 || link.tab_index.is_some()
             {
@@ -1902,31 +1862,29 @@ impl Pass<'_> {
                 ));
             }
         } else if role == Some("group") {
-            if (link.click.is_some() || link.gestures.is_some() || link.drag[0].is_some())
-                && (n.source_tag != "div"
-                    || link.tab_index.is_some()
-                    || !link.keys.is_empty()
-                    || link.focus.is_some()
-                    || link.blur.is_some()
-                    || link.aria_disabled.is_some())
+            if (activation || link.drag[0].is_some())
+                && (n.source_tag != "div" || link.aria_disabled.is_some())
             {
-                return Err(error(n.byte, "Use a pointer-only group on a div without focus or keyboard bindings. Use disabled to suppress clicks".into()));
+                return Err(error(
+                    n.byte,
+                    "Use a group on a div. Use disabled to suppress clicks".into(),
+                ));
             }
         } else if matches!(role, Some("menu" | "form" | "separator")) {
-            if link.click.is_some() {
+            if activation {
                 return Err(error(
                     n.byte,
                     "Menu, form and separator are noninteractive roles".into(),
                 ));
             }
         } else if passive {
-            if link.click.is_some() || unnamed {
+            if activation || unnamed {
                 return Err(error(
                     n.byte,
                     "Group and progress roles require aria-label and do not accept @click".into(),
                 ));
             }
-        } else if role.is_some() && !document_role && !button && (link.click.is_none() || unnamed) {
+        } else if role.is_some() && !document_role && !button && (!activation || unnamed) {
             return Err(error(
                 n.byte,
                 "Interactive roles require @click and aria-label".into(),
@@ -1952,10 +1910,10 @@ impl Pass<'_> {
             ));
         }
         if link.tab_index.is_some()
-            && role != Some("link")
+            && !matches!(role, Some("link" | "group"))
             && !field
             && !button
-            && link.click.is_none()
+            && !activation
             && !attrs.iter().any(|a| a.role == Role::Reference)
         {
             return Err(error(
@@ -1998,7 +1956,7 @@ impl Pass<'_> {
         if role == Some("tab") && link.selected.is_none() {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
         }
-        if link.aria_current.is_some() && role.is_none() && !field && link.click.is_none() {
+        if link.aria_current.is_some() && role.is_none() && !field && !activation {
             return Err(error(
                 n.byte,
                 "aria-current requires a semantic target".into(),
@@ -2007,7 +1965,7 @@ impl Pass<'_> {
         if link.aria_modal.is_some() && role != Some("dialog") {
             return Err(error(n.byte, "aria-modal requires role=dialog".into()));
         }
-        if link.dismiss_clear && (role != Some("group") || link.click.is_none()) {
+        if link.dismiss_clear && (role != Some("group") || !activation) {
             return Err(error(
                 n.byte,
                 "dismiss-focus requires a pointer-only group".into(),
@@ -2018,7 +1976,7 @@ impl Pass<'_> {
         }
         if (link.expanded.is_some() || link.has_popup)
             && !button
-            && !(link.click.is_some()
+            && !(activation
                 && matches!(
                     role,
                     None | Some(
@@ -2031,13 +1989,13 @@ impl Pass<'_> {
                 "aria-expanded and aria-haspopup require a button, combobox or menu item".into(),
             ));
         }
-        if link.aria_disabled.is_some() && link.click.is_none() && !button {
+        if link.aria_disabled.is_some() && !activation && !button {
             return Err(error(
                 n.byte,
                 "aria-disabled requires a clickable control".into(),
             ));
         }
-        if link.controls.is_some() && link.click.is_none() && !field && !button {
+        if link.controls.is_some() && !activation && !field && !button {
             return Err(error(
                 n.byte,
                 "aria-controls requires an interactive control".into(),
@@ -2323,38 +2281,10 @@ fn compile_inner(
                 *generation = graph.generations.get(site).cloned();
             }
         }
-        for (kind, listener) in [
-            ("focus", &link.focus),
-            ("blur", &link.blur),
-            ("pointerenter", &link.pointer_enter),
-            ("pointerleave", &link.pointer_leave),
-        ] {
-            let Some(event) = listener else { continue };
+        for (_, event, version) in &mut link.standard {
             if let Some((site, _)) = graph.handlers.get(event) {
-                let index = match kind {
-                    "focus" => 0,
-                    "blur" => 1,
-                    "pointerenter" => 2,
-                    _ => 3,
-                };
-                link.edge_versions[index] = graph.generations.get(site).cloned();
+                *version = graph.generations.get(site).cloned();
             }
-            if c.setup.functions.get(event).is_some_and(|args| {
-                args.is_empty()
-                    || matches!(kind, "focus" | "pointerenter")
-                        && args.len() == 1
-                        && matches!(args[0].as_str(), "_" | "boolean" | "bool")
-            }) {
-                continue;
-            }
-            return Err(Diagnostic::new(
-                path,
-                &src,
-                link.byte,
-                format!(
-                    "Invalid @{kind} listener {event}: use a zero-argument handler or a boolean parameter for focus and pointerenter"
-                ),
-            ));
         }
         for b in &mut link.keys {
             if b.key == "*" {
@@ -2397,8 +2327,6 @@ fn compile_inner(
             .as_ref()
             .or_else(|| link.form_events.iter().flatten().next())
             .or(link.close.as_ref())
-            .or(link.focus.as_ref())
-            .or(link.blur.as_ref())
             .or(link.editor_input.as_ref())
             .or(link.load.as_ref())
             .or(link.error.as_ref())
@@ -2659,6 +2587,7 @@ fn compile_inner(
         && c.rust.is_none()
         && let Some(link) = pass.links.iter().find(|l| {
             !l.keys.is_empty()
+                || !l.standard.is_empty()
                 || !l.inline.is_empty()
                 || l.list.is_some()
                 || l.text.is_some()
@@ -2666,10 +2595,6 @@ fn compile_inner(
                 || l.condition.is_some()
                 || l.form_events.iter().any(Option::is_some)
                 || l.close.is_some()
-                || l.focus.is_some()
-                || l.blur.is_some()
-                || l.pointer_enter.is_some()
-                || l.pointer_leave.is_some()
                 || l.load.is_some()
                 || l.error.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
@@ -2874,21 +2799,19 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},switch:{switch:?},",
-            images::spec(link,node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click
+            "image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},standard:&{:?},switch:{switch:?},",
+            images::spec(link,node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click, link.standard
         )
         .unwrap();
         writeln!(
             attrs,
-            "pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
-            link.pick,
+            "graphics:{:?},drag:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
             link.graphics,
             link.drag,
-            link.gestures,
             link.viewport_event,
             link.scrollbars,
             link.windowed,
-            link.pointer_enter,link.pointer_leave,link.hint,link.slot_label,link.slot_description,link.edge_versions,link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
+            link.hint,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor
         )
         .unwrap();
         writeln!(
@@ -3231,7 +3154,7 @@ fn script_module(
         .filter_map(|l| l.editor_input.as_ref())
         .collect::<BTreeSet<_>>();
     if !inputs.is_empty() {
-        exports.push_str("globalThis.__rvEditorInput=((listeners)=>(name,key,version,text)=>listeners[name](text,key,version))({\n");
+        exports.push_str("globalThis.__rvEditorInput=((listeners)=>(name,key,version,text)=>listeners[name]({type:'input',target:{value:text}},key,version))({\n");
         for name in inputs {
             if let Some((site, method)) = graph.handlers.get(name) {
                 writeln!(exports, "[{name:?}]:(text,key,version)=>__dispatchComponent({site},{method:?},key,version,undefined,text),").unwrap();
@@ -3284,12 +3207,8 @@ fn script_module(
             .iter()
             .chain(l.form_events.iter().flatten())
             .chain(l.viewport_event.iter())
-            .chain(l.gestures.iter().flatten().flatten())
+            .chain(l.standard.iter().map(|entry| &entry.1))
             .chain(l.close.iter())
-            .chain(l.focus.iter())
-            .chain(l.blur.iter())
-            .chain(l.pointer_enter.iter())
-            .chain(l.pointer_leave.iter())
             .chain(l.load.iter())
             .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
@@ -3382,12 +3301,8 @@ fn script_module(
                 .into_iter()
                 .chain(l.form_events.iter().flatten().map(String::as_str))
                 .chain(l.viewport_event.as_deref())
-                .chain(l.gestures.iter().flatten().flatten().map(String::as_str))
+                .chain(l.standard.iter().map(|entry| entry.1.as_str()))
                 .chain(l.close.as_deref())
-                .chain(l.focus.as_deref())
-                .chain(l.blur.as_deref())
-                .chain(l.pointer_enter.as_deref())
-                .chain(l.pointer_leave.as_deref())
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))
@@ -3427,7 +3342,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     } else {
         ruvue_view::binary::MOTION_SOURCE.replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
-    let mut out = include_str!("runtime.inc").replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("// @html_popovers",include_str!("popover.inc")).replace("// @popover_fallback",include_str!("popover_fallback.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"

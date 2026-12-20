@@ -7,7 +7,7 @@
       <Field label="Local"/>
       <text>Parent {{ current }}</text>
       <text>Trace {{ trace }}</text>
-      <button @click="replace">Replace</button>
+      <button @click="replace()">Replace</button>
     </div>
   </window>
 </template>

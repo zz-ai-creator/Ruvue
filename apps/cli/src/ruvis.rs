@@ -64,7 +64,7 @@ pub(super) fn capabilities() -> Value {
         "loop": true,
         "eventArguments": true,
         "buttonDrag":{"events":["drag","dragend","dragcancel"],"offsets":"logical-pixels-from-press"},
-        "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"dblclick"},
+        "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"Action::Pick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["once","delay","debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame"],"checkpoint":"awaitTasks"},
         "watch": true,
         "uiCheck":{"command":"check --ui --json","compare":"--expect-host","field":"hostFingerprint","nativeChecked":false},
@@ -114,7 +114,7 @@ pub(super) fn capabilities() -> Value {
         "limits": {
             "componentRefs": true,
             "automaticUpdateEvents": true,
-            "modelModifiers": false,
+            "modelModifiers": {"lazy":["text","search","url","tel","email","textarea"]},
             "dynamicSlotNames": false,
             "slotProps": false,
             "crossPackageRust": true,
@@ -179,11 +179,11 @@ pub(super) fn capabilities() -> Value {
         "dialogs":[":modal",":open",":popover-open"],
         "controls":[":enabled"],"links":[":any-link"],"language":"inherited literal :lang with subtag prefix"
     });
-    capabilities["cssLite"]["manualPopover"] = json!({
-        "mode":"manual","invoker":"button[popovertarget]",
+    capabilities["cssLite"]["htmlPopover"] = json!({
+        "mode":"manual","previewModes":["auto","hint"],"invoker":"button[popovertarget]",
         "actions":["toggle","show","hide"],"state":":popover-open",
         "scope":"independent div, text or button boxes and layout aliases, literal attributes",
-        "limitations":["no light dismissal","no toggle listeners on this host","viewport projection, not a native modal"]
+        "limitations":["automatic dismissal and toggle events require the standard input host","viewport projection, not a native modal"]
     });
     capabilities["cssLite"]["atomicLines"] = json!({
         "children":["inline-block","inline-flex","inline-grid"],
@@ -292,7 +292,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["rustView"]["pointerCoordinates"] = json!({
         "unit":"logical client px",
-        "contextmenu":["$event.x","$event.y"], "dblclick":["$event.x","$event.y"],
+        "contextmenu":["$event.clientX","$event.clientY"], "dblclick":["$event.clientX","$event.clientY"],
         "drag":["$event.dx","$event.dy"], "dragend":["$event.x","$event.y"],
         "dragcancel":[], "groupDragRequires":"pointer-group-drag 1",
         "pointPopover":{"bindings":[":anchor-x",":anchor-y"],"requires":"overlay-point 1"}
@@ -315,6 +315,57 @@ pub(super) fn capabilities() -> Value {
     capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":false,"requires":"ruvis/complex-scripts","evidence":"toolchain.host.complexScripts"});
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
+    let events = ruvue_compiler::events::ALL
+        .iter()
+        .map(|spec| {
+            let mut entry = json!(spec);
+            entry["fields"] = json!(spec.fields());
+            let name = spec.name;
+            let projection = ruvue_compiler::event_binding::native_fields(name);
+            entry["candidateBinding"] = json!(match name {
+                "copy" | "cut" | "paste" => "clipboard-preview=1",
+                "selectionchange" | "select" =>
+                    "editor-commands; selection-events=1 for pointer and document",
+                "beforetoggle" => "router-only",
+                "toggle" => "details",
+                "click" => "native-click",
+                "input" => "controlled-value",
+                "change" => "checkbox-radio-editor",
+                _ if projection.is_some() => "projected",
+                _ => "unverified",
+            });
+            if matches!(name, "input" | "click" | "change") {
+                entry["choiceFields"] = json!(["target.checked", "target.indeterminate"]);
+            }
+            entry["projectedFields"] = if matches!(name, "input" | "change") {
+                json!(["target.value"])
+            } else {
+                json!(
+                    projection
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|(k, _)| k)
+                        .collect::<Vec<_>>()
+                )
+            };
+            entry["requires"] = json!(match spec.stage {
+                "E1" => "native-input",
+                "E2" => "editing-form",
+                "E3" => "activation",
+                "E4" => "render-resource",
+                _ => unreachable!(),
+            });
+            entry["coordinates"] = json!("CSS px where applicable");
+            entry["corePayloads"] = json!(spec.core_payloads());
+            entry
+        })
+        .collect::<Vec<_>>();
+    capabilities["eventContract"] = json!({
+        "version": 1, "status": "partial",
+        "candidateRequires":{"raw-input":1,"edit-preview":1,"motion-events":1,"activation-preview":1},
+        "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},
+        "nativeRouting": false, "templateReady": false, "events": events
+    });
     capabilities
 }
 
@@ -744,6 +795,22 @@ pub fn execute(o: &Options) -> Result<Value> {
             }
             if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
                 code = ruvue_backend_ruvis::listener_host(&code);
+                if [
+                    "raw-input",
+                    "edit-preview",
+                    "motion-events",
+                    "activation-preview",
+                ]
+                .iter()
+                .all(|cap| supports_renderer_capability(renderer.as_deref(), cap))
+                {
+                    code = ruvue_backend_ruvis::standard_input_host(
+                        &code,
+                        supports_renderer_capability(renderer.as_deref(), "clipboard-preview"),
+                        supports_renderer_capability(renderer.as_deref(), "selection-events"),
+                        supports_renderer_capability(renderer.as_deref(), "node-parent"),
+                    );
+                }
             }
             if !supports_motion_tracks(renderer.as_deref()) {
                 code = ruvue_backend_ruvis::registry_02_host(&code);
@@ -1464,6 +1531,26 @@ fn build(
     let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
         upgraded = ruvue_backend_ruvis::listener_host(source);
         upgraded.as_str()
+    } else {
+        source
+    };
+    let standard;
+    let source = if [
+        "raw-input",
+        "edit-preview",
+        "motion-events",
+        "activation-preview",
+    ]
+    .iter()
+    .all(|cap| supports_renderer_capability(ruvis.as_deref(), cap))
+    {
+        standard = ruvue_backend_ruvis::standard_input_host(
+            source,
+            supports_renderer_capability(ruvis.as_deref(), "clipboard-preview"),
+            supports_renderer_capability(ruvis.as_deref(), "selection-events"),
+            supports_renderer_capability(ruvis.as_deref(), "node-parent"),
+        );
+        standard.as_str()
     } else {
         source
     };

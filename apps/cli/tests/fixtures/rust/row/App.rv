@@ -1,7 +1,7 @@
 <template>
   <window width="380px" height="340px">
     <div class="stack">
-      <button @click="reverse">Reverse</button>
+      <button @click="reverse()">Reverse</button>
       <div v-for="item in items" :key="item.id" class="stack">
         <input v-model="item.title" :aria-label="item.label" />
         <input type="checkbox" v-model="item.done" :aria-label="'Check ' + item.label" />

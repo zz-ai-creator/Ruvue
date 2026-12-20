@@ -3368,6 +3368,7 @@ dependencies = [
  "ruvue-build",
  "ruvue-compiler",
  "ruvue-parser",
+ "ruvue-runtime",
  "serde",
  "serde_json",
  "sha2",

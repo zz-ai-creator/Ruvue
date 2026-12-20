@@ -14,7 +14,7 @@ impl State {
     <div class="morph" />
     <div class="box gradient" />
     <div class="caption"><text>Sample</text></div>
-    <button @click="toggle" aria-label="Pause">Pause</button>
+    <button @click="toggle()" aria-label="Pause">Pause</button>
   </window>
 </template>
 <style scoped>

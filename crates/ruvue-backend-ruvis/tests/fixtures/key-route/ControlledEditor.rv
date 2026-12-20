@@ -10,7 +10,7 @@ function restore() { amount.value = 3 }
   <window width="320px" height="240px">
     <div>
       <Quantity v-model="amount" :min="0"/>
-      <input aria-label="Locked" :value="locked" @input="reject"/>
+      <input aria-label="Locked" :value="locked" @input="reject($event.target.value)"/>
       <button aria-label="Restore" @click="restore">Restore</button>
       <text>{{ attempt }}</text>
     </div>

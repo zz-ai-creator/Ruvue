@@ -8,8 +8,8 @@
       <text v-show="count > 0 && count % 2 === 0">Even</text>
       <text v-if="has_focus">Focused</text>
       <text v-if="count > 0">Ratio {{ 10 / count }}</text>
-      <button @focus="focused" @click="increment()">Increment</button>
-      <button :disabled="count === 0" @click="reset">Reset</button>
+      <button @focus="focused()" @click="increment()">Increment</button>
+      <button :disabled="count === 0" @click="reset()">Reset</button>
     </div>
   </window>
 </template>

@@ -1,0 +1,11 @@
+<script setup lang="js">
+const draft=ref("")
+const trace=ref("")
+function mark(s){trace.value+=s}
+</script>
+<template>
+ <window width="320px" height="200px">
+  <input aria-label="Name" v-model="draft" @select="mark('S')" @selectionchange="mark('C')"/>
+  <text>Log {{ trace }}</text>
+ </window>
+</template>

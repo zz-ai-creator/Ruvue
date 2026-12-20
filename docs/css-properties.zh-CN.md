@@ -86,4 +86,6 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 
 在独立布局盒上使用字面量 `popover="manual"`，用 `<button type="button" popovertarget="box">` 指向同一视图的 `id="box"`。可用 `popovertargetaction="show"` 或 `"hide"`，省略时切换。支持 div、独立 text、button 及映射到相应盒的语义标签。保留原元素与逻辑父链，关闭时隐藏，打开时在视口层布局。`:popover-open` 和父级 `:has()` 跟随状态更新。显式 autofocus 可转移焦点。手动模式下 Escape 和外部点击均不关闭。
 
-`tools/css-compat/popover.py` 用 section 验证裁剪祖先、键盘与指针操作、重复显示和隐藏、焦点及弹层底色的像素边界。通过 `--rust` 和 `--autofocus` 分别覆盖 Rust 状态与自动聚焦。用例明确指定尺寸、边框、内边距和背景，未验证浏览器默认外观或所有顶层叠放组合。当前独立宿主尚未接入 beforetoggle 和 toggle 监听，auto 与 hint 保留诊断。RVUI 使用 Bindings 第 4 位（16），与 dialog 绑定独立。
+`tools/css-compat/popover.py` 用 section 验证裁剪祖先、键盘与指针操作、重复显示和隐藏、焦点及弹层底色的像素边界。通过 `--rust` 和 `--autofocus` 分别覆盖 Rust 状态与自动聚焦。用例明确指定尺寸、边框、内边距和背景，未验证浏览器默认外观或所有顶层叠放组合。默认宿主缺少原始输入预览，auto、hint 和标准监听需要具备标准事件接口的候选宿主。RVUI 使用 Bindings 第 4 位（16），与 dialog 绑定独立。
+
+候选宿主通过同一个输入观察器处理自动关闭。外部按下和松开比较实际命中的弹层，Escape 尊重默认动作取消。用 `popover.py --mode auto --autofocus` 和 `--mode hint --rust` 配合 `--ruvis-path` 验证单个弹层。另用 `popover_events.py <CLI> <Ruvis>` 验证两次取消、显示、隐藏及状态顺序。多层 auto/hint 的嵌套、并发触点、焦点顺序和与原生模态层的组合尚未完成验收。

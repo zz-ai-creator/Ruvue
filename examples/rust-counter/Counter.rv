@@ -3,7 +3,7 @@
     <div class="stack">
       <text>Count {{ state }}</text>
       <text>Double {{ doubled }}</text>
-      <button @click="increment">Increment</button>
+      <button @click="increment()">Increment</button>
     </div>
   </window>
 </template>

@@ -1,0 +1,1 @@
+[{"assertVisible":"Total 0"},{"pointerDown":[40,20]},{"pointerUp":[40,20]},{"assertVisible":"Total 60"},{"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Total 60"},{"auxClick":{"point":[40,20],"button":1}},{"assertVisible":"Total 101"},{"auxClick":{"point":[20,20],"button":2}},{"assertVisible":"Total 163"}]

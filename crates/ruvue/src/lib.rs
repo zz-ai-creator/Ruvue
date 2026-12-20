@@ -4,6 +4,7 @@ pub use ruvis;
 pub use ruvue_quickjs;
 pub use ruvue_runtime;
 pub use ruvue_runtime::Handle;
+pub use ruvue_runtime::events;
 pub use ruvue_runtime::surface;
 pub use ruvue_runtime::{app, graphics};
 /// Host context injected into an exported Rust adapter.

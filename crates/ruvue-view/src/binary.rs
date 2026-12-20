@@ -102,20 +102,19 @@ pub struct Bindings {
     pub text: Option<String>,
     pub click: Option<String>,
     pub close: Option<String>,
-    pub focus: Option<String>,
-    pub blur: Option<String>,
-    pub pointer_enter: Option<String>,
     pub drag: [Option<String>; 3],
+    #[serde(default)]
+    pub standard: Vec<(String, String, Option<String>)>,
     pub gestures: Option<[Option<String>; 2]>,
     pub scrollbars: bool,
     #[serde(default)]
     pub windowed: bool,
+    #[serde(default)]
+    pub lazy_editor: bool,
     pub viewport_event: Option<String>,
-    pub pointer_leave: Option<String>,
     pub hint: bool,
     pub slot_label: Option<(bool, String)>,
     pub slot_description: Option<(bool, String)>,
-    pub edge_versions: [Option<String>; 4],
     pub editor_input: Option<String>,
     pub keys: Vec<KeyBinding>,
     pub role: Option<String>,
@@ -393,7 +392,7 @@ impl View {
         }
         for (i, node) in self.nodes.iter().enumerate() {
             if let Some([mode, target, action]) = &node.bindings.popover
-                && (!matches!(mode.as_str(), "" | "manual")
+                && (!matches!(mode.as_str(), "" | "manual" | "auto" | "hint")
                     || !matches!(action.as_str(), "show" | "hide" | "toggle")
                     || mode.is_empty() && target.is_empty()
                     || target.chars().any(char::is_whitespace)

@@ -1,0 +1,92 @@
+[
+  {
+    "focus": "Name"
+  },
+  {
+    "type": "A😀中"
+  },
+  {
+    "assertVisible": "Log C"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "assertVisible": "Log CCC"
+  },
+  {
+    "key": "Shift+ArrowLeft"
+  },
+  {
+    "assertSelection": {
+      "label": "Name",
+      "text": "中"
+    }
+  },
+  {
+    "assertVisible": "Log CCCSC"
+  },
+  {
+    "key": "Shift+ArrowLeft"
+  },
+  {
+    "assertSelection": {
+      "label": "Name",
+      "text": "😀中"
+    }
+  },
+  {
+    "assertVisible": "Log CCCSCSC"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "assertVisible": "Log CCCSCSCC"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertVisible": "Log CCCSCSCCC"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertVisible": "Log CCCSCSCCC"
+  },
+  {
+    "pointerDown": [
+      4,
+      12
+    ]
+  },
+  {
+    "pointerMove": [
+      145,
+      12
+    ]
+  },
+  {
+    "assertVisible": "Log CCCSCSCCCC"
+  },
+  {
+    "pointerUp": [
+      145,
+      12
+    ]
+  },
+  {
+    "assertSelection": {
+      "label": "Name",
+      "text": "A😀中"
+    }
+  },
+  {
+    "assertVisible": "Log CCCSCSCCCCS"
+  }
+]

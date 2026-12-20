@@ -12,17 +12,6 @@ struct NativeGraphic {
 fn graphic_error(e: ui::Error) -> String { format!("Native graphics: {e:?}") }
 
 impl Live {
-    fn pick_graphic(&self, scene: &Scene, key: &Key, host: Handle, point: [i32;2]) -> Option<Vec<Value>> {
-        let graphic = self.graphics.get(key)?;
-        if graphic.host != host || self.mounted.get(key)?.disabled { return None; }
-        let (event, _) = self.specs[key.0].pick?;
-        let world = graphic.world.as_ref()?;
-        let units = scene.logical_size()[0] / scene.physical_size()[0] as f32;
-        let [x,y] = world.viewport_point(scene,point.map(|v| v as f32 * units))?;
-        let id = world.hit([x,y])?;
-        Some(vec![Value::String(event.into()),Value::String(key.1.clone()),
-            Value::String(id.to_string()),Value::Number(x.into()),Value::Number(y.into())])
-    }
     fn remove_graphics(&mut self, scene: &mut Scene, remove: impl Fn(&Key)->bool) -> Result<(), String> {
         let gone = self.graphics.keys().filter(|key| remove(key)).cloned().collect::<Vec<_>>();
         for key in gone {
@@ -55,19 +44,6 @@ impl Live {
                 layout.overflow.x = ui::taffy::Overflow::Hidden;
                 layout.overflow.y = ui::taffy::Overflow::Hidden;
                 let host = scene.append(parent, layout, Visual::Empty).map_err(graphic_error)?;
-                if let Some((_,label)) = self.specs[key.0].pick {
-                    scene.control(host, label, Role::ScrollArea).map_err(graphic_error)?;
-                    scene.set_tab_stop(host, false).map_err(graphic_error)?;
-                    let queue = self.keys.clone();
-                    let owner = key.clone();
-                    scene.on_gesture(host, move |target, gesture| {
-                        if target == host && let ui::Gesture::Double(x,y) = gesture {
-                            queue.borrow_mut().push(RoutedCall::Pick(owner.clone(), host, [*x,*y]));
-                            return true;
-                        }
-                        false
-                    }).map_err(graphic_error)?;
-                }
                 e.insert(NativeGraphic {
                     host, revision: String::new(), frame: frame.clone(),
                     world: drawing.then(ui::Drawing::new), camera: ui::Camera::default(), submitted: None,

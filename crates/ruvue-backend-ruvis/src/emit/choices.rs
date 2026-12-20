@@ -226,7 +226,11 @@ fn handler(n: &mut UiNode, setup: &mut Setup, event: &str, body: &str) -> Result
         return Err((n.byte, "Reserved choice handler".into()));
     }
     writeln!(setup.code, "\n;function {id}(){{{body}}}").unwrap();
-    n.attributes.push(attr(&format!("@{event}"), id, n.byte));
+    let mut action = attr(&format!("@{event}"), id, n.byte);
+    if event == "click" {
+        action.role = Role::DefaultAction;
+    }
+    n.attributes.push(action);
     Ok(())
 }
 #[derive(Default)]
@@ -244,12 +248,10 @@ fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()>
         return Err((at, "Choice inputs must be empty".into()));
     }
     role(n, &kind)?;
-    let click = take_listener(n, "click", setup)?;
-    let change = take_listener(n, "change", setup)?;
     let (state, body) = if kind == "checkbox" {
         let m = model(n, setup, ValueType::Bool)?;
         class(n, "rvCheckboxDefault");
-        (m.clone(), format!("{m}.value=!{m}.value;{click}{change}"))
+        (m.clone(), format!("{m}.value=!{m}.value;"))
     } else {
         if !n.attributes.iter().any(|a| a.role == Role::Model) {
             return Err((at, "A radio group requires a shared string v-model".into()));
@@ -270,12 +272,7 @@ fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()>
         n.attributes.push(attr(":$radio", &m, at));
         class(n, "rvRadioDefault");
         let value = json!(value);
-        (
-            format!("{m}==={value}"),
-            format!(
-                "const __rvChanged{at}={m}.value!=={value};{m}.value={value};{click}if(__rvChanged{at}){{{change}}}"
-            ),
-        )
+        (format!("{m}==={value}"), format!("{m}.value={value};"))
     };
     n.attributes.push(attr("type", kind, at));
     n.attributes.push(attr(":aria-checked", state, at));
@@ -372,7 +369,6 @@ fn select(n: &mut UiNode, setup: &mut Setup) -> ResultAt<UiNode> {
     let commit = format!("__rvChoose{at}");
     let step = format!("__rvStep{at}");
     let change = take_listener(n, "change", setup)?;
-    let click = take_listener(n, "click", setup)?;
     register(setup, &open, ValueType::Bool, json!(false), at)?;
     register(setup, &pending, ValueType::String, json!(""), at)?;
     let table = json!(data);
@@ -400,7 +396,7 @@ function {step}(delta,edge) {{
     let toggle = format!(
         "if({open}.value){{{commit}({pending}.value)}}else{{{pending}.value={m}.value;{open}.value=true;}}"
     );
-    handler(n, setup, "click", &format!("{toggle}{click}"))?;
+    handler(n, setup, "click", &toggle)?;
     for (key, code) in [
         ("down", "1,false"),
         ("right", "1,false"),
@@ -592,7 +588,11 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                     role(&mut child, "combobox")?;
                     class(&mut child, "rvSelectDefault");
                     for (key, id) in b.events {
-                        if child.attributes.iter().any(|a| a.name == key) {
+                        if child
+                            .attributes
+                            .iter()
+                            .any(|a| a.name == key && a.role != Role::NativeListener)
+                        {
                             return Err((at, format!("Reserved select event {key}")));
                         }
                         child.attributes.push(attr(&format!("@{key}"), id, at));
@@ -666,11 +666,9 @@ pub(super) fn disclosures(c: &mut Component) -> ResultAt<()> {
                 .next()
                 .filter(|child| child.source_tag == "summary")
                 .ok_or((at, "details requires a leading summary".into()))?;
-            if summary
-                .attributes
-                .iter()
-                .any(|a| matches!(a.name.as_str(), "click" | "aria-expanded"))
-            {
+            if summary.attributes.iter().any(|a| {
+                a.name == "aria-expanded" || (a.name == "click" && a.role != Role::NativeListener)
+            }) {
                 return Err((
                     summary.byte,
                     "summary owns activation and expanded state".into(),

@@ -7,5 +7,5 @@ function increment() { amount.value += 0.25 }
 </script>
 <template>
   <input role="spinbutton" aria-label="Amount" :aria-valuemin="min" :aria-valuemax="max"
-         :aria-valuenow="amount" :value="display" @input="edit" @keydown.arrow-up="increment"/>
+         :aria-valuenow="amount" :value="display" @input="edit($event.target.value)" @keydown.arrow-up="increment"/>
 </template>

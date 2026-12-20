@@ -1,0 +1,757 @@
+//! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
+mod clipboard;
+pub use clipboard::{ClipboardAction, ClipboardDecision};
+mod pointer;
+pub use ruvue_view::events::{Flag, Kind};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+    sync::atomic::{AtomicU64, Ordering},
+    time::Instant,
+};
+static NEXT: AtomicU64 = AtomicU64::new(1);
+fn unique() -> u64 {
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+        .expect("identity space exhausted")
+}
+/// Never recycled, including across trees and remounts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Element(u64);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Token(u64);
+#[derive(Default, Clone, Copy, Debug)]
+pub struct Options {
+    pub capture: bool,
+    pub once: bool,
+    pub passive: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Capture,
+    Target,
+    Bubble,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Error {
+    Unmounted,
+    Reentrant,
+    InactivePointer,
+    WrongInterface,
+    InvalidFlags,
+}
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Modifiers {
+    pub ctrl_key: bool,
+    pub shift_key: bool,
+    pub alt_key: bool,
+    pub meta_key: bool,
+}
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Pointer {
+    pub pointer_id: i32,
+    pub pointer_type: &'static str,
+    pub is_primary: bool,
+    pub pressure: f32,
+    pub width: f64,
+    pub height: f64,
+    pub screen_x: f64,
+    pub screen_y: f64,
+    pub page_x: f64,
+    pub page_y: f64,
+    pub offset_x: f64,
+    pub offset_y: f64,
+    pub movement_x: f64,
+    pub movement_y: f64,
+    pub detail: i32,
+    pub related_target: Option<Element>,
+    pub client_x: f64,
+    pub client_y: f64,
+    pub button: i16,
+    pub buttons: u16,
+    pub modifiers: Modifiers,
+}
+#[derive(Clone, Debug)]
+pub struct Key {
+    pub key: String,
+    pub code: String,
+    pub repeat: bool,
+    pub is_composing: bool,
+    pub modifiers: Modifiers,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum DeltaMode {
+    Pixel,
+    Line,
+    Page,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToggleState {
+    Open,
+    Closed,
+}
+/// Only data authorized for this dispatch. No direct access to the OS clipboard.
+#[derive(Clone, Debug, Default)]
+pub struct Transfer {
+    pub strings: Vec<(String, String)>,
+    pub files: Vec<std::path::PathBuf>,
+}
+#[derive(Clone, Debug)]
+pub enum Data {
+    Base,
+    /// Editor value at user commitment, before any blur handler runs.
+    TextCommit(String),
+    Pointer(Pointer),
+    Mouse(Pointer),
+    Wheel {
+        mouse: Pointer,
+        delta: [f64; 3],
+        mode: DeltaMode,
+    },
+    Composition(String),
+    Clipboard(Transfer),
+    Submit {
+        submitter: Option<Element>,
+    },
+    FormData(Vec<(String, String)>),
+    Toggle {
+        old_state: ToggleState,
+        new_state: ToggleState,
+        source: Option<Element>,
+    },
+    Drag {
+        mouse: Pointer,
+        transfer: Transfer,
+    },
+    Ui {
+        detail: i32,
+    },
+    Transition {
+        property_name: String,
+        elapsed_time: f64,
+        pseudo_element: String,
+    },
+    Animation {
+        animation_name: String,
+        elapsed_time: f64,
+        pseudo_element: String,
+    },
+    Keyboard(Key),
+    Input {
+        data: Option<String>,
+        input_type: String,
+        is_composing: bool,
+    },
+    Focus {
+        related_target: Option<Element>,
+    },
+}
+pub struct Event {
+    kind: Kind,
+    data: Data,
+    time: Instant,
+    bubbles: bool,
+    cancelable: bool,
+    active: Cell<bool>,
+    prevented: Cell<bool>,
+}
+impl Event {
+    /// Synthetic events cannot claim trusted provenance. Conditional flags must be supplied by the producer.
+    pub fn new(kind: Kind, data: Data, bubbles: bool, cancelable: bool) -> Result<Self, Error> {
+        let spec = kind.spec();
+        for (flag, value) in [(spec.bubbles, bubbles), (spec.cancelable, cancelable)] {
+            if matches!((flag, value), (Flag::Yes, false) | (Flag::No, true)) {
+                return Err(Error::InvalidFlags);
+            }
+        }
+        let interface = match &data {
+            Data::Base => "Event",
+            Data::TextCommit(_) if kind == Kind::Change => "Event",
+            Data::TextCommit(_) => return Err(Error::WrongInterface),
+            Data::Mouse(_) => "MouseEvent",
+            Data::Wheel { .. } => "WheelEvent",
+            Data::Composition(_) => "CompositionEvent",
+            Data::Clipboard(_) => "ClipboardEvent",
+            Data::Submit { .. } => "SubmitEvent",
+            Data::FormData(_) => "FormDataEvent",
+            Data::Toggle { .. } => "ToggleEvent",
+            Data::Drag { .. } => "DragEvent",
+            Data::Ui { .. } => "UIEvent",
+            Data::Transition { .. } => "TransitionEvent",
+            Data::Animation { .. } => "AnimationEvent",
+            Data::Pointer(_) => "PointerEvent",
+            Data::Keyboard(_) => "KeyboardEvent",
+            Data::Input { .. } => "InputEvent",
+            Data::Focus { .. } => "FocusEvent",
+        };
+        if !spec.core_payloads().contains(&interface) {
+            return Err(Error::WrongInterface);
+        }
+        Ok(Self {
+            kind,
+            data,
+            time: Instant::now(),
+            bubbles,
+            cancelable,
+            active: Cell::new(false),
+            prevented: Cell::new(false),
+        })
+    }
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+    pub fn data(&self) -> &Data {
+        &self.data
+    }
+    pub fn default_prevented(&self) -> bool {
+        self.prevented.get()
+    }
+    pub fn bubbles(&self) -> bool {
+        self.bubbles
+    }
+    pub fn cancelable(&self) -> bool {
+        self.cancelable
+    }
+    pub fn time_stamp(&self) -> Instant {
+        self.time
+    }
+    pub fn is_trusted(&self) -> bool {
+        false
+    }
+}
+/// A listener may retain copied payloads but cannot retain dispatch authority.
+/// ```compile_fail
+/// use ruvue_runtime::events::Context;
+/// fn escape<'a>(c:&'a Context<'a>)->&'static Context<'static>{c}
+/// ```
+pub struct Context<'a> {
+    pub event: &'a Event,
+    pub current_target: Element,
+    pub phase: Phase,
+    path: &'a [Element],
+    passive: bool,
+    clipboard_output: Option<&'a RefCell<Option<String>>>,
+    stopped: &'a Cell<bool>,
+    immediate: &'a Cell<bool>,
+}
+impl Context<'_> {
+    pub fn target(&self) -> Element {
+        self.path[0]
+    }
+    pub fn composed_path(&self) -> &[Element] {
+        self.path
+    }
+    pub fn stop_propagation(&self) {
+        self.stopped.set(true)
+    }
+    pub fn stop_immediate_propagation(&self) {
+        self.stop_propagation();
+        self.immediate.set(true)
+    }
+    pub fn prevent_default(&self) {
+        if self.event.cancelable && !self.passive {
+            self.event.prevented.set(true)
+        }
+    }
+}
+type Callback = Rc<dyn Fn(&Router, &Context<'_>)>;
+struct Listener {
+    removed: Cell<bool>,
+    id: Token,
+    kind: Kind,
+    options: Options,
+    callback: Callback,
+}
+/// Live HTML checkbox properties, distinct from the bound application model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CheckboxState {
+    pub checked: bool,
+    pub indeterminate: bool,
+}
+struct Node {
+    radio: Option<Rc<str>>,
+    checkbox: Option<CheckboxState>,
+    parent: Option<Element>,
+    listeners: Vec<Rc<Listener>>,
+}
+#[derive(Default)]
+pub struct Router {
+    selected: RefCell<HashMap<Rc<str>, Element>>,
+    pointers: RefCell<HashMap<i32, pointer::Stream>>,
+    nodes: RefCell<HashMap<Element, Node>>,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct Outcome {
+    pub default_prevented: bool,
+    pub target_alive: bool,
+}
+impl Router {
+    /// Nearest common inclusive ancestor of two still-mounted event targets.
+    pub fn common_target(&self, a: Element, b: Element) -> Option<Element> {
+        let nodes = self.nodes.borrow();
+        if a == b {
+            return nodes.contains_key(&a).then_some(a);
+        }
+        let mut path = std::collections::HashSet::new();
+        let mut cursor = Some(a);
+        while let Some(id) = cursor {
+            path.insert(id);
+            cursor = nodes.get(&id)?.parent;
+        }
+        cursor = Some(b);
+        while let Some(id) = cursor {
+            if path.contains(&id) {
+                return Some(id);
+            }
+            cursor = nodes.get(&id)?.parent;
+        }
+        None
+    }
+    /// Check a bubbling event path without firing listeners or consuming once.
+    pub fn listens_on_path(&self, target: Element, kinds: &[Kind]) -> bool {
+        let nodes = self.nodes.borrow();
+        let mut cursor = Some(target);
+        while let Some(at) = cursor {
+            let Some(node) = nodes.get(&at) else {
+                return false;
+            };
+            if node
+                .listeners
+                .iter()
+                .any(|l| !l.removed.get() && kinds.contains(&l.kind))
+            {
+                return true;
+            }
+            cursor = node.parent;
+        }
+        false
+    }
+    pub fn mounted(&self, at: Element) -> bool {
+        self.nodes.borrow().contains_key(&at)
+    }
+    pub fn mount(&self, parent: Option<Element>) -> Result<Element, Error> {
+        let mut nodes = self.nodes.borrow_mut();
+        if parent.is_some_and(|p| !nodes.contains_key(&p)) {
+            return Err(Error::Unmounted);
+        }
+        let id = Element(unique());
+        nodes.insert(
+            id,
+            Node {
+                parent,
+                checkbox: None,
+                radio: None,
+                listeners: Vec::new(),
+            },
+        );
+        Ok(id)
+    }
+    pub fn unmount(&self, id: Element) -> bool {
+        let mut nodes = self.nodes.borrow_mut();
+        if !nodes.contains_key(&id) {
+            return false;
+        }
+        let mut children: HashMap<Element, Vec<Element>> = HashMap::new();
+        for (&key, n) in nodes.iter() {
+            if let Some(p) = n.parent {
+                children.entry(p).or_default().push(key)
+            }
+        }
+        let mut stack = vec![id];
+        let mut retired = Vec::new();
+        while let Some(key) = stack.pop() {
+            stack.extend(children.remove(&key).unwrap_or_default());
+            if let Some(node) = nodes.remove(&key) {
+                self.leave_radio(key, node.radio.as_ref());
+                for l in &node.listeners {
+                    l.removed.set(true)
+                }
+                retired.push(node);
+            }
+        }
+        drop(nodes);
+        self.pointers
+            .borrow_mut()
+            .retain(|_, s| s.busy || self.nodes.borrow().contains_key(&s.root));
+        true
+    }
+    pub fn listen(
+        &self,
+        at: Element,
+        kind: Kind,
+        options: Options,
+        callback: impl Fn(&Router, &Context<'_>) + 'static,
+    ) -> Result<Token, Error> {
+        let id = Token(unique());
+        self.nodes
+            .borrow_mut()
+            .get_mut(&at)
+            .ok_or(Error::Unmounted)?
+            .listeners
+            .push(Rc::new(Listener {
+                removed: Cell::new(false),
+                id,
+                kind,
+                options,
+                callback: Rc::new(callback),
+            }));
+        Ok(id)
+    }
+    pub fn remove(&self, at: Element, id: Token) -> bool {
+        let mut nodes = self.nodes.borrow_mut();
+        let Some(n) = nodes.get_mut(&at) else {
+            return false;
+        };
+        let Some(i) = n.listeners.iter().position(|l| l.id == id) else {
+            return false;
+        };
+        let old = n.listeners.remove(i);
+        old.removed.set(true);
+        drop(nodes);
+        drop(old);
+        true
+    }
+    pub fn dispatch(&self, target: Element, event: &Event) -> Result<Outcome, Error> {
+        self.dispatch_scoped(target, event, None)
+    }
+    fn dispatch_scoped(
+        &self,
+        target: Element,
+        event: &Event,
+        clipboard_output: Option<&RefCell<Option<String>>>,
+    ) -> Result<Outcome, Error> {
+        let mut path = vec![];
+        let mut next = Some(target);
+        {
+            let nodes = self.nodes.borrow();
+            while let Some(id) = next {
+                path.push(id);
+                next = nodes.get(&id).ok_or(Error::Unmounted)?.parent;
+            }
+        }
+        if event.active.replace(true) {
+            return Err(Error::Reentrant);
+        }
+        struct Reset<'a>(&'a Cell<bool>);
+        impl Drop for Reset<'_> {
+            fn drop(&mut self) {
+                self.0.set(false)
+            }
+        }
+        let _guard = Reset(&event.active);
+        let stopped = Cell::new(false);
+        let immediate = Cell::new(false);
+        for capture in [true, false] {
+            for i in 0..path.len() {
+                if stopped.get() {
+                    break;
+                }
+                let at = path[if capture { path.len() - 1 - i } else { i }];
+                if !capture && at != target && !event.bubbles {
+                    break;
+                }
+                let phase = if at == target {
+                    Phase::Target
+                } else if capture {
+                    Phase::Capture
+                } else {
+                    Phase::Bubble
+                };
+                // Keep the common single listener on the stack. Snapshot the
+                // rest before invoking user code so nested dispatch can mutate the tree.
+                let (first, rest) = {
+                    let nodes = self.nodes.borrow();
+                    let Some(n) = nodes.get(&at) else { continue };
+                    let mut matching = n
+                        .listeners
+                        .iter()
+                        .filter(|l| l.kind == event.kind && l.options.capture == capture)
+                        .cloned();
+                    let Some(first) = matching.next() else {
+                        continue;
+                    };
+                    (first, matching.collect::<Vec<_>>())
+                };
+                for l in std::iter::once(first).chain(rest) {
+                    if immediate.get() {
+                        break;
+                    }
+                    if l.removed.get() {
+                        continue;
+                    }
+                    if l.options.once {
+                        self.remove(at, l.id);
+                    }
+                    (l.callback)(
+                        self,
+                        &Context {
+                            event,
+                            current_target: at,
+                            phase,
+                            path: &path,
+                            clipboard_output,
+                            passive: l.options.passive,
+                            stopped: &stopped,
+                            immediate: &immediate,
+                        },
+                    );
+                }
+            }
+        }
+        Ok(Outcome {
+            default_prevented: event.default_prevented(),
+            target_alive: self.nodes.borrow().contains_key(&target),
+        })
+    }
+    /// Set only on actual checkbox inputs, never from an ARIA role.
+    pub fn set_checkbox(&self, at: Element, state: CheckboxState) -> Result<(), Error> {
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        self.leave_radio(at, node.radio.take().as_ref());
+        node.checkbox = Some(state);
+        Ok(())
+    }
+    pub fn checkbox(&self, at: Element) -> Option<CheckboxState> {
+        self.nodes.borrow().get(&at)?.checkbox
+    }
+    fn leave_radio(&self, at: Element, group: Option<&Rc<str>>) {
+        if let Some(group) = group {
+            let mut selected = self.selected.borrow_mut();
+            if selected.get(group) == Some(&at) {
+                selected.remove(group);
+            }
+        }
+    }
+    /// Group identity includes tree and form owner. Unnamed radios use unique identities.
+    pub fn set_radio(&self, at: Element, group: Rc<str>, checked: bool) -> Result<(), Error> {
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        self.leave_radio(at, node.radio.replace(group.clone()).as_ref());
+        node.checkbox = None;
+        if checked {
+            self.selected.borrow_mut().insert(group, at);
+        }
+        Ok(())
+    }
+    pub fn radio_checked(&self, at: Element) -> Option<bool> {
+        let nodes = self.nodes.borrow();
+        let group = nodes.get(&at)?.radio.as_ref()?;
+        Some(self.selected.borrow().get(group) == Some(&at))
+    }
+    fn notify_choice(&self, at: Element) {
+        for kind in [Kind::Input, Kind::Change] {
+            if !self.mounted(at) {
+                break;
+            }
+            let notification =
+                Event::new(kind, Data::Base, true, false).expect("choice notification");
+            let _ = self.dispatch(at, &notification);
+        }
+    }
+    /// Run HTML pre-activation before the capture phase. The native caller
+    /// applies the model action only if this dispatch returns an eligible target.
+    pub fn click(&self, at: Element, event: &Event) -> Result<Outcome, Error> {
+        if event.kind() != Kind::Click {
+            return Err(Error::WrongInterface);
+        }
+        let group = self.nodes.borrow().get(&at).and_then(|n| n.radio.clone());
+        if let Some(group) = group {
+            let old = self.selected.borrow().get(&group).copied();
+            if old == Some(at) {
+                return self.dispatch(at, event);
+            }
+            return self
+                .activate(
+                    at,
+                    event,
+                    || {
+                        self.selected.borrow_mut().insert(group.clone(), at);
+                        Box::new(move || {
+                            self.leave_radio(at, Some(&group));
+                            if let Some(previous) = old
+                                && self
+                                    .nodes
+                                    .borrow()
+                                    .get(&previous)
+                                    .and_then(|n| n.radio.as_ref())
+                                    == Some(&group)
+                            {
+                                self.selected.borrow_mut().insert(group, previous);
+                            }
+                        })
+                    },
+                    || self.notify_choice(at),
+                )
+                .map(|mut result| {
+                    result.target_alive = self.mounted(at);
+                    result
+                });
+        }
+        let Some(old) = self.checkbox(at) else {
+            return self.dispatch(at, event);
+        };
+        self.activate(
+            at,
+            event,
+            || {
+                self.set_checkbox(
+                    at,
+                    CheckboxState {
+                        checked: !old.checked,
+                        indeterminate: false,
+                    },
+                )
+                .expect("mounted before activation");
+                Box::new(move || {
+                    let _ = self.set_checkbox(at, old);
+                })
+            },
+            || self.notify_choice(at),
+        )
+        .map(|mut result| {
+            result.target_alive = self.mounted(at);
+            result
+        })
+    }
+    /// Pre-activation returns a rollback closure. No native mutable borrow is held during listeners.
+    pub fn activate<'a>(
+        &self,
+        target: Element,
+        event: &Event,
+        prepare: impl FnOnce() -> Box<dyn FnOnce() + 'a>,
+        commit: impl FnOnce(),
+    ) -> Result<Outcome, Error> {
+        if !self.nodes.borrow().contains_key(&target) {
+            return Err(Error::Unmounted);
+        }
+        if event.active.get() {
+            return Err(Error::Reentrant);
+        }
+        let undo = prepare();
+        let result = self.dispatch(target, event);
+        if result
+            .as_ref()
+            .is_ok_and(|o| !o.default_prevented && o.target_alive)
+        {
+            commit()
+        } else {
+            undo()
+        }
+        result
+    }
+}
+pub use ruvue_view::event_binding::{self, Binding, Call, Diagnostic, Guard, Handler, Native};
+fn key_matches(filter: &str, key: &str) -> bool {
+    match filter {
+        "delete" => matches!(key, "Backspace" | "Delete"),
+        "esc" => key == "Escape",
+        "space" => key == " ",
+        "up" => key == "ArrowUp",
+        "down" => key == "ArrowDown",
+        "left" => key == "ArrowLeft",
+        "right" => key == "ArrowRight",
+        _ => filter.replace('-', "").eq_ignore_ascii_case(key) || key == filter,
+    }
+}
+fn passes(c: &Context<'_>, b: &Binding) -> bool {
+    let mods = match c.event.data() {
+        Data::Pointer(p)
+        | Data::Mouse(p)
+        | Data::Wheel { mouse: p, .. }
+        | Data::Drag { mouse: p, .. } => p.modifiers,
+        Data::Keyboard(k) => k.modifiers,
+        _ => Modifiers::default(),
+    };
+    let mut key_filter = false;
+    let mut matched = false;
+    for guard in &b.guards {
+        if let Guard::Key(name) = guard {
+            key_filter = true;
+            matched |= matches!(c.event.data(),Data::Keyboard(k) if key_matches(name,&k.key));
+        }
+    }
+    if key_filter && !matched {
+        return false;
+    }
+    for guard in &b.guards {
+        let ok = match guard {
+            Guard::Key(_) => true,
+            Guard::SelfOnly => c.target() == c.current_target,
+            Guard::Stop => {
+                c.stop_propagation();
+                true
+            }
+            Guard::Prevent => {
+                c.prevent_default();
+                true
+            }
+            Guard::Ctrl => mods.ctrl_key,
+            Guard::Shift => mods.shift_key,
+            Guard::Alt => mods.alt_key,
+            Guard::Meta => mods.meta_key,
+            Guard::Button(i) => {
+                matches!(c.event.data(),Data::Pointer(p)|Data::Mouse(p)|Data::Wheel{mouse:p,..}|Data::Drag{mouse:p,..} if p.button==*i)
+            }
+            Guard::Exact => [
+                (mods.ctrl_key, Guard::Ctrl),
+                (mods.shift_key, Guard::Shift),
+                (mods.alt_key, Guard::Alt),
+                (mods.meta_key, Guard::Meta),
+            ]
+            .iter()
+            .all(|(on, g)| !*on || b.guards.contains(g)),
+        };
+        if !ok {
+            return false;
+        }
+    }
+    true
+}
+/// Own one subscription per template site. The owner explicitly clears it on teardown.
+#[derive(Default)]
+pub struct Site(Option<(Element, Token)>);
+impl Site {
+    pub fn clear(&mut self, tree: &Router) -> bool {
+        self.0.take().is_some_and(|(at, id)| tree.remove(at, id))
+    }
+    pub fn bind(
+        &mut self,
+        tree: &Router,
+        at: Element,
+        name: &str,
+        handler: Handler,
+        byte: usize,
+        callback: impl Fn(&Router, &Context<'_>) + 'static,
+    ) -> Result<(), Diagnostic> {
+        self.clear(tree);
+        let plan = event_binding::lower(name, handler, byte)?;
+        self.install(tree, at, plan, callback)
+            .map_err(|_| Diagnostic {
+                byte,
+                reason: "Unmounted event target",
+            })
+    }
+    pub fn install(
+        &mut self,
+        tree: &Router,
+        at: Element,
+        plan: Native,
+        callback: impl Fn(&Router, &Context<'_>) + 'static,
+    ) -> Result<(), Error> {
+        self.clear(tree);
+        let Native { kind, binding } = plan;
+        let options = Options {
+            capture: binding.capture,
+            once: binding.once,
+            passive: binding.passive,
+        };
+        let id = tree.listen(at, kind, options, move |r, c| {
+            if passes(c, &binding) {
+                callback(r, c)
+            }
+        })?;
+        self.0 = Some((at, id));
+        Ok(())
+    }
+}

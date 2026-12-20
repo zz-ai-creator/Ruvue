@@ -107,7 +107,7 @@ struct State {{ a: DrawingSource, b: DrawingSource, ink: CanvasSource, flag: boo
 #[test]
 fn pointer_group_gestures_are_typed_and_preserve_drag() {
     let p = Project::new("pointer-group");
-    let source = r#"<template><window><div @dblclick="open" @contextmenu="open"><text>Row</text></div></window></template>
+    let source = r#"<template><window><div @dblclick="open($event.clientX,$event.clientY)" @contextmenu="open($event.clientX,$event.clientY)"><text>Row</text></div></window></template>
 <script lang="rust">
 #[derive(Default)]
 struct State { x: f64 }
@@ -125,18 +125,16 @@ impl State {
         .development_ir("native", "software", "inspect")
         .unwrap();
     let bindings = &doc["nodes"][1]["bindings"];
-    assert_eq!(bindings["role"], "group");
-    assert!(
-        bindings["gestures"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(serde_json::Value::is_string)
-    );
+    assert!(bindings["role"].is_null());
+    assert!(bindings["gestures"].is_null());
+    assert_eq!(bindings["standard"][0][0], "dblclick");
+    assert_eq!(bindings["standard"][1][0], "contextmenu");
+    assert!(compile(&source.replace("open($event.clientX,$event.clientY)", "open")).is_err());
     assert!(compile(&source.replace("x: f64, _y", "x: String, _y")).is_err());
-    assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_err());
+    assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_ok());
+    assert!(compile(&source.replace("<div ", r#"<div tabindex="1" "#)).is_err());
     let button = source
-        .replace("<div ", r#"<button @click="next" @drag="open" "#)
+        .replace("<div ", r#"<button @click="next()" @drag="open" "#)
         .replace("</div>", "</button>");
     assert!(compile(&button).is_ok());
 }
@@ -144,7 +142,7 @@ impl State {
 #[test]
 fn captured_drag_has_typed_offsets_and_requires_a_move_handler() {
     let p = Project::new("native-drag");
-    let src = r#"<template><window><button @click="done" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>
+    let src = r#"<template><window><button @click="done()" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>
 <script lang="rust">
 #[derive(Default)]
 struct State { offset: f64 }
@@ -1614,10 +1612,11 @@ function toggle() {{ opened.value = !opened.value }}
             "{attrs}"
         );
     }
+    // A group may observe a bubbling key without becoming a button or a Tab stop.
+    compile(r#"<div aria-label="Example" role="group" @click="toggle" @keydown.enter.prevent="toggle"><button>Child</button></div>"#).unwrap();
     for attrs in [
         r#"role="separator" @click="toggle""#,
-        r#"role="group" @click="toggle" tabindex="0""#,
-        r#"role="group" @click="toggle" @keydown.enter.prevent="toggle""#,
+        r#"role="group" @click="toggle" tabindex="1""#,
         r#"role="menu" @click="toggle""#,
         r#"role="menuitem""#,
         r#"role="menuitemcheckbox" @click="toggle""#,
@@ -2711,7 +2710,7 @@ fn manual_popover_keeps_source_and_invoker_metadata() {
     for invalid in [
         r#"<div popovertarget="help"/>"#,
         r#"<button popovertarget="a b">Bad</button>"#,
-        r#"<div popover="auto"/>"#,
+        r#"<div popover="bad-value"/>"#,
     ] {
         p.write("App.rv", &wrap(invalid));
         assert!(

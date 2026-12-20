@@ -1,11 +1,11 @@
 <template><div>
-  <button @click="show">Open</button>
+  <button @click="show()">Open</button>
   <dialog v-model="opened" width="100%" height="100%">
     <div class="stack">
-      <button @click="more">More</button>
-      <button @click="close">Back</button>
+      <button @click="more()">More</button>
+      <button @click="close()">Back</button>
       <dialog v-model="inner" width="100%" height="100%">
-        <div><button @click="done">Done</button></div>
+        <div><button @click="done()">Done</button></div>
       </dialog>
     </div>
   </dialog>

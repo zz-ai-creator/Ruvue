@@ -304,6 +304,102 @@ pub fn list_navigation_host(source: &str) -> String {
     )
 }
 
+/// Enable input preview only when the selected renderer advertises the complete hook set.
+pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, parent: bool) -> String {
+    if !source.contains("// @dom_route_module")
+        || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
+    {
+        return source.to_owned();
+    }
+    let clipboard_source = if clipboard {
+        include_str!("emit/clipboard.rs")
+    } else {
+        ""
+    };
+    let selection_source = if selection {
+        include_str!("emit/selection.rs")
+    } else {
+        ""
+    };
+    source.replace(include_str!("emit/popover_fallback.inc"), "").replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,include_str!("emit/standard.inc")))
+    .replace("// @check_node_parent", if parent {""} else {r#"if spec.graphics.is_some() && matches!(plan.kind,Kind::Dblclick|Kind::Click){return Err("Graphics activation requires Ruvis node-parent revision 1".into())}"#})
+    .replace("// @node_parent", if parent {r#"
+        let mut cursor=h;
+        while let Some(node)=cursor {
+            if let Some(el)=tree.element(node){return Some(el)}
+            cursor=scene.node_parent(node);
+        }"#}else{""})
+    .replace("// @logical_click",r#"
+        let (x,y)=((l+r)/2,(t+b)/2);
+        if self.scene.hit_test(x,y).is_none() {
+            let tree=&self.live.native_events.tree;
+            if let Some(el)=tree.element(h)
+                && tree.router.listens_on_path(el,&[ruvue_runtime::events::Kind::Click]) {
+                self.move_pointer(x,y);
+                let tree=&self.live.native_events.tree;
+                let hit=self.scene.hovered_node().and_then(|node|tree.element(node));
+                if hit.and_then(|at|tree.router.common_target(at,el))!=Some(el){
+                    return Err("Click target is outside the visible input scope".into())
+                }
+                self.press_pointer(x,y);
+                self.flush()?;
+                self.release_pointer(x,y,true)?;
+                return Ok(None)
+            }
+        }"#)
+    .replace("} else if require_action {","} else if require_action && !self.live.native_events.tree.logical_activation() {")
+    .replace("// @selection_config_changed","self.native_events.selection_configured=false;")
+    .replace("// @install_selection",if selection {r#"
+            let observe=self.specs.iter().flat_map(|s|s.standard.iter()).any(|(name,_,_)|
+                matches!(name.split('.').next(),Some("select"|"selectionchange")));
+            tree.observe_selection(scene,observe);
+    "#}else{""})
+    .replace("// @seed_selection",if selection {"tree.seed_selection(scene,h,el);"}else{""})
+    .replace("// @install_clipboard",if clipboard {"tree.install_clipboard(scene);"}else{""})
+    .replace("// @check_clipboard",if clipboard {""}else{r#"if matches!(plan.kind,Kind::Copy|Kind::Cut|Kind::Paste){return Err("Clipboard events require Ruvis clipboard-preview revision 1".into())}"#})
+    .replace("// @clipboard_command",if clipboard {r#"
+        if matches!(name.as_str(),"c"|"x"|"v") {
+            use ui::{Clipboard,ClipboardCommand};
+            let mut memory=ui::MemoryClipboard::default();
+            memory.write(ui::Transfer::Text(self.input.clipboard.clone()))?;
+            let command=match name.as_str(){"c"=>ClipboardCommand::Copy,"x"=>ClipboardCommand::Cut,_=>ClipboardCommand::Paste};
+            self.scene.dispatch_clipboard(command,&mut memory)?;
+            if let ui::Transfer::Text(text)=memory.read("text/plain")?{self.input.clipboard=text;}
+            return Ok(());
+        }
+    "#}else{""})
+    .replace("// @dom_route_start","if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}")
+    .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
+    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
+    .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
+    .replace("// @dom_choice_model",r#"if self.native_events.ready && spec.source_tag=="input" && matches!(spec.role,Some("checkbox"|"radio")){return false;}"#)
+    .replace("// @dom_route_state","native_events: NativeEvents,")
+    .replace("// @dom_route_init","native_events: Default::default(),")
+    .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")
+    .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,_name,values)=>{
+        let mut args=vec![Value::String(row)];
+        args.extend(values);
+        self.session.worker.push(handler(event),args,Policy::Ordered)?;
+        continue;
+    }"#)
+    .replace("// @standard_rust",r#"RoutedCall::Standard(event,row,_name,values)=>{
+        let mut args=vec![Value::String(event.into()),Value::String(row)];
+        args.extend(values);
+        self.session.worker.push("__rvStandard",args,Policy::Ordered)?;
+        continue;
+    }"#)
+    .replace(r#"if self.needs_standard_input(){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}"#,"self.sync_standard(scene)?;")
+    .replace(r#"Err("auxClick requires raw-input revision 1".into())"#,r#"
+        for phase in [ui::PointerPhase::Start,ui::PointerPhase::End] {
+            self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase,position:[_x as f64,_y as f64],pressure:None,tilt:None},_button,Default::default());
+            self.flush()?;
+        }
+        Ok(())"#)
+    .replace("self.scene.pointer_move(x, y);","if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Move,position:[x as f64,y as f64],pressure:None,tilt:None},-1,Default::default()){return;} self.scene.pointer_move(x,y);")
+    .replace("fn press_pointer(&mut self, x: i32, y: i32) {","fn press_pointer(&mut self, x: i32, y: i32) { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Start,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){return;}")
+    .replace("fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {","fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::End,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){self.scene.cancel_pointer_action();return Ok(());}")
+}
+
 /// Upgrade generated input bindings only for renderers advertising listener-lifecycle 1.
 pub fn listener_host(source: &str) -> String {
     source.replace(

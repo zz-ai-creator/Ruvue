@@ -229,13 +229,12 @@ trait ActivationFallback {
     fn dispatch_with_modifiers(&mut self,_:ui::Input,_:LegacyActivation)->Option<Handle>{None}
 }
 impl ActivationFallback for Scene {}
-fn modifier_handler(name:&str)->bool {
-    false /* @native_click_fields */ && name.starts_with("rvOnModifiers")
+#[allow(dead_code)]
+trait ElementBehaviorFallback {
+    fn set_focusable(&mut self,_:Handle,_:Option<bool>)->Result<(),&'static str>{Err("Requires Ruvis element-behavior 1")}
+    fn set_keyboard_activation(&mut self,_:Handle,_:bool)->Result<(),&'static str>{Err("Requires Ruvis element-behavior 1")}
 }
-fn activation_flags(scene:&Scene)->[bool;4] {
-    let m=scene.activation_modifiers();
-    [m.shift,m.ctrl,m.alt,m.meta]
-}
+impl ElementBehaviorFallback for Scene {}
 // Older renderers supply the logical edge but no physical code.
 #[allow(dead_code)]
 trait LogicalKeyFallback {
@@ -248,7 +247,7 @@ impl LogicalKeyFallback for Scene {
 }
 enum RoutedCall {
     Keyboard(&'static str, String, ui::KeyInput, String),
-    // @pick_variant
+    // @dom_route_variant
     Key(&'static str, String, Option<String>),
     Drag(&'static str, String, Option<[i32; 2]>),
 }
@@ -393,9 +392,15 @@ struct Template {
     condition: Option<&'static str>,
     text: Option<&'static str>,
     event: Option<&'static str>,
+    standard: ViewTable<(&'static str,&'static str,Option<&'static str>)>,
     switch: Option<(usize, &'static str)>,
     block: &'static TemplateBlock,
     // @instance_options
+}
+impl Template {
+    fn has_activation(&self)->bool {
+        self.event.is_some() || self.standard.iter().any(|(name,_,_)| name.split('.').next()==Some("click") && !name.split('.').any(|m| matches!(m,"right"|"middle")))
+    }
 }
 impl std::ops::Deref for Template {
     type Target=TemplateBlock;
@@ -427,7 +432,6 @@ struct TemplateBlock {
     // @template_options
     inline: ViewTable<(&'static str, &'static str)>,
     keys: ViewTable<KeyBinding>,
-    pick: Option<(&'static str,&'static str)>,
     graphics: Option<(bool, &'static str)>,
     choice_model: Option<&'static str>,
     radio_group: Option<&'static str>,
@@ -484,20 +488,15 @@ struct TemplateBlock {
     popup: Option<(&'static str, u32, u32, bool)>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
-    focus: Option<&'static str>,
-    blur: Option<&'static str>,
-    pointer_enter: Option<&'static str>,
     drag: [Option<&'static str>; 3],
-    gestures: Option<[Option<&'static str>; 2]>,
     scrollbars: bool,
     windowed: bool,
     viewport_event: Option<&'static str>,
-    pointer_leave: Option<&'static str>,
     hint: bool,
     slot_label: Option<(bool,&'static str)>,
     slot_description: Option<(bool,&'static str)>,
-    edge_versions: [Option<&'static str>;4],
     editor_input: Option<&'static str>,
+    lazy_editor: bool,
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Key(usize, String /* @native_epoch_field */);
@@ -540,7 +539,6 @@ struct Desired {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
-    edge_versions: Vec<Option<String>>,
     versions: Vec<Option<String>>,
     semantics: Semantics,
     state: bool,
@@ -554,7 +552,6 @@ struct Desired {
 #[derive(Clone,Copy,PartialEq)]
 struct GestureBinding {
     drag: [Option<&'static str>;3],
-    pointer: Option<[Option<&'static str>;2]>,
 }
 struct Mounted {
     css_scroll: bool,
@@ -578,7 +575,6 @@ struct Mounted {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
-    edge_versions: Vec<Option<String>>,
     versions: Vec<Option<String>>,
     semantics: Semantics,
     state: bool,
@@ -671,7 +667,10 @@ impl RowWindow {
     }
 }
 // @html_popovers
+// @dom_route_module
 struct Live {
+    // @dom_route_state
+    light_dismiss: std::rc::Rc<std::cell::RefCell<LightDismiss>>,
     html_popovers: std::cell::RefCell<HtmlPopovers>,
     window_id: Option<String>,
     window_parent: Option<usize>,
@@ -696,7 +695,6 @@ struct Live {
     specs: ViewTable<Template>,
     order: Vec<Key>,
     mounted: BTreeMap<Key, Mounted>,
-    focus_listeners: HashMap<Handle, Key>,
     listeners: HashMap<Handle, Key>,
     navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
     keys: std::rc::Rc<std::cell::RefCell<Vec<RoutedCall>>>,
@@ -807,6 +805,7 @@ impl Live {
     fn new() -> Self {Self::with_specs(templates())}
     fn with_specs(specs:ViewTable<Template>) -> Self {
         Self {
+            // @dom_route_init
             flat:None,
             window_parent:specs.iter().position(|t|t.windowed),
             window_id:std::env::var("RUVUE_EXPERIMENTAL_WINDOW").ok().filter(|s|!s.is_empty()),
@@ -817,6 +816,7 @@ impl Live {
             global_in_row:Default::default(),
             images: Default::default(),
     // @surface_init
+            light_dismiss: Default::default(),
             html_popovers: Default::default(),
             interaction: None,
             profile: None,
@@ -830,7 +830,6 @@ impl Live {
             layout_keys: vec![],
             order: vec![],
             mounted: BTreeMap::new(),
-            focus_listeners: HashMap::new(),
             listeners: HashMap::new(),
             navigation: Default::default(),
             keys: Default::default(),
@@ -1124,13 +1123,11 @@ impl Live {
                         classes,
                         generation,
                         layout_version: t.layout_event.and_then(|(_, v)| v).map(read).transpose()?,
-                        edge_versions: if t.edge_versions.iter().all(Option::is_none) {vec![]} else {
-                            t.edge_versions.iter().map(|v| v.map(read).transpose()).collect::<Result<_,_>>()?
-                        },
                         versions: t
                             .keys
                             .iter()
                             .map(|b| b.generation.map(read).transpose())
+                            .chain(t.standard.iter().map(|b| b.2.map(read).transpose()))
                             .collect::<Result<_, _>>()?,
                         label,
                     });
@@ -1476,7 +1473,7 @@ impl Live {
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
             && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
-        if !self.html_popovers.borrow().pending.is_empty(){return true;}
+        if !self.html_popovers.borrow().pending.is_empty() || !self.light_dismiss.borrow().queue.is_empty(){return true;}
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
             return true;
         }
@@ -1518,11 +1515,17 @@ impl Live {
         None
     }
 
+    fn needs_standard_input(&self)->bool {
+        self.specs.iter().any(|s|!s.standard.is_empty() || s.popover.is_some_and(|p|matches!(p[0],"auto"|"hint")))
+    }
+
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
         css_batch(scene, |scene| self.sync_batch(scene, model))
     }
 
     fn sync_batch(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+        self.dismiss_popovers(scene);
+        // @dom_route_start
         let focus = scene.focused();
         self.sync_view(scene, model)?;
         self.popover_autofocus(scene)?;
@@ -1531,6 +1534,8 @@ impl Live {
         if focus != scene.focused() && self.needs_refresh(scene, model) {
             self.sync_view(scene, model)?;
         }
+        // @dom_route_sync
+        if self.needs_standard_input(){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}
         // @surface_sync
         // @graphics_sync
         // @image_sync
@@ -1736,10 +1741,6 @@ impl Live {
         Ok(())
     }
     fn sync_view(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
-        if self.mounted.is_empty() && self.specs.iter().any(|t|t.event.is_some_and(modifier_handler))
-            && !ui::CAPABILITIES.iter().any(|&(k,v)| k=="activation-modifiers" && v>=1) {
-            return Err("Click modifiers require Ruvis activation-modifiers 1".into());
-        }
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
@@ -1836,7 +1837,7 @@ impl Live {
                         associations.push((d.key.clone(), None));
                         continue;
                     }
-                    if t.event.is_none() && !t.native_choice && t.role != Some("button") && t.editor.is_none() && t.switch.is_none() {
+                    if !t.has_activation() && !t.native_choice && t.role != Some("button") && t.editor.is_none() && t.switch.is_none() {
                         return Err(format!("Label target {id} is not a control"));
                     }
                 }
@@ -1913,14 +1914,12 @@ impl Live {
         self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
         if branch {
             self.listeners.retain(|_, k| !k.1.is_empty());
-            self.focus_listeners.retain(|_, k| !k.1.is_empty());
             self.order.retain(|k| !k.1.is_empty());
             self.watched.retain(|k| !k.1.is_empty());
             self.layout_keys.retain(|k| !k.1.is_empty());
             self.editors.clear(); // flat_index excludes repeated editors
         } else if !partial {
             self.listeners.clear();
-            self.focus_listeners.clear();
             self.order.clear();
             self.editors.clear();
             self.popups.clear();
@@ -1956,7 +1955,10 @@ impl Live {
                 }
             }
             let mut prev = old.remove(&d.key);
-            let gesture_binding=GestureBinding{drag:t.drag,pointer:t.gestures};
+            let gesture_binding=GestureBinding{drag:t.drag};
+            // A lazy editor owns its draft until change or a distinct model write.
+            let keep_draft=t.lazy_editor && keep.contains(&d.key)
+                && prev.as_ref().is_some_and(|p|p.text==d.text && p.generation==d.generation);
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
@@ -2010,12 +2012,12 @@ impl Live {
                 && p.invalid == d.invalid
                 && p.placeholder == d.placeholder
                 && p.versions == d.versions
-                && p.generation == d.generation && p.edge_versions == d.edge_versions
+                && p.generation == d.generation
                 && p.observation.as_ref().is_none_or(|o| o.version == d.layout_version)
                 && p.label == d.label
                 && p.text == d.text
                 // A rejected edit leaves the projection unchanged but the native buffer dirty.
-                && (t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
+                && (keep_draft || t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
                 && p.sections == d.sections
                 && p.inline == d.inline
                 && p.disabled == d.disabled
@@ -2027,9 +2029,6 @@ impl Live {
                 }
                 if t.event.is_some() || t.button_action.is_some() {
                     self.listeners.insert(p.handle, d.key.clone());
-                }
-                if t.focus.is_some() || t.blur.is_some() || t.pointer_enter.is_some() || t.pointer_leave.is_some() {
-                    self.focus_listeners.insert(p.handle, d.key.clone());
                 }
                 if !partial { self.order.push(d.key.clone()); }
                 // @graphics_reuse
@@ -2401,36 +2400,18 @@ impl Live {
             let same_listener=prev.as_ref().is_some_and(|p| p.handle==h
                 && p.generation==d.generation && p.disabled==d.disabled
                 && p.gesture_binding==gesture_binding);
-            if !same_listener && (t.drag[0].is_some() || t.gestures.is_some()) {
-                if t.role == Some("group") && t.gestures.is_some()
-                    && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-gestures" && rev>=1)
-                {
-                    return Err("Pointer gestures on a div require Ruvis pointer-group-gestures 1".into());
-                }
+            if !same_listener && t.drag[0].is_some() {
                 if t.role == Some("group") && t.drag[0].is_some()
                     && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-drag" && rev>=1)
                 {
                     return Err("Dragging a div group requires Ruvis pointer-group-drag 1".into());
                 }
-                let gestures = t.gestures.unwrap_or_default();
                 let handlers = t.drag;
                 let row = d.key.1.clone();
                 let queue = self.keys.clone();
                 let disabled = d.disabled;
                 scene.on_gesture(h, move |target, event| {
                     if disabled || target != h { return false; }
-                    let pointer = match event {
-                        ui::Gesture::Double(x,y) => Some((gestures[0], [*x,*y])),
-                        ui::Gesture::Context(x,y) => Some((gestures[1], [*x,*y])),
-                        _ => None,
-                    };
-                    if let Some((action, position)) = pointer {
-                        if let Some(action) = action {
-                            queue.borrow_mut().push(RoutedCall::Drag(action,row.clone(),Some(position)));
-                            return true;
-                        }
-                        return false;
-                    }
                     if handlers[0].is_none() { return false; }
                     let (index, delta) = match event {
                         ui::Gesture::Drag(dx, dy) => (0, Some([*dx, *dy])),
@@ -2527,7 +2508,7 @@ impl Live {
             if t.editor.is_some() {
                 let value = d.text.as_deref().unwrap();
                 let name = d.label.as_deref().ok_or("Missing editor name")?;
-                if scene.editor(h).is_none_or(|e| e.text() != value) {
+                if !keep_draft && scene.editor(h).is_none_or(|e| e.text() != value) {
                     if t.multiline { scene.text_area(h, name, value) } else { scene.text_field(h, name, value) }.map_err(|e| format!("Editor: {e:?}"))?;
                     // @native_control
                 } else if prev.as_ref().is_some_and(|p| p.label != d.label) {
@@ -2623,7 +2604,14 @@ impl Live {
                         },
                     )
                     .map_err(|e| format!("Control: {e:?}"))?;
-                if t.role == Some("group") && (t.event.is_some() || t.gestures.is_some() || t.drag[0].is_some()) {
+                // ARIA describes the accessible role; it does not give a div
+                // implicit focusability or a native keyboard default action.
+                if t.source_tag=="div" && (d.semantics.index.is_some() ||
+                    matches!(t.role, Some("button"|"combobox"|"option"|"menuitem"|"menuitemcheckbox"|"menuitemradio"|"tab"|"checkbox"|"switch"|"radio"))) {
+                    scene.set_focusable(h,Some(d.semantics.index.is_some())).map_err(|e|format!("Element focus: {e:?}"))?;
+                    scene.set_keyboard_activation(h,false).map_err(|e|format!("Element keyboard activation: {e:?}"))?;
+                }
+                if t.role == Some("group") && (t.has_activation() || t.drag[0].is_some()) {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
                     if t.dismiss_clear {
@@ -2632,7 +2620,7 @@ impl Live {
                     }
                 }
             }
-            if t.editor.is_some() || t.switch.is_some() || (t.event.is_some() && t.role != Some("group")) || matches!(t.role, Some("button" | "link")) {
+            if d.semantics.index.is_some() || t.editor.is_some() || t.switch.is_some() || (t.role.is_some() && t.has_activation() && t.role != Some("group")) || matches!(t.role, Some("button" | "link")) {
                 scene
                     .set_focus_ring(h, t.outlines[variant])
                     .map_err(|e| format!("Focus outline: {e:?}"))?;
@@ -2720,9 +2708,6 @@ impl Live {
             if t.switch.is_some() || t.event.is_some() || t.button_action.is_some() {
                 self.listeners.insert(h, d.key.clone());
             }
-            if t.focus.is_some() || t.blur.is_some() || t.pointer_enter.is_some() || t.pointer_leave.is_some() {
-                self.focus_listeners.insert(h, d.key.clone());
-            }
             if !partial { self.order.push(d.key.clone()); }
             // @graphics_bind
             self.mounted.insert(
@@ -2750,7 +2735,6 @@ impl Live {
                     disabled: d.disabled,
                     classes: d.classes,
                     generation: d.generation,
-                    edge_versions: d.edge_versions,
                     versions: d.versions,
                     width,
                     height,
@@ -3049,6 +3033,7 @@ impl Live {
             return false;
         }
         let spec = &self.specs[key.0];
+        // @dom_choice_model
         if let Some((bit, _)) = spec.switch {
             model.switches ^= 1 << bit;
         } else if let Some(event) = spec.event {

@@ -6,7 +6,7 @@
       <text>Log {{ log }}</text>
       <Flag :checked="locked" @update:checked="deny" @change="flagged" />
       <text>Requests {{ requests }}</text>
-      <button @click="reset">Reset</button>
+      <button @click="reset()">Reset</button>
       <div v-for="group in groups" :key="group.id">
         <Line v-for="entry in group.rows" :key="entry.id" :name="entry.id"
               :model-value="entry.value" @update:modelValue="reject(entry.id,$event)" />

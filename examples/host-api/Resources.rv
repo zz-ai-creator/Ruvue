@@ -4,12 +4,12 @@
       <drawing class="box" native-ref="world"/>
       <canvas class="box" native-ref="layer"/>
     </div>
-    <button @click="play">Play</button>
-    <button @click="replace">Replace</button>
-    <button @click="read">Read</button>
-    <button @click="report">Report</button>
-    <button @click="remove">Remove</button>
-    <button @click="restore">Restore</button>
+    <button @click="play()">Play</button>
+    <button @click="replace()">Replace</button>
+    <button @click="read()">Read</button>
+    <button @click="report()">Report</button>
+    <button @click="remove()">Remove</button>
+    <button @click="restore()">Restore</button>
     <text>{{ status }}</text>
   </window>
 </template>

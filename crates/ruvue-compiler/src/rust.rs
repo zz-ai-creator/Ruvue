@@ -70,8 +70,9 @@ pub(crate) struct Scope {
     pub rows: Vec<Loop>,
     pub guard: Option<usize>,
     pub payload: Option<Type>,
+    pub checkbox_event: bool,
+    pub native_fields: Option<&'static [(&'static str, Type)]>,
     pub pointer_fields: Option<[&'static str; 2]>,
-    pub click_modifiers: Option<std::cell::Cell<bool>>,
 }
 
 use std::path::PathBuf;
@@ -894,14 +895,24 @@ impl Module {
             .map_or(0, |r| r.offset + r.fields.len() + 1)
     }
     fn local(&self, name: &str) -> Option<Expr> {
-        if let Some(used) = &self.scope.click_modifiers
+        if let Some(fields) = self.scope.native_fields
             && let Some(field) = name.strip_prefix("$event.")
         {
-            let i = ["shiftKey", "ctrlKey", "altKey", "metaKey"]
+            if self.scope.checkbox_event
+                && let Some(index) = ["target.checked", "target.indeterminate"]
+                    .iter()
+                    .position(|key| *key == field)
+            {
+                return Some(Expr::Local(
+                    self.local_count() + fields.len() + index,
+                    Type::Bool,
+                ));
+            }
+            let (i, (_, ty)) = fields
                 .iter()
-                .position(|k| *k == field)?;
-            used.set(true);
-            return Some(Expr::Local(self.local_count() + i, Type::Bool));
+                .enumerate()
+                .find(|(_, (key, _))| *key == field)?;
+            return Some(Expr::Local(self.local_count() + i, *ty));
         }
         if let Some(fields) = self.scope.pointer_fields
             && let Some(field) = name.strip_prefix("$event.")

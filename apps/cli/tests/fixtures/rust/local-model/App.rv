@@ -2,8 +2,8 @@
   <window width="320px" height="260px">
     <div class="stack">
       <Local :count="seed" :label="label"/>
-      <button @click="rename">Rename</button>
-      <button @click="replace">Replace</button>
+      <button @click="rename()">Rename</button>
+      <button @click="replace()">Replace</button>
     </div>
   </window>
 </template>

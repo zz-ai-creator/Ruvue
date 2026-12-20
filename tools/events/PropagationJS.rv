@@ -1,0 +1,14 @@
+<script setup lang="js">
+const message = ref("Log ")
+function record(count){message.value += count}
+function bad(){message.value += 'X'}
+</script>
+<template>
+  <window width="320px" height="220px" @click.capture="record(1)" @click="record(4)">
+    <div style="width:160px;height:128px" @click="record(3)">
+      <button type="button" style="width:160px;height:48px" @click="record(2)">Pass</button>
+      <button type="button" style="width:160px;height:48px" @click.stop="record(5)">Stop</button>
+    </div>
+    <text>{{ message }}</text>
+  </window>
+</template>

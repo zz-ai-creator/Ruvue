@@ -9,7 +9,7 @@ Each pair comes from real source files. The template is shown once using the Rus
 ```vue
 <template>
   <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
+    <button @click="add()">Count {{ count }}</button>
   </window>
 </template>
 ```
@@ -52,7 +52,7 @@ function add(): void {
       <text>Project name</text>
       <input class="field" aria-label="Project name" v-model="name"/>
       <text>{{ greeting }}</text>
-      <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
+      <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
     </div>
   </window>
 </template>
@@ -100,7 +100,7 @@ function reset() { name.value = 'Ruvue' }
       <text>{{ summary }}</text>
       <div class="row">
         <switch class="action" :class="{ on: enabled }" v-model="enabled" aria-label="Double"><text>Double</text></switch>
-        <div class="action flexLayout" @click="increment" aria-label="Increment"><text>Increment</text></div>
+        <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
   </window>
@@ -161,9 +161,9 @@ function increment() {
       <input class="field" aria-label="Mirror" v-model="title"/>
       <SnapshotRust :title="title" :level="level" :copies="copies"/>
       <div class="row">
-        <div class="action" aria-label="Raise level" @click="raise"><text>Raise level</text></div>
-        <div class="action" aria-label="Add copy" @click="add"><text>Add copy</text></div>
-        <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
+        <div class="action" aria-label="Raise level" @click="raise()"><text>Raise level</text></div>
+        <div class="action" aria-label="Add copy" @click="add()"><text>Add copy</text></div>
+        <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
       </div>
     </div>
   </window>
@@ -251,10 +251,10 @@ const summary = computed<string>(() => props.title + ' Â· ' + props.level + '% Â
 ```vue
 <template>
   <div class="draft">
-    <input class="field" v-model="title" aria-label="Name" @keydown.enter="confirm"/>
+    <input class="field" v-model="title" aria-label="Name" @keydown.enter="confirm()"/>
     <div class="buttons">
-      <div class="button" aria-label="Add copy" @click="add"><text>Add copy</text></div>
-      <div class="button" aria-label="Submit" @click="submit"><text>Submit</text></div>
+      <div class="button" aria-label="Add copy" @click="add()"><text>Add copy</text></div>
+      <div class="button" aria-label="Submit" @click="submit()"><text>Submit</text></div>
     </div>
   </div>
 </template>

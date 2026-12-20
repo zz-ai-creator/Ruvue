@@ -1,13 +1,13 @@
 <template>
   <window width="360px" height="480px">
     <div id="rows" class="view" :class="{ collapsed: hidden }"/>
-    <button @click="queue">Queue</button>
-    <button @click="show">Show</button>
-    <button @click="inspect">Inspect</button>
-    <button @click="report">Report</button>
-    <button @click="end">End</button>
-    <button @click="remove">Remove</button>
-    <button @click="verify">Verify</button>
+    <button @click="queue()">Queue</button>
+    <button @click="show()">Show</button>
+    <button @click="inspect()">Inspect</button>
+    <button @click="report()">Report</button>
+    <button @click="end()">End</button>
+    <button @click="remove()">Remove</button>
+    <button @click="verify()">Verify</button>
     <text>{{ status }}</text>
   </window>
 </template>

@@ -3,7 +3,7 @@
     <div class="estimate">
       <text>Items {{ items }}</text>
       <text>{{ delivery }}</text>
-      <button @click="add">Add item</button>
+      <button @click="add()">Add item</button>
     </div>
   </window>
 </template>

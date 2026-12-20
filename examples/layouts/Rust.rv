@@ -58,10 +58,10 @@ impl State {
         <text :text="summary"/>
         <div class="accent flexLayout"/>
         <div class="toolbar">
-          <div class="action flexLayout" aria-label="Count +1" @click="increment"><text>Count +1</text></div>
-          <div class="action flexLayout" aria-label="Add" @click="add"><text>Add</text></div>
-          <div class="action flexLayout" aria-label="Reverse" @click="reverse"><text>Reverse</text></div>
-          <div class="action flexLayout" aria-label="Details" @click="toggle"><text>Details</text></div>
+          <div class="action flexLayout" aria-label="Count +1" @click="increment()"><text>Count +1</text></div>
+          <div class="action flexLayout" aria-label="Add" @click="add()"><text>Add</text></div>
+          <div class="action flexLayout" aria-label="Reverse" @click="reverse()"><text>Reverse</text></div>
+          <div class="action flexLayout" aria-label="Details" @click="toggle()"><text>Details</text></div>
         </div>
         <text v-if="details" class="hint">Select a person to remove them.</text>
         <PersonRust v-for="person in people" :key="person.id" :label="person.name" @click="remove(person.id)"/>

@@ -2,10 +2,10 @@
   <window width="360px" height="200px">
     <div class="stack">
       <div class="entry" role="button" tabindex="0" :aria-label="item.name" v-for="item in rows" :key="item.slot"
-           @click="select(item.id, $event.shiftKey, $event.ctrlKey, $event.altKey, $event.metaKey)" @keydown.prevent="row_key" @contextmenu="context(item.id)">
+           @click="select(item.id, $event.shiftKey, $event.ctrlKey, $event.altKey, $event.metaKey)" @keydown.prevent="row_key($event.key)" @contextmenu="context(item.id)">
         <text>{{ item.name }}</text>
       </div>
-      <button @click="reuse">Reuse</button>
+      <button @click="reuse()">Reuse</button>
       <text>{{ status }}</text>
     </div>
   </window>

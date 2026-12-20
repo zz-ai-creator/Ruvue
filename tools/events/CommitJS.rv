@@ -1,0 +1,19 @@
+<script setup lang="js">
+const notes=ref("")
+const title=ref("")
+const other=ref("")
+const log=ref("")
+function commit(value){log.value+=" C"+value}
+function leave(){log.value+=" B"}
+function block(){log.value+=" K"}
+function replace(){title.value="Set"}
+</script>
+<template>
+  <window width="640px" height="300px">
+    <input aria-label="Title" v-model="title" @change="commit($event.target.value)" @blur="leave()"/>
+    <input aria-label="Next" v-model="other" @keydown.enter.prevent="block()" @change="commit($event.target.value)" @blur="leave()"/>
+    <button @click="replace()">Replace</button>
+    <textarea aria-label="Notes" v-model="notes" @change="commit($event.target.value)" @blur="leave()"/>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

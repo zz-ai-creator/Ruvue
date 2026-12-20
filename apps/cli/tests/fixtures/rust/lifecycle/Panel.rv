@@ -1,7 +1,7 @@
 <template>
   <div>
     <text>Panel {{ status }}</text>
-    <button @click="increment">Increment</button>
+    <button @click="increment()">Increment</button>
     <text>Local {{ local }}</text>
     <text>Ticks {{ ticks }}</text>
   </div>

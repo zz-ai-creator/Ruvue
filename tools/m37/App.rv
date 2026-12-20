@@ -1,12 +1,12 @@
 <template>
   <window width="440px" height="480px">
     <div class="stack">
-      <button @click="toggle">Toggle</button>
+      <button @click="toggle()">Toggle</button>
       <text>Snapshot {{ observed }}</text>
       <text>Events {{ calls }}</text>
       <Panel label="Advance" v-if="live" ref="panel" aria-label="Consumer" class="outside" style="height: 120px" @changed="record">
         <template #title><text>Title {{ count }}</text></template>
-        <button @click="increment">Parent {{ count }}</button>
+        <button @click="increment()">Parent {{ count }}</button>
       </Panel>
       <Panel label="Other"/>
     </div>

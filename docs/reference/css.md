@@ -24,6 +24,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - fontRelativeLengths · `em` `rem`
 - gridGapAliases · `grid-gap` `grid-row-gap` `grid-column-gap`
 - gridShorthands · `{"grid": "explicit or one auto-flow axis", "grid-template": "explicit rows / columns"}`
+- htmlPopover · `{"actions": ["toggle", "show", "hide"], "invoker": "button[popovertarget]", "limitations": ["automatic dismissal and toggle events require the standard input host", "viewport projection, not a native modal"], "mode": "manual", "previewModes": ["auto", "hint"], "scope": "independent div, text or button boxes and layout aliases, literal attributes", "state": ":popover-open"}`
 - individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`
 - interaction · `{"appearance": ["button", "checkbox", "radio", "progress", "select-indicator"], "cursor": ["auto", "default", "pointer", "text", "grab", "grabbing", "crosshair", "move", "col-resize", "row-resize", "ew-resize", "ns-resize", "not-allowed", "no-drop", "none"], "overscrollBehavior": {"scope": "wheel-chain-both-axes", "values": ["auto", "contain", "none"]}, "userSelect": {"target": "scene-text", "values": ["auto", "text", "none"]}}`
 - intrinsicSizes · `{"gridTracks": ["min-content", "max-content", "fit-content(px or %)"], "height": "stretch or intrinsic on flex and grid items", "minMaxBounds": false, "widthAndFlexBasis": ["min-content", "max-content", "fit-content", "fit-content(px or %)", "stretch"]}`
@@ -32,7 +33,6 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - liveRelations · `{"maxPredicates": 10, "operators": [":checked", ":has(compound)", ":has(> compound)", "+", "~"], "projectedRows": true, "sources": ["type", "class", "static-attribute", "input:checked"]}`
 - logicalOverflow · `{"block": "y", "inline": "x"}`
 - logicalSelectorAtoms · `type` `class` `static-attribute` `:root` `universal` `compound`
-- manualPopover · `{"actions": ["toggle", "show", "hide"], "invoker": "button[popovertarget]", "limitations": ["no light dismissal", "no toggle listeners on this host", "viewport projection, not a native modal"], "mode": "manual", "scope": "independent div, text or button boxes and layout aliases, literal attributes", "state": ":popover-open"}`
 - media · `min-width` `max-width` `prefers-reduced-motion`
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
 - outlineOffset · `signed-px`

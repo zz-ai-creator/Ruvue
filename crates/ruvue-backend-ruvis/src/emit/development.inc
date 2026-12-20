@@ -111,9 +111,9 @@ fn decode_document(data:Wire)->Result<Document,String>{
     #[cfg(feature = "script")]
     for n in &data.nodes {
         let b=&n.bindings;
-        for s in [&b.viewport_event,&b.click,&b.close,&b.focus,&b.blur,&b.pointer_enter,&b.pointer_leave,&b.load,&b.error]
-            .into_iter().chain(&b.form_events).chain(b.gestures.iter().flatten()).filter_map(Option::as_deref)
-            .chain(b.keys.iter().map(|k|k.handler.as_str())) {
+        for s in [&b.viewport_event,&b.click,&b.close,&b.load,&b.error]
+            .into_iter().chain(&b.form_events).filter_map(Option::as_deref)
+            .chain(b.standard.iter().map(|item|item.1.as_str())).chain(b.keys.iter().map(|k|k.handler.as_str())) {
             let name=/* @event_name */;
             handlers.insert(symbol(s),symbol(&name));
         }
@@ -346,21 +346,16 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         condition: b.condition.bind(),
         text: b.text.bind(),
         close: b.close.bind(),
-        focus: b.focus.bind(),
-        blur: b.blur.bind(),
-        pointer_enter: b.pointer_enter.bind(),
         drag: b.drag.bind(),
-        gestures: b.gestures.bind(),
+        standard: table(b.standard.iter().map(|item|item.bind())),
         viewport_event: b.viewport_event.bind(),
         scrollbars:b.scrollbars,
         windowed:b.windowed,
+        lazy_editor:b.lazy_editor,
         graphics: b.graphics.bind(),
-        pick: b.pick.bind(),
-        pointer_leave: b.pointer_leave.bind(),
         hint: b.hint.bind(),
         slot_label: b.slot_label.bind(),
         slot_description: b.slot_description.bind(),
-        edge_versions: b.edge_versions.bind(),
 
         editor_input: b.editor_input.bind(),
     }

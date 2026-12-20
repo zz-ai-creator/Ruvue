@@ -3,20 +3,20 @@
     <div class="stack">
       <text :class="[tone, wide ? { bold: true } : 'bold']">{{ status }}</text>
       <input v-for="item in options" :key="item.id" type="radio" :aria-label="item.name"
-             v-model="selected" :value="item.id" :disabled="item.locked" @change="record"/>
+             v-model="selected" :value="item.id" :disabled="item.locked" @change="record(item.id)"/>
       <text>Selected {{ selected }} {{ last }}</text>
       <template v-for="group in groups" :key="group.id">
         <input v-for="name in group.names" :key="name" type="radio" v-model="group.picked"
                :value="name" :aria-label="group.id + name" />
         <text>{{ group.id }} chose {{ group.picked }}</text>
       </template>
-      <button @click="reverse">Reverse</button>
-      <button @click="toggle">Show or hide</button>
-      <button @click="lock">Lock</button>
+      <button @click="reverse()">Reverse</button>
+      <button @click="toggle()">Show or hide</button>
+      <button @click="lock()">Lock</button>
       <Panel :hidden="locked" v-show="visible" class="outer" :class="{large: wide}"
              :style="{ color: wide ? '#316293' : '#26384a' }" />
       <Action :aria-label="status + ' button'" :disabled="locked" id="trigger"
-              style="height: 36px" :style="{ width: width + 'px' }" @click="resize" />
+              style="height: 36px" :style="{ width: width + 'px' }" @click="resize()" />
     </div>
   </window>
 </template>

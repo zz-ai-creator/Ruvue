@@ -1,0 +1,4 @@
+[
+  {"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Log 1234"},
+  {"pointerDown":[20,70]},{"pointerUp":[20,70]},{"assertVisible":"Log 123415"}
+]

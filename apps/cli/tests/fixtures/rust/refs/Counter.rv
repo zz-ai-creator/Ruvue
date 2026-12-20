@@ -1,4 +1,4 @@
-<template><button @click="add">Increase</button></template>
+<template><button @click="add()">Increase</button></template>
 <script lang="rust">
 #[derive(Default)]
 struct State { private_count: i32 }

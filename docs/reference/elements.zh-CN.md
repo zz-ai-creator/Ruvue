@@ -40,7 +40,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 - 布局分类 · `div`
 - 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 - 标题级别 · `[1, 2, 3, 4, 5, 6]`
-- 指针手势 · `{"arguments": ["x", "y"], "events": ["dblclick", "contextmenu"], "requires": "pointer-group-gestures 1", "units": "logical client px"}`
+- 指针手势 · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1", "units": "logical client px"}`
 - 视口观察 · `{"arguments": ["x", "y", "maxX", "maxY", "width", "height", "visible", "left", "top", "right", "bottom"], "clip": "physical client px, half-open", "frequency": "first sample and changes after layout", "occlusion": false, "rangeAndSize": "logical px"}`
 - 滚动条 · `{"default": "none", "dynamic": false, "values": ["none", "auto"]}`
 - 窗口化 · `{"default": "none", "dynamic": false, "limit": "one vertical viewport with a direct keyed fixed-height repeat", "values": ["none", "fixed"]}`
@@ -366,7 +366,7 @@ Standalone anchor with literal href. Handle navigation explicitly in the applica
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
-<a href="help" @click="openHelp">Help</a>
+<a href="help" @click="openHelp()">Help</a>
 ```
 
 ### text
@@ -841,7 +841,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 - 激活 · `["click", "Enter", "Space"]`
 - 布局分类 · `button`
 - 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
-- 指针手势 · `{"arguments": ["x", "y"], "events": ["dblclick", "contextmenu"], "units": "logical client px"}`
+- 指针手势 · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1", "units": "logical client px"}`
 
 Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.
 
@@ -852,7 +852,7 @@ Separate text from child elements using `<text>`.
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ```vue
-<button @click="save">Save</button>
+<button @click="save()">Save</button>
 ```
 
 ### switch
@@ -987,7 +987,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### summary
 
-属性 · `type` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
+属性 · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `className`
 
 折叠触发器，自动管理激活和展开状态，暂无默认标记。
 

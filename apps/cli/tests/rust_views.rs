@@ -79,7 +79,7 @@ impl State {
     fn other(&mut self) { self.n = missing_value; }
 }"#;
 const UI: &str =
-    r#"<template><window><button @click="go">你好 {{ n }}</button></window></template>"#;
+    r#"<template><window><button @click="go()">你好 {{ n }}</button></window></template>"#;
 
 #[test]
 fn fast_check_reports_scope_and_rejects_unknown_bindings() {
@@ -225,7 +225,7 @@ fn native_list_mixed_changes_only_replace_entering_and_exiting_rows() {
 <template>
   <window width="420px" height="550px">
     <div class="stack">
-      <button @click="mix">Mix</button>
+      <button @click="mix()">Mix</button>
       <div class="stack">
         <button>First</button>
         <button v-for="name in names" :key="name">{{ name }}</button>
@@ -411,7 +411,7 @@ fn invalid_expressions_do_not_fall_back_to_a_vm() {
         ("{{ doubled }}", "{{ doubled() }}"),
         ("{{ state }}", "{{ state && true }}"),
         ("{{ state }}", "{{ true ? state : false }}"),
-        ("@click=\"increment\"", "@click=\"unknown\""),
+        ("@click=\"increment()\"", "@click=\"unknown()\""),
         ("<text>Count", "<text v-if=\"state\">Count"),
         ("<text>Count", "<text v-else>Count"),
         ("<text>Count", "<text v-if=\"true\" v-else>Count"),
@@ -564,7 +564,7 @@ fn native_components_and_lists_are_checked_before_building() {
     )
     .unwrap();
     let changed = dir.emit(
-        &app.replace("@click=\"reverse\"", "@click=\"reverse()\"")
+        &app.replace("@click=\"reverse()\"", "v-on:click=\"reverse()\"")
             .replace("toggle(task.id)", "remove(task.id)"),
         true,
     );
@@ -596,7 +596,10 @@ fn nested_templates_validate_lexical_scopes_and_keys() {
             "{{ group.id }} {{ suffix }}",
             "{{ item.title }} {{ suffix }}",
         ),
-        ("v-on=\"{click: reverse}\"", "v-on=\"{[last]: reverse}\""),
+        (
+            "v-on=\"{click: () => reverse()}\"",
+            "v-on=\"{[last]: reverse}\"",
+        ),
         (
             "<template v-if=\"group.open\"",
             "<template class=\"stack\" v-if=\"group.open\"",
@@ -711,6 +714,20 @@ fn native_float_bindings_preserve_width_and_require_finite_literals() {
     ] {
         let diagnostic = dir.emit(&src, false);
         assert_eq!(diagnostic["diagnostics"][0]["code"], "RV9001");
+    }
+}
+
+#[test]
+fn lazy_text_models_require_writable_text_controls() {
+    let dir = Fixture::new();
+    let app = include_str!("../../../tools/events/Lazy.rv");
+    dir.emit(app, true);
+    for invalid in [
+        "type=\"checkbox\" v-model.lazy=\"title\"",
+        "type=\"password\" v-model.lazy=\"title\"",
+        "v-model.lazy=\"missing\"",
+    ] {
+        dir.emit(&app.replacen("v-model.lazy=\"title\"", invalid, 1), false);
     }
 }
 
@@ -895,7 +912,7 @@ fn rust_component_root_bindings_and_radio_values_are_checked() {
     assert_eq!(base["rust"], changed["rust"]);
     assert_ne!(base["view"], changed["view"]);
     let conflict = action
-        .replace("<button ", "<button @click=\"tap\" ")
+        .replace("<button ", "<button @click=\"tap()\" ")
         .replace(
             "</script>",
             "impl State { fn tap(&mut self) {} }\n</script>",

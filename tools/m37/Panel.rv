@@ -1,7 +1,7 @@
 <template>
   <div class="inside" style="height: 100px" role="group" aria-label="Library">
     <slot name="title"><text>Fallback {{ count }}</text></slot>
-    <button @click="advance">{{ label }} {{ count }}</button>
+    <button @click="advance()">{{ label }} {{ count }}</button>
     <slot/>
   </div>
 </template>

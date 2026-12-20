@@ -1,0 +1,17 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { trace:String }
+impl State {
+ fn mark(&mut self, code:String){self.trace.push_str(&code);}
+ fn summary(&self)->String{format!("Order {}",self.trace)}
+}
+</script>
+<template>
+ <window width="320px" height="220px">
+  <div style="width:200px;height:100px;background-color:#336699" @pointerenter="mark('P')" @pointerleave="mark('Q')" @focusin="mark('I')" @focusout="mark('O')">
+   <button style="width:80px;height:40px" @pointerenter="mark('C')" @pointerleave="mark('L')" @focus="mark('F')" @blur="mark('B')">Inside</button>
+  </div>
+  <button>After</button>
+  <text>{{ summary }}</text>
+ </window>
+</template>

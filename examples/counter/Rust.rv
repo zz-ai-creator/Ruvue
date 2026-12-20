@@ -23,7 +23,7 @@ impl State {
       <text>{{ summary }}</text>
       <div class="row">
         <switch class="action" :class="{ on: enabled }" v-model="enabled" aria-label="Double"><text>Double</text></switch>
-        <div class="action flexLayout" @click="increment" aria-label="Increment"><text>Increment</text></div>
+        <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
   </window>

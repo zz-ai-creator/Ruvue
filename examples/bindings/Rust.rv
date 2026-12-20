@@ -26,9 +26,9 @@ impl State {
       <input class="field" aria-label="Mirror" v-model="title"/>
       <SnapshotRust :title="title" :level="level" :copies="copies"/>
       <div class="row">
-        <div class="action" aria-label="Raise level" @click="raise"><text>Raise level</text></div>
-        <div class="action" aria-label="Add copy" @click="add"><text>Add copy</text></div>
-        <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
+        <div class="action" aria-label="Raise level" @click="raise()"><text>Raise level</text></div>
+        <div class="action" aria-label="Add copy" @click="add()"><text>Add copy</text></div>
+        <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
       </div>
     </div>
   </window>

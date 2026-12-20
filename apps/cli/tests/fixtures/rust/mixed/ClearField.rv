@@ -2,7 +2,7 @@
   <div>
     <input :aria-label="label" v-model="name"/>
     <text>Hello {{ name }}</text>
-    <button @click="clear">Clear</button>
+    <button @click="clear()">Clear</button>
   </div>
 </template>
 <script lang="rust">

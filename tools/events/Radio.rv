@@ -1,0 +1,18 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { checked:String, log:String }
+impl State {
+    fn observe(&mut self, checked:bool, mixed:bool){self.log.push_str(&format!(" {checked}/{mixed}"))}
+    fn blocked(&mut self){self.log.push_str(" blocked")}
+    fn input(&mut self, value:bool){self.log.push_str(&format!(" I{value}/{}",self.checked))}
+    fn changed(&mut self, value:bool){self.log.push_str(&format!(" C{value}/{}",self.checked))}
+    fn message(&self)->String {format!("Log{}",self.log)}
+}
+</script>
+<template>
+  <window width="900px" height="180px">
+    <input type="radio" name="pick" value="A" aria-label="Pick A" v-model="checked" @click="observe($event.target.checked,$event.target.indeterminate)" @input="input($event.target.checked)" @change="changed($event.target.checked)"/>
+    <input type="radio" name="pick" value="B" aria-label="Pick B" v-model="checked" @click="observe($event.target.checked,$event.target.indeterminate)" @click.prevent.once="blocked()" @input="input($event.target.checked)" @change="changed($event.target.checked)"/>
+    <text>{{ message }}</text>
+  </window>
+</template>

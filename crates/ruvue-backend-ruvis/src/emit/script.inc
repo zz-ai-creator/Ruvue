@@ -49,8 +49,6 @@ struct Bridge {
     session: HostSession<Host>,
     slots: RefCell<Slots>,
     model: Model,
-    observed_focus: Option<Handle>,
-    observed_hover: Vec<Handle>,
     mounted: bool,
     deadline: std::time::Instant,
 }
@@ -81,8 +79,6 @@ impl Bridge {
             timers: BTreeMap::new(),
             slots,
             model: Model::default(),
-            observed_focus: None,
-            observed_hover: vec![],
             mounted: false,
             deadline: std::time::Instant::now() + Duration::from_secs(2),
         })
@@ -170,8 +166,10 @@ impl Bridge {
         Ok(())
     }
     fn keyboard(&mut self, live: &Live, scene: &mut Scene) -> ScriptResult<()> {
+        // @dom_route_focus
         for routed in live.keys.borrow_mut().drain(..) {
             let (event, key, version) = match routed {
+                // @dom_route_dispatch
                 // @pick_dispatch
                 RoutedCall::Keyboard(event, row, edge, code) => {
                     let mut args=vec![Value::String(event.into()),Value::String(row),Value::String(edge.key),Value::String(code)];
@@ -208,7 +206,15 @@ impl Bridge {
                 Route::Focus(h, select) => {
                     scene.dispatch(ui::Input::Focus(h));
                     if select && scene.focused() == Some(h) {
-                        self.input(live, h)?;
+                        // Arrow navigation activates a radio through the same
+                        // cancelable click path as a pointer or Space.
+                        if live.listeners.get(&h).is_some_and(|k|live.specs[k.0].radio_group.is_some()) {
+                            if scene.dispatch(ui::Input::Click(h)) == Some(h) {
+                                self.input(live, h)?;
+                            }
+                        } else {
+                            self.input(live, h)?;
+                        }
                     }
                 }
                 Route::Form(h) => self.form_action(live,scene,h)?,
@@ -223,6 +229,7 @@ impl Bridge {
     }
     fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
+        // @dom_route_flush
         // @frame_batch
         // @clip_index
         for key in &live.layout_keys {
@@ -327,9 +334,6 @@ impl Bridge {
         Ok(())
     }
     fn input(&mut self, live: &Live, h: Handle) -> ScriptResult<bool> {
-        self.activate_with(live,h,[false;4])
-    }
-    fn activate_with(&mut self, live:&Live,h:Handle,flags:[bool;4])->ScriptResult<bool> {
         if live.listeners.get(&h).is_some_and(|k| {
             !live.mounted[k].disabled && matches!(live.specs[k.0].button_action,Some("submit"|"reset")) && live.form_owner(k).is_some()
         }) {
@@ -342,12 +346,6 @@ impl Bridge {
             return Ok(false);
         }
         if let Some((name, key)) = call {
-            if modifier_handler(name) {
-                let mut args=vec![Value::String(key)];
-                args.extend(flags.map(Value::Bool));
-                self.session.worker.push(name,args,Policy::Ordered)?;
-                return Ok(false);
-            }
             let version = live
                 .listeners
                 .get(&h)
@@ -447,6 +445,7 @@ impl Bridge {
             let Some(editor) = scene.editor(node.handle) else {
                 continue;
             };
+            if live.specs[key.0].lazy_editor {continue;}
             let text = editor.text();
             // @native_input
             if node.text.as_deref() == Some(text) {
@@ -465,39 +464,6 @@ impl Bridge {
             slots.values[i] = Value::String(text.into());
             slots.dirty.insert(i);
             self.model.fields.insert(field.into(), text.into());
-        }
-        // Compare paths, so crossing a child boundary does not leave the parent.
-        let mut hover=Vec::new();
-        if !live.focus_listeners.is_empty() && let Some(hit)=scene.hovered_node() {
-            let mut cursor=live.mounted.iter().find(|(_,n)|n.handle==hit).map(|(key,_)|key);
-            while let Some(key)=cursor {
-                let node=&live.mounted[key];
-                let spec=&live.specs[key.0];
-                if spec.pointer_enter.is_some() || spec.pointer_leave.is_some() {hover.push(node.handle);}
-                if spec.popup.is_some(){break;}
-                cursor=node.parent.as_ref();
-            }
-        }
-        let focus=scene.focused().filter(|h|live.focus_listeners.contains_key(h));
-        let mut edge=|h:Handle,index:usize|{
-            let Some(key)=live.focus_listeners.get(&h) else{return};
-            let spec=&live.specs[key.0];
-            let Some(event)=[spec.focus,spec.blur,spec.pointer_enter,spec.pointer_leave][index] else{return};
-            let mut args=Vec::new();
-            if let Some(Some(version))=live.mounted[key].edge_versions.get(index) {
-                args.extend([Value::String(key.1.clone()),Value::String(version.clone())]);
-            }
-            // @row_edge
-            if matches!(index,0|2){args.push(Value::Bool(scene.active_hint().is_some()));}
-            closed.push((event,args));
-        };
-        for h in &self.observed_hover {if !hover.contains(h){edge(*h,3);}}
-        for h in hover.iter().rev(){if !self.observed_hover.contains(h){edge(*h,2);}}
-        self.observed_hover=hover;
-        if focus!=self.observed_focus {
-            if let Some(h)=self.observed_focus {edge(h,1);}
-            if let Some(h)=focus {edge(h,0);}
-            self.observed_focus=focus;
         }
         if slots.dirty.is_empty() && closed.is_empty() && inputs.is_empty() {
             return Ok(false);

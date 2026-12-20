@@ -6,7 +6,7 @@ function menu(x, y) { message.value = "Menu " + x + " " + y }
 </script>
 <template>
   <window width="320px" height="180px">
-    <div class="row" @dblclick="open" @contextmenu="menu"><text>Item</text></div>
+    <div class="row" @dblclick="open($event.clientX,$event.clientY)" @contextmenu="menu($event.clientX,$event.clientY)"><text>Item</text></div>
     <button @click="next">Next</button>
     <text>{{ message }}</text>
   </window>

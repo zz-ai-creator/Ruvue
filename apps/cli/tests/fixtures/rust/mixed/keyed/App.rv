@@ -1,10 +1,10 @@
 <template>
   <window width="420px" height="420px">
     <div>
-      <button @click="reverse">Reverse</button>
-      <button @click="remove">Remove A</button>
-      <button @click="restore">Restore A</button>
-      <button @click="clear">Clear</button>
+      <button @click="reverse()">Reverse</button>
+      <button @click="remove()">Remove A</button>
+      <button @click="restore()">Restore A</button>
+      <button @click="clear()">Clear</button>
       <Ledger>
         <div v-for="row in rows" :key="row.id">
           <Job :label="row.label" @done="record"/>

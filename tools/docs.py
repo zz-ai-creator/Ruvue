@@ -116,10 +116,34 @@ if not any(p["status"] == "rejected" for p in probes) or not any(
         p["property"] == "width" and p["status"] == "accepted" for p in probes):
     raise SystemExit("CSS probe controls failed")
 
-keys = "schemaVersion contract elements elementContracts directives cssLite dynamicStyles commands rustView modules scriptHost keyboard complexScripts".split()
+keys = "schemaVersion contract eventContract elements elementContracts directives cssLite dynamicStyles commands rustView modules scriptHost keyboard complexScripts".split()
 data = {k: cap[k] for k in keys}
 data["cssProbes"] = probes
 output(REF / "capabilities.json", dump(data))
+# Keep the target contract separate from currently usable template bindings.
+contract = data["eventContract"]
+events = contract["events"]
+names = [e["name"] for e in events]
+assert len(names) == len(set(names)) == 68
+assert {e["test"] for e in events} == {"E0.registry." + n for n in names}
+assert not {"dragcancel", "viewport", "layout"} & set(names)
+assert contract["templateReady"] is False and contract["nativeRouting"] is False
+types = ["// E0 contract only. No ambient host bindings. Requires lib.dom.", "export interface NativeEventMap {"]
+for e in events:
+    types.append(f'  {e["name"]}: {e["interface"]};')
+types.extend(["}", "export type NativeListener<K extends keyof NativeEventMap> = (event: NativeEventMap[K]) => void;"])
+output(ROOT / "types/events.d.ts", "\n".join(types))
+for lang in ("en", "zh"):
+    zh = lang == "zh"
+    lines = ["# E0 事件契约" if zh else "# E0 event contract", "",
+             "候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor 包括复选框、单选按钮和文本编辑器。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked 和 target.indeterminate。router-only 仅验证事件管线，details 仅验证折叠元素，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。" if zh else
+             "Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked and target.indeterminate via choiceFields. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.",
+             "", "| Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |", "|---|---|---|---|---|---|---|---|"]
+    for e in events:
+        lines.append("| " + " | ".join(str(e[k]).replace("|", " or ") for k in
+                     ("name", "interface", "target", "bubbles", "cancelable", "stage", "candidateBinding")) + " | " + ", ".join(e["projectedFields"]) + " |")
+    output(REF / ("events.zh-CN.md" if zh else "events.md"), "\n".join(lines))
+
 print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p in probes)
       for s in ("accepted", "warning", "rejected")})
 
