@@ -864,13 +864,10 @@ impl Style {
             {
                 continue;
             }
-            if !rule.media.is_none_or(|(min, x)| {
-                if min {
-                    viewport >= x as f32
-                } else {
-                    viewport <= x as f32
-                }
-            }) {
+            if !rule
+                .media
+                .is_none_or(|(min, x)| if min { viewport >= x } else { viewport <= x })
+            {
                 continue;
             }
             let local = rule.scope.is_none_or(|id| node.scopes.contains(&id));
@@ -1320,8 +1317,12 @@ impl Style {
                             outline_width = px(v);
                             return Ok(());
                         }
+                        "outline-color" if v.eq_ignore_ascii_case("currentcolor") => {
+                            outline_color = Some(None);
+                            return Ok(());
+                        }
                         "outline-color" if ink(v).is_some() => {
-                            outline_color = ink(v);
+                            outline_color = Some(ink(v));
                             return Ok(());
                         }
                         "outline-style" if matches!(v, "solid" | "none") => {
@@ -1364,7 +1365,7 @@ impl Style {
                         ink(color).ok_or_else(bad)?
                     };
                     outline_width = Some(width);
-                    outline_color = Some(value);
+                    outline_color = Some(Some(value));
                     solid_outline = true;
                     style.hide_outline = true;
                     return Ok(());
@@ -1627,7 +1628,7 @@ impl Style {
             && let (Some(width), Some(color)) = (outline_width, outline_color)
             && width > 0.
         {
-            style.inset_outline = Some((width, color));
+            style.inset_outline = Some((width, color.unwrap_or_else(|| style.text_ink())));
             style.hide_outline = true;
         }
         style.outer_outline = style.inset_outline.take();
@@ -2771,6 +2772,21 @@ pub fn selector(s: &str) -> (&str, usize) {
 #[cfg(test)]
 mod selector_list_tests {
     use super::*;
+
+    #[test]
+    fn current_outline_uses_final_color_and_empty_tokens_do_not_fall_back() {
+        let c = ruvue_compiler::compile(
+            r#"<template><div class="box"/></template>
+               <style>.box { --prefix: ; outline-width:2px; outline-style:solid;
+                   outline-color:currentColor; color:var(--prefix, blue) red; }</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let style = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        assert_eq!(style.color, Some(0xff0000));
+        assert_eq!(style.outer_outline, Some((2., style.text_ink())));
+    }
 
     #[test]
     fn duplicate_imports_keep_every_run_around_conditional_rules() {

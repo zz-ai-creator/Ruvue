@@ -591,7 +591,7 @@ impl<'a> Archive<'a> {
     fn parse(bytes: &'a [u8]) -> R<Self> {
         if !(HEADER..=LIMIT).contains(&bytes.len())
             || !bytes.starts_with(MAGIC)
-            || word(bytes, 4) != FORMAT as usize
+            || ![FORMAT as usize, FRACTIONAL_WIDTHS].contains(&word(bytes, 4))
             || word(bytes, 8) != bytes.len()
         {
             return Err("invalid header or version");
@@ -807,7 +807,15 @@ impl<'a> Archive<'a> {
             size: r.get()?,
             switches: r.get()?,
             motion_media: r.get()?,
-            breakpoints: r.get()?,
+            breakpoints: if word(self.bytes, 4) == FRACTIONAL_WIDTHS {
+                let widths = r.get::<Vec<f32>>()?;
+                if !widths.iter().any(|n| n.fract() != 0.) {
+                    return Err("missing fractional viewport width");
+                }
+                widths
+            } else {
+                r.get::<Vec<u32>>()?.into_iter().map(|n| n as f32).collect()
+            },
             strings: r.get()?,
             script: r.get()?,
             bridge: r.get()?,
@@ -852,7 +860,15 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     let mut w = Writer::default();
     w.bytes.resize(HEADER, 0);
     w.bytes[..4].copy_from_slice(MAGIC);
-    w.patch(4, FORMAT as usize);
+    let fractional = view.breakpoints.iter().any(|n| n.fract() != 0.);
+    w.patch(
+        4,
+        if fractional {
+            FRACTIONAL_WIDTHS
+        } else {
+            FORMAT as usize
+        },
+    );
     view.version.put(&mut w);
     view.contract.put(&mut w);
     view.engine.put(&mut w);
@@ -863,7 +879,15 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     view.size.put(&mut w);
     view.switches.put(&mut w);
     view.motion_media.put(&mut w);
-    view.breakpoints.put(&mut w);
+    if fractional {
+        view.breakpoints.put(&mut w);
+    } else {
+        view.breakpoints
+            .iter()
+            .map(|&n| n as u32)
+            .collect::<Vec<_>>()
+            .put(&mut w);
+    }
     view.strings.put(&mut w);
     view.script.put(&mut w);
     view.bridge.put(&mut w);

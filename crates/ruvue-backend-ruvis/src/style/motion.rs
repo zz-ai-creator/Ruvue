@@ -242,13 +242,11 @@ impl<'a> Cascade<'a> {
                 for set in self.sets.iter().filter(|set| set.name == timing.name) {
                     found = true;
                     if set.reduced_motion.is_some_and(|v| v != reduce)
-                        || set.media.is_some_and(|(min, x)| {
-                            if min {
-                                viewport < x as f32
-                            } else {
-                                viewport > x as f32
-                            }
-                        })
+                        || set.media.is_some_and(
+                            |(min, x)| {
+                                if min { viewport < x } else { viewport > x }
+                            },
+                        )
                     {
                         continue;
                     }

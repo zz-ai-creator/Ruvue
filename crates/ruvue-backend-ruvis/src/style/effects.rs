@@ -219,17 +219,24 @@ pub(super) fn animation(
 type Stops = ([f32; 2], [f32; 2], [(f32, u32); 3]);
 pub(super) fn overlay(v: &str, dark: bool) -> Option<Stops> {
     let mut p = Parser::new(v.strip_prefix("linear-gradient(")?.strip_suffix(')')?);
-    p.expect_ident_matching("to").ok()?;
-    let (start, end) = match &**p.expect_ident().ok()? {
-        "right" => ([0., 0.], [1., 0.]),
-        "left" => ([1., 0.], [0., 0.]),
-        "bottom" => ([0., 0.], [0., 1.]),
-        "top" => ([0., 1.], [0., 0.]),
-        _ => return None,
+    let (start, end) = if p.try_parse(|q| q.expect_ident_matching("to")).is_ok() {
+        let axis = match &**p.expect_ident().ok()? {
+            "right" => ([0., 0.], [1., 0.]),
+            "left" => ([1., 0.], [0., 0.]),
+            "bottom" => ([0., 0.], [0., 1.]),
+            "top" => ([0., 1.], [0., 0.]),
+            _ => return None,
+        };
+        p.expect_comma().ok()?;
+        axis
+    } else {
+        ([0., 0.], [0., 1.])
     };
     let mut stops = [(0., 0); 3];
-    for stop in &mut stops {
-        p.expect_comma().ok()?;
+    for (index, stop) in stops.iter_mut().enumerate() {
+        if index > 0 {
+            p.expect_comma().ok()?;
+        }
         let color = if p
             .try_parse(|q| q.expect_function_matching("light-dark"))
             .is_ok()
@@ -248,7 +255,8 @@ pub(super) fn overlay(v: &str, dark: bool) -> Option<Stops> {
             return None;
         };
         *stop = (
-            p.expect_percentage().ok()?,
+            p.try_parse(|q| q.expect_percentage())
+                .unwrap_or(index as f32 * 0.5),
             u32::from_be_bytes([c.red, c.green, c.blue, (c.alpha * 255.).round() as u8]),
         );
     }
@@ -560,4 +568,30 @@ mod tests {
         }
         assert!(effects.transition("height 20ms", false).is_none());
     }
+}
+
+#[test]
+fn three_stop_gradient_defaults() {
+    let implicit = overlay(
+        "linear-gradient(transparent, rgba(0,0,0,.05) 40%, black)",
+        false,
+    )
+    .unwrap();
+    assert_eq!(
+        implicit,
+        overlay(
+            "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.05) 40%, black 100%)",
+            false
+        )
+        .unwrap()
+    );
+    assert_eq!(
+        overlay("linear-gradient(to left, red, green, blue)", false)
+            .unwrap()
+            .2[1]
+            .0,
+        0.5
+    );
+    assert!(overlay("linear-gradient(red 15%,green,blue)", false).is_none());
+    assert!(overlay("linear-gradient(red,green 20px,blue)", false).is_none());
 }

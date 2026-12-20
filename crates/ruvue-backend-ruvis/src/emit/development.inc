@@ -56,7 +56,7 @@ struct Document {
     tags: ViewTable<&'static str>,
     strings: ViewTable<String>,
     motion_media: bool,
-    breakpoints: ViewTable<u32>,
+    breakpoints: ViewTable<f32>,
     switches: usize,
     nodes: Vec<rvui::Node>,
     styles: Vec<ViewPaint>,

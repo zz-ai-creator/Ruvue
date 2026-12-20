@@ -417,7 +417,7 @@ pub struct FrameDeclaration {
 pub struct Keyframes {
     pub name: String,
     pub frames: Vec<FrameDeclaration>,
-    pub media: Option<(bool, u32)>,
+    pub media: Option<(bool, f32)>,
     pub reduced_motion: Option<bool>,
     pub layer: Vec<String>,
     pub byte: usize,
@@ -495,7 +495,7 @@ pub struct StyleRule {
     pub scope: Option<usize>,
     pub origin: Option<std::path::PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub media: Option<(bool, u32)>,
+    pub media: Option<(bool, f32)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reduced_motion: Option<bool>,
     pub byte: usize,

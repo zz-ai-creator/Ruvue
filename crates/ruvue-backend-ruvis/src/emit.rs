@@ -69,7 +69,7 @@ fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
 #[derive(Debug, Serialize)]
 pub struct StaticUi {
     motion_media: bool,
-    breakpoints: Vec<u32>,
+    breakpoints: Vec<f32>,
     nodes: Vec<StaticNode>,
     resources: Vec<String>,
     switches: Vec<String>,
@@ -215,7 +215,7 @@ fn lower(
     validate_switches(switches).map_err(|message| error(0, message))?;
     let catalog = profile();
     validate::check(component, &catalog, &BTreeMap::new(), true).map_err(|(at, m)| error(at, m))?;
-    let breakpoints = component
+    let mut breakpoints = component
         .styles
         .iter()
         .flat_map(|r| {
@@ -228,9 +228,9 @@ fn lower(
                 )
                 .map(|m| m.1)
         })
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
         .collect::<Vec<_>>();
+    breakpoints.sort_by(f32::total_cmp);
+    breakpoints.dedup();
     if breakpoints.len() > 32 {
         return Err(error(0, "At most 32 distinct width breakpoints".into()));
     }
@@ -594,8 +594,12 @@ impl StaticUi {
                         let viewport = if band == 0 {
                             -1.
                         } else {
-                            self.breakpoints[(band - 1) / 2] as f32
-                                + if band.is_multiple_of(2) { 0.5 } else { 0. }
+                            let edge = self.breakpoints[(band - 1) / 2];
+                            if band.is_multiple_of(2) {
+                                edge.next_up()
+                            } else {
+                                edge
+                            }
                         };
                         let group = (index * (1 << self.switches.len()) + state) * 2 + theme;
                         let parents = parent_ids(group);

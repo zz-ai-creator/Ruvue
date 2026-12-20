@@ -1,4 +1,4 @@
-//! Native RVUI v2. Field order, table widths and enum tags are wire ABI.
+//! Native RVUI v2 (integer widths) and v3 (fractional widths). Field order, table widths and enum tags are wire ABI.
 pub mod motion;
 pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
 mod codec;
@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 const FORMAT: u16 = 2;
+const FRACTIONAL_WIDTHS: usize = 3;
 const HEADER: usize = 44;
 pub const LIMIT: usize = 128 << 20;
 pub const MAGIC: &[u8; 4] = b"RVUI";
@@ -26,7 +27,7 @@ pub struct View {
     pub size: (u32, u32),
     pub switches: usize,
     pub motion_media: bool,
-    pub breakpoints: Vec<u32>,
+    pub breakpoints: Vec<f32>,
     pub strings: Vec<String>,
     pub script: Option<String>,
     pub bridge: Option<Bridge>,
@@ -271,6 +272,15 @@ fn error(e: impl std::fmt::Display) -> String {
 impl View {
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
+        if self.breakpoints.len() > 32
+            || self
+                .breakpoints
+                .iter()
+                .any(|n| !(0.0..u32::MAX as f32).contains(n))
+            || self.breakpoints.windows(2).any(|pair| pair[0] >= pair[1])
+        {
+            return Err("invalid viewport breakpoints".into());
+        }
         if self.nodes.is_empty()
             || self.switches > 4
             || self.size.0 == 0

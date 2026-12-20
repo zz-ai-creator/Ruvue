@@ -507,8 +507,8 @@ struct LayoutObservation {
 }
 fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) -> usize {
     let width = viewport[0];
-    let band = BREAKPOINTS.partition_point(|&n| (n as f32) < width)
-        + BREAKPOINTS.partition_point(|&n| (n as f32) <= width);
+    let band = BREAKPOINTS.partition_point(|&n| n < width)
+        + BREAKPOINTS.partition_point(|&n| n <= width);
     let band = if MOTION_MEDIA && reduce {band + BREAKPOINTS.len()*2 + 1} else {band};
     ((band << SWITCH_COUNT) + switches) * 2 + theme
 }

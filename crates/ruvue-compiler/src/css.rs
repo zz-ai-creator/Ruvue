@@ -613,7 +613,7 @@ fn append_rules(
 enum Group {
     Motion(bool),
     Keyframes(String),
-    Media(bool, u32),
+    Media(bool, f32),
     Layers(Vec<Vec<String>>),
 }
 pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
@@ -655,6 +655,12 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
     }
 }
 fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
+    if p.try_parse(|q| q.expect_ident_matching("only")).is_ok() {
+        p.expect_ident_matching("screen")?;
+        p.expect_ident_matching("and")?;
+    } else if p.try_parse(|q| q.expect_ident_matching("screen")).is_ok() {
+        p.expect_ident_matching("and")?;
+    }
     p.expect_parenthesis_block()?;
     p.parse_nested_block(|q| {
         let min = match &**q.expect_ident()? {
@@ -694,10 +700,10 @@ fn media_width(q: &mut Parser<'_>, min: bool) -> Parsed<Group> {
     } else {
         return Err(ParseError::unexpected_token());
     };
-    if !(0.0..u32::MAX as f32).contains(&px) || px.fract() != 0. {
+    if !(0.0..u32::MAX as f32).contains(&px) {
         return Err(ParseError::unexpected_token());
     }
-    Ok(Group::Media(min, px as u32))
+    Ok(Group::Media(min, px))
 }
 
 impl<'i> AtRuleParser<'i> for Sheet<'_> {
@@ -1193,7 +1199,7 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
     let joined = parts.join(" ");
     let val = joined.as_str();
     let invalid = || Error::new(at, format!("Unsupported CSS declaration {key}: {val}"));
-    if val.is_empty() {
+    if val.is_empty() && !(key.starts_with("--") && key.len() > 2) {
         return Err(invalid());
     }
     let mut values = vec![];
@@ -1290,7 +1296,7 @@ mod tests {
         }
         let media = parse("@media (min-width: 1px) { .a, .b { width: 1px } }", 0).unwrap();
         assert_eq!(media.len(), 2);
-        assert!(media.iter().all(|rule| rule.media == Some((true, 1))));
+        assert!(media.iter().all(|rule| rule.media == Some((true, 1.0))));
     }
 
     #[test]
@@ -1340,11 +1346,15 @@ mod tests {
             .is_err()
         );
         let css = "@media (max-width: 480px) { .card { width: 40vw } }";
-        assert_eq!(parse(css, 0).unwrap()[0].media, Some((false, 480)));
+        assert_eq!(parse(css, 0).unwrap()[0].media, Some((false, 480.0)));
         assert_eq!(
             parse(&css.replace("480px", "30em"), 0).unwrap()[0].media,
-            Some((false, 480))
+            Some((false, 480.0))
         );
+        for prefix in ["screen and ", "only screen and ", ""] {
+            let sheet = format!("@media {prefix}(max-width:575.98px) {{ .a {{ width:1px }} }}");
+            assert_eq!(parse(&sheet, 0).unwrap()[0].media, Some((false, 575.98)));
+        }
         assert!(parse(&css.replace("480px", "30vh"), 0).is_err());
         assert!(parse(&format!("@media (min-width: 1px) {{ {css} }}"), 0).is_err());
         assert!(parse(".card + .inner { color: red }", 0).is_err());
@@ -1461,13 +1471,13 @@ mod recovery_tests {
         )
         .unwrap();
         assert_eq!(rules[1].class, "sm\u{1f}px-8");
-        assert_eq!(rules[1].media, Some((true, 640)));
+        assert_eq!(rules[1].media, Some((true, 640.0)));
         assert_eq!(rules[2].class, "sm\u{1f}hover\u{1f}blue:hover");
-        assert_eq!(rules[3].media, Some((false, 768)));
+        assert_eq!(rules[3].media, Some((false, 768.0)));
         for condition in [
             "width > 40rem",
             "width >= -2em",
-            "width >= 1.5px",
+            "width >= -1.5px",
             "width >= 1vw",
         ] {
             assert!(parse(&format!("@media ({condition}) {{ .x {{color:red}} }}"), 0).is_err());
@@ -1527,7 +1537,7 @@ mod recovery_tests {
                 .collect();
             assert_eq!(
                 list,
-                [("1px", None), ("2px", Some((true, 368))), ("3px", None)]
+                [("1px", None), ("2px", Some((true, 368.0))), ("3px", None)]
             );
         }
         assert!(

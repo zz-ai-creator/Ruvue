@@ -108,3 +108,19 @@ fn indexed_rows_borrow_a_single_utf8_pool() {
         );
     }
 }
+
+#[test]
+fn viewport_widths_keep_integer_wire_compatibility_and_fractional_precision() {
+    for (widths, version) in [(vec![480., 576.], 2u32), (vec![575.98, 576.], 3)] {
+        let mut view = binary::decode(&example()).unwrap();
+        view.breakpoints = widths.clone();
+        let bytes = binary::encode(view).unwrap();
+        assert_eq!(bytes[4..8], version.to_le_bytes());
+        assert_eq!(binary::decode(&bytes).unwrap().breakpoints, widths);
+    }
+    for invalid in [vec![f32::NAN], vec![-1.], vec![576., 575.98]] {
+        let mut view = binary::decode(&example()).unwrap();
+        view.breakpoints = invalid;
+        assert!(binary::encode(view).is_err());
+    }
+}
