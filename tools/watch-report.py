@@ -27,6 +27,9 @@ def report(file):
     if trace.count("ruvue-vm create") != int(scripted):
         raise ValueError(f"Unexpected VM count in {log}")
     with (log.parent / "samples.csv").open(encoding="utf-8-sig") as stream:
+        # Windows PowerShell 5.1 writes the CLR type before the CSV header.
+        if not stream.readline().startswith("#TYPE "):
+            stream.seek(0)
         rows = list(csv.DictReader(stream))
     if not scripted:
         rows = rows[1:]  # native warmup
