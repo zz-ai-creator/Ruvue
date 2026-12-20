@@ -2551,6 +2551,39 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
     append_templates(&mut out, ui, links);
     out
 }
+
+// The map is tuple-sorted. Put the result in the low bits so searching
+// the upper bits preserves that order without a second result array.
+fn packed_rows(out: &mut String, lookup: &Lookup) -> bool {
+    let mut maxima = [0usize; 4];
+    for (&(g, p, f), &id) in lookup {
+        for (max, v) in maxima.iter_mut().zip([g, p, f, id]) {
+            *max = (*max).max(v);
+        }
+    }
+    let [gb, pb, fb, ib] = maxima.map(|v| (usize::BITS - v.leading_zeros()).max(1));
+    let ty = match gb + pb + fb + ib {
+        0..=32 => "u32",
+        33..=64 => "u64",
+        _ => return false,
+    };
+    let [gmax, pmax, fmax, _] = maxima;
+    writeln!(out, "static ROWS:&[{ty}]=&[").unwrap();
+    for (&(g, p, f), &id) in lookup {
+        let row = ((((((g as u64) << pb) | p as u64) << fb) | f as u64) << ib) | id as u64;
+        writeln!(out, "{row},").unwrap();
+    }
+    writeln!(out,"];let (g,p,f)=k;assert!(g<={gmax} && p<={pmax} && f<={fmax});let key=((((g as {ty})<<{pb})|p as {ty})<<{fb})|f as {ty};let i=ROWS.binary_search_by_key(&key,|r|*r>>{ib}).unwrap();(ROWS[i]&{}) as usize",(1u64<<ib)-1).unwrap();
+    true
+}
+
+fn dispatch(out: &mut String, functions: &mut BTreeMap<String, usize>, start: usize, field: &str) {
+    let body = out.split_off(start);
+    let next = functions.len();
+    let id = functions.entry(body).or_insert(next);
+    write!(out, "{field}:dispatch_{id},").unwrap();
+}
+
 fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     let root = &ui.nodes[0];
     writeln!(
@@ -2578,6 +2611,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     let mut effect_factories = BTreeMap::<String, usize>::new();
     // Intern by the complete emitted value, including bindings. Keep identity,
     // common actions and variant tables in the row, outside the shared record.
+    let mut functions = BTreeMap::new();
     let mut options = BTreeMap::<String, usize>::new();
     for (node, link) in ui.nodes.iter().zip(links) {
         let switch = ui
@@ -2772,13 +2806,15 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             .map(|s| s.local_color)
             .collect::<Vec<_>>();
         writeln!(out, "local_colors:&{local_colors:?},").unwrap();
-        out.push_str("effects:|id|{static FX:&[fn()->Effects]=&[");
+        let start = out.len();
+        out.push_str("(id:usize)->Effects{static FX:&[fn()->Effects]=&[");
         for s in node.live_styles.iter() {
             let next = effect_factories.len();
             let id = effect_factories.entry(s.effects()).or_insert(next);
             write!(out, "effect_{id},").unwrap();
         }
-        out.push_str("];FX[id]()},");
+        out.push_str("];FX[id]()}");
+        dispatch(out, &mut functions, start, "effects");
         let times = node
             .live_styles
             .iter()
@@ -2790,21 +2826,35 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let ids = &node.inherited_ids;
         // Keep large tables in read-only storage. A match with thousands of
         // layout temporaries can exhaust the default stack in debug builds.
-        writeln!(out,"transition:&{times:?},mask:{mask},system:{system},motion_sensitive:{motion_sensitive},select:|group,parent,flags|{{const P:&[usize]=&{ids:?};let k=(group,P[parent],flags);").unwrap();
+        writeln!(
+            out,
+            "transition:&{times:?},mask:{mask},system:{system},motion_sensitive:{motion_sensitive},"
+        )
+        .unwrap();
+        let start = out.len();
+        let index = match ids.iter().max().copied().unwrap_or(0) {
+            0..=255 => "u8",
+            256..=65535 => "u16",
+            _ => "usize",
+        };
+        writeln!(out,"(group:usize,parent:usize,flags:usize)->usize{{const P:&[{index}]=&{ids:?};let k=(group,P[parent] as usize,flags);").unwrap();
         if node.lookup.len() <= 32 {
             out.push_str("match k{");
             for (key, id) in node.lookup.iter() {
                 writeln!(out, "{key:?}=>{id},").unwrap();
             }
             out.push_str("_=>unreachable!()}");
-        } else {
+        } else if !packed_rows(out, &node.lookup) {
             out.push_str("static ROWS:&[((usize,usize,usize),usize)]=&[");
             for (key, id) in node.lookup.iter() {
                 writeln!(out, "({key:?},{id}),").unwrap();
             }
             out.push_str("];ROWS[ROWS.binary_search_by_key(&k,|r|r.0).unwrap()].1");
         }
-        out.push_str("},style:|variant,vp|{static STYLES:&[fn([f32;2])->(Style,Visual,Extras)]=&[");
+        out.push('}');
+        dispatch(out, &mut functions, start, "select");
+        let start = out.len();
+        out.push_str("(variant:usize,vp:[f32;2])->(Style,Visual,Extras){static STYLES:&[fn([f32;2])->(Style,Visual,Extras)]=&[");
         for style in node.live_styles.iter() {
             let (layout, mut visual) = node.styled(style);
             if let Some(svg) = &link.vector {
@@ -2820,9 +2870,14 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
                 .or_insert(next);
             write!(out, "style_{id},").unwrap();
         }
-        out.push_str("];STYLES[variant](vp)}},\n");
+        out.push_str("];STYLES[variant](vp)}");
+        dispatch(out, &mut functions, start, "style");
+        out.push_str("},\n");
     }
     out.push_str("];\n");
+    for (body, id) in functions {
+        writeln!(out, "fn dispatch_{id}{body}").unwrap();
+    }
     for (body, id) in options {
         writeln!(
             out,
@@ -3268,4 +3323,20 @@ struct TemplateOptions {"#,
         );
     }
     out
+}
+
+#[test]
+fn packed_rows_keep_sparse_keys_and_fall_back_without_truncation() {
+    let mut output = String::new();
+    let mut rows = Lookup::from([((0, 0, 0), 0), ((1, 2, 8), 3)]);
+    assert!(packed_rows(&mut output, &rows));
+    assert!(output.starts_with("static ROWS:&[u32]=&[\n0,\n419,"));
+    output.clear();
+    rows.insert((1, 2, 1 << 28), 3);
+    assert!(packed_rows(&mut output, &rows));
+    assert!(output.starts_with("static ROWS:&[u64]"));
+    output.clear();
+    rows.insert((usize::MAX, usize::MAX, usize::MAX), usize::MAX);
+    assert!(!packed_rows(&mut output, &rows));
+    assert!(output.is_empty());
 }
