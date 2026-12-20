@@ -219,6 +219,17 @@ pub(super) fn capabilities() -> Value {
         "renderer":"software","target":"rectangular clipped text boxes",
         "values":"solid colors including alpha","inlineRuns":false,"visibleOverflow":false
     });
+    capabilities["cssLite"]["boxAlignment"] = json!({
+        "families":["align","justify","place"],"axes":["items","self","content"],
+        "positionModifiers":["safe","unsafe"],"independentAxes":true,
+        "keywords":["initial","inherit","unset"],"featureQueries":true,
+        "limits":["no legacy alignment","no first or last baseline pair","no left or right positions"]
+    });
+    capabilities["cssLite"]["spacingKeywords"] = json!({
+        "families":["margin","padding","inset","gap"],"logicalAliases":true,
+        "values":["initial","inherit","unset"],
+        "scope":"supported physical and logical edges, row and column gaps on panels"
+    });
     capabilities["cssLite"]["dimensionKeywords"] = json!({
         "properties":["width","height","min-width","min-height","max-width","max-height"],
         "logicalAliases":true,"values":["initial","inherit","unset"],
@@ -229,6 +240,17 @@ pub(super) fn capabilities() -> Value {
         "height":"stretch or intrinsic on flex and grid items",
         "gridTracks":["min-content","max-content","fit-content(px or %)"],
         "minMaxBounds":false
+    });
+    capabilities["cssLite"]["progressParts"] = json!({
+        "track":"::-webkit-progress-bar","value":["::-webkit-progress-value","::-moz-progress-bar"],
+        "appearance":"none","range":"HTML value/max, including bindings",
+        "limits":["horizontal","no indeterminate fill animation","no inline-size transition"]
+    });
+    capabilities["cssLite"]["gridKeywords"] = json!({
+        "values":["initial","inherit","unset"],
+        "families":["grid","grid-template","grid-auto-*","grid-area","grid-row","grid-column"],
+        "placement":"explicit lines, including equal and reversed lines, remain separate from spans",
+        "namedLinesAndAreas":["shared","compiled","rust-view","static-rust"]
     });
     capabilities["cssLite"]["gridShorthands"] = json!({
         "grid-template":"explicit rows / columns","grid":"explicit or one auto-flow axis"

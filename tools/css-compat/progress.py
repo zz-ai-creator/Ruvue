@@ -60,8 +60,7 @@ for mode, image in zip(("chrome", "required", "off"), images, strict=True):
     counts = [sum(n for n,c in image.crop((0,y,320,y+8)).getcolors(2560) if c==(190,35,83))
               for y in (0,24,48)]
     print(mode, counts, flush=True)
-    if mode=="chrome":
-        assert counts == [0, 640, 1280]
+    assert counts == [0, 640, 1280]
 assert ImageChops.difference(images[1], images[2]).getbbox() is None
 diff = ImageChops.difference(images[0], images[1])
 print("RGB mismatch", sum(n for n,c in diff.getcolors(64000) if c!=(0,0,0)), diff.getbbox())
@@ -70,5 +69,4 @@ print("RGB mismatch", sum(n for n,c in diff.getcolors(64000) if c!=(0,0,0)), dif
 mask = Image.new("L", images[0].size)
 mask.putdata([0 if rgb == (190, 35, 83) else 255 for rgb in (images[0].getpixel((x, y)) for y in range(200) for x in range(320))])
 assert Image.composite(diff, Image.new("RGB", diff.size), mask).getbbox() is None
-if "--strict" in sys.argv:
-    assert diff.getbbox() is None
+assert diff.getbbox() is None

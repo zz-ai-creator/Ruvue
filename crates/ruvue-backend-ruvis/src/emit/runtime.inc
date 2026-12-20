@@ -1198,7 +1198,7 @@ impl Live {
             let mut edges = BTreeMap::new();
             for (i, d) in result.iter().enumerate() {
                 let tag = self.specs[d.key.0].source_tag;
-                if matches!(tag,"$before"|"$after"|"$details-content"){continue;}
+                if matches!(tag,"$before"|"$after"|"$details-content"|"$progress-track"|"$progress-value"){continue;}
                 for kind in [None, Some(tag)] {
                     let entry = edges.entry((d.parent.as_ref(), kind)).or_insert((i, None, i));
                     if entry.0 != i && entry.1.is_none() { entry.1 = Some(i); }
@@ -1230,7 +1230,7 @@ impl Live {
             let needs_empty=result.iter().any(|d|self.specs[d.key.0].relations.iter().any(|&[_,kind,states,_]|
                 kind==11 || (matches!(kind,0..=4|15..=17) && states & (3<<18)!=0)));
             let parents=if needs_empty {
-                result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"))
+                result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"|"$progress-track"|"$progress-value"))
                     .filter_map(|d| d.parent.as_ref()).collect::<std::collections::BTreeSet<_>>()
             } else {Default::default()};
             // Single email address syntax. A missing optional value is
@@ -1292,7 +1292,7 @@ impl Live {
             let mut ranks = Vec::new();
             if positional {
                 for (i,d) in result.iter().enumerate() {
-                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){ranks.push([0,0]);continue;}
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"|"$progress-track"|"$progress-value"){ranks.push([0,0]);continue;}
                     let actual=relation_state(d);
                     for &[bit,kind,states,classes] in self.specs[d.key.0].relations.iter(){
                         if kind==15 && satisfies(actual,d.classes,states,classes) {
@@ -1323,7 +1323,7 @@ impl Live {
                 let mut following=BTreeMap::new();
                 for (i,d) in result.iter().enumerate().rev() {
                     let t=&self.specs[d.key.0];
-                    if matches!(t.source_tag,"$before"|"$after"|"$details-content"){continue;}
+                    if matches!(t.source_tag,"$before"|"$after"|"$details-content"|"$progress-track"|"$progress-value"){continue;}
                     let pair=following.entry(d.parent.as_ref()).or_insert((0usize,0usize));
                     bits[i]|=pair.0|pair.1;
                     pair.0=0;
@@ -1336,7 +1336,7 @@ impl Live {
                 }
             }
             for (i,d) in result.iter().enumerate() {
-                if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){continue;}
+                if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"|"$progress-track"|"$progress-value"){continue;}
                 let mut sources=[0usize;5];
                 let actual=relation_state(d);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
@@ -1421,7 +1421,7 @@ impl Live {
                 siblings.clear();
                 let mut pending=pending_siblings.into_iter().peekable();
                 for (i,d) in result.iter().enumerate() {
-                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){continue;}
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"|"$progress-track"|"$progress-value"){continue;}
                     let previous=siblings.entry(d.parent.as_ref()).or_default();
                     bits[i]|=previous.0|previous.1;
                     previous.0=0;
@@ -2053,6 +2053,24 @@ impl Live {
                 });
             }
             let is_popover=t.popover.is_some_and(|p|!p[0].is_empty());
+            // The owner keeps the semantic range and native appearance.
+            // Use the same normalized range for a CSS-styled determinate value.
+            if t.source_tag=="$progress-track" {
+                let k=d.parent.as_ref().ok_or("Missing progress owner")?;
+                let owner=&self.mounted[k];
+                if !self.specs[k.0].interaction[owner.variant].3 {d.inline.push(Inline::Hidden);}
+            } else if t.source_tag=="$progress-value" {
+                let track=&self.mounted[d.parent.as_ref().ok_or("Missing progress track")?];
+                let owner=&self.mounted[track.parent.as_ref().ok_or("Missing progress owner")?];
+                if let Some((_,max,Some(now)))=owner.semantics.range {
+                    if !important.contains(&"width") {
+                        d.inline.push(Inline::Measure("width",(now/max) as f32,true));
+                    }
+                    if !important.contains(&"height") {
+                        d.inline.push(Inline::Measure("height",1.,true));
+                    }
+                } else {d.inline.push(Inline::Hidden);}
+            }
             if is_popover && !self.html_open(&d.key){d.inline.push(Inline::Hidden);}
             if !t.local_colors[variant]
                 && !d

@@ -217,6 +217,67 @@ pub enum LayoutValue {
     Literal(String),
     Formula(Length, bool),
     Comparison(u8, Vec<Length>),
+    Grid(GridValue),
+}
+
+/// Structured grid metadata shared by the compiler and dynamic layout host.
+#[derive(Serialize, Deserialize)]
+pub enum GridValue {
+    Names(Vec<Vec<String>>),
+    Areas(u16, u16, Vec<(String, [u16; 4])>),
+    Line(String, i32),
+    Span(String, u16),
+}
+impl GridValue {
+    fn valid(&self, key: &str) -> bool {
+        let placement = matches!(
+            key,
+            "grid_row.start" | "grid_row.end" | "grid_column.start" | "grid_column.end"
+        );
+        match self {
+            Self::Names(groups) => {
+                matches!(
+                    key,
+                    "grid_template_column_names" | "grid_template_row_names"
+                ) && (2..=257).contains(&groups.len())
+                    && groups.iter().flatten().all(|n| !n.is_empty())
+            }
+            Self::Areas(rows, cols, areas) => {
+                if key != "grid_template_areas"
+                    || !(1..=256).contains(rows)
+                    || !(1..=256).contains(cols)
+                {
+                    return false;
+                }
+                let mut names = std::collections::BTreeSet::new();
+                let mut used = vec![false; usize::from(*rows) * usize::from(*cols)];
+                for (name, [t, l, b, r]) in areas {
+                    if name.is_empty()
+                        || !names.insert(name)
+                        || *t == 0
+                        || *l == 0
+                        || t >= b
+                        || l >= r
+                        || *b > *rows + 1
+                        || *r > *cols + 1
+                    {
+                        return false;
+                    }
+                    for y in *t..*b {
+                        for x in *l..*r {
+                            let i = usize::from(y - 1) * usize::from(*cols) + usize::from(x - 1);
+                            if std::mem::replace(&mut used[i], true) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+                true
+            }
+            Self::Line(name, n) => placement && !name.is_empty() && (-32767..=32767).contains(n),
+            Self::Span(name, n) => placement && !name.is_empty() && *n <= 32767,
+        }
+    }
 }
 pub type Layout = BTreeMap<String, LayoutValue>;
 /// Relative geometry in the border box. Conic turns start on the positive x axis.
@@ -387,7 +448,12 @@ impl View {
             return Err(error("invalid root"));
         }
         for style in &self.styles {
-            for value in style.layout.values() {
+            for (key, value) in &style.layout {
+                if let LayoutValue::Grid(grid) = value
+                    && !grid.valid(key)
+                {
+                    return Err(error("invalid grid metadata"));
+                }
                 if let LayoutValue::Comparison(op, terms) = value
                     && (*op > 2
                         || !(1..=64).contains(&terms.len())

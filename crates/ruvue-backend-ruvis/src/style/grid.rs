@@ -1,6 +1,45 @@
 //! Grid syntax is tokenized at compile time. Generated applications only construct Taffy values.
-use super::{BTreeMap, Measure, track};
+use super::{BTreeMap, track};
 use cssparser::{ParseError, Parser, Token};
+use ruvue_view::binary::GridValue;
+
+// Layout fields use strings as their canonical sort and deduplication keys.
+// Keep user-provided identifiers as data until choosing the host.
+fn metadata(value: GridValue) -> String {
+    format!("@{}", serde_json::to_string(&value).unwrap())
+}
+
+pub(crate) fn rust(value: &str) -> std::borrow::Cow<'_, str> {
+    let Some(raw) = value.strip_prefix('@') else {
+        return value.into();
+    };
+    let rendered = match serde_json::from_str::<GridValue>(raw).expect("compiler grid metadata") {
+        GridValue::Names(groups) => {
+            let groups = groups
+                .iter()
+                .map(|names| {
+                    let entries = names
+                        .iter()
+                        .map(|n| format!("{n:?}.into()"))
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    format!("vec![{entries}]")
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("vec![{groups}]")
+        }
+        GridValue::Areas(rows, cols, areas) => {
+            let areas=areas.into_iter().map(|(name,[t,l,b,r])|format!("ui::taffy::GridTemplateArea{{name:{name:?}.into(),row_start:{t},row_end:{b},column_start:{l},column_end:{r}}}")).collect::<Vec<_>>().join(",");
+            format!(
+                "Some(ui::taffy::GridTemplateAreas{{areas:vec![{areas}],row_count:{rows},column_count:{cols}}})"
+            )
+        }
+        GridValue::Line(n, i) => format!("GridPlacement::NamedLine({n:?}.into(),{i})"),
+        GridValue::Span(n, i) => format!("GridPlacement::NamedSpan({n:?}.into(),{i})"),
+    };
+    rendered.into()
+}
 
 fn valid(name: &str) -> bool {
     !matches!(
@@ -27,7 +66,7 @@ fn list(
                         if !valid(&n) {
                             return Err(ParseError::<()>::unexpected_token());
                         }
-                        boundary.push(format!("{n:?}.into()"));
+                        boundary.push(n.to_string());
                     }
                     Ok(())
                 })
@@ -106,18 +145,11 @@ pub(super) fn tracks(v: &str, implicit: bool) -> Option<(String, String)> {
         return None;
     }
     let boundaries = if names.iter().all(Vec::is_empty) {
-        String::new()
+        "vec![]".into()
     } else {
-        names
-            .iter()
-            .map(|n| format!("vec![{}]", n.join(",")))
-            .collect::<Vec<_>>()
-            .join(",")
+        metadata(GridValue::Names(names))
     };
-    Some((
-        format!("vec![{}]", sizes.join(",")),
-        format!("vec![{boundaries}]"),
-    ))
+    Some((format!("vec![{}]", sizes.join(",")), boundaries))
 }
 /// Explicit tracks and the two auto-flow forms. Validate both axes before
 /// modifying any longhand. Template-only declarations leave implicit tracks alone.
@@ -195,13 +227,16 @@ pub(super) fn areas(v: &str) -> Option<String> {
     }
     let mut p = Parser::new(v);
     let mut bounds = BTreeMap::new();
-    let (mut rows, mut cols) = (0, 0);
+    let (mut rows, mut cols) = (0u16, 0u16);
     while !p.is_exhausted() {
         let row = p.expect_string().ok()?;
         rows += 1;
         let mut width = 0;
         for name in row.split_ascii_whitespace() {
             width += 1;
+            if width > 256 {
+                return None;
+            }
             if name.chars().all(|c| c == '.') {
                 continue;
             }
@@ -228,12 +263,12 @@ pub(super) fn areas(v: &str) -> Option<String> {
     }
     let mut areas = vec![];
     for (name, (t, l, b, r, count)) in bounds {
-        if (b - t + 1) * (r - l + 1) != count {
+        if usize::from(b - t + 1) * usize::from(r - l + 1) != count {
             return None;
         }
-        areas.push(format!("ui::taffy::GridTemplateArea{{name:{name:?}.into(),row_start:{t},row_end:{},column_start:{l},column_end:{}}}",b+1,r+1));
+        areas.push((name, [t, l, b + 1, r + 1]));
     }
-    (rows>0).then(||format!("Some(ui::taffy::GridTemplateAreas{{areas:vec![{}],row_count:{rows},column_count:{cols}}})",areas.join(",")))
+    (rows > 0).then(|| metadata(GridValue::Areas(rows, cols, areas)))
 }
 fn placement(raw: &str) -> Option<(String, bool)> {
     let mut p = Parser::new(raw);
@@ -258,32 +293,15 @@ fn placement(raw: &str) -> Option<(String, bool)> {
     let value = match (span, name) {
         (false, None) => format!("line({})", num?),
         (true, None) => format!("span({})", num?),
-        (false, Some(n)) => format!(
-            "GridPlacement::NamedLine({n:?}.into(),{})",
-            num.unwrap_or(0)
-        ),
-        (true, Some(n)) => format!(
-            "GridPlacement::NamedSpan({n:?}.into(),{})",
-            num.unwrap_or(0)
-        ),
+        (false, Some(n)) => metadata(GridValue::Line(n, num.unwrap_or(0))),
+        (true, Some(n)) => metadata(GridValue::Span(n, num.unwrap_or(0) as u16)),
     };
     Some((value, bare))
 }
-pub(super) fn place(
-    layout: &mut BTreeMap<String, String>,
-    key: &str,
-    v: &str,
-    m: &Measure,
-) -> Option<()> {
+pub(super) fn place(layout: &mut BTreeMap<String, String>, key: &str, v: &str) -> Option<()> {
+    // An explicit end line must remain fixed when a later longhand
+    // overrides the start. Only an authored span moves with the start.
     let axis = key.replace('-', "_");
-    if let Measure::GridPlacement { start, span } = *m {
-        if u32::from(start) + u32::from(span) > 32768 {
-            return None;
-        }
-        layout.insert(format!("{axis}.start"), format!("line({start})"));
-        layout.insert(format!("{axis}.end"), format!("span({span})"));
-        return Some(());
-    }
     if let Some((axis, end @ ("start" | "end"))) = axis.rsplit_once('_') {
         layout.insert(format!("{axis}.{end}"), placement(v)?.0);
         return Some(());

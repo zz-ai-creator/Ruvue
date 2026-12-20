@@ -2721,20 +2721,44 @@ fn manual_popover_keeps_source_and_invoker_metadata() {
 }
 
 #[test]
-fn software_layer_background_respects_final_overflow() {
+fn panel_layer_background_accepts_visible_overflow() {
     let project = Project::new("layer-overflow");
     let path = project.0.join("App.rv");
-    for (css, supported) in [
-        ("overflow:clip", true),
-        ("overflow:visible;overflow:hidden", true),
-        ("overflow:visible", false),
-        ("overflow:visible;background-image:none", true),
+    for css in [
+        "overflow:clip",
+        "overflow:visible;overflow:hidden",
+        "overflow:visible",
+        "overflow:visible;background-image:none",
     ] {
         project.write("App.rv",&format!(r#"<template><window><div class="sample"/></window></template><style>.sample {{width:64px;height:32px;background-image:linear-gradient(to top right,red,blue);{css}}}</style>"#));
+        ruvue_backend_ruvis::compile_program(&path).unwrap();
+    }
+}
+
+#[test]
+fn progress_range_normalization_is_specific_to_html_controls() {
+    let project = Project::new("progress-parts");
+    let path = project.0.join("App.rv");
+    for (body, valid) in [
+        (r#"<progress aria-label="A" value="12" max="4"/>"#, true),
+        (r#"<progress aria-label="A" value="-2" max="0"/>"#, true),
+        (
+            r#"<div aria-label="A" role="progressbar" aria-valuenow="12" aria-valuemax="4"/>"#,
+            false,
+        ),
+        (
+            r#"<div aria-label="A" role="progressbar" aria-valuenow="-2" aria-valuemax="0"/>"#,
+            false,
+        ),
+    ] {
+        project.write(
+            "App.rv",
+            &format!(
+                r#"<template><window>{body}</window></template>
+        <style>progress{{appearance:none}}progress::-moz-progress-bar{{background:blue}}</style>"#
+            ),
+        );
         let result = ruvue_backend_ruvis::compile_program(&path);
-        assert_eq!(result.is_ok(), supported, "{css}");
-        if let Err(err) = result {
-            assert!(format!("{err:?}").contains("layer backgrounds require clipped overflow"));
-        }
+        assert_eq!(result.is_ok(), valid, "{body}: {:?}", result.as_ref().err());
     }
 }

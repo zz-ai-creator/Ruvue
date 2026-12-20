@@ -1803,6 +1803,46 @@ impl Conditions {
 }
 mod supports;
 
+/// Parse supported box alignment values. A safety modifier belongs to the
+/// following position, so each axis may consume one or two keywords.
+pub fn parse_alignment(property: &str, value: &str) -> Option<(String, String)> {
+    let (axis, kind) = property.split_once('-')?;
+    if !matches!(axis, "align" | "justify" | "place")
+        || !matches!(kind, "items" | "self" | "content")
+    {
+        return None;
+    }
+    let lower = value.to_ascii_lowercase();
+    let mut words = lower.split_ascii_whitespace().peekable();
+    let position = |words: &mut std::iter::Peekable<std::str::SplitAsciiWhitespace<'_>>| {
+        let first = words.next()?;
+        let modified = matches!(first, "safe" | "unsafe");
+        let word = if modified { words.next()? } else { first };
+        let positional = matches!(word, "start" | "end" | "center" | "flex-start" | "flex-end")
+            || kind != "content" && matches!(word, "self-start" | "self-end");
+        let other = matches!(word, "normal" | "stretch")
+            || kind == "self" && word == "auto"
+            || kind != "content" && word == "baseline"
+            || kind == "content"
+                && matches!(word, "space-between" | "space-around" | "space-evenly");
+        if !positional && (modified || !other) {
+            return None;
+        }
+        Some(if first == "safe" {
+            format!("safe {word}")
+        } else {
+            word.to_owned()
+        })
+    };
+    let first = position(&mut words)?;
+    let second = if axis == "place" && words.peek().is_some() {
+        position(&mut words)?
+    } else {
+        first.clone()
+    };
+    words.next().is_none().then_some((first, second))
+}
+
 /// Expand the two axes for both feature queries and computed declarations.
 pub fn parse_flex_flow(value: &str) -> Option<(&'static str, &'static str)> {
     let (mut direction, mut wrap) = (None, None);
@@ -2564,6 +2604,12 @@ fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
         Ok("::after")
     } else if double && side.eq_ignore_ascii_case("details-content") {
         Ok("::details-content")
+    } else if double && side.eq_ignore_ascii_case("-webkit-progress-bar") {
+        Ok("::-webkit-progress-bar")
+    } else if double && side.eq_ignore_ascii_case("-webkit-progress-value") {
+        Ok("::-webkit-progress-value")
+    } else if double && side.eq_ignore_ascii_case("-moz-progress-bar") {
+        Ok("::-moz-progress-bar")
     } else {
         Err(ParseError::unexpected_token())
     }
@@ -3217,9 +3263,13 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
             if relative {
                 n
             } else {
-                n.checked_sub(start)
-                    .filter(|s| *s > 0)
-                    .ok_or_else(invalid)?
+                // Equal or reversed lines are valid CSS but cannot be
+                // represented by the positive-span metadata.
+                if n <= start {
+                    push(key, val);
+                    return Ok(values);
+                }
+                n - start
             }
         };
         (start - 1).checked_add(span).ok_or_else(invalid)?;
@@ -4044,6 +4094,23 @@ mod recovery_tests {
                 format!("item:{state}")
             );
         }
+    }
+    #[test]
+    fn progress_parts_keep_the_owner_and_require_double_colons() {
+        let mut report = Recovery::default();
+        let rules=parse_rules("progress:-webkit-progress-value{color:red} progress::-webkit-progress-value{color:green} .bar{&::-webkit-progress-bar{background:blue}&::-moz-progress-bar{background:green}}",0,Some(&mut report)).unwrap();
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@progress::-webkit-progress-value",
+                "bar::-webkit-progress-bar",
+                "bar::-moz-progress-bar"
+            ]
+        );
     }
     #[test]
     fn disclosure_content_requires_double_colon() {

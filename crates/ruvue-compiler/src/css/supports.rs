@@ -143,6 +143,11 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
                 "inline" | "table" => false,
                 _ => return Err(ParseError::unexpected_token()),
             },
+            "box-sizing" | "flex-flow" | "flex-wrap" | "flex-direction"
+                if matches!(lower.as_str(), "inherit" | "initial" | "unset") =>
+            {
+                true
+            }
             "box-sizing" => matches!(lower.as_str(), "border-box" | "content-box"),
             "font" => {
                 matches!(
@@ -153,6 +158,13 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
             "font-variant" => crate::font_variants::shorthand(value).is_some(),
             key if key == "font-kerning" || crate::font_variants::VARIANTS.contains(&key) => {
                 crate::font_variants::variant(key, value).is_some()
+            }
+            "place-items" | "place-self" | "place-content" | "align-items" | "align-self"
+            | "align-content" | "justify-content" | "justify-items" | "justify-self" => {
+                matches!(
+                    lower.as_str(),
+                    "inherit" | "initial" | "unset" | "revert" | "revert-layer"
+                ) || parse_alignment(&key, value).is_some()
             }
             "flex-flow" => parse_flex_flow(value).is_some(),
             "flex-direction" => matches!(
@@ -225,6 +237,14 @@ fn selector_query_uses_the_real_matching_grammar() {
 fn size_and_system_font_queries_distinguish_known_fallbacks() {
     for (test, expected) in [
         ("inline-size:1rem", true),
+        ("flex-flow:inherit", true),
+        ("place-items:safe center unsafe end", true),
+        ("place-content:space-between safe center", true),
+        ("place-content:safe space-between", false),
+        ("place-self:inherit", true),
+        ("justify-items:auto", false),
+        ("align-self:safe end start", false),
+        ("box-sizing:unset", true),
         ("min-inline-size:inherit", true),
         ("max-height:initial", true),
         ("width:unset", true),

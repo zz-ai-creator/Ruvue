@@ -254,11 +254,10 @@ impl Program {
                 for (key, value) in layout.iter_mut() {
                     let Some(v) = value.as_str() else { continue };
                     if key.starts_with("grid_")
-                        && (v.contains("Named")
-                            || v.contains("GridTemplateArea")
-                            || v.contains(".into()"))
+                        && let Some(raw) = v.strip_prefix('@')
                     {
-                        return Err("Named grid lines and areas require native lowering".into());
+                        *value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+                        continue;
                     }
                     *value = json!(
                         v.strip_prefix("Some(")

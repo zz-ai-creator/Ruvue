@@ -1,5 +1,5 @@
 //! Lower scoped class rules to checked Ruvis style assignments at compile time.
-use ruvue_compiler::{Declaration, Measure, Role, StyleRule, UiNode};
+use ruvue_compiler::{Declaration, Role, StyleRule, UiNode};
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -20,7 +20,7 @@ pub(crate) struct Style {
     #[serde(skip)]
     pub(crate) flex_declaration: Option<usize>,
     #[serde(skip)]
-    computed_dimensions: BTreeMap<String, String>,
+    computed_lengths: BTreeMap<String, String>,
     #[serde(skip)]
     viewport: BTreeMap<String, (Length, bool)>,
     #[serde(skip)]
@@ -98,12 +98,17 @@ fn direction(v: &str) -> Option<String> {
 }
 // Split only top-level CSS values. Spaces inside calc() belong to the same edge.
 fn logical_pair(value: &str) -> Option<(&str, &str)> {
+    let [a, b] = css_components::<2>(value)?;
+    Some((a, if b.is_empty() { a } else { b }))
+}
+
+fn css_components<const N: usize>(value: &str) -> Option<[&str; N]> {
     let mut parser = cssparser::Parser::new(value);
-    let mut parts = [""; 2];
+    let mut parts = [""; N];
     for (i, part) in parts.iter_mut().enumerate() {
         parser.skip_whitespace();
         if parser.is_exhausted() {
-            return (i == 1).then_some((value.trim(), value.trim()));
+            return (i != 0).then_some(parts);
         }
         let start = parser.position();
         if matches!(parser.next().ok()?, cssparser::Token::Function(_)) {
@@ -116,7 +121,7 @@ fn logical_pair(value: &str) -> Option<(&str, &str)> {
         }
         *part = parser.slice_from(start);
     }
-    parser.is_exhausted().then_some((parts[0], parts[1]))
+    parser.is_exhausted().then_some(parts)
 }
 
 fn number(s: &str) -> Option<f32> {
@@ -192,7 +197,7 @@ fn track(s: &str, allow_fr: bool) -> Option<String> {
     }
     length(s, true)
 }
-mod grid;
+pub(crate) mod grid;
 #[derive(Default)]
 struct Shadows {
     motion: Vec<([f32; 4], u32)>,
@@ -377,8 +382,84 @@ fn apply_tokens<'a>(
     true
 }
 
-// Only reset properties whose unset value is implemented on this node.
-// An unsupported declaration must retain its original recovery diagnostic.
+fn dimension_property(key: &str) -> bool {
+    matches!(
+        key,
+        "width" | "height" | "min-width" | "max-width" | "min-height" | "max-height"
+    )
+}
+
+fn layout_defaults(key: &str) -> (&'static str, &'static [&'static str]) {
+    match key {
+        "grid" => (
+            "none",
+            &[
+                "grid_template_columns",
+                "grid_template_column_names",
+                "grid_template_rows",
+                "grid_template_row_names",
+                "grid_template_areas",
+                "grid_auto_flow",
+                "grid_auto_columns",
+                "grid_auto_rows",
+            ],
+        ),
+        "grid-template" => (
+            "none",
+            &[
+                "grid_template_columns",
+                "grid_template_column_names",
+                "grid_template_rows",
+                "grid_template_row_names",
+                "grid_template_areas",
+            ],
+        ),
+        "grid-template-columns" => (
+            "none",
+            &["grid_template_columns", "grid_template_column_names"],
+        ),
+        "grid-template-rows" => ("none", &["grid_template_rows", "grid_template_row_names"]),
+        "grid-template-areas" => ("none", &["grid_template_areas"]),
+        "grid-auto-flow" => ("row", &["grid_auto_flow"]),
+        "grid-auto-rows" => ("auto", &["grid_auto_rows"]),
+        "grid-auto-columns" => ("auto", &["grid_auto_columns"]),
+        "grid-area" => (
+            "auto",
+            &[
+                "grid_row.start",
+                "grid_row.end",
+                "grid_column.start",
+                "grid_column.end",
+            ],
+        ),
+        "grid-column" => ("auto", &["grid_column.start", "grid_column.end"]),
+        "grid-row" => ("auto", &["grid_row.start", "grid_row.end"]),
+        "grid-row-start" => ("auto", &["grid_row.start"]),
+        "grid-row-end" => ("auto", &["grid_row.end"]),
+        "grid-column-start" => ("auto", &["grid_column.start"]),
+        "grid-column-end" => ("auto", &["grid_column.end"]),
+        "place-content" => ("normal", &["align_content", "justify_content"]),
+        "place-items" => ("normal", &["align_items", "justify_items"]),
+        "place-self" => ("auto", &["align_self", "justify_self"]),
+        "align-content" => ("normal", &["align_content"]),
+        "justify-content" => ("normal", &["justify_content"]),
+        "align-items" => ("normal", &["align_items"]),
+        "justify-items" => ("normal", &["justify_items"]),
+        "align-self" => ("auto", &["align_self"]),
+        "justify-self" => ("auto", &["justify_self"]),
+        "flex" => ("0 1 auto", &["flex_grow", "flex_shrink", "flex_basis"]),
+        "flex-flow" => ("row nowrap", &["flex_direction", "flex_wrap"]),
+        "flex-direction" => ("row", &["flex_direction"]),
+        "flex-wrap" => ("nowrap", &["flex_wrap"]),
+        "flex-basis" => ("auto", &["flex_basis"]),
+        "flex-grow" => ("0", &["flex_grow"]),
+        "flex-shrink" => ("1", &["flex_shrink"]),
+        "aspect-ratio" => ("auto", &["aspect_ratio"]),
+        "contain" => ("none", &["contain"]),
+        _ => ("", &[]),
+    }
+}
+
 fn spacing_property(key: &str) -> bool {
     matches!(key, "gap" | "row-gap" | "column-gap" | "margin" | "padding")
         || matches!(
@@ -399,6 +480,8 @@ fn spacing_property(key: &str) -> bool {
         )
 }
 
+// Only reset properties whose unset value is implemented on this node.
+// An unsupported declaration must retain its original recovery diagnostic.
 fn has_computed_reset(key: &str, node: &UiNode) -> bool {
     match key {
         k if spacing_property(k) => node.tag != "text" || !k.ends_with("gap"),
@@ -675,6 +758,22 @@ pub(super) fn inherited_ids(
             }
         }
     }
+    // Explicit inheritance can read otherwise non-inherited layout fields.
+    // Include custom property fallbacks, which can resolve to inherit as well.
+    let reads_layout = rules.iter().any(|rule| {
+        rule.values.iter().any(|d| {
+            (d.source.eq_ignore_ascii_case("inherit") || d.source.contains('('))
+                && (spacing_property(&d.name)
+                    || dimension_property(&d.name)
+                    || d.name.starts_with("inset")
+                    || matches!(d.name.as_str(), "top" | "bottom" | "left" | "right")
+                    || !layout_defaults(&d.name).1.is_empty())
+        }) && rule
+            .class
+            .split_whitespace()
+            .next_back()
+            .is_none_or(|last| can_continue(node, last, None))
+    });
     let mut buckets = BTreeMap::new();
     parents
         .iter()
@@ -693,6 +792,12 @@ pub(super) fn inherited_ids(
                 line_context,
                 editor_context,
                 style.layout.get("box_sizing"),
+                reads_layout.then_some((
+                    &style.layout,
+                    &style.computed_lengths,
+                    &style.viewport,
+                    &style.comparisons,
+                )),
             );
             let representatives = buckets.entry(key.0.bucket()).or_insert_with(Vec::new);
             if let Some((first, _)) = representatives.iter().find(|(_, k)| k == &key) {
@@ -936,8 +1041,10 @@ impl Style {
         }
         // The anonymous box supplies inherited values and layout context, but
         // selectors must continue from the originating details element.
-        if node.source_tag == "$details-content"
-            && let Some(owner) = parent
+        if matches!(
+            node.source_tag.as_str(),
+            "$details-content" | "$progress-track"
+        ) && let Some(owner) = parent
         {
             style.paths.clone_from(&owner.paths);
             style.scope_hops.clone_from(&owner.scope_hops);
@@ -1065,6 +1172,19 @@ impl Style {
         }
         style.browser_defaults(node, state);
         style.element_defaults(node);
+        if matches!(
+            node.source_tag.as_str(),
+            "$progress-track" | "$progress-value"
+        ) {
+            style
+                .layout
+                .insert("size.height".into(), "percent(1.0)".into());
+            if node.source_tag == "$progress-track" {
+                style
+                    .layout
+                    .insert("size.width".into(), "percent(1.0)".into());
+            }
+        }
         if node.attributes.iter().any(|a| {
             a.role == Role::SelectorBool && a.name == "$popover" && a.value == "$popover-open"
         }) {
@@ -1608,16 +1728,23 @@ impl Style {
                     return Ok(());
                 }
                 let mut v = v.as_str();
-                let dimension_key = matches!(
-                    d.name.as_str(),
-                    "width" | "height" | "min-width" | "max-width" | "min-height" | "max-height"
-                );
+                let dimension_key = dimension_property(&d.name);
                 // Keep computed font units but resolve percentages against the
                 // inheriting box's own containing block, not its parent's basis.
                 if dimension_key && v.eq_ignore_ascii_case("inherit") {
                     v = parent
-                        .and_then(|p| p.computed_dimensions.get(&d.name))
+                        .and_then(|p| p.computed_lengths.get(&d.name))
                         .map_or("initial", String::as_str);
+                }
+                let (fallback, fields) = layout_defaults(&d.name);
+                let inherit_layout = v.eq_ignore_ascii_case("inherit") && !fields.is_empty();
+                if !hint
+                    && !fields.is_empty()
+                    && (inherit_layout
+                        || v.eq_ignore_ascii_case("initial")
+                        || v.eq_ignore_ascii_case("unset"))
+                {
+                    v = fallback;
                 }
                 if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
                     match d.name.as_str() {
@@ -1627,6 +1754,13 @@ impl Style {
                         | "inset-block-end" | "inset" => v = "auto",
                         key if spacing_property(key) => v = "0",
                         "max-width" | "max-height" => v = "none",
+                        "box-sizing" => v = "content-box",
+                        "box-shadow" => v = "none",
+                        "border-radius"
+                        | "border-top-left-radius"
+                        | "border-bottom-left-radius"
+                        | "border-top-right-radius"
+                        | "border-bottom-right-radius" => v = "0",
                         "opacity" => v = "1",
                         "background" | "background-image" => v = "none",
                         "background-color" => v = "transparent",
@@ -2087,6 +2221,64 @@ impl Style {
                     return Ok(());
                 }
                 let (first, second) = style.physical_edges(&d.name);
+                if v.eq_ignore_ascii_case("inherit")
+                    && (spacing_property(first)
+                        || matches!(first, "inset" | "left" | "right" | "top" | "bottom"))
+                {
+                    let mut inherit = |key: &str| {
+                        let path = match key {
+                            "top" | "left" | "bottom" | "right" => format!("inset.{key}"),
+                            "column-gap" => "gap.width".into(),
+                            "row-gap" => "gap.height".into(),
+                            _ => key.replace('-', "."),
+                        };
+                        let initial = if path.starts_with("inset.") {
+                            "auto"
+                        } else {
+                            "0"
+                        };
+                        let computed = parent.and_then(|p| p.computed_lengths.get(key));
+                        style
+                            .set(
+                                d,
+                                key,
+                                computed.map_or(initial, String::as_str),
+                                node,
+                                use_dark,
+                            )
+                            .ok_or_else(bad)?;
+                        // Defaults from the element or host may have no author token.
+                        if computed.is_none()
+                            && let Some(value) = parent.and_then(|p| p.layout.get(&path))
+                        {
+                            style.computed_lengths.remove(key);
+                            style.layout.insert(path, value.clone());
+                        }
+                        Ok::<_, Error>(())
+                    };
+                    match first {
+                        "gap" => {
+                            inherit("row-gap")?;
+                            inherit("column-gap")?;
+                        }
+                        "margin" | "padding" | "inset" => {
+                            for side in ["top", "right", "bottom", "left"] {
+                                if first == "inset" {
+                                    inherit(side)?;
+                                } else {
+                                    inherit(&format!("{first}-{side}"))?;
+                                }
+                            }
+                        }
+                        _ => {
+                            inherit(first)?;
+                            if let Some(end) = second {
+                                inherit(end)?;
+                            }
+                        }
+                    }
+                    return Ok(());
+                }
                 if let Some(end) = second {
                     let (a, b) = logical_pair(v).ok_or_else(bad)?;
                     style.set(d, first, a, node, use_dark).ok_or_else(bad)?;
@@ -2105,10 +2297,15 @@ impl Style {
                         return Err(bad());
                     }
                     style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
+                    if inherit_layout {
+                        for &field in fields {
+                            if let Some(value) = parent.and_then(|p| p.layout.get(field)) {
+                                style.layout.insert(field.into(), value.clone());
+                            }
+                        }
+                    }
                     if dimension_key {
-                        style
-                            .computed_dimensions
-                            .insert(d.name.clone(), v.to_owned());
+                        style.computed_lengths.insert(d.name.clone(), v.to_owned());
                     }
                 }
                 if d.name == "border-color" {
@@ -2176,6 +2373,14 @@ impl Style {
                         "font-variant-alternates",
                     ],
                     "font-variant" => typography::VARIANTS,
+                    "grid-area" => &[
+                        "grid-row-start",
+                        "grid-row-end",
+                        "grid-column-start",
+                        "grid-column-end",
+                    ],
+                    "grid-row" => &["grid-row-start", "grid-row-end"],
+                    "grid-column" => &["grid-column-start", "grid-column-end"],
                     "grid" => &[
                         "grid-template-rows",
                         "grid-template-columns",
@@ -2479,10 +2684,6 @@ impl Style {
                             }))
                 {
                     "conic-gradient requires equal definite dimensions"
-                } else if index == 0 && style.visible_overflow.contains(&true) {
-                    // Ruvis 0.2.3 samples each background over the damage clip,
-                    // including pixels outside the box when overflow is visible.
-                    "layer backgrounds require clipped overflow"
                 } else if index == 0
                     && (style.radii.iter().any(|v| *v != 0.) || !style.shadows.is_empty())
                 {
@@ -3059,10 +3260,10 @@ impl Style {
                 return self.set(d, "flex-wrap", wrap, node, dark);
             }
             "place-items" | "place-content" | "place-self" => {
-                let (align, justify) = logical_pair(v)?;
+                let (align, justify) = ruvue_compiler::parse_alignment(key, v)?;
                 let suffix = key.strip_prefix("place-")?;
-                self.set(d, &format!("align-{suffix}"), align, node, dark)?;
-                return self.set(d, &format!("justify-{suffix}"), justify, node, dark);
+                self.set(d, &format!("align-{suffix}"), &align, node, dark)?;
+                return self.set(d, &format!("justify-{suffix}"), &justify, node, dark);
             }
             "flex-direction" if panel => format!(
                 "FlexDirection::{}",
@@ -3128,34 +3329,12 @@ impl Style {
             "justify-items" | "justify-self" | "align-items" | "justify-content"
             | "align-content" | "align-self" => {
                 let content = key.ends_with("content");
-                if key.ends_with("-self") && v == "auto" {
+                let (word, _) = ruvue_compiler::parse_alignment(key, v)?;
+                if word == "auto" {
                     self.layout.remove(&field);
                     return Some(());
                 }
-                let (safe, word) = if let Some(x) = v.strip_prefix("safe ") {
-                    (true, x)
-                } else {
-                    (false, v.strip_prefix("unsafe ").unwrap_or(v))
-                };
-                let position =
-                    matches!(word, "start" | "end" | "center" | "flex-start" | "flex-end")
-                        || !content && matches!(word, "self-start" | "self-end");
-                if !position
-                    && (word != v
-                        || !(matches!(word, "normal" | "stretch")
-                            || !content && word == "baseline"
-                            || content
-                                && matches!(
-                                    word,
-                                    "space-between" | "space-around" | "space-evenly"
-                                )))
-                {
-                    return None;
-                }
-                let mut constant = word.replace('-', "_").to_ascii_uppercase();
-                if safe {
-                    constant.insert_str(0, "SAFE_");
-                }
+                let constant = word.replace(['-', ' '], "_").to_ascii_uppercase();
                 if content {
                     format!("AlignContent::{constant}")
                 } else if key.ends_with("-self") {
@@ -3185,16 +3364,19 @@ impl Style {
             ),
             "grid-column" | "grid-row" | "grid-area" | "grid-column-start" | "grid-column-end"
             | "grid-row-start" | "grid-row-end" => {
-                return grid::place(&mut self.layout, key, v, &d.value);
+                if let ruvue_compiler::Measure::GridPlacement { start, span } = d.value
+                    && u32::from(start) + u32::from(span) > 32768
+                {
+                    return None;
+                }
+                return grid::place(&mut self.layout, key, v);
             }
             "padding" | "margin" | "inset" | "border-width" => {
-                let parts: Vec<_> = v.split_whitespace().collect();
-                let sides = match parts.as_slice() {
-                    [a] => [a, a, a, a],
-                    [a, b] => [a, b, a, b],
-                    [a, b, c] => [a, b, c, b],
-                    [a, b, c, d] => [a, b, c, d],
-                    _ => return None,
+                let sides = match css_components::<4>(v)? {
+                    [a, "", "", ""] => [a; 4],
+                    [a, b, "", ""] => [a, b, a, b],
+                    [a, b, c, ""] => [a, b, c, b],
+                    sides => sides,
                 };
                 if key == "border-width" {
                     for (side, val) in ["top", "right", "bottom", "left"].into_iter().zip(sides) {
@@ -3206,8 +3388,11 @@ impl Style {
                     return Some(());
                 }
                 for (side, val) in ["top", "right", "bottom", "left"].into_iter().zip(sides) {
-                    self.layout
-                        .insert(format!("{key}.{side}"), signed(val, key != "padding")?);
+                    if key == "inset" {
+                        self.set(d, side, val, node, dark)?;
+                    } else {
+                        self.set(d, &format!("{key}-{side}"), val, node, dark)?;
+                    }
                 }
                 return Some(());
             }
@@ -3240,6 +3425,9 @@ impl Style {
                     }
                     _ => return None,
                 };
+                if spacing_property(key) || matches!(key, "top" | "bottom" | "left" | "right") {
+                    self.computed_lengths.insert(key.into(), v.into());
+                }
                 let axis = usize::from(key.ends_with("height") || matches!(key, "top" | "bottom"));
                 let measured = values::measure(v);
                 if measured.is_none()
@@ -3368,7 +3556,7 @@ impl Style {
         }
         let mut code = format!("{{ let mut s = Style::default(); {base}");
         for (key, value) in &self.layout {
-            code.push_str(&format!("s.{key} = {value};"));
+            code.push_str(&format!("s.{key} = {};", grid::rust(value)));
         }
         code.push_str("s }");
         code
@@ -4798,6 +4986,25 @@ mod selector_list_tests {
         )
     }
     #[test]
+    fn inherited_flex_shorthands_keep_longhand_cascade() {
+        let c = ruvue_compiler::compile(r#"<template><window><div class="parent"><div class="child"/></div></window></template>
+        <style>.parent{display:flex;flex-flow:column wrap;flex:2 3 40px;aspect-ratio:2}
+        .child{display:flex;flex-flow:inherit;flex-wrap:unset;flex:inherit;flex-shrink:initial;aspect-ratio:inherit}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let outer = &c.root.children[0];
+        let a = Style::lower(outer, &refs, None, &[], 0, 800.).unwrap();
+        let b = Style::lower(&outer.children[0], &refs, Some(&a), &[], 0, 800.).unwrap();
+        for key in ["flex_direction", "flex_grow", "flex_basis", "aspect_ratio"] {
+            assert_eq!(b.layout[key], a.layout[key]);
+        }
+        assert_eq!(b.layout["flex_shrink"], "1.0");
+        assert_eq!(b.layout["flex_wrap"], "FlexWrap::NoWrap");
+        let reset=css_box("box-sizing:border-box;box-sizing:unset;contain:paint;contain:initial;border-radius:6px;border-radius:unset;box-shadow:1px 1px red;box-shadow:initial").unwrap();
+        assert_eq!(reset.layout["box_sizing"], "BoxSizing::ContentBox");
+        assert_eq!(reset.radii, [0.; 4]);
+        assert!(reset.shadows.is_empty());
+    }
+    #[test]
     fn background_mix_reads_winning_color_and_alpha() {
         let style=css_box("color:blue; background-color:color-mix(in oklab, CurrentColor 20%,transparent); color:#be2353").unwrap();
         assert_eq!(style.alpha, Some(0xbe235333));
@@ -4975,6 +5182,99 @@ mod selector_list_tests {
         assert_eq!(style.layout["inset.bottom"], "auto()");
     }
 
+    #[test]
+    fn grid_keywords_keep_line_identity_names_and_implicit_tracks() {
+        let c=ruvue_compiler::compile(r#"<template><window><div class="outer"><div class="inner"/></div></window></template>
+        <style>.outer{display:grid;grid-template-columns:[a] 20px [b] 40px;grid-template-areas:"left right";grid-auto-flow:column dense;grid-auto-rows:24px;grid-column:1 / 4;grid-row:1 / span 3}
+        .inner{display:grid;grid:inherit;grid-column:inherit;grid-column-start:2;grid-row:inherit;grid-row-start:2}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let outer = &c.root.children[0];
+        let a = Style::lower(outer, &refs, None, &[], 0, 800.).unwrap();
+        let b = Style::lower(&outer.children[0], &refs, Some(&a), &[], 0, 800.).unwrap();
+        for field in [
+            "grid_template_columns",
+            "grid_template_column_names",
+            "grid_template_areas",
+            "grid_auto_flow",
+            "grid_auto_rows",
+        ] {
+            assert_eq!(a.layout[field], b.layout[field], "{field}");
+        }
+        assert_eq!(b.layout["grid_column.start"], "line(2)");
+        assert_eq!(b.layout["grid_column.end"], "line(4)");
+        assert_eq!(b.layout["grid_row.end"], "span(3)");
+        let reset=css_box("display:grid;grid-template-columns:[slot] 8px;grid-template-columns:unset;grid-area:1 / 2 / 3 / 4;grid-area:initial!important;grid-column-start:2").unwrap();
+        assert_eq!(reset.layout["grid_template_column_names"], "vec![]");
+        assert_eq!(reset.layout["grid_column.start"], "GridPlacement::Auto");
+        assert!(reset.important.contains(&"grid-row-end".into()));
+        assert!(css_box("grid-column:32767 / span 2").is_err());
+        let reverse = css_box("grid-row:4 / 1;grid-column:2 / 2").unwrap();
+        assert_eq!(reverse.layout["grid_row.end"], "line(1)");
+        assert_eq!(reverse.layout["grid_column.end"], "line(2)");
+    }
+
+    #[test]
+    fn alignment_modifiers_and_wide_keywords_follow_each_axis() {
+        let style=css_box("display:grid;place-items:safe center unsafe end;place-self:auto safe end;place-content:safe start space-around!important;justify-content:center").unwrap();
+        for (field, expected) in [
+            ("align_items", "AlignItems::SAFE_CENTER"),
+            ("justify_items", "AlignItems::END"),
+            ("justify_self", "Some(AlignSelf::SAFE_END)"),
+            ("align_content", "AlignContent::SAFE_START"),
+            ("justify_content", "AlignContent::SPACE_AROUND"),
+        ] {
+            assert_eq!(style.layout[field], expected);
+        }
+        assert!(!style.layout.contains_key("align_self"));
+        let reset = css_box(
+            "display:grid;place-items:end;place-items:initial;place-self:center;place-self:unset",
+        )
+        .unwrap();
+        for axis in ["align", "justify"] {
+            assert_eq!(reset.layout[&format!("{axis}_items")], "AlignItems::NORMAL");
+            assert!(!reset.layout.contains_key(&format!("{axis}_self")));
+        }
+        for bad in [
+            "place-content:safe",
+            "place-items:unsafe stretch",
+            "place-self:auto safe",
+            "place-items:center end start",
+        ] {
+            assert!(css_box(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn inherited_spacing_keeps_computed_units_and_updates_longhands() {
+        let c=ruvue_compiler::compile(r#"<template><window><div class="outer"><div class="inner"/></div></window></template>
+        <style>.outer{display:flex;font-size:20px;margin:1em auto -3px 5%;padding:1px 2px 3px 4px;inset:1px auto 6px 8px;gap:7px 9px}
+        .inner{display:flex;direction:rtl;font-size:10px;margin-left:10vw;margin:inherit;padding:0;padding-inline:inherit;padding-block-start:inherit;inset:inherit;gap:inherit;column-gap:11px}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let outer = &c.root.children[0];
+        let a = Style::lower(outer, &refs, None, &[], 0, 800.).unwrap();
+        let b = Style::lower(&outer.children[0], &refs, Some(&a), &[], 0, 800.).unwrap();
+        for key in [
+            "margin.top",
+            "margin.right",
+            "margin.bottom",
+            "margin.left",
+            "padding.top",
+            "padding.left",
+            "padding.right",
+            "inset.left",
+            "inset.right",
+            "gap.height",
+        ] {
+            assert_eq!(a.layout[key], b.layout[key], "{key}");
+        }
+        assert_eq!(b.layout["margin.top"], "length(20.0)");
+        assert_eq!(b.layout["gap.width"], "length(11.0)");
+        assert_eq!(b.layout["padding.bottom"], "length(0.0)");
+        assert!(!b.viewport.contains_key("margin.left"));
+        let reset = css_box("margin-left:10vw;margin:calc(2px + 5px) 8px").unwrap();
+        assert!(!reset.viewport.contains_key("margin.left"));
+        assert_eq!(reset.layout["margin.top"], "length(7.0)");
+    }
     #[test]
     fn logical_pairs_follow_computed_direction_and_preserve_physical_order() {
         let component = ruvue_compiler::compile(

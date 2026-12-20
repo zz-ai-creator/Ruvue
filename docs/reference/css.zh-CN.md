@@ -14,6 +14,7 @@
 - animations · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
 - atomicLines · `{"children": ["inline-block", "inline-flex", "inline-grid"], "parentFontStrut": false, "scope": "homogeneous in-flow children of blocks"}`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
+- boxAlignment · `{"axes": ["items", "self", "content"], "families": ["align", "justify", "place"], "featureQueries": true, "independentAxes": true, "keywords": ["initial", "inherit", "unset"], "limits": ["no legacy alignment", "no first or last baseline pair", "no left or right positions"], "positionModifiers": ["safe", "unsafe"]}`
 - cascade · `{"emptyCustomProperties": true, "exactProperty": true, "rollback": ["revert", "revert-layer"]}`
 - conditions · `{"orientation": ["portrait", "landscape"], "supports": {"families": ["color", "background-color", "appearance", "display", "overflow", "box-sizing", "flex-direction", "flex-wrap", "flex-flow", "font", "font-variant", "text-wrap", "text-wrap-mode"], "operators": ["not", "and", "or"], "partial": true}, "viewportRanges": {"features": ["width", "height", "aspect-ratio", "resolution"], "maxBreakpointsPerAxis": 32, "maxCombinedBands": 512, "resolutionUnits": ["dpi", "dpcm", "dppx", "x"]}, "width": {"and": true, "chained": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "operators": ["<", "<=", "=", ">=", ">"], "screen": true}}`
 - detailsContent · `{"layout": "generated box for body children after summary", "limitations": ["no discrete collapse transition", "no dynamic display:contents switching", "inactive rules can retain an unstyled box"], "selector": "details::details-content", "selectors": "source tree", "verifiedInheritance": ["font-size", "color", "custom properties"]}`
@@ -27,6 +28,7 @@
 - fontRelativeLengths · `em` `rem`
 - fontShorthand · `{"family": "quoted names or identifier lists", "limitations": ["system font keywords", "relative weights", "font stretch"], "lineHeight": "normal, positive number, length or percentage", "prefix": ["normal", "italic", "small-caps", "bold", "integer weight 1-1000"], "size": "positive supported length or percentage"}`
 - gridGapAliases · `grid-gap` `grid-row-gap` `grid-column-gap`
+- gridKeywords · `{"families": ["grid", "grid-template", "grid-auto-*", "grid-area", "grid-row", "grid-column"], "namedLinesAndAreas": ["shared", "compiled", "rust-view", "static-rust"], "placement": "explicit lines, including equal and reversed lines, remain separate from spans", "values": ["initial", "inherit", "unset"]}`
 - gridShorthands · `{"grid": "explicit or one auto-flow axis", "grid-template": "explicit rows / columns"}`
 - htmlPopover · `{"actions": ["toggle", "show", "hide"], "invoker": "button[popovertarget]", "limitations": ["automatic dismissal and toggle events require the standard input host", "viewport projection, not a native modal"], "mode": "manual", "previewModes": ["auto", "hint"], "scope": "independent div, text or button boxes and layout aliases, literal attributes", "state": ":popover-open"}`
 - individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`
@@ -41,12 +43,14 @@
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
 - outlineOffset · `signed-px`
 - parser · `cssparser`
+- progressParts · `{"appearance": "none", "limits": ["horizontal", "no indeterminate fill animation", "no inline-size transition"], "range": "HTML value/max, including bindings", "track": "::-webkit-progress-bar", "value": ["::-webkit-progress-value", "::-moz-progress-bar"]}`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
 - sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant` `font-variant-alternates` `font-variant-east-asian` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
 - softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia", "hue-rotate", "drop-shadow"], "gradientImages": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "maxBlurPx": 128, "maxFilters": 16, "maxGradientImages": 15, "mixBlendMode": "normal through luminosity", "singleAlphaMask": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "tag": "div"}`
+- spacingKeywords · `{"families": ["margin", "padding", "inset", "gap"], "logicalAliases": true, "scope": "supported physical and logical edges, row and column gaps on panels", "values": ["initial", "inherit", "unset"]}`
 - startingStyle · `{"entry": ["mount", "own or ancestor display:none to visible"], "legacy": ["opacity", "independent scale, rotate and absolute translate with common timing"], "limitations": ["hosts without motion-tracks 1 require zero delay and no combined transform list", "no discrete display transitions"], "registry": ["opacity", "scale", "rotate", "translate", "transform"], "syntax": ["top-level", "nested"], "tracks": ["opacity", "scale", "rotate", "translate", "transform"]}`
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp`

@@ -307,7 +307,14 @@ variants!(ListSource {
 variants!(LayoutValue {
     0 => Literal(x),
     1 => Formula(x,y),
-    2 => Comparison(x,y)
+    2 => Comparison(x,y),
+    3 => Grid(x)
+});
+variants!(GridValue {
+    0 => Names(groups),
+    1 => Areas(rows,cols,areas),
+    2 => Line(name,n),
+    3 => Span(name,n)
 });
 variants!(CssOp {
     0 => Translate(x),

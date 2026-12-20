@@ -1942,6 +1942,14 @@ impl Pass<'_> {
             let min = numeric(&link.value_min, Some(0.));
             let max = numeric(&link.value_max, Some(100.));
             let now = numeric(&link.value_now, None);
+            // HTML progress normalizes its range before exposing it to ARIA.
+            // Keep the authored attributes intact for selectors.
+            let (max, now) = if n.source_tag == "progress" {
+                let max = max.map(|x| if x <= 0. { 1. } else { x });
+                (max, now.map(|x| x.clamp(0., max.unwrap_or(f64::MAX))))
+            } else {
+                (max, now)
+            };
             if min.zip(max).is_some_and(|(a, b)| a >= b)
                 || now.zip(min).is_some_and(|(x, a)| x < a)
                 || now.zip(max).is_some_and(|(x, b)| x > b)
@@ -2697,7 +2705,11 @@ fn layout_bases(ui: &StaticUi) -> (Vec<String>, Vec<String>) {
         if !base.is_empty() {
             declarations[id].push(base);
         }
-        declarations[id].extend(fields.iter().map(|(k, v)| format!("s.{k} = {v};")));
+        declarations[id].extend(
+            fields
+                .iter()
+                .map(|(k, v)| format!("s.{k} = {};", crate::style::grid::rust(v))),
+        );
     }
     let lengths = ruvue_view::pool::bases(&declarations);
     let mut bases = BTreeMap::new();
