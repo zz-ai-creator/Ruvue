@@ -2855,23 +2855,9 @@ impl Style {
             }
             .into(),
             "flex-flow" if panel => {
-                let (mut direction, mut wrap) = (None, None);
-                for word in v.split_whitespace() {
-                    match word {
-                        "row" | "column" | "row-reverse" | "column-reverse"
-                            if direction.is_none() =>
-                        {
-                            direction = Some(word)
-                        }
-                        "nowrap" | "wrap" | "wrap-reverse" if wrap.is_none() => wrap = Some(word),
-                        _ => return None,
-                    }
-                }
-                if direction.is_none() && wrap.is_none() {
-                    return None;
-                }
-                self.set(d, "flex-direction", direction.unwrap_or("row"), node, dark)?;
-                return self.set(d, "flex-wrap", wrap.unwrap_or("nowrap"), node, dark);
+                let (direction, wrap) = ruvue_compiler::parse_flex_flow(v)?;
+                self.set(d, "flex-direction", direction, node, dark)?;
+                return self.set(d, "flex-wrap", wrap, node, dark);
             }
             "place-items" | "place-content" | "place-self" => {
                 let (align, justify) = logical_pair(v)?;

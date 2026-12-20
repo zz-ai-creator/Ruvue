@@ -1746,6 +1746,28 @@ impl Conditions {
     }
 }
 mod supports;
+
+/// Expand the two axes for both feature queries and computed declarations.
+pub fn parse_flex_flow(value: &str) -> Option<(&'static str, &'static str)> {
+    let (mut direction, mut wrap) = (None, None);
+    for word in value.split_ascii_whitespace() {
+        let (slot, keyword) = match word.to_ascii_lowercase().as_str() {
+            "row" => (&mut direction, "row"),
+            "row-reverse" => (&mut direction, "row-reverse"),
+            "column" => (&mut direction, "column"),
+            "column-reverse" => (&mut direction, "column-reverse"),
+            "wrap" => (&mut wrap, "wrap"),
+            "nowrap" => (&mut wrap, "nowrap"),
+            "wrap-reverse" => (&mut wrap, "wrap-reverse"),
+            _ => return None,
+        };
+        if slot.replace(keyword).is_some() {
+            return None;
+        }
+    }
+    (direction.is_some() || wrap.is_some())
+        .then_some((direction.unwrap_or("row"), wrap.unwrap_or("nowrap")))
+}
 fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<()> {
     if let [query] = queries {
         rules.retain_mut(|r| {

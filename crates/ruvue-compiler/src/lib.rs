@@ -219,7 +219,7 @@ mod resolver;
 mod sheets;
 pub use css::{
     CacheStats as StylesheetCacheStats, cache_stats as stylesheet_cache_stats,
-    parse as parse_stylesheet,
+    parse as parse_stylesheet, parse_flex_flow,
 };
 pub use resolver::{PackagePaths, Resolver, ResourceKind};
 pub use sheets::dependencies as stylesheet_dependencies;

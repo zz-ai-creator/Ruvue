@@ -158,6 +158,7 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
                 _ => return Err(ParseError::unexpected_token()),
             },
             "box-sizing" => matches!(lower.as_str(), "border-box" | "content-box"),
+            "flex-flow" => parse_flex_flow(value).is_some(),
             "flex-direction" => matches!(
                 lower.as_str(),
                 "row" | "row-reverse" | "column" | "column-reverse"
@@ -251,8 +252,8 @@ fn size_and_system_font_queries_distinguish_known_fallbacks() {
 
 #[test]
 fn supports_atomic_and_flex_layout_values() {
-    let rules = parse("@supports (display:inline-grid) and (box-sizing:border-box) and (flex-direction:column-reverse) and (flex-wrap:wrap-reverse) {.a { color:red }}
-    @supports (flex-wrap:nowrap balance) or (box-sizing:padding-box) {.b {color:blue}}", 0).unwrap();
+    let rules = parse("@supports (flex-flow:wrap COLUMN) and (display:inline-grid) and (box-sizing:border-box) and (flex-direction:column-reverse) and (flex-wrap:wrap-reverse) {.a { color:red }}
+    @supports (flex-flow:row column) or (flex-flow:nowrap wrap) or (flex-wrap:nowrap balance) or (box-sizing:padding-box) {.b {color:blue}}", 0).unwrap();
     assert_eq!(
         rules
             .iter()
