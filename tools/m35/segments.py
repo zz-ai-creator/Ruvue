@@ -17,7 +17,17 @@ for size in ("10k", "100k"):
     for n, name in enumerate(["shortDown", "shortUp", "longDown", "longUp"]):
         group = batches[n*12:n*12+12]
         first_sync = [next((i for i,f in enumerate(g) if f["syncs"]), None) for g in group]
+        def first_change(batch):
+            for i, frame in enumerate(batch):
+                worker = frame.get("worker")
+                if worker is None:
+                    return None
+                native = worker["native"]
+                if native["listDeltas"] or native["listSnapshots"]:
+                    return i
+            return None
         print(json.dumps(dict(size=size, direction=name, scrollFrames=len(group),
             syncOnScroll=sum(g[0]["syncs"]>0 for g in group), firstSyncDistance=first_sync,
+            firstListChangeDistance=[first_change(g) for g in group],
             presentMs=round(median(g[0]["ns"]["present"] for g in group)/1e6,3),
             framesToNextInputMedian=median(len(g) for g in group if g is not batches[-1]))))

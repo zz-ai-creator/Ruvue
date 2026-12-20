@@ -58,3 +58,9 @@ Run `python tools/m35/segments.py ../RV-Explorer/target/m36/trace-fix` on the sa
 | 100,000 | 11.897 / 10.469 | 3.143 / 3.132 |
 
 These are median present times in ms for the scroll frame alone. The independent Release M3.1.1 notify fix1 vs M6 fix1 benchmark in Explorer docs/m36-review.md has 36 short samples per direction, 60 long. Short down P95 grew from 14.53 to 21.36 ms, short up median from 29.86 to 31.09 ms. The warmed startup to first visible row for 100,000 entries was 176.82 vs 186.44 ms. Working set was 65.93 vs 69.02 MiB and private commit 49.98 vs 51.62 MiB. This is a separate application with a 24-row pool. It does not measure cold OS startup or full enumeration.
+
+### Isolated viewport timing trial
+
+A separate local Release build used copied M6 sources, empty files named file000000.txt and up, Ruvis 9c9e576 and Ruvue 67dc7ef. The candidate added the pending early viewport observation and corrected the Cargo GPU feature spelling. Identical executable hashes exposed an initially stale Cargo build. Only the explicitly rebuilt pair was compared. The original trace script failed on an unavailable queuedLatency after 48 wheel frames. The copy retained null for unavailable metrics and kept every timing, input and assertion unchanged.
+
+Across both 10k and 100k, each with 48 wheel frames, the first worker list delta or snapshot consistently appeared two frames after scrolling on the baseline, one frame after scrolling on the candidate. Both had zero syncs on the scroll frame and a sync on the next frame. The median interval between inputs dropped from four frames to three. Median scroll-frame present times were 6.260 to 6.349 ms for 10k and 6.094 to 6.115 ms for 100k. No claim of faster presentation or visual completeness follows from the earlier delta. A missing worker sample is reported as null.
