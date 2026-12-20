@@ -598,9 +598,15 @@ fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) 
     let width = viewport[0];
     let band = BREAKPOINTS.partition_point(|&n| n < width)
         + BREAKPOINTS.partition_point(|&n| n <= width);
-    let widths = BREAKPOINTS.len()*2+1;
-    let band = band + widths * usize::from(ORIENTATION_MEDIA && width > viewport[1]);
-    let band = if MOTION_MEDIA && reduce {band + (widths << usize::from(ORIENTATION_MEDIA))} else {band};
+    let mut bands = BREAKPOINTS.len()*2+1;
+    let mut band=band;
+    for (axis,value) in [viewport[1],width/viewport[1]].into_iter().enumerate() {
+        let points=&EXTRA_AXES[axis];
+        band+=bands*(points.partition_point(|&n|n<value)+points.partition_point(|&n|n<=value));
+        bands*=points.len()*2+1;
+    }
+    let band = band + bands * usize::from(ORIENTATION_MEDIA && width > viewport[1]);
+    let band = if MOTION_MEDIA && reduce {band + (bands << usize::from(ORIENTATION_MEDIA))} else {band};
     ((band << SWITCH_COUNT) + switches) * 2 + theme
 }
 #[derive(Default)]

@@ -76,7 +76,7 @@ def main():
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check")
     run("imports", *python, HERE / "run.py", cli, out / "imports")
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
-    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "hue", "orientation", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
+    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "hue", "orientation", "viewport_axes", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
     run("font-shorthand", *python, HERE / "font_shorthand.py", cli, "--browser", browser)
     run("constraint-focus", *python, HERE / "constraints.py", cli, "--browser", browser, "--focus-chain")

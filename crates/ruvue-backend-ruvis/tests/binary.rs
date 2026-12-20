@@ -289,3 +289,25 @@ fn viewport_orientation_and_motion_round_trip_independently() {
         }
     }
 }
+
+#[test]
+fn extra_viewport_axes_round_trip_and_validate() {
+    let mut view = binary::decode(&example()).unwrap();
+    view.extra_axes = [vec![120.5, 240.], vec![1., 4. / 3.]];
+    view.orientation_media = true;
+    view.motion_media = true;
+    let expected = view.extra_axes.clone();
+    let mut restored = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(restored.extra_axes, expected);
+    assert!(restored.orientation_media && restored.motion_media);
+    for invalid in [
+        vec![1., 1.],
+        vec![-1.],
+        vec![f32::NAN],
+        vec![f32::INFINITY],
+        vec![2., 1.],
+    ] {
+        restored.extra_axes[1] = invalid;
+        assert!(restored.validate_tables().is_err());
+    }
+}

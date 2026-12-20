@@ -58,6 +58,7 @@ struct Document {
     orientation_media: bool,
     motion_media: bool,
     breakpoints: ViewTable<f32>,
+    extra_axes:[Vec<f32>;2],
     switches: usize,
     nodes: Vec<rvui::Node>,
     styles: Vec<ViewPaint>,
@@ -135,6 +136,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
         orientation_media:data.orientation_media,
         motion_media:data.motion_media,
         breakpoints:data.breakpoints.into(),
+        extra_axes:data.extra_axes,
         #[cfg(feature = "script")]
         // @behavior_init
         #[cfg(feature = "script")]
@@ -191,7 +193,7 @@ fn templates() -> ViewTable<Template> {
                     language: data[0].language.bind(),
         mask,
         motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
-            *g >= ((document().breakpoints.len() * 2 + 1) << (document().switches + usize::from(document().orientation_media))) * 2
+            *g >= ((document().breakpoints.len() * 2 + 1)*(document().extra_axes[0].len()*2+1)*(document().extra_axes[1].len()*2+1) << (document().switches + usize::from(document().orientation_media))) * 2
         }),
         system: lookup.iter().any(|((g, _, _), _)| g % 2 == 1),
         select: Box::new(move |group, parent, flags| {

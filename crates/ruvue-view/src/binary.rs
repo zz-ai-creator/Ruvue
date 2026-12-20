@@ -30,6 +30,8 @@ pub struct View {
     #[serde(default)]
     pub orientation_media: bool,
     pub breakpoints: Vec<f32>,
+    #[serde(default)]
+    pub extra_axes: [Vec<f32>; 2],
     pub strings: Vec<String>,
     pub script: Option<String>,
     pub bridge: Option<Bridge>,
@@ -346,7 +348,18 @@ fn error(e: impl std::fmt::Display) -> String {
 impl View {
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
-        if self.breakpoints.len() > 32
+        let mut bands = self.breakpoints.len() * 2 + 1;
+        for axis in &self.extra_axes {
+            if axis.len() > 32
+                || axis.iter().any(|x| !x.is_finite() || *x < 0.)
+                || axis.windows(2).any(|w| w[0] >= w[1])
+            {
+                return Err("invalid additional viewport breakpoints".into());
+            }
+            bands *= axis.len() * 2 + 1;
+        }
+        if bands > 512
+            || self.breakpoints.len() > 32
             || self
                 .breakpoints
                 .iter()

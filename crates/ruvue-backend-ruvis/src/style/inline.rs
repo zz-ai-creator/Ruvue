@@ -128,7 +128,7 @@ impl Style {
         nodes: &[UiNode],
         rules: &[&StyleRule],
         state: usize,
-        viewport: f32,
+        viewport: super::Viewport,
         paints: &mut Vec<RunPaint>,
     ) -> Result<(), Error> {
         for n in nodes {

@@ -697,6 +697,20 @@ pub(super) fn inherited_ids(
         .collect()
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Viewport {
+    pub width: f32,
+    pub extra: [f32; 2],
+}
+impl From<f32> for Viewport {
+    fn from(width: f32) -> Self {
+        Self {
+            width,
+            extra: [0.; 2],
+        }
+    }
+}
+
 impl Style {
     pub(super) fn retain_tokens(&mut self, reads: Option<&[String]>) {
         let Some(reads) = reads else {
@@ -874,9 +888,9 @@ impl Style {
         parent: Option<&Self>,
         active: &[&str],
         state: usize,
-        viewport: f32,
+        viewport: impl Into<Viewport>,
     ) -> Result<Self, Error> {
-        let mut style = Self::cascade(node, rules, parent, active, state, viewport)?;
+        let mut style = Self::cascade(node, rules, parent, active, state, viewport.into())?;
         if node.attribute("hidden").is_some() {
             style
                 .layout
@@ -913,7 +927,7 @@ impl Style {
         parent: Option<&Self>,
         active: &[&str],
         state: usize,
-        viewport: f32,
+        viewport: Viewport,
     ) -> Result<Self, Error> {
         if node.source_tag == "$viewport" {
             let root = &node.children[0];
@@ -1137,10 +1151,15 @@ impl Style {
             if rule.landscape.is_some_and(|v| v != (state & 32768 != 0)) {
                 continue;
             }
-            if rule.media_upper.is_some_and(|max| viewport > max)
-                || !rule
-                    .media
-                    .is_none_or(|(min, x)| if min { viewport >= x } else { viewport <= x })
+            if !rule.viewport_ranges.matches(viewport.extra)
+                || rule.media_upper.is_some_and(|max| viewport.width > max)
+                || !rule.media.is_none_or(|(min, x)| {
+                    if min {
+                        viewport.width >= x
+                    } else {
+                        viewport.width <= x
+                    }
+                })
             {
                 continue;
             }
@@ -4437,6 +4456,37 @@ mod selector_list_tests {
         assert_eq!(warnings.lock().unwrap().len(), 1);
     }
 
+    #[test]
+    fn keyframes_follow_height_and_ratio_even_without_conditional_declarations() {
+        let c = ruvue_compiler::compile(
+            r#"<template><div class="item"/></template>
+            <style>
+            @media (min-height:240px) and (aspect-ratio >= 4/3) {
+                @keyframes pulse {from {opacity:0} to {opacity:1}}
+            }
+            .item { animation:pulse 1s linear forwards }
+            </style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        for (height, expected) in [(240., true), (239., false), (241., false), (240., true)] {
+            let viewport = Viewport {
+                width: 320.,
+                extra: [height, 320. / height],
+            };
+            let style = Style::lower(&c.root, &rules, None, &[], 0, viewport).unwrap();
+            assert_eq!(
+                style
+                    .effects
+                    .motion
+                    .as_ref()
+                    .is_some_and(|m| !m.animations.is_empty()),
+                expected,
+                "{height}"
+            );
+        }
+    }
     #[test]
     fn substituted_animation_name_and_timing_bind_after_cascade() {
         let c = ruvue_compiler::compile(

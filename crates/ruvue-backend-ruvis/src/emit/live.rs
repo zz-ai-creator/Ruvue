@@ -2824,6 +2824,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     )
     .unwrap();
     writeln!(out, "const MOTION_MEDIA:bool={};", ui.motion_media).unwrap();
+    writeln!(
+        out,
+        "const EXTRA_AXES:[&[f32];2]=[&{:?},&{:?}];",
+        ui.extra_axes[0], ui.extra_axes[1]
+    )
+    .unwrap();
     writeln!(out, "const BREAKPOINTS:&[f32]=&{:?};", ui.breakpoints).unwrap();
     out.push_str("fn templates()->&'static [Template]{static DATA:&[Template]=&[\n");
     // Inherited selectors and tokens can differ even when the generated

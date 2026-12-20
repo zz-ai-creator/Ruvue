@@ -81,6 +81,7 @@ pub struct StaticUi {
     motion_media: bool,
     orientation_media: bool,
     breakpoints: Vec<f32>,
+    extra_axes: [Vec<f32>; 2],
     nodes: Vec<StaticNode>,
     resources: Vec<String>,
     switches: Vec<String>,
@@ -258,7 +259,33 @@ fn lower(
     if breakpoints.len() > 32 {
         return Err(error(0, "At most 32 distinct width breakpoints".into()));
     }
+    let mut extra_axes: [Vec<f32>; 2] = Default::default();
+    for rule in &component.styles {
+        for bounds in std::iter::once(rule.viewport_ranges).chain(
+            rule.values
+                .iter()
+                .flat_map(|d| d.keyframes.iter().flatten().map(|f| f.viewport_ranges)),
+        ) {
+            for (axis, pair) in extra_axes.iter_mut().zip(bounds.0) {
+                axis.extend(pair.into_iter().flatten());
+            }
+        }
+    }
+    let mut total = breakpoints.len() * 2 + 1;
+    for axis in &mut extra_axes {
+        axis.sort_by(f32::total_cmp);
+        axis.dedup();
+        total *= axis.len() * 2 + 1;
+        if axis.len() > 32 || total > 512 {
+            return Err(error(
+                0,
+                "Viewport media queries exceed 32 breakpoints per axis or 512 combined bands"
+                    .into(),
+            ));
+        }
+    }
     let mut ui = StaticUi {
+        extra_axes,
         motion_media: component.styles.iter().any(motion_sensitive_rule),
         orientation_media: component.styles.iter().any(|r| {
             r.landscape.is_some()
@@ -683,7 +710,9 @@ impl StaticUi {
             id
         };
         let widths = self.breakpoints.len() * 2 + 1;
-        let bands = widths << usize::from(self.orientation_media);
+        let heights = self.extra_axes[0].len() * 2 + 1;
+        let sizes = widths * heights * (self.extra_axes[1].len() * 2 + 1);
+        let bands = sizes << usize::from(self.orientation_media);
         let motion_stride = (bands << self.switches.len()) * 2;
         let (styles, live_styles, lookup) = if owner != id {
             let old = &self.nodes[owner];
@@ -750,17 +779,24 @@ impl StaticUi {
                     .collect::<Vec<_>>();
                 for theme in 0..=usize::from(separate) {
                     for index in 0..variants {
-                        let band = index % widths;
-                        let landscape = index % bands >= widths;
-                        let viewport = if band == 0 {
-                            -1.
-                        } else {
-                            let edge = self.breakpoints[(band - 1) / 2];
+                        let landscape = index % bands >= sizes;
+                        let sample = |points: &[f32], band: usize| {
+                            if band == 0 {
+                                return -1.;
+                            }
+                            let edge = points[(band - 1) / 2];
                             if band.is_multiple_of(2) {
                                 edge.next_up()
                             } else {
                                 edge
                             }
+                        };
+                        let viewport = crate::style::Viewport {
+                            width: sample(&self.breakpoints, index % widths),
+                            extra: [
+                                sample(&self.extra_axes[0], index / widths % heights),
+                                sample(&self.extra_axes[1], index % sizes / (widths * heights)),
+                            ],
                         };
                         let group = (index * (1 << self.switches.len()) + state) * 2 + theme;
                         let parents = parent_ids(group);
@@ -917,6 +953,7 @@ impl StaticUi {
     pub fn rust(&self) -> String {
         if self.motion_media
             || self.orientation_media
+            || self.extra_axes.iter().any(|a| !a.is_empty())
             || !self.breakpoints.is_empty()
             || self.nodes.iter().any(|n| {
                 !n.relations.is_empty()

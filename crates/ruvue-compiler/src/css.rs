@@ -1568,6 +1568,7 @@ fn append_rules(
             reduced_motion: None,
             prefers_dark: None,
             landscape: None,
+            viewport_ranges: Default::default(),
             scope: Some(0),
             origin: None,
         });
@@ -1701,6 +1702,7 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         reduced_motion: None,
         prefers_dark: None,
         landscape: None,
+        viewport_ranges: Default::default(),
         default_rule: false,
         css_warnings: None,
         declaration_base: 0,
@@ -1712,12 +1714,13 @@ struct Conditions {
     lower: Option<f32>,
     upper: Option<f32>,
     landscape: Option<bool>,
+    viewport_ranges: crate::ViewportRanges,
     reduced: Option<bool>,
     dark: Option<bool>,
     impossible: bool,
 }
 impl Conditions {
-    fn width(&mut self, min: bool, x: f32) {
+    fn constrain(&mut self, min: bool, x: f32) {
         if min {
             self.lower = Some(self.lower.map_or(x, |v| v.max(x)));
         } else {
@@ -1737,13 +1740,14 @@ impl Conditions {
         motion: &mut Option<bool>,
         dark: &mut Option<bool>,
         landscape: &mut Option<bool>,
+        ranges: &mut crate::ViewportRanges,
     ) -> bool {
         let mut merged = Self { ..*self };
         if let Some((min, n)) = *media {
-            merged.width(min, n);
+            merged.constrain(min, n);
         }
         if let Some(n) = *upper {
-            merged.width(false, n);
+            merged.constrain(false, n);
         }
         if let Some(v) = *motion {
             merged.motion(v);
@@ -1756,6 +1760,18 @@ impl Conditions {
         }
         if landscape.zip(merged.landscape).is_some_and(|(a, b)| a != b) {
             return false;
+        }
+        for (bounds, extra) in ranges.0.iter_mut().zip(merged.viewport_ranges.0) {
+            for (i, x) in extra.into_iter().enumerate() {
+                if let Some(x) = x {
+                    bounds[i] = Some(
+                        bounds[i].map_or(x, |old| if i == 0 { old.max(x) } else { old.min(x) }),
+                    );
+                }
+            }
+            if matches!(*bounds,[Some(lo),Some(hi)] if lo>hi) {
+                return false;
+            }
         }
         *landscape = merged.landscape.or(*landscape);
         *dark = merged.dark.or(*dark);
@@ -1800,6 +1816,7 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
                 &mut r.reduced_motion,
                 &mut r.prefers_dark,
                 &mut r.landscape,
+                &mut r.viewport_ranges,
             )
         });
         return Ok(());
@@ -1817,6 +1834,7 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
                 &mut r.reduced_motion,
                 &mut r.prefers_dark,
                 &mut r.landscape,
+                &mut r.viewport_ranges,
             ) {
                 rules.push(r);
             }
@@ -1851,18 +1869,25 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
     loop {
         p.expect_parenthesis_block()?;
         p.parse_nested_block(|q| {
-            if let Ok(left) = q.try_parse(media_width) {
-                let (op, inclusive) = media_operator(q)?;
-                q.expect_ident_matching("width")?;
-                width_bound(&mut conditions, op, inclusive, left, true);
-                if !q.is_exhausted() {
-                    let (right, inclusive) = media_operator(q)?;
-                    if right != op || op == '=' {
-                        return Err(ParseError::unexpected_token());
+            for name in ["width", "height", "aspect-ratio"] {
+                if let Ok(range) = q.try_parse(|q| viewport_range(q, name)) {
+                    conditions.impossible |= range.impossible;
+                    let (lo, hi) = match name {
+                        "width" => (&mut conditions.lower, &mut conditions.upper),
+                        _ => {
+                            let [lo, hi] = &mut conditions.viewport_ranges.0
+                                [usize::from(name == "aspect-ratio")];
+                            (lo, hi)
+                        }
+                    };
+                    if let Some(x) = range.lower {
+                        *lo = Some(lo.map_or(x, |v| v.max(x)))
                     }
-                    width_bound(&mut conditions, right, inclusive, media_width(q)?, false);
+                    if let Some(x) = range.upper {
+                        *hi = Some(hi.map_or(x, |v| v.min(x)))
+                    }
+                    return Ok(());
                 }
-                return Ok(());
             }
             let name = q.expect_ident_cloned()?;
             if name.eq_ignore_ascii_case("orientation") {
@@ -1901,27 +1926,7 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
                 }
                 return Ok(());
             }
-            if name.eq_ignore_ascii_case("width") {
-                let (op, inclusive) = if q.try_parse(|q| q.expect_colon()).is_ok() {
-                    ('=', true)
-                } else {
-                    media_operator(q)?
-                };
-                width_bound(&mut conditions, op, inclusive, media_width(q)?, false);
-                return Ok(());
-            }
-            let min = {
-                q.expect_colon()?;
-                if name.eq_ignore_ascii_case("min-width") {
-                    true
-                } else if name.eq_ignore_ascii_case("max-width") {
-                    false
-                } else {
-                    return Err(ParseError::unexpected_token());
-                }
-            };
-            conditions.width(min, media_width(q)?);
-            Ok(())
+            Err(ParseError::unexpected_token())
         })?;
         if p.is_exhausted() {
             break;
@@ -1929,6 +1934,56 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
         p.expect_ident_matching("and")?;
     }
     Ok(conditions)
+}
+fn viewport_range(q: &mut Parser<'_>, name: &str) -> Parsed<Conditions> {
+    let mut result = Conditions::default();
+    let value = |p: &mut Parser<'_>| -> Parsed<f32> {
+        if name != "aspect-ratio" {
+            return media_width(p);
+        }
+        let n = p.expect_number()?;
+        let d = if p.try_parse(|p| p.expect_delim('/')).is_ok() {
+            p.expect_number()?
+        } else {
+            1.
+        };
+        let ratio = n / d;
+        if n < 0. || d <= 0. || !d.is_finite() || !ratio.is_finite() {
+            return Err(ParseError::unexpected_token());
+        }
+        Ok(ratio)
+    };
+    if let Ok(left) = q.try_parse(value) {
+        let (op, inclusive) = media_operator(q)?;
+        q.expect_ident_matching(name)?;
+        range_bound(&mut result, op, inclusive, left, true);
+        if !q.is_exhausted() {
+            let (right, inclusive) = media_operator(q)?;
+            if op == '=' || op != right {
+                return Err(ParseError::unexpected_token());
+            }
+            range_bound(&mut result, op, inclusive, value(q)?, false);
+        }
+    } else {
+        let feature = q.expect_ident_cloned()?.to_ascii_lowercase();
+        if feature == name {
+            let (op, inclusive) = if q.try_parse(|p| p.expect_colon()).is_ok() {
+                ('=', true)
+            } else {
+                media_operator(q)?
+            };
+            range_bound(&mut result, op, inclusive, value(q)?, false);
+        } else {
+            let min = feature.strip_prefix("min-") == Some(name);
+            if !min && feature.strip_prefix("max-") != Some(name) {
+                return Err(ParseError::unexpected_token());
+            }
+            q.expect_colon()?;
+            result.constrain(min, value(q)?);
+        }
+    }
+    q.expect_exhausted()?;
+    Ok(result)
 }
 fn media_operator(q: &mut Parser<'_>) -> Parsed<(char, bool)> {
     let Token::Delim(op @ ('<' | '>' | '=')) = *q.next()? else {
@@ -1942,10 +1997,10 @@ fn media_operator(q: &mut Parser<'_>) -> Parsed<(char, bool)> {
 
 // The viewport and both host breakpoint tables use f32. Adjacent representable
 // values express open ends without an arbitrary pixel tolerance.
-fn width_bound(c: &mut Conditions, op: char, inclusive: bool, value: f32, reversed: bool) {
+fn range_bound(c: &mut Conditions, op: char, inclusive: bool, value: f32, reversed: bool) {
     if op == '=' {
-        c.width(true, value);
-        c.width(false, value);
+        c.constrain(true, value);
+        c.constrain(false, value);
         return;
     }
     let min = (op == '>') != reversed;
@@ -1953,7 +2008,7 @@ fn width_bound(c: &mut Conditions, op: char, inclusive: bool, value: f32, revers
         c.impossible = true;
         return;
     }
-    c.width(
+    c.constrain(
         min,
         if inclusive {
             value
@@ -2131,6 +2186,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 reduced_motion: None,
                 prefers_dark: None,
                 landscape: None,
+                viewport_ranges: Default::default(),
                 layer: vec![],
                 byte: self.base + start.position().byte_index(),
             });
@@ -2214,6 +2270,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                             &mut copy.reduced_motion,
                             &mut copy.prefers_dark,
                             &mut copy.landscape,
+                            &mut copy.viewport_ranges,
                         ) {
                             self.animations.push(copy);
                         }
@@ -3717,6 +3774,38 @@ mod recovery_tests {
         );
     }
 
+    #[test]
+    fn viewport_axes_intersect_and_reject_malformed_ranges() {
+        let rules = parse(
+            "@media (12em < height <= 240px) and (aspect-ratio:4/3){
+            @media (min-height:241px){.impossible{color:black}}
+            @media (max-aspect-ratio:1/1){.also-impossible{color:red}}
+            .yes{color:blue}
+        }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        let range = rules[0].viewport_ranges;
+        assert!(range.matches([240., 4. / 3.]));
+        assert!(!range.matches([192., 4. / 3.]));
+        assert!(!range.matches([240., 1.]));
+        assert!(!range.matches([241., 4. / 3.]));
+        for condition in [
+            "height:20%",
+            "aspect-ratio:1/0",
+            "aspect-ratio:-1/2",
+            "height:3/2",
+            "aspect-ratio:3px",
+            "3/2 < aspect-ratio > 2",
+            "min-height:10px junk",
+        ] {
+            assert!(
+                parse(&format!("@media ({condition}){{.bad{{color:red}}}}"), 0).is_err(),
+                "{condition}"
+            );
+        }
+    }
     #[test]
     fn orientation_intersects_width_motion_and_nested_rules() {
         let rules = parse(

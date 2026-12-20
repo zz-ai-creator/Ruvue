@@ -124,6 +124,7 @@
       "name": "pressed",
       "count": 1
     },
+    "setViewport": {"width":320,"height":240,"scale":1},
     "advanceMs": 150,
     "awaitTasks": true,
     "screenshot": "frame.png",

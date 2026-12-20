@@ -420,6 +420,21 @@ pub struct FrameDeclaration {
     pub byte: usize,
 }
 
+/// Inclusive lower/upper bounds for logical height and width-to-height ratio.
+#[derive(Debug, Clone, Copy, Serialize, Default, PartialEq)]
+pub struct ViewportRanges(pub [[Option<f32>; 2]; 2]);
+impl ViewportRanges {
+    pub fn empty(&self) -> bool {
+        self.0 == [[None; 2]; 2]
+    }
+    pub fn matches(&self, values: [f32; 2]) -> bool {
+        self.0
+            .iter()
+            .zip(values)
+            .all(|([lo, hi], v)| lo.is_none_or(|x| v >= x) && hi.is_none_or(|x| v <= x))
+    }
+}
+
 /// A definition stays distinct until the active media and layer are known.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Keyframes {
@@ -433,6 +448,8 @@ pub struct Keyframes {
     pub prefers_dark: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landscape: Option<bool>,
+    #[serde(default, skip_serializing_if = "ViewportRanges::empty")]
+    pub viewport_ranges: ViewportRanges,
     pub layer: Vec<String>,
     pub byte: usize,
 }
@@ -545,6 +562,8 @@ pub struct StyleRule {
     pub prefers_dark: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landscape: Option<bool>,
+    #[serde(default, skip_serializing_if = "ViewportRanges::empty")]
+    pub viewport_ranges: ViewportRanges,
     pub byte: usize,
     pub class: String,
     pub values: Vec<Declaration>,
