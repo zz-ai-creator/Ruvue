@@ -1736,6 +1736,19 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
     loop {
         p.expect_parenthesis_block()?;
         p.parse_nested_block(|q| {
+            if let Ok(left) = q.try_parse(media_width) {
+                let (op, inclusive) = media_operator(q)?;
+                q.expect_ident_matching("width")?;
+                width_bound(&mut conditions, op, inclusive, left, true);
+                if !q.is_exhausted() {
+                    let (right, inclusive) = media_operator(q)?;
+                    if right != op || op == '=' {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    width_bound(&mut conditions, right, inclusive, media_width(q)?, false);
+                }
+                return Ok(());
+            }
             let name = q.expect_ident_cloned()?;
             if name.eq_ignore_ascii_case("prefers-color-scheme") {
                 q.expect_colon()?;
@@ -1760,14 +1773,16 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
                 }
                 return Ok(());
             }
-            let min = if name.eq_ignore_ascii_case("width") {
-                let min = q.try_parse(|q| q.expect_delim('>')).is_ok();
-                if !min {
-                    q.expect_delim('<')?;
-                }
-                q.expect_delim('=')?;
-                min
-            } else {
+            if name.eq_ignore_ascii_case("width") {
+                let (op, inclusive) = if q.try_parse(|q| q.expect_colon()).is_ok() {
+                    ('=', true)
+                } else {
+                    media_operator(q)?
+                };
+                width_bound(&mut conditions, op, inclusive, media_width(q)?, false);
+                return Ok(());
+            }
+            let min = {
                 q.expect_colon()?;
                 if name.eq_ignore_ascii_case("min-width") {
                     true
@@ -1787,7 +1802,49 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
     }
     Ok(conditions)
 }
+fn media_operator(q: &mut Parser<'_>) -> Parsed<(char, bool)> {
+    let Token::Delim(op @ ('<' | '>' | '=')) = *q.next()? else {
+        return Err(ParseError::unexpected_token());
+    };
+    Ok((
+        op,
+        op == '=' || q.try_parse(|q| q.expect_delim('=')).is_ok(),
+    ))
+}
+
+// The viewport and both host breakpoint tables use f32. Adjacent representable
+// values express open ends without an arbitrary pixel tolerance.
+fn width_bound(c: &mut Conditions, op: char, inclusive: bool, value: f32, reversed: bool) {
+    if op == '=' {
+        c.width(true, value);
+        c.width(false, value);
+        return;
+    }
+    let min = (op == '>') != reversed;
+    if !inclusive && !min && value == 0. {
+        c.impossible = true;
+        return;
+    }
+    c.width(
+        min,
+        if inclusive {
+            value
+        } else if min {
+            value.next_up()
+        } else {
+            value.next_down()
+        },
+    );
+}
+
 fn media_width(q: &mut Parser<'_>) -> Parsed<f32> {
+    if let Ok(n) = q.try_parse(|q| q.expect_number()) {
+        return if n == 0. {
+            Ok(0.)
+        } else {
+            Err(ParseError::unexpected_token())
+        };
+    }
     let Token::Dimension { value, unit, .. } = q.next()? else {
         return Err(ParseError::unexpected_token());
     };
@@ -3499,6 +3556,30 @@ mod recovery_tests {
     }
 
     #[test]
+    fn media_ranges_preserve_strict_fractional_edges() {
+        let rule = |query: &str| {
+            parse(&format!("@media ({query}) {{.x {{color:red}}}}"), 0)
+                .unwrap()
+                .pop()
+                .unwrap()
+        };
+        for query in ["20rem < width <= 640.5px", "640.5px >= width > 320px"] {
+            let r = rule(query);
+            assert_eq!(r.media, Some((true, 320f32.next_up())));
+            assert_eq!(r.media_upper, Some(640.5));
+        }
+        for query in ["width:0", "0px = width", "width = 0"] {
+            let r = rule(query);
+            assert_eq!(r.media, Some((true, 0.)));
+            assert_eq!(r.media_upper, Some(0.));
+        }
+        assert_eq!(
+            rule("width < 40rem").media,
+            Some((false, 640f32.next_down()))
+        );
+    }
+
+    #[test]
     fn responsive_escaped_classes_keep_media_and_pseudo_state_separate() {
         let rules = parse(
             r"@layer utilities { @media (width >= 40rem) {
@@ -3513,7 +3594,9 @@ mod recovery_tests {
         assert_eq!(rules[2].class, "sm\u{1f}hover\u{1f}blue:hover");
         assert_eq!(rules[3].media, Some((false, 768.0)));
         for condition in [
-            "width > 40rem",
+            "10px < width > 40rem",
+            "10px = width = 20px",
+            "width == 20px",
             "width >= -2em",
             "width >= -1.5px",
             "width >= 1vw",
