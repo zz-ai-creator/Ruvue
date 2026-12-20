@@ -1839,6 +1839,7 @@ function open() {}
 .page { font-size: 16px; }
 .line { margin: 0; overflow-x: clip; }
 .alt { color: #123456; font-style: italic; }
+a:any-link[href] { color: #135790; }
 .weight { font-weight: bold; }
 </style>"##);
     let p = ruvue_backend_ruvis::compile_program(&path).unwrap();
@@ -1863,6 +1864,10 @@ function open() {}
     );
     assert_eq!(nodes[5]["bindings"]["role"], "separator");
     assert_eq!(nodes[6]["bindings"]["role"], "link");
+    assert_eq!(
+        ir["styles"][nodes[6]["styles"][0].as_u64().unwrap() as usize]["color"],
+        0x135790
+    );
     assert_eq!(nodes[6]["bindings"]["href"], "#chapter");
     assert!(p.rust.contains("set_text_runs"));
     assert!(p.rust.contains("Role::Heading(2)"));

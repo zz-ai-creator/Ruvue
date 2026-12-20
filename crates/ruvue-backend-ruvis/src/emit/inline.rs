@@ -50,7 +50,12 @@ pub(super) fn prepare(
             .filter(|a| !a.value.trim().is_empty())
             .ok_or_else(|| error(n.byte, "An anchor requires a literal href".into()))?;
         link.href = Some(href.value.clone());
-        n.attributes.retain(|a| a.name != "href");
+        // Preserve the validated source attribute after moving navigation into the host.
+        for a in &mut n.attributes {
+            if a.name == "href" {
+                a.role = Role::Selector;
+            }
+        }
     }
     // With block siblings, explicit runs can be independent text leaves.
     // Never silently split a raw sentence around a control.

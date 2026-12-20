@@ -1063,6 +1063,12 @@ fn logical(
     {
         return Ok(format!("@state({name})"));
     }
+    if p.try_parse(|q| q.expect_ident_matching("enabled")).is_ok() {
+        return Ok("@[$enabled]".into());
+    }
+    if p.try_parse(|q| q.expect_ident_matching("any-link")).is_ok() {
+        return Ok("@[$link]".into());
+    }
     if p.try_parse(|q| q.expect_ident_matching("open")).is_ok() {
         // Internal predicate uses the same variant and relation machinery as
         // boolean attributes, but is not an author-supplied ARIA attribute.
@@ -1087,6 +1093,22 @@ fn logical(
         }
     }
     let func = p.expect_function()?.to_ascii_lowercase();
+    if func == "lang" {
+        return p.parse_nested_block(|q| {
+            let ranges = q.parse_comma_separated(|item| {
+                let range = item.expect_ident_or_string()?.to_ascii_lowercase();
+                if range != "*"
+                    && range.split('-').any(|s| {
+                        s.is_empty() || s.len() > 8 || !s.bytes().all(|b| b.is_ascii_alphanumeric())
+                    })
+                {
+                    return Err(ParseError::unexpected_token());
+                }
+                Ok(range)
+            })?;
+            Ok(format!("@lang({})", ranges.join("|")))
+        });
+    }
     if func == "dir" {
         return p.parse_nested_block(|q| {
             let value = q.expect_ident()?.to_ascii_lowercase();

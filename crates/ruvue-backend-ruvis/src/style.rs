@@ -1069,6 +1069,17 @@ impl Style {
                         matches_at_state(node, atom, Some(state), |v| {
                             if matches!(v, "@scope" | "@scope-self") {
                                 distance == 0 || boundary.is_none()
+                            } else if let Some(ranges) =
+                                v.strip_prefix("@lang(").and_then(|s| s.strip_suffix(')'))
+                            {
+                                style.language.as_deref().is_some_and(|lang| {
+                                    ranges.split('|').any(|range| {
+                                        range == "*"
+                                            || lang.eq_ignore_ascii_case(range)
+                                            || (lang.as_bytes().get(range.len()) == Some(&b'-')
+                                                && lang[..range.len()].eq_ignore_ascii_case(range))
+                                    })
+                                })
                             } else if matches!(v, "@dir(rtl)" | "@dir(ltr)") {
                                 style.html_rtl == (v == "@dir(rtl)")
                             } else if let Some(path) = logical_path(v) {
@@ -3261,6 +3272,9 @@ fn logical_state(atom: &str) -> Option<usize> {
     Some(selector(&format!(":{name}")).1)
 }
 pub(crate) fn predicate_mask(atom: &str) -> usize {
+    if matches!(atom, "@[$enabled]" | "@[disabled]") {
+        return 8;
+    }
     if let Some((_, args)) = alternatives(atom) {
         return branches(args, ',')
             .flat_map(|branch| branches(branch, '&'))
@@ -3301,7 +3315,11 @@ fn specificity(atom: &str) -> (usize, usize) {
             .map(specificity)
             .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
     }
-    if logical_state(atom).is_some() || atom.starts_with("@dir(") || atom.starts_with("@rank(") {
+    if logical_state(atom).is_some()
+        || atom.starts_with("@lang(")
+        || atom.starts_with("@dir(")
+        || atom.starts_with("@rank(")
+    {
         return (1, 0);
     }
     if relation_bit(atom).is_some() || atom.starts_with("@absent(") {
@@ -3394,6 +3412,7 @@ fn match_tree(
 ) -> bool {
     if matches!(atom, "@scope" | "@scope-self")
         || atom.starts_with("@via(")
+        || atom.starts_with("@lang(")
         || atom.starts_with("@dir(")
     {
         return state.is_none() || has(atom);
@@ -3509,6 +3528,19 @@ fn matches_simple(
         Some("scope" | "scope-self" | "*") => true,
         // The live host moves the disabled attribute into its state table.
         // Keep candidates during filtering, then test the actual variant.
+        Some("[$enabled]") => {
+            matches!(
+                node.source_tag.as_str(),
+                "button" | "input" | "textarea" | "select"
+            ) && state.is_none_or(|s| s & 8 == 0)
+        }
+        Some("[$link]") => {
+            node.source_tag == "a"
+                && node
+                    .attributes
+                    .iter()
+                    .any(|a| a.name == "href" && matches!(a.role, Role::Literal | Role::Selector))
+        }
         Some("[disabled]")
             if matches!(
                 node.source_tag.as_str(),
@@ -3975,6 +4007,49 @@ mod selector_list_tests {
             assert_eq!(style.color, Some(expected));
             assert_eq!(style.background, Some(0x0000ff));
         }
+    }
+    #[test]
+    fn lang_uses_inherited_subtags_and_local_override() {
+        let c=ruvue_compiler::compile(r#"<template><window><div lang="zh-Hant-TW"><button>One</button><button lang="eng">Two</button></div></window></template>
+            <style>button:lang(en,"ZH-hant"){color:red} button:not(:lang(zh)){color:blue}</style>"#,std::path::Path::new(".")).unwrap();
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        let group = &c.root.children[0];
+        let parent = Style::lower(group, &rules, None, &[], 0, 800.).unwrap();
+        for (node, color) in group.children.iter().zip([0xff0000, 255]) {
+            let st = Style::lower(node, &rules, Some(&parent), &[], 0, 800.).unwrap();
+            assert_eq!(st.color, Some(color));
+        }
+    }
+    #[test]
+    fn enabled_is_a_control_state_not_absence_of_disabled() {
+        let c = ruvue_compiler::compile(
+            r#"<template><window><button>Run</button><div/></window></template>
+            <style>:enabled {opacity:.5} :not(:enabled){color:blue}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        for (index, flags, enabled) in [(0, 0, true), (0, 8, false), (1, 0, false)] {
+            let st = Style::lower(&c.root.children[index], &rules, None, &[], flags, 800.).unwrap();
+            assert_eq!(st.effects.opacity, enabled.then_some(0.5));
+            assert_eq!(st.color == Some(255), !enabled);
+        }
+    }
+    #[test]
+    fn any_link_keeps_attribute_specificity_and_requires_anchor() {
+        let c=ruvue_compiler::compile(r#"<template><window><a href="docs">Read</a><button>More</button></window></template>
+            <style>:any-link{color:red} a{color:green} :where(:any-link){color:blue} button:not(:any-link){color:blue}</style>"#,std::path::Path::new(".")).unwrap();
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        let color = |node: &UiNode| {
+            Style::lower(node, &rules, None, &[], 0, 800.)
+                .unwrap()
+                .color
+        };
+        let mut link = c.root.children[0].clone();
+        assert_eq!(color(&link), Some(0xff0000));
+        assert_eq!(color(&c.root.children[1]), Some(255));
+        link.attributes.retain(|a| a.name != "href");
+        assert_eq!(color(&link), Some(0x008000));
     }
     #[test]
     fn selector_lists_keep_function_specificity_and_attributes() {
