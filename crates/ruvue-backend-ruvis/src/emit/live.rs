@@ -2576,15 +2576,19 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     // drawing operations are identical. Keep all variant IDs for descendants.
     let mut factories = BTreeMap::<String, usize>::new();
     let mut effect_factories = BTreeMap::<String, usize>::new();
+    // Intern by the complete emitted value, including bindings. Keep identity,
+    // common actions and variant tables in the row, outside the shared record.
+    let mut options = BTreeMap::<String, usize>::new();
     for (node, link) in ui.nodes.iter().zip(links) {
         let switch = ui
             .controls
             .iter()
             .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
+        writeln!(out, "Template{{source_tag:{:?},", node.source_tag).unwrap();
+        let mut attrs = String::new();
         writeln!(
-            out,
-            "Template{{source_tag:{:?},keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
-            node.source_tag,
+            attrs,
+            "keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
             link.keys,
             link.role,
             link.expanded
@@ -2596,14 +2600,14 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
             link.aria_current, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "tab_index:{:?},orientation:{:?},value_min:{:?},value_max:{:?},value_now:{:?},",
             link.tab_index, link.orientation, link.value_min, link.value_max, link.value_now
         )
@@ -2615,7 +2619,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
             link.pick,
             link.graphics,
@@ -2628,46 +2632,50 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "inline:&{:?},disabled:{:?},readonly:{:?},placeholder:{:?},invalid:{:?},",
             link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
         inline::emit_runs(out, node, link);
-        writeln!(out, "vector:{:?},", link.vector).unwrap();
+        writeln!(attrs, "vector:{:?},", link.vector).unwrap();
         writeln!(
-            out,
+            attrs,
             "aria_hidden:{:?},aria_description:{:?},indeterminate:{:?},autofocus:{},",
             link.aria_hidden, link.aria_description, link.indeterminate, link.autofocus
         )
         .unwrap();
-        writeln!(out, "layout_event:{:?},", link.layout_event).unwrap();
+        writeln!(attrs, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(out, "class_fields:&{:?},", node.class_fields).unwrap();
         writeln!(
-            out,
-            "required:{:?},aria_required:{:?},labelled_by:{:?},described_by:{:?},literal_text:{:?},",
-            link.required, link.aria_required, link.labelled_by, link.described_by, node.resource("text")
+            attrs,
+            "required:{:?},aria_required:{:?},labelled_by:{:?},described_by:{:?},",
+            link.required, link.aria_required, link.labelled_by, link.described_by
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "native_ref:{:?},element_id:{:?},label_for:{:?},generation:{:?},label_field:{:?},",
             link.native_ref, link.element_id, link.label_for, link.generation, link.label_field
         )
         .unwrap();
+        writeln!(out, "literal_text:{:?},", node.resource("text")).unwrap();
         writeln!(out, "language:{:?},", node.styles[0].language).unwrap();
         write!(
-            out,
+            attrs,
             "multiline:{},password:{},",
             link.multiline, link.password
         )
         .unwrap();
         write!(
-            out,
+            attrs,
             "form_events:{:?},button_action:{:?},",
             link.form_events, link.button_action
         )
         .unwrap();
+        let next = options.len();
+        let id = options.entry(attrs).or_insert(next);
+        writeln!(out, "options:&OPTIONS_{id},").unwrap();
         let resize: Vec<_> = node.live_styles.iter().map(|s| s.resize).collect();
         write!(out, "resize:&{resize:?},").unwrap();
         if link.editor.is_some() {
@@ -2815,6 +2823,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         out.push_str("];STYLES[variant](vp)}},\n");
     }
     out.push_str("];\n");
+    for (body, id) in options {
+        writeln!(
+            out,
+            "static OPTIONS_{id}:TemplateOptions=TemplateOptions{{{body}}};"
+        )
+        .unwrap();
+    }
     for (body, id) in factories {
         writeln!(
             out,
@@ -3236,6 +3251,20 @@ impl Live {
         out = out.replace(
             "// @apply_overflow_visible",
             "scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?;",
+        );
+    }
+    if !shared {
+        // Dynamic documents own all fields and keep the flat representation.
+        out = out.replace(
+            "// @template_options",
+            r#"
+    options: &'static TemplateOptions,
+}
+impl std::ops::Deref for Template {
+    type Target = TemplateOptions;
+    fn deref(&self) -> &TemplateOptions { self.options }
+}
+struct TemplateOptions {"#,
         );
     }
     out
