@@ -317,3 +317,97 @@ fn component_emit_has_no_native_path() {
     );
     assert!(Call::ExplicitEmpty.arguments(&payload).is_empty());
 }
+
+#[test]
+fn capture_transfer_and_deactivation() {
+    use Kind::{Gotpointercapture, Lostpointercapture, Pointercancel, Pointerdown, Pointermove};
+    let r = Router::default();
+    let root = r.mount(None).unwrap();
+    let a = r.mount(Some(root)).unwrap();
+    let b = r.mount(Some(root)).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for kind in [
+        Pointerdown,
+        Pointermove,
+        Pointercancel,
+        Gotpointercapture,
+        Lostpointercapture,
+    ] {
+        let log = log.clone();
+        r.listen(root, kind, Options::default(), move |_, c| {
+            log.borrow_mut().push((kind, c.target()))
+        })
+        .unwrap();
+    }
+    let edge = |hit, kind, pointer_id| {
+        r.pointer_edge(
+            hit,
+            kind,
+            Pointer {
+                pointer_id,
+                buttons: 1,
+                pointer_type: "touch",
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    edge(a, Pointerdown, 1);
+    edge(b, Pointerdown, 2);
+    assert!(r.has_pointer_capture(a, 1) && r.has_pointer_capture(b, 2));
+    edge(b, Pointermove, 1);
+    r.set_pointer_capture(b, 1).unwrap();
+    edge(a, Pointermove, 1);
+    r.release_pointer_capture(a, 2).unwrap();
+    assert!(r.has_pointer_capture(b, 2));
+    edge(a, Pointermove, 2);
+    r.cancel_pointers();
+    assert_eq!(r.set_pointer_capture(a, 1), Err(Error::InactivePointer));
+    assert_eq!(
+        *log.borrow(),
+        vec![
+            (Pointerdown, a),
+            (Pointerdown, b),
+            (Gotpointercapture, a),
+            (Pointermove, a),
+            (Lostpointercapture, a),
+            (Gotpointercapture, b),
+            (Pointermove, b),
+            (Gotpointercapture, b),
+            (Pointermove, b),
+            (Pointercancel, b),
+            (Lostpointercapture, b),
+            (Pointercancel, b),
+            (Lostpointercapture, b)
+        ]
+    );
+}
+#[test]
+fn capture_cannot_follow_recycled_node() {
+    let r = Router::default();
+    let root = r.mount(None).unwrap();
+    let old = r.mount(Some(root)).unwrap();
+    let p = Pointer {
+        buttons: 1,
+        ..Default::default()
+    };
+    r.pointer_edge(old, Kind::Pointerdown, p).unwrap();
+    r.set_pointer_capture(old, 0).unwrap();
+    r.pointer_edge(root, Kind::Pointermove, p).unwrap();
+    let lost = Rc::new(Cell::new(false));
+    let seen = lost.clone();
+    r.listen(
+        root,
+        Kind::Lostpointercapture,
+        Options::default(),
+        move |_, c| seen.set(c.target() == root),
+    )
+    .unwrap();
+    r.unmount(old);
+    let new = r.mount(Some(root)).unwrap();
+    assert!(!r.has_pointer_capture(new, 0));
+    assert_eq!(r.set_pointer_capture(old, 0), Err(Error::Unmounted));
+    r.pointer_edge(new, Kind::Pointerup, Pointer::default())
+        .unwrap();
+    assert!(lost.get());
+}

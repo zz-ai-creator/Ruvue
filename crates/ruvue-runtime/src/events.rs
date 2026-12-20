@@ -1,4 +1,5 @@
 //! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
+mod pointer;
 pub use ruvue_view::events::{Flag, Kind};
 use std::{
     cell::{Cell, RefCell},
@@ -33,6 +34,7 @@ pub enum Phase {
 pub enum Error {
     Unmounted,
     Reentrant,
+    InactivePointer,
     WrongInterface,
     InvalidFlags,
 }
@@ -46,6 +48,11 @@ pub struct Modifiers {
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Pointer {
     pub pointer_id: i32,
+    pub pointer_type: &'static str,
+    pub is_primary: bool,
+    pub pressure: f32,
+    pub width: f64,
+    pub height: f64,
     pub client_x: f64,
     pub client_y: f64,
     pub button: i16,
@@ -182,6 +189,7 @@ struct Node {
 }
 #[derive(Default)]
 pub struct Router {
+    pointers: RefCell<HashMap<i32, pointer::Stream>>,
     nodes: RefCell<HashMap<Element, Node>>,
 }
 #[derive(Debug, PartialEq, Eq)]
@@ -228,6 +236,9 @@ impl Router {
             }
         }
         drop(nodes);
+        self.pointers
+            .borrow_mut()
+            .retain(|_, s| s.busy || self.nodes.borrow().contains_key(&s.root));
         true
     }
     pub fn listen(
