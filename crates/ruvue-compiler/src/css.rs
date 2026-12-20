@@ -256,22 +256,26 @@ impl Sheet<'_> {
         loop {
             let sibling = if self.allow_media
                 && let Ok((sources, op)) = p.try_parse(|q| -> Parsed<_> {
-                    let RelativeCompound {
-                        position,
-                        mut alternatives,
-                    } = relative_compound(q, true)?;
-                    if let Some((axis, a, b)) = position {
-                        let rank = format!("@rank({},{a},{b})", 5 + axis);
-                        if alternatives.is_empty() {
-                            alternatives.push(rank);
-                        } else {
-                            for source in &mut alternatives {
-                                source.push('&');
-                                source.push_str(&rank);
+                    let sources = if let Ok(exclusion) = q.try_parse(negated_sibling_rank) {
+                        vec![exclusion]
+                    } else {
+                        let RelativeCompound {
+                            position,
+                            mut alternatives,
+                        } = relative_compound(q, true)?;
+                        if let Some((axis, a, b)) = position {
+                            let rank = format!("@rank({},{a},{b})", 5 + axis);
+                            if alternatives.is_empty() {
+                                alternatives.push(rank);
+                            } else {
+                                for source in &mut alternatives {
+                                    source.push('&');
+                                    source.push_str(&rank);
+                                }
                             }
                         }
-                    }
-                    let sources = alternatives;
+                        alternatives
+                    };
                     let op = match q.next()? {
                         Token::Delim('+') => "prev",
                         Token::Delim('~') => "earlier",
@@ -790,6 +794,28 @@ fn relative_subject(q: &mut Parser<'_>, op: &str) -> Parsed<String> {
 
 // Keep the original :where wrapper for specificity. The runtime query
 // only needs its single compound predicate.
+// A negated compound must test the class and ordinal on one sibling.
+// Keep the conjunction intact until the backend lowers the alternatives.
+fn negated_sibling_rank(p: &mut Parser<'_>) -> Parsed<String> {
+    p.expect_colon()?;
+    p.expect_function_matching("not")?;
+    p.parse_nested_block(|q| {
+        q.skip_whitespace();
+        let class = q
+            .try_parse(|v| -> Parsed<String> {
+                v.expect_delim('.')?;
+                simple_name(v)
+            })
+            .ok();
+        let (axis, a, b) = ordinal(q)?;
+        if axis > 3 || a != 0 || b != 1 {
+            return Err(ParseError::unexpected_token());
+        }
+        let prefix = class.map_or_else(String::new, |s| format!("{s}&"));
+        Ok(format!("@not({prefix}@rank({},0,1))", 5 + axis))
+    })
+}
+
 fn sibling_choices(op: &str, sources: Vec<String>) -> String {
     let mut branches = sources
         .into_iter()
@@ -2209,6 +2235,26 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     }) {
         return nested_suffix(p, &wrapped, sheet);
     }
+    // An explicit & inside a leading logical function already supplies
+    // the nesting context. Keep its alternative ancestor paths independent.
+    if let Some((_, scope)) = parents.first()
+        && let Ok(subject) = p.try_parse(|q| -> Parsed<_> {
+            q.expect_colon()?;
+            let refs = LogicalParents {
+                selectors: parents,
+                reference: Default::default(),
+            };
+            let subject = logical(q, 0, Some(&refs))?;
+            if refs.reference.get().is_none()
+                || !subject.starts_with("@is(") && !subject.starts_with("@where(")
+            {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(subject)
+        })
+    {
+        return nested_suffix(p, &vec![(subject, *scope)], sheet);
+    }
     p.expect_delim('&')?;
     nested_suffix(p, parents, sheet)
 }
@@ -2874,6 +2920,29 @@ mod recovery_tests {
             ]
         );
     }
+    #[test]
+    fn logical_subject_lists_keep_their_paths_and_require_a_nesting_reference() {
+        let css = ".tree {
+            :is(&,& :is(ul,menu)):has(>li>details[open]) { &>li { opacity:0 } }
+            :where(&,& .inner) > button { height:30px }
+            :is(.unrelated,.other) { width:10px }
+        }";
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@is(tree,@is(@ul,@menu)&@via(tree)).@chain(18,*,0,@li/18,*,0,@details&@[open])> @li",
+                "@where(tree,inner&@via(tree))> @button"
+            ]
+        );
+    }
+
     #[test]
     fn logical_nesting_groups_both_references_for_maximum_specificity() {
         let rules = parse_rules(

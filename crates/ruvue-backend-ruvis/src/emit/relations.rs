@@ -243,6 +243,52 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     _ => continue,
                 };
                 let source = arg.strip_suffix(')').unwrap_or(arg);
+                if matches!(kind, 3 | 4)
+                    && let Some(args) = source
+                        .strip_prefix("@not(")
+                        .and_then(|s| s.strip_suffix(')'))
+                    && let Some((prefix, rank)) = args.split_once("@rank(")
+                {
+                    let axis = rank
+                        .strip_suffix(",0,1)")
+                        .and_then(|s| s.parse::<usize>().ok())
+                        .filter(|v| (5..=8).contains(v))
+                        .ok_or_else(|| (r.byte, "Invalid negated sibling rank".into()))?;
+                    // Not (class AND first) = not class OR rank >= 2.
+                    // Both branches retain the full authored specificity.
+                    let mut alternatives = Vec::new();
+                    if let Some(name) = prefix.strip_suffix('&') {
+                        let q = Query {
+                            kind,
+                            dependency: 0,
+                            source: format!("@not({name})"),
+                            scope: rule.scope,
+                        };
+                        if available(root, &q) {
+                            let id = intern(&mut queries, q, r.byte)?;
+                            alternatives.push(format!("@rel{id}({source})"));
+                        }
+                    }
+                    let rank = Query {
+                        kind: axis,
+                        dependency: 0,
+                        source: format!("{axis},1,2"),
+                        scope: None,
+                    };
+                    let dependency = 1usize << (21 + intern(&mut queries, rank, r.byte)?);
+                    let q = Query {
+                        kind,
+                        dependency,
+                        source: "@*".into(),
+                        scope: rule.scope,
+                    };
+                    let id = intern(&mut queries, q, r.byte)?;
+                    alternatives.push(format!("@rel{id}({source})"));
+                    r.class = r
+                        .class
+                        .replace(atom, &format!("@is({})", alternatives.join(",")));
+                    continue;
+                }
                 let mut dependency = None;
                 let mut own = Vec::new();
                 for part in branches(source, '&') {

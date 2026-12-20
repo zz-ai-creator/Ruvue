@@ -903,3 +903,63 @@ for i in range(3):
         steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
 compare_browser(steps,"bound ARIA attributes",aria_binding=True)
 check_hosts(steps,"bound ARIA attributes")
+
+(out / "App.rv").write_text("""<template><window width="400px" height="400px">
+<div class="root">
+  <div class="line"><input type="checkbox" aria-label="First" v-model="state.first"/></div>
+  <button>Outer</button>
+  <div class="inner">
+    <div class="line"><input type="checkbox" aria-label="Second" v-model="state.second"/></div>
+    <button>Inner</button>
+  </div>
+</div>
+<div class="inner">
+  <div class="line"><input type="checkbox" aria-label="Outside" v-model="state.outside"/></div>
+  <button>Other</button>
+</div>
+</window></template>
+<script lang="rust">#[derive(Default)] struct State {first:bool,second:bool,outside:bool}</script>
+<style>
+window,div {display:flex;flex-direction:column;align-items:flex-start;}
+button {width:80px;height:32px;}
+.root,.missing.strong {
+  :is(&,& :is(.inner,.unused)):has(> .line > input:checked) {
+    & > button {width:144px;}
+  }
+  :where(&,& .inner) > button {height:72px;}
+}
+.root button {width:92px;}
+button {height:32px;}
+</style>""",encoding="utf8")
+steps = []
+for event,a,b in [(None,92,92),("First",144,92),("Second",144,144),
+                  ("First",92,144),("Outside",92,144),("Second",92,92)]:
+    if event:
+        steps.append({"click":event})
+    for label,w in [("Outer",a),("Inner",b),("Other",80)]:
+        steps.append({"assertBounds":dict(label=label,width=w,height=32,tolerance=0)})
+compare_browser(steps,"nested logical subjects")
+check_hosts(steps,"nested logical subjects with live child paths")
+
+(out / "App.rv").write_text("""<template><window width="400px" height="400px">
+<input type="checkbox" aria-label="Toggle" v-model="state"/>
+<div class="row"><div class="item" :class="{muted:state}"></div><button>Dynamic</button></div>
+<div class="row"><div v-if="state"></div><div class="muted"></div><button>Shifted</button></div>
+<div class="row"><button>Alone</button></div>
+</window></template>
+<script lang="rust">type State=bool;</script>
+<style>
+window,.row {display:flex;flex-direction:column;align-items:flex-start;}
+.row > :not(.muted:first-child) + button {width:126px;}
+.row > :not(:first-of-type) ~ button {height:45px;}
+.row button {width:80px;height:30px;}
+</style>""",encoding="utf8")
+steps = []
+for i in range(3):
+    if i:
+        steps.append({"click":"Toggle"})
+    for label,w,h in [("Dynamic",80 if i==1 else 126,30),("Shifted",126 if i==1 else 80,45 if i==1 else 30),
+                      ("Alone",80,30)]:
+        steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
+compare_browser(steps,"negated source rank",conditional=True,class_binding=True)
+check_hosts(steps,"negated source rank, class changes and mounted siblings")
