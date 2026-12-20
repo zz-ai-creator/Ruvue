@@ -185,3 +185,7 @@ The computed.py gate checks a checkbox changing inherited percentages and a non-
 Use `@scope (.root) to (.limit)` with a single compound per boundary, or `@scope (&)` inside a style rule with one parent selector. The limit excludes itself and its descendants until a new root matches. Use `:scope` to match the root. For equal origin, importance, layer and specificity, the closest live root takes precedence over a farther root or an unscoped rule before source order. A scoped style block on a component still has its own independent boundary.
 
 The computed.py gate covers a checked-state root, a nested child tested through :where(), proximity, exclusion and rollback. This subset does not implement arbitrary nested scope blocks, boundary lists, implicit roots, scoped keyframes or scoped property registrations. A hover media condition can only be inferred for selectors requiring a positive hover state on every alternative. Device capability queries still need host evidence.
+
+### Open controls
+
+`:open` on a native single select follows the same state as the popup. A button with ARIA expanded alone does not match. The open_state.py gate verifies keyboard and pointer activation, Escape, option selection, expanded semantics and exact control bounds on both Rust hosts. This does not imply support for browser top-layer popovers or picker internals.

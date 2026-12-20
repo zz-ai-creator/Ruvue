@@ -3419,6 +3419,11 @@ fn match_tree(
 }
 // Index by the projected boolean. Presence is independent of the value.
 pub(crate) fn boolean_selector<'a>(node: &'a UiNode, attr: &str) -> Option<(&'a str, [bool; 2])> {
+    let attr = match (attr, node.source_tag.as_str()) {
+        ("$open=true", "select") => "aria-expanded=true",
+        ("$open=true", _) => return None,
+        _ => attr,
+    };
     let name = attr.split_once('=').map_or(attr, |(name, _)| {
         name.trim_end_matches(['~', '|', '^', '$', '*', '!'])
     });

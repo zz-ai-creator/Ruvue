@@ -1060,6 +1060,11 @@ fn logical(
     {
         return Ok(format!("@state({name})"));
     }
+    if p.try_parse(|q| q.expect_ident_matching("open")).is_ok() {
+        // Internal predicate uses the same variant and relation machinery as
+        // boolean attributes, but is not an author-supplied ARIA attribute.
+        return Ok("@[$open=true]".into());
+    }
     for name in ["checked", "indeterminate", "placeholder-shown"] {
         if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
             return Ok(format!("@self(@{name})"));
