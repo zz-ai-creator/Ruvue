@@ -502,7 +502,13 @@ struct Desired {
     placeholder: Option<String>,
     label: Option<String>,
 }
+#[derive(Clone,Copy,PartialEq)]
+struct GestureBinding {
+    drag: [Option<&'static str>;3],
+    pointer: Option<[Option<&'static str>;2]>,
+}
 struct Mounted {
+    gesture_binding: GestureBinding,
     paint_targets: [Option<ui::Ink>; 2],
     inherited_motion: Option<std::sync::Arc<CssPlan>>,
     color_motion: (u64, ui::Easing),
@@ -1591,6 +1597,7 @@ impl Live {
                 }
             }
             let mut prev = old.remove(&d.key);
+            let gesture_binding=GestureBinding{drag:t.drag,pointer:t.gestures};
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
@@ -1633,6 +1640,7 @@ impl Live {
             if !resized
                 && keep.contains(&d.key)
                 && let Some(p) = &prev
+                && p.gesture_binding == gesture_binding
                 && p.variant == variant
                 && p.state == d.state
                 && p.semantics == d.semantics
@@ -1972,7 +1980,12 @@ impl Live {
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
                 css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity,paint_targets[0]));
             }
-            if t.drag[0].is_some() || t.gestures.is_some() {
+            // Ruvis cancels a claimed drag on listener replacement. Text, class
+            // and paint updates must leave the active listener attached.
+            let same_listener=prev.as_ref().is_some_and(|p| p.handle==h
+                && p.generation==d.generation && p.disabled==d.disabled
+                && p.gesture_binding==gesture_binding);
+            if !same_listener && (t.drag[0].is_some() || t.gestures.is_some()) {
                 if t.role == Some("group") && t.gestures.is_some()
                     && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-gestures" && rev>=1)
                 {
@@ -2288,6 +2301,7 @@ impl Live {
             self.mounted.insert(
                 d.key,
                 Mounted {
+                    gesture_binding,
                     paint_targets,
                     inherited_motion,
                     color_motion,

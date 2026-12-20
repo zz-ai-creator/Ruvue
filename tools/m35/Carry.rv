@@ -1,0 +1,20 @@
+<template>
+  <window width="480px" height="200px">
+    <button native-ref="carry" @drag="dragging" @dragend="finish" @dragcancel="cancel">{{ active ? 'Release' : 'Carry' }}</button>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { active:bool, status:String, moves:i32 }
+impl State {
+    fn dragging(&mut self, x:f64, y:f64) {
+        self.active=true;
+        self.moves+=1;
+        self.status=format!("Moving {}",self.moves);
+    }
+    fn finish(&mut self) { self.status=format!("Done {}",self.moves); self.active=false; }
+    fn cancel(&mut self) { self.status="Cancelled".into(); self.active=false; }
+}
+</script>
+<style>button { width:120px; height:40px; }</style>

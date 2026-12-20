@@ -1,0 +1,11 @@
+[
+ {"pointerDown":[20,20]},
+ {"pointerMove":[164,22]},
+ {"assertVisible":"Release"},
+ {"assertVisible":"Moving 1"},
+ {"pointerMove":[288,46]},
+ {"assertVisible":"Moving 2"},
+ {"pointerUp":[288,46]},
+ {"assertVisible":"Done 2"},
+ {"assertVisible":"Carry"}
+]
