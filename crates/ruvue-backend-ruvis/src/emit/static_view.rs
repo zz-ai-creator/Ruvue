@@ -206,6 +206,40 @@ impl Emit for ListSource {
     }
 }
 
+// Share the constructor, never the evaluating instance or the listener
+// destination. All other indices (guard, list, next, write, etc.) are part
+// of the exact key. Rust literals stay escaped by Emit.
+fn constructors(
+    kind: &str,
+    items: impl Iterator<Item = (usize, String)>,
+    defs: &mut String,
+) -> Vec<String> {
+    use std::fmt::Write;
+    let rows: Vec<_> = items.collect();
+    let mut counts = BTreeMap::new();
+    for (_, body) in &rows {
+        *counts.entry(body).or_insert(0usize) += 1;
+    }
+    let mut ids = BTreeMap::new();
+    rows.iter()
+        .map(|(site, body)| {
+            if counts[body] == 1 {
+                return format!("{kind}{{site:{site},{body}}}");
+            }
+            let id = ids.entry(body).or_insert_with(|| {
+                let id = defs.len();
+                writeln!(
+                    defs,
+                    "#[inline(never)] fn bind_{id}(site:usize)->{kind}{{{kind}{{site,{body}}}}}"
+                )
+                .unwrap();
+                id
+            });
+            format!("bind_{id}({site})")
+        })
+        .collect()
+}
+
 pub(super) fn bindings(plan: &Plan) -> String {
     let slots: Vec<_> = (0..plan.slots.len())
         .map(|i| format!("rvView{i}"))
@@ -232,6 +266,50 @@ pub(super) fn bindings(plan: &Plan) -> String {
         .keys()
         .map(|k| format!("{k:?}=>{k:?},"))
         .collect::<String>();
+    let mut defs = String::new();
+    let slot_rows = constructors(
+        "Slot",
+        plan.slots.iter().map(|s| {
+            (
+                s.site,
+                format!(
+                    "guard: {},ty: {},expr: {},write: {},mount: {},each: {}",
+                    s.guard.emit(),
+                    s.ty.emit(),
+                    s.expr.emit(),
+                    s.write.emit(),
+                    s.mount.emit(),
+                    s.each.emit()
+                ),
+            )
+        }),
+        &mut defs,
+    )
+    .join(",");
+    let event_rows = constructors(
+        "Event",
+        plan.events.values().map(|e| {
+            (
+                e.site,
+                format!(
+                    "list: {},name: {},args: {},assign: {},next: {}",
+                    e.list.emit(),
+                    e.name.emit(),
+                    e.args.emit(),
+                    e.assign.emit(),
+                    e.next.emit()
+                ),
+            )
+        }),
+        &mut defs,
+    );
+    let event_rows = plan
+        .events
+        .keys()
+        .zip(event_rows)
+        .map(|(name, body)| format!("({},{body})", name.emit()))
+        .collect::<Vec<_>>()
+        .join(",");
     format!(
         r#"
 const KINDS:&[Kind]=&[{kinds}];
@@ -241,12 +319,11 @@ const FLAGS:&[usize]=&[];
 fn handler(name:&str)->&'static str{{match name{{{handlers}_=>unreachable!()}}}}
 fn binding_plan()->&'static ruvue_runtime::view::Plan {{
  use ruvue_runtime::view::*;
+ {defs}
  static PLAN:std::sync::OnceLock<Plan>=std::sync::OnceLock::new();
- PLAN.get_or_init(||Plan{{slots:{},events:{},sites:{},script_factories:Vec::new()}})
+ PLAN.get_or_init(||Plan{{slots:vec![{slot_rows}],events:std::collections::BTreeMap::from([{event_rows}]),sites:{},script_factories:Vec::new()}})
 }}
 "#,
-        plan.slots.emit(),
-        plan.events.emit(),
         plan.sites.emit()
     )
 }

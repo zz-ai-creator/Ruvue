@@ -14,7 +14,7 @@ pub(crate) struct Style {
     animation_input: Option<std::sync::Arc<motion::AnimationInput>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) important: Vec<String>,
-    layout: BTreeMap<String, String>,
+    pub(crate) layout: BTreeMap<String, String>,
     #[serde(skip)]
     pub(crate) flex_declaration: Option<usize>,
     #[serde(skip)]
@@ -2557,9 +2557,12 @@ impl Style {
         )
     }
     pub fn text(&self, id: usize) -> String {
+        self.text_value(&format!("STRINGS[{id}].into()"))
+    }
+    pub(crate) fn text_value(&self, value: &str) -> String {
         let ink = self.text_ink();
         format!(
-            "ui::Visual::Text(STRINGS[{id}].into(), {:?}, {}, {ink})",
+            "ui::Visual::Text({value}, {:?}, {}, {ink})",
             self.size.unwrap_or(16.),
             self.weight.unwrap_or(400)
         )

@@ -153,12 +153,7 @@ pub(super) fn semantics(n: &UiNode, link: &mut Link) -> Result<bool, String> {
 }
 
 pub(super) fn emit_runs(out: &mut String, node: &StaticNode, link: &Link) {
-    write!(
-        out,
-        "runs:&{:?},href:{:?},run_styles:&[",
-        link.runs, link.href
-    )
-    .unwrap();
+    out.push_str("run_styles:&[");
     if !link.runs.is_empty() || node.live_styles.iter().any(|s| !s.runs.is_empty()) {
         for style in node.live_styles.iter() {
             write!(out, "&{:?},", style.runs).unwrap();

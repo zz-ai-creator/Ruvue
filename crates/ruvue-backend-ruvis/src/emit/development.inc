@@ -163,81 +163,31 @@ fn main() {
 }
 
 fn templates() -> ViewTable<Template> {
-    table(document().nodes.iter().map(template))
-}
-fn template(node:&rvui::Node)->Template{
-    let b=&node.bindings;
     let doc=document();
-    let source=node.style_owner.map_or(node,|i|&doc.nodes[i]);
-    let ids=source.styles.clone();
-    let data=table(ids.iter().map(|&i|&doc.styles[i]));
-    let variants=data.iter().copied();
-    let literal=node.literal;
-    let mut pool = HashMap::new();
-    let styles = table(ids.iter().copied().map(|id| {
-        pool.entry(id).or_insert_with(|| {
-            let decoded = decode_style(&document().styles[id], literal);
-            std::rc::Rc::new(decoded)
-        }).clone()
-    }));
-    let effects=styles.clone();
-    let layouts=ids.clone();
-    let viewport:Vec<bool>=variants.clone().map(|v|v.layout.values().any(|v|matches!(v,rvui::LayoutValue::Formula(..)))).collect();
-    let inherited=source.inherited.clone();
-    let lookup=source.lookup.clone();
-    let role=b.role.bind();
-    let state=if role==Some("combobox") && b.expanded.is_some(){&b.expanded}
-        else if b.selected.is_some(){&b.selected}else{&b.checked};
-    let image=if let Some(image)=&b.image {
-        let mut files=BTreeMap::new();
-        for (name,(key,path)) in &image.paths {
-            let key=symbol(key);
-            let path=path.clone();
-            let load: std::sync::Arc<dyn Fn() -> ImageBytes + Send + Sync> =
-                std::sync::Arc::new(move || {
-                    std::fs::read(&path)
-                        .map(std::borrow::Cow::Owned)
-                        .map_err(|e| e.to_string())
-                });
-            files.insert(name.clone(), (key, load));
-        }
-        Some(std::rc::Rc::new(ImageSpec {
-            src: image.literal.bind(),
-            load: b.load.bind(),
-            error: b.error.bind(),
-            lookup: Box::new(move |name| files.get(name).cloned()),
-            styles: table(variants.clone().map(image_style)),
-        }))
-    }else{None};
-    let layout_doc=document();
-    let editor_doc=document();
-    Template {
-        source_tag: node.source_tag.bind(),
-        image,
-        role,
-        choice_model: b.choice_model.bind(),
-        radio_group: b.radio_group.bind(),
-        native_choice: matches!(node.tag.as_str(),"input" | "progress" | "select") && b.editor.is_none(),
-        state: state.bind(),
-        event: b.click.bind(),
-        layout_event: b.layout_event.bind(),
-        parent: node.parent.bind(),
-        switch: node.switch.bind(),
-        literal_text: literal,
-        runs: table(b.runs.iter().map(Bind::bind)),
-        href: b.href.bind(),
-        run_styles: table(variants.clone().map(|v| table(v.runs.iter().copied()))),
-        class_fields: table(node.classes.iter().map(Bind::bind)),
-        inline: table(b.inline.iter().map(Bind::bind)),
-        keys: table(b.keys.iter().map(|k| KeyBinding {
-            key: k.key.bind(),
-            pressed: k.pressed.bind(),
-            prevent: k.prevent.bind(),
-            handler: k.handler.bind(),
-            generation: k.generation.bind(),
-        })),
-        language: data[0].language.bind(),
-        mask: node.mask.bind(),
+    let pool=ruvue_runtime::view::pool::Pool::build(doc.nodes.iter().enumerate().map(|(i,n)|
+        (n.parent,(n.style_owner.unwrap_or(i),n.literal.is_some(),n.mask))));
+    let mut paints=HashMap::new();
+    let bases=std::rc::Rc::new(layout_bases(&doc.styles));
+    let blocks:Vec<_>=pool.payloads.iter().map(|&(owner,literal,mask)|{
+        let source=&doc.nodes[owner];
+        let ids=source.styles.clone();
+        let data=table(ids.iter().map(|&i|&doc.styles[i]));
+        let variants=data.iter().copied();
+        let styles=table(ids.iter().copied().map(|id|paints.entry((id,literal)).or_insert_with(||
+            std::rc::Rc::new(decode_style(&doc.styles[id],literal,decode_layout(&doc.styles[id].layout,[0.,0.],&bases[id])))).clone()));
+        let effects=styles.clone();
+        let layouts=ids.clone();
+        let bases=bases.clone();
+        let viewport:Vec<bool>=variants.clone().map(|v|v.layout.values().any(|v|matches!(v,rvui::LayoutValue::Formula(..)))).collect();
+        let inherited=source.inherited.clone();
+        let lookup=source.lookup.clone();
+        let layout_doc=document();
+        let editor_doc=document();
+        std::rc::Rc::new(TemplateBlock {
+            run_styles: table(variants.clone().map(|v| table(v.runs.iter().copied()))),
+            resize: table(data.iter().copied().map(|v| v.resize)),
+                    language: data[0].language.bind(),
+        mask,
         motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
             *g >= ((document().breakpoints.len() * 2 + 1) << document().switches) * 2
         }),
@@ -264,7 +214,7 @@ fn template(node:&rvui::Node)->Template{
         effects: Box::new(move |i| effects[i].3.clone()),
         style: Box::new(move |i, vp| {
             let layout = if viewport[i] {
-                decode_layout(&layout_doc.styles[layouts[i]].layout, vp)
+                decode_layout(&layout_doc.styles[layouts[i]].layout, vp,&bases[layouts[i]])
             } else {
                 styles[i].0.clone()
             };
@@ -278,6 +228,66 @@ fn template(node:&rvui::Node)->Template{
                 text_style(v),
             )
         }),
+
+        })
+    }).collect();
+    table(doc.nodes.iter().zip(pool.slots()).map(|(node,id)|template(node,blocks[id].clone())))
+}
+fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
+    let b=&node.bindings;
+    let doc=document();
+    let source=node.style_owner.map_or(node,|i|&doc.nodes[i]);
+    let variants=source.styles.iter().map(|&id|&doc.styles[id]);
+    let literal=node.literal;
+    let role=b.role.bind();
+    let state=if role==Some("combobox") && b.expanded.is_some(){&b.expanded}
+        else if b.selected.is_some(){&b.selected}else{&b.checked};
+    let image=if let Some(image)=&b.image {
+        let mut files=BTreeMap::new();
+        for (name,(key,path)) in &image.paths {
+            let key=symbol(key);
+            let path=path.clone();
+            let load: std::sync::Arc<dyn Fn() -> ImageBytes + Send + Sync> =
+                std::sync::Arc::new(move || {
+                    std::fs::read(&path)
+                        .map(std::borrow::Cow::Owned)
+                        .map_err(|e| e.to_string())
+                });
+            files.insert(name.clone(), (key, load));
+        }
+        Some(std::rc::Rc::new(ImageSpec {
+            src: image.literal.bind(),
+            load: b.load.bind(),
+            error: b.error.bind(),
+            lookup: Box::new(move |name| files.get(name).cloned()),
+            styles: table(variants.clone().map(image_style)),
+        }))
+    }else{None};
+    Template {
+        block,
+        source_tag: node.source_tag.bind(),
+        image,
+        role,
+        choice_model: b.choice_model.bind(),
+        radio_group: b.radio_group.bind(),
+        native_choice: matches!(node.tag.as_str(),"input" | "progress" | "select") && b.editor.is_none(),
+        state: state.bind(),
+        event: b.click.bind(),
+        layout_event: b.layout_event.bind(),
+        parent: node.parent.bind(),
+        switch: node.switch.bind(),
+        literal_text: literal,
+        runs: table(b.runs.iter().map(Bind::bind)),
+        href: b.href.bind(),
+        class_fields: table(node.classes.iter().map(Bind::bind)),
+        inline: table(b.inline.iter().map(Bind::bind)),
+        keys: table(b.keys.iter().map(|k| KeyBinding {
+            key: k.key.bind(),
+            pressed: k.pressed.bind(),
+            prevent: k.prevent.bind(),
+            handler: k.handler.bind(),
+            generation: k.generation.bind(),
+        })),
         aria_current: b.aria_current.bind(),
         aria_modal: b.aria_modal.bind(),
         viewport_modal: b.viewport_modal.bind(),
@@ -324,7 +334,6 @@ fn template(node:&rvui::Node)->Template{
         password: b.password.bind(),
         form_events: b.form_events.bind(),
         button_action: b.button_action.bind(),
-        resize: table(data.iter().copied().map(|v| v.resize)),
         popup: b.popup.bind(),
         fragments: table(b.fragments.iter().map(Bind::bind)),
         list: b.list.bind(),

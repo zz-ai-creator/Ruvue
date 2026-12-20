@@ -1,5 +1,6 @@
 //! Typed view expressions. Only data crosses the compiler/host boundary.
 pub mod binary;
+pub mod pool;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]

@@ -1,0 +1,24 @@
+<template>
+  <div class="counter">
+    <button @click="add">Add {{ label }}</button>
+    <text>{{ label }} {{ count }} / {{ doubled }}</text>
+    <button @click="reset">Reset {{ label }}</button>
+  </div>
+</template>
+<script lang="rust">
+struct Props { label: String }
+#[derive(Default)]
+struct State { count: i32 }
+impl State {
+    fn add(&mut self) { self.count = self.count.saturating_add(1); }
+    fn reset(&mut self) { self.count = 0; }
+    fn doubled(&self) -> i32 { self.count.saturating_mul(2) }
+}
+</script>
+<style scoped>
+.counter { display:flex; flex-direction:row; gap:8px; align-items:center; }
+button { background:#e1f3ef; color:#085448; border-radius:5px; width:96px; height:32px; }
+text { width:106px; }
+button:hover { background:#c9eae2; }
+button:focus-visible { border:2px solid #158274; }
+</style>

@@ -213,6 +213,11 @@ impl Program {
         let root = &ui.nodes[0];
         let mut nodes = Vec::new();
         let mut dictionary = BTreeMap::new();
+        // A matching input selector is sufficient, but not necessary, for
+        // sharing. After CSS resolution different selectors can converge.
+        // Canonical owners must always point directly to an earlier full row.
+        let mut owners = Vec::new();
+        let mut tables = BTreeMap::new();
         let mut pool = Vec::new();
         for (node, link) in ui.nodes.iter().zip(&self.links) {
             // Reuse only immutable tables. Literals and script bindings remain
@@ -288,8 +293,16 @@ impl Program {
                 "classes":node.class_fields,"mask":node.state_mask,"switch":switch,
                 "bindings":data
             });
-            if shared {
-                record["styleOwner"] = json!(owner);
+            let canonical = if shared {
+                owners[owner]
+            } else {
+                *tables
+                    .entry((styles.clone(), &node.inherited_ids, &node.lookup))
+                    .or_insert(node.id)
+            };
+            owners.push(canonical);
+            if canonical != node.id {
+                record["styleOwner"] = json!(canonical);
             } else {
                 record["inherited"] = json!(node.inherited_ids);
                 record["lookup"] = json!(node.lookup.iter().collect::<Vec<_>>());

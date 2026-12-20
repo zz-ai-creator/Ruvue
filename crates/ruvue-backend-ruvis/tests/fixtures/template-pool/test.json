@@ -1,0 +1,11 @@
+[
+  {"click":"Add Left"},
+  {"assertVisible":"Left 1 / 2"},
+  {"assertVisible":"Right 0 / 0"},
+  {"click":"Add Right"},
+  {"click":"Add Right"},
+  {"assertVisible":"Right 2 / 4"},
+  {"click":"Reset Left"},
+  {"assertVisible":"Left 0 / 0"},
+  {"assertVisible":"Right 2 / 4"}
+]

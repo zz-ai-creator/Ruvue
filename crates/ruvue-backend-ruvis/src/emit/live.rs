@@ -2584,6 +2584,55 @@ fn dispatch(out: &mut String, functions: &mut BTreeMap<String, usize>, start: us
     write!(out, "{field}:dispatch_{id},").unwrap();
 }
 
+// Build one typed constructor per common ordered layout prefix. The suffix
+// remains local to the variant. No string parsing, no runtime CSS cascade.
+fn layout_bases(ui: &StaticUi) -> (Vec<String>, Vec<String>) {
+    let mut distinct = BTreeMap::new();
+    let mut variants = Vec::new();
+    for node in &ui.nodes {
+        for style in node.live_styles.iter() {
+            let base = node.layout_base(style);
+            let key = (base, &style.layout);
+            let next = distinct.len();
+            variants.push(*distinct.entry(key).or_insert(next));
+        }
+    }
+    let mut declarations = vec![Vec::new(); distinct.len()];
+    for ((base, fields), id) in distinct {
+        if !base.is_empty() {
+            declarations[id].push(base);
+        }
+        declarations[id].extend(fields.iter().map(|(k, v)| format!("s.{k} = {v};")));
+    }
+    let lengths = ruvue_view::pool::bases(&declarations);
+    let mut bases = BTreeMap::new();
+    let mut defs = Vec::new();
+    let mut layouts = Vec::new();
+    for (row, n) in declarations.iter().zip(lengths) {
+        let initial = if n == 0 {
+            "Style::default()".to_owned()
+        } else {
+            let i=bases.entry(&row[..n]).or_insert_with(||{
+                let i=defs.len();
+                let prefix=row[..n].concat();
+                defs.push(format!("#[inline(never)] fn layout_base_{i}(_vp:[f32;2])->Style{{let mut s=Style::default();{prefix}s}}"));
+                i
+            });
+            format!("layout_base_{i}(_vp)")
+        };
+        layouts.push(if n == row.len() {
+            initial
+        } else {
+            let delta = row[n..].concat();
+            format!("{{ let mut s = {initial}; {delta}s }}")
+        });
+    }
+    (
+        defs,
+        variants.into_iter().map(|i| layouts[i].clone()).collect(),
+    )
+}
+
 fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     let root = &ui.nodes[0];
     writeln!(
@@ -2612,12 +2661,17 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     // Intern by the complete emitted value, including bindings. Keep identity,
     // common actions and variant tables in the row, outside the shared record.
     let mut functions = BTreeMap::new();
+    let mut rows = Vec::new();
+    let mut bodies = Vec::new();
+    let (layout_defs, layouts) = layout_bases(ui);
+    let mut layouts = layouts.iter();
     let mut options = BTreeMap::<String, usize>::new();
     for (node, link) in ui.nodes.iter().zip(links) {
         let switch = ui
             .controls
             .iter()
             .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
+        let row_start = out.len();
         writeln!(out, "Template{{source_tag:{:?},", node.source_tag).unwrap();
         let mut attrs = String::new();
         writeln!(
@@ -2671,7 +2725,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
-        inline::emit_runs(out, node, link);
+        write!(out, "runs:&{:?},href:{:?},", link.runs, link.href).unwrap();
         writeln!(attrs, "vector:{:?},", link.vector).unwrap();
         writeln!(
             attrs,
@@ -2694,6 +2748,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(out, "literal_text:{:?},", node.resource("text")).unwrap();
+        rows.push(out.split_off(row_start));
+        inline::emit_runs(out, node, link);
         writeln!(out, "language:{:?},", node.styles[0].language).unwrap();
         write!(
             attrs,
@@ -2856,7 +2912,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let start = out.len();
         out.push_str("(variant:usize,vp:[f32;2])->(Style,Visual,Extras){static STYLES:&[fn([f32;2])->(Style,Visual,Extras)]=&[");
         for style in node.live_styles.iter() {
-            let (layout, mut visual) = node.styled(style);
+            let layout = layouts.next().unwrap();
+            let mut visual = if matches!(node.primitive.as_str(), "text" | "span" | "br") {
+                style.text_value("String::new()")
+            } else {
+                node.visual(style)
+            };
             if let Some(svg) = &link.vector {
                 let data = svg.replace("currentColor", &style.svg_color());
                 visual = format!(
@@ -2872,9 +2933,45 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         }
         out.push_str("];STYLES[variant](vp)}");
         dispatch(out, &mut functions, start, "style");
-        out.push_str("},\n");
+        bodies.push((node.parent, out.split_off(row_start)));
     }
+    let pool = ruvue_view::pool::Pool::build(bodies.into_iter());
+    let mut rows = rows.iter();
+    for &instance in &pool.instances {
+        let template = &pool.templates[instance];
+        for (offset, id) in template.iter().enumerate() {
+            let row = rows.next().unwrap();
+            if template.len() == 1 {
+                writeln!(out, "{row}block:&BLOCK_{id}}},").unwrap();
+            } else {
+                writeln!(out, "{row}block:SUBTREE_{instance}[{offset}]}},").unwrap();
+            }
+        }
+    }
+    debug_assert!(rows.next().is_none());
     out.push_str("];\n");
+    for (id, sequence) in pool
+        .templates
+        .iter()
+        .enumerate()
+        .filter(|(_, seq)| seq.len() > 1)
+    {
+        write!(out, "const SUBTREE_{id}:&[&TemplateBlock]=&[").unwrap();
+        for index in sequence {
+            write!(out, "&BLOCK_{index},").unwrap();
+        }
+        out.push_str("];\n");
+    }
+    for (id, body) in pool.payloads.iter().enumerate() {
+        writeln!(
+            out,
+            "static BLOCK_{id}:TemplateBlock=TemplateBlock{{{body}}};"
+        )
+        .unwrap();
+    }
+    for def in layout_defs {
+        writeln!(out, "{def}").unwrap();
+    }
     for (body, id) in functions {
         writeln!(out, "fn dispatch_{id}{body}").unwrap();
     }
@@ -3308,14 +3405,25 @@ impl Live {
             "scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?;",
         );
     }
-    if !shared {
-        // Dynamic documents own all fields and keep the flat representation.
+    if shared {
+        // Dynamic bindings belong to the occurrence. Share only decoded paint
+        // and variant tables; a new document creates a new set of blocks.
+        let (head, rest) = out.split_once("// @template_options").unwrap();
+        let (options, tail) = rest.split_once("\n}").unwrap();
+        out = format!(
+            "{}}}{tail}",
+            head.replace("// @instance_options", options).replace(
+                "block: &'static TemplateBlock",
+                "block: std::rc::Rc<TemplateBlock>"
+            )
+        );
+    } else {
         out = out.replace(
             "// @template_options",
             r#"
     options: &'static TemplateOptions,
 }
-impl std::ops::Deref for Template {
+impl std::ops::Deref for TemplateBlock {
     type Target = TemplateOptions;
     fn deref(&self) -> &TemplateOptions { self.options }
 }
