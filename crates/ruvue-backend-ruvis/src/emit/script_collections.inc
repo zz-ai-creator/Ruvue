@@ -74,19 +74,26 @@ fn collection(s:&mut Scene,h:Handle,slot:&mut Slot,cmd:app::Collection)->Option<
             }
             /* @list_navigation */ return moved(s.scroll_to(h,*offset).ok()?)
         }
-        Grid{name,size,tracks}=>{
+        Grid{ref name,size,tracks}|MergedGrid{ref name,size,tracks,..}=>{
             if slot.collection.is_some(){return None}
-            let g=ui::VirtualGrid::new(size[0],size[1],tracks[0],tracks[1]).ok()?;
+            let mut g=ui::VirtualGrid::new(size[0],size[1],tracks[0],tracks[1]).ok()?;
+            if let MergedGrid{merges,..}=cmd {
+                g.merges=merges.into_iter().map(|[start,end]|ui::GridRange{start,end}).collect();
+            }
             let cells=Labels::default();
             let provider=cells.clone();
-            s.virtual_grid(h,&name,g,move |p|provider.borrow().get(&p).cloned().unwrap_or_default()).ok()?;
+            s.virtual_grid(h,name,g,move |p|provider.borrow().get(&p).cloned().unwrap_or_default()).ok()?;
             slot.collection=Some(Store::Grid(cells,0));
         }
         other=>{
             let Store::Grid(cells,bytes)=slot.collection.as_mut()? else{return None};
             let grid=s.grid(h)?;
             match other{
-                Cells(changes)=>{
+                Cells(mut changes)=>{
+                    // Normalize before validation so two aliases cannot bypass duplicate checks.
+                    for (p,_) in &mut changes {
+                        if let Some(region)=grid.merges.iter().find(|r|r.contains(*p)){*p=region.start;}
+                    }
                     let mut values=cells.borrow_mut();
                     let mut ranges=vec![];
                     let mut total=*bytes;

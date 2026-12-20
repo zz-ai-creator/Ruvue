@@ -13,6 +13,13 @@ pub enum Collection {
         size: [usize; 2],
         tracks: [f64; 2],
     },
+    /// Create a grid with disjoint half-open regions. Members share the top-left value.
+    MergedGrid {
+        name: String,
+        size: [usize; 2],
+        tracks: [f64; 2],
+        merges: Vec<[[usize; 2]; 2]>,
+    },
     Cells(Vec<([usize; 2], String)>),
     Freeze([usize; 2]),
     Resize(usize, usize, f64),
@@ -32,7 +39,18 @@ impl Collection {
                     })
                     && rows.iter().map(|r| r.2.len()).sum::<usize>() <= 4_194_304
             }
-            Self::Grid { name, size, tracks } => {
+            Self::Grid { name, size, tracks }
+            | Self::MergedGrid {
+                name, size, tracks, ..
+            } => {
+                if let Self::MergedGrid { merges, .. } = self
+                    && (merges.len() > 1024
+                        || merges.iter().any(|[start, end]| {
+                            (0..2).any(|axis| start[axis] >= end[axis] || end[axis] > size[axis])
+                        }))
+                {
+                    return false;
+                }
                 !name.trim().is_empty()
                     && name.len() <= 4096
                     && size.iter().all(|v| (1..=1_000_000).contains(v))
@@ -57,6 +75,17 @@ mod tests {
             serde_json::from_str(r#"{"grid":{"name":"g","size":[10,20],"tracks":[20,30]}}"#)
                 .unwrap();
         assert!(cmd.valid());
+        let merged = |merges| Collection::MergedGrid {
+            name: "sheet".into(),
+            size: [20, 4],
+            tracks: [24., 64.],
+            merges,
+        };
+        let region = [[18, 2], [20, 4]];
+        assert!(merged(vec![region]).valid());
+        assert!(!merged(vec![region; 1025]).valid());
+        assert!(!merged(vec![[[18, 2], [21, 4]]]).valid());
+        assert!(!merged(vec![[[18, 2], [18, 4]]]).valid());
         assert!(!Collection::Cells(vec![([1, 2], "a".repeat(4097))]).valid());
     }
 }
