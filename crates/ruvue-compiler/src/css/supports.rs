@@ -68,6 +68,57 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
         }) else {
             return condition(q, depth + 1);
         };
+        let property = physical_size(&key);
+        if matches!(
+            property,
+            "width" | "height" | "max-width" | "max-height" | "min-width" | "min-height"
+        ) {
+            let max = property.starts_with("max-");
+            let supported = match q.next()? {
+                Token::Number { value, .. } => *value == 0.,
+                Token::Percentage { unit_value, .. } => *unit_value >= 0.,
+                Token::Dimension { value, unit, .. } => {
+                    *value >= 0.
+                        && matches!(
+                            unit.to_ascii_lowercase().as_str(),
+                            "px" | "em"
+                                | "rem"
+                                | "vw"
+                                | "vh"
+                                | "in"
+                                | "cm"
+                                | "mm"
+                                | "q"
+                                | "pc"
+                                | "pt"
+                        )
+                }
+                Token::Ident(name) => match name.to_ascii_lowercase().as_str() {
+                    "inherit" | "initial" | "unset" | "revert" | "revert-layer" => {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    "auto" => !max,
+                    "none" => max,
+                    _ => false,
+                },
+                _ => return Err(ParseError::unexpected_token()),
+            };
+            q.expect_exhausted()?;
+            return Ok(supported);
+        }
+        // There is no native system-font shorthand. Ordinary longhand
+        // families remain available and inherited font is handled separately.
+        if key == "font" {
+            let name = q.expect_ident_cloned()?;
+            q.expect_exhausted()?;
+            return match name.to_ascii_lowercase().as_str() {
+                "inherit" => Ok(true),
+                "initial" | "unset" | "revert" | "revert-layer" => {
+                    Err(ParseError::unexpected_token())
+                }
+                _ => Ok(false),
+            };
+        }
         let start = q.position();
         while let Ok(token) = q.next() {
             if token.is_parse_error() || matches!(token, Token::Semicolon | Token::Delim('!')) {
@@ -139,4 +190,29 @@ fn selector_query_uses_the_real_matching_grammar() {
             .collect::<Vec<_>>(),
         ["green", "blue"]
     );
+}
+
+#[test]
+fn size_and_system_font_queries_distinguish_known_fallbacks() {
+    for (test, expected) in [
+        ("inline-size:1rem", true),
+        ("block-size:-1px", false),
+        ("min-width:12%", true),
+        ("max-height:none", true),
+        ("max-block-size:stretch", false),
+        ("width:3deg", false),
+        ("font:menu", false),
+        ("font:inherit", true),
+    ] {
+        let css = format!(
+            "@supports ({test}) {{ .yes {{ color:red }} }} @supports not ({test}) {{ .no {{ color:blue }} }}"
+        );
+        let rules = parse(&css, 0).unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(
+            rules[0].class,
+            if expected { "yes" } else { "no" },
+            "{test}"
+        );
+    }
 }

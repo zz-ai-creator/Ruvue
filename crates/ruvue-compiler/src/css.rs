@@ -1911,13 +1911,26 @@ impl<'i> DeclarationParser<'i> for Properties<'_, '_> {
         Ok(out)
     }
 }
+// The layout backend currently has horizontal writing axes. Canonicalize
+// before cascade so physical and logical constraints compete in source order.
+fn physical_size(key: &str) -> &str {
+    match key {
+        "inline-size" => "width",
+        "block-size" => "height",
+        "min-inline-size" => "min-width",
+        "min-block-size" => "min-height",
+        "max-inline-size" => "max-width",
+        "max-block-size" => "max-height",
+        _ => key,
+    }
+}
 fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>> {
     let canonical;
     let key = if key.starts_with("--") {
         key
     } else {
         canonical = key.to_ascii_lowercase();
-        match canonical.as_str() {
+        match physical_size(&canonical) {
             "grid-gap" => "gap",
             "grid-row-gap" => "row-gap",
             "grid-column-gap" => "column-gap",
@@ -1941,7 +1954,7 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
             | "-webkit-align-self"
             | "-webkit-justify-content"
             | "-webkit-order" => &canonical[8..],
-            _ => &canonical,
+            other => other,
         }
     };
     let joined = parts.join(" ");

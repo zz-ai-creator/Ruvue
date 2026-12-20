@@ -271,3 +271,35 @@ for index in range(3):
         steps.append({"assertBounds":dict(label=name,width=width,height=height,tolerance=0)})
 check_hosts(steps, "logical ancestor overlap, specificity and invalidation passed")
 compare_browser(steps, "logical ancestor")
+
+# Check both orders of physical/logical cascade, min/max constraints and
+# resetting the maximum after live invalidation.
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="360px">
+  <div class="stack">
+    <input type="checkbox" aria-label="Toggle" v-model="state"/>
+    <button class="axis">Axis</button>
+    <button class="limits">Limits</button>
+  </div>
+</window></template>
+<script lang="rust">type State=bool;</script>
+<style>
+.stack {display:flex;flex-direction:column;align-items:flex-start;}
+.axis {width:86px;inline-size:112px;block-size:56px;height:35px;}
+.limits {inline-size:130px;block-size:40px;max-inline-size:94px;min-block-size:47px;}
+@supports (inline-size: 1rem) and (max-block-size: none) {
+  .stack:has(input:checked) .limits {max-inline-size:none;min-block-size:0px;}
+}
+@supports not (block-size: 1deg) {
+  .stack:has(input:checked) .axis {min-inline-size:132px;max-block-size:30px;}
+}
+</style>""", encoding="utf8")
+steps = []
+for index in range(3):
+    if index:
+        steps.append({"click": "Toggle"})
+    for label, normal, selected in (("Axis", (112, 35), (132, 30)), ("Limits", (94, 47), (130, 40))):
+        width, height = selected if index == 1 else normal
+        steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
+check_hosts(steps, "logical sizing, physical cascade, feature conditions and rollback passed")
+compare_browser(steps, "logical sizing")

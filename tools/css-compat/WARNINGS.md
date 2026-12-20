@@ -2,22 +2,21 @@
 
 ## Selector and state audit after b6dbcfc
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 72. The 47 categories and 9,755 expanded diagnostics became 44 categories and 4,259 diagnostics. The six primary sheets produced 29 (Pure), 106 (Pico), 99 (Bulma), 106 (Bootstrap), 28 (Tailwind) and 1,612 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 72. The 47 categories and 9,755 expanded diagnostics became 43 categories and 4,098 diagnostics. The six primary sheets produced 29 (Pure), 104 (Pico), 94 (Bulma), 103 (Bootstrap), 28 (Tailwind) and 1,545 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
-Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 640 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,453), relational selectors (672), logical selectors (514) and forced-color queries (504). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
+Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 614 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,358), relational selectors (672), logical selectors (508) and forced-color queries (504). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
 
-More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color and feature-query diagnostics also increased. The backend reported 236 events, up from 208. In particular, newly matched Pico rules expose background attachment and scroll behavior resets.
+More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color diagnostics also increased. Size and single-keyword system font conditions now evaluate the available capabilities. The 60 former feature-query diagnostics disappear because the sampled unsupported values evaluate false. This does not implement stretch sizing or native system-font shorthands. The backend reported 236 events, up from 208. In particular, newly matched Pico rules expose background attachment and scroll behavior resets.
 
 | Diagnostic | b6dbcfc | Current | Change |
 |---|---:|---:|---:|
-| `selector/pseudo-element` | 3513 | 1453 | -2060 |
+| `selector/pseudo-element` | 3513 | 1358 | -2155 |
 | `selector/relational` | 1539 | 672 | -867 |
-| `selector/logical` | 1802 | 514 | -1288 |
+| `selector/logical` | 1802 | 508 | -1294 |
 | `parse/@media-forced-colors` | 328 | 504 | +176 |
 | `selector/pseudo-class` | 1329 | 453 | -876 |
 | `selector/sibling` | 186 | 118 | -68 |
 | `selector/attribute` | 454 | 72 | -382 |
-| `parse/@supports` | 57 | 60 | +3 |
 | `parse/@starting-style` | 36 | 48 | +12 |
 | `style/vendor` | 44 | 44 | +0 |
 | `value/variable-or-expression` | 33 | 34 | +1 |
@@ -56,6 +55,7 @@ More branches now reach nested conditions and keyframe binding. The 24 newly exp
 | `style/word-spacing` | 1 | 1 | +0 |
 | `parse/@media-prefers-color-scheme` | 9 | 0 | -9 |
 | `parse/@media-width` | 36 | 0 | -36 |
+| `parse/@supports` | 57 | 0 | -57 |
 | `selector/nested-compound` | 20 | 0 | -20 |
 | `style/unset` | 2 | 0 | -2 |
 

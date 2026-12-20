@@ -2578,6 +2578,11 @@ impl Style {
                     self.layout.insert(path, format!("length({raw})"));
                     return Some(());
                 }
+                let v = if matches!(key, "max-width" | "max-height") && v == "none" {
+                    "auto"
+                } else {
+                    v
+                };
                 if v == "auto" && auto {
                     self.viewport.remove(&path);
                 }
