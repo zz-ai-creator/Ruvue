@@ -301,6 +301,7 @@ pub(super) struct Graph {
 impl Graph {
     pub fn expand(path: &Path, src: &str, c: &mut Component, resolver: Resolver) -> ResultAt<Self> {
         let mut g = Self {
+            contracts: std::mem::take(&mut c.imported_apis),
             resolver,
             next_offset: src.len() + 1,
             ..Self::default()

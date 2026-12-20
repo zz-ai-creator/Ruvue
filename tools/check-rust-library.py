@@ -170,6 +170,16 @@ scenario="test.json"
         write(kit / "src/Panel.rv", (cases / "Panel.rv").read_text())
         write(entry, (cases / "App.rv").read_text())
         run(kit, "prepare")
+        contracts = run(app, "context")["components"]
+        panels = [api for path, api in contracts.items() if Path(path).name == "Panel.rv"]
+        assert len(panels) == 1, contracts
+        panel = panels[0]
+        assert panel["slots"] == ["default", "title"], panel
+        assert set(panel["props"]) == {"label"} and panel["props"]["label"]["required"]
+        assert panel["rustNames"]["emits"] == {"changed": "Changed"}
+        assert set(panel["exposed"]) == {"total"} and not panel["models"]
+        assert "count" not in json.dumps(panel)
+        print("Public panel contract", panel, flush=True)
         tree = run(app, "tree")
         groups = {e["label"]: e["bounds"] for e in tree["elements"] if e.get("role") == "Group"}
         assert set(groups) == {"Consumer", "Library"}
