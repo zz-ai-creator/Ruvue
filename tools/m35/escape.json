@@ -1,0 +1,12 @@
+[
+ {"key":"Escape"},
+ {"assertVisible":"A"},
+ {"key":"Tab"},
+ {"assertFocused":"First"},
+ {"key":"Escape"},
+ {"assertVisible":"AA"},
+ {"key":"Tab"},
+ {"assertFocused":"Second"},
+ {"key":"Escape"},
+ {"assertVisible":"AAB"}
+]

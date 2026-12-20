@@ -1,0 +1,18 @@
+<template>
+  <window width="320px" height="180px" @keydown.escape.prevent="escape">
+    <div>
+      <button>First</button>
+      <button @keydown.escape.prevent="child">Second</button>
+      <text>{{ status }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { status:String }
+impl State {
+    fn escape(&mut self) { self.status.push('A'); }
+    fn child(&mut self) { self.status.push('B'); }
+}
+</script>
+<style>html { padding:1px; } body { margin:0; }</style>
