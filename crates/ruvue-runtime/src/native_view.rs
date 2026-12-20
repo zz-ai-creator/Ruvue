@@ -1798,6 +1798,7 @@ impl NativeView {
                         old.as_ref(),
                         self.serial,
                         self.deltas && flat && !self.last.is_empty(),
+                        self.deltas && flat,
                     )?,
                 };
                 if let Some(raw) = encoded {

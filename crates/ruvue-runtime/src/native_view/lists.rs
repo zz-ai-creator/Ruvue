@@ -166,13 +166,14 @@ impl Table {
         old: Option<&Self>,
         revision: u64,
         delta: bool,
+        compact_supported: bool,
     ) -> Result<Option<String>> {
         // Keep the complete table within the same limit after any number of additions.
         let bytes = 2
             + self.keyed.values().map(|r| r.bytes).sum::<usize>()
             + self.order.len().saturating_sub(1);
-        let packed = bytes > crate::MAX_BYTES
-            && std::env::var("RUVUE_EXPERIMENTAL_WINDOW").is_ok_and(|id| !id.is_empty());
+        // Public fixed windows and the comparison harness share the native list decoder.
+        let packed = bytes > crate::MAX_BYTES && compact_supported;
         let bytes = if packed { compact_size(self)? } else { bytes };
         if bytes > crate::MAX_BYTES {
             if std::env::var("RUVUE_TRACE").as_deref() == Ok("1") {
@@ -510,14 +511,17 @@ mod tests {
                 .cells,
         )
         .insert("v1".into(), "1".into());
-        let raw = next.encode(Some(&original), 7, true).unwrap().unwrap();
+        let raw = next
+            .encode(Some(&original), 7, true, false)
+            .unwrap()
+            .unwrap();
         assert!(raw.starts_with('{'));
         assert_eq!(apply(&raw, &mut revision, &mut rows).unwrap(), None);
         assert_eq!(rows, snapshot(&next));
         assert_eq!(revision, 7);
         assert!(apply(&raw, &mut revision, &mut rows).is_err());
         let mut last = table(&["c", "a", "d", "e"]);
-        let raw = last.encode(Some(&next), 12, true).unwrap().unwrap();
+        let raw = last.encode(Some(&next), 12, true, false).unwrap().unwrap();
         assert!(!raw.contains("v0"));
         assert_eq!(
             apply(&raw, &mut revision, &mut rows).unwrap(),
@@ -526,13 +530,13 @@ mod tests {
         assert_eq!(rows, snapshot(&last));
         assert_eq!(
             table(&["c", "a", "d", "e"])
-                .encode(Some(&last), 13, true)
+                .encode(Some(&last), 13, true, false)
                 .unwrap(),
             None
         );
         assert_eq!(
             Table::default()
-                .encode(Some(&last), 14, true)
+                .encode(Some(&last), 14, true, false)
                 .unwrap()
                 .as_deref(),
             Some("[]")
@@ -557,11 +561,40 @@ mod tests {
         }
     }
     #[test]
+    fn native_flat_snapshot_uses_shared_schema_without_experimental_switch() {
+        let keys: Vec<_> = (0..100_000).map(|n| n.to_string()).collect();
+        let mut rows = Table::default();
+        for key in keys {
+            let cells = Cells::from([
+                ("rvKey".into(), key.clone()),
+                ("v0".into(), format!("item-{key:0>6}.txt")),
+                ("v1".into(), key.clone()),
+            ]);
+            let bytes = row_bytes(&cells).unwrap();
+            rows.order.push(key.clone());
+            rows.keyed.insert(
+                key,
+                Arc::new(Row {
+                    cells: Arc::new(cells),
+                    bytes,
+                    ..Default::default()
+                }),
+            );
+        }
+        assert_eq!(rows.encode(None, 1, false, false), Err(Error::Busy));
+        let raw = rows.encode(None, 1, false, true).unwrap().unwrap();
+        assert!(raw.len() <= crate::MAX_BYTES);
+        assert_eq!(unpack_window(&raw).unwrap().len(), 100_000);
+    }
+    #[test]
     fn list_growth_cannot_bypass_snapshot_limit() {
         let mut next = table(&["a", "b"]);
         Arc::get_mut(next.keyed.get_mut("a").unwrap())
             .unwrap()
             .bytes = crate::MAX_BYTES;
-        assert_eq!(next.encode(Some(&table(&["a"])), 2, true), Err(Error::Busy));
+        assert_eq!(
+            next.encode(Some(&table(&["a"])), 2, true, false),
+            Err(Error::Busy)
+        );
     }
 }
