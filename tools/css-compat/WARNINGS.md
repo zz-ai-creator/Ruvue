@@ -2,19 +2,21 @@
 
 ## Selector and state audit after b6dbcfc
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 77. The 47 categories and 9,755 expanded diagnostics became 45 categories and 6,265 diagnostics. The six primary sheets produced 29 (Pure), 134 (Pico), 106 (Bulma), 125 (Bootstrap), 28 (Tailwind) and 2,542 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 74. The 47 categories and 9,755 expanded diagnostics became 45 categories and 5,260 diagnostics. The six primary sheets produced 29 (Pure), 107 (Pico), 99 (Bulma), 106 (Bootstrap), 28 (Tailwind) and 2,112 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
-More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color and feature-query diagnostics also increased. The backend reported 229 events, up from 208.
+Filtered ordinals, logical relation branches and nesting prefixes reduced the previous 6,265 diagnostics to 5,260. The remaining 744 distinct category and fragment pairs still include selectors that share an underlying limitation.
+
+More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color and feature-query diagnostics also increased. The backend reported 233 events, up from 208. In particular, newly matched Pico rules expose background attachment and scroll behavior resets.
 
 | Diagnostic | b6dbcfc | Current | Change |
 |---|---:|---:|---:|
-| `selector/pseudo-element` | 3513 | 1764 | -1749 |
-| `selector/relational` | 1539 | 1313 | -226 |
-| `selector/logical` | 1802 | 1183 | -619 |
-| `selector/pseudo-class` | 1329 | 535 | -794 |
-| `selector/attribute` | 454 | 446 | -8 |
-| `parse/@media-forced-colors` | 328 | 410 | +82 |
-| `selector/sibling` | 186 | 128 | -58 |
+| `selector/pseudo-element` | 3513 | 1782 | -1731 |
+| `selector/logical` | 1802 | 1045 | -757 |
+| `selector/relational` | 1539 | 880 | -659 |
+| `selector/pseudo-class` | 1329 | 455 | -874 |
+| `parse/@media-forced-colors` | 328 | 422 | +94 |
+| `selector/sibling` | 186 | 106 | -80 |
+| `selector/attribute` | 454 | 92 | -362 |
 | `parse/@supports` | 57 | 60 | +3 |
 | `style/vendor` | 44 | 44 | +0 |
 | `parse/@starting-style` | 36 | 36 | +0 |
@@ -23,15 +25,15 @@ More branches now reach nested conditions and keyframe binding. The 24 newly exp
 | `parse/@media-hover` | 28 | 28 | +0 |
 | `parse/@media-pointer` | 24 | 24 | +0 |
 | `parse/@media-print` | 121 | 24 | -97 |
-| `selector/other` | 24 | 24 | +0 |
 | `value/animation-reference` | 0 | 24 | +24 |
 | `selector/nested-compound` | 20 | 20 | +0 |
-| `style/text-box` | 17 | 17 | +0 |
+| `style/text-box` | 17 | 18 | +1 |
 | `style/vertical-align` | 17 | 17 | +0 |
 | `style/display` | 14 | 14 | +0 |
+| `selector/other` | 24 | 12 | -12 |
+| `style/background` | 11 | 11 | +0 |
 | `style/pointer-events` | 11 | 11 | +0 |
-| `style/background` | 11 | 10 | -1 |
-| `style/scroll-behavior` | 7 | 7 | +0 |
+| `style/scroll-behavior` | 7 | 9 | +2 |
 | `style/text-rendering` | 7 | 7 | +0 |
 | `parse/@scope` | 6 | 6 | +0 |
 | `style/box-shadow` | 6 | 6 | +0 |

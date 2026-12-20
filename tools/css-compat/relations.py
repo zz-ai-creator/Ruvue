@@ -136,7 +136,7 @@ for theme, width in (("light",111),("dark",122)):
 # alternatives must not count First twice. A nonmember still occupies a DOM slot.
 (out / "App.rv").write_text("""<template>
 <window width="400px" height="400px">
-  <div class="list">
+  <div class="list" data-kind="items">
     <input class="controller" type="checkbox" aria-label="Include" v-model="state"/>
     <button class="member" data-row="yes">First</button>
     <button class="skip">Skip</button>
@@ -148,6 +148,9 @@ for theme, width in (("light",111),("dark",122)):
 <style>
 .list {display:flex;flex-direction:column;align-items:flex-start;}
 button {width:80px;height:36px;}
+.skip { [data-kind=items] & {--skip:105px;} }
+.controller { &:checked ~ .skip {width:130px;} }
+.skip { .controller:checked ~ & {height:42px;} }
 .controller { .list:has(> &) {--base:36px;} }
 .list:not(:has(.missing)) .member {height:var(--base,30px);}
 .list:is(:has(> input:checked), :has(.missing)) .member {height:44px;}
@@ -155,7 +158,7 @@ button {width:80px;height:36px;}
 button:nth-child(2n of input:checked, .member, [data-row]) {width:117px;}
 button:nth-last-child(2 of .member, [data-row]) {height:41px!important;}
 .member {width:80px;}
-.skip:has(+ .member) {width:105px;}
+.skip:has(+ .member) {width:var(--skip,100px);}
 .skip:has(~ [data-row], > .missing) {height:39px;}
 .skip:has(+ [data-row]) {height:93px;}
 </style>""", encoding="utf8")
@@ -167,7 +170,7 @@ for index in range(3):
         even = (pos + index % 2) % 2 == 0
         steps.append({"assertBounds":dict(label=name, width=117 if even else 80,
                                          height=41 if pos==2 else (44 if index==1 and pos==1 else 36),tolerance=0)})
-    steps.append({"assertBounds":dict(label="Skip", width=105,height=39,tolerance=0)})
+    steps.append({"assertBounds":dict(label="Skip", width=130 if index==1 else 105,height=42 if index==1 else 39,tolerance=0)})
 (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
 for mode in ("required", "off"):
     run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
