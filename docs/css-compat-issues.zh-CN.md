@@ -157,3 +157,9 @@ CSS UI 报告原版 daisyUI 5.8.3 progress.css 在 appearance:none 下显示轨�
 Ruvis 0.2.2 的 ui/forms.rs 公开 set_progress 和 progress 数值接口。关联 Ruvis CSS-36。Ruvis 已确认 14f447e 在关闭原生外观后没有独立设置轨道和填充样式的接口，独立复算的三档像素数与上文一致。先用无第三方样式的进度条验证数值、语义和默认外观，再核查 Ruvue 对填充样式的解析与下发。覆盖动态更新、非 100 最大值、未定进度和外观切换。保留 CSS 分支 currentColor 混色及 :indeterminate 修复。复测入口为 tools/css-compat/progress.py --strict。
 
 合入时另核查 style/motion.rs，保留外部关键帧不支持通道的局部诊断和有效轨道、内嵌严格诊断、媒体条件与 CSS-23 全局关键字处理。不得通过改写样本或叠加业务色块代替填充。
+
+## CSS-05 补证：多层内阴影偏移（开放）
+
+原版 daisyUI input.css 两个 320×40 输入框位置和宽度已与 Chrome 一致。复算 CSS UI 的 target/css-postmerge-b6/target/css-input-direction 下 400×180 截图，required、off 对 Chrome 各差 1348 个 RGB 像素。CSS UI 将上下边缘各 624 个像素定位到缺失的内阴影，其余 100 个像素待归因。本次只复算原图，未重跑宿主。
+
+最小声明为 `box-shadow:0 1px rgba(0,0,0,.02) inset,0 -1px rgba(255,255,255,.1) inset`。Ruvis 的 ui/style.rs 中 set_inset_shadows 逐层只接受扩张量和颜色。先在 Ruvis 验证独立偏移、内裁剪和多层顺序，再接入 Ruvue 静态与动态样式并验证清除。此前保留诊断，使用 CSS 分支的 `tools/css-compat/input_direction.py --strict` 复验，不放宽整图要求。
