@@ -278,6 +278,21 @@ pub fn registry_02_host(source: &str) -> String {
     ).replace(include_str!("emit/script_motion.inc"),"fn motion(_: &mut Scene,_:Handle,_:&mut Slot,_:bool,_:app::Motion)->Option<(R,bool)>{Some((R::Unsupported,false))}")
 }
 
+/// Prefer per-handle queries when the renderer advertises clip-bounds 1.
+pub fn clip_bounds_host(source: &str) -> String {
+    source
+        .replace(
+            &include_str!("emit/clip_index.inc").replace("\r\n", "\n"),
+            "",
+        )
+        .replace(
+            "/* @clip_lookup */ clips[&node.handle]",
+            r#"scene.clip_bounds(node.handle)
+            .map_err(|e| ScriptError::Script(format!("Clip query: {e:?}")))?
+            .map(|clip|clip.edges()).unwrap_or_default()"#,
+        )
+}
+
 /// Bind direct keyed navigation only for a renderer with list-navigation 1.
 pub fn list_navigation_host(source: &str) -> String {
     source.replace(

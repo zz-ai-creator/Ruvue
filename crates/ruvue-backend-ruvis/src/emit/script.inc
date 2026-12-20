@@ -220,25 +220,7 @@ impl Bridge {
     fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
         // @frame_batch
-        // Index only subscribed nodes, including transparent scroll containers.
-        let mut clips=std::collections::HashMap::new();
-        for key in &live.layout_keys {
-            if live.specs[key.0].viewport_event.is_some() {
-                if let Some(node)=live.mounted.get(key) {
-                    clips.insert(node.handle,[0i32;4]);
-                }
-            }
-        }
-        if !clips.is_empty() {
-            let mut remaining=clips.len();
-            for draw in scene.display_list() {
-                if let Some(edges)=clips.get_mut(&draw.node) {
-                    *edges=draw.clip.edges();
-                    remaining-=1;
-                    if remaining==0 {break;}
-                }
-            }
-        }
+        // @clip_index
         for key in &live.layout_keys {
             let Some(node) = live.mounted.get_mut(key) else { continue };
             let Some(observation) = &mut node.observation else { continue };
@@ -249,7 +231,7 @@ impl Bridge {
                 let (x,max_x)=scene.horizontal_range(node.handle).unwrap_or_default();
                 let (y,max_y)=scene.scroll_range(node.handle).unwrap_or_default();
                 let [_,_,width,height]=bounds.unwrap_or_default();
-                let sample=([x,y,max_x,max_y,width.into(),height.into()],bounds.is_some(),clips[&node.handle]);
+                let sample=([x,y,max_x,max_y,width.into(),height.into()],bounds.is_some(),/* @clip_lookup */ clips[&node.handle]);
                 if observation.viewport!=Some(sample) {
                     let mut args=vec![Value::String(event.into()),Value::String(key.1.clone())];
                     args.extend(sample.0.map(Value::Number));

@@ -600,6 +600,9 @@ pub fn execute(o: &Options) -> Result<Value> {
             if supports_renderer_capability(renderer.as_deref(), "desktop-events") {
                 code = ruvue_backend_ruvis::desktop_events_host(&code);
             }
+            if supports_renderer_capability(renderer.as_deref(), "clip-bounds") {
+                code = ruvue_backend_ruvis::clip_bounds_host(&code);
+            }
             if supports_renderer_capability(renderer.as_deref(), "list-navigation") {
                 code = ruvue_backend_ruvis::list_navigation_host(&code);
             }
@@ -1303,6 +1306,13 @@ fn build(
         source
     };
     let upgraded;
+    let clipped;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "clip-bounds") {
+        clipped = ruvue_backend_ruvis::clip_bounds_host(source);
+        clipped.as_str()
+    } else {
+        source
+    };
     let navigation;
     let source = if supports_renderer_capability(ruvis.as_deref(), "list-navigation") {
         navigation = ruvue_backend_ruvis::list_navigation_host(source);

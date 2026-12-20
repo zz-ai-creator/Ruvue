@@ -32,16 +32,23 @@ fn cargo_renderer(source: String) -> String {
         && let Some(manifest) = fs::read_to_string(file)
             .ok()
             .and_then(|s| s.parse::<toml::Table>().ok())
-        && manifest
+        && let Some(caps) = manifest
             .get("package")
             .and_then(|v| v.get("metadata"))
             .and_then(|v| v.get("ruvis"))
             .and_then(|v| v.get("capabilities"))
-            .and_then(|v| v.get("list-navigation"))
-            .and_then(toml::Value::as_integer)
-            .is_some_and(|n| n >= 1)
     {
-        source = ruvue_backend_ruvis::list_navigation_host(&source);
+        let supports = |name: &str| {
+            caps.get(name)
+                .and_then(toml::Value::as_integer)
+                .is_some_and(|n| n >= 1)
+        };
+        if supports("clip-bounds") {
+            source = ruvue_backend_ruvis::clip_bounds_host(&source);
+        }
+        if supports("list-navigation") {
+            source = ruvue_backend_ruvis::list_navigation_host(&source);
+        }
     }
     if env::var("RUVUE_MOTION_TRACKS").as_deref() != Ok("0") {
         source
