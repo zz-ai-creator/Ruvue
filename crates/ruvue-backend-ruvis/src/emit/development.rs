@@ -678,6 +678,14 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @native_delta",r#"
+                if raw.starts_with('!') {
+                    let rows=ruvue_runtime::native_view::lists::unpack_window(&raw)?;
+                    model.nested_lists.remove(name);
+                    model.lists.insert(name.into(),rows);
+                    model.revisions.insert(name,0);
+                    model.changes.get_mut().structural=true;
+                    continue;
+                }
                 if raw.starts_with('{') {
                     let revision=model.revisions.get_mut(name).ok_or(ScriptError::Closed)?;
                     let rows=model.lists.get_mut(name).ok_or(ScriptError::Closed)?;

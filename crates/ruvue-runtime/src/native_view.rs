@@ -1791,7 +1791,7 @@ impl NativeView {
                     self.profile.record(|p| {
                         p.encoded_bytes += raw.len();
                         p.list_deltas += usize::from(raw.starts_with('{'));
-                        p.list_snapshots += usize::from(raw.starts_with('['));
+                        p.list_snapshots += usize::from(raw.starts_with(['[', '!']));
                     });
                     patch.entries.push((index, Value::String(raw)));
                 }

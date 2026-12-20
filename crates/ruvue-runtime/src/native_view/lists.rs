@@ -44,6 +44,82 @@ fn json(v: &impl serde::Serialize) -> Result<String> {
     }
     Ok(raw)
 }
+// Private Rust window snapshots share column names across all rows.
+// Keep the scalar transport bound, including separators and escaped values.
+fn compact_size(table: &Table) -> Result<usize> {
+    let schema = table
+        .order
+        .first()
+        .ok_or(Error::Busy)
+        .map(|k| &table.keyed[k].cells)?;
+    if schema.contains_key("rvParent") || !schema.contains_key("rvKey") {
+        return Err(Error::Busy);
+    }
+    let header = json(&schema.keys().collect::<Vec<_>>())?.len();
+    // Each omitted quoted field name and colon saves header - 1 bytes per row.
+    table.order.iter().try_fold(header + 2, |sum, key| {
+        let row = &table.keyed[key];
+        if !row.cells.keys().eq(schema.keys()) {
+            return Err(Error::Busy);
+        }
+        let values = row.bytes.checked_sub(header - 1).ok_or(Error::Busy)?;
+        sum.checked_add(values)
+            .and_then(|s| s.checked_add(1))
+            .filter(|s| *s <= crate::MAX_BYTES)
+            .ok_or(Error::Busy)
+    })
+}
+
+fn compact(table: &Table, size: usize) -> Result<String> {
+    let schema = &table.keyed[&table.order[0]].cells;
+    let mut buf = Vec::with_capacity(size);
+    buf.push(b'!');
+    use serde::Serializer;
+    serde_json::Serializer::new(&mut buf)
+        .collect_seq(schema.keys())
+        .map_err(|_| Error::Busy)?;
+    buf.push(b'\n');
+    for key in &table.order {
+        let row = &table.keyed[key].cells;
+        serde_json::Serializer::new(&mut buf)
+            .collect_seq(row.values())
+            .map_err(|_| Error::Busy)?;
+        buf.push(b'\n');
+        if buf.len() > crate::MAX_BYTES {
+            return Err(Error::Busy);
+        }
+    }
+    if buf.len() != size {
+        return Err(Error::Busy);
+    }
+    String::from_utf8(buf).map_err(|_| Error::Busy)
+}
+
+#[doc(hidden)]
+pub fn unpack_window(raw: &str) -> Result<Vec<Cells>> {
+    if raw.len() > crate::MAX_BYTES {
+        return Err(Error::Busy);
+    }
+    let mut lines = raw.strip_prefix('!').ok_or(Error::Closed)?.lines();
+    let keys: Vec<String> =
+        serde_json::from_str(lines.next().ok_or(Error::Closed)?).map_err(|_| Error::Closed)?;
+    if !keys.windows(2).all(|p| p[0] < p[1])
+        || !keys.iter().any(|k| k == "rvKey")
+        || keys.iter().any(|k| k == "rvParent")
+    {
+        return Err(Error::Closed);
+    }
+    lines
+        .map(|line| {
+            let fields: Vec<String> = serde_json::from_str(line).map_err(|_| Error::Closed)?;
+            if fields.len() != keys.len() {
+                return Err(Error::Closed);
+            }
+            Ok(keys.iter().cloned().zip(fields).collect())
+        })
+        .collect()
+}
+
 impl Table {
     fn difference(&self, old: &Self, revision: u64) -> Option<Delta> {
         let mut changes = Delta {
@@ -95,6 +171,9 @@ impl Table {
         let bytes = 2
             + self.keyed.values().map(|r| r.bytes).sum::<usize>()
             + self.order.len().saturating_sub(1);
+        let packed = bytes > crate::MAX_BYTES
+            && std::env::var("RUVUE_EXPERIMENTAL_WINDOW").is_ok_and(|id| !id.is_empty());
+        let bytes = if packed { compact_size(self)? } else { bytes };
         if bytes > crate::MAX_BYTES {
             if std::env::var("RUVUE_TRACE").as_deref() == Ok("1") {
                 eprintln!(
@@ -123,6 +202,9 @@ impl Table {
         // after a rejected view. New views start with no previous table.
         if delta || old.is_none() {
             self.revision = 0;
+        }
+        if packed {
+            return compact(self, bytes).map(Some);
         }
         let items: Vec<_> = self
             .order
@@ -247,7 +329,7 @@ mod tests {
         for &key in order {
             let cells = Cells::from([
                 ("rvKey".into(), key.to_owned()),
-                ("v0".into(), "涓璡\\n".repeat(48)),
+                ("v0".into(), "中\\\n".repeat(48)),
                 ("v1".into(), "0".into()),
             ]);
             let bytes = row_bytes(&cells).unwrap();
@@ -263,6 +345,14 @@ mod tests {
             out.order.push(key.into());
         }
         out
+    }
+    #[test]
+    fn shared_schema_preserves_escapes_and_rejects_corruption() {
+        let t = table(&["abc", "def"]);
+        let raw = compact(&t, compact_size(&t).unwrap()).unwrap();
+        assert_eq!(unpack_window(&raw).unwrap(), snapshot(&t));
+        assert!(unpack_window(&(raw + "[]")).is_err());
+        assert!(unpack_window("![\"rvKey\",\"rvKey\"]").is_err());
     }
     fn snapshot(t: &Table) -> Vec<Cells> {
         t.order
