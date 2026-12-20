@@ -13,7 +13,7 @@ impl Module {
             .partition(|a| match a.role {
                 Role::Class | Role::Style => true,
                 Role::Event => {
-                    !self.emits.contains_key(&kebab(&a.name))
+                    !self.emits.contains_key(&kebab(a.emit_name()))
                         && (matches!(
                             a.name.as_str(),
                             "click" | "focus" | "blur" | "pointerenter" | "pointerleave"
@@ -647,7 +647,8 @@ impl Module {
                 continue;
             }
             if a.role == Role::Event {
-                if let Some(model) = a.name.strip_prefix("update:") {
+                let declared = a.emit_name();
+                if let Some(model) = declared.strip_prefix("update:") {
                     let key = kebab(model).replace('-', "_");
                     if !child.models.contains(&key) {
                         return Err(Error::new(
@@ -662,7 +663,7 @@ impl Module {
                     ));
                     continue;
                 }
-                let event = kebab(&a.name);
+                let event = kebab(declared);
                 let (_, args) = child
                     .emits
                     .get(&event)
@@ -781,6 +782,11 @@ impl Module {
                     ),
                 ));
             }
+            let name = if a.name.ends_with(".once") {
+                format!("{name}.once")
+            } else {
+                name
+            };
             if site
                 .listeners
                 .insert(name, self.handler(setup, &a.value, &args, a.byte)?)

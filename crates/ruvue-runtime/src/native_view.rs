@@ -237,6 +237,7 @@ fn output(v: Scalar) -> Result<Value> {
 }
 type Key = (String, String);
 struct Instance {
+    consumed: std::collections::BTreeSet<String>,
     disclosures: BTreeMap<usize, bool>,
     // Pending commits remain separate from both the model and the visible value.
     proposals: BTreeMap<usize, String>,
@@ -732,6 +733,7 @@ impl NativeView {
             self.instances.insert(
                 key,
                 Instance {
+                    consumed: Default::default(),
                     disclosures: Default::default(),
                     proposals: BTreeMap::new(),
                     reset_choices: BTreeMap::new(),
@@ -782,11 +784,11 @@ impl NativeView {
                     return Err(error("Expected select action"));
                 }
                 Target::Field(index) => {
-                    if let Some(listener) = binding.model_events.iter().find_map(|(name, id)| {
-                        (*id == index)
-                            .then(|| binding.listeners.get(name))
-                            .flatten()
-                    }) {
+                    if let Some((name, _)) = binding
+                        .model_events
+                        .iter()
+                        .find(|(name, id)| **id == index && binding.observes(name))
+                    {
                         // With v-model the listener observes the new parent value.
                         // With a bound prop only the listener decides whether to accept.
                         let parent = binding.models.get(&index);
@@ -799,7 +801,7 @@ impl NativeView {
                         if let Some(parent) = parent {
                             self.assign(binding.parent, row, *parent, value.clone())?;
                         }
-                        return self.invoke_with(listener, row, &[value]);
+                        return self.notify_component(site, row, name, &[value]);
                     }
                     let instance = self.instance(site, row)?;
                     instance.component.write(index, value.clone())?;
@@ -1086,6 +1088,27 @@ impl NativeView {
         }
         Ok(())
     }
+    fn notify_component(
+        &mut self,
+        site: usize,
+        row: &Row,
+        name: &str,
+        args: &[Scalar],
+    ) -> Result<()> {
+        let plan = self.plan.clone();
+        let (regular, once) = plan.sites[site].event_listeners(name);
+        if let Some(handler) = regular {
+            self.profile.record(|p| p.component_listeners += 1);
+            self.invoke_with(handler, row, args)?;
+        }
+        if let Some(handler) = once
+            && self.instance(site, row)?.consumed.insert(name.into())
+        {
+            self.profile.record(|p| p.component_listeners += 1);
+            self.invoke_with(handler, row, args)?;
+        }
+        Ok(())
+    }
     fn route_emissions(&mut self, site: usize, row: &Row, events: Emissions) -> Result<()> {
         self.profile.record(|p| p.component_events += events.len());
         for (name, args) in events {
@@ -1096,9 +1119,8 @@ impl NativeView {
                     return Err(error("Expected one model value"));
                 };
                 self.assign(site, row, Target::Field(*index), value.clone())?;
-            } else if let Some(listener) = binding.listeners.get(name) {
-                self.profile.record(|p| p.component_listeners += 1);
-                self.invoke_with(listener, row, &args)?;
+            } else {
+                self.notify_component(site, row, name, &args)?;
             }
         }
         Ok(())

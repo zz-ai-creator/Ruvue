@@ -47,6 +47,15 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists, publis
             if (Object.hasOwn(fn, "__rvRow")) fn.__rvRow(key, ...args);
             else fn(...args);
         }
+        let emittedOnce;
+        function notifyEvent(name, ...args) {
+            notify(site.events[name], ...args);
+            const once = site.events[name + ".once"];
+            if (once && !emittedOnce?.has(name)) {
+                (emittedOnce ??= new Set()).add(name);
+                notify(once, ...args);
+            }
+        }
         const instance = { site, version: ++serial, row, cells: Object.create(null), cleanup: [], active: true };
         const cell = path => {
             if (path.startsWith(".")) return { get value() { return instance.row[path.slice(1)]; } };
@@ -63,13 +72,12 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists, publis
                 if (parent.site.args[upstream]?.supplied) parent.cells[upstream].value = next;
                 else parent.notify(upstream, next);
             }
-            const handler = site.events[site.models[field]];
-            notify(handler, next);
+            notifyEvent(site.models[field], next);
         };
         // A model prop plus an update listener delegates acceptance to the parent.
         // A seed alone is local until the upstream value changes.
         const suppliedModel = (field, initial, type, event) => {
-            const controlled = !!site.events[event];
+            const controlled = !!(site.events[event] || site.events[event + ".once"]);
             let last = read(field, initial);
             let local = last;
             return {
@@ -165,8 +173,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists, publis
                         args.forEach((value, i) => checked(types[i], value));
                     }
                     __rvRecordEmission?.(field, args, site.id, key);
-                    const handler = site.events[field];
-                    notify(handler, ...args);
+                    notifyEvent(field, ...args);
                 };
             }
         };

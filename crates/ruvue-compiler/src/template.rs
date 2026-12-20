@@ -1368,7 +1368,7 @@ impl Pass<'_> {
                     // spelling is also a DOM event. Native fallthrough comes later.
                     if api
                         .as_ref()
-                        .is_some_and(|api| api.emits.contains_key(&a.name))
+                        .is_some_and(|api| api.emits.contains_key(a.emit_name()))
                     {
                         a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
                         continue;

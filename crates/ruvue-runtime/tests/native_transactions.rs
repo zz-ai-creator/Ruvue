@@ -151,6 +151,7 @@ impl Component for State {
                 .extend((self.items.len()..self.items.len() + 5000).map(|i| i.to_string())),
             "hide" => self.hidden = true,
             "show" => self.hidden = false,
+            "mark" => TRACE.with_borrow_mut(|t| t.push(("listener", "called"))),
             "burst" => return Ok(vec![("tick", vec![]); 2]),
             "fan" => return Ok(vec![("done", vec![]); ruvue_runtime::MAX_EVENTS / 2 - 1]),
             "overflow" => return Ok(vec![("done", vec![]); ruvue_runtime::MAX_EVENTS / 2]),
@@ -359,6 +360,30 @@ const TYPES: &[Kind] = &[
     Kind::String,
     Kind::String,
 ];
+#[test]
+fn once_is_consumed_per_component_event_even_within_one_emission_batch() {
+    use ruvue_runtime::Behavior;
+    let mut p = plan();
+    p.events.get_mut("inc").unwrap().name = "burst".into();
+    p.events.get_mut("hide").unwrap().name = "mark".into();
+    let site = &mut p.sites[1];
+    site.model_events.insert("change".into(), 0);
+    for name in ["tick.once", "change.once"] {
+        site.listeners.insert(name.into(), "hide".into());
+    }
+    let (mut view, _) =
+        NativeView::mount(Box::leak(Box::new(p)), &[create, create, create]).unwrap();
+    TRACE.with_borrow_mut(Vec::clear);
+    for value in ["first", "second"] {
+        view.action("inc", &[]).unwrap();
+        view.edit(2, &text(value)).unwrap();
+    }
+    assert_eq!(
+        TRACE.with_borrow_mut(std::mem::take),
+        [("listener", "called"); 2]
+    );
+}
+
 #[test]
 fn nested_emissions_share_one_budget_per_input() {
     use ruvue_runtime::Behavior;

@@ -580,6 +580,11 @@ pub struct Attribute {
     pub spelling: String,
 }
 impl Attribute {
+    /// Name to look up in a component declaration. Keep the original name
+    /// for native lowering and for independent regular and once listeners.
+    pub fn emit_name(&self) -> &str {
+        self.name.strip_suffix(".once").unwrap_or(&self.name)
+    }
     pub fn value(&self) -> &str {
         &self.value
     }

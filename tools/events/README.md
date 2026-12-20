@@ -590,7 +590,7 @@ types. Consult projectedFields for the runtime binding subset.
 ### Declared component events
 
 Run `python tools/events/component_emit.py --browser <chrome>` with Vue 3.5.22,
-then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit`.
+then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit --case ComponentOnce`.
 The child declares select and click. A bare method receives both emitted
 arguments in order. An explicit call with `$event` selects only the first.
 The child buttons also produce native clicks. Neither native click may
