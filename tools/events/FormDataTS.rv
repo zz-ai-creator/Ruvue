@@ -18,6 +18,7 @@ function collect(e:FormDataEvent){
       <input aria-label="Second" name="tag" readonly v-model="second"/>
       <input aria-label="Disabled" name="ignored" disabled v-model="second"/>
       <input aria-label="Enable" name="flag" type="checkbox" v-model="checked"/>
+      <input aria-label="Unnamed" value="opt" type="checkbox" v-model="checked"/>
       <input aria-label="Ignore" name="ignored" type="checkbox" v-model="off"/>
       <select name="choice" aria-label="Choice" v-model="choice">
         <option value="a">Alpha</option>

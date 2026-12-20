@@ -325,6 +325,15 @@ exercise dynamic reassociation or serialization of successful controls.
 
 ## Text input and model listeners
 
+Run `python tools/events/editor_parent.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case EditorParent`.
+The HTML and Vue probes buffer observations outside reactive state. Five
+checkpoints compare the capture and bubble phases, model timing, a second
+container with only a change listener, an unnamed checkbox with an explicit
+value and a select. [Rust](EditorParent.rv) reads EventSnapshot and the
+typed fields. [TypeScript](EditorParentTS.rv) narrows the event at runtime.
+The browser probe does not check reactive rerenders during capture.
+
 Run `python tools/events/editor_once.py --browser <chrome>` and
 `python tools/events/matrix.py <cli> <ruvis> --case ControlledOnce --case Controlled`.
 The first probe uses real keyboard input in HTML and Vue. The listener on the

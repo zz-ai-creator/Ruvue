@@ -1,0 +1,23 @@
+<script setup lang="ts">
+const title=ref("")
+const log=ref("")
+const checked=ref(false)
+const choice=ref("")
+function record(e:Event){
+ if(e.target && "value" in e.target)log.value+=" "+e.eventPhase+e.target.value+"/"+title.value+"/"+("inputType" in e ? e.inputType : "")
+}
+function commit(v:string){log.value+=" C"+v}
+</script>
+<template>
+ <window width="800px" height="180px">
+  <div @input.capture="record" @input="record" @change="commit($event.target.value)">
+   <div><input aria-label="Title" v-model="title"/></div>
+   <input type="checkbox" aria-label="Opt" value="opt" v-model="checked"/>
+   <select aria-label="Format" v-model="choice"><option value="">Alpha</option><option value="b">Beta</option></select>
+  </div>
+  <div @change="commit($event.target.value)"><textarea aria-label="Notes" v-model="title"/></div>
+  <button>Next</button>
+  <text>Model {{ title }}</text>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

@@ -60,6 +60,7 @@ pub struct InputTree {
     raw_observer: RefCell<Option<RawObserver>>,
     pub router: Router,
     changes: RefCell<HashMap<Element, TextChanges>>,
+    pub choice_values: RefCell<HashMap<Element, &'static str>>,
     selections: RefCell<Selections>,
     selection_observed: std::cell::Cell<bool>,
     activations: Activations,
@@ -93,6 +94,9 @@ impl InputTree {
         };
         self.reverse.borrow_mut().remove(&at);
         self.router.unmount(at);
+        self.choice_values
+            .borrow_mut()
+            .retain(|e, _| self.router.mounted(*e));
         self.changes
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
@@ -675,6 +679,16 @@ impl InputTree {
                 input_type: input_type.to_owned(),
                 is_composing: composing,
             };
+            // Delegation can be the only listener. Resolve it once per actual
+            // edit instead of scanning all mounted editors on every update.
+            if !redacted
+                && !tree.changes.borrow().contains_key(&el)
+                && tree
+                    .router
+                    .listens_on_path(el, &[Kind::Input, Kind::Change])
+            {
+                tree.watch_change(el);
+            }
             if !redacted
                 && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
                 && state.edited.as_deref() != Some(editor.text())

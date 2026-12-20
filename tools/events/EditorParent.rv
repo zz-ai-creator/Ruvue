@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { title:String, log:String, checked:bool, choice:String }
+impl State {
+ fn record(&mut self,e:EventSnapshot,v:String,ty:String){
+    self.log.push_str(&format!(" {}{v}/{}/{ty}",e.event_phase(),self.title));
+ }
+ fn commit(&mut self,v:String){self.log.push_str(&format!(" C{v}"));}
+}
+</script>
+<template>
+ <window width="800px" height="180px">
+  <div @input.capture="record($event,$event.target.value,$event.inputType)" @input="record($event,$event.target.value,$event.inputType)" @change="commit($event.target.value)">
+   <div><input aria-label="Title" v-model="title"/></div>
+   <input type="checkbox" aria-label="Opt" value="opt" v-model="checked"/>
+   <select aria-label="Format" v-model="choice"><option value="">Alpha</option><option value="b">Beta</option></select>
+  </div>
+  <div @change="commit($event.target.value)"><textarea aria-label="Notes" v-model="title"/></div>
+  <button>Next</button>
+  <text>Model {{ title }}</text>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

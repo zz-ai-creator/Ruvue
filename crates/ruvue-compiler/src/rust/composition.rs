@@ -165,7 +165,14 @@ impl Module {
         } else {
             "rvOn"
         };
-        let key = format!("{prefix}{}", self.plan.events.len());
+        // Delegated editor listeners reserve typed slots even for a descendant
+        // whose input is a plain Event. Keep the common snapshot at a fixed offset.
+        let projection = match self.scope.native_fields {
+            Some(fields) if fields == ruvue_view::event_binding::EDITOR_INPUT => "Editor",
+            Some([("target.value", _)]) if self.scope.common_event => "Value",
+            _ => "",
+        };
+        let key = format!("{prefix}{projection}{}", self.plan.events.len());
         self.plan.events.insert(
             key.clone(),
             Event {

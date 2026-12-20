@@ -106,6 +106,7 @@ def entries(browser, vue):
             fields[0].value="A"
             fields[1].value=fields[2].value="B"
             fields[3].checked=true
+            document.querySelector('[aria-label="Unnamed"]').checked=true
             document.querySelector("select").value="b"
             document.querySelector("form").addEventListener("submit",e=>{e.preventDefault();cancel()},{once:true})
             document.addEventListener("formdata",collect)

@@ -433,7 +433,7 @@ fn dynamic_event_helper(setup: &mut Setup) {
         r#"
         case 'input':case 'change':
           if(type==='input' && args.length===4)return {target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]};
-          if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1]}};
+          if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1],value:args[2]}};
           if(typeof args[1]==='boolean')return {inputType:args[0],isComposing:args[1],data:args[2]};
           if(typeof args[0]==='string')return {target:{value:args[0]}};
     }return {}}
@@ -469,6 +469,7 @@ struct Pass<'s> {
     components: &'s mut dyn FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
     lookup: &'s mut dyn FnMut(&str, &str) -> Option<ValueType>,
     serial: usize,
+    ancestor_input: bool,
     outlets: Vec<BTreeMap<String, Vec<UiNode>>>,
     styles: &'s mut Vec<StyleRule>,
 }
@@ -1429,14 +1430,24 @@ impl Pass<'_> {
         let text_control = Self::is_text_control(n);
         let routed_model = text_control
             && n.attribute_node("v-model").is_some()
+            && (self.ancestor_input
+                || n.attributes.iter().any(|a| {
+                    a.role == Role::Event
+                        && (a.name.starts_with('[') || a.name.split('.').next() == Some("input"))
+                }));
+        let editor_path = !text_control
+            && !choice_input
+            && n.source_tag != "select"
             && n.attributes.iter().any(|a| {
-                a.role == Role::Event
-                    && (a.name.starts_with('[') || a.name.split('.').next() == Some("input"))
-            });
-        let select_path = n.source_tag == "select"
-            || n.attributes.iter().any(|a| {
                 a.role == Role::Event && ruvue_view::event_binding::choice_notification(&a.name)
-            }) && n.descendants().iter().any(|d| d.source_tag == "select");
+            })
+            && n.descendants().iter().any(|d| {
+                Self::is_text_control(d)
+                    || d.source_tag == "select"
+                    || d.source_tag == "input"
+                        && matches!(d.attribute("type"), Some("checkbox" | "radio"))
+            });
+        let select_path = n.source_tag == "select";
         let imported = self.setup.imports.contains_key(&n.tag);
         let dom_click = !imported && n.source_tag != "switch";
         let api = if imported
@@ -1767,12 +1778,13 @@ impl Pass<'_> {
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
                         choice_input && ruvue_view::event_binding::choice_notification(&a.name);
-                    let input_value = text_control
-                        && (lazy_editor || routed_model || controlled_editor)
+                    let input_value = (editor_path
+                        || text_control && (lazy_editor || routed_model || controlled_editor))
                         && a.name.split('.').next() == Some("input");
                     let commit = input_value
                         || select_path && ruvue_view::event_binding::choice_notification(&a.name)
-                        || text_control && a.name.split('.').next() == Some("change");
+                        || (editor_path || text_control)
+                            && a.name.split('.').next() == Some("change");
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
                             .or_else(|| {
@@ -1863,7 +1875,10 @@ impl Pass<'_> {
                             let spec = plan.kind.spec();
                             let mut properties =
                                 listener_properties(spec.name, spec.interface, fields);
-                            if input_value {
+                            if editor_path && commit {
+                                dynamic_event_helper(self.setup);
+                                properties = "...__rvDynamicFields(type,args)".into();
+                            } else if input_value {
                                 properties = "target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]".into();
                             } else if commit {
                                 properties = "target:{value:args[0]}".into();
@@ -2103,7 +2118,14 @@ impl Pass<'_> {
         if let Some(listener) = model_listener {
             n.attributes.insert(0, listener);
         }
+        let inherited = self.ancestor_input;
+        self.ancestor_input |= n.attributes.iter().any(|a| {
+            a.role == Role::NativeListener
+                && (a.name.starts_with('[')
+                    || ruvue_view::event_binding::editor_input_listener(&a.name))
+        });
         self.children(n, row)?;
+        self.ancestor_input = inherited;
         if let Some(m) = self.rust.as_deref_mut() {
             m.scope.guard = outer_guard;
         }
@@ -2164,6 +2186,7 @@ fn lower(
         lookup: &mut lookup,
         styles: &mut c.styles,
         serial: 0,
+        ancestor_input: false,
         outlets: vec![BTreeMap::new()],
     }
     .visit(&mut c.root, None)

@@ -2,7 +2,7 @@
 // Rust dynamic listeners can only refer to common Event fields.
 fn project_native_fields(
     router:&ruvue_runtime::events::Router, ctx:&ruvue_runtime::events::Context<'_>,
-    input_tree:&Option<std::rc::Weak<standard_input::InputTree>>,
+    handler:&str, input_tree:&Option<std::rc::Weak<standard_input::InputTree>>,
     values:&mut Vec<ruvue_runtime::Value>,
 )->bool {
     use ruvue_runtime::{Value as V,events::{Data,Kind}};
@@ -53,6 +53,20 @@ fn project_native_fields(
         }
         _=>{}
     }
+    // A select or choice produces Event, not InputEvent. Rust still needs
+    // fixed scalar offsets before the common EventSnapshot tail.
+    let delegated_choice=if ctx.target()!=ctx.current_target && matches!(ctx.event.kind(),Kind::Input|Kind::Change){
+        input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.choice_values.borrow().get(&ctx.target()).copied())
+    }else{None};
+    if !(/* @script_payload */true) && ctx.target()!=ctx.current_target {
+        let abi=handler.strip_prefix("rvOnScalar").or_else(||handler.strip_prefix("rvOn")).unwrap_or("");
+        if (abi.starts_with("Editor") || abi.starts_with("Value")) && let Some(value)=delegated_choice {
+            values.push(V::String(value.into()));
+        }
+        if abi.starts_with("Editor") && !matches!(ctx.event.data(),Data::Input{..}){
+            values.extend([V::String(String::new()),V::Bool(false),V::String(String::new())]);
+        }
+    }
     let related=match ctx.event.data(){
         Data::Pointer(p)|Data::Mouse(p)=>Some(p.related_target),
         Data::Focus{related_target}=>Some(*related_target),
@@ -70,6 +84,7 @@ fn project_native_fields(
         }else if let Some(checked)=router.radio_checked(ctx.target()){
             values.extend([V::Bool(checked),V::Bool(false)]);
         }
+        if let Some(value)=delegated_choice{values.push(V::String(value.into()));}
     }
     true
 }
@@ -221,6 +236,7 @@ impl Live {
             tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
             if checkbox || radio {
                 sync_choice(el)?;
+                tree.choice_values.borrow_mut().insert(el,spec.entry_value.unwrap_or("on"));
                 // Vue installs the choice model on change, ahead of user bubble listeners.
                 if let Some(action)=spec.event {
                     let queue=self.keys.clone();
@@ -262,7 +278,7 @@ impl Live {
                 drop_target |= matches!(plan.kind,Kind::Dragenter|Kind::Dragleave|Kind::Dragover|Kind::Drop);
                 let row=key.1.clone();
                 let queue=self.keys.clone();
-                let input_tree=(plan.kind==Kind::Input && spec.editor.is_some()).then(||std::rc::Rc::downgrade(tree));
+                let input_tree=matches!(plan.kind,Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
                 site.install(&tree.router,el,plan,move|router,ctx|{
                     if ctx.apply_controls(event){return}
@@ -285,8 +301,8 @@ impl Live {
                     }
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    if !project_native_fields(router,ctx,&input_tree,&mut values){return}
-                    if let Some(tree)=input_tree.as_ref().and_then(|t|t.upgrade()){tree.handled_edit(ctx.target());}
+                    if !project_native_fields(router,ctx,event,&input_tree,&mut values){return}
+                    if ctx.target()==el && ctx.event.kind()==Kind::Input && let Some(tree)=input_tree.as_ref().and_then(|t|t.upgrade()){tree.handled_edit(ctx.target());}
                     router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;
@@ -323,12 +339,12 @@ impl Live {
                 let row=key.1.clone();
                 let version=m.versions[spec.keys.len()+i].clone();
                 if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
-                let input_tree=(kind==Kind::Input && spec.editor.is_some()).then(||std::rc::Rc::downgrade(tree));
+                let input_tree=matches!(kind,Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
                 site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,byte,move|router,ctx|{
                     if ctx.apply_controls(event){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    if /* @script_payload */true && !project_native_fields(router,ctx,&input_tree,&mut values){return}
+                    if /* @script_payload */true && !project_native_fields(router,ctx,event,&input_tree,&mut values){return}
                     router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;

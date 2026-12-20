@@ -5,18 +5,17 @@ use ruvue_compiler::{Attribute, Setup};
 // Preserve literal successful-control metadata before choices and editors
 // consume name/value to build their model bindings.
 pub(super) fn entries(n: &mut UiNode) {
+    let choice = n.tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
     if matches!(n.tag.as_str(), "input" | "button" | "select" | "textarea")
         && let Some(name) = n
             .attribute("name")
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
+            // Unnamed choices still expose their value to event delegation.
+            // An empty name keeps them out of FormData.
+            .or_else(|| choice.then(String::new))
     {
-        let fallback =
-            if n.tag == "input" && matches!(n.attribute("type"), Some("radio" | "checkbox")) {
-                "on"
-            } else {
-                ""
-            };
+        let fallback = if choice { "on" } else { "" };
         let value = if n.tag == "button" || fallback == "on" {
             n.attribute("value").unwrap_or(fallback)
         } else {
