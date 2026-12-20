@@ -128,6 +128,10 @@ pub struct Bindings {
     pub popup_auto_width: bool,
     pub popup_autofocus: bool,
     pub popup_placement: Option<(bool, String)>,
+    #[serde(default)]
+    pub popup_x: Option<(bool, String)>,
+    #[serde(default)]
+    pub popup_y: Option<(bool, String)>,
     pub popup_height: Option<(bool, String)>,
     pub selected: Option<(bool, String)>,
     pub checked: Option<(bool, String)>,

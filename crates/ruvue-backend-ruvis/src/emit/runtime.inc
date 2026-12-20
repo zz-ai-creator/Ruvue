@@ -209,6 +209,7 @@ struct KeyBinding {
 struct LegacyActivation { shift:bool, ctrl:bool, alt:bool, meta:bool }
 #[allow(dead_code)]
 trait ActivationFallback {
+    fn set_overlay_point(&mut self,_:Handle,_:Option<[f32;2]>)->Result<(),&'static str>{Err("Point anchors require Ruvis overlay-point 1")}
     fn activation_modifiers(&self)->LegacyActivation {LegacyActivation::default()}
     fn dispatch_with_modifiers(&mut self,_:ui::Input,_:LegacyActivation)->Option<Handle>{None}
 }
@@ -238,6 +239,7 @@ enum RoutedCall {
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    popup_point: Option<[f32;2]>,
     popup_height: Option<f32>,
     popup_placement: Option<ui::OverlayPlacement>,
     element_id: Option<String>,
@@ -369,6 +371,7 @@ struct Template {
     popup_auto_width: bool,
     popup_autofocus: bool,
     popup_placement: Option<(bool,&'static str)>,
+    popup_x: Option<(bool,&'static str)>, popup_y: Option<(bool,&'static str)>,
     popup_height: Option<(bool,&'static str)>,
     tab_index: Option<(bool, &'static str)>,
     orientation: Option<(bool, &'static str)>,
@@ -1009,6 +1012,14 @@ impl Live {
                                 Some("right-start") => Some(ui::OverlayPlacement::RightStart),
                                 None => None,
                                 _ => return Err("Invalid popover placement".into()),
+                            },
+                            popup_point: match (t.popup_x,t.popup_y) {
+                                (Some(x),Some(y))=>{
+                                    let coordinate=|raw:String|raw.parse::<f32>().ok().filter(|v|v.is_finite()).ok_or("Expected finite point anchor");
+                                    Some([coordinate(resolve(x)?)?,coordinate(resolve(y)?)?])
+                                }
+                                (None,None)=>None,
+                                _=>return Err("Incomplete point anchor".into()),
                             },
                             popup_height: t.popup_height.map(resolve).transpose()?.map(|raw| {
                                 raw.parse::<f32>().ok().filter(|x| x.is_finite() && *x>0.).ok_or("Expected a positive finite popover height")
@@ -1925,7 +1936,7 @@ impl Live {
                             width,height:(height>0.).then_some(height),gap:t.popup_gap.unwrap_or(0) as f32,
                             placement:d.semantics.popup_placement.unwrap_or(ui::OverlayPlacement::TopCenter)
                         })
-                    } else if t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
+                    } else if d.semantics.popup_point.is_some() || t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
                         let width = if t.popup_auto_width { None } else if w == 0 {
                             Some(scene.layout_bounds(anchor.handle).map_err(|e| format!("Anchor: {e:?}"))?
                                 .ok_or("Popover trigger is not visible")?[2])
@@ -1977,6 +1988,9 @@ impl Live {
                     )
                     .unwrap()
             };
+            if d.semantics.popup_point.is_some() || prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.popup_point.is_some()) {
+                scene.set_overlay_point(h,d.semantics.popup_point).map_err(|e|format!("Point anchor: {e:?}"))?;
+            }
             let old = prev
                 .as_ref()
                 .filter(|m| m.handle == h)

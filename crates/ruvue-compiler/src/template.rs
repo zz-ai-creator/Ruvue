@@ -1416,6 +1416,7 @@ impl Pass<'_> {
                         continue;
                     }
                     let ty = match a.name.as_str() {
+                        "anchor-x" | "anchor-y" if n.tag == "dialog" => Some(ValueType::Float),
                         "value" | "max" if n.tag == "progress" => Some(ValueType::Float),
                         "src" if self.rust.is_some() => Some(ValueType::String),
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {

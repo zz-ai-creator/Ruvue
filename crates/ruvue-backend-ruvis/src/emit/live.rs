@@ -94,6 +94,8 @@ struct Link {
     popup_auto_width: bool,
     popup_autofocus: bool,
     popup_placement: Option<(bool, String)>,
+    popup_x: Option<(bool, String)>,
+    popup_y: Option<(bool, String)>,
     popup_height: Option<(bool, String)>,
     selected: Option<(bool, String)>,
     checked: Option<(bool, String)>,
@@ -759,6 +761,27 @@ impl Pass<'_> {
                     link.popup_placement = Some((dynamic, a.value.clone()));
                 }
             }
+            for a in n
+                .attributes
+                .iter()
+                .filter(|a| matches!(a.name.as_str(), "anchor-x" | "anchor-y"))
+            {
+                let slot = if a.name == "anchor-x" {
+                    &mut link.popup_x
+                } else {
+                    &mut link.popup_y
+                };
+                if !anchored || a.role != Role::Binding || !name(&a.value) || slot.is_some() {
+                    return Err(error(
+                        a.byte,
+                        "Use :anchor-x and :anchor-y on an anchored popover".into(),
+                    ));
+                }
+                *slot = Some((true, a.value.clone()));
+            }
+            if link.popup_x.is_some() != link.popup_y.is_some() {
+                return Err(error(n.byte, "Bind both :anchor-x and :anchor-y".into()));
+            }
             link.viewport_modal = !anchored && get("width")? == "100%" && get("height")? == "100%";
             link.popup_autofocus |= link.viewport_modal;
             link.popup_auto_width = anchored && get("width")? == "auto";
@@ -814,6 +837,8 @@ impl Pass<'_> {
                         | "autofocus"
                         | "placement"
                         | ":placement"
+                        | ":anchor-x"
+                        | ":anchor-y"
                 )
             });
             n.tag = "div".into();
@@ -2232,6 +2257,8 @@ fn compile_inner(
     for link in &pass.links {
         for (attr, binding, ty) in [
             ("id", &link.element_id, ValueType::String),
+            ("anchor-x", &link.popup_x, ValueType::Float),
+            ("anchor-y", &link.popup_y, ValueType::Float),
             ("height", &link.popup_height, ValueType::Float),
             ("placement", &link.popup_placement, ValueType::String),
             ("for", &link.label_for, ValueType::String),
@@ -2570,9 +2597,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_current, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
+            link.aria_current, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
