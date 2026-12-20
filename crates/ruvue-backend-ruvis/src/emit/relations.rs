@@ -16,10 +16,19 @@ fn class(node: &UiNode, name: &str) -> bool {
     })
 }
 fn source(node: &UiNode, q: &Query, possible: bool) -> bool {
+    if q.kind >= 5 {
+        return true;
+    }
     if q.scope.is_some_and(|scope| !node.scopes.contains(&scope)) {
         return false;
     }
     q.source.split('&').all(|atom| {
+        if matches!(
+            atom,
+            "@hover" | "@active" | "@focus" | "@focus-visible" | "@focus-within" | "@disabled"
+        ) {
+            return true;
+        }
         if atom == "@indeterminate" {
             return node.source_tag == "input"
                 && (node.attribute("type") == Some("checkbox")
@@ -52,16 +61,36 @@ fn available(node: &UiNode, q: &Query) -> bool {
 }
 type Bound = Result<(Vec<StyleRule>, Vec<Query>), (usize, String)>;
 pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
+    let possible = template_classes(root);
     let mut queries = vec![];
     let mut bound = vec![];
     'rules: for rule in rules {
         let mut r = rule.clone();
+        // Unreachable rules must not consume one of the live predicate slots.
+        if rule.class.contains("@position(")
+            && rule.class.split_whitespace().any(|part| {
+                crate::style::selector(part).0.split('.').any(|atom| {
+                    !atom.is_empty()
+                        && !atom.starts_with('@')
+                        && !crate::style::matches_atom(root, atom, |name| possible.contains(name))
+                })
+            })
+        {
+            bound.push(r);
+            continue;
+        }
         for part in rule.class.split_whitespace() {
             for atom in part.trim_end_matches('>').split('.') {
                 let Some((op, arg)) = atom.split_once('(') else {
                     continue;
                 };
                 let kind = match op {
+                    "@position" => arg
+                        .split(',')
+                        .next()
+                        .unwrap()
+                        .parse::<usize>()
+                        .expect("compiled position"),
                     "@self" => 0,
                     "@has" => 1,
                     "@child" => 2,
@@ -73,7 +102,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 let q = Query {
                     kind,
                     source: source.to_string(),
-                    scope: rule.scope,
+                    scope: if kind >= 5 { None } else { rule.scope },
                 };
                 if !available(root, &q) {
                     continue 'rules;
@@ -109,6 +138,19 @@ pub(super) fn sources(
             if !source(node, q, true) {
                 return None;
             }
+            if q.kind >= 5 {
+                let mut args = q
+                    .source
+                    .split(',')
+                    .skip(1)
+                    .map(|s| s.parse::<i32>().expect("compiled coefficient") as u32 as usize);
+                return Some([
+                    1usize << (21 + index),
+                    q.kind,
+                    args.next().unwrap(),
+                    args.next().unwrap(),
+                ]);
+            }
             let mut required = 0;
             for atom in q
                 .source
@@ -125,6 +167,12 @@ pub(super) fn sources(
                         | match atom {
                             "@checked" => 1,
                             "@indeterminate" => 2,
+                            "@hover" => 4,
+                            "@active" => 8,
+                            "@focus-visible" => 16,
+                            "@disabled" => 32,
+                            "@focus-within" => 64,
+                            "@focus" => 128,
                             _ => 0,
                         }
                 }),

@@ -266,12 +266,7 @@ impl Sheet<'_> {
                 })
             {
                 let target = relative_atom(p)?;
-                class.push_str(
-                    &target
-                        .replace('&', ".")
-                        .replace("@checked", "@self(@checked)")
-                        .replace("@indeterminate", "@self(@indeterminate)"),
-                );
+                class.push_str(&relative_target(&target));
                 class.push_str(&format!(".@{op}({source})"));
                 if p.is_exhausted() {
                     break;
@@ -306,6 +301,10 @@ impl Sheet<'_> {
                     class.push_str(&inner);
                     return Ok((class, Some(count)));
                 }
+            }
+            if self.allow_media && p.try_parse(placeholder).is_ok() {
+                class.push_str("@*::placeholder");
+                break;
             }
             if p.try_parse(|p| p.expect_delim('*')).is_ok() {
                 class.push_str("@*");
@@ -422,6 +421,17 @@ fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
 
 // A compound inside a function uses '&' between atoms so the outer
 // descendant and compound delimiters remain unambiguous.
+fn relative_target(atoms: &str) -> String {
+    atoms
+        .split('&')
+        .map(|atom| match atom {
+            "@checked" | "@indeterminate" | "@hover" | "@active" | "@focus" | "@focus-visible"
+            | "@focus-within" | "@disabled" => format!("@self({atom})"),
+            _ => atom.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
 fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
     p.skip_whitespace();
     let mut atoms = vec![];
@@ -435,13 +445,21 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
             Token::Delim('.') => simple_name(q),
             Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
             Token::Colon => {
-                if q.try_parse(|p| p.expect_ident_matching("indeterminate"))
-                    .is_ok()
-                {
-                    return Ok("@indeterminate".into());
+                let name = simple_name(q)?;
+                if !matches!(
+                    name.as_str(),
+                    "checked"
+                        | "indeterminate"
+                        | "hover"
+                        | "active"
+                        | "focus"
+                        | "focus-visible"
+                        | "focus-within"
+                        | "disabled"
+                ) {
+                    return Err(ParseError::unexpected_token());
                 }
-                q.expect_ident_matching("checked")?;
-                Ok("@checked".into())
+                Ok(format!("@{name}"))
             }
             _ => Err(ParseError::unexpected_token()),
         }
@@ -457,6 +475,30 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     if depth >= 16 {
         return Err(ParseError::unexpected_token());
     }
+    if depth > 0
+        && let Ok(name) = p.try_parse(|q| -> Parsed<String> {
+            let name = simple_name(q)?;
+            if matches!(
+                name.as_str(),
+                "focus-visible"
+                    | "focus"
+                    | "focus-within"
+                    | "hover"
+                    | "active"
+                    | "disabled"
+                    | "first-child"
+                    | "last-child"
+                    | "first-of-type"
+                    | "last-of-type"
+            ) {
+                Ok(name)
+            } else {
+                Err(ParseError::unexpected_token())
+            }
+        })
+    {
+        return Ok(format!("@state({name})"));
+    }
     if depth == 0 && p.try_parse(|q| q.expect_ident_matching("checked")).is_ok() {
         return Ok("@self(@checked)".into());
     }
@@ -466,7 +508,31 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     {
         return Ok("@self(@indeterminate)".into());
     }
+    if depth == 0 {
+        for (name, kind) in [("only-child", 9), ("only-of-type", 10)] {
+            if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
+                return Ok(format!("@position({kind},0,0)"));
+            }
+        }
+    }
     let func = p.expect_function()?.to_ascii_lowercase();
+    if depth == 0
+        && let Some(kind) = [
+            "nth-child",
+            "nth-last-child",
+            "nth-of-type",
+            "nth-last-of-type",
+        ]
+        .iter()
+        .position(|name| func == *name)
+    {
+        let (a, b) = p.parse_nested_block(|q| Ok(cssparser::parse_nth(q)?))?;
+        // Keep the compact existing bit for the common second-child predicate.
+        if kind == 0 && (a, b) == (0, 2) {
+            return Err(ParseError::unexpected_token());
+        }
+        return Ok(format!("@position({},{a},{b})", kind + 5));
+    }
     if depth == 0 && func == "has" {
         return p.parse_nested_block(|arg| {
             let direct = arg.try_parse(|q| q.expect_delim('>')).is_ok();
@@ -1268,8 +1334,35 @@ fn exclusion(p: &mut Parser<'_>) -> Parsed<String> {
     Ok(format!("[{key}!={}]", values.join("|")))
 }
 
+fn placeholder(p: &mut Parser<'_>) -> Parsed<()> {
+    p.expect_colon()?;
+    p.expect_colon()?;
+    p.expect_ident_matching("placeholder")?;
+    Ok(())
+}
+
 fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
     p.expect_delim('&')?;
+    if let Ok(spaced) = p.try_parse(|q| -> Parsed<bool> {
+        let spaced = q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok();
+        placeholder(q)?;
+        Ok(spaced)
+    }) {
+        let suffix = if spaced {
+            " @*::placeholder"
+        } else {
+            "::placeholder"
+        };
+        return parents
+            .iter()
+            .map(|(name, scope)| {
+                if name.contains("::") {
+                    return Err(ParseError::unexpected_token());
+                }
+                Ok((format!("{name}{suffix}"), *scope))
+            })
+            .collect();
+    }
     if p.is_exhausted() {
         return Ok(parents.clone());
     }
@@ -1280,10 +1373,7 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             _ => Err(ParseError::unexpected_token()),
         }
     }) {
-        let subject = relative_atom(p)?
-            .replace('&', ".")
-            .replace("@checked", "@self(@checked)")
-            .replace("@indeterminate", "@self(@indeterminate)");
+        let subject = relative_target(&relative_atom(p)?);
         return parents
             .iter()
             .map(|(name, scope)| {
@@ -1317,7 +1407,7 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     let mut compound = String::new();
     while let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
         let atom = attached_atom(q, 0)?;
-        if atom.starts_with("@not(") {
+        if atom.starts_with("@not(") && !atom.contains("@state(") {
             return Err(ParseError::unexpected_token());
         }
         Ok(atom)
@@ -1824,6 +1914,29 @@ mod recovery_tests {
         );
     }
     #[test]
+    fn placeholder_keeps_descendant_boundary() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            "::placeholder {color:red} .editor { &::placeholder, & ::placeholder {color:blue} }",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(report.rules, 0);
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@*::placeholder",
+                "editor::placeholder",
+                "editor @*::placeholder"
+            ]
+        );
+    }
+    #[test]
     fn nested_positions_match_flat_selectors() {
         for state in [
             "first-child",
@@ -1864,14 +1977,15 @@ mod recovery_tests {
     }
 
     #[test]
-    fn guarded_active_and_partial_focus_list_keep_their_states() {
+    fn guarded_active_and_relative_focus_list_keep_their_states() {
         let mut report = Recovery::default();
         let rules = parse_rules(r#".btn {
             &:active:not(.locked,[aria-pressed=true],[aria-current]:not([aria-current=false],[aria-current=""])) { color: blue }
             &:focus-visible, &:has(:focus-visible) { outline-width: 2px }
         }"#,0,Some(&mut report)).unwrap();
-        assert_eq!(report.rules, 1);
-        assert_eq!(rules.len(), 2);
+        assert_eq!(report.rules, 0);
+        assert_eq!(rules.len(), 3);
+        assert_eq!(rules[2].class, "btn.@has(@focus-visible)");
         assert_eq!(
             rules[0].class,
             "btn.@!locked,[aria-pressed=true],[aria-current!=false|]:active"

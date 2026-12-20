@@ -298,9 +298,12 @@ impl View {
                 || node.relations.iter().any(|&[bit, kind, checked, classes]| {
                     !bit.is_power_of_two()
                         || bit & (1023 << 21) == 0
-                        || kind > 4
-                        || checked > 3
-                        || classes & !(255 << 13) != 0
+                        || match kind {
+                            0..=4 => checked > 255 || classes & !(255 << 13) != 0,
+                            5..=8 => checked > u32::MAX as usize || classes > u32::MAX as usize,
+                            9..=10 => checked != 0 || classes != 0,
+                            _ => true,
+                        }
                 })
             {
                 return Err(error("invalid relative selector"));

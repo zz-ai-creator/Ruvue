@@ -189,7 +189,8 @@ fn document_boxes(c: &mut Component) {
         let Some(subject) = rule.class.split_whitespace().next_back() else {
             return false;
         };
-        rule.scope.is_none_or(|id| root.scopes.contains(&id))
+        !subject.ends_with("::placeholder")
+            && rule.scope.is_none_or(|id| root.scopes.contains(&id))
             && [&html, &body].into_iter().any(|node| {
                 crate::style::selector(subject)
                     .0
@@ -544,7 +545,7 @@ impl StaticUi {
                         state_mask |= flag
                             | name
                                 .split('.')
-                                .filter_map(crate::style::relation_bit)
+                                .map(crate::style::predicate_mask)
                                 .fold(0, |a, b| a | b);
                         matched = true;
                     }

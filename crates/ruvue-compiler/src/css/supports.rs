@@ -37,6 +37,28 @@ fn condition(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
     Ok(value)
 }
 fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
+    if p.try_parse(|q| q.expect_function_matching("selector"))
+        .is_ok()
+    {
+        return p.parse_nested_block(|q| {
+            let sheet = Sheet {
+                recovery: None,
+                source: "",
+                animations: vec![],
+                base: 0,
+                allow_media: true,
+                depth: 0,
+            };
+            // Parse exactly one selector, without recovery or a forgiving list.
+            let supported = q
+                .try_parse(|q| q.parse_entirely(|q| sheet.selector(q, false)))
+                .is_ok();
+            if !supported {
+                while q.next().is_ok() {}
+            }
+            Ok(supported)
+        });
+    }
     p.expect_parenthesis_block()?;
     p.parse_nested_block(|q| {
         let Ok(key) = q.try_parse(|r| -> Parsed<_> {
@@ -69,7 +91,12 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
             "appearance" | "-webkit-appearance" | "-moz-appearance" => {
                 matches!(lower.as_str(), "none" | "auto" | "button")
             }
-            "content-visibility" | "-webkit-overflow-scrolling" | "-webkit-nbsp-mode" => false,
+            "position-area"
+            | "corner-shape"
+            | "contain-intrinsic-size"
+            | "content-visibility"
+            | "-webkit-overflow-scrolling"
+            | "-webkit-nbsp-mode" => false,
             "overflow" => matches!(
                 lower.as_str(),
                 "visible" | "hidden" | "scroll" | "auto" | "clip"
@@ -97,4 +124,19 @@ fn conditional_rules_and_declarations() {
     ] {
         assert!(parse(&format!("@supports {invalid} {{ .x {{ color:red }} }}"), 0).is_err());
     }
+}
+
+#[test]
+fn selector_query_uses_the_real_matching_grammar() {
+    let css = "@supports selector(:has(*)) {.x{color:green}}
+             @supports selector(:unknown-widget) {.x{color:red}}
+             @supports not selector(:unknown-widget) {.x{color:blue}}";
+    let rules = parse(css, 0).unwrap();
+    assert_eq!(
+        rules
+            .iter()
+            .flat_map(|r| r.values.iter().map(|d| d.source.as_str()))
+            .collect::<Vec<_>>(),
+        ["green", "blue"]
+    );
 }

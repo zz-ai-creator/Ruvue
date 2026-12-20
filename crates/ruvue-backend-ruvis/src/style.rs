@@ -905,6 +905,11 @@ impl Style {
         }
         let mut cascade = Vec::new();
         for r in matched {
+            if r.class.ends_with("::placeholder")
+                && !matches!(node.source_tag.as_str(), "input" | "textarea")
+            {
+                continue;
+            }
             let mut classes = 0;
             let mut tags = 0;
             for part in r.class.split_whitespace() {
@@ -1153,6 +1158,22 @@ impl Style {
                     _ => state & 8192 != 0,
                 };
                 let mut v = v.as_str();
+                if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
+                    match d.name.as_str() {
+                        "width" | "height" | "top" | "right" | "bottom" | "left" => v = "auto",
+                        "background" | "background-image" => v = "none",
+                        "background-color" => v = "transparent",
+                        _ => {}
+                    }
+                }
+                // A position-only shorthand resets every paint layer. With no
+                // image, the position has no visible effect on the solid fill.
+                if d.name == "background"
+                    && v.split_whitespace().count() == 2
+                    && v.split_whitespace().all(|x| values::measure(x).is_some())
+                {
+                    v = "none";
+                }
                 if d.name == "outline" && px(v) == Some(0.) {
                     v = "none";
                 }
@@ -2516,6 +2537,9 @@ impl Style {
                     self.layout.insert(path, format!("length({raw})"));
                     return Some(());
                 }
+                if v == "auto" && auto {
+                    self.viewport.remove(&path);
+                }
                 self.layout.insert(
                     path,
                     if key.starts_with("margin-")
@@ -2828,7 +2852,25 @@ pub(crate) fn relation_bit(atom: &str) -> Option<usize> {
         .ok()?;
     (bit < 10).then(|| 1usize << (21 + bit))
 }
+fn logical_state(atom: &str) -> Option<usize> {
+    let name = atom.strip_prefix("@state(")?.strip_suffix(')')?;
+    Some(selector(&format!(":{name}")).1)
+}
+pub(crate) fn predicate_mask(atom: &str) -> usize {
+    if let Some((_, args)) = alternatives(atom) {
+        return branches(args, ',')
+            .flat_map(|branch| branches(branch, '&'))
+            .map(predicate_mask)
+            .fold(0, |a, b| a | b);
+    }
+    relation_bit(atom)
+        .or_else(|| logical_state(atom))
+        .unwrap_or(0)
+}
 fn specificity(atom: &str) -> (usize, usize) {
+    if logical_state(atom).is_some() {
+        return (1, 0);
+    }
     if relation_bit(atom).is_some() {
         let args = atom.split_once('(').unwrap().1.trim_end_matches(')');
         return args
@@ -2854,7 +2896,17 @@ fn specificity(atom: &str) -> (usize, usize) {
     } else if atom.starts_with('@')
         && !atom.starts_with("@[")
         && atom != "@root"
-        && !matches!(atom, "@checked" | "@indeterminate")
+        && !matches!(
+            atom,
+            "@checked"
+                | "@indeterminate"
+                | "@hover"
+                | "@active"
+                | "@focus"
+                | "@focus-visible"
+                | "@focus-within"
+                | "@disabled"
+        )
         && !atom.starts_with("@!")
     {
         (0, 1)
@@ -2868,7 +2920,7 @@ fn match_tree(
     state: Option<usize>,
     has: &mut dyn FnMut(&str) -> bool,
 ) -> bool {
-    if let Some(bit) = relation_bit(atom) {
+    if let Some(bit) = relation_bit(atom).or_else(|| logical_state(atom)) {
         return state.is_none_or(|v| v & bit != 0);
     }
     if ["@self(", "@prev(", "@earlier(", "@has(", "@child("]
@@ -3368,6 +3420,32 @@ mod selector_list_tests {
                 .transform
                 .is_none()
         );
+    }
+    #[test]
+    fn size_and_paint_resets_clear_previous_values() {
+        let child = |css: &str| {
+            let src = format!(
+                r#"<template><div><div class="item"/></div></template><style>.item {{{css}}}</style>"#
+            );
+            let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            Style::lower(
+                &c.root.children[0],
+                &c.styles.iter().collect::<Vec<_>>(),
+                None,
+                &[],
+                0,
+                800.,
+            )
+            .unwrap()
+        };
+        let reset = child(
+            "width:50vw;width:unset;height:33px;height:initial;background:red;background:0 0",
+        );
+        let initial = child("width:auto;height:auto;background:none");
+        assert_eq!(reset.layout, initial.layout);
+        assert_eq!(reset.viewport, initial.viewport);
+        assert_eq!(reset.background, initial.background);
+        assert_eq!(reset.alpha, initial.alpha);
     }
     #[test]
     fn interaction_values_inherit_and_reset() {

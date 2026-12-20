@@ -739,7 +739,7 @@ impl Live {
     }
 
     // Resolve and validate all links before touching the scene.
-    fn plan<'m>(&self, model: &'m Model, changed:Option<&RowChanges>) -> Result<Vec<Desired>, String> {
+    fn plan<'m>(&self, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>) -> Result<Vec<Desired>, String> {
         let mut result = vec![];
         // A multi-root v-for emits siblings in iteration order, even though
         // the binding table visits one physical element at a time.
@@ -1065,13 +1065,47 @@ impl Live {
         // Evaluate relations on the projected tree. Template adjacency is not
         // sufficient for repeated rows, slots and conditional siblings.
         if self.specs.iter().any(|t| !t.relations.is_empty()) {
+            let transient = if self.has_transient_relations() {
+                Self::style_states(scene, &self.mounted)
+            } else {BTreeMap::new()};
+            // Count actual element siblings, including hidden nodes, after expansion.
+            let positional = self.specs.iter().any(|t|t.relations.iter().any(|r|r[1]>=5));
+            let mut totals = BTreeMap::new();
+            let mut ranks = Vec::new();
+            if positional {
+                for d in &result {
+                    let mut rank=[0i64;2];
+                    for (slot,tag) in [None,Some(self.specs[d.key.0].source_tag)].into_iter().enumerate(){
+                        let n=totals.entry((d.parent.as_ref(),tag)).or_insert(0i64);
+                        *n+=1;
+                        rank[slot]=*n;
+                    }
+                    ranks.push(rank);
+                }
+            }
             let mut inherited = BTreeMap::new();
             let mut siblings = BTreeMap::new();
             let mut bits = vec![0usize; result.len()];
             for (i,d) in result.iter().enumerate() {
                 let mut sources=[0usize;5];
+                let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
+                let flags=if d.disabled {(flags & !3)|8} else {flags};
+                let actual=(flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
-                    if (checked & 1 == 0 || d.state) && (checked & 2 == 0 || d.semantics.mixed) && d.classes & classes == classes { sources[kind]|=bit; }
+                    if kind>=5 {
+                        let typed=matches!(kind,7|8|10);
+                        let tag=typed.then_some(self.specs[d.key.0].source_tag);
+                        let count=totals[&(d.parent.as_ref(),tag)];
+                        let rank=ranks[i][typed as usize];
+                        let position=if matches!(kind,6|8){count+1-rank}else{rank};
+                        let step=checked as i32 as i64;
+                        let delta=position-(classes as i32 as i64);
+                        let matched=if kind>=9 {count==1} else if step==0 {delta==0}
+                            else {delta%step==0 && delta/step>=0};
+                        if matched {bits[i]|=bit;}
+                        continue;
+                    }
+                    if actual & checked == checked && d.classes & classes == classes { sources[kind]|=bit; }
                 }
                 bits[i]|=sources[0];
                 let previous=siblings.entry(d.parent.as_ref()).or_insert((0usize,0usize));
@@ -1125,13 +1159,18 @@ impl Live {
         }
         states
     }
+    fn has_transient_relations(&self) -> bool {
+        self.specs.iter().any(|t|t.relations.iter().any(|r|r[1]<5 && r[2] & 0xdc != 0))
+    }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {
             return true;
         }
         // All pseudo-class inputs used by style_states are unchanged. Model
         // updates, appearance and viewport changes take their own paths.
-        if self.watched.is_empty() || self.interaction == Some(Interaction::read(scene)) {
+        if self.interaction == Some(Interaction::read(scene)) {return false;}
+        if self.has_transient_relations() {return true;}
+        if self.watched.is_empty() {
             return false;
         }
         let states = Self::style_states(scene, &self.mounted);
@@ -1284,6 +1323,7 @@ impl Live {
             // Relationships, composite navigation, grouped fragments and ordinal
             // selectors can influence nodes outside a changed row.
             if !t.fragments.is_empty()
+                || !t.relations.is_empty()
                 || t.mask & 0xf80 != 0
                 || t.element_id.is_some()
                 || t.controls.is_some()
@@ -1385,7 +1425,7 @@ impl Live {
         let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
         let mut changes = model.changes.take();
         let mut selection = self.selection(scene, model, &mut changes);
-        let mut desired = self.plan(model, selection.is_ok().then_some(&changes))?;
+        let mut desired = self.plan(scene, model, selection.is_ok().then_some(&changes))?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
         let mut branch = false;
@@ -1410,7 +1450,7 @@ impl Live {
                     selection = Err("condition");
                     extra = desired.len();
                     extra_rows = desired.iter().filter(|d| !d.key.1.is_empty()).count();
-                    desired = self.plan(model, None)?;
+                    desired = self.plan(scene, model, None)?;
                 }
             }
         }

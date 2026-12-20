@@ -27,6 +27,9 @@ button {width:80px;height:36px;}
 .wide\\:layout { & > * { &:last-child {height:39px;} } }
 .absent\\:layout { & > * { &:last-child {height:71px;} } }
 .tri:indeterminate + .probe {width:113px;}
+.guard:nth-child(2n+2) { height:40px; }
+.guard:nth-last-child(3) { height:41px; }
+.guard:nth-of-type(-n+4) { height:99px; }
 input:checked + .near {width:101px;}
 input:checked + .guard {width:120px;}
 input:checked ~ .far {width:102px;}
@@ -45,7 +48,7 @@ for index in range(3):
     if index:
         steps.append({"click": "Ready"})
     steps.append({"assertBounds":{"label":"Probe","width":113 if checked else 80,"height":39,"tolerance":0}})
-    steps.append({"assertBounds":{"label":"Guard","width":80,"tolerance":0}})
+    steps.append({"assertBounds":{"label":"Guard","height":41,"width":80,"tolerance":0}})
     steps.append({"assertSemantics": {"label": "Ready", "checked": checked}})
     for i, label in enumerate(("Near", "Far", "Theme", "Inherited")):
         steps.append({"assertBounds": {"label": label, "width": 101+i if checked else 80,
@@ -57,3 +60,44 @@ for mode in ("required", "off"):
     if run.returncode:
         raise RuntimeError((run.stdout + run.stderr)[:2200])
     print(mode, "checked, adjacent, subsequent, child, descendant and rollback passed")
+
+# Geometry must track keyboard focus entering and leaving the group without
+# changing any model values. Verify both direct and inherited dependencies.
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="box">
+    <button class="a">One</button>
+    <button class="b">Two</button>
+  </div>
+  <button class="c">Three</button>
+</window></template>
+<style>
+window,.box {display:flex;flex-direction:column;align-items:flex-start;}
+button {width:70px;height:32px;}
+.box:has(> .a:focus-visible) .b {width:121px;}
+.a:focus + .b {height:41px;}
+@media print, screen and (min-width:390px) {
+  .c { &:is(:focus-visible,[disabled]) { width:89px; } }
+}
+@media print { .c {width:100px;} }
+.box:has(:focus-visible) {--size:93px;}
+.a {width:var(--size,70px);}
+</style>""", encoding="utf8")
+steps = []
+for label in (None, "One", "Two", "Three"):
+    if label:
+        steps.extend([{"key":"Tab"}, {"assertFocused":label}])
+    steps.extend([
+        {"assertBounds":{"label":"Three","width":89 if label=="Three" else 70,"tolerance":0}},
+        {"assertBounds":{"label":"Two","width":121 if label=="One" else 70,
+                         "height":41 if label=="One" else 32,"tolerance":0}},
+        {"assertBounds":{"label":"One","width":93 if label in ("One","Two") else 70,
+                         "tolerance":0}},
+    ])
+(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+for mode in ("required", "off"):
+    run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
+                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+    if run.returncode:
+        raise RuntimeError((run.stdout + run.stderr)[:2200])
+    print(mode, "focus-visible child, descendant, adjacent and rollback passed")
