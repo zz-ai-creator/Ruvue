@@ -6397,6 +6397,34 @@
     },
     "model": true,
     "nestedLoops": true,
+    "pointerCoordinates": {
+      "contextmenu": [
+        "$event.x",
+        "$event.y"
+      ],
+      "dblclick": [
+        "$event.x",
+        "$event.y"
+      ],
+      "drag": [
+        "$event.dx",
+        "$event.dy"
+      ],
+      "dragcancel": [],
+      "dragend": [
+        "$event.x",
+        "$event.y"
+      ],
+      "groupDragRequires": "pointer-group-drag 1",
+      "pointPopover": {
+        "bindings": [
+          ":anchor-x",
+          ":anchor-y"
+        ],
+        "requires": "overlay-point 1"
+      },
+      "unit": "logical client px"
+    },
     "radio": {
       "binding": [
         "String",
