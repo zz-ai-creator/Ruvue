@@ -100,6 +100,23 @@ ContextMenu on release use the focused bounds center when the edge is not
 canceled. The keyboard path reports button -1 and no physical pointer.
 No system menu is opened by the test driver.
 
+## Toggle tasks
+
+```powershell
+python tools/events/toggle.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
+python tools/events/joint.py ../Ruvis/target/parent --clipboard --selection --offline
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis/target/parent --case Toggle
+```
+
+The browser trace checks Vue and HTML details and auto popovers. Details emits
+only toggle. A close-open pair before delivery can produce open to open. For
+popovers only opening beforetoggle is cancelable. The Rust queue keeps the
+first old state, final new state and latest invoker. It drops tasks targeting
+unmounted elements. Templates project oldState and newState. The source element
+is available only in the Rust router. The ten host combinations at 1, 1.25
+and 2 scales cover details. General popover integration still needs a mounted
+logical element independent of the temporary native overlay.
+
 ## Selection
 
 ```powershell

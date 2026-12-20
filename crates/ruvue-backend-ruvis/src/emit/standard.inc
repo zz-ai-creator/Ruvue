@@ -5,8 +5,16 @@ struct NativeEvents {
     ready:bool,
     selection_configured:bool,
     motions:standard_input::MotionQueue,
+    toggles:standard_input::ToggleQueue,
+    disclosures:std::collections::HashMap<ruvue_runtime::events::Element,bool>,
 }
 impl Live {
+    fn before_toggle(&self,target:Handle,opening:bool,source:Option<Handle>)->bool {
+        standard_input::ToggleQueue::before(&self.native_events.tree,target,opening,source)
+    }
+    fn queue_toggle(&self,target:Handle,opening:bool,source:Option<Handle>) {
+        self.native_events.toggles.push(&self.native_events.tree,target,opening,source);
+    }
     fn sync_standard(&mut self,scene:&mut Scene)->Result<(),String>{
         use ruvue_runtime::events::{Data,Handler,Kind,Site,event_binding};
         use ruvue_runtime::Value as V;
@@ -29,9 +37,20 @@ impl Live {
             tree.remove(*h);
             false
         });
+        state.disclosures.retain(|el,_| tree.router.mounted(*el));
         for key in &self.order{
             let Some(m)=self.mounted.get(key) else{continue};
             let h=m.handle;
+            if self.specs[key.0].source_tag=="summary"
+                && let Some(parent)=m.parent.as_ref()
+                && self.specs[parent.0].source_tag=="details"
+                && let Some(owner)=self.mounted.get(parent)
+                && let Some(el)=tree.element(owner.handle)
+                && let Some(open)=m.semantics.expanded
+                && state.disclosures.insert(el,open).unwrap_or(false)!=open
+            {
+                state.toggles.push(tree,owner.handle,open,None);
+            }
             if state.bound.contains_key(key) && tree.element(h).is_some(){continue}
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
@@ -55,6 +74,11 @@ impl Live {
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     match ctx.event.data(){
+                        Data::Toggle{old_state,new_state,..}=>{
+                            for state in [old_state,new_state] {
+                                values.push(V::String(if *state==ruvue_runtime::events::ToggleState::Open {"open"}else{"closed"}.into()));
+                            }
+                        }
                         Data::Transition{property_name:name,elapsed_time,pseudo_element}|Data::Animation{animation_name:name,elapsed_time,pseudo_element}=>values.extend([V::String(name.clone()),V::Number(*elapsed_time),V::String(pseudo_element.clone())]),
                         Data::Mouse(p)=>{
                             values.extend([p.client_x,p.client_y,p.button as f64,p.buttons as f64].map(V::Number));

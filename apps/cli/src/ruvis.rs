@@ -287,6 +287,8 @@ pub(super) fn capabilities() -> Value {
                 "copy" | "cut" | "paste" => "clipboard-preview=1",
                 "selectionchange" | "select" =>
                     "editor-commands; selection-events=1 for pointer and document",
+                "beforetoggle" => "router-only",
+                "toggle" => "details",
                 "click" => "modified-click",
                 "input" => "controlled-value",
                 _ if projection.is_some() => "projected",

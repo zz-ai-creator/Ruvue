@@ -8538,7 +8538,7 @@
       {
         "bubbles": "No",
         "cancelable": "Conditional",
-        "candidateBinding": "unverified",
+        "candidateBinding": "router-only",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ToggleEvent"
@@ -8560,7 +8560,10 @@
         ],
         "interface": "ToggleEvent",
         "name": "beforetoggle",
-        "projectedFields": [],
+        "projectedFields": [
+          "oldState",
+          "newState"
+        ],
         "requires": "activation",
         "stage": "E3",
         "target": "overlay",
@@ -8569,7 +8572,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "details",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ToggleEvent"
@@ -8591,7 +8594,10 @@
         ],
         "interface": "ToggleEvent",
         "name": "toggle",
-        "projectedFields": [],
+        "projectedFields": [
+          "oldState",
+          "newState"
+        ],
         "requires": "activation",
         "stage": "E3",
         "target": "disclosure",

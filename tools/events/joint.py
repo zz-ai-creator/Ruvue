@@ -20,7 +20,8 @@ ruvis={path=%s,default-features=false,features=["ui"]}
 ruvue-compiler={path="../../crates/ruvue-compiler"}
 """ % json.dumps(renderer.as_posix(), ensure_ascii=False), encoding="utf-8")
 sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
-tests = ["joint"]
+sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
+tests = ["joint", "toggle"]
 if "--clipboard" in sys.argv:
     sys.argv.remove("--clipboard")
     sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/clipboard.rs");')

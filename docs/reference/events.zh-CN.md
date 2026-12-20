@@ -1,6 +1,6 @@
 # E0 事件契约
 
-候选宿主仅部分接入。projected 表示编译器可投影列出的字段，modified-click 仅限带修饰符的点击，controlled-value 为受控输入。unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
+候选宿主仅部分接入。projected 表示编译器可投影列出的字段，modified-click 仅限带修饰符的点击，controlled-value 为受控输入。router-only 仅验证事件管线，details 仅验证折叠元素，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
 
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
@@ -49,8 +49,8 @@
 | reset | Event | form | Yes | Yes | E2 | unverified |  |
 | invalid | Event | control | No | Yes | E2 | unverified |  |
 | formdata | FormDataEvent | form | Yes | No | E2 | unverified |  |
-| beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | unverified |  |
-| toggle | ToggleEvent | disclosure | No | No | E3 | unverified |  |
+| beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | router-only | oldState, newState |
+| toggle | ToggleEvent | disclosure | No | No | E3 | details | oldState, newState |
 | cancel | Event | dialog | No | Conditional | E3 | unverified |  |
 | close | Event | dialog | No | No | E3 | unverified |  |
 | dragstart | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |

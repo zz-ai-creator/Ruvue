@@ -321,7 +321,7 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
     } else {
         ""
     };
-    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} }}\n{}",include_str!("emit/raw_input.rs"),clipboard_source,selection_source,include_str!("emit/standard.inc")))
+    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,include_str!("emit/standard.inc")))
     .replace("// @check_node_parent", if parent {""} else {r#"if spec.graphics.is_some() && matches!(plan.kind,Kind::Dblclick|Kind::Click){return Err("Graphics activation requires Ruvis node-parent revision 1".into())}"#})
     .replace("// @node_parent", if parent {r#"
         let mut cursor=h;
@@ -352,7 +352,7 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
     "#}else{""})
     .replace("// @dom_route_start","if !self.native_events.ready && self.specs.iter().any(|s|!s.standard.is_empty()){self.native_events.motions.install(scene);}")
     .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
-    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
+    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
     .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
     .replace("// @dom_route_state","native_events: NativeEvents,")
     .replace("// @dom_route_init","native_events: Default::default(),")

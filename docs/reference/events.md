@@ -1,6 +1,6 @@
 # E0 event contract
 
-Partial integration. projected lists compiler projections, modified-click requires modifiers, controlled-value covers controlled editors. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
+Partial integration. projected lists compiler projections, modified-click requires modifiers, controlled-value covers controlled editors. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
 
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
@@ -49,8 +49,8 @@ Partial integration. projected lists compiler projections, modified-click requir
 | reset | Event | form | Yes | Yes | E2 | unverified |  |
 | invalid | Event | control | No | Yes | E2 | unverified |  |
 | formdata | FormDataEvent | form | Yes | No | E2 | unverified |  |
-| beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | unverified |  |
-| toggle | ToggleEvent | disclosure | No | No | E3 | unverified |  |
+| beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | router-only | oldState, newState |
+| toggle | ToggleEvent | disclosure | No | No | E3 | details | oldState, newState |
 | cancel | Event | dialog | No | Conditional | E3 | unverified |  |
 | close | Event | dialog | No | No | E3 | unverified |  |
 | dragstart | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |
