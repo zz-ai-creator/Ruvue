@@ -27,7 +27,7 @@ impl ruvue_runtime::app::Tree for WebTree<'_> {
 }
 impl Bridge {
     fn service_web(&self,live:&mut Live,scene:&mut Scene)->bool{
-        self.effects.borrow_mut().animations.retain(|_,(instance,id,_)|{
+        self.effects.borrow_mut().animations.retain(|_,(instance,id,_,_)|{
             if live.by_instance(*instance).is_none()||scene.sample_motion(*id).is_none_or(|s|s.phase==ui::MotionPhase::After){
                 scene.cancel_motion(*id,ui::MotionCancel::Restore);
                 return false
@@ -36,7 +36,7 @@ impl Bridge {
         });
         // @prune_subscriptions
         self.app.service_web(|instance,op| {
-            use ruvue_runtime::app::{WebOp as W,WebValue as V,Tree,Selector,DomRect,LayoutObservation,StyleSnapshot,byte_offset};
+            use ruvue_runtime::app::{WebOp as W,WebValue as V,Tree,Selector,DomRect,StyleSnapshot,byte_offset};
             // @web_listeners
             if matches!(op,W::Subscribe(..)|W::SetPointerCapture(_)|W::ReleasePointerCapture(_)|W::HasPointerCapture(_)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
             if let W::Disconnected(tokens)=op{
@@ -44,7 +44,7 @@ impl Bridge {
             }
             match &op {
                 W::ReleaseAnimations(owner)=>{
-                    self.effects.borrow_mut().animations.retain(|_,(_,clock,scope)|{
+                    self.effects.borrow_mut().animations.retain(|_,(_,clock,scope,_)|{
                         if *scope!=*owner||*owner==0{return true}
                         scene.cancel_motion(*clock,ui::MotionCancel::Restore);
                         self.web_dirty.set(true);
@@ -52,8 +52,20 @@ impl Bridge {
                     });
                     return V::Bool(true)
                 }
-                W::Media(q)=>return ruvue_runtime::app::evaluate_media(q,scene.logical_size(),scene.appearance()==ui::Appearance::Dark)
-                    .map(V::Bool).unwrap_or(V::Failure(ruvue_runtime::app::WebError::UnsupportedMedia)),
+                W::Drain(ids,subscriptions)=>{
+                    let mut frames=self.web_frames.borrow_mut();
+                    let mut effects=self.effects.borrow_mut();
+                    let times=ids.iter().filter_map(|&id|{
+                        let &Ok(time)=frames.get(&id)? else{return None};
+                        frames.remove(&id);
+                        Some((id,time))
+                    }).collect();
+                    let records=subscriptions.iter().filter_map(|&id|match effects.observations.get_mut(&id){
+                        Some(sub)=>sub.pending.take().map(|record|(id,Some(record))),
+                        None=>Some((id,None))
+                    }).collect();
+                    return V::Batch((times,records))
+                }
                 W::RequestFrame=>{
                     let frames=self.web_frames.clone();
                     if frames.borrow().len()>=256{return V::Failure(ruvue_runtime::app::WebError::FrameLimit)}
@@ -108,7 +120,7 @@ impl Bridge {
                 return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
             };
             let h=node.handle;
-            if matches!(op,W::FillStyle){return self.ports.borrow().fill_style(instance).map(V::Text).unwrap_or(V::Missing)}
+            if matches!(op,W::FillStyle|W::StrokeStyle|W::GlobalAlpha|W::LineWidth){return self.ports.borrow().canvas_state(instance,op).unwrap_or(V::Missing)}
             if let W::Context(cmd)=op{
                 let spec=&live.specs[key.0];
                 if spec.source_tag!="canvas"||spec.graphics.is_some(){return V::Bool(false)}
@@ -116,29 +128,31 @@ impl Bridge {
                 if ok{self.web_dirty.set(true)}
                 return V::Bool(ok)
             }
-            if matches!(op,W::Observe(_)|W::Unobserve(_)|W::ReadObservation(_)|W::Animate(..)|W::PauseAnimation(..)|W::CancelAnimation(_)){
+            if matches!(op,W::Observe(_)|W::Unobserve(_)|W::ReadObservation(_)|W::AnimationTime(_)|W::AnimationPaused(_)|W::Animate(..)|W::PauseAnimation(..)|W::CancelAnimation(_)){
+                let read=matches!(op,W::AnimationTime(_)|W::AnimationPaused(_)|W::ReadObservation(_));
                 let result=self.effects.borrow_mut().apply(instance,h,scene,op);
-                if matches!(result,V::Number(_)|V::Bool(true)){self.web_dirty.set(true)}
+                if !read&&matches!(result,V::Number(_)|V::Bool(true)){self.web_dirty.set(true)}
                 return result
             }
             match &op{
-                W::Children=>return V::Nodes(live.order.iter().filter_map(|k|live.mounted.get(k)).filter(|m|m.parent.as_ref()==Some(key)).map(|m|m.instance).collect()),
-                W::Next|W::Previous=>{
-                    let mut previous=None;
-                    let mut found=false;
-                    for k in &live.order{
-                        let Some(m)=live.mounted.get(k) else{continue};
-                        if m.parent!=node.parent{continue}
-                        if found{return one(m)}
-                        if k==key{
-                            if matches!(op,W::Previous){return previous.map(one).unwrap_or(V::Missing)}
-                            found=true
-                        }
-                        previous=Some(m);
+                W::Children|W::ChildCount|W::ChildAt(_)|W::LastChild|W::Next|W::Previous=>{
+                    // by_instance above resolves this position in the existing Live index.
+                    let Some(&index)=live.positions.get().and_then(|map|map.get(&instance)) else{return V::Missing};
+                    let before=live.order[..index].iter().rev().filter_map(|k|live.mounted.get(k));
+                    let after=live.order[index+1..].iter().filter_map(|k|live.mounted.get(k));
+                    if matches!(op,W::Previous|W::Next){
+                        let sibling=|m:&&Mounted|m.parent==node.parent;
+                        return if matches!(op,W::Previous){before.into_iter().find(sibling)}else{after.into_iter().find(sibling)}.map(one).unwrap_or(V::Missing)
                     }
-                    return V::Missing
+                    let mut children=after.filter(|m|m.parent.as_ref()==Some(key));
+                    return match op{
+                        W::ChildCount=>V::Number(children.count() as f64),
+                        W::ChildAt(i)=>children.nth(i).map(one).unwrap_or(V::Missing),
+                        W::LastChild=>children.next_back().map(one).unwrap_or(V::Missing),
+                        _=>V::Nodes(children.map(|m|m.instance).collect())
+                    }
                 }
-                W::Contains(id)=>return V::Bool(id.parse().ok().and_then(|i|live.by_instance(i)).is_some_and(|(k,_)|k==key||tree.descendant(k,instance))),
+                W::Contains(id)=>return V::Bool(live.by_instance(*id).is_some_and(|(k,_)|k==key||tree.descendant(k,instance))),
                 W::LocalName=>return V::Text(tree.tag(key).to_ascii_lowercase()),
                 W::Attribute(name)=>return match name.to_ascii_lowercase().as_str(){
                     "id"=>tree.id(key).map(|s|V::Text(s.into())).unwrap_or(V::Missing),
@@ -146,6 +160,10 @@ impl Bridge {
                     "placeholder"=>node.placeholder.clone().map(V::Text).unwrap_or(V::Missing),
                     _=>V::Missing
                 },
+                W::Checked if matches!(live.specs[key.0].role,Some("radio"|"checkbox"|"switch"))=>return V::Bool(node.state),
+                W::Indeterminate if live.specs[key.0].role==Some("checkbox")=>return V::Bool(node.semantics.mixed),
+                W::Checked|W::Indeterminate=>return V::Missing,
+                W::Required=>return V::Bool(node.constraint_required),
                 W::Disabled=>return V::Bool(node.disabled),
                 W::Placeholder=>return if scene.editor(h).is_some(){V::Text(node.placeholder.clone().unwrap_or_default())}else{V::Missing},
                 W::Value|W::TextLength|W::Direction=>{
@@ -186,7 +204,7 @@ impl Bridge {
                     let [x,y,w,height]=bounds.map(f64::from);
                     let rect=DomRect::new(x,y,w,height);
                     return if matches!(op,W::Rect){V::Rect(rect)}else{
-                        V::Layout(LayoutObservation::clipped(rect,scene.logical_size()))
+                        V::Layout(web_intersection(scene,h,rect))
                     }
                 }
                 W::ScrollTop=>return V::Number(scene.scroll_range(h).map_or(0.,|r|r.0)),
@@ -205,18 +223,27 @@ impl Bridge {
             let applied=match op {
                 W::CanUse=>return V::Bool(true),
                 W::Focus=>scene.focus_preserving_modality(h).is_ok() && scene.focused()==Some(h),
-                W::SetScrollTop(y) if y.is_finite()=>scene.scroll_xy(h,scene.horizontal_range(h).map_or(0.,|r|r.0),y).is_ok(),
-                W::SetScrollLeft(x) if x.is_finite()=>scene.scroll_xy(h,x,scene.scroll_range(h).map_or(0.,|r|r.0)).is_ok(),
-                W::ScrollTo([x,y])|W::ScrollBy([x,y]) if x.is_finite()&&y.is_finite()=>{
-                    let (dx,dy)=if matches!(op,W::ScrollBy(_)){(scene.horizontal_range(h).map_or(0.,|r|r.0),scene.scroll_range(h).map_or(0.,|r|r.0))}else{(0.,0.)};
-                    scene.scroll_xy(h,x+dx,y+dy).is_ok()
+                W::ScrollTo(options)|W::ScrollBy(options)=>{
+                    use ruvue_runtime::app::ScrollBehavior;
+                    let by=matches!(op,W::ScrollBy(_));
+                    let position=|opt:Option<f64>,range:Option<(f64,f64)>|{
+                        let current=range.map_or(0.,|r|r.0);
+                        opt.map_or(current,|v|if by{current+v}else{v})
+                    };
+                    let x=position(options.left,scene.horizontal_range(h));
+                    let y=position(options.top,scene.scroll_range(h));
+                    if !x.is_finite()||!y.is_finite(){return V::Bool(false)}
+                    scene.stop_scroll(h);
+                    if options.behavior==ScrollBehavior::Smooth&&!live.reduce_motion{
+                        scene.smooth_scroll(h,[x,y],[0.,0.],std::time::Duration::from_millis(250)).is_ok()
+                    }else{scene.scroll_xy(h,x,y).is_ok()}
                 }
                 W::ScrollIntoView=>{
                     let mut next=tree.parent(key);
                     let mut found=false;
                     while let Some(at)=next{
                         let p=live.mounted[at].handle;
-                        if scene.scroll_range(p).is_some(){found|=scene.reveal(p,h).is_ok();}
+                        if scene.scroll_range(p).is_some(){scene.stop_scroll(p);found|=scene.reveal(p,h).is_ok();}
                         next=tree.parent(at);
                     }
                     found

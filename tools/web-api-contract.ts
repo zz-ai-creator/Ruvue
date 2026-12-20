@@ -1,13 +1,24 @@
 /// <reference path="../types/ruvue.d.ts" />
 // Positive and negative API probes for editors and code generation.
 import { document, takeWebError, takeResult, type EventListener } from "ruvue/host"
+// @ts-expect-error Removed aliases.
+import { once, delay } from "ruvue/timers"
 import { setTimeout, clearTimeout } from "ruvue/timers"
 
 const root = document.querySelector("div.panel")
 const editor = root?.querySelector("input.editor")
 if (editor) {
   const view = document.defaultView
+  const perf=view.performance
+  perf.mark("start")
+  perf.measure("duration","start")
+  const entry:number|undefined=perf.getEntriesByName("duration")[0]?.duration
+  editor.scrollBy({left:1,behavior:"smooth"})
+  const ctx=editor.getContext("2d")
+  ctx?.arc(5,5,2,0,Math.PI)
+  new view.IntersectionObserver(records=>records[0].intersectionRatio,{threshold:[0,0.5]})
   const media = view.matchMedia("(orientation: landscape)")
+  media?.addEventListener("change",e=>e.matches)
   const id = view.requestAnimationFrame(time=>view.performance.now()-time)
   if (id!=null) view.cancelAnimationFrame(id)
   const observer = new view.ResizeObserver(entries=>entries[0].borderBoxSize)

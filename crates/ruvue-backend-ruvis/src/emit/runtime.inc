@@ -545,6 +545,7 @@ struct Desired {
     label: Option<String>,
 }
 struct Mounted {
+    constraint_required: bool,
     reset_editor: std::cell::Cell<bool>,
     css_scroll: bool,
     paint_targets: [Option<ui::Ink>; 2],
@@ -813,7 +814,7 @@ impl Live {
             editors: vec![],
             popups: vec![],
             specs,
-            reduce_motion: MOTION_MEDIA && ui::prefers_reduced_motion(),
+            reduce_motion: ui::prefers_reduced_motion(),
             viewport: [0.; 2],
             appearance: ui::Appearance::Light,
             watched: vec![],
@@ -2061,6 +2062,7 @@ impl Live {
                 && p.value_text == d.value_text
                 && p.readonly == d.readonly
                 && p.invalid == d.invalid
+                && p.constraint_required==d.constraint_required
                 && p.placeholder == d.placeholder
                 && p.versions == d.versions
                 && p.generation == d.generation
@@ -2707,6 +2709,7 @@ impl Live {
             self.mounted.insert(
                 d.key,
                 Mounted {
+                    constraint_required:d.constraint_required,
                     reset_editor: std::cell::Cell::new(reset_editor),
                     css_scroll,
                     paint_targets,

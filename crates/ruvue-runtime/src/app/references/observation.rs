@@ -11,18 +11,36 @@ pub struct StyleSnapshot {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LayoutObservation {
-    pub rect: DomRect,
+    pub rect: Option<DomRect>,
     pub intersection_rect: DomRect,
     pub intersection_ratio: f64,
     pub is_intersecting: bool,
 }
 
+#[derive(Default, Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ScrollBehavior {
+    #[default]
+    Auto,
+    Instant,
+    Smooth,
+}
+#[derive(Default, Clone, Copy, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScrollOptions {
+    pub left: Option<f64>,
+    pub top: Option<f64>,
+    pub behavior: ScrollBehavior,
+}
 impl LayoutObservation {
     pub fn clipped(rect: DomRect, [width, height]: [f32; 2]) -> Self {
-        let x = rect.left.max(0.);
-        let y = rect.top.max(0.);
-        let w = rect.right.min(width.into()) - x;
-        let h = rect.bottom.min(height.into()) - y;
+        Self::intersect(rect, [0., 0., width.into(), height.into()])
+    }
+    pub fn intersect(rect: DomRect, [left, top, right, bottom]: [f64; 4]) -> Self {
+        let x = rect.left.max(left);
+        let y = rect.top.max(top);
+        let w = rect.right.min(right) - x;
+        let h = rect.bottom.min(bottom) - y;
         let is_intersecting = w >= 0. && h >= 0.;
         let intersection_rect = if is_intersecting {
             DomRect::new(x, y, w, h)
@@ -36,7 +54,7 @@ impl LayoutObservation {
             (intersection_rect.width * intersection_rect.height / area).clamp(0., 1.)
         };
         Self {
-            rect,
+            rect: Some(rect),
             intersection_rect,
             intersection_ratio,
             is_intersecting,

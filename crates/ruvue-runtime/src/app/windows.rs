@@ -206,6 +206,22 @@ impl Host {
     pub fn window_info(&self) -> Option<WindowInfo> {
         self.desktop_call(|e| e.info.clone())
     }
+    pub(super) fn web_environment(&self) -> Option<WebEnvironment> {
+        self.desktop_call(|e| {
+            let w = e.snapshot.as_ref()?;
+            let hidden = match (w.visible, w.minimized) {
+                (Some(false), _) | (_, Some(true)) => Some(true),
+                (Some(true), Some(false)) => Some(false),
+                _ => None,
+            };
+            Some(WebEnvironment {
+                focused: w.focused,
+                hidden,
+                scale: w.scale,
+            })
+        })
+        .flatten()
+    }
     pub fn window_state(&self) -> Option<WindowSnapshot> {
         self.desktop_call(|e| e.snapshot.clone()).flatten()
     }

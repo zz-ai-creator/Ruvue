@@ -42,7 +42,9 @@ def validate(log, clear_first):
     new, = [i for i in restored if i not in removed]
     assert old[:2] == new[:2] and new[2] > old[2] and new[3] > old[3]
     assert actions.count(old[:2]) == 2 and len(actions) == (16 if clear_first else 14)
-    assert len(rows) == (36 if clear_first else 32)
+    # Check the exact phase mix as well as transitions and generation changes.
+    assert sum(r["phase"] == "projection" for r in rows) == (32 if clear_first else 28)
+    assert len(rows) == (49 if clear_first else 43)
     return dict(transitions=changes, actions=actions, snapshots=len(rows))
 
 

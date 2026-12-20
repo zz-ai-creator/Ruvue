@@ -88,7 +88,7 @@ function schedule() {
 ## S0 · 环境和定时器
 
 - Rust 使用 `app::{PLATFORM, ARCH, FAMILY, DEBUG}`。JS/TS 从 `ruvue/host` 导入 `platform, arch, family, debug`。调试标志反映 Rust 调试断言是否启用。
-- Rust 的 `once`、`delay` 等价于 `after(key, ms, callback)`。重复执行用 `every`。JS/TS 的 `once(fn, ms)`、`delay(fn, ms)` 等价于 `setTimeout`。Rust 用键取消，JS 的 `cancel` 可接收键或定时器编号。
+- Rust 使用 after、every，JS 和 TS 使用 setTimeout、setInterval。延迟范围为 1 至 2147483647 毫秒。
 - `debounce` 覆盖同键待执行回调并重置期限。`throttle` 保留首次回调，在期限到达时执行，期间再次提交返回 false。Rust 参数顺序为 `(key, ms, callback)`，JS/TS 从 `ruvue/timers` 导入，参数为 `(key, callback, ms)`。跨语言使用 1～2147483647 整数毫秒。不同任务使用不同键，组件卸载时清理。
 
 ## S1 · 桌面命令
@@ -154,7 +154,7 @@ function paint() {
 - **输入**。`element.listen(app::Listener::Events)` 和 `el.native.listen("events")` 按序取走本节点的待处理事件，最多保留最近 128 条。支持作用域快捷键、原始接触、触摸手势、鼠标手势和文本拖放。物理快捷键要求宿主提供物理键码。接触与拖放位置使用物理坐标。模板已绑定拖动时，脚本手势不能覆盖原处理器。
 - **解绑**。在 CLI 选择带 `listener-lifecycle` 1 的 Ruvis 时，把注册请求返回的票号转成字符串，交给同一元素的 `Listener::Unlisten` 或 `el.native.listen({unlisten:ticket})`。旧票、重复解绑返回 `unchanged`。注册表 Ruvis 0.2.3 支持解绑。节点销毁会清理监听。
 - **图形**。`paint` 重放完整 Canvas 帧，`draw` 按 ID 增量修改 Drawing。脚本使用 `id` 单独管理空图形叶，Rust `:source` 保持原所有权。每批最多 4096 条。画布用逻辑像素，Drawing 的 `hit` 在世界坐标查询，`unproject` 把视口点转为世界坐标。`export` 必须放在批尾，输出 PNG 最大 512×512。批次顺序执行，后端失败可能保留此前的修改。`submission` 区分路径和位图，不能据此判断 GPU 已显示。
-- **动画**。`animate` 或 `el.native.motion({play:animation})` 按毫秒播放，平移用逻辑像素，旋转用弧度。各轨道需有 0 和 1 两个端点。`update` 保留时间线，`play` 替换当前脚本动画。支持暂停、恢复、冻结及取消恢复。`sample` 取当前时钟，`presented` 取最近应用值。减弱动态下提交时延迟和时长归零，仅执行一次。`next_frame()` 或 `el.native.nextFrame()` 等待下一次宿主快照，不能用来确认显示器刷新。
+- **动画**。`el.motion(Motion::Play(animation))` 或 `el.native.motion({play:animation})` 按毫秒播放，平移用逻辑像素，旋转用弧度。各轨道需有 0 和 1 两个端点。`update` 保留时间线，`play` 替换当前脚本动画。支持暂停、恢复、冻结及取消恢复。`sample` 取当前时钟，`presented` 取最近应用值。减弱动态下提交时延迟和时长归零，仅执行一次。`next_frame()` 或 `el.native.nextFrame()` 等待下一次宿主快照，不能用来确认显示器刷新。
 
 ## 打开窗口与处理关闭请求
 

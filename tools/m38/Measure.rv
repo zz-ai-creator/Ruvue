@@ -24,7 +24,7 @@ impl State {
         list.collection(C::Rows((0..10000).map(|k| (k, 24., format!("Item {k}"))).collect()));
     }
     fn seek(&mut self, tasks: &mut Tasks<Self>) {
-        tasks.host().document().get_element_by_id("rows").unwrap().scroll_to(0., 120005.);
+        tasks.host().document().get_element_by_id("rows").unwrap().scroll_to(app::ScrollOptions{left:Some(0.),top:Some(120005.),..Default::default()});
     }
     fn measure(&mut self, tasks: &mut Tasks<Self>) {
         let list = tasks.host().document().get_element_by_id("rows").unwrap();

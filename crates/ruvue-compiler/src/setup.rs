@@ -241,8 +241,6 @@ impl Setup {
                                             | "clearInterval"
                                             | "setTimeout"
                                             | "clearTimeout"
-                                            | "once"
-                                            | "delay"
                                             | "debounce"
                                             | "throttle"
                                             | "cancel"

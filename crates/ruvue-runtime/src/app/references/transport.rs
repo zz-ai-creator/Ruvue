@@ -4,6 +4,11 @@ use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::{Duration, Instant};
+fn instance_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
+    String::deserialize(d)?
+        .parse()
+        .map_err(serde::de::Error::custom)
+}
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 #[doc(hidden)]
@@ -25,25 +30,35 @@ pub enum WebOp {
     HasPointerCapture(i32),
     OffsetWidth,
     OffsetHeight,
-    SetScrollTop(f64),
-    SetScrollLeft(f64),
     Observe(ObservationKind),
     Unobserve(u32),
     ReadObservation(u32),
-    Animate([OpacityKeyframe; 2], u32, u64),
+    Animate(Vec<OpacityKeyframe>, u32, u64),
+    AnimationTime(u32),
+    AnimationPaused(u32),
     ReleaseAnimations(u64),
     PauseAnimation(u32, bool),
     CancelAnimation(u32),
     Context(Option<Paint>),
     FillStyle,
+    StrokeStyle,
+    LineWidth,
+    GlobalAlpha,
+    Checked,
+    Indeterminate,
+    Required,
+    Drain(Vec<u32>, Vec<u32>),
     RequestFrame,
     CancelFrame(u32),
     TakeFrame(u32),
     Media(String),
     Children,
+    ChildCount,
+    ChildAt(usize),
+    LastChild,
     Previous,
     Next,
-    Contains(String),
+    Contains(#[serde(deserialize_with = "instance_id")] u64),
     LocalName,
     Attribute(String),
     Value,
@@ -57,8 +72,8 @@ pub enum WebOp {
     Style,
     Layout,
     Focus,
-    ScrollTo([f64; 2]),
-    ScrollBy([f64; 2]),
+    ScrollTo(ScrollOptions),
+    ScrollBy(ScrollOptions),
     ScrollIntoView,
     ScrollTop,
     ScrollLeft,
@@ -74,6 +89,7 @@ pub enum WebOp {
 #[serde(untagged)]
 #[doc(hidden)]
 pub enum WebValue {
+    Batch((Vec<(u32, f64)>, Vec<(u32, Option<LayoutObservation>)>)),
     Nodes(Vec<u64>),
     Bool(bool),
     Classes(Vec<String>),
@@ -108,6 +124,17 @@ pub(crate) struct Call {
 }
 impl Host {
     pub(crate) fn invoke(&self, target: u64, op: WebOp) -> WebValue {
+        if let WebOp::Media(ref query) = op {
+            let Some(view) = self.viewport() else {
+                return WebValue::Missing;
+            };
+            if let Some(value) = evaluate_media(query, view.logical, view.dark, view.reduced_motion)
+            {
+                return WebValue::Bool(value);
+            }
+            self.0.lock().unwrap().web_error = Some(WebError::UnsupportedMedia);
+            return WebValue::Missing;
+        }
         if matches!(op, WebOp::ReleaseAnimations(_) | WebOp::Unobserve(_)) {
             self.release(target, op);
             return WebValue::Bool(true);

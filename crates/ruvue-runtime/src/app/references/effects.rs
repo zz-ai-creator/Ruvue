@@ -1,10 +1,10 @@
 use super::*;
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ObservationKind {
     Resize,
-    Intersection,
+    Intersection(Vec<f64>),
 }
 #[doc(hidden)]
 pub struct LayoutSubscription {
@@ -22,12 +22,31 @@ impl LayoutSubscription {
             pending: None,
         }
     }
-    pub fn sample(&mut self, next: LayoutObservation) {
-        let changed = self.last.is_none_or(|prev| match self.kind {
+    pub fn no_box(&mut self) {
+        match self.kind {
+            ObservationKind::Intersection(_) => self.sample(LayoutObservation {
+                rect: None,
+                intersection_rect: DomRect::new(0., 0., 0., 0.),
+                intersection_ratio: 0.,
+                is_intersecting: false,
+            }),
             ObservationKind::Resize => {
-                (prev.rect.width, prev.rect.height) != (next.rect.width, next.rect.height)
+                self.last = None;
+                self.pending = None;
             }
-            ObservationKind::Intersection => prev.is_intersecting != next.is_intersecting,
+        }
+    }
+    pub fn sample(&mut self, next: LayoutObservation) {
+        let changed = self.last.is_none_or(|prev| match &self.kind {
+            ObservationKind::Resize => {
+                prev.rect.map(|r| (r.width, r.height)) != next.rect.map(|r| (r.width, r.height))
+            }
+            ObservationKind::Intersection(thresholds) => {
+                prev.is_intersecting != next.is_intersecting
+                    || thresholds
+                        .iter()
+                        .any(|&t| (prev.intersection_ratio >= t) != (next.intersection_ratio >= t))
+            }
         });
         self.last = Some(next);
         if changed {
@@ -69,7 +88,30 @@ impl Drop for WebAnimation {
             .release(self.target.instance, WebOp::CancelAnimation(self.id))
     }
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackState {
+    Running,
+    Paused,
+}
 impl WebAnimation {
+    pub fn current_time(&self) -> Option<f64> {
+        if let WebValue::Number(t) = self.target.call(WebOp::AnimationTime(self.id)) {
+            Some(t)
+        } else {
+            None
+        }
+    }
+    pub fn play_state(&self) -> Option<PlaybackState> {
+        if let WebValue::Bool(paused) = self.target.call(WebOp::AnimationPaused(self.id)) {
+            Some(if paused {
+                PlaybackState::Paused
+            } else {
+                PlaybackState::Running
+            })
+        } else {
+            None
+        }
+    }
     pub fn pause(&self) -> bool {
         self.target.test(WebOp::PauseAnimation(self.id, true))
     }
@@ -91,8 +133,12 @@ impl WebElement {
             None
         }
     }
-    pub fn animate(&self, frames: [OpacityKeyframe; 2], duration_ms: u32) -> Option<WebAnimation> {
-        if let WebValue::Number(n) = self.call(WebOp::Animate(frames, duration_ms, 0)) {
+    pub fn animate(
+        &self,
+        frames: impl Into<Vec<OpacityKeyframe>>,
+        duration_ms: u32,
+    ) -> Option<WebAnimation> {
+        if let WebValue::Number(n) = self.call(WebOp::Animate(frames.into(), duration_ms, 0)) {
             Some(WebAnimation {
                 target: self.clone(),
                 id: n as u32,
@@ -103,8 +149,23 @@ impl WebElement {
     }
 }
 #[test]
+fn hidden_and_reentry() {
+    let mut sub = LayoutSubscription::new(5, ObservationKind::Intersection(vec![0.5]));
+    let rect = |x| LayoutObservation::clipped(DomRect::new(x, 1., 4., 4.), [10., 10.]);
+    sub.sample(rect(9.));
+    assert!(sub.pending.take().unwrap().is_intersecting);
+    sub.sample(rect(8.));
+    assert_eq!(sub.pending.take().unwrap().intersection_ratio, 0.5);
+    sub.no_box();
+    assert_eq!(sub.pending.take().unwrap().rect, None);
+    sub.no_box();
+    assert!(sub.pending.is_none());
+    sub.sample(rect(8.));
+    assert!(sub.pending.take().unwrap().is_intersecting);
+}
+#[test]
 fn sample_on_threshold_crossings() {
-    let mut sub = LayoutSubscription::new(2, ObservationKind::Intersection);
+    let mut sub = LayoutSubscription::new(2, ObservationKind::Intersection(vec![0.]));
     for (x, changed) in [
         (0., true),
         (2., false),

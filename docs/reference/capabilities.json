@@ -9560,8 +9560,6 @@
       "clearInterval",
       "setTimeout",
       "clearTimeout",
-      "once",
-      "delay",
       "debounce",
       "throttle",
       "cancel"
@@ -9877,8 +9875,6 @@
     "tasks": {
       "checkpoint": "awaitTasks",
       "methods": [
-        "once",
-        "delay",
         "debounce",
         "throttle",
         "after",
@@ -9962,7 +9958,7 @@
     },
     "document": {
       "aliases": false,
-      "animate": "two linear opacity keyframes, unsigned duration ms, active pause/play/cancel",
+      "animate": "2-128 equally spaced linear opacity keyframes, unsigned duration ms, active currentTime/playState/pause/play/cancel",
       "attributes": [
         "id",
         "class",
@@ -9970,7 +9966,36 @@
       ],
       "canvas": {
         "api": "getContext(2d)",
-        "scope": "initial logical size, exclusive, paths and #rrggbb fill"
+        "methods": [
+          "save",
+          "restore",
+          "beginPath",
+          "closePath",
+          "fill",
+          "stroke",
+          "clip",
+          "fillRect",
+          "strokeRect",
+          "clearRect",
+          "rect",
+          "moveTo",
+          "lineTo",
+          "translate",
+          "scale",
+          "rotate",
+          "arc",
+          "quadraticCurveTo",
+          "bezierCurveTo",
+          "fillText",
+          "strokeText"
+        ],
+        "scope": "initial logical size, exclusive, paths and #rrggbb fill",
+        "state": [
+          "globalAlpha",
+          "strokeStyle",
+          "lineWidth",
+          "fillStyle"
+        ]
       },
       "clipboard": {
         "desktopOnly": true,
@@ -10004,6 +10029,7 @@
         "query": "partial",
         "style": "native"
       },
+      "delivery": "one shared 8ms worker clock, batched frame and observation records",
       "elementQueries": [
         "querySelector",
         "querySelectorAll",
@@ -10042,7 +10068,7 @@
           "addEventListener",
           "removeEventListener"
         ],
-        "nativeInput": "Router, passive worker delivery, 256 notices, JS polling 16 ms",
+        "nativeInput": "Router, passive worker delivery, 256 notices, shared worker delivery",
         "registryAvailable": false,
         "requires": [
           "raw-input",
@@ -10054,20 +10080,16 @@
       },
       "geometry": {
         "getBoundingClientRect": "logical viewport, pre-transform, nullable",
-        "observeLayout": "viewport intersection only"
+        "observeLayout": "viewport and rectangular ancestor clips"
       },
-      "identity": "same wrapper per live instance and component scope",
+      "identity": "window + mount id; scope-owned wrappers",
       "level": "partial",
       "limitations": [
         "live CSSOM",
-        "synchronous worker cancellation",
-        "media change events",
-        "visibilitychange",
-        "performance.mark",
-        "performance.measure"
+        "synchronous worker cancellation"
       ],
       "observers": {
-        "IntersectionObserver": "viewport only, threshold zero",
+        "IntersectionObserver": "rectangular clip, up to 128 thresholds",
         "ResizeObserver": "presented border box",
         "delivery": "coalesced worker"
       },
@@ -10086,7 +10108,10 @@
         "textLength",
         "selectionDirection",
         "offsetWidth",
-        "offsetHeight"
+        "offsetHeight",
+        "checked",
+        "indeterminate",
+        "required"
       ],
       "queries": [
         "getElementById",
@@ -10159,10 +10184,28 @@
         "stop": "returned function / Tasks::cancel"
       },
       "window": {
+        "documentEvents": [
+          "visibilitychange"
+        ],
+        "events": [
+          "resize",
+          "focus",
+          "blur"
+        ],
         "frames": "Scene before layout, asynchronous worker delivery, 256 pending",
-        "media": "single width/height in px, orientation, prefers-color-scheme; live reads only",
+        "media": "single width/height in px, orientation, prefers-color-scheme, prefers-reduced-motion; change on sampled transitions",
+        "mediaEvents": [
+          "change"
+        ],
         "methods": [
           "performance.now",
+          "performance.mark",
+          "performance.measure",
+          "performance.clearMarks",
+          "performance.clearMeasures",
+          "performance.getEntries",
+          "performance.getEntriesByName",
+          "performance.getEntriesByType",
           "requestAnimationFrame",
           "cancelAnimationFrame",
           "matchMedia"
@@ -10170,7 +10213,8 @@
         "properties": [
           "innerWidth",
           "innerHeight",
-          "devicePixelRatio"
+          "devicePixelRatio",
+          "performance.timeOrigin"
         ]
       }
     },
@@ -10253,7 +10297,7 @@
       "metrics",
       "text"
     ],
-    "revision": 8,
+    "revision": 9,
     "runtime": [
       "native",
       "quickjs",
@@ -10261,8 +10305,6 @@
     ],
     "rust": "Tasks::host",
     "rustTasks": [
-      "once",
-      "delay",
       "after",
       "every",
       "debounce",

@@ -14,6 +14,47 @@ impl CanvasRenderingContext2D {
             None
         }
     }
+    pub fn stroke_style(&self) -> Option<String> {
+        self.0.string(WebOp::StrokeStyle)
+    }
+    pub fn set_stroke_style(&self, [r, g, b]: [u8; 3]) -> bool {
+        self.send(Paint::StrokeColor([r, g, b, 255]))
+    }
+    pub fn line_width(&self) -> Option<f32> {
+        if let WebValue::Number(n) = self.0.call(WebOp::LineWidth) {
+            Some(n as f32)
+        } else {
+            None
+        }
+    }
+    pub fn global_alpha(&self) -> Option<f32> {
+        if let WebValue::Number(n) = self.0.call(WebOp::GlobalAlpha) {
+            Some(n as f32)
+        } else {
+            None
+        }
+    }
+    pub fn set_line_width(&self, width: f32) -> bool {
+        self.send(Paint::LineWidth(width))
+    }
+    pub fn set_global_alpha(&self, a: f32) -> bool {
+        self.send(Paint::Alpha(a))
+    }
+    pub fn arc(&self, center: [f32; 2], radius: f32, start: f32, end: f32, ccw: bool) -> bool {
+        self.send(Paint::Arc(center, radius, start, end, ccw))
+    }
+    pub fn quadratic_curve_to(&self, control: [f32; 2], end: [f32; 2]) -> bool {
+        self.send(Paint::Quadratic(control, end))
+    }
+    pub fn bezier_curve_to(&self, a: [f32; 2], b: [f32; 2], end: [f32; 2]) -> bool {
+        self.send(Paint::Cubic(a, b, end))
+    }
+    pub fn fill_text(&self, text: String, at: [f32; 2]) -> bool {
+        self.send(Paint::FillText(text, at))
+    }
+    pub fn stroke_text(&self, text: String, at: [f32; 2]) -> bool {
+        self.send(Paint::StrokeText(text, at))
+    }
     fn send(&self, p: Paint) -> bool {
         self.0.test(WebOp::Context(Some(p)))
     }

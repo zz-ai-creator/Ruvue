@@ -32,7 +32,14 @@ fn mounted_api_is_project_independent() {
         "requestAnimationFrame",
         "cancelAnimationFrame",
         "matchMedia",
+        "arc",
+        "strokeStyle",
+        "quadraticCurveTo",
+        "lineWidth",
         "performance.now",
+        "performance.timeOrigin",
+        "performance.clearMarks",
+        "performance.getEntriesByName",
         "ResizeObserver",
         "IntersectionObserver",
         "animate",
@@ -54,6 +61,10 @@ fn mounted_api_is_project_independent() {
         cli(&dir, &["api", "getAttribute"], true)["attributes"],
         api["attributes"]
     );
+    let scroll = cli(&dir, &["api", "scrollBy"], true);
+    assert_eq!(scroll["coordinates"], "logical-px");
+    assert_eq!(scroll["requiresVm"]["rust"], false);
+    assert_eq!(scroll["behavior"][2], "smooth");
     let selector = cli(&dir, &["api", "querySelector"], true);
     assert_eq!(selector["level"], "partial");
     assert!(

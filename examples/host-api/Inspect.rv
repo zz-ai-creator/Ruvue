@@ -29,6 +29,7 @@ function probe() {
   panel.addEventListener("scroll", event => {
     if (event.currentTarget === panel && panel.scrollTop > 0) status.value = "Scrolled"
   }, {once:true})
+  if (!panel.scrollBy({top:1,behavior:"smooth"})) return
   reveal.value = document.getElementById("end").scrollIntoView() ? "applied" : ""
   field.focus()
   field.setSelectionRange(1,2)

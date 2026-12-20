@@ -8,7 +8,7 @@
 </template>
 <script setup lang="ts">
 import { document, viewport, currentWindow, arch, family } from "ruvue/host"
-import { once, delay, cancel, throttle } from "ruvue/timers"
+import { setTimeout, cancel, throttle } from "ruvue/timers"
 const value = ref("Locked")
 const visible = ref(true)
 const status = ref("Ready")
@@ -18,9 +18,9 @@ function verify() {
   if (document.getElementById("missing") || document.getElementById("child").focus()) return
   if (!document.getElementById("locked").readOnly || document.getElementById("locked").insertText("x")) return
   if (currentWindow("redraw")) return
-  const id = delay(() => { status.value = "Unexpected" }, 20)
+  const id = setTimeout(() => { status.value = "Unexpected" }, 20)
   cancel(id)
-  once(() => { status.value = "Pending" }, 10)
+  setTimeout(() => { status.value = "Pending" }, 10)
   throttle("save", () => { status.value = "First" }, 40)
   throttle("save", () => { status.value = "Unexpected" }, 30)
 }

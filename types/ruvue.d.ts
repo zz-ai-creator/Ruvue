@@ -103,7 +103,7 @@ declare module "ruvue/host" {
     top: number; right: number; bottom: number; left: number
   }
   export interface LayoutObservation {
-    rect: DOMRect; intersectionRect: DOMRect
+    rect: DOMRect|null; intersectionRect: DOMRect
     intersectionRatio: number; isIntersecting: boolean
   }
   interface Queries {
@@ -166,6 +166,17 @@ declare module "ruvue/host" {
     readonly canvas:WebElement
     get fillStyle():string|null
     set fillStyle(value:string)
+    get strokeStyle():string|null
+    set strokeStyle(value:string)
+    get lineWidth():number|null
+    set lineWidth(value:number)
+    get globalAlpha():number|null
+    set globalAlpha(value:number)
+    arc(x:number,y:number,radius:number,start:number,end:number,ccw?:boolean):boolean
+    quadraticCurveTo(u:number,v:number,x:number,y:number):boolean
+    bezierCurveTo(a:number,b:number,c:number,d:number,x:number,y:number):boolean
+    fillText(text:string,x:number,y:number):boolean
+    strokeText(text:string,x:number,y:number):boolean
     save():boolean
     restore():boolean
     beginPath():boolean
@@ -183,17 +194,18 @@ declare module "ruvue/host" {
     scale(x:number,y:number):boolean
     rotate(radians:number):boolean
   }
+  export interface ScrollOptions {left?:number,top?:number,behavior?:"auto"|"instant"|"smooth"}
   export interface WebElement extends Queries {
     getContext(type:"2d"):CanvasRenderingContext2D|null
     /** Passive delivery after UI dispatch. */
     addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean}):boolean
     removeEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean}):boolean
-    animate(frames:[{opacity:number},{opacity:number}],duration:number):{pause():boolean,play():boolean,cancel():boolean}|null
+    animate(frames:readonly {opacity:number}[],duration:number):{readonly currentTime:number|null,readonly playState:"running"|"paused"|null,pause():boolean,play():boolean,cancel():boolean}|null
     readonly native: NativeElement
     readonly token:string
     readonly isConnected:boolean
     readonly parentElement:WebElement | null
-    readonly classList:LiveCollection<string> & {contains(name:string):boolean}
+    readonly classList:LiveCollection<string> & {contains(name:string):boolean,readonly value:string,keys():IterableIterator<number>,values():IterableIterator<string>,entries():IterableIterator<[number,string]>,forEach(fn:(value:string,index:number,list:WebElement["classList"])=>void,thisArg?:unknown):void}
     readonly children:LiveCollection<WebElement>
     readonly childElementCount:number
     readonly firstElementChild:WebElement|null
@@ -211,6 +223,9 @@ declare module "ruvue/host" {
     hasAttribute(name:string):boolean
     readonly id:string
     readonly className:string
+    readonly checked:boolean|null
+    readonly indeterminate:boolean|null
+    readonly required:boolean
     readonly disabled:boolean
     readonly placeholder:string|null
     readonly value:string|null
@@ -236,21 +251,43 @@ declare module "ruvue/host" {
     observeLayout():LayoutObservation | null
     focus():boolean
     scrollTo(x:number,y:number):boolean
+    scrollTo(options:ScrollOptions):boolean
     scrollBy(x:number,y:number):boolean
+    scrollBy(options:ScrollOptions):boolean
     scrollIntoView():boolean
     select():boolean
     setSelectionRange(start:number,end:number,direction?:"forward"|"backward"|"none"):boolean
     insertText(text:string):boolean
     undo():boolean
   }
-  export interface Document extends Queries {
-    readonly defaultView:{
+  export interface PerformanceEntry {name:string,entryType:"mark"|"measure",startTime:number,duration:number}
+  export interface Performance {
+    now():number
+    readonly timeOrigin:number
+    mark(name:string):PerformanceEntry|null
+    measure(name:string,start?:string,end?:string):PerformanceEntry|null
+    clearMarks(name?:string):void
+    clearMeasures(name?:string):void
+    getEntries():PerformanceEntry[]
+    getEntriesByName(name:string,type?:string):PerformanceEntry[]
+    getEntriesByType(type:string):PerformanceEntry[]
+  }
+  interface EnvironmentEvents<K extends string,D = {}>{
+    addEventListener(type:K,fn:(event:{type:K,target:object,currentTarget:object}&D)=>void):boolean
+    removeEventListener(type:K,fn:(event:{type:K,target:object,currentTarget:object}&D)=>void):boolean
+  }
+  export interface MediaQueryList extends EnvironmentEvents<"change",{matches:boolean,media:string}>{
+    readonly media:string
+    readonly matches:boolean|null
+  }
+  export interface Document extends Queries,EnvironmentEvents<"visibilitychange"> {
+    readonly defaultView:EnvironmentEvents<"resize"|"focus"|"blur"> & {
       ResizeObserver:new(fn:(entries:{target:WebElement,borderBoxSize:{inlineSize:number,blockSize:number}[]}[],observer:LayoutObserver)=>void)=>LayoutObserver
-      IntersectionObserver:new(fn:(entries:{target:WebElement,boundingClientRect:DOMRect,intersectionRect:DOMRect,intersectionRatio:number,isIntersecting:boolean}[],observer:LayoutObserver)=>void)=>LayoutObserver
+      IntersectionObserver:new(fn:(entries:{target:WebElement,boundingClientRect:DOMRect|null,intersectionRect:DOMRect,intersectionRatio:number,isIntersecting:boolean}[],observer:LayoutObserver)=>void,options?:{threshold?:number|number[]})=>LayoutObserver & {readonly thresholds:readonly number[]}
       requestAnimationFrame(fn:(time:number)=>void):number|null
       cancelAnimationFrame(id:number):void
-      matchMedia(media:string):{readonly media:string,readonly matches:boolean|null}|null
-      readonly performance:{now():number},readonly innerWidth:number|null, readonly innerHeight:number|null, readonly devicePixelRatio:number|null}
+      matchMedia(media:string):MediaQueryList|null
+      readonly performance:Performance,readonly innerWidth:number|null, readonly innerHeight:number|null, readonly devicePixelRatio:number|null}
     hasFocus():boolean|null
     readonly hidden:boolean|null
     readonly visibilityState:"hidden"|"visible"|null
@@ -269,8 +306,6 @@ declare module "ruvue/timers" {
   export function setInterval(fn: Callback, ms: number): number
   export function clearTimeout(id: number): void
   export function clearInterval(id: number): void
-  export function delay(fn: Callback, ms: number): number
-  export function once(fn: Callback, ms: number): number
   export function debounce(key: string, fn: Callback, ms: number): boolean
   export function throttle(key: string, fn: Callback, ms: number): boolean
   export function cancel(key: string | number): void

@@ -192,9 +192,17 @@ fn art_slot<'a>(s:&mut Scene,h:Handle,slot:&'a mut Slot,drawing:bool)->Option<&'
     slot.art.as_mut()
 }
 impl Ports{
-    pub(super) fn fill_style(&self,instance:u64)->Option<String>{
-        let c=self.slots.get(&instance)?.art.as_ref()?.context.as_ref()?;
-        if let ui::canvas::Brush::Solid([r,g,b,_])=&c.state.fill{Some(format!("#{r:02x}{g:02x}{b:02x}"))}else{None}
+    pub(super) fn canvas_state(&self,instance:u64,op:app::WebOp)->Option<app::WebValue>{
+        use app::{WebOp as W,WebValue as V};
+        let state=&self.slots.get(&instance)?.art.as_ref()?.context.as_ref()?.state;
+        let brush=match op{
+            W::GlobalAlpha=>return Some(V::Number(state.alpha.into())),
+            W::LineWidth=>return Some(V::Number(state.line.width.into())),
+            W::FillStyle=>&state.fill,
+            W::StrokeStyle=>&state.stroke,
+            _=>return None
+        };
+        if let ui::canvas::Brush::Solid([r,g,b,_])=brush{Some(V::Text(format!("#{r:02x}{g:02x}{b:02x}")))}else{None}
     }
     pub(super) fn context(&mut self,s:&mut Scene,h:Handle,instance:u64,cmd:Option<app::Paint>)->Option<()>{
         let slot=self.slots.entry(instance).or_default();

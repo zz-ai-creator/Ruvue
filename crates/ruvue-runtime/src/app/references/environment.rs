@@ -1,24 +1,30 @@
 use super::*;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug)]
 #[must_use = "Consume or cancel the frame on its originating window"]
-pub struct AnimationFrameId(u32);
+pub struct AnimationFrameId(u32, std::sync::Weak<std::sync::Mutex<State>>);
 impl WebWindow {
     /// One Ruvis frame. Consume its timestamp once on the component worker.
     pub fn request_animation_frame(&self) -> Option<AnimationFrameId> {
         if let WebValue::Number(id) = self.host().invoke(0, WebOp::RequestFrame) {
-            Some(AnimationFrameId(id as u32))
+            Some(AnimationFrameId(id as u32, Arc::downgrade(&self.host().0)))
         } else {
             None
         }
     }
-    pub fn cancel_animation_frame(&self, id: AnimationFrameId) -> bool {
+    pub fn cancel_animation_frame(&self, id: &AnimationFrameId) -> bool {
+        if !id.1.ptr_eq(&Arc::downgrade(&self.host().0)) {
+            return false;
+        }
         matches!(
             self.host().invoke(0, WebOp::CancelFrame(id.0)),
             WebValue::Bool(true)
         )
     }
-    pub fn take_animation_frame(&self, id: AnimationFrameId) -> Option<f64> {
+    pub fn take_animation_frame(&self, id: &AnimationFrameId) -> Option<f64> {
+        if !id.1.ptr_eq(&Arc::downgrade(&self.host().0)) {
+            return None;
+        }
         if let WebValue::Number(ms) = self.host().invoke(0, WebOp::TakeFrame(id.0)) {
             Some(ms)
         } else {
@@ -55,12 +61,22 @@ impl MediaQueryList {
     }
 }
 #[doc(hidden)]
-pub fn evaluate_media(query: &str, [width, height]: [f32; 2], dark: bool) -> Option<bool> {
+pub fn evaluate_media(
+    query: &str,
+    [width, height]: [f32; 2],
+    dark: bool,
+    reduced: bool,
+) -> Option<bool> {
     let q = query.trim().to_ascii_lowercase();
     let (feature, value) = q.strip_prefix('(')?.strip_suffix(')')?.split_once(':')?;
     let value = value.trim();
     let feature = feature.trim();
     match feature {
+        "prefers-reduced-motion" => match value {
+            "reduce" => Some(reduced),
+            "no-preference" => Some(!reduced),
+            _ => None,
+        },
         "orientation" => match value {
             "portrait" => Some(height >= width),
             "landscape" => Some(width > height),
@@ -91,7 +107,7 @@ pub fn evaluate_media(query: &str, [width, height]: [f32; 2], dark: bool) -> Opt
 }
 #[test]
 fn media_boundaries() {
-    let sample = |q| evaluate_media(q, [320., 320.], true);
+    let sample = |q| evaluate_media(q, [320., 320.], true, false);
     assert_eq!(sample("(orientation: portrait)"), Some(true));
     assert_eq!(sample("(min-width: 320px)"), Some(true));
     assert_eq!(sample("(max-height:319.9px)"), Some(false));

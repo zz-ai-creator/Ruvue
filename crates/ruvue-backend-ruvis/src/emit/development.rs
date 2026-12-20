@@ -147,7 +147,7 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "{}\nconst __rvclock = __newTimers(__rvobserve); const {{{imports}}} = __rvclock.scope();",
+            "{}\nconst __rvclock = __newTimers(__rvobserve); const {{{imports}}} = __rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));",
             include_str!("timers.js")
         )
     };

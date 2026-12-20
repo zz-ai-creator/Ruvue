@@ -115,6 +115,7 @@ pub use references::*;
 #[derive(Default)]
 struct State {
     origin: TimeOrigin,
+    performance: VecDeque<PerformanceEntry>,
     desktop: Option<DesktopPort>,
     calls: VecDeque<Call>,
     releases: Vec<(u64, WebOp)>,
@@ -347,7 +348,29 @@ impl Host {
                 serde_json::json!({"platform":PLATFORM,"arch":ARCH,"family":FAMILY,"debug":DEBUG})
             }
             ("windowInfo", []) => serde_json::json!(self.window_info()),
+            ("performance", [Text(raw)]) => {
+                let (method, a, b, c): (String, Option<String>, Option<String>, Option<String>) =
+                    serde_json::from_str(raw).map_err(err)?;
+                let w = self.document().default_view();
+                let name = a.as_deref().unwrap_or_default();
+                match method.as_str() {
+                    "timeOrigin" => serde_json::json!(w.time_origin()),
+                    "mark" if !trial => serde_json::json!(w.mark(name)),
+                    "measure" if !trial => {
+                        serde_json::json!(w.measure(name, b.as_deref(), c.as_deref()))
+                    }
+                    "clearMarks" if !trial => serde_json::json!(w.clear_marks(a.as_deref())),
+                    "clearMeasures" if !trial => serde_json::json!(w.clear_measures(a.as_deref())),
+                    "getEntriesByName" => {
+                        serde_json::json!(w.get_entries_by_name(name, b.as_deref()))
+                    }
+                    "getEntriesByType" => serde_json::json!(w.get_entries_by_type(name)),
+                    "getEntries" => serde_json::json!(w.get_entries()),
+                    _ => serde_json::Value::Null,
+                }
+            }
             ("now", []) => serde_json::json!(self.document().default_view().performance_now()),
+            ("environment", []) => serde_json::json!(self.web_environment()),
             ("windowState", []) => serde_json::json!(self.window_state()),
             ("openWindow", [Text(raw)]) => {
                 serde_json::json!(self.open_window(serde_json::from_str(raw).map_err(err)?))

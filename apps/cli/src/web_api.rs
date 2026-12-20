@@ -5,6 +5,68 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
     let Some(name) = name else {
         return Ok(api.clone());
     };
+    let mut entry = describe(name, api)?;
+    if entry["level"] != "unsupported" {
+        let path = entry["jsTs"].as_str().unwrap_or_default();
+        let owner = if path.starts_with("document.defaultView.performance") {
+            "Performance"
+        } else if path.starts_with("CanvasRenderingContext2D.") {
+            "CanvasRenderingContext2D"
+        } else if path.starts_with("document.defaultView.") {
+            "Window"
+        } else if path.starts_with("document") {
+            "Document"
+        } else if path.starts_with("navigator.clipboard") {
+            "Clipboard"
+        } else if entry["module"] == "ruvue/timers" {
+            "Window"
+        } else if path.starts_with("WebElement.") {
+            "Element"
+        } else {
+            "Host"
+        };
+        entry["owner"] = json!(owner);
+        entry["requiresVm"] = json!({"rust":false,"jsTs":true});
+        entry["timing"] = json!(match name {
+            "animate" => "synchronous handle, asynchronous playback",
+            "scrollTo" | "scrollBy" => "synchronous acceptance, asynchronous smooth motion",
+            "matchMedia" => "synchronous last presented viewport, sampled changes",
+            "requestAnimationFrame" => "before layout, asynchronous delivery",
+            "addEventListener" | "removeEventListener" =>
+                "synchronous registration, passive worker delivery",
+            "ResizeObserver" | "IntersectionObserver" => "presented layout, coalesced delivery",
+            "readText" | "writeText" => "desktop asynchronous",
+            "getBoundingClientRect" | "offsetWidth" | "offsetHeight" => "last visible layout",
+            "setTimeout" | "setInterval" => "worker deadline",
+            _ => "synchronous",
+        });
+        if matches!(
+            name,
+            "scrollTo"
+                | "scrollBy"
+                | "scrollLeft"
+                | "scrollTop"
+                | "offsetWidth"
+                | "offsetHeight"
+                | "getBoundingClientRect"
+        ) {
+            entry["coordinates"] = json!("logical-px");
+        }
+        if matches!(name, "scrollTo" | "scrollBy") {
+            entry["parameters"] = json!(["x,y", "{left?,top?,behavior?}"]);
+            entry["behavior"] = json!(["auto", "instant", "smooth"]);
+        }
+        if owner == "Element" {
+            entry["lifetime"] = json!("mounted instance")
+        }
+        if entry.get("module").is_none() {
+            entry["module"] = json!("ruvue/host")
+        }
+        entry["reference"] = json!("docs/script-api.zh-CN.md");
+    }
+    Ok(entry)
+}
+fn describe(name: &str, api: &Value) -> Result<Value> {
     let listed = |items: &Value| {
         items
             .as_array()
@@ -45,9 +107,32 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
                 json!({"name":name,"level":"partial","module":"ruvue/host","jsTs":format!("navigator.clipboard.{name}"),"rust":if name=="readText"{"Host::read_text"}else{"Host::write_text"},"desktopOnly":true,"completion":"Host::take_text_result(id) / Promise"}),
             );
         }
+        _ if listed(&api["canvas"]["methods"]) || listed(&api["canvas"]["state"]) => (
+            "partial",
+            "CanvasRenderingContext2D",
+            "CanvasRenderingContext2D",
+            "canvas",
+        ),
         "getContext" | "CanvasRenderingContext2D" => {
             return Ok(
                 json!({"name":name,"level":"partial","rust":"WebElement::get_context_2d","jsTs":"WebElement.getContext('2d')","scope":"initial logical size, exclusive ownership, paths, #rrggbb fill"}),
+            );
+        }
+        method
+            if method.starts_with("performance.")
+                && (listed(&api["window"]["methods"]) || listed(&api["window"]["properties"]))
+                && method != "performance.now" =>
+        {
+            let suffix = method.trim_start_matches("performance.");
+            let rust = suffix.chars().fold(String::new(), |mut out, c| {
+                if c.is_ascii_uppercase() {
+                    out.push('_')
+                }
+                out.push(c.to_ascii_lowercase());
+                out
+            });
+            return Ok(
+                json!({"name":name,"level":"partial","rust":format!("WebWindow::{rust}"),"jsTs":format!("document.defaultView.{name}"),"capacity":512,"scope":"window"}),
             );
         }
         "performance.now" => {
@@ -57,12 +142,12 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         }
         "ResizeObserver" | "IntersectionObserver" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebElement::observe","jsTs":format!("document.defaultView.{name}"),"scope":"presented border box or viewport threshold zero, coalesced"}),
+                json!({"name":name,"level":"partial","rust":"WebElement::observe","jsTs":format!("document.defaultView.{name}"),"scope":"presented border box or clipped intersection thresholds, coalesced"}),
             );
         }
         "animate" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebElement::animate","jsTs":"WebElement.animate","scope":"two opacity keyframes, duration u32 ms, pause/play/cancel while active"}),
+                json!({"name":name,"level":"partial","rust":"WebElement::animate","jsTs":"WebElement.animate","scope":"2-128 equally spaced opacity keyframes, duration u32 ms, pause/play/cancel while active"}),
             );
         }
         _ if listed(&api["window"]["properties"]) || listed(&api["window"]["methods"]) => {
@@ -116,6 +201,9 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
     }
     if matches!(name, "selectionDirection" | "setSelectionRange") {
         entry["selection"] = api["selection"].clone()
+    }
+    if contract == "canvas" && listed(&api["canvas"]["state"]) {
+        entry["rustSetter"] = json!(format!("CanvasRenderingContext2D.set_{snake}"));
     }
     if contract == "commands" {
         entry["returns"] = api["returns"].clone();

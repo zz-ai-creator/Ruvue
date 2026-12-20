@@ -2438,18 +2438,35 @@ fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
         .unwrap()
         .iter()
         .map(|s| &s["effects"])
-        .filter(|f| !f["animation"].is_null())
+        .filter(|f| f["motion"]["animations"].is_array())
         .collect::<Vec<_>>();
-    assert!(
+    // The current IR stores the authored tracks, including the percentage axis.
+    let player = |name: &str| {
         effects
             .iter()
-            .any(|f| f["animation"] == serde_json::json!([2000, false, [-0.5, 0.0, 1.5]]))
-    );
-    assert!(
-        effects
-            .iter()
-            .any(|f| f["animation"] == serde_json::json!([900, true, [0.25, 1.0, 0.25]]))
-    );
+            .map(|f| &f["motion"]["animations"][0])
+            .find(|a| a["timing"]["name"] == name)
+            .unwrap()
+    };
+    let travel = player("travel");
+    assert_eq!(travel["timing"]["duration"], 2_000_000_000);
+    assert_eq!(travel["tracks"][0][0], "transform");
+    let keys = &travel["tracks"][0][1];
+    for (i, x) in [-0.5, 1.5].into_iter().enumerate() {
+        assert_eq!(keys[i]["offset"], i as f64);
+        assert_eq!(
+            keys[i]["value"]["Transform"][0]["Translate"][0],
+            serde_json::json!([0.0, x])
+        );
+    }
+    let fade = player("fade");
+    assert_eq!(fade["timing"]["duration"], 900_000_000);
+    assert_eq!(fade["tracks"][0][0], "opacity");
+    for (i, alpha) in [0.25, 1.0, 0.25].into_iter().enumerate() {
+        let key = &fade["tracks"][0][1][i];
+        assert_eq!(key["offset"], i as f64 / 2.);
+        assert_eq!(key["value"]["Scalar"], alpha);
+    }
     assert!(
         effects
             .iter()

@@ -278,7 +278,7 @@ pub struct Tasks<S> {
 }
 
 fn delay(ms: u64) -> Outcome<u64> {
-    if ms == 0 || ms > u32::MAX.into() {
+    if ms == 0 || ms > i32::MAX as u64 {
         Err(TaskError::InvalidDelay)
     } else {
         Ok(ms)
@@ -320,22 +320,6 @@ impl<S> Tasks<S> {
     }
     pub fn pending(&self, key: &str) -> bool {
         self.entries.values().any(|e| e.key == key)
-    }
-    pub fn once(
-        &mut self,
-        key: &'static str,
-        ms: u64,
-        tick: impl FnOnce(&mut S) + 'static,
-    ) -> Outcome<()> {
-        self.after(key, ms, tick)
-    }
-    pub fn delay(
-        &mut self,
-        key: &'static str,
-        ms: u64,
-        tick: impl FnOnce(&mut S) + 'static,
-    ) -> Outcome<()> {
-        self.after(key, ms, tick)
     }
     pub fn debounce(
         &mut self,

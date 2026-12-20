@@ -12,6 +12,8 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
     if (name === "unsubscribe") return active.delete(Number(token))
     assert.equal(name, "web")
     const op = JSON.parse(raw)
+    if(op==="childCount")return active.size?1:0
+    if("object"===typeof op&&"childAt" in op)return active.size&&op.childAt===0?["2"]:[]
     if(op==="children")return active.size?["2"]:[]
     if(op==="classes")return ["editor"]
     if (op.byId) return [op.byId]
@@ -39,6 +41,11 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   assert.equal(a.classList,a.classList)
   assert(a.classList.contains("editor"))
   assert.equal(a.classList.item(2),null)
+  assert.equal(a.classList.value,"editor")
+  assert.equal(Array.from(a.classList.entries())[0][1],"editor")
+  assert(!("once" in scope || "delay" in scope))
+  const other=clock.scope().document.getElementById("1")
+  assert(a.contains(other)&&other.isSameNode(a))
   for (const key of ["element","elements","mountedDocument","revision"]) assert(!(key in scope))
   for (const key of ["request","act","syntheticEvents","queueFocus"]) assert(!(key in a))
   assert(a.addEventListener("click", fn))
@@ -53,6 +60,8 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   assert.equal(clock.entries().length,1)
   assert.equal(active.size, 1)
   assert.equal(children[0],find(2))
+  assert(0 in children)
+  assert(Object.keys(children).includes("0"))
   assert.equal(a.children,children)
   fail = true
   assert(find(1).removeEventListener("click", fn))
@@ -69,6 +78,95 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   assert.equal(active.size, 0)
   assert.equal(clock.entries().length, 0)
 }
+// Mixed scripts close the native scope even if their initial snapshot throws.
+function failedMount(){
+  const bridge=fs.readFileSync(require.resolve("../crates/ruvue-compiler/src/bridge.js"),"utf8")
+  let cancelled=false
+  const context=vm.createContext({__rvHost:(name,token,raw)=>{
+    const op=JSON.parse(raw)
+    if(op==="requestFrame")return "7"
+    if(op.cancelFrame===7){cancelled=true;return "null"}
+    throw Error(raw)
+  }})
+  vm.runInContext(bridge,context)
+  const registry=fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/script_instances.js"),"utf8")
+  context.__context=()=>({})
+  vm.runInContext(registry.replace("/* @exposed */","[]"),context)
+  const clock=vm.runInContext(source+"\n__newTimers(()=>{})",context)
+  context.__rvInstall(0,()=>function(props,ctx,id,update,native){
+    const scope=clock.scope(fn=>native.listeners.add(fn))
+    scope.document.defaultView.requestAnimationFrame(()=>{})
+    return {projection(){},snapshot(){throw Error("first snapshot failed")}}
+  })
+  assert.throws(()=>context.__rvMount(1,0,null,0,false),/first snapshot failed/)
+  assert.equal(context.__rvLiveInstances(),"[]")
+  assert(cancelled)
+  assert.equal(clock.entries().length,0)
+}
+failedMount()
+function batch(){
+  let n=0,records=0,drains=0,delivered=0,dispose,media=false,visible=true
+  const calls=[]
+  const host=(name,token,raw)=>{
+    if(name==="environment")return {hidden:!visible,focused:true}
+    const op=JSON.parse(raw)
+    if(op.byId)return [op.byId]
+    if(op.media)return media
+    if(op.scrollBy){assert.deepEqual(op.scrollBy,{top:10,behavior:"smooth"});return true}
+    if(op==="checked")return false
+    if(op==="indeterminate")return true
+    if(op.context===null)return true
+    if(op==="requestFrame")return ++n
+    if(op.observe)return ++records
+    if(op.cancelFrame || op.unobserve)return true
+    if(op.drain){
+      drains++
+      return [op.drain[0].map(id=>[id,42]),op.drain[1].map(id=>[id,{rect:{width:1,height:2}}])]
+    }
+    throw Error(raw)
+  }
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{
+    __rvHost:(...args)=>JSON.stringify(host(...args))
+  })
+  const scope=clock.scope(fn=>dispose=fn),doc=scope.document,w=doc.defaultView
+  const other=clock.scope().document.defaultView
+  const canvas=doc.getElementById("1")
+  assert(canvas.getContext("2d"))
+  assert.equal(canvas.checked,false)
+  assert.equal(canvas.indeterminate,true)
+  assert(canvas.scrollBy({top:10,behavior:"smooth"}))
+  assert.equal(canvas.scrollBy({top:Infinity}),false)
+  const io=new w.IntersectionObserver(()=>{},{threshold:[1,0.5,0]})
+  assert.deepEqual(Array.from(io.thresholds),[0,0.5,1])
+  assert.throws(()=>new w.IntersectionObserver(()=>{},{threshold:1.1}),/threshold/)
+  const ro=new w.ResizeObserver(entries=>{delivered+=entries.length;ro.disconnect()})
+  for(let i=1;i<=512;i++)ro.observe(doc.getElementById(String(i)))
+  const peer=clock.scope().document.getElementById("1")
+  ro.observe(peer)
+  assert.equal(records,512)
+  ro.unobserve(peer)
+  ro.observe(canvas)
+  for(let i=1;i<=256;i++){
+    const id=w.requestAnimationFrame(time=>{assert.equal(time,42);calls.push(i)})
+    if(i===3)other.cancelAnimationFrame(id)
+  }
+  const mq=w.matchMedia("(min-width: 10px)")
+  let changes=0
+  mq.addEventListener("change",e=>{assert.equal(e.matches,true);changes++})
+  doc.addEventListener("visibilitychange",()=>changes++)
+  visible=false;media=true
+  assert.equal(clock.entries().length,1)
+  clock.tick(clock.entries()[0][0])
+  assert.equal(changes,2)
+  assert.equal(drains,1)
+  assert.equal(delivered,512)
+  assert.equal(calls.length,255)
+  assert(!calls.includes(3))
+  dispose()
+  assert.equal(canvas.getContext("2d"),null)
+  assert.equal(clock.entries().length,0)
+}
+batch()
 async function lifecycle(){
   let dispose, command, result
   const frames=new Set(), releases=[]

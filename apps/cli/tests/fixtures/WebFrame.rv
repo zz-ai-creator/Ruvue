@@ -1,5 +1,6 @@
 <template>
   <window title="Frame contracts" width="320px" height="240px">
+    <input id="flag" type="checkbox" aria-label="Flag" required v-model="flag"/>
     <canvas id="plot" class="chart"/>
     <button @click="start">Start</button>
     <text>{{ status }}</text>
@@ -7,16 +8,30 @@
 </template>
 <script setup lang="ts">
 import { document } from "ruvue/host"
+const flag=ref(true)
 const status=ref("idle")
 function start() {
+  const option=document.getElementById("flag")
+  if(!option.checked || !option.required || option.indeterminate!==false)return
   const el=document.getElementById("plot")
   if(el.offsetWidth!==80 || el.offsetHeight!==50)return
   const ctx=el.getContext("2d")
   if(!ctx || ctx !== el.getContext("2d")) return
   ctx.fillStyle="#335599"
   if(ctx.fillStyle!=="#335599" || ctx.rotate(NaN))return
+  ctx.strokeStyle="#abcdef"
+  ctx.lineWidth=3
+  ctx.save()
+  ctx.globalAlpha=0.5
+  if(ctx.globalAlpha!==0.5 || !ctx.restore() || ctx.globalAlpha!==1 || ctx.lineWidth!==3 || ctx.strokeStyle!=="#abcdef")return
+  if(!ctx.beginPath() || !ctx.arc(20,20,8,0,3) || !ctx.stroke())return
   if(!ctx.fillRect(1,1,20,20)) return
   const view=document.defaultView
+  const perf=view.performance
+  perf.mark("start")
+  if(!perf.measure("paint","start") || perf.getEntriesByType("measure").length!==1)return
+  perf.clearMarks()
+  perf.clearMeasures()
   let count=0
   const done=()=>{count+=1;status.value="observed "+count}
   const resize=new view.ResizeObserver(entries=>{
@@ -26,7 +41,7 @@ function start() {
   const intersection=new view.IntersectionObserver(entries=>{
     if(entries[0].isIntersecting)done()
     intersection.disconnect()
-  })
+  },{threshold:[0,0.5,1]})
   resize.observe(el)
   intersection.observe(el)
   view.requestAnimationFrame(time=>{if(time>=0)done()})

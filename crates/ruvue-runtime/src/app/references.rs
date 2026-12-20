@@ -1,6 +1,8 @@
 use super::*;
 mod dom;
 pub use dom::*;
+mod performance;
+pub use performance::*;
 mod environment;
 pub use environment::*;
 mod geometry;
@@ -16,7 +18,7 @@ pub use effects::*;
 mod selectors;
 mod transport;
 pub use geometry::DomRect;
-pub use observation::{LayoutObservation, StyleSnapshot};
+pub use observation::{LayoutObservation, ScrollBehavior, ScrollOptions, StyleSnapshot};
 pub use selectors::{Selector, Tree};
 pub(super) use transport::Call;
 pub use transport::{WebError, WebOp, WebValue};
@@ -171,11 +173,11 @@ impl WebElement {
     pub fn focus(&self) -> bool {
         self.test(WebOp::Focus)
     }
-    pub fn scroll_to(&self, x: f64, y: f64) -> bool {
-        self.test(WebOp::ScrollTo([x, y]))
+    pub fn scroll_to(&self, options: ScrollOptions) -> bool {
+        self.test(WebOp::ScrollTo(options))
     }
-    pub fn scroll_by(&self, x: f64, y: f64) -> bool {
-        self.test(WebOp::ScrollBy([x, y]))
+    pub fn scroll_by(&self, options: ScrollOptions) -> bool {
+        self.test(WebOp::ScrollBy(options))
     }
     pub fn scroll_into_view(&self) -> bool {
         self.test(WebOp::ScrollIntoView)

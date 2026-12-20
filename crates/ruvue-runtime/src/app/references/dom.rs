@@ -7,6 +7,12 @@ pub enum SelectionDirection {
     Backward,
     None,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct WebEnvironment {
+    pub focused: bool,
+    pub hidden: Option<bool>,
+    pub scale: f64,
+}
 pub struct HtmlCollection(WebElement);
 pub struct DomTokenList(WebElement);
 impl HtmlCollection {
@@ -18,16 +24,27 @@ impl HtmlCollection {
             .into_iter()
     }
     pub fn len(&self) -> usize {
-        self.iter().len()
+        if let WebValue::Number(n) = self.0.call(WebOp::ChildCount) {
+            n as usize
+        } else {
+            0
+        }
     }
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
     pub fn item(&self, index: usize) -> Option<WebElement> {
-        self.iter().nth(index)
+        self.0
+            .host
+            .find(self.0.instance, WebOp::ChildAt(index))
+            .ok()?
+            .pop()
     }
 }
 impl DomTokenList {
+    pub fn value(&self) -> String {
+        self.iter().collect::<Vec<_>>().join(" ")
+    }
     pub fn iter(&self) -> std::vec::IntoIter<String> {
         match self.0.call(WebOp::Classes) {
             WebValue::Classes(v) => v,
@@ -73,13 +90,19 @@ impl WebElement {
         }
     }
     pub fn set_scroll_top(&self, y: f64) -> bool {
-        self.test(WebOp::SetScrollTop(y))
+        self.scroll_to(ScrollOptions {
+            top: Some(y),
+            ..Default::default()
+        })
     }
     pub fn set_scroll_left(&self, x: f64) -> bool {
-        self.test(WebOp::SetScrollLeft(x))
+        self.scroll_to(ScrollOptions {
+            left: Some(x),
+            ..Default::default()
+        })
     }
 
-    fn string(&self, op: WebOp) -> Option<String> {
+    pub(super) fn string(&self, op: WebOp) -> Option<String> {
         if let WebValue::Text(s) = self.call(op) {
             Some(s)
         } else {
@@ -99,7 +122,7 @@ impl WebElement {
         self.children().item(0)
     }
     pub fn last_element_child(&self) -> Option<Self> {
-        self.children().iter().next_back()
+        self.host.find(self.instance, WebOp::LastChild).ok()?.pop()
     }
     pub fn previous_element_sibling(&self) -> Option<Self> {
         self.host.find(self.instance, WebOp::Previous).ok()?.pop()
@@ -113,7 +136,7 @@ impl WebElement {
     pub fn contains(&self, other: &Self) -> bool {
         self.is_same_node(other)
             || (Arc::ptr_eq(&self.host.0, &other.host.0)
-                && self.test(WebOp::Contains(other.instance.to_string())))
+                && self.test(WebOp::Contains(other.instance)))
     }
     pub fn owner_document(&self) -> Document {
         self.host.document()
@@ -148,6 +171,23 @@ impl WebElement {
     pub fn placeholder(&self) -> Option<String> {
         self.string(WebOp::Placeholder)
     }
+    pub fn checked(&self) -> Option<bool> {
+        if let WebValue::Bool(b) = self.call(WebOp::Checked) {
+            Some(b)
+        } else {
+            None
+        }
+    }
+    pub fn indeterminate(&self) -> Option<bool> {
+        if let WebValue::Bool(b) = self.call(WebOp::Indeterminate) {
+            Some(b)
+        } else {
+            None
+        }
+    }
+    pub fn required(&self) -> bool {
+        self.test(WebOp::Required)
+    }
     pub fn disabled(&self) -> bool {
         self.test(WebOp::Disabled)
     }
@@ -169,25 +209,27 @@ impl Document {
         WebWindow(self.0.clone())
     }
     pub fn has_focus(&self) -> Option<bool> {
-        Some(self.0.window_state()?.focused)
+        Some(self.0.web_environment()?.focused)
     }
     pub fn hidden(&self) -> Option<bool> {
-        let w = self.0.window_state()?;
-        if w.visible == Some(false) || w.minimized == Some(true) {
-            Some(true)
-        } else {
-            Some(!w.visible? || w.minimized?)
-        }
+        self.0.web_environment()?.hidden
     }
     pub fn visibility_state(&self) -> Option<&'static str> {
         Some(if self.hidden()? { "hidden" } else { "visible" })
     }
 }
 #[derive(Clone, Copy)]
-pub(crate) struct TimeOrigin(std::time::Instant);
+pub(crate) struct TimeOrigin(std::time::Instant, pub(crate) f64);
 impl Default for TimeOrigin {
     fn default() -> Self {
-        Self(std::time::Instant::now())
+        Self(
+            std::time::Instant::now(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs_f64()
+                * 1000.,
+        )
     }
 }
 impl TimeOrigin {
@@ -222,7 +264,10 @@ impl WebWindow {
     pub fn inner_height(&self) -> Option<f64> {
         self.dimension(WebOp::Height)
     }
+    pub fn environment(&self) -> Option<WebEnvironment> {
+        self.0.web_environment()
+    }
     pub fn device_pixel_ratio(&self) -> Option<f64> {
-        Some(self.0.window_state()?.scale)
+        Some(self.environment()?.scale)
     }
 }

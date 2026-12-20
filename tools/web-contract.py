@@ -32,8 +32,11 @@ const dispatch = () => child.dispatchEvent(new Event('click',{bubbles:true,cance
 const a=dispatch();
 root.removeEventListener('click',capture,true);
 const b=dispatch();
+performance.mark('first');performance.mark('last');
+const m=performance.measure('elapsed','first','last');
 document.getElementById('result').textContent = JSON.stringify({queries,first:number(child),
     closest:number(child.closest('.panel')),edges:[rect.left,rect.top,rect.right,rect.bottom],
+    timing:[performance.getEntriesByType("mark").length,m.entryType,m.duration>=0],
     media:["(min-width: 1px)","(max-height: 0px)","(min-height: 1px)"].map(q=>matchMedia(q).matches),
     trace,accepted:[a,b]});
 </script>""".replace("SELECTORS", json.dumps(selectors))
@@ -51,4 +54,4 @@ actual = json.loads(subprocess.check_output(["cargo", "run", "--quiet", "-p", "r
                                              "--example", "web_contract", "--", *selectors], cwd=ROOT))
 if expected != actual:
     raise SystemExit(f"Chromium {expected!r}\nRuvue {actual!r}")
-print(f"{len(selectors)} selectors, duplicate ID, closest, signed DOMRect, event order and cancellation passed")
+print(f"{len(selectors)} selectors, duplicate ID, closest, signed DOMRect, media, user timing, event order and cancellation passed")
