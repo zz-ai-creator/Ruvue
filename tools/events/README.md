@@ -485,6 +485,14 @@ cache. Cancellation keeps the last sampled state. Release uses the new state
 even without a preceding move. Older hooks only know keys delivered to their
 own window. Cross-window forwarding requires the new capability.
 
+DragPoint checks the press, threshold crossing, target entry and release
+at distinct positions. Run `python tools/events/dragpoint.py --browser <chrome>`
+and compare against `--case DragPoint` at scales 1, 1.25 and 2. The first
+dragstart uses the press position when the host observed that press.
+The HTML and Vue probes check button, buttons, detail and client coordinates
+on dragstart, dragenter, drop and dragend. They do not compare the count
+of intermediate dragover events.
+
 DragMods checks modifier snapshots on both sides of a same-window drag.
 Hold Ctrl on entry, release it, then press Shift without another mouse move.
 The target must propose copy, the final source drag must pass the Shift guard,

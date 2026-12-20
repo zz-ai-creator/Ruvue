@@ -14,7 +14,13 @@ impl InputTree {
         offer: &mut ui::DragOffer,
         mods: ui::ActivationModifiers,
     ) -> bool {
-        self.activations.pending.take();
+        // The renderer starts dragging at the threshold crossing. DragEvent
+        // reports the original press when this window observed it.
+        let origin = self
+            .activations
+            .pending
+            .take()
+            .map_or_else(|| xy.map(f64::from), |p| p.position);
         let Some(el) = self.element(h) else {
             return true;
         };
@@ -36,7 +42,10 @@ impl InputTree {
                 _ => return true,
             }
         }
-        let mouse = point(xy.map(f64::from), self.drag_scale.get(), mods);
+        let mouse = Pointer {
+            buttons: 1,
+            ..point(origin, self.drag_scale.get(), mods)
+        };
         let session = Rc::new(DragSession::new(transfer));
         if !session
             .dispatch(&self.router, el, Kind::Dragstart, mouse)

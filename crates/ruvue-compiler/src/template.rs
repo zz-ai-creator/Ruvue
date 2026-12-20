@@ -370,12 +370,17 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
         .iter()
         .enumerate()
         .map(|(i, (field, _))| {
-            if *field == "relatedTarget.id" {
+            if interface == "DragEvent" && *field == "dataTransfer" {
+                r#"dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[$slot]))"#.replace("$slot",&i.to_string())
+            } else if interface == "DragEvent" && field.starts_with("dataTransfer.") {
+                String::new()
+            } else if *field == "relatedTarget.id" {
                 format!("relatedTarget:args[{i}]==null?null:{{id:args[{i}]}}")
             } else {
                 format!("{field}:args[{i}]")
             }
         })
+        .filter(|property| !property.is_empty())
         .collect::<Vec<_>>()
         .join(",");
     if fields == ruvue_view::event_binding::EDITOR_INPUT {
@@ -383,8 +388,6 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
             "target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]".into();
     } else if matches!(kind, "scroll" | "scrollend") {
         properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
-    } else if interface == "DragEvent" {
-        properties=r#"clientX:args[0],clientY:args[1],shiftKey:args[5],ctrlKey:args[6],altKey:args[7],metaKey:args[8],dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[2]))"#.into();
     } else if kind == "formdata" {
         properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
     } else if kind == "submit" {

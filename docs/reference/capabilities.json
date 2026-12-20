@@ -8959,6 +8959,9 @@
           "ctrlKey",
           "altKey",
           "metaKey",
+          "button",
+          "buttons",
+          "detail",
           "x",
           "y"
         ],
@@ -9021,6 +9024,9 @@
           "ctrlKey",
           "altKey",
           "metaKey",
+          "button",
+          "buttons",
+          "detail",
           "x",
           "y"
         ],
@@ -9083,6 +9089,9 @@
           "ctrlKey",
           "altKey",
           "metaKey",
+          "button",
+          "buttons",
+          "detail",
           "x",
           "y"
         ],
@@ -9145,6 +9154,9 @@
           "ctrlKey",
           "altKey",
           "metaKey",
+          "button",
+          "buttons",
+          "detail",
           "x",
           "y"
         ],
@@ -9207,6 +9219,9 @@
           "ctrlKey",
           "altKey",
           "metaKey",
+          "button",
+          "buttons",
+          "detail",
           "x",
           "y"
         ],
@@ -9269,6 +9284,9 @@
           "ctrlKey",
           "altKey",
           "metaKey",
+          "button",
+          "buttons",
+          "detail",
           "x",
           "y"
         ],
@@ -9331,6 +9349,9 @@
           "ctrlKey",
           "altKey",
           "metaKey",
+          "button",
+          "buttons",
+          "detail",
           "x",
           "y"
         ],

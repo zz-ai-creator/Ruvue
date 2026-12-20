@@ -266,6 +266,9 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("ctrlKey", Bool),
             ("altKey", Bool),
             ("metaKey", Bool),
+            ("button", F64),
+            ("buttons", F64),
+            ("detail", F64),
         ],
         _ => return None,
     })
