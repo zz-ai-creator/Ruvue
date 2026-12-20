@@ -219,6 +219,11 @@ pub(super) fn capabilities() -> Value {
         "renderer":"software","target":"rectangular clipped text boxes",
         "values":"solid colors including alpha","inlineRuns":false,"visibleOverflow":false
     });
+    capabilities["cssLite"]["spacingKeywords"] = json!({
+        "families":["margin","padding","inset","gap"],"logicalAliases":true,
+        "values":["initial","inherit","unset"],
+        "scope":"supported physical and logical edges, row and column gaps on panels"
+    });
     capabilities["cssLite"]["dimensionKeywords"] = json!({
         "properties":["width","height","min-width","min-height","max-width","max-height"],
         "logicalAliases":true,"values":["initial","inherit","unset"],

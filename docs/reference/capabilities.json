@@ -504,6 +504,21 @@
       ],
       "tag": "div"
     },
+    "spacingKeywords": {
+      "families": [
+        "margin",
+        "padding",
+        "inset",
+        "gap"
+      ],
+      "logicalAliases": true,
+      "scope": "supported physical and logical edges, row and column gaps on panels",
+      "values": [
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    },
     "startingStyle": {
       "entry": [
         "mount",

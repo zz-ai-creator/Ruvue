@@ -47,6 +47,7 @@
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
 - softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia", "hue-rotate", "drop-shadow"], "gradientImages": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "maxBlurPx": 128, "maxFilters": 16, "maxGradientImages": 15, "mixBlendMode": "normal through luminosity", "singleAlphaMask": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "tag": "div"}`
+- spacingKeywords · `{"families": ["margin", "padding", "inset", "gap"], "logicalAliases": true, "scope": "supported physical and logical edges, row and column gaps on panels", "values": ["initial", "inherit", "unset"]}`
 - startingStyle · `{"entry": ["mount", "own or ancestor display:none to visible"], "legacy": ["opacity", "independent scale, rotate and absolute translate with common timing"], "limitations": ["hosts without motion-tracks 1 require zero delay and no combined transform list", "no discrete display transitions"], "registry": ["opacity", "scale", "rotate", "translate", "transform"], "syntax": ["top-level", "nested"], "tracks": ["opacity", "scale", "rotate", "translate", "transform"]}`
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp`
