@@ -7,6 +7,7 @@ use super::{Error, Style, values};
 use data::*;
 use ruvue_compiler::{Declaration, Keyframes};
 use std::collections::BTreeMap;
+pub(super) use value::angle;
 
 // The CSS document background is painted on the viewport. Keep its
 // channels there exactly once, leaving layout and other paint on the source.

@@ -21,6 +21,31 @@ const BLENDS: [&str; 16] = [
 ];
 
 fn filter(name: &str, value: &str) -> Option<LayerFilter> {
+    if name == "hue-rotate" {
+        let angle = if value.is_empty() {
+            0.
+        } else {
+            super::motion::angle(value)?
+        };
+        let (sin, cos) = angle.sin_cos();
+        // Filter Effects hueRotate matrix in unpremultiplied sRGB.
+        let mut m = [0.; 20];
+        for (row, coeff) in [
+            [-0.213, -0.715, 0.928],
+            [0.143, 0.140, -0.283],
+            [-0.787, 0.715, 0.072],
+        ]
+        .iter()
+        .enumerate()
+        {
+            for (col, luma) in [0.213, 0.715, 0.072].iter().enumerate() {
+                m[5 * row + col] = luma * (1. - cos) + coeff[col] * sin;
+            }
+            m[6 * row] += cos;
+        }
+        m[18] = 1.;
+        return Some(LayerFilter::Matrix(m));
+    }
     if name == "blur" {
         let px = if value.is_empty() {
             0.
@@ -141,6 +166,8 @@ fn filter_lists_are_atomic_and_independent() {
     let saved = fx.clone();
     for invalid in [
         "blur(129px)",
+        "hue-rotate(90)",
+        "hue-rotate(10%)",
         "invert(2) url(x)",
         "contrast(-1)",
         "blur(2%)",
