@@ -1,6 +1,12 @@
 # Six-library warning audit
 
-## Selector and state audit after b6dbcfc
+## S0-S3 results at ef68306
+
+All 101 original imports passed check and emit, including 11 emitted-style checks. The 61 cases with warnings account for 2,724 events in 37 diagnostic categories, 380 distinct category and fragment pairs and 56 capability groups. The primary sheets contribute 24 (Pure), 86 (Pico), 51 (Bulma), 61 (Bootstrap), 28 (Tailwind) and 997 (daisyUI). Compared with 92ef8e3, 278 events disappeared and none were added at the tracked locations. Compared with b6dbcfc, 7,316 disappeared and 285 were added.
+
+The table below compares b6dbcfc with ef68306. The largest diagnostic categories remain pseudo-elements (1,119), forced colors (504), relational selectors (426) and pseudo-classes (175). On daisyUI these account for 382, 252, 213 and 47 events respectively. Native select and disclosure open states do not implement popovers. CSS-23 now handles animation inheritance per longhand. The warning counts measure diagnostic frequency across repeated variants, independently of layout and rendering.
+
+### Historical selector and state audit at 92ef8e3
 
 The separate [filter reset probe](filter.py) fails on registry Ruvis 0.2.2 in both hosts. A zero-width transformed button crashes software painting before the first screenshot. Run it separately with the same CLI and `--browser` arguments as the floating-label probe. The reduced warning count does not imply successful rendering.
 
@@ -22,18 +28,20 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 
 Run `python tools/css-compat/warning_capabilities.py target/css-gates/imports` from the repository root after the import gate. The same command runs in `verify.py`. Its `capabilities.json` lives in the import output folder. Each entry retains case ID, source hash via the sources table, byte offset, original diagnostic, stage and repetition count. A changed stylesheet or mismatched diagnostic histogram fails the audit. Run `python tools/css-compat/test_warning_capabilities.py` to check long selectors, duplicate locations, UTF-8 offsets and mismatched inputs.
 
-The current 3,002 events yield 60 investigation groups. The historical 40 categories below use the first matching syntax label. The investigation groups use the complete selector or media prelude and assign one primary capability per event. Multiple missing capabilities can coexist on one branch. This is a prioritization aid. It cannot establish implementation coverage. For example, 540 events involve popover state, 528 involve forced colors and 272 involve file controls. These include repeated variants. The primary daisyUI file contributes 270, 264 and 99 respectively. The primary Tailwind file contributes 13 date-control and four file-control diagnostics.
+At 92ef8e3, 3,002 events yielded 60 investigation groups. The historical 40 categories use the first matching syntax label. The investigation groups use the complete selector or media prelude and assign one primary capability per event. Multiple missing capabilities can coexist on one branch. This is a prioritization aid. It cannot establish implementation coverage. For example, 540 events involve popover state, 528 involve forced colors and 272 involve file controls. These include repeated variants. The primary daisyUI file contributes 270, 264 and 99 respectively. The primary Tailwind file contributes 13 date-control and four file-control diagnostics.
 
 Four Bootstrap events previously labeled as unsupported height or font now report empty values after substitution. A defined empty variable suppresses the fallback. An empty final value resets supported non-inherited properties or inherits supported inherited properties in external CSS. Strict CSS retains the error. `computed.py` checks the cascade across toggles and the Rust unit test checks height and font family directly.
 
-| Diagnostic | b6dbcfc | Current | Change |
+### Diagnostic changes through ef68306
+
+| Diagnostic | b6dbcfc | ef68306 | Change |
 |---|---:|---:|---:|
 | `selector/pseudo-element` | 3513 | 1119 | -2394 |
 | `parse/@media-forced-colors` | 328 | 504 | +176 |
-| `selector/relational` | 1539 | 450 | -1089 |
-| `selector/pseudo-class` | 1329 | 373 | -956 |
-| `selector/logical` | 1802 | 76 | -1726 |
+| `selector/relational` | 1539 | 426 | -1113 |
+| `selector/pseudo-class` | 1329 | 175 | -1154 |
 | `selector/attribute` | 454 | 72 | -382 |
+| `selector/logical` | 1802 | 56 | -1746 |
 | `parse/@starting-style` | 36 | 48 | +12 |
 | `style/vendor` | 44 | 44 | +0 |
 | `value/variable-or-expression` | 33 | 38 | +5 |
@@ -41,16 +49,14 @@ Four Bootstrap events previously labeled as unsupported height or font now repor
 | `parse/@media-hover` | 28 | 28 | +0 |
 | `parse/@media-pointer` | 24 | 24 | +0 |
 | `parse/@media-print` | 121 | 24 | -97 |
-| `value/animation-reference` | 0 | 24 | +24 |
 | `style/vertical-align` | 17 | 17 | +0 |
-| `selector/sibling` | 186 | 14 | -172 |
 | `style/display` | 14 | 14 | +0 |
 | `style/text-box` | 17 | 12 | -5 |
 | `style/background` | 11 | 11 | +0 |
 | `style/pointer-events` | 11 | 11 | +0 |
+| `selector/sibling` | 186 | 10 | -176 |
 | `style/scroll-behavior` | 7 | 9 | +2 |
 | `style/text-rendering` | 7 | 7 | +0 |
-| `parse/@scope` | 6 | 6 | +0 |
 | `style/text-size-adjust` | 6 | 6 | +0 |
 | `style/box-shadow` | 6 | 5 | -1 |
 | `style/tab-size` | 5 | 5 | +0 |
@@ -59,7 +65,6 @@ Four Bootstrap events previously labeled as unsupported height or font now repor
 | `style/-o-tab-size` | 3 | 3 | +0 |
 | `style/overflow-wrap` | 3 | 3 | +0 |
 | `style/text-underline-offset` | 3 | 3 | +0 |
-| `parse/@property` | 2 | 2 | +0 |
 | `style/gap` | 2 | 2 | +0 |
 | `style/touch-action` | 2 | 2 | +0 |
 | `style/transition` | 2 | 2 | +0 |
@@ -70,6 +75,8 @@ Four Bootstrap events previously labeled as unsupported height or font now repor
 | `style/word-spacing` | 1 | 1 | +0 |
 | `parse/@media-prefers-color-scheme` | 9 | 0 | -9 |
 | `parse/@media-width` | 36 | 0 | -36 |
+| `parse/@property` | 2 | 0 | -2 |
+| `parse/@scope` | 6 | 0 | -6 |
 | `parse/@supports` | 57 | 0 | -57 |
 | `selector/nested-compound` | 20 | 0 | -20 |
 | `selector/other` | 24 | 0 | -24 |
