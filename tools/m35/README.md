@@ -36,3 +36,14 @@ Run `python tools/m35/clip.py target/debug/ruvue.exe` and optionally append the 
 A div handler for `@viewport` accepts a prefix of `(x, y, maxX, maxY, width, height, visible, left, top, right, bottom)`. The first six numbers use logical units. The last four are the half-open client pixel edges of the clipped draw rectangle. Fully clipped nodes report false and zero edges. The rectangle does not account for opaque siblings or rounded corners. Subscriptions compare the last delivered sample per mounted node, so unchanged geometry does not wake unrelated handlers. Use Tasks::on_notify for background work.
 
 在 div 上使用 `@viewport`，参数可按上述顺序取前若干项。前六项使用逻辑单位，末四项是客户区物理像素裁剪边界，右边和下边不包含在内。完全裁掉时可见标记为 false，四边为零。矩形不反映兄弟节点遮挡或圆角。每个挂载节点独立比较上次样本。后台通知请用 Tasks::on_notify。
+
+## Explorer interaction probes
+
+Run `ruvue test tools/m35/Carry.rv --scenario tools/m35/carry.json --engine native --ruvis-path ../Ruvis`. Substitute `Escape.rv` and `escape.json` for the keyboard test, or `Modifiers.rv` and `modifiers.json` for click modifiers.
+
+- `@click="select(item.id, $event.shiftKey, $event.ctrlKey, $event.altKey, $event.metaKey)"` reads the activation edge in Rust. Explicit fields need activation-modifiers revision 1. Ordinary row arguments and `@contextmenu="context(item.id)"` stay independent. A reused slot must pass its current row ID.
+- Register `@keydown.escape.prevent="escape"` on window to handle an unfocused scene. A focused descendant with its own preventing handler wins. The document-box fixture failed at step 2 before adf0818 and passed all 10 steps with both registry 0.2.2 and the local renderer. An embedded modal still has its own input scope.
+- Carry updates its own button label between two moves. Replacing a claimed listener previously cancelled the drag at step 6. With 9a81f3d, the generated host passed 9 steps at 1×, 1.25× and 2×. Explorer confirmed the actual Windows 125% cross-pane copy with 1be4ecf, including confirmation, refresh, and matching file contents.
+- Rust desktop `tasks.host().file_clipboard_with(app::FileClipboard::Read, move |reply| { /* enqueue and notify */ })` accepts one request per window, shared with text. Write takes a Vec<PathBuf>. Read returns Ok(Some(paths)), write returns Ok(None). Check enqueue failure and platform errors separately. Runs during visible desktop preparation. No system cut flag. Isolated host tests cover invalid Unicode and nested requests. Real clipboard interoperability is tracked separately.
+
+窗口无焦点时将 Escape 兜底写在 window 上。行点击按事件发生时读取修饰键，拖动反馈保留同一节点的监听。文件路径以 Rust 原生类型传递，最多 4096 条，共 1 MiB。回调只做短操作，通过应用队列和通知交付结果。
