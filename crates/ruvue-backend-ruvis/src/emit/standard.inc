@@ -9,6 +9,17 @@ struct NativeEvents {
     disclosures:std::collections::HashMap<ruvue_runtime::events::Element,bool>,
 }
 impl Live {
+    fn form_event(&self,h:Handle,kind:ruvue_runtime::events::Kind,submitter:Option<Handle>)->bool{
+        use ruvue_runtime::events::{Kind,Event,Data};
+        let tree=&self.native_events.tree;
+        if !self.native_events.ready{return false}
+        let Some(el)=tree.element(h) else{return true};
+        let data=if kind==Kind::Submit{
+            Data::Submit{submitter:submitter.and_then(|handle|tree.element(handle))}
+        }else{Data::Base};
+        let event=Event::new(kind,data,kind!=Kind::Invalid,true).expect("form event flags");
+        !tree.router.dispatch(el,&event).is_ok_and(|o|o.target_alive&&!o.default_prevented)
+    }
     fn before_toggle(&self,target:Handle,opening:bool,source:Option<Handle>)->bool {
         standard_input::ToggleQueue::before(&self.native_events.tree,target,opening,source)
     }
@@ -75,12 +86,14 @@ impl Live {
                 }.map_err(|e|format!("Choice state: {e:?}"))
             };
             if state.bound.contains_key(key) && let Some(el)=tree.element(h){
+                tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
                 if checkbox || radio {sync_choice(el)?;}
                 continue
             }
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
+            tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
             if checkbox || radio {
                 sync_choice(el)?;
                 // Vue installs the choice model on change, ahead of user bubble listeners.
@@ -141,6 +154,8 @@ impl Live {
                             values.push(V::String(value));
                         }
                         Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
+                        Data::Submit{submitter:Some(el)}=>values.push(V::String(router.id(*el).unwrap_or_default())),
+                        Data::Base if ctx.event.kind()==Kind::Invalid=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
                         Data::TextCommit(text)=>values.push(V::String(text.clone())),
                         Data::Composition(text)=>values.push(V::String(text.clone())),
                         Data::Drag{mouse,..}=>values.extend([mouse.client_x,mouse.client_y].map(V::Number)),

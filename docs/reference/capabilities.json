@@ -8439,7 +8439,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "Yes",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "SubmitEvent"
@@ -8459,7 +8459,9 @@
         ],
         "interface": "SubmitEvent",
         "name": "submit",
-        "projectedFields": [],
+        "projectedFields": [
+          "submitter.id"
+        ],
         "requires": "editing-form",
         "stage": "E2",
         "target": "form",
@@ -8468,7 +8470,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "Yes",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8496,7 +8498,7 @@
       {
         "bubbles": "No",
         "cancelable": "Yes",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8515,7 +8517,9 @@
         ],
         "interface": "Event",
         "name": "invalid",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "editing-form",
         "stage": "E2",
         "target": "control",

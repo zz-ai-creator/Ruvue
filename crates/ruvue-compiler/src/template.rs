@@ -1367,6 +1367,12 @@ impl Pass<'_> {
                                 .map(|(i, (field, _))| format!("{field}:args[{i}]"))
                                 .collect::<Vec<_>>()
                                 .join(",");
+                            if kind == "submit" {
+                                properties =
+                                    "submitter:args[0]===undefined?null:{id:args[0]}".into();
+                            } else if kind == "invalid" {
+                                properties = "target:{id:args[0]}".into();
+                            }
                             if commit {
                                 properties = "target:{value:args[0]}".into();
                             }

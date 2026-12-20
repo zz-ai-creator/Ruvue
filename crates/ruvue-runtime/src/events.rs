@@ -270,6 +270,7 @@ pub struct CheckboxState {
     pub indeterminate: bool,
 }
 struct Node {
+    id: Option<String>,
     radio: Option<Rc<str>>,
     checkbox: Option<CheckboxState>,
     parent: Option<Element>,
@@ -340,12 +341,28 @@ impl Router {
             id,
             Node {
                 parent,
+                id: None,
                 checkbox: None,
                 radio: None,
                 listeners: Vec::new(),
             },
         );
         Ok(id)
+    }
+    /// The authored element id. An anonymous element has an empty id.
+    pub fn set_id(&self, at: Element, id: Option<&str>) -> Result<(), Error> {
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        if node.id.as_deref() != id {
+            node.id = id.map(str::to_owned);
+        }
+        Ok(())
+    }
+    pub fn id(&self, at: Element) -> Option<String> {
+        self.nodes
+            .borrow()
+            .get(&at)
+            .map(|n| n.id.clone().unwrap_or_default())
     }
     pub fn unmount(&self, id: Element) -> bool {
         let mut nodes = self.nodes.borrow_mut();

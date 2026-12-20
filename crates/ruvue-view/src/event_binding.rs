@@ -130,6 +130,9 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
         | Kind::Copy
         | Kind::Cut
         | Kind::Paste => &[],
+        Kind::Submit => &[("submitter.id", Text)],
+        Kind::Invalid => &[("target.id", Text)],
+        Kind::Reset => &[],
         Kind::Beforetoggle | Kind::Toggle => &[("oldState", Text), ("newState", Text)],
         Kind::Beforeinput => &[("inputType", Text), ("isComposing", Bool)],
         Kind::Compositionstart | Kind::Compositionupdate | Kind::Compositionend => {

@@ -1,0 +1,44 @@
+[
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast"
+  },
+  {
+    "assertFocused": "Last"
+  },
+  {
+    "type": "Z"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "type": "A"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast C Ssend"
+  },
+  {
+    "click": "Other"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast C Ssend Salt"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast C Ssend Salt R"
+  },
+  {
+    "assertValue": {
+      "label": "First",
+      "value": "A"
+    }
+  }
+]

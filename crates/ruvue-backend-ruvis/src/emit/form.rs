@@ -109,7 +109,7 @@ pub(super) fn normalize(c: &mut Component) -> Result<(), (usize, String)> {
                 models.insert(v.to_owned());
             }
         }
-        if has_reset && !models.is_empty() && n.attribute("@reset.prevent").is_none() {
+        if has_reset && !models.is_empty() {
             let reset = format!("__rvRestoreForm{}", n.byte);
             if setup.functions.contains_key(&reset)
                 || setup.interface.properties.contains_key(&reset)

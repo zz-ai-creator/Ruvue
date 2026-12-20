@@ -185,6 +185,20 @@ The host currently derives group identity from the lowered model group,
 its keyed owner and the nearest form. This does not cover arbitrary dynamic
 name changes or external form associations.
 
+### Form dispatch
+
+Run `python tools/events/form.py --browser <chrome>` and the matrix
+with `--case Form`. Required text controls report each missing value via a
+cancelable, non-bubbling invalid event. Canceling an invalid event skips
+the default focus report for that field but still blocks submission.
+The first eligible report receives focus. Enter activates the first submit
+button in document order. A disabled default blocks the implicit action.
+Read `$event.submitter.id` when there is a submit button, or
+`$event.target.id` for invalid controls. IDs are authored element IDs.
+The probes cover two submitters, ancestor capture, and canceled reset.
+They do not verify navigation, full constraint validation, external form
+owners, formdata or the default reset of every control type.
+
 ### Text commitment
 
 Run `python tools/events/commit.py --browser <chrome>` and

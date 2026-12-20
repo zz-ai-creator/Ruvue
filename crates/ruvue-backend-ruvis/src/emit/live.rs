@@ -1580,8 +1580,6 @@ impl Pass<'_> {
                 }
                 Role::Event if n.source_tag == "form" && name(&a.value) => {
                     let i = match a.name.as_str() {
-                        "submit" | "submit.prevent" => 0,
-                        "reset" | "reset.prevent" => 1,
                         "restore" if a.value.starts_with("__rvRestoreForm") => 2,
                         _ => {
                             return Err(error(

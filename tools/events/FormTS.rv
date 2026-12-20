@@ -1,0 +1,26 @@
+<script setup lang="ts">
+const first=ref("")
+const last=ref("")
+const log=ref("")
+function invalid(id){log.value+=" I"+id}
+function submit(id){log.value+=" S"+id}
+function reset(){log.value+=" R"}
+function clicked(){log.value+=" C"}
+function unexpected(){log.value+=" !"}
+</script>
+<template>
+  <window width="640px" height="360px" @invalid.capture="invalid($event.target.id)" @invalid="unexpected()">
+    <form aria-label="Details" @submit.prevent="submit($event.submitter.id)" @reset.prevent="reset()">
+      <input id="first" aria-label="First" v-model="first" required @invalid.prevent="clicked()"/>
+      <input id="last" aria-label="Last" v-model="last" required/>
+      <button id="send" type="submit" @click="clicked()">Send</button>
+      <button id="alt" type="submit">Other</button>
+      <button type="reset">Reset</button>
+    </form>
+    <text>Log{{ log }}</text>
+  </window>
+</template>
+<style scoped>
+form { display:flex; flex-direction:column; gap:6px; }
+input, button { width:160px; height:34px; }
+</style>

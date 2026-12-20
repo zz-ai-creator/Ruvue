@@ -376,6 +376,8 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
     .replace("// @dom_route_state","native_events: NativeEvents,")
     .replace("// @dom_route_init","native_events: Default::default(),")
     .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")
+    .replace("false /* @invalid_event */","live.form_event(m.handle,ruvue_runtime::events::Kind::Invalid,None)")
+    .replace("// @dispatch_form_event",r#"if live.form_event(form.handle,if reset{ruvue_runtime::events::Kind::Reset}else{ruvue_runtime::events::Kind::Submit},submitter){return Ok(());}"#)
     .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,_name,values)=>{
         let mut args=vec![Value::String(row)];
         args.extend(values);

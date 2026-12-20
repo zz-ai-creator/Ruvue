@@ -45,9 +45,9 @@ Partial integration. projected lists compiler projections, native-click covers o
 | copy | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
 | cut | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
 | paste | ClipboardEvent | editing | Yes | Yes | E2 | clipboard-preview=1 |  |
-| submit | SubmitEvent | form | Yes | Yes | E2 | unverified |  |
-| reset | Event | form | Yes | Yes | E2 | unverified |  |
-| invalid | Event | control | No | Yes | E2 | unverified |  |
+| submit | SubmitEvent | form | Yes | Yes | E2 | projected | submitter.id |
+| reset | Event | form | Yes | Yes | E2 | projected |  |
+| invalid | Event | control | No | Yes | E2 | projected | target.id |
 | formdata | FormDataEvent | form | Yes | No | E2 | unverified |  |
 | beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | router-only | oldState, newState |
 | toggle | ToggleEvent | disclosure | No | No | E3 | details | oldState, newState |

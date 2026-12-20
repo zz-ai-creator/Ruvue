@@ -283,28 +283,26 @@ impl Bridge {
         let Some(key) = live.order.iter().find(|k|live.mounted[*k].handle==h) else {return Ok(())};
         let Some(owner) = live.form_owner(key) else {return Ok(())};
         let controls: Vec<_> = live.order.iter().filter(|k|live.form_owner(k)==Some(owner)).collect();
-        let send = |event: &str, k: &Key, node: &Mounted| {
-            let args=if let Some(version)=&node.generation {
-                vec![Value::String(k.1.clone()),Value::String(version.clone())]
-            } else if !k.1.is_empty(){ vec![Value::String(k.1.clone())] } else {vec![]};
-            (handler(event),args)
-        };
+        let mut submitter=Some(h);
         // Implicit submission uses the first submitter in document order.
         // A disabled default button blocks submission even when another exists.
         if live.specs[key.0].editor.is_some() {
             if let Some(k) = controls.iter().copied().find(|k|live.specs[k.0].button_action==Some("submit")) {
                 let m = &live.mounted[k];
                 if m.disabled { return Ok(()); }
-                if let Some(event) = live.specs[k.0].event {
-                    let (name,args)=send(event,k,m);
-                    self.session.worker.push(name,args,Policy::Ordered)?;
-                }
-            } else if controls.iter().filter(|k| {
-                let t=&live.specs[k.0]; t.editor.is_some() && !t.multiline
-            }).count()>1 { return Ok(()); }
+                if scene.dispatch(ui::Input::Click(m.handle))!=Some(m.handle){return Ok(());}
+                submitter=Some(m.handle);
+            } else {
+                if controls.iter().filter(|k| {
+                    let t=&live.specs[k.0]; t.editor.is_some() && !t.multiline
+                }).count()>1 { return Ok(()); }
+                submitter=None;
+            }
         }
         let reset=live.specs[key.0].button_action==Some("reset");
         if !reset {
+            let mut invalid=false;
+            let mut report=None;
             for &k in &controls {
                 let t=&live.specs[k.0];
                 let m=&live.mounted[k];
@@ -320,16 +318,21 @@ impl Bridge {
                     }
                 } else {false};
                 if missing {
-                    scene.dispatch(ui::Input::Focus(m.handle));
-                    return Ok(());
+                    invalid=true;
+                    let prevented=false /* @invalid_event */;
+                    if !prevented && report.is_none(){report=Some(m.handle);}
                 }
             }
+            if invalid {
+                if let Some(target)=report {scene.dispatch(ui::Input::Focus(target));}
+                return Ok(());
+            }
         }
-        let events=&live.specs[owner.0].form_events;
-        let events=if reset { &events[1..] } else { &events[..1] };
-        for event in events.iter().flatten(){
-            let (name,args)=send(event,owner,&live.mounted[owner]);
-            self.session.worker.push(name,args,Policy::Ordered)?;
+        let form=&live.mounted[owner];
+        let _=submitter;
+        // @dispatch_form_event
+        if reset && let Some(event)=live.specs[owner.0].form_events[2]{
+            live.keys.borrow_mut().push(RoutedCall::Key(event,owner.1.clone(),form.generation.clone()));
         }
         Ok(())
     }
