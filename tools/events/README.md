@@ -65,6 +65,16 @@ trusted dispatch, bubbling, cancellation and common targets at three scales.
 The Rust joint test covers fractional coordinates and cancellation. The
 scenario does not open an OS context menu.
 
+## Context menu
+
+Use `@contextmenu.prevent="menu(item.id, $event.clientX, $event.clientY)"`.
+The standard listener runs on the logical event path. On Windows the secondary
+release generates auxclick then contextmenu. Other targets currently request
+the menu on press and still need desktop testing. Shift+F10 on press and
+ContextMenu on release use the focused bounds center when the edge is not
+canceled. The keyboard path reports button -1 and no physical pointer.
+No system menu is opened by the test driver.
+
 ## Selection
 
 ```powershell

@@ -170,6 +170,23 @@ impl InputTree {
                         .router
                         .dispatch(el, &ev)
                         .is_ok_and(|o| o.default_prevented);
+                    // The menu key invokes its default on release. Shift+F10 invokes it on press.
+                    if !reply.prevent_default
+                        && ((event.pressed && event.shift && event.key == "F10")
+                            || (!event.pressed && event.key == "ContextMenu"))
+                        && let Ok(Some(bounds)) = scene.bounds(*target)
+                    {
+                        let [l, t, r, b] = bounds.edges();
+                        let p = Pointer {
+                            button: -1,
+                            pointer_id: -1,
+                            client_x: ((f64::from(l) + f64::from(r)) / (2. * scale)).floor(),
+                            client_y: ((f64::from(t) + f64::from(b)) / (2. * scale)).floor(),
+                            ..Default::default()
+                        };
+                        reply.prevent_default =
+                            tree.fire(el, Kind::Contextmenu, Data::Pointer(p), true);
+                    }
                 }
                 RawInput::Wheel {
                     target,
@@ -274,6 +291,17 @@ impl InputTree {
                         match contact.phase {
                             Edge::Start if *button > 0 => {
                                 auxiliary.insert(*button, dest);
+                                if !cfg!(windows) && *button == 2 {
+                                    let mut menu = p;
+                                    menu.client_x = menu.client_x.floor();
+                                    menu.client_y = menu.client_y.floor();
+                                    reply.prevent_default |= tree.fire(
+                                        dest,
+                                        Kind::Contextmenu,
+                                        Data::Pointer(menu),
+                                        true,
+                                    );
+                                }
                             }
                             Edge::End if *button > 0 => {
                                 if let Some(down) = auxiliary.remove(button)
@@ -290,6 +318,13 @@ impl InputTree {
                             }
                             Edge::Cancel => auxiliary.clear(),
                             _ => {}
+                        }
+                        if cfg!(windows) && *button == 2 && matches!(contact.phase, Edge::End) {
+                            let mut menu = p;
+                            menu.client_x = menu.client_x.floor();
+                            menu.client_y = menu.client_y.floor();
+                            reply.prevent_default |=
+                                tree.fire(dest, Kind::Contextmenu, Data::Pointer(menu), true);
                         }
                     }
                     if mouse && tree.selection_observed.get() {

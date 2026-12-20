@@ -5,7 +5,7 @@ function press(x,y){count.value += x+y}
 
 <template>
  <window width="240px" height="160px">
-  <div style="width:160px;height:80px;background-color:#3388cc" @auxclick.prevent="press($event.clientX, $event.button)" @pointerdown.once.prevent="press($event.clientX, $event.clientY)"/>
+  <div style="width:160px;height:80px;background-color:#3388cc" @contextmenu.prevent="press($event.clientX, $event.clientY)" @auxclick.prevent="press($event.clientX, $event.button)" @pointerdown.once.prevent="press($event.clientX, $event.clientY)"/>
   <text>Total {{ count }}</text>
  </window>
 </template>

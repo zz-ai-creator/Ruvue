@@ -1595,9 +1595,9 @@ impl Pass<'_> {
                 Role::Event
                     if (button || n.source_tag == "div")
                         && name(&a.value)
-                        && matches!(a.name.as_str(), "dblclick" | "contextmenu") =>
+                        && a.name == "dblclick" =>
                 {
-                    let index = usize::from(a.name == "contextmenu");
+                    let index = 0;
                     if link.gestures.get_or_insert([None, None])[index]
                         .replace(a.value)
                         .is_some()

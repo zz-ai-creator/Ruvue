@@ -252,7 +252,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["rustView"]["pointerCoordinates"] = json!({
         "unit":"logical client px",
-        "contextmenu":["$event.x","$event.y"], "dblclick":["$event.x","$event.y"],
+        "contextmenu":["$event.clientX","$event.clientY"], "dblclick":["$event.x","$event.y"],
         "drag":["$event.dx","$event.dy"], "dragend":["$event.x","$event.y"],
         "dragcancel":[], "groupDragRequires":"pointer-group-drag 1",
         "pointPopover":{"bindings":[":anchor-x",":anchor-y"],"requires":"overlay-point 1"}

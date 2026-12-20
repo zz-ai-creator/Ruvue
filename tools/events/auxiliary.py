@@ -28,6 +28,23 @@ def probe(browser, scale, vue):
         page.mouse.move(x, 10)
         page.mouse.up(button=button)
     result = page.evaluate("log")
+    page.evaluate("""()=>{
+        window.keys=[];
+        for(const type of ["keydown","keyup","contextmenu","auxclick","mouseup"])
+            document.addEventListener(type,e=>keys.push([type,e.key||"",e.button,e.clientX]));
+        a.tabIndex=0;
+        a.focus();
+    }""")
+    page.keyboard.press("Shift+F10")
+    page.keyboard.press("ContextMenu")
+    page.mouse.click(30, 10, button="right")
+    keys = page.evaluate("keys")
+    assert [k[1] or k[0] for k in keys] == [
+        "Shift", "F10", "contextmenu", "F10", "Shift",
+        "ContextMenu", "ContextMenu", "contextmenu",
+        "mouseup", "auxclick", "contextmenu",
+    ], keys
+    assert [k[2:] for k in keys if k[0]=="contextmenu"] == [[-1,32],[-1,32],[2,30]], keys
     page.close()
     return result
 

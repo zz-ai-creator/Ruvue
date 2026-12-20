@@ -467,7 +467,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if matches!(tag, "button" | "div") {
         data["pointerGestures"] = json!({
-            "events":["dblclick","contextmenu"],
+            "events":["dblclick"],
             "arguments":["x","y"],"units":"logical client px"
         });
     }

@@ -1,1 +1,1 @@
-[{"focus":"Test"},{"keyEdge":{"key":"A","code":"KeyA","pressed":true,"shift":true}},{"assertVisible":"KeyA true"},{"click":"Test"},{"assertVisible":"clicked"}]
+[{"focus":"Test"},{"keyEdge":{"key":"A","code":"KeyA","pressed":true,"shift":true}},{"assertVisible":"KeyA true"},{"keyEdge":{"key":"F10","code":"F10","pressed":true,"shift":true}},{"assertVisible":"F10 true"},{"keyEdge":{"key":"ContextMenu","code":"ContextMenu","pressed":false}},{"assertVisible":"Menu -1"},{"click":"Test"},{"assertVisible":"clicked"}]

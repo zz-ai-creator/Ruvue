@@ -205,9 +205,7 @@ impl Preview {
             }
             "contextMenu" => {
                 let (x, y) = self.input_point(arg)?;
-                if let Some(h) = self.scene.hit_test(x, y) {
-                    self.scene.gesture(h, ui::Gesture::Context(x, y));
-                }
+                self.aux_click(x,y,2)?;
             }
             "auxClick" => {
                 let point = arg.get("point").ok_or("Expected auxClick.point")?;

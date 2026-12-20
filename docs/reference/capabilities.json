@@ -1984,8 +1984,7 @@
           "y"
         ],
         "events": [
-          "dblclick",
-          "contextmenu"
+          "dblclick"
         ],
         "units": "logical client px"
       },
@@ -2590,8 +2589,7 @@
           "y"
         ],
         "events": [
-          "dblclick",
-          "contextmenu"
+          "dblclick"
         ],
         "requires": "pointer-group-gestures 1",
         "units": "logical client px"
@@ -6557,7 +6555,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "Yes",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6602,7 +6600,20 @@
         ],
         "interface": "PointerEvent",
         "name": "contextmenu",
-        "projectedFields": [],
+        "projectedFields": [
+          "clientX",
+          "clientY",
+          "pointerId",
+          "button",
+          "buttons",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "pointerType",
+          "isPrimary",
+          "pressure"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "element",
@@ -9637,8 +9648,8 @@
     "nestedLoops": true,
     "pointerCoordinates": {
       "contextmenu": [
-        "$event.x",
-        "$event.y"
+        "$event.clientX",
+        "$event.clientY"
       ],
       "dblclick": [
         "$event.x",

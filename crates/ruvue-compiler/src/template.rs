@@ -1325,10 +1325,8 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
-                        if matches!(
-                            a.name.as_str(),
-                            "drag" | "dragend" | "dblclick" | "contextmenu"
-                        ) && matches!(n.tag.as_str(), "div" | "button")
+                        if matches!(a.name.as_str(), "drag" | "dragend" | "dblclick")
+                            && matches!(n.tag.as_str(), "div" | "button")
                         {
                             m.scope.pointer_fields = Some(if a.name == "drag" {
                                 ["dx", "dy"]

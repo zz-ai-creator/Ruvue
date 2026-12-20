@@ -107,7 +107,7 @@ struct State {{ a: DrawingSource, b: DrawingSource, ink: CanvasSource, flag: boo
 #[test]
 fn pointer_group_gestures_are_typed_and_preserve_drag() {
     let p = Project::new("pointer-group");
-    let source = r#"<template><window><div @dblclick="open" @contextmenu="open"><text>Row</text></div></window></template>
+    let source = r#"<template><window><div @dblclick="open" @contextmenu="open($event.clientX,$event.clientY)"><text>Row</text></div></window></template>
 <script lang="rust">
 #[derive(Default)]
 struct State { x: f64 }
@@ -126,13 +126,10 @@ impl State {
         .unwrap();
     let bindings = &doc["nodes"][1]["bindings"];
     assert_eq!(bindings["role"], "group");
-    assert!(
-        bindings["gestures"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(serde_json::Value::is_string)
-    );
+    assert!(bindings["gestures"][0].is_string());
+    assert!(bindings["gestures"][1].is_null());
+    assert_eq!(bindings["standard"][0][0], "contextmenu");
+    assert!(compile(&source.replace("open($event.clientX,$event.clientY)", "open")).is_err());
     assert!(compile(&source.replace("x: f64, _y", "x: String, _y")).is_err());
     assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_err());
     let button = source

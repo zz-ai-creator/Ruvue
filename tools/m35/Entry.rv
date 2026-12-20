@@ -2,7 +2,7 @@
   <window width="360px" height="200px">
     <div class="stack">
       <div class="entry" role="button" tabindex="0" :aria-label="item.name" v-for="item in rows" :key="item.slot"
-           @click="select(item.id)" @keydown.prevent="row_key" @contextmenu="menu">
+           @click="select(item.id)" @keydown.prevent="row_key($event.key)" @contextmenu="menu($event.clientX,$event.clientY)">
         <text>{{ item.name }}</text>
       </div>
       <text>{{ status }}</text>

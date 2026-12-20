@@ -2363,7 +2363,6 @@ impl Live {
                     if disabled || target != h { return false; }
                     let pointer = match event {
                         ui::Gesture::Double(x,y) => Some((gestures[0], [*x,*y])),
-                        ui::Gesture::Context(x,y) => Some((gestures[1], [*x,*y])),
                         _ => None,
                     };
                     if let Some((action, position)) = pointer {

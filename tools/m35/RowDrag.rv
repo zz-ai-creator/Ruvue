@@ -2,7 +2,7 @@
   <window width="360px" height="200px">
     <div class="stack">
       <div class="entry" role="button" tabindex="0" :aria-label="item.name" v-for="item in rows" :key="item.slot"
-           @click="select(item.id)" @keydown.prevent="row_key" @contextmenu="context(item.id, $event.x, $event.y)"
+           @click="select(item.id)" @keydown.prevent="row_key($event.key)" @contextmenu="context(item.id, $event.clientX, $event.clientY)"
            @drag="dragging(item.id, $event.dx, $event.dy)" @dragend="finish(item.id, $event.x, $event.y)" @dragcancel="cancel(item.id)">
         <text>{{ item.name }}</text>
       </div>
