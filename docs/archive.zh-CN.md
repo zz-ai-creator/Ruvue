@@ -83,7 +83,7 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (93)
+## 历史记录和计划 (94)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -160,6 +160,7 @@
 - [M34.8–.9 桌面窗口架构与性能复审](m34-8-9-review.zh-CN.md) · `m34-8-9-review.zh-CN.md`
 - [M34.0–4 Rust-first 架构与性能复审](m34-review.zh-CN.md) · `m34-review.zh-CN.md`
 - [M34 原生脚本 API 实施计划](m34.zh-CN.md) · `m34.zh-CN.md`
+- [M35～M40 · Rust-first 实施路线](m35-m40.zh-CN.md) · `m35-m40.zh-CN.md`
 - [Script adapters](m4.md) · `m4.md`
 - [脚本适配器](m4.zh-CN.md) · `m4.zh-CN.md`
 - [M6 · Asynchronous script runtime](m6.md) · `m6.md`
