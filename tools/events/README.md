@@ -248,3 +248,15 @@ activations cover modifier forwarding and a primary mouse release on Choose.
 The modified click in the host uses the explicit CLI input command, not
 a system keyboard or a screen reader. The earlier 022d2b3 renderer gave
 the unindexed div implicit focus and keyboard activation.
+
+## Text controls and form reset
+
+Run `reset.py --browser <chrome>` with the same Vue installation as
+`form.py`. Replay `matrix.py <cli> <ruvis> --case Reset --case Authored`.
+Reset checks the canceled first reset, the second reset clearing live text
+while retaining both model values, and subsequent typing. Chrome 159 with
+Vue 3.5.22 projects the lazy field again when the first model changes.
+The host covers this within one form, preserving a focused lazy draft.
+Authored checks explicit input and textarea defaults in the script hosts.
+This does not establish parity for arbitrary component rerenders, checkbox,
+radio or select reset, or native undo history.

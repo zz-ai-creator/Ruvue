@@ -1,0 +1,47 @@
+[
+  {
+    "focus": "Seed"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "type": "Z"
+  },
+  {
+    "assertValue": {
+      "label": "Seed",
+      "value": "seedZ"
+    }
+  },
+  {
+    "focus": "Body"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "type": "A"
+  },
+  {
+    "assertValue": {
+      "label": "Body",
+      "value": "notesA"
+    }
+  },
+  {
+    "click": "Clear"
+  },
+  {
+    "assertValue": {
+      "label": "Seed",
+      "value": "seed"
+    }
+  },
+  {
+    "assertValue": {
+      "label": "Body",
+      "value": "notes"
+    }
+  }
+]

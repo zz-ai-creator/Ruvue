@@ -353,6 +353,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  [0u8;4].put(w);
  self.keys.put(w);
  $(self.$field.put(w);)*
+ // Retired direct form handlers used three optional strings. Reject their
+ // presence bits. A distinct tag stores only literal HTML defaults.
+ match &self.default_value {
+    None=>[0u8;3].put(w),
+    Some(value)=>{2u8.put(w);value.put(w);}
+ }
  }
  fn read(r:&mut Reader)->R<Self>{
  let mask=r.get::<u64>()?;
@@ -366,7 +372,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if standard.iter().any(|(name,handler,_)|handler.is_empty() || (crate::event_binding::native_fields(name).is_none() && !crate::event_binding::choice_notification(name)) || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
- let result=Self{lazy_editor:flags&32!=0,standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { if r.get::<[u8;4]>()? != [0;4] { return Err(BAD) } r.get()? }, $($field:r.get()?,)*};
+ let result=Self{lazy_editor:flags&32!=0,standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { if r.get::<[u8;4]>()? != [0;4] { return Err(BAD) } r.get()? }, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
+    0 if r.get::<[u8;2]>()?==[0;2]=>None,
+    2=>Some(r.get()?),
+    _=>return Err(BAD)
+ }};
+ if result.default_value.is_some() && result.editor.is_none(){return Err(BAD)}
  if result.lazy_editor && (result.editor.is_none() || !result.standard.iter().any(|(name,_,_)|name=="change")){return Err(BAD)}
  if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name) && !matches!(result.role.as_deref(),Some("checkbox"|"radio")) && !((result.lazy_editor || name.split('.').next()==Some("change")) && result.editor.is_some())){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
@@ -447,8 +458,7 @@ bindings!(
     popup_autofocus,
     autofocus,
     multiline,
-    password,
-    form_events);
+    password);
 record!(KeyBinding {
     key,
     pressed,

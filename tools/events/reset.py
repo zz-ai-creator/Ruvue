@@ -1,0 +1,44 @@
+"""Vue text bindings keep their model when HTML resets the controls."""
+import argparse
+import json
+from boundary import OUT, VUE, sync_playwright
+
+
+def record(browser):
+    page = browser.new_page()
+    page.set_content("""<main id="app"><form @reset="log+=' R'" @reset.prevent.once="log+=' C'">
+        <input v-model="x"><textarea v-model.lazy="y"></textarea>
+        <button type="reset">Restore</button>
+    </form><div>{{log}} {{x}}/{{y}}</div></main>""")
+    page.add_script_tag(path=str(VUE))
+    page.evaluate("""()=>{window.vm=Vue.createApp({
+        data:()=>({x:'',y:'',log:''})
+    }).mount('#app')}""")
+    page.fill("input", "Ada")
+    page.fill("textarea", "Hi")
+    trace = []
+    for _ in range(2):
+        page.click("button")
+        trace.append(page.evaluate("""()=>[vm.log,vm.x,vm.y,
+            document.querySelector('input').value,document.querySelector('textarea').value]"""))
+    page.type("input", "Z")
+    page.type("textarea", "B")
+    page.focus("input")
+    trace.append(page.evaluate("()=>[vm.x,vm.y]"))
+    page.close()
+    return trace
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--browser", required=True)
+    args = parser.parse_args()
+    OUT.mkdir(exist_ok=True, parents=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=args.browser)
+        trace = record(browser)
+        (OUT/"reset.json").write_text(json.dumps(trace))
+        print(browser.version, trace)
+        assert trace == [[" R C","Ada","Hi","Ada","Hi"],
+                         [" R C R","Ada","Hi","",""], ["Z","HiB"]]
+        browser.close()

@@ -1,0 +1,83 @@
+[
+  {
+    "focus": "Title"
+  },
+  {
+    "type": "Ada"
+  },
+  {
+    "focus": "Notes"
+  },
+  {
+    "type": "Hi"
+  },
+  {
+    "click": "Restore"
+  },
+  {
+    "assertVisible": "Log R C"
+  },
+  {
+    "assertValue": {
+      "label": "Title",
+      "value": "Ada"
+    }
+  },
+  {
+    "assertValue": {
+      "label": "Notes",
+      "value": "Hi"
+    }
+  },
+  {
+    "assertVisible": "Value:Ada/Hi"
+  },
+  {
+    "click": "Restore"
+  },
+  {
+    "assertVisible": "Log R C R"
+  },
+  {
+    "assertValue": {
+      "label": "Title",
+      "value": ""
+    }
+  },
+  {
+    "assertValue": {
+      "label": "Notes",
+      "value": ""
+    }
+  },
+  {
+    "assertVisible": "Value:Ada/Hi"
+  },
+  {
+    "focus": "Title"
+  },
+  {
+    "type": "Z"
+  },
+  {
+    "assertVisible": "Value:Z/Hi"
+  },
+  {
+    "assertValue": {
+      "label": "Notes",
+      "value": "Hi"
+    }
+  },
+  {
+    "focus": "Notes"
+  },
+  {
+    "type": "B"
+  },
+  {
+    "focus": "Title"
+  },
+  {
+    "assertVisible": "Value:Z/HiB"
+  }
+]

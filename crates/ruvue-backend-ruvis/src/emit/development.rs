@@ -429,6 +429,7 @@ impl Program {
                 .replace("// @native_input",r#"if let Some(previous)=self.model.drafts.get(&node.handle) {
                     if previous==text {continue;}
                 } else"#)
+                .replace("// @discard_reset_draft","self.model.drafts.remove(&node.handle);")
                 .replace("// @native_draft","self.model.drafts.insert(node.handle,text.to_string());")
                 .replace("// @native_ack",r#"if !self.session.worker.busy() && self.session.worker.queued()==0 && !self.model.drafts.is_empty(){
                     self.model.drafts.clear();

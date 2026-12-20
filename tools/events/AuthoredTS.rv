@@ -1,0 +1,12 @@
+<template>
+  <window>
+    <form>
+      <input aria-label="Seed" value="seed"/>
+      <textarea aria-label="Body">notes</textarea>
+      <button type="reset">Clear</button>
+    </form>
+  </window>
+</template>
+<script setup lang="ts">
+const title=ref("Defaults")
+</script>

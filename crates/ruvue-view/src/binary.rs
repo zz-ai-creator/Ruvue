@@ -162,7 +162,8 @@ pub struct Bindings {
     pub editor: Option<String>,
     pub multiline: bool,
     pub password: bool,
-    pub form_events: [Option<String>; 3],
+    #[serde(default)]
+    pub default_value: Option<String>,
     pub button_action: Option<String>,
     pub popup: Option<(String, u32, u32, bool)>,
 }

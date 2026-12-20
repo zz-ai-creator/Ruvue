@@ -103,6 +103,13 @@ impl InputTree {
     pub fn edited_value(&self, el: Element) -> Option<String> {
         self.changes.borrow().get(&el)?.edited.clone()
     }
+    pub fn reset_editor(&self, h: Handle) {
+        if let Some(el) = self.element(h)
+            && let Some(state) = self.changes.borrow_mut().get_mut(&el)
+        {
+            *state = TextChanges::default();
+        }
+    }
     pub fn watch_change(&self, el: Element) {
         self.changes.borrow_mut().entry(el).or_default();
     }

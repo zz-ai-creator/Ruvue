@@ -473,7 +473,7 @@ struct TemplateBlock {
     multiline: bool,
     password: bool,
     button_action: Option<&'static str>,
-    form_events: [Option<&'static str>; 3],
+    default_value: Option<&'static str>,
     popup: Option<(&'static str, u32, u32, bool)>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
@@ -543,6 +543,7 @@ struct GestureBinding {
     drag: [Option<&'static str>;3],
 }
 struct Mounted {
+    reset_editor: std::cell::Cell<bool>,
     css_scroll: bool,
     gesture_binding: GestureBinding,
     paint_targets: [Option<ui::Ink>; 2],
@@ -1876,6 +1877,30 @@ impl Live {
         } else {
             self.reconcile_order(scene, &desired, top, branch, &mut orders)?
         };
+        // Reset leaves models intact. A subsequent model patch in the same
+        // form projects them again, except for a focused lazy draft.
+        if self.editors.iter().any(|k|old.get(k).is_some_and(|m|m.reset_editor.get())) {
+            let form_id=|node:&Mounted|{
+                let mut parent=node.parent.as_ref();
+                while let Some(k)=parent {
+                    let p=old.get(k)?;
+                    if self.specs[k.0].role==Some("form"){return Some(p.instance);}
+                    parent=p.parent.as_ref();
+                }
+                None
+            };
+            let updates=desired.iter().filter_map(|d|{
+                let prev=old.get(&d.key)?;
+                if self.specs[d.key.0].editor.is_some() && prev.text!=d.text {form_id(prev)} else {None}
+            }).collect::<BTreeSet<_>>();
+            for k in &self.editors {
+                if let Some(m)=old.get(k) && m.reset_editor.get() && form_id(m).is_some_and(|id|updates.contains(&id))
+                    && self.specs[k.0].default_value.is_none() && scene.focused()!=Some(m.handle) {
+                    scene.reconcile_editor(m.handle,m.text.as_deref().unwrap_or("")).map_err(|e|format!("Rebind editor: {e:?}"))?;
+                    m.reset_editor.set(false);
+                }
+            }
+        }
         // Capture before mounting: focus may move while mounting a popup.
         self.interaction = Some(Interaction::read(scene));
         let states = if self.watched.is_empty() {
@@ -1930,8 +1955,10 @@ impl Live {
             let mut prev = old.remove(&d.key);
             let gesture_binding=GestureBinding{drag:t.drag};
             // A lazy editor owns its draft until change or a distinct model write.
-            let keep_draft=t.lazy_editor && keep.contains(&d.key)
+            let same_model=keep.contains(&d.key)
                 && prev.as_ref().is_some_and(|p|p.text==d.text && p.generation==d.generation);
+            let reset_editor=same_model && prev.as_ref().is_some_and(|p|p.reset_editor.get());
+            let keep_draft=same_model && (t.lazy_editor || reset_editor);
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
@@ -2660,6 +2687,7 @@ impl Live {
             self.mounted.insert(
                 d.key,
                 Mounted {
+                    reset_editor: std::cell::Cell::new(reset_editor),
                     css_scroll,
                     gesture_binding,
                     paint_targets,

@@ -1,0 +1,25 @@
+<script setup lang="ts">
+const first=ref("")
+const last=ref("")
+const log=ref("")
+function invalid(id){log.value+=" I"+id}
+function submit(id){log.value+=" S"+id}
+function reset(){log.value+=" R"}
+function clicked(){log.value+=" C"}
+function unexpected(){log.value+=" !"}
+</script>
+<template>
+  <window width="620px" height="320px">
+    <form aria-label="Rename" @reset="reset()" @reset.prevent.once="clicked()">
+      <input aria-label="Title" v-model="first"/>
+      <textarea aria-label="Notes" v-model.lazy="last"/>
+      <button type="reset">Restore</button>
+    </form>
+    <text>Value:{{ first }}/{{ last }}</text>
+    <text>Log{{ log }}</text>
+  </window>
+</template>
+<style scoped>
+form { display:flex; flex-direction:column; gap:6px; }
+input, textarea, button { width:160px; height:34px; }
+</style>

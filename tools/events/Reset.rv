@@ -1,0 +1,26 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { first:String, last:String, log:String }
+impl State {
+    fn invalid(&mut self,id:String){self.log.push_str(&format!(" I{id}"));}
+    fn submit(&mut self,id:String){self.log.push_str(&format!(" S{id}"));}
+    fn reset(&mut self){self.log.push_str(" R");}
+    fn clicked(&mut self){self.log.push_str(" C");}
+    fn unexpected(&mut self){self.log.push_str(" !");}
+}
+</script>
+<template>
+  <window width="620px" height="320px">
+    <form aria-label="Rename" @reset="reset()" @reset.prevent.once="clicked()">
+      <input aria-label="Title" v-model="first"/>
+      <textarea aria-label="Notes" v-model.lazy="last"/>
+      <button type="reset">Restore</button>
+    </form>
+    <text>Value:{{ first }}/{{ last }}</text>
+    <text>Log{{ log }}</text>
+  </window>
+</template>
+<style scoped>
+form { display:flex; flex-direction:column; gap:6px; }
+input, textarea, button { width:160px; height:34px; }
+</style>

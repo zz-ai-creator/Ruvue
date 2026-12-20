@@ -126,7 +126,7 @@ struct Link {
     editor: Option<String>,
     multiline: bool,
     password: bool,
-    form_events: [Option<String>; 3],
+    default_value: Option<String>,
     button_action: Option<String>,
     popup: Option<(String, u32, u32, bool)>,
 }
@@ -1578,19 +1578,8 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate close listener".into()));
                     }
                 }
-                Role::Event if n.source_tag == "form" && name(&a.value) => {
-                    let i = match a.name.as_str() {
-                        "restore" if a.value.starts_with("__rvRestoreForm") => 2,
-                        _ => {
-                            return Err(error(
-                                a.byte,
-                                "Use @submit.prevent or @reset on a form".into(),
-                            ));
-                        }
-                    };
-                    if link.form_events[i].replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate form event".into()));
-                    }
+                Role::DefaultAction if field && a.name == "$defaultValue" => {
+                    link.default_value = Some(a.value);
                 }
                 Role::Event | Role::DefaultAction
                     if a.name == "click" && name(&a.value) && !n.root && !field =>
@@ -2224,7 +2213,6 @@ fn compile_inner(
         if let Some((site, _)) = link
             .click
             .as_ref()
-            .or_else(|| link.form_events.iter().flatten().next())
             .or(link.close.as_ref())
             .or(link.editor_input.as_ref())
             .or(link.load.as_ref())
@@ -2492,7 +2480,6 @@ fn compile_inner(
                 || l.text.is_some()
                 || l.runs.iter().any(|(kind, _)| *kind == 1)
                 || l.condition.is_some()
-                || l.form_events.iter().any(Option::is_some)
                 || l.close.is_some()
                 || l.load.is_some()
                 || l.error.is_some()
@@ -2757,8 +2744,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "form_events:{:?},button_action:{:?},",
-            link.form_events, link.button_action
+            "default_value:{:?},button_action:{:?},",
+            link.default_value, link.button_action
         )
         .unwrap();
         let next = options.len();
@@ -3096,7 +3083,6 @@ fn script_module(
         for event in l
             .click
             .iter()
-            .chain(l.form_events.iter().flatten())
             .chain(l.viewport_event.iter())
             .chain(l.standard.iter().map(|entry| &entry.1))
             .chain(l.close.iter())
@@ -3190,7 +3176,6 @@ fn script_module(
             l.click
                 .as_deref()
                 .into_iter()
-                .chain(l.form_events.iter().flatten().map(String::as_str))
                 .chain(l.viewport_event.as_deref())
                 .chain(l.standard.iter().map(|entry| entry.1.as_str()))
                 .chain(l.close.as_deref())

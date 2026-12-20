@@ -331,8 +331,19 @@ impl Bridge {
         let form=&live.mounted[owner];
         let _=submitter;
         // @dispatch_form_event
-        if reset && let Some(event)=live.specs[owner.0].form_events[2]{
-            live.keys.borrow_mut().push(RoutedCall::Key(event,owner.1.clone(),form.generation.clone()));
+        if reset {
+            // HTML reset changes the live value, not the application's model.
+            // Do not synthesize input/change or echo the default as an edit.
+            for k in controls {
+                let spec=&live.specs[k.0];
+                if spec.editor.is_none(){continue;}
+                let node=&live.mounted[k];
+                scene.reconcile_editor(node.handle,spec.default_value.unwrap_or(""))
+                    .map_err(|e|ScriptError::Script(format!("Reset editor: {e:?}")))?;
+                node.reset_editor.set(true);
+                // @discard_reset_draft
+                // @clear_change_baseline
+            }
         }
         Ok(())
     }
@@ -448,8 +459,12 @@ impl Bridge {
             let Some(editor) = scene.editor(node.handle) else {
                 continue;
             };
-            if live.specs[key.0].lazy_editor {continue;}
             let text = editor.text();
+            if node.reset_editor.get() {
+                if text==live.specs[key.0].default_value.unwrap_or("") {continue;}
+                node.reset_editor.set(false);
+            }
+            if live.specs[key.0].lazy_editor {continue;}
             // @native_input
             if node.text.as_deref() == Some(text) {
                 continue;
