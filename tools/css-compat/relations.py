@@ -1,8 +1,7 @@
 """Verify relation invalidation and fractional media queries in both native hosts."""
 import json
-import os
 from pathlib import Path
-import subprocess
+from native_hosts import NativeHosts
 import sys
 
 out = Path(__file__).resolve().parents[2] / "target/css-relations"
@@ -11,10 +10,9 @@ out.mkdir(exist_ok=True, parents=True)
 
 def check_hosts(steps, label, *options):
     (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+    hosts = NativeHosts()
     for mode in ("required", "off"):
-        run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario",
-                              "steps.json", *options, "--json"], cwd=out,
-                             env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+        run = hosts.run(Path(sys.argv[1]).resolve(), out, mode, *options)
         if run.returncode:
             raise RuntimeError((mode, label, (run.stdout + run.stderr)[:2200]))
         print(mode, label)

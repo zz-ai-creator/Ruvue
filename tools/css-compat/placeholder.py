@@ -2,8 +2,8 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
+from native_hosts import NativeHosts
 import subprocess
 
 from PIL import Image, ImageChops, ImageStat
@@ -63,9 +63,9 @@ def verify(out, markup, css):
                 page.mouse.click(300, 140)
             page.screenshot(path=out / ("chrome-" + name + ".png"))
         browser.close()
+    hosts = NativeHosts()
     for mode in ("required", "off"):
-        run = subprocess.run([args.cli.resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                             cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+        run = hosts.run(args.cli.resolve(), out, mode)
         if run.returncode:
             raise RuntimeError((run.stdout + run.stderr)[:2000])
         for name in frames:

@@ -2,9 +2,8 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
-import subprocess
+from native_hosts import NativeHosts
 
 from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
@@ -56,9 +55,9 @@ with sync_playwright() as pw:
         page.screenshot(path=out / ("chrome-" + name + ".png"))
     browser.close()
 (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+hosts = NativeHosts()
 for mode in ("required", "off"):
-    run = subprocess.run([args.cli.resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+    run = hosts.run(args.cli.resolve(), out, mode)
     if run.returncode:
         raise RuntimeError((run.stdout + run.stderr)[:1200])
     for name in frames:

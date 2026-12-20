@@ -1,8 +1,7 @@
 """Compare CSS text transforms to literal reference glyphs on both native hosts."""
 import json
-import os
 from pathlib import Path
-import subprocess
+from native_hosts import NativeHosts
 import sys
 
 from PIL import Image, ImageChops
@@ -20,13 +19,13 @@ template = """<template>
 .sample {font-family:Arial;font-size:22px;color:black;font-kerning:none;
          font-variant-numeric:tabular-nums;font-variant-ligatures:no-common-ligatures;}
 </style>"""
+hosts = NativeHosts()
 for host in ("required", "off"):
     def render(content, case):
         (out / "App.rv").write_text(template.replace("CONTENT", content).replace("CASE", case), encoding="utf8")
         path = out / "actual.png"
         path.unlink(missing_ok=True)
-        run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                             cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=host), capture_output=True)
+        run = hosts.run(Path(sys.argv[1]).resolve(), out, host)
         if run.returncode or not json.loads(run.stdout)["ok"]:
             raise RuntimeError((run.stdout + run.stderr)[:1500])
         return Image.open(path).convert("RGB")

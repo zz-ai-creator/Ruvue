@@ -2,9 +2,8 @@
 import argparse
 import io
 import json
-import os
 from pathlib import Path
-import subprocess
+from native_hosts import NativeHosts
 
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -68,9 +67,9 @@ def mask(image, color, bounds=(0,0,320,64)):
     return bytes(area.getpixel((x,y)) == color for y in range(area.height) for x in range(area.width))
 
 
+hosts = NativeHosts()
 for mode in ("required", "off"):
-    run = subprocess.run([args.cli.resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+    run = hosts.run(args.cli.resolve(), out, mode)
     if run.returncode:
         raise RuntimeError((run.stdout + run.stderr)[:2000])
     for name, expected in reference.items():

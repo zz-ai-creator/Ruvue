@@ -1,8 +1,8 @@
 """Exercise invalid computed values in unmodified external styles on both hosts and Chrome."""
 import argparse
 import json
-import os
 from pathlib import Path
+from native_hosts import NativeHosts
 import subprocess
 
 from playwright.sync_api import sync_playwright
@@ -59,9 +59,9 @@ for action in ("check", "emit"):
     for token, expected in (("--cycle", 1), ("--absent", 2), ("--lost", 1)):
         matches = [w for w in warnings if "library.css:" in w and f"var({token})" in w]
         assert len(matches) == expected, (action, token, warnings)
+hosts = NativeHosts()
 for mode in ("required", "off"):
-    run = subprocess.run([cli, "test", "App.rv", "--scenario", "steps.json", "--json"],
-                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+    run = hosts.run(cli, out, mode)
     if run.returncode:
         raise RuntimeError((run.stdout + run.stderr)[:1800])
     print(mode, "computed values, inherited paint, fallback and rollback passed")

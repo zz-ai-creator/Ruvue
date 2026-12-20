@@ -100,3 +100,9 @@ CSS-20 更新。CSS UI 报告新增 6 帧 Chrome 对照 MAE 均为 0，专项 50
 最小模板为 `<template><window width="400px" height="200px"><button style="width:0;padding:0;border-width:0;scale:0">Reset</button></window></template>`。场景只含 `[{"screenshot":"minimal.png"}]`。共享宿主中 scale:0.5 仍复现，保留默认边框则不复现。已通知 Ruvis 和 Ruvue。未在编译器改写宽度、缩放或绘制条件。
 
 CSS-25 候选结果由 Ruvue 联测反馈。Ruvis 本地工作树的共享宿主三档零宽及原版筛选组件九步未崩溃，三帧相对 Chrome 的 RGB 差异像素数为 0、439、0，选中态最大通道差 255，差异范围 [1,0,72,21)。保留此差异。该结果不覆盖注册表版本，也不代表候选的双宿主验收完成。
+
+### 双宿主执行路径复核
+
+早期含 Rust 模型的测试只设置 RUVUE_DEV_HOST，实际可能两次启动同一 rust-view。此类历史运行不能单独证明双宿主覆盖。[执行检查](../tools/css-compat/native_hosts.py)对含 Rust 模型的用例改用开发视图和 --release 静态生成，验证 CLI 返回 rust-view、static-rust 以及不同的可执行文件路径。无脚本用例核对 shared 和 compiled。
+
+CSS-25 独立复验使用同一 CLI 与隔离缓存，候选 paint.rs 的 SHA-256 为 `7378e449d566c61da836f8dbf9f6f84c5de08d7f5df8690eab31a67826bb9316`。原版 filter.css 两种执行路径均通过九步，三帧 RGB 在原生两端逐像素一致，相对 Chrome 的差异像素数为 0、439、0。选中态标记色像素为 Chrome 597、原生 725，保留最大通道差 255 及原有 visibility 和 transition 诊断。注册表 0.2.2 在开发视图和静态生成两条路径仍于首帧崩溃。

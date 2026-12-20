@@ -1,8 +1,8 @@
 """Build an independent official Tailwind fixture and exercise both native hosts."""
 import hashlib
 import json
-import os
 from pathlib import Path
+from native_hosts import NativeHosts
 import shutil
 import subprocess
 import sys
@@ -57,9 +57,9 @@ def compare_browser(steps, label):
 def verify(steps, label):
     compare_browser(steps, label)
     (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+    hosts = NativeHosts()
     for mode in ("required", "off"):
-        run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
-                             cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+        run = hosts.run(Path(sys.argv[1]).resolve(), out, mode)
         if run.returncode:
             raise RuntimeError((run.stdout + run.stderr)[:2200])
         print(mode, label, "passed")
