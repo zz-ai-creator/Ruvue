@@ -1,5 +1,48 @@
 use ruvis::desktop;
+#[derive(Default)]
+struct FrameTrace {
+    window:u64, frame:u64, transaction:u64, last_record:u64,
+    syncs:u64, sync_ns:u64, wakes:Arc<std::sync::atomic::AtomicU64>,
+}
+impl FrameTrace {
+    fn start(scene:&mut Scene)->Option<Self>{
+        if std::env::var_os("RUVUE_FRAME_TRACE").as_deref()!=Some(std::ffi::OsStr::new("1")){return None}
+        static NEXT:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(1);
+        scene.trace(2048);
+        scene.set_render_timing(true);
+        Some(Self{window:NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed),..Self::default()})
+    }
+    fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize) {
+        use ruvue_runtime::app::payload;
+        self.frame+=1;
+        let mut inputs=Vec::new();
+        let mut scrolls=Vec::new();
+        let mut lost=0;
+        for record in s.records(){
+            if record.sequence<=self.last_record {continue}
+            lost+=record.sequence-self.last_record-1;
+            self.last_record=record.sequence;
+            match record.event{
+                ui::Event::Input(_)=>inputs.push(record.sequence),
+                ui::Event::Scroll(..)=>scrolls.push(record.sequence),
+                _=>{}
+            }
+        }
+        let ns=|v:Duration|v.as_nanos().min(u64::MAX as u128) as u64;
+        let work=payload!({"sync":self.sync_ns,"compute":ns(stats.compute_time),"collect":ns(stats.collect_time),
+            "layout":ns(stats.layout_time),"paint":ns(stats.paint_time),"textLayout":ns(stats.text_layout_time),
+            "textPaint":ns(stats.text_paint_time),"present":stats.present_time.map(ns)});
+        let entry=payload!({"kind":"ruvue.frame","version":1,"window":self.window,"frame":self.frame,
+            "transaction":self.transaction,"syncs":self.syncs,"mounted":mounted,
+            "wakes":self.wakes.swap(0,std::sync::atomic::Ordering::Relaxed),
+            "inputs":inputs,"scrolls":scrolls,"lost":lost,"ns":work});
+        eprintln!("{entry}");
+        self.syncs=0;
+        self.sync_ns=0;
+    }
+}
 struct WindowState {
+    frame_trace:Option<FrameTrace>,
     // @watch_state
     bridge: Bridge,
     live: Live,
@@ -16,7 +59,14 @@ impl WindowState {
     }
     fn sync(&mut self, scene: &mut Scene) {
         if let Err(e)=self.bridge.replace_hint(&self.live,scene){self.fail(e);return;}
-        if let Err(e) = self.live.sync(scene, &self.bridge.model) {
+        let start=self.frame_trace.as_ref().map(|_|std::time::Instant::now());
+        let result=self.live.sync(scene,&self.bridge.model);
+        if let (Some(start),Some(trace))=(start,self.frame_trace.as_mut()){
+            trace.syncs+=1;
+            trace.transaction+=1;
+            trace.sync_ns+=start.elapsed().as_nanos() as u64;
+        }
+        if let Err(e) = result {
             self.fail(e);
         } else {
             match self.bridge.session.worker.commit_view() {
@@ -225,7 +275,10 @@ fn desktop_parts(
     // @startup_scene
     let wake = Arc::new(OnceLock::<desktop::Wake>::new());
     let endpoint = wake.clone();
+    let frame_trace=FrameTrace::start(&mut scene);
+    let wakes=frame_trace.as_ref().map(|t|t.wakes.clone());
     let bridge = Bridge::start(SCRIPT, move || {
+        if let Some(wakes)=&wakes {wakes.fetch_add(1,std::sync::atomic::Ordering::Relaxed);}
         if let Some(w) = endpoint.get() {
             w.update(Vec::new);
         }
@@ -236,6 +289,7 @@ fn desktop_parts(
     let state = Rc::new(RefCell::new(WindowState {
         bridge,
         live: Live::new(),
+        frame_trace,
         // @watch_init
         clipboard: None,
         armed: false,
@@ -318,6 +372,8 @@ fn desktop_parts(
             }
         }
         let mut view = presented.borrow_mut();
+        let mounted=view.live.mounted.len();
+        if let Some(trace)=&mut view.frame_trace {trace.publish(s,stats,mounted);}
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
         if view.failure.is_none() && view.bridge.mounted {
             let WindowState { bridge, live, .. } = &mut *view;
