@@ -108,6 +108,8 @@ CSS UI 报告 Chrome 首次 Tab 聚焦 Toggle，Space 切换。注册表 Ruvis 0
 2. Ruvue 的 apps/cli/src/ruvis_inspect.inc 中 assertFocused 经过 inspect_element，名称与角色查找及几何查询都要求绘制边界。计划分离焦点语义与绘制几何，保留同名歧义检查。不得伪造尺寸或修改第三方样式。
 3. 联验两种真实执行路径，检查首次 Tab、Space 按下与释放、模型及选中语义、继续 Tab 到 Next 和反向返回，另测隐藏禁用与指针负例，最后回归原版 drawer.css。
 
+补充原版 daisyUI modal.css 复现。CSS 分支 `tools/css-compat/relations.py --modal-focus` 直接操作零宽高、透明、固定定位的 .modal-toggle 复选框。Tab、Space、Space 后分别断言 Probe 宽度为 120、100、120 px，容差为零。CSS UI 报告 Chrome 可切换，注册表 Ruvis 0.2.2 两宿主第 4 步均期望 100、实际 120。去掉该参数，用另一个可聚焦复选框共享同一模型，原样式未覆盖，`:root:has(&)` 驱动的变量更新和宽度序列均正确。已核对脚本，未独立重跑。修复后须同时复测直接键盘路径和共享模型对照。
+
 ## CSS-28 抽屉打开后的固定定位（开放）
 
 CSS UI 报告原版 daisyUI drawer.css 中模型驱动的 `.drawer-toggle:checked~.drawer-side` 在 Chrome 和两条原生执行路径均得到标记面积 0→6144→0。打开时 96×64 色块在 Chrome 的左上角为 (0,0)，原生为 (0,22)，相差 4224 个像素。主线基线仍报告不支持 position:fixed。该样本验证了选择器状态变化，定位仍失败，未覆盖 CSS-27 的键盘路径。
