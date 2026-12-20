@@ -1572,7 +1572,7 @@ impl Pass<'_> {
                 "Use @dragend and @dragcancel with @drag".into(),
             ));
         }
-        if !button && link.gestures.is_some() {
+        if !button && link.role.as_deref() != Some("button") && link.gestures.is_some() {
             if link.role.as_deref().is_some_and(|role| role != "group") {
                 return Err(error(
                     n.byte,

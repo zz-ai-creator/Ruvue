@@ -1,0 +1,10 @@
+[
+ {"click":"Second"},
+ {"assertVisible":"Selected 85"},
+ {"contextMenu":[42,55]},
+ {"assertVisible":"Menu 42 55"},
+ {"keyEdge":{"key":"Z","code":"KeyZ","pressed":true}},
+ {"assertVisible":"Key Z"},
+ {"click":"First"},
+ {"assertVisible":"Selected 47"}
+]
