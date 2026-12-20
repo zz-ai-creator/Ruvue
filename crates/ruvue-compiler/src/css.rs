@@ -206,8 +206,8 @@ fn bind_frames_with(
         rule.values.retain_mut(|d| {
             if !matches!(d.name.as_str(), "animation" | "animation-name")
                 || matches!(
-                    d.source.to_ascii_lowercase().as_str(),
-                    "none" | "initial" | "unset" | "revert" | "revert-layer"
+                    d.source.trim().to_ascii_lowercase().as_str(),
+                    "none" | "initial" | "unset" | "inherit" | "revert" | "revert-layer"
                 )
             {
                 return true;

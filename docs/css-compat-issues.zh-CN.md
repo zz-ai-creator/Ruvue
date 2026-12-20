@@ -202,3 +202,13 @@ Ruvis CSS-35 / Ruvue CSS-32 普通容器焦点。嵌套的 :focus 和 :focus-wit
 后续按可验证性安排。先在主线集成后复核动画引用，逐项区分变量无效、缺少布局上下文和目标节点不支持绘制。再单独验证作用域根、嵌套边界与同级联优先级下的作用域接近度。容器查询还需尺寸变化后的重新求值。普通容器焦点等待 Ruvue CSS-32 和 Ruvis CSS-35，保留 RV9001。
 
 daisyUI 的两条 @property 仍未实现。--aura-angle 不继承，初值 0deg，驱动圆锥渐变。--radialprogress 继承，初值 0%，由数值计算百分比，参与过渡、圆锥渐变与遮罩。后续应独立验证注册类型、无效值回退、继承和插值，再验收渐变与遮罩。跳过注册或只写入初值均不能代表组件生效。
+
+## CSS-23 动画简写的 CSS 全局关键字（独立复现已修复）
+
+CSS UI 在 daisyUI aura 中发现。Ruvue 5b0e220 独立复现无需第三方库。在 Rust 组件的 window 中放置 `<div class="a"/>`，内嵌 `.a{animation:inherit}`。运行 `ruvue check App.rv --fast --json` 报 `Expected a keyframes name in the same style scope`。换成同内容的外部 test.css，普通检查成功但在字节 3 告警并跳过声明。内嵌 initial、unset、revert、revert-layer 同样失败。对照 none 通过，未定义名称 absent 被拒绝。
+
+排入下一轮通用动画级联修复，优先于增加动画属性。首个失败点在 ruvue-compiler/src/css.rs 的关键帧关联阶段。先识别整条声明的全局关键字，再由 Ruvue 级联和计算值处理继承、初始值与回退。检查变量替换、长属性覆盖和层顺序。暂未定位到 Ruvis 绘制问题。
+
+验收保留外部原样式与未知名称诊断。对照父级有动画和无动画、根节点、不同级联层及非法混合值，在静态与动态宿主核对计算结果、独立时间线和实际帧。仅消除告警不足以判定通过。
+
+修复后，内嵌和外部 animation:inherit 均不再误报。animation_global_keywords_resolve_before_keyframe_lookup 覆盖根级初始值、父级仅声明时长、变量回退、长属性覆盖、跨层回退与非法混合值。使用 Pillow、Playwright 和本机 Chrome 运行 `python tools/motion/wide.py target/debug/ruvue.exe`，0、500、1000 ms 每点五张 Chrome 图稳定，两种 Rust 宿主共六张整图 RGB 零差。500 ms 三行左沿为 50、40、60 px。仅对上述样本验收，未复测并行分支的完整 aura 页面。
