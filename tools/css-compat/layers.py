@@ -63,6 +63,11 @@ for mode in ("required", "off"):
             other = Image.open(out / f"required-{name}.png").convert("RGB")
             assert ImageChops.difference(image, other).getbbox() is None
         expected = Image.open(out / f"chrome-{name}.png").convert("RGB")
+        # The two gutters and trailing space must stay clear even when the
+        # panel allows children to overflow. Compare outside the sampled boxes.
+        for x, right in ((96, 104), (200, 208), (304, 320)):
+            area = (x, 0, right, 96)
+            assert ImageChops.difference(image.crop(area), expected.crop(area)).getbbox() is None, (mode, name, area)
         for index in range(3):
             x = index * 104
             delta = ImageChops.difference(image, expected).crop((x, 0, x+96, 96))

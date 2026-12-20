@@ -2514,10 +2514,6 @@ impl Style {
                             }))
                 {
                     "conic-gradient requires equal definite dimensions"
-                } else if index == 0 && style.visible_overflow.contains(&true) {
-                    // Ruvis 0.2.3 samples each background over the damage clip,
-                    // including pixels outside the box when overflow is visible.
-                    "layer backgrounds require clipped overflow"
                 } else if index == 0
                     && (style.radii.iter().any(|v| *v != 0.) || !style.shadows.is_empty())
                 {
