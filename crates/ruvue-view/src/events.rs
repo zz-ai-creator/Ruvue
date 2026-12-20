@@ -120,6 +120,17 @@ impl Spec {
             "InputEvent" => &["InputEvent"],
             "KeyboardEvent" => &["KeyboardEvent"],
             "FocusEvent" => &["FocusEvent"],
+            "MouseEvent" => &["MouseEvent"],
+            "WheelEvent" => &["WheelEvent"],
+            "CompositionEvent" => &["CompositionEvent"],
+            "ClipboardEvent" => &["ClipboardEvent"],
+            "SubmitEvent" => &["SubmitEvent"],
+            "FormDataEvent" => &["FormDataEvent"],
+            "ToggleEvent" => &["ToggleEvent"],
+            "DragEvent" => &["DragEvent"],
+            "UIEvent" => &["UIEvent"],
+            "TransitionEvent" => &["TransitionEvent"],
+            "AnimationEvent" => &["AnimationEvent"],
             _ => &[],
         }
     }

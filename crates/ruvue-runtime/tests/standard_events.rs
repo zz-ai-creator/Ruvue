@@ -411,3 +411,72 @@ fn capture_cannot_follow_recycled_node() {
         .unwrap();
     assert!(lost.get());
 }
+
+#[test]
+fn every_registered_interface_can_dispatch() {
+    let tree = Router::default();
+    let root = tree.mount(None).unwrap();
+    let p = Pointer::default();
+    let mut count = 0;
+    for spec in ruvue_view::events::ALL {
+        let kind = Kind::parse(spec.name).unwrap();
+        assert!(!spec.core_payloads().is_empty(), "{}", spec.name);
+        for ty in spec.core_payloads() {
+            let data = match *ty {
+                "Event" => Data::Base,
+                "UIEvent" => Data::Ui { detail: 0 },
+                "PointerEvent" => Data::Pointer(p),
+                "MouseEvent" => Data::Mouse(p),
+                "WheelEvent" => Data::Wheel {
+                    mouse: p,
+                    delta: [0., 1., 0.],
+                    mode: DeltaMode::Line,
+                },
+                "KeyboardEvent" => key("a").data().clone(),
+                "FocusEvent" => Data::Focus {
+                    related_target: None,
+                },
+                "InputEvent" => Data::Input {
+                    data: Some("中".into()),
+                    input_type: "insertText".into(),
+                    is_composing: false,
+                },
+                "CompositionEvent" => Data::Composition("中".into()),
+                "ClipboardEvent" => Data::Clipboard(Transfer::default()),
+                "SubmitEvent" => Data::Submit { submitter: None },
+                "FormDataEvent" => Data::FormData(vec![]),
+                "ToggleEvent" => Data::Toggle {
+                    old_state: ToggleState::Closed,
+                    new_state: ToggleState::Open,
+                    source: None,
+                },
+                "DragEvent" => Data::Drag {
+                    mouse: p,
+                    transfer: Transfer::default(),
+                },
+                "TransitionEvent" => Data::Transition {
+                    property_name: "opacity".into(),
+                    elapsed_time: 0.,
+                    pseudo_element: String::new(),
+                },
+                "AnimationEvent" => Data::Animation {
+                    animation_name: "fade".into(),
+                    elapsed_time: 0.,
+                    pseudo_element: String::new(),
+                },
+                _ => panic!("{ty}"),
+            };
+            let ev = Event::new(
+                kind,
+                data,
+                matches!(spec.bubbles, Flag::Yes),
+                matches!(spec.cancelable, Flag::Yes),
+            )
+            .unwrap();
+            assert!(!ev.is_trusted());
+            assert!(tree.dispatch(root, &ev).unwrap().target_alive);
+            count += 1;
+        }
+    }
+    assert_eq!(count, 69);
+}

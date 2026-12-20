@@ -7094,7 +7094,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "MouseEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7138,7 +7140,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "MouseEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7182,7 +7186,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "MouseEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7226,7 +7232,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "MouseEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7270,7 +7278,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "MouseEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7314,7 +7324,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "MouseEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7358,7 +7370,9 @@
         "bubbles": "No",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "MouseEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7402,7 +7416,9 @@
         "bubbles": "No",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "MouseEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7446,7 +7462,9 @@
         "bubbles": "Yes",
         "cancelable": "Conditional",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "WheelEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7859,7 +7877,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "CompositionEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7884,7 +7904,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "CompositionEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7909,7 +7931,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "CompositionEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7934,7 +7958,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "ClipboardEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7959,7 +7985,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "ClipboardEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -7984,7 +8012,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "ClipboardEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8009,7 +8039,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "SubmitEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8086,7 +8118,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "FormDataEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8111,7 +8145,9 @@
         "bubbles": "No",
         "cancelable": "Conditional",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "ToggleEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8138,7 +8174,9 @@
         "bubbles": "No",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "ToggleEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8217,7 +8255,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "DragEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8262,7 +8302,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "DragEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8307,7 +8349,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "DragEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8352,7 +8396,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "DragEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8397,7 +8443,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "DragEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8442,7 +8490,9 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "DragEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8487,7 +8537,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "DragEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8610,7 +8662,9 @@
         "bubbles": "No",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "UIEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8634,7 +8688,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "TransitionEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8661,7 +8717,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "TransitionEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8688,7 +8746,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "TransitionEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8715,7 +8775,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "TransitionEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8742,7 +8804,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "AnimationEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8769,7 +8833,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "AnimationEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8796,7 +8862,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "AnimationEvent"
+        ],
         "fields": [
           "type",
           "target",
@@ -8823,7 +8891,9 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "coordinates": "CSS px where applicable",
-        "corePayloads": [],
+        "corePayloads": [
+          "AnimationEvent"
+        ],
         "fields": [
           "type",
           "target",

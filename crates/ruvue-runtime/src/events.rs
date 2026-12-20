@@ -53,6 +53,16 @@ pub struct Pointer {
     pub pressure: f32,
     pub width: f64,
     pub height: f64,
+    pub screen_x: f64,
+    pub screen_y: f64,
+    pub page_x: f64,
+    pub page_y: f64,
+    pub offset_x: f64,
+    pub offset_y: f64,
+    pub movement_x: f64,
+    pub movement_y: f64,
+    pub detail: i32,
+    pub related_target: Option<Element>,
     pub client_x: f64,
     pub client_y: f64,
     pub button: i16,
@@ -67,10 +77,62 @@ pub struct Key {
     pub is_composing: bool,
     pub modifiers: Modifiers,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum DeltaMode {
+    Pixel,
+    Line,
+    Page,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToggleState {
+    Open,
+    Closed,
+}
+/// Only data authorized for this dispatch. No direct access to the OS clipboard.
+#[derive(Clone, Debug, Default)]
+pub struct Transfer {
+    pub strings: Vec<(String, String)>,
+    pub files: Vec<std::path::PathBuf>,
+}
 #[derive(Clone, Debug)]
 pub enum Data {
     Base,
     Pointer(Pointer),
+    Mouse(Pointer),
+    Wheel {
+        mouse: Pointer,
+        delta: [f64; 3],
+        mode: DeltaMode,
+    },
+    Composition(String),
+    Clipboard(Transfer),
+    Submit {
+        submitter: Option<Element>,
+    },
+    FormData(Vec<(String, String)>),
+    Toggle {
+        old_state: ToggleState,
+        new_state: ToggleState,
+        source: Option<Element>,
+    },
+    Drag {
+        mouse: Pointer,
+        transfer: Transfer,
+    },
+    Ui {
+        detail: i32,
+    },
+    Transition {
+        property_name: String,
+        elapsed_time: f64,
+        pseudo_element: String,
+    },
+    Animation {
+        animation_name: String,
+        elapsed_time: f64,
+        pseudo_element: String,
+    },
     Keyboard(Key),
     Input {
         data: Option<String>,
@@ -101,6 +163,17 @@ impl Event {
         }
         let interface = match &data {
             Data::Base => "Event",
+            Data::Mouse(_) => "MouseEvent",
+            Data::Wheel { .. } => "WheelEvent",
+            Data::Composition(_) => "CompositionEvent",
+            Data::Clipboard(_) => "ClipboardEvent",
+            Data::Submit { .. } => "SubmitEvent",
+            Data::FormData(_) => "FormDataEvent",
+            Data::Toggle { .. } => "ToggleEvent",
+            Data::Drag { .. } => "DragEvent",
+            Data::Ui { .. } => "UIEvent",
+            Data::Transition { .. } => "TransitionEvent",
+            Data::Animation { .. } => "AnimationEvent",
             Data::Pointer(_) => "PointerEvent",
             Data::Keyboard(_) => "KeyboardEvent",
             Data::Input { .. } => "InputEvent",
@@ -396,7 +469,10 @@ fn key_matches(filter: &str, key: &str) -> bool {
 }
 fn passes(c: &Context<'_>, b: &Binding) -> bool {
     let mods = match c.event.data() {
-        Data::Pointer(p) => p.modifiers,
+        Data::Pointer(p)
+        | Data::Mouse(p)
+        | Data::Wheel { mouse: p, .. }
+        | Data::Drag { mouse: p, .. } => p.modifiers,
         Data::Keyboard(k) => k.modifiers,
         _ => Modifiers::default(),
     };
@@ -427,7 +503,9 @@ fn passes(c: &Context<'_>, b: &Binding) -> bool {
             Guard::Shift => mods.shift_key,
             Guard::Alt => mods.alt_key,
             Guard::Meta => mods.meta_key,
-            Guard::Button(i) => matches!(c.event.data(),Data::Pointer(p) if p.button==*i),
+            Guard::Button(i) => {
+                matches!(c.event.data(),Data::Pointer(p)|Data::Mouse(p)|Data::Wheel{mouse:p,..}|Data::Drag{mouse:p,..} if p.button==*i)
+            }
             Guard::Exact => [
                 (mods.ctrl_key, Guard::Ctrl),
                 (mods.shift_key, Guard::Shift),
