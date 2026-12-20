@@ -104,6 +104,6 @@ daisyUI 5.8.3 drawer.css 暴露此问题。独立样例 Zero.rv 不依赖外部 
 
 CSS UI 报告 Chrome 首次 Tab 聚焦 Toggle，Space 切换。注册表 Ruvis 0.2.2 的 rust-view 和 static-rust 均跳到 Next。Ruvue 本地 rust-view 独立执行 `ruvue test Zero.rv --scenario zero.json --json`，场景 `[{"key":"Tab"},{"assertFocused":"Next"}]` 通过，换成 Toggle 报 No visible element labelled Toggle。前者证明实际焦点落点，后者只说明查找失败。保留失败基线，不把 Next 定为正确行为。
 
-1. Ruvis 侧已通知核查 ui/input.rs 的 eligible 对 bounds 的依赖。需区分零面积与隐藏、禁用、裁剪和卸载，保留指针命中边界。
+1. 关联 Ruvis docs/limitations.zh-CN.md 的 CSS-32。已确认顺序导航和键盘激活均依赖 ui/input.rs 中 eligible 的 bounds 检查。需区分零面积与隐藏、禁用、裁剪和卸载，保留指针命中边界。
 2. Ruvue 的 apps/cli/src/ruvis_inspect.inc 中 assertFocused 经过 inspect_element，名称与角色查找及几何查询都要求绘制边界。计划分离焦点语义与绘制几何，保留同名歧义检查。不得伪造尺寸或修改第三方样式。
 3. 联验两种真实执行路径，检查首次 Tab、Space 按下与释放、模型及选中语义、继续 Tab 到 Next 和反向返回，另测隐藏禁用与指针负例，最后回归原版 drawer.css。
