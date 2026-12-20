@@ -2,7 +2,7 @@
 #[derive(Default)]
 struct State { checked:bool, log:String }
 impl State {
-    fn changed(&mut self, old:String, new:String){self.log.push_str(&format!(" {old}-{new}"))}
+    fn observe(&mut self, checked:bool, mixed:bool){self.log.push_str(&format!(" {checked}/{mixed}"))}
     fn blocked(&mut self){self.log.push_str(" blocked")}
     fn unexpected(&mut self){self.log.push('X')}
     fn message(&self)->String {format!("Log{}",self.log)}
@@ -10,7 +10,7 @@ impl State {
 </script>
 <template>
   <window width="320px" height="180px">
-    <input type="checkbox" aria-label="Accept" v-model="checked" @click="blocked()" @click.prevent.once="blocked()"/>
+    <input type="checkbox" aria-label="Accept" v-model="checked" @click="observe($event.target.checked,$event.target.indeterminate)" @click.prevent.once="blocked()"/>
     <text v-if="checked">Accepted</text>
     <text>{{ message }}</text>
   </window>

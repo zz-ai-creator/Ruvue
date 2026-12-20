@@ -1047,6 +1047,7 @@ impl Pass<'_> {
         let mut extra = Vec::new();
         let mut attrs = BTreeSet::new();
         // Keep component emits separate from listeners on the concrete root.
+        let checkbox_input = n.source_tag == "input" && n.attribute("type") == Some("checkbox");
         let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
@@ -1266,8 +1267,11 @@ impl Pass<'_> {
                                     "Use an explicit Rust call with event field projections",
                                 ));
                             }
+                            m.scope.checkbox_click =
+                                checkbox_input && plan.kind.spec().name == "click";
                             m.scope.native_fields = Some(fields);
                             let registered = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.checkbox_click = false;
                             m.scope.native_fields = None;
                             a.value = registered?;
                         } else {
@@ -1297,12 +1301,21 @@ impl Pass<'_> {
                             let symbol =
                                 format!("__rvNativeListener{}", self.setup.functions.len());
                             let kind = a.name.split('.').next().unwrap();
-                            let properties = fields
+                            let mut properties = fields
                                 .iter()
                                 .enumerate()
                                 .map(|(i, (field, _))| format!("{field}:args[{i}]"))
                                 .collect::<Vec<_>>()
                                 .join(",");
+                            if plan.kind.spec().name == "click" {
+                                write!(
+                                    properties,
+                                    ",target:{{checked:args[{}],indeterminate:args[{}]}}",
+                                    fields.len(),
+                                    fields.len() + 1
+                                )
+                                .unwrap();
+                            }
                             writeln!(self.setup.code,";function {symbol}(id,...args){{const e={{type:{kind:?},{properties}}};return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}").unwrap();
                             self.setup.functions.insert(symbol.clone(), vec![]);
                             a.value = symbol;

@@ -631,3 +631,85 @@ fn clipboard_authority_is_scoped_to_the_current_dispatch() {
         Ok(ClipboardDecision::Cancel)
     );
 }
+
+#[test]
+fn checkbox_capture_sees_provisional_state_and_cancel_restores_both_properties() {
+    let r = Router::default();
+    let root = r.mount(None).unwrap();
+    let input = r.mount(Some(root)).unwrap();
+    let initial = CheckboxState {
+        checked: false,
+        indeterminate: true,
+    };
+    let preview = CheckboxState {
+        checked: true,
+        indeterminate: false,
+    };
+    r.set_checkbox(input, initial).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for (kind, capture) in [
+        (Kind::Click, true),
+        (Kind::Click, false),
+        (Kind::Input, false),
+        (Kind::Change, false),
+    ] {
+        let log = log.clone();
+        r.listen(
+            root,
+            kind,
+            Options {
+                capture,
+                ..Default::default()
+            },
+            move |tree, c| {
+                assert_eq!(tree.checkbox(c.target()), Some(preview));
+                log.borrow_mut().push(kind);
+            },
+        )
+        .unwrap();
+    }
+    r.listen(
+        input,
+        Kind::Click,
+        Options {
+            once: true,
+            ..Default::default()
+        },
+        |_, c| c.prevent_default(),
+    )
+    .unwrap();
+    assert!(r.click(input, &click()).unwrap().default_prevented);
+    assert_eq!(r.checkbox(input), Some(initial));
+    assert_eq!(*log.borrow(), [Kind::Click, Kind::Click]);
+    log.borrow_mut().clear();
+    assert!(!r.click(input, &click()).unwrap().default_prevented);
+    assert_eq!(r.checkbox(input), Some(preview));
+    assert_eq!(
+        *log.borrow(),
+        [Kind::Click, Kind::Click, Kind::Input, Kind::Change]
+    );
+    assert_eq!(r.checkbox(root), None);
+}
+#[test]
+fn checkbox_unmounted_during_input_does_not_send_change_to_replacement() {
+    let r = Router::default();
+    let el = r.mount(None).unwrap();
+    r.set_checkbox(
+        el,
+        CheckboxState {
+            checked: false,
+            indeterminate: false,
+        },
+    )
+    .unwrap();
+    r.listen(el, Kind::Input, Options::default(), move |tree, _| {
+        tree.unmount(el);
+    })
+    .unwrap();
+    r.listen(el, Kind::Change, Options::default(), |_, _| {
+        panic!("late change")
+    })
+    .unwrap();
+    assert!(!r.click(el, &click()).unwrap().target_alive);
+    assert_eq!(r.checkbox(el), None);
+}

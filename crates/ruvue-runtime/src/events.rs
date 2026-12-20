@@ -259,7 +259,14 @@ struct Listener {
     options: Options,
     callback: Callback,
 }
+/// Live HTML checkbox properties, distinct from the bound application model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CheckboxState {
+    pub checked: bool,
+    pub indeterminate: bool,
+}
 struct Node {
+    checkbox: Option<CheckboxState>,
     parent: Option<Element>,
     listeners: Vec<Rc<Listener>>,
 }
@@ -327,6 +334,7 @@ impl Router {
             id,
             Node {
                 parent,
+                checkbox: None,
                 listeners: Vec::new(),
             },
         );
@@ -486,6 +494,59 @@ impl Router {
         Ok(Outcome {
             default_prevented: event.default_prevented(),
             target_alive: self.nodes.borrow().contains_key(&target),
+        })
+    }
+    /// Set only on actual checkbox inputs, never from an ARIA role.
+    pub fn set_checkbox(&self, at: Element, state: CheckboxState) -> Result<(), Error> {
+        self.nodes
+            .borrow_mut()
+            .get_mut(&at)
+            .ok_or(Error::Unmounted)?
+            .checkbox = Some(state);
+        Ok(())
+    }
+    pub fn checkbox(&self, at: Element) -> Option<CheckboxState> {
+        self.nodes.borrow().get(&at)?.checkbox
+    }
+    /// Run HTML pre-activation before the capture phase. The native caller
+    /// applies the model action only if this dispatch returns an eligible target.
+    pub fn click(&self, at: Element, event: &Event) -> Result<Outcome, Error> {
+        if event.kind() != Kind::Click {
+            return Err(Error::WrongInterface);
+        }
+        let Some(old) = self.checkbox(at) else {
+            return self.dispatch(at, event);
+        };
+        self.activate(
+            at,
+            event,
+            || {
+                self.set_checkbox(
+                    at,
+                    CheckboxState {
+                        checked: !old.checked,
+                        indeterminate: false,
+                    },
+                )
+                .expect("mounted before activation");
+                Box::new(move || {
+                    let _ = self.set_checkbox(at, old);
+                })
+            },
+            || {
+                for kind in [Kind::Input, Kind::Change] {
+                    if !self.mounted(at) {
+                        break;
+                    }
+                    let notification =
+                        Event::new(kind, Data::Base, true, false).expect("checkbox notification");
+                    let _ = self.dispatch(at, &notification);
+                }
+            },
+        )
+        .map(|mut result| {
+            result.target_alive = self.mounted(at);
+            result
         })
     }
     /// Pre-activation returns a rollback closure. No native mutable borrow is held during listeners.

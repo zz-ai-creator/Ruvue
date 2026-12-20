@@ -51,15 +51,23 @@ impl Live {
             {
                 state.toggles.push(tree,owner.handle,open,None);
             }
-            if state.bound.contains_key(key) && tree.element(h).is_some(){continue}
+            let spec=&self.specs[key.0];
+            let checkbox=spec.source_tag=="input" && spec.role==Some("checkbox");
+            let sync_checkbox=|el|tree.router.set_checkbox(el,ruvue_runtime::events::CheckboxState{
+                checked:m.state,indeterminate:m.semantics.mixed,
+            }).map_err(|e|format!("Checkbox state: {e:?}"));
+            if state.bound.contains_key(key) && let Some(el)=tree.element(h){
+                if checkbox {sync_checkbox(el)?;}
+                continue
+            }
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
+            if checkbox {sync_checkbox(el)?;}
             // @seed_selection
             let mut ids=Vec::new();
             let mut scroll=false;
             let mut drop_target=false;
-            let spec=&self.specs[key.0];
             for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
                 let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
@@ -70,7 +78,7 @@ impl Live {
                 let row=key.1.clone();
                 let queue=self.keys.clone();
                 let mut site=Site::default();
-                site.install(&tree.router,el,plan,move|_,ctx|{
+                site.install(&tree.router,el,plan,move|router,ctx|{
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     match ctx.event.data(){
@@ -99,6 +107,9 @@ impl Live {
                         Data::Composition(text)=>values.push(V::String(text.clone())),
                         Data::Drag{mouse,..}=>values.extend([mouse.client_x,mouse.client_y].map(V::Number)),
                         _=>{}
+                    }
+                    if ctx.event.kind()==Kind::Click && let Some(state)=router.checkbox(ctx.target()) {
+                        values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);
                     }
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;

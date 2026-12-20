@@ -505,9 +505,12 @@ impl InputTree {
     }
     fn fire(&self, el: Element, kind: Kind, data: Data, cancelable: bool) -> bool {
         let event = Event::new(kind, data, true, cancelable).expect("input event contract");
-        self.router
-            .dispatch(el, &event)
-            .is_ok_and(|o| o.default_prevented || !o.target_alive)
+        let result = if kind == Kind::Click {
+            self.router.click(el, &event)
+        } else {
+            self.router.dispatch(el, &event)
+        };
+        result.is_ok_and(|o| o.default_prevented || !o.target_alive)
     }
     pub fn install_editor(self: &Rc<Self>, scene: &mut ui::Scene) {
         use ui::Edit::*;
